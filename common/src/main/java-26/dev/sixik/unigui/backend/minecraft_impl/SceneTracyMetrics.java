@@ -1,8 +1,8 @@
 package dev.sixik.unigui.backend.minecraft_impl;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import dev.sixik.tracy.Tracy;
 import dev.sixik.unigui.api.backend.UniGuiRuntime;
+import dev.sixik.unigui.shadow.tracy.Tracy;
 
 import java.util.ArrayDeque;
 import java.util.Arrays;

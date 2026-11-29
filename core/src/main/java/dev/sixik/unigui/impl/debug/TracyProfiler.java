@@ -1,9 +1,9 @@
 package dev.sixik.unigui.impl.debug;
 
-import dev.sixik.tracy.Tracy;
 import dev.sixik.unigui.api.backend.UniGuiRuntime;
 import dev.sixik.unigui.api.debug.ProfileScope;
 import dev.sixik.unigui.api.debug.UiProfiler;
+import dev.sixik.unigui.shadow.tracy.Tracy;
 
 import java.io.UncheckedIOException;
 import java.util.Map;

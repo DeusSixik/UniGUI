@@ -1,4 +1,4 @@
-package dev.sixik.tracy;
+package dev.sixik.unigui.shadow.tracy;
 
 import dev.sixik.unigui.api.debug.DebugFlags;
 import dev.sixik.unigui.api.debug.ProfileScope;
