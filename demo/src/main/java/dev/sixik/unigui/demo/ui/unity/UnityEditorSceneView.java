@@ -1,27 +1,25 @@
 package dev.sixik.unigui.demo.ui.unity;
 
 import dev.sixik.unigui.api.core.FrameContext;
-import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.debug.ProfileScope;
 import dev.sixik.unigui.api.debug.UiProfiler;
-import dev.sixik.unigui.api.event.*;
-import dev.sixik.unigui.api.input.KeyCodes;
-import dev.sixik.unigui.api.input.PointerButton;
+import dev.sixik.unigui.api.event.EventPhase;
 import dev.sixik.unigui.api.layout.Align;
 import dev.sixik.unigui.api.math.MutableMat4;
 import dev.sixik.unigui.api.math.MutableVec3;
 import dev.sixik.unigui.api.math.Ray;
-import dev.sixik.unigui.api.math.Transform;
-import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.RenderContext;
-import dev.sixik.unigui.api.render.TextureHandle;
 import dev.sixik.unigui.api.scene.Camera3D;
 import dev.sixik.unigui.api.scene.Scene;
 import dev.sixik.unigui.api.scene.SceneNode;
 import dev.sixik.unigui.api.scene.SceneWireframe;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.demo.ui.scene.SceneTransformGizmo;
+import dev.sixik.unigui.api.utils.reactive.SignalSubscription;
+import dev.sixik.unigui.editorkit.EditorHistory;
+import dev.sixik.unigui.editorkit.EditorSelection;
+import dev.sixik.unigui.editorkit.scene.SceneEditorViewport;
+import dev.sixik.unigui.editorkit.scene.SceneTransformGizmo;
+import dev.sixik.unigui.editorkit.scene.SceneTransformHistory;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.LinearBox;
 import dev.sixik.unigui.widgets.containers.StackPanel;
@@ -46,10 +44,6 @@ public final class UnityEditorSceneView extends LinearBox {
      */
     private static final float FIELD_OF_VIEW = 48.0f;
     /**
-     * Maximum movement in UI units for a background press to count as a click.
-     */
-    private static final float CLICK_DISTANCE = 3.0f;
-    /**
      * Origin of the default XZ work plane, in scene units.
      */
     private static final MutableVec3 PLANE_ORIGIN = new MutableVec3();
@@ -62,22 +56,16 @@ public final class UnityEditorSceneView extends LinearBox {
      * Viewport rendering the shared scene graph.
      */
     private final Scene3D viewport;
-    /**
-     * On-screen translation, rotation and scale handles.
-     */
-    private final SceneTransformGizmo gizmo;
+    /** Reusable scene editing tools, picking and screen-space guides. */
+    private final SceneEditorViewport<UnitySceneObject> editor;
+    /** Selection shared with the scene hierarchy and inspector. */
+    private final EditorSelection<UnitySceneObject> selection;
+    /** Keeps the demo's outlines and frame button synchronized with the scene selection. */
+    private final SignalSubscription selectionSubscription;
     /**
      * Tracks the shared tool selection for buttons and keyboard shortcuts.
      */
     private final UnityToolsOverlay tools;
-    /**
-     * Initial floor acts as editable scenery in Hierarchy and as background in Scene.
-     */
-    private final SceneNode ground;
-    /**
-     * Receives a viewport selection or a null selection on a background click.
-     */
-    private final Consumer<SceneNode> onPick;
     /**
      * Refreshes Inspector fields after dragging a handle.
      */
@@ -102,10 +90,6 @@ public final class UnityEditorSceneView extends LinearBox {
      * Outlines and light and fog guides drawn over the scene.
      */
     private final UnitySceneOverlay overlay;
-    /**
-     * Translates viewport-local commands by the layout position in UI units.
-     */
-    private final Transform canvasOffset = new Transform();
     /**
      * Wire color in Wireframe mode, light over the dark background.
      */
@@ -135,10 +119,6 @@ public final class UnityEditorSceneView extends LinearBox {
      */
     private final int topBarIndex;
     /**
-     * Active transform mode, or null for tools without handles.
-     */
-    private SceneTransformGizmo.Mode mode = SceneTransformGizmo.Mode.MOVE;
-    /**
      * Whether scene transformations are allowed in the current play state.
      */
     private boolean editable = true;
@@ -154,18 +134,6 @@ public final class UnityEditorSceneView extends LinearBox {
      * Scratch world-space point on the work plane, in scene units.
      */
     private final MutableVec3 dropPoint = new MutableVec3();
-    /**
-     * Pointer captured by a handle, or -1.
-     */
-    private int gizmoPointer = -1;
-    /**
-     * Pointer pressed on empty background, or -1.
-     */
-    private int backgroundPointer = -1;
-    /**
-     * Background press coordinates in viewport units.
-     */
-    private float pressX, pressY;
 
     /**
      * Creates an isolated empty scene view for callers that only need the widget shell.
@@ -186,9 +154,25 @@ public final class UnityEditorSceneView extends LinearBox {
      */
     UnityEditorSceneView(Scene scene, SceneNode ground, Consumer<SceneNode> onPick,
                          Consumer<UnitySceneObject> onTransform) {
+        this(scene, ground, new EditorSelection<>(), new SceneTransformHistory<>(scene, new EditorHistory(100),
+                UnityRotationState::capture), (object, additive) -> onPick.accept(object), onTransform);
+    }
+
+    /**
+     * Connects the viewport to the editor's shared selection and history.
+     *
+     * @param scene editable scene graph
+     * @param ground floor treated as background
+     * @param selection selection shared with Hierarchy and Inspector
+     * @param transforms transform history shared by the editor panels
+     * @param onPick handles the selected editor object or a background click with additive modifiers
+     * @param onTransform refreshes live transform fields
+     */
+    UnityEditorSceneView(Scene scene, SceneNode ground, EditorSelection<UnitySceneObject> selection,
+                         SceneTransformHistory<UnitySceneObject> transforms,
+                         BiConsumer<UnitySceneObject, Boolean> onPick, Consumer<UnitySceneObject> onTransform) {
         super(Orientation.VERTICAL);
-        this.ground = ground;
-        this.onPick = onPick;
+        this.selection = selection;
         this.onTransform = onTransform;
         spacing(0.0f);
         focusable(true);
@@ -198,20 +182,16 @@ public final class UnityEditorSceneView extends LinearBox {
         viewport = new Scene3D(scene).highlightObjects(false).highlightBlocks(false).maxZoomDistance(64.0f);
         viewport.clearColor().set(0.09f, 0.105f, 0.135f, 1.0f);
         viewport.camera().setPerspective((float) Math.toRadians(FIELD_OF_VIEW), 0.05f, 128.0f);
-        viewport.layout(style -> style.sizePercent(100.0f, 100.0f));
-        gizmo = new SceneTransformGizmo(viewport, this::invalidateOverlay);
         overlay = new UnitySceneOverlay(viewport);
+        editor = new SceneEditorViewport<>(viewport, selection, node -> resolveItem(node, ground), transforms);
+        editor.onPick(onPick);
+        editor.onTransform(this::notifyTransform);
+        editor.snappingWhen(() -> options.snap || editor.controlDown());
+        editor.guides(this::paintGuides, overlay::pickLight);
         // Wireframes are drawn by the scene renderer from the geometry it renders, Minecraft content included.
         Predicate<SceneNode> wireSelected = node -> UnitySceneOverlay.isSelected(node, selectedObjects);
         edgesOnly = new SceneWireframe(WIRE_LIGHT, WIRE_SELECTED, false, wireSelected);
         shadedEdges = new SceneWireframe(WIRE_DARK, WIRE_SELECTED, true, wireSelected);
-        viewport.renderer((draw, widget) -> compositeViewport(draw));
-        viewport.onNodeHover(event -> invalidateOverlay());
-        viewport.onNodeClick(event -> onPick.accept(event.node() == ground ? null : event.node()));
-        viewport.on(PointerPressedEvent.TYPE, this::press);
-        viewport.on(PointerMovedEvent.TYPE, this::move);
-        viewport.on(PointerReleasedEvent.TYPE, this::release);
-        viewport.on(PointerExitedEvent.TYPE, event -> gizmo.clearHover());
         viewport.on(DragOverEvent.TYPE, event -> {
             if (event.phase() != EventPhase.CAPTURE && prefabDropPoint(event.session()) != null) event.accept(viewport);
         });
@@ -246,29 +226,23 @@ public final class UnityEditorSceneView extends LinearBox {
         addChild(UnityStyles.separatorLine());
         StackPanel host = new StackPanel();
         host.layout(style -> style.widthPercent(100.0f).height(0.0f).flexGrow(1.0f).flexShrink(1.0f));
-        host.addChild(viewport);
-        tools = new UnityToolsOverlay(host, UnitySceneToolbar.Tool.MOVE, tool -> {
-            finishGizmo();
-            mode = switch (tool) {
-                case MOVE, TRANSFORM -> SceneTransformGizmo.Mode.MOVE;
-                case ROTATE -> SceneTransformGizmo.Mode.ROTATE;
-                case SCALE -> SceneTransformGizmo.Mode.SCALE;
-                default -> null;
-            };
-            if (mode != null) gizmo.mode(mode);
-            updateGizmoSelection();
-        });
+        host.addChild(editor);
+        tools = new UnityToolsOverlay(host, UnitySceneToolbar.Tool.MOVE, tool -> editor.tool(switch (tool) {
+            case MOVE, TRANSFORM -> SceneTransformGizmo.Mode.MOVE;
+            case ROTATE -> SceneTransformGizmo.Mode.ROTATE;
+            case SCALE -> SceneTransformGizmo.Mode.SCALE;
+            default -> null;
+        }));
         addChild(host);
+        selectionSubscription = selection.subscribe(this::updateSelection);
     }
 
     /**
      * Applies the top bar settings to the handles and the viewport. Only this view changes.
      */
     private void applyOptions() {
-        finishGizmo();
-        gizmo.space(options.space);
-        gizmo.pivot(options.pivot);
-        gizmo.snapSteps(options.moveStep, options.rotateStep, options.scaleStep);
+        editor.axes(options.space, options.pivot);
+        editor.snapSteps(options.moveStep, options.rotateStep, options.scaleStep);
         viewport.sceneLighting(options.lighting);
         viewport.wireframe(switch (options.drawMode) {
             case SHADED -> null;
@@ -278,65 +252,37 @@ public final class UnityEditorSceneView extends LinearBox {
     }
 
     /**
-     * Refreshes the viewport's 2D commands while retaining its scene texture.
-     */
-    private void invalidateOverlay() {
-        viewport.invalidate(InvalidationFlags.VISUAL);
-    }
-
-    /**
-     * Draws editor guides with the viewport's camera in local canvas coordinates.
+     * Draws editor guides and handles with the viewport camera.
      *
      * @param draw canvas with its origin at the viewport's top-left corner
      */
     void paintViewportOverlay(RenderContext draw) {
+        editor.paintOverlay(draw);
+    }
+
+    /**
+     * Paints the scene-specific outlines, fog volumes and light icons.
+     *
+     * @param draw camera-aligned overlay context
+     */
+    private void paintGuides(RenderContext draw) {
         try (ProfileScope ignored = UiProfiler.active(uiContext()).scope("UnityScene.outline")) {
-            overlay.paintOutlines(draw, selectedObjects, hoveredObject());
+            overlay.paintOutlines(draw, selectedObjects, editor.hoveredItem());
         }
         overlay.paintFog(draw, selectedObjects);
         overlay.paintLights(draw, selectedObjects);
-        gizmo.paint(draw);
     }
 
     /**
-     * Draws the cached scene texture and editor guides in the screen's draw list.
+     * Finds the owning Hierarchy object for a hit.
      *
-     * @param draw viewport draw scope in layout coordinates
+     * @param node geometric hit
+     * @param ground object treated as background
+     * @return Unity scene object, or null for background
      */
-    private void compositeViewport(DrawScope draw) {
-        if (!viewport.displayed()) return;
-        TextureHandle texture = viewport.texture();
-        if (texture == null) return;
-        var bounds = viewport.layoutBounds();
-        draw.texture(texture, bounds.x(), bounds.y(), bounds.width(), bounds.height(), Paint.fill(viewport.tint()));
-
-        RenderContext context = draw.context();
-        canvasOffset.position().set(bounds.x(), bounds.y());
-        context.pushTransform(bounds, viewport.transform());
-        try {
-            context.pushClip(bounds.x(), bounds.y(), bounds.width(), bounds.height());
-            try {
-                context.pushTransform(bounds, canvasOffset);
-                try {
-                    paintViewportOverlay(context);
-                } finally {
-                    context.popTransform();
-                }
-            } finally {
-                context.popClip();
-            }
-        } finally {
-            context.popTransform();
-        }
-    }
-
-    /**
-     * @return the editor object under the pointer, or null over the ground, the background or while dragging
-     */
-    private UnitySceneObject hoveredObject() {
-        if (gizmoPointer >= 0 || gizmo.dragging()) return null;
-        for (SceneNode node = viewport.hoveredNode(); node != null && node != ground; node = node.parent()) {
-            if (node instanceof UnitySceneObject object) return object;
+    private static UnitySceneObject resolveItem(SceneNode node, SceneNode ground) {
+        for (SceneNode current = node; current != null && current != ground; current = current.parent()) {
+            if (current instanceof UnitySceneObject object) return object;
         }
         return null;
     }
@@ -412,167 +358,66 @@ public final class UnityEditorSceneView extends LinearBox {
      * @param object newly selected object, or null
      */
     void selectObject(UnitySceneObject object) {
-        selectObjects(object == null ? List.of() : List.of(object), object);
+        selection.set(object == null ? List.of() : List.of(object), object);
     }
 
     /**
-     * Places the handles on several objects. They move, rotate and scale together around the active
-     * object pivot or the selection center.
+     * Updates Unity-specific selection visuals and camera actions from the shared selection.
      *
-     * @param objects every selected object
-     * @param active  active object, or null
+     * @param state active item and selected items in order
      */
-    void selectObjects(List<UnitySceneObject> objects, UnitySceneObject active) {
-        List<UnitySceneObject> next = active == null ? List.of() : List.copyOf(objects);
-        if (selected == active && selectedObjects.equals(next)) return;
-        finishGizmo();
-        selected = active;
-        selectedObjects = next;
-        updateGizmoSelection();
-        frameButton.enabled(active != null);
-        // The wireframe pass colors selected edges in the scene texture.
-        if (viewport.wireframe() != null) viewport.requestRender();
+    private void updateSelection(EditorSelection.State<UnitySceneObject> state) {
+        selected = state.active();
+        selectedObjects = state.items();
+        frameButton.enabled(selected != null);
     }
 
     /**
      * Enables or disables scene edits while leaving navigation available.
      *
-     * @param editable whether any transform handle can be used
+     * @param editable whether transform handles and prefab placement may edit the scene
      */
     void setEditable(boolean editable) {
-        finishGizmo();
+        editor.editable(editable);
         this.editable = editable;
-        updateGizmoSelection();
     }
 
-    /**
-     * Shows the selected object's handles when the active tool and play state allow editing.
-     */
-    private void updateGizmoSelection() {
-        if (editable && mode != null) gizmo.select(selected, selectedObjects);
-        else gizmo.select(null);
-    }
-
-    /**
-     * @param event primary pointer press in the viewport
-     */
-    private void press(PointerPressedEvent event) {
-        if (!atViewport(event) || event.isCancelled() || event.button() != PointerButton.PRIMARY
-                || uiContext() == null) return;
-        if (gizmoPointer >= 0) {
-            event.cancel();
-            return;
-        }
-        if (uiContext().capturedPointer(event.pointerId()) != null) return;
-        SceneNode hit = viewport.pickNode(event.localX(), event.localY());
-        backgroundPointer = -1;
-        UnitySceneObject light;
-        if (gizmo.begin(event.localX(), event.localY())) {
-            gizmoPointer = event.pointerId();
-            uiContext().capturePointer(gizmoPointer, viewport);
-            event.cancel();
-        } else if ((light = overlay.pickLight(event.localX(), event.localY())) != null) {
-            // Light icons sit in front of the geometry: select the light instead of orbiting or picking a mesh.
-            onPick.accept(light);
-            event.cancel();
-        } else if (hit == null) {
-            backgroundPointer = event.pointerId();
-            pressX = event.localX();
-            pressY = event.localY();
-        }
-    }
-
-    /**
-     * @param event pointer movement in the viewport
-     */
-    private void move(PointerMovedEvent event) {
-        if (!atViewport(event) || uiContext() == null) return;
-        if (gizmoPointer == event.pointerId()) {
-            gizmo.drag(event.localX(), event.localY(), snapping());
-            notifyTransform();
-            event.cancel();
-            return;
-        }
-        if (backgroundPointer == event.pointerId() && !withinClickDistance(event)) backgroundPointer = -1;
-        if (uiContext().capturedPointer(event.pointerId()) == null) gizmo.hover(event.localX(), event.localY());
-    }
-
-    /**
-     * @param event pointer release in the viewport
-     */
-    private void release(PointerReleasedEvent event) {
-        if (!atViewport(event) || event.button() != PointerButton.PRIMARY) return;
-        if (gizmoPointer == event.pointerId()) {
-            gizmo.drag(event.localX(), event.localY(), snapping());
-            notifyTransform();
-            finishGizmo();
-            event.cancel();
-        } else if (backgroundPointer == event.pointerId()) {
-            backgroundPointer = -1;
-            if (!event.isCancelled() && withinClickDistance(event)
-                    && viewport.pickNode(event.localX(), event.localY()) == null) onPick.accept(null);
-        }
-    }
-
-    /**
-     * Snapping is on while the magnet toggle is on, and temporarily while Ctrl (or Cmd) is held, as in Unity.
-     *
-     * @return whether the current drag snaps to the configured steps
-     */
-    private boolean snapping() {
-        return options.snap || uiContext() != null && uiContext().keyboard().isAnyDown(KeyCodes.LEFT_CONTROL,
-                KeyCodes.RIGHT_CONTROL, KeyCodes.LEFT_SUPER, KeyCodes.RIGHT_SUPER);
-    }
-
-    /**
-     * Refreshes the Inspector for every object moved by the handles.
-     */
+    /** Refreshes the Inspector's shared transform fields after moving the selection. */
     private void notifyTransform() {
-        for (UnitySceneObject object : selectedObjects) onTransform.accept(object);
+        if (selected != null) onTransform.accept(selected);
     }
 
     /**
-     * Releases the pointer after dragging a handle.
+     * Checks whether a gizmo gesture is active.
+     *
+     * @return whether a transform gesture can be canceled
      */
-    private void finishGizmo() {
-        if (gizmoPointer < 0) return;
-        if (uiContext() != null) uiContext().releasePointer(gizmoPointer, viewport);
-        gizmoPointer = -1;
-        gizmo.end();
+    boolean draggingTransform() {
+        return editor.dragging();
     }
 
     /**
-     * {@inheritDoc}
+     * Rolls back a live gizmo gesture.
+     *
+     * @return whether a gesture was canceled
      */
+    boolean cancelGizmo() {
+        return editor.cancelDrag();
+    }
+
+    /** {@inheritDoc} */
     @Override
     public void tick(FrameContext frame) {
         UnityPlayMode.tick(viewport.scene(), frame);
         UnitySceneOverlay.syncSceneLighting(viewport.scene());
-        if (gizmoPointer >= 0 && (uiContext() == null
-                || uiContext().capturedPointer(gizmoPointer) != viewport)) finishGizmo();
         super.tick(frame);
     }
 
-    /**
-     * Checks whether a pointer event targets the scene texture itself.
-     *
-     * @param event routed input
-     * @return true for viewport target events
-     */
-    private boolean atViewport(PointerEvent event) {
-        return event.target() == viewport && event.phase() == EventPhase.TARGET;
-    }
-
-    /**
-     * Compares the squared distance from the background press with the click radius squared.
-     *
-     * @param event current pointer position in viewport units
-     * @return true inside the click radius
-     */
-    private boolean withinClickDistance(PointerEvent event) {
-        float dx = event.localX() - pressX;
-        float dy = event.localY() - pressY;
-        return dx * dx + dy * dy < CLICK_DISTANCE * CLICK_DISTANCE;
+    /** {@inheritDoc} */
+    @Override
+    public void dispose() {
+        selectionSubscription.close();
+        super.dispose();
     }
 
     /**

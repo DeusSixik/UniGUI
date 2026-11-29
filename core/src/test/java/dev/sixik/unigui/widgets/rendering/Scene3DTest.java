@@ -799,6 +799,45 @@ class Scene3DTest {
     }
 
     /**
+     * A stretched target can be taller than its 3D pass even at the default logical canvas size.
+     * Pointer mapping and screen guides both use the portion occupied by the pass.
+     */
+    @Test
+    void canvasOverlayAndPointerExcludeUnusedAreaOfStretchedTexture() {
+        Harness h = new Harness();
+        h.scene.textureSize(400, 480).fit(ImageFit.STRETCH);
+        h.scene.canvasOverlay((context, width, height) -> {
+            assertEquals(200, width, EPS);
+            assertEquals(120, height, EPS);
+            context.rect(0, 0, width, height, Paint.fill(new MutableColor(1, 1, 1, 1)));
+        });
+
+        h.render();
+
+        MutableVec2 point = new MutableVec2();
+        assertTrue(h.scene.canvasPoint(100, 30, point, false));
+        assertEquals(100, point.x(), EPS);
+        assertEquals(60, point.y(), EPS);
+        assertSame(h.node, h.scene.pickNode(100, 30));
+        assertFalse(h.scene.canvasPoint(100, 90, point, false));
+        assertNull(h.scene.pickNode(100, 90));
+        assertTrue(h.scene.canvasPoint(100, 90, point, true));
+        assertEquals(180, point.y(), EPS);
+
+        List<DrawCommand> commands = h.screen.commands();
+        assertEquals(DrawCommandType.PUSH_CLIP, commands.get(1).type());
+        RectView clip = commands.get(1).bounds();
+        assertEquals(30, clip.x(), EPS);
+        assertEquals(20, clip.y(), EPS);
+        assertEquals(200, clip.width(), EPS);
+        assertEquals(60, clip.height(), EPS);
+        var transforms = commands.get(2).transformStack();
+        var transform = transforms.get(transforms.size() - 1).transform();
+        assertEquals(1, transform.scale().x(), EPS);
+        assertEquals(0.5f, transform.scale().y(), EPS);
+    }
+
+    /**
      * Native device double with controllable focus and motion.
      */
     private static final class CaptureDevice implements MouseCapture.Device {

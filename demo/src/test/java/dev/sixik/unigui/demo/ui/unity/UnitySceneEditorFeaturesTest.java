@@ -19,7 +19,7 @@ import dev.sixik.unigui.api.scene.SpotShadows;
 import dev.sixik.unigui.api.screen.UniScreen;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.demo.ui.scene.SceneTransformGizmo;
+import dev.sixik.unigui.editorkit.scene.SceneTransformGizmo;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.containers.PanelWidget;
 import dev.sixik.unigui.widgets.docking.DockingRoot;
@@ -112,6 +112,35 @@ class UnitySceneEditorFeaturesTest {
         assertEquals(0, sphere.position(new MutableVec3()).z(), EPSILON);
         assertEquals(20, cube.angles().y(), EPSILON);
         assertEquals(0, sphere.angles().y(), EPSILON);
+
+        assertTrue(fixture.pressKey(KeyCodes.Z, KeyModifiers.CONTROL));
+        assertEquals(-1.35, cube.position(new MutableVec3()).x(), EPSILON);
+        assertEquals(0.1, sphere.position(new MutableVec3()).x(), EPSILON);
+        assertEquals("", fields.get(0).text());
+        assertTrue(fixture.pressKey(KeyCodes.Z, KeyModifiers.CONTROL | KeyModifiers.SHIFT));
+        assertEquals(3, cube.position(new MutableVec3()).x(), EPSILON);
+        assertEquals(3, sphere.position(new MutableVec3()).x(), EPSILON);
+    }
+
+    @Test
+    void focusedInspectorFieldGroupsTypingAndUpdatesWhenUndone() {
+        Fixture fixture = layout();
+        TreeViewNode cubeRow = fixture.props().child(0);
+        UnitySceneObject cube = cubeRow.userData(UnitySceneObject.class);
+        fixture.clickRow(cubeRow);
+        NumberField positionY = descendants(fixture.inspector, NumberField.class).get(1);
+        fixture.viewport.uiContext().focusManager().requestFocus(positionY);
+        assertTrue(fixture.pressKey(KeyCodes.A, KeyModifiers.CONTROL));
+        assertTrue(fixture.input.textInput('1', 0));
+        assertTrue(fixture.input.textInput('2', 0));
+        assertEquals(12, cube.position(new MutableVec3()).y(), EPSILON);
+
+        assertTrue(fixture.pressKey(KeyCodes.Z, KeyModifiers.CONTROL));
+        assertEquals(0.5, cube.position(new MutableVec3()).y(), EPSILON);
+        assertEquals(0.5, positionY.value(), EPSILON);
+        assertTrue(fixture.pressKey(KeyCodes.Y, KeyModifiers.CONTROL));
+        assertEquals(12, cube.position(new MutableVec3()).y(), EPSILON);
+        assertEquals(12, positionY.value(), EPSILON);
     }
 
     /** Duplicate copies every selected subtree and selects the copies; Delete removes them together. */
@@ -135,6 +164,20 @@ class UnitySceneEditorFeaturesTest {
         for (UnitySceneObject copy : copies) assertNull(copy.scene());
     }
 
+    @Test
+    void contextMenuAndEditMenuUseTheSameObjectClipboard() {
+        Fixture fixture = layout();
+        TreeViewNode cubeRow = fixture.props().child(0);
+        RectView bounds = cubeRow.rowButton().layoutBounds();
+        fixture.input.pointerPressed(bounds.x() + bounds.width() / 2, bounds.y() + bounds.height() / 2,
+                0, PointerButton.SECONDARY);
+        fixture.clickMenuItem("Copy");
+        descendants(fixture.root, Button.class).stream().filter(button -> "Edit".equals(button.text()))
+                .findFirst().orElseThrow().click();
+        fixture.clickMenuItem("Paste");
+        assertEquals("Cube (1)", fixture.hierarchy().selectedObject().name());
+    }
+
     /** One drag of the X handle moves every selected object by the same world offset around their center. */
     @Test
     void gizmo_movesSeveralObjectsTogether() {
@@ -156,6 +199,34 @@ class UnitySceneEditorFeaturesTest {
         assertEquals(capsuleBefore.x() + radius * 0.5f, capsuleAfter.x(), EPSILON);
         assertEquals(cubeBefore.y(), cubeAfter.y(), EPSILON);
         assertEquals(capsuleBefore.z(), capsuleAfter.z(), EPSILON);
+
+        assertTrue(fixture.pressKey(KeyCodes.Z, KeyModifiers.CONTROL));
+        assertEquals(cubeBefore.x(), worldPivot(cube).x(), EPSILON);
+        assertEquals(capsuleBefore.x(), worldPivot(capsule).x(), EPSILON);
+        assertFalse(fixture.pressKey(KeyCodes.Z, KeyModifiers.CONTROL));
+        assertTrue(fixture.pressKey(KeyCodes.Y, KeyModifiers.CONTROL));
+        assertEquals(cubeAfter.x(), worldPivot(cube).x(), EPSILON);
+        assertEquals(capsuleAfter.x(), worldPivot(capsule).x(), EPSILON);
+    }
+
+    @Test
+    void escapeRestoresTheGizmoTargetsAndReleasesCapture() {
+        Fixture fixture = layout();
+        TreeViewNode cubeRow = fixture.props().child(0);
+        UnitySceneObject cube = cubeRow.userData(UnitySceneObject.class);
+        fixture.clickRow(cubeRow);
+        MutableVec3 before = worldPivot(cube);
+        fixture.viewport.orbit().setOrbit(before, 7.0f, 0.45, 0.3);
+
+        fixture.dragAxis(before, new MutableVec3(1, 0, 0), 0.5f, () -> {
+            assertSame(fixture.viewport, fixture.viewport.uiContext().capturedPointer(0));
+            assertTrue(worldPivot(cube).x() > before.x());
+            assertTrue(fixture.pressKey(KeyCodes.ESCAPE, 0));
+            assertNull(fixture.viewport.uiContext().capturedPointer(0));
+        });
+
+        assertEquals(before.x(), worldPivot(cube).x(), EPSILON);
+        assertFalse(fixture.pressKey(KeyCodes.Z, KeyModifiers.CONTROL));
     }
 
     /** With snapping on, or while Ctrl is held, a global move lands the pivot on the grid step. */
@@ -981,11 +1052,16 @@ class UnitySceneEditorFeaturesTest {
         /** @param label create menu command */
         void choose(String label) {
             descendants(hierarchyPanel, UnityCreateButton.class).get(0).click();
+            clickMenuItem(label);
+            relayout();
+        }
+
+        /** @param label command in the open context menu */
+        void clickMenuItem(String label) {
             ContextMenu menu = descendants(root, ContextMenu.class).stream().filter(ContextMenu::opened)
                     .findFirst().orElseThrow();
             menu.itemWidgets().stream().filter(Button.class::isInstance).map(Button.class::cast)
                     .filter(button -> label.equals(button.text())).findFirst().orElseThrow().click();
-            relayout();
         }
 
         /**
@@ -997,6 +1073,17 @@ class UnitySceneEditorFeaturesTest {
          * @return handle length in scene units
          */
         float dragAxis(MutableVec3 pivot, MutableVec3 axis, float amount) {
+            return dragAxis(pivot, axis, amount, () -> {});
+        }
+
+        /**
+         * @param pivot world-space handle center
+         * @param axis unit world direction
+         * @param amount drag in projected handle lengths
+         * @param beforeRelease action while the pointer is still down
+         * @return handle length in scene units
+         */
+        float dragAxis(MutableVec3 pivot, MutableVec3 axis, float amount, Runnable beforeRelease) {
             relayout();
             MutableVec3 center = new MutableVec3(), side = new MutableVec3(), handle = new MutableVec3();
             assertTrue(viewport.camera().project(pivot, center));
@@ -1010,6 +1097,7 @@ class UnitySceneEditorFeaturesTest {
             float dx = amount * (handle.x() - center.x()), dy = amount * (handle.y() - center.y());
             input.pointerPressed(x, y, 0, PointerButton.PRIMARY);
             input.pointerMoved(x + dx, y + dy, 0);
+            beforeRelease.run();
             input.pointerReleased(x + dx, y + dy, 0, PointerButton.PRIMARY);
             return radius;
         }

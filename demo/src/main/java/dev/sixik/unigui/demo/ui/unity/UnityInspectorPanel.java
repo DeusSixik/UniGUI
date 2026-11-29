@@ -6,10 +6,12 @@ import dev.sixik.unigui.api.layout.Alignment;
 import dev.sixik.unigui.api.layout.Overflow;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.MutableVec3;
-import dev.sixik.unigui.api.math.Vec3View;
 import dev.sixik.unigui.api.scene.FogVolume;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.editorkit.EditorInspector;
+import dev.sixik.unigui.editorkit.EditorSelection;
+import dev.sixik.unigui.editorkit.scene.SceneTransformHistory;
 import dev.sixik.unigui.widgets.containers.*;
 import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.display.CanvasWidget;
@@ -91,6 +93,9 @@ public class UnityInspectorPanel extends LinearBox {
      * Every selected scene node edited together, including the active one.
      */
     private List<UnitySceneObject> targets = List.of();
+    /** Typed property bindings for the Unity-styled Transform section. */
+    private final EditorInspector<UnitySceneObject> transforms = new EditorInspector<>();
+
     /**
      * Light component, shown when every target is a light.
      */
@@ -138,18 +143,6 @@ public class UnityInspectorPanel extends LinearBox {
      * Message displayed when the scene selection is empty.
      */
     private final Label emptySelection = new Label("Select an object in Hierarchy or Scene");
-    /**
-     * Controls for the local position in scene units.
-     */
-    private UnityPropertyRows.VectorFields positionFields;
-    /**
-     * Controls for the local Euler angles in degrees.
-     */
-    private UnityPropertyRows.VectorFields rotationFields;
-    /**
-     * Controls for the local scale factors.
-     */
-    private UnityPropertyRows.VectorFields scaleFields;
     /**
      * Buffer reused to refresh the three transform rows.
      */
@@ -402,9 +395,9 @@ public class UnityInspectorPanel extends LinearBox {
         transformSection.removable(false);
         scrollContent.addChild(transformSection);
         if (onObjectEdited != null) {
-            positionFields = addVector("Position", 0, (object, out) -> object.position(out), UnitySceneObject::setPosition);
-            rotationFields = addVector("Rotation", 0, UnitySceneObject::angles, UnitySceneObject::setAngles);
-            scaleFields = addVector("Scale", 1, (object, out) -> object.scale(out), UnitySceneObject::setScale);
+            addVector("Position", 0, (object, out) -> object.position(out), UnitySceneObject::setPosition);
+            addVector("Rotation", 0, UnitySceneObject::angles, UnitySceneObject::setAngles);
+            addVector("Scale", 1, (object, out) -> object.scale(out), UnitySceneObject::setScale);
             return;
         }
 
@@ -1420,6 +1413,7 @@ public class UnityInspectorPanel extends LinearBox {
         boolean changed = targetObject != active;
         targetObject = active;
         targets = List.copyOf(next);
+        transforms.setTargets(new EditorSelection.State<>(targets, active));
         if (changed && selectedPrefab == null) refreshPreview();
         boolean selected = active != null;
         scrollContent.visibility(selected ? Visibility.VISIBLE : Visibility.COLLAPSED);
@@ -1442,7 +1436,6 @@ public class UnityInspectorPanel extends LinearBox {
         } finally {
             loadingTarget = false;
         }
-        refreshTransform(active);
         refreshComponents();
     }
 
@@ -1468,34 +1461,37 @@ public class UnityInspectorPanel extends LinearBox {
      * @param object scene object edited by the gizmo
      */
     void refreshTransform(UnitySceneObject object) {
-        if (object == null || !targets.contains(object) || positionFields == null) return;
-        showVector(positionFields, (target, out) -> target.position(out));
-        showVector(rotationFields, UnitySceneObject::angles);
-        showVector(scaleFields, (target, out) -> target.scale(out));
+        if (object != null && targets.contains(object)) transforms.refresh();
     }
 
     /**
-     * Shows one Transform row, with a dash on each axis whose value differs between the targets.
+     * Shares the scene viewport's transform history with the Inspector's numeric fields.
      *
-     * @param fields row inputs
-     * @param read   reads the property of one object
+     * @param history records completed field and viewport changes
      */
-    private void showVector(UnityPropertyRows.VectorFields fields, VectorRead read) {
-        MutableVec3 first = read.get(targetObject, new MutableVec3());
-        boolean mixedX = false, mixedY = false, mixedZ = false;
-        for (UnitySceneObject target : targets) {
-            Vec3View value = read.get(target, transformValue);
-            mixedX |= value.x() != first.x();
-            mixedY |= value.y() != first.y();
-            mixedZ |= value.z() != first.z();
-        }
-        if (targets.size() < 2) {
-            fields.set(first);
-            return;
-        }
-        showNumber(fields.x(), first.x(), mixedX);
-        showNumber(fields.y(), first.y(), mixedY);
-        showNumber(fields.z(), first.z(), mixedZ);
+    void useTransformHistory(SceneTransformHistory<UnitySceneObject> history) {
+        transforms.onBeginEdit((field, objects) -> {
+            var edit = history.begin(objects);
+            return edit::commit;
+        });
+    }
+
+    /** @return whether a field has an edit waiting to be committed */
+    boolean hasPendingTransformEdit() {
+        return transforms.hasPendingEdit();
+    }
+
+    /** Commits all numeric changes made in the current field interaction as one edit. */
+    void finishTransformEdit() {
+        transforms.finishEdit();
+    }
+
+    /**
+     * @param target keyboard event target
+     * @return whether the target is a bound Transform field
+     */
+    boolean isTransformField(Widget target) {
+        return transforms.ownsField(target);
     }
 
     /**
@@ -1503,27 +1499,42 @@ public class UnityInspectorPanel extends LinearBox {
      *
      * @param label   row label
      * @param initial initial value on each axis before a scene object is selected
+     * @param read reads the current local property
      * @param apply   applies all components in the property's own units
-     * @return editable inputs for the row
      */
-    private UnityPropertyRows.VectorFields addVector(String label, float initial, VectorRead read, VectorEdit apply) {
+    private void addVector(String label, float initial, VectorRead read, VectorEdit apply) {
         UnityPropertyRows.VectorFields fields = UnityPropertyRows.vectorFields(label, initial, initial, initial);
-        NumberField[] axes = {fields.x(), fields.y(), fields.z()};
-        for (int i = 0; i < 3; i++) {
-            int axis = i;
-            axes[i].onValueChanged(event -> {
-                float value = (float) event.newValue();
-                if (!editable || targetObject == null || !Float.isFinite(value)) return;
-                // Each object keeps its own values on the other axes.
-                for (UnitySceneObject target : targets) {
-                    MutableVec3 current = read.get(target, new MutableVec3());
-                    apply.set(target, axis == 0 ? value : current.x(), axis == 1 ? value : current.y(),
-                            axis == 2 ? value : current.z());
-                }
-            });
-        }
+        bindAxis(label + " X", fields.x(), 0, read, apply);
+        bindAxis(label + " Y", fields.y(), 1, read, apply);
+        bindAxis(label + " Z", fields.z(), 2, read, apply);
         transformSection.addPropertyRow(fields.row());
-        return fields;
+    }
+
+    /**
+     * @param label property name including the axis
+     * @param field styled Unity input
+     * @param axis component index, 0 for X, 1 for Y, 2 for Z
+     * @param read reads the complete vector
+     * @param apply writes the changed component and preserves the other two
+     */
+    private void bindAxis(String label, NumberField field, int axis, VectorRead read, VectorEdit apply) {
+        transforms.bind(new EditorInspector.Property<>(label, object -> {
+            MutableVec3 current = read.get(object, transformValue);
+            return (double) switch (axis) {
+                case 0 -> current.x();
+                case 1 -> current.y();
+                default -> current.z();
+            };
+        }, (object, number) -> {
+            float value = number.floatValue();
+            if (!Float.isFinite(value)) return;
+            MutableVec3 current = read.get(object, transformValue);
+            apply.set(object, axis == 0 ? value : current.x(), axis == 1 ? value : current.y(),
+                    axis == 2 ? value : current.z());
+        }), EditorInspector.numberField(field, value -> {
+            if (value.targetCount() == 1) field.silentValue(value.value());
+            else if (value.targetCount() > 1) showNumber(field, value.value(), value.mixed());
+        }));
     }
 
     /**
@@ -1562,6 +1573,7 @@ public class UnityInspectorPanel extends LinearBox {
      */
     void setEditable(boolean editable) {
         this.editable = editable;
+        transforms.editable(editable);
         scrollContent.enabled(editable);
     }
 

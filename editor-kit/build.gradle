@@ -1,0 +1,40 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+}
+
+group = rootProject.findProperty('maven_group') ?: 'dev.sixik'
+version = rootProject.findProperty('mod_version') ?: 'unspecified'
+
+repositories {
+    mavenCentral()
+}
+
+base {
+    archivesName = "${rootProject.findProperty('archives_name') ?: 'unigui'}-editor-kit"
+}
+
+dependencies {
+    api project(':core')
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'it.unimi.dsi:fastutil:7.1.0'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+}
+
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            artifactId = base.archivesName.get()
+            from components.java
+        }
+    }
+}

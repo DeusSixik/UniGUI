@@ -128,7 +128,7 @@ class SceneGizmoDemoTest {
         var facing = camera.orientation(new MutableQuat());
         assertTrue(fixture.viewport.cameraControls());
         fixture.toggleFly();
-        assertFalse(fixture.viewport.cameraControls());
+        assertEquals(Scene3D.CameraMode.FLY, fixture.viewport.cameraMode());
         assertSame(fixture.viewport, fixture.context.focusManager().focusedWidget());
 
         var displacement = facing.rotate(0, 0, -0.5f, new MutableVec3());
@@ -158,7 +158,7 @@ class SceneGizmoDemoTest {
         assertVector(traveled, camera.position(new MutableVec3()));
         fixture.input.keyReleased(KeyCodes.W, 0, 0);
         fixture.toggleFly();
-        assertTrue(fixture.viewport.cameraControls());
+        assertEquals(Scene3D.CameraMode.ORBIT, fixture.viewport.cameraMode());
         assertVector(orbitPosition, camera.position(new MutableVec3()));
     }
 

@@ -104,7 +104,7 @@ gradle.projectsEvaluated {
 }
 
 subprojects {
-    def minecraftIndependent = project.name in ['core', 'demo']
+    def minecraftIndependent = project.name in ['core', 'demo', 'editor-kit']
     // Forge 26.1+ собирает ForgeGradle 7 (forge/build-fg7.gradle): Loom и общие для Loom настройки к нему не применяются.
     def forgeGradle = unobfuscated && project.name == 'forge'
     ext.versionProject = versionProject

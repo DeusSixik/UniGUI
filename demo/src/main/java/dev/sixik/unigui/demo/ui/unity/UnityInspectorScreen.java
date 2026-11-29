@@ -1,13 +1,14 @@
 package dev.sixik.unigui.demo.ui.unity;
 
 import dev.sixik.unigui.api.core.UnityLikeUIScaleProvider;
+import dev.sixik.unigui.api.editor.CommandManager;
+import dev.sixik.unigui.api.editor.EditorCommand;
 import dev.sixik.unigui.api.event.EventPhase;
 import dev.sixik.unigui.api.event.KeyPressedEvent;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.KeyModifiers;
 import dev.sixik.unigui.api.layout.Align;
 import dev.sixik.unigui.api.math.RectView;
-import dev.sixik.unigui.api.render.UiIcon;
 import dev.sixik.unigui.api.render.UiRenderPolicy;
 import dev.sixik.unigui.api.scene.AmbientLight;
 import dev.sixik.unigui.api.scene.DirectionalLight;
@@ -15,14 +16,13 @@ import dev.sixik.unigui.api.scene.Scene;
 import dev.sixik.unigui.api.screen.UniScreen;
 import dev.sixik.unigui.api.text.Fonts;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.editor.EditorContext;
-import dev.sixik.unigui.editor.EditorLayout;
-import dev.sixik.unigui.editor.EditorPanel;
-import dev.sixik.unigui.editor.EditorShell;
-import dev.sixik.unigui.editor.PanelSlot;
-import dev.sixik.unigui.editor.ToolbarSection;
+import dev.sixik.unigui.editorkit.EditorHistory;
+import dev.sixik.unigui.editorkit.EditorLayout;
+import dev.sixik.unigui.editorkit.EditorSelection;
+import dev.sixik.unigui.editorkit.EditorShell;
+import dev.sixik.unigui.editorkit.EditorWorkspace.Slot;
+import dev.sixik.unigui.editorkit.scene.SceneTransformHistory;
 import dev.sixik.unigui.impl.core.DefaultUIContext;
-import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.docking.DockLayoutSnapshot;
 import dev.sixik.unigui.widgets.docking.DockNode;
@@ -30,14 +30,11 @@ import dev.sixik.unigui.widgets.docking.DockSplitOrientation;
 import dev.sixik.unigui.widgets.feedback.ContextMenu;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.feedback.Popup;
-import dev.sixik.unigui.widgets.feedback.WindowWidget;
 import dev.sixik.unigui.widgets.interaction.Button;
-import dev.sixik.unigui.widgets.interaction.TextArea;
-import dev.sixik.unigui.widgets.interaction.TextInput;
 
 import java.nio.file.Path;
 import java.util.List;
-import java.util.function.Function;
+import java.util.function.BooleanSupplier;
 
 import static dev.sixik.unigui.demo.ui.unity.UnityEditorHierarchyView.GameObjectType;
 
@@ -48,14 +45,12 @@ import static dev.sixik.unigui.demo.ui.unity.UnityEditorHierarchyView.GameObject
  * and a Window menu for restoring closed panels.
  *
  * <p>Builds the common {@link EditorShell} frame (menu bar, toolbar, docking, and Window menu), keeping here
- * only what is specific to Unity: the editor panels themselves, {@link UnityEditorTheme}, and Play/Layers/Layout controls.</p>
+ * only what is specific to Unity: the editor panels themselves and Play/Layers/Layout controls.</p>
  */
 public final class UnityInspectorScreen {
-    /**
-     * Modifiers matched by the editor's object and tool shortcuts.
-     */
-    private static final int SHORTCUT_MODIFIERS = KeyModifiers.CONTROL | KeyModifiers.SHIFT
-            | KeyModifiers.ALT | KeyModifiers.SUPER;
+    /** Shared command IDs used by the Hierarchy context menu. */
+    static final String COPY = "edit.copy", PASTE = "edit.paste", DUPLICATE = "edit.duplicate", DELETE = "edit.delete";
+    private static final String UNDO = "edit.undo", REDO = "edit.redo";
 
     private UnityInspectorScreen() {
     }
@@ -100,6 +95,15 @@ public final class UnityInspectorScreen {
          * Editable graph shared by the Scene and Hierarchy panels.
          */
         final Scene sceneGraph = createSampleScene();
+        /** Selection shared by Hierarchy, Scene and Inspector. */
+        final EditorSelection<UnitySceneObject> selection = new EditorSelection<>();
+        /** Shared keyboard, menu and context menu actions. */
+        final CommandManager commands = new CommandManager();
+        /** Transform history for Edit mode. */
+        final EditorHistory history = new EditorHistory(100);
+        /** Local transforms shared by Inspector and Scene gestures, including editable Euler angles. */
+        final SceneTransformHistory<UnitySceneObject> transforms = new SceneTransformHistory<>(
+                sceneGraph, history, UnityRotationState::capture);
         UnityEditorSceneView scene;
         UnityEditorGameView game;
         UnityEditorHierarchyView hierarchy;
@@ -115,12 +119,19 @@ public final class UnityInspectorScreen {
          */
         boolean paused;
 
+        /** Connects transform history to the editor's Edit and Play lifecycle. */
+        Views() {
+            transforms.recordingWhen(() -> restorePlayState == null);
+            transforms.onRestored(() -> inspector.refreshTransform(selection.state().active()));
+        }
+
         /**
          * Applies the edit lock to every panel that can mutate the shared scene.
          *
          * @param editable whether scene changes are allowed
          */
         void setSceneEditable(boolean editable) {
+            inspector.finishTransformEdit();
             scene.setEditable(editable);
             hierarchy.setEditable(editable);
             inspector.setEditable(editable);
@@ -140,19 +151,19 @@ public final class UnityInspectorScreen {
                 snapshot.restore();
                 restoreComponents.run();
                 restoreHierarchy.run();
-                inspector.setTargetObjects(hierarchy.selectedObjects(), hierarchy.selectedObject());
+                inspector.setTargetObjects(selection.state().items(), selection.state().active());
             };
         }
-    }
 
-    /**
-     * Unity panel descriptor: title, tab icon, dock slot, and window share when reopened from the Window menu.
-     */
-    private record UnityPanel(String id, String title, PanelSlot slot, float share, UiIcon icon,
-                              Function<EditorContext, Widget> factory) implements EditorPanel {
-        @Override
-        public Widget create(EditorContext context) {
-            return factory.apply(context);
+        /** Cancels the active gesture, or undoes the latest committed transform. */
+        void undo() {
+            inspector.finishTransformEdit();
+            if (!scene.cancelGizmo()) history.undo();
+        }
+
+        /** Reapplies the next transform in the edit history. */
+        void redo() {
+            history.redo();
         }
     }
 
@@ -165,92 +176,121 @@ public final class UnityInspectorScreen {
      */
     private static Widget buildRoot(Path prefabDirectory, Runnable closeAction) {
         Views views = new Views();
+        registerCommands(views);
         EditorShell shell = EditorShell.builder()
-                .theme(new UnityEditorTheme())
+                .commands(views.commands)
+                .shortcutScope(widget -> widget != views.project)
                 .title("Unity 2022.3 - SampleScene - PC, Mac & Linux Standalone <DX11>")
-                .menus("File", "Edit", "Assets", "GameObject", "Component", "Window", "Help")
-                .panel(new UnityPanel("scene", "Scene", PanelSlot.CENTER, 0.5f, UnityIcons.SCENE_TAB_ICON,
-                        context -> views.scene = new UnityEditorSceneView(views.sceneGraph,
-                                views.sceneGraph.roots().get(0), node -> {
+                .menu("File").menu("Edit", UNDO, REDO, COPY, PASTE, DUPLICATE, DELETE)
+                .menu("Assets").menu("GameObject").menu("Component").menu("Window").menu("Help")
+                .panel(new EditorShell.Panel("scene", "Scene", Slot.CENTER, 0.5f, UnityIcons.SCENE_TAB_ICON, true,
+                        overlay -> views.scene = new UnityEditorSceneView(views.sceneGraph,
+                                views.sceneGraph.roots().get(0), views.selection, views.transforms, (object, additive) -> {
                             views.project.clearPrefabSelection();
-                            views.hierarchy.selectFromViewport(node);
+                            views.hierarchy.selectFromViewport(object, additive);
                         },
                                 object -> views.inspector.refreshTransform(object))))
-                .panel(new UnityPanel("game", "Game", PanelSlot.CENTER, 0.5f, UnityIcons.GAME_TAB_ICON,
-                        context -> views.game = new UnityEditorGameView(views.sceneGraph)))
-                .panel(new UnityPanel("hierarchy", "Hierarchy", PanelSlot.LEFT, 0.22f, UnityIcons.HIERARCHY_TAB_ICON,
-                        context -> views.hierarchy = new UnityEditorHierarchyView(views.sceneGraph,
-                                context.require(OverlayLayer.class))))
-                .panel(new UnityPanel("inspector", "Inspector", PanelSlot.RIGHT, 0.30f, UnityIcons.INSPECTOR_TAB_ICON,
-                        context -> views.inspector = new UnityInspectorPanel(context.require(OverlayLayer.class),
+                .panel(new EditorShell.Panel("game", "Game", Slot.CENTER, 0.5f, UnityIcons.GAME_TAB_ICON, true,
+                        overlay -> views.game = new UnityEditorGameView(views.sceneGraph)))
+                .panel(new EditorShell.Panel("hierarchy", "Hierarchy", Slot.LEFT, 0.22f, UnityIcons.HIERARCHY_TAB_ICON, true,
+                        overlay -> views.hierarchy = new UnityEditorHierarchyView(views.sceneGraph,
+                                overlay, views.selection, views.commands)))
+                .panel(new EditorShell.Panel("inspector", "Inspector", Slot.RIGHT, 0.30f, UnityIcons.INSPECTOR_TAB_ICON, true,
+                        overlay -> views.inspector = new UnityInspectorPanel(overlay,
                                 object -> views.hierarchy.refreshObject(object))))
-                .panel(new UnityPanel("project", "Project", PanelSlot.BOTTOM, 0.35f, UnityIcons.PROJECT_TAB_ICON,
-                        context -> views.project = new UnityEditorProjectView(context.require(OverlayLayer.class),
+                .panel(new EditorShell.Panel("project", "Project", Slot.BOTTOM, 0.35f, UnityIcons.PROJECT_TAB_ICON, true,
+                        overlay -> views.project = new UnityEditorProjectView(overlay,
                                 new UnityPrefabStore(prefabDirectory))))
-                .panel(new UnityPanel("console", "Console", PanelSlot.BOTTOM, 0.35f, UnityIcons.CONSOLE_TAB_ICON,
-                        context -> views.console = new UnityEditorConsoleView()))
-                .layout(defaultLayout())
-                .layout(EditorLayout.custom("2 by 3", UnityInspectorScreen::buildTwoByThreeLayoutSnapshot))
+                .panel(new EditorShell.Panel("console", "Console", Slot.BOTTOM, 0.35f, UnityIcons.CONSOLE_TAB_ICON, true,
+                        overlay -> views.console = new UnityEditorConsoleView()))
+                .layout("Default", UnityInspectorScreen::defaultLayout)
+                .layout("2 by 3", UnityInspectorScreen::buildTwoByThreeLayoutSnapshot)
                 .menuBarLeading(owner -> UnityIcons.gameObjectCube(14.0f))
                 .menuBarTrailing(owner -> closeButton(closeAction))
-                .toolbar(ToolbarSection.CENTER, owner -> playGroup(views, owner.overlay()))
-                .toolbar(ToolbarSection.RIGHT, owner -> layersButton())
-                .toolbar(ToolbarSection.RIGHT, UnityInspectorScreen::layoutButton)
+                .toolbar(EditorShell.Toolbar.CENTER, owner -> playGroup(views, owner.overlay()))
+                .toolbar(EditorShell.Toolbar.RIGHT, owner -> layersButton())
+                .toolbar(EditorShell.Toolbar.RIGHT, UnityInspectorScreen::layoutButton)
                 .build();
 
-        views.hierarchy.onObjectSelected(object -> {
+        views.inspector.useTransformHistory(views.transforms);
+        views.selection.subscribe(selection -> {
             views.project.clearPrefabSelection();
-            views.scene.selectObjects(views.hierarchy.selectedObjects(), object);
-            views.inspector.setTargetObjects(views.hierarchy.selectedObjects(), object);
+            views.inspector.setTargetObjects(selection.items(), selection.active());
         });
         views.hierarchy.onVisibilityChanged(views.inspector::refreshVisibility);
         views.hierarchy.onSavePrefab(views.project::canSavePrefabs, views.project::savePrefab);
         views.scene.onPlacePrefab(views.hierarchy::placePrefab);
         views.project.connectPrefabs(views.hierarchy::selectedObject, views.hierarchy::draggedObject,
                 views.inspector::showPrefab, prefab -> views.hierarchy.placePrefab(prefab, null));
-        views.inspector.setTargetObject(null);
         Widget root = shell.root();
-        if (root instanceof WidgetBase base) base.focusable(true);
-        root.on(KeyPressedEvent.TYPE, event -> {
-            if (event.phase() != EventPhase.CAPTURE && handleSceneShortcut(event, views)) event.cancel();
-        });
+        root.on(KeyPressedEvent.TYPE, event -> handleSceneShortcut(event, views));
         return root;
     }
 
     /**
-     * Dispatches shortcuts after the focused panel has handled the key.
+     * Wires the editor's actions to the core command registry and the shell's Edit menu.
+     *
+     * @param views coordinated editor panels
+     */
+    private static void registerCommands(Views views) {
+        CommandManager commands = views.commands;
+        commands.register(UNDO, "Undo", views::undo).enabledWhen(() -> views.restorePlayState == null
+                && (views.scene.draggingTransform() || views.inspector.hasPendingTransformEdit()
+                || views.history.canUndo()));
+        commands.register(REDO, "Redo", views::redo).enabledWhen(() -> views.restorePlayState == null
+                && !views.scene.draggingTransform() && !views.inspector.hasPendingTransformEdit()
+                && views.history.canRedo());
+        objectCommand(views, COPY, "Copy", () -> views.hierarchy.selectedObject() != null,
+                () -> views.hierarchy.copySelected());
+        objectCommand(views, PASTE, "Paste", () -> views.hierarchy.canPaste(), () -> views.hierarchy.paste());
+        objectCommand(views, DUPLICATE, "Duplicate", () -> views.hierarchy.canEditSelection(),
+                () -> views.hierarchy.duplicateSelected());
+        objectCommand(views, DELETE, "Delete Selected", () -> views.hierarchy.canEditSelection(),
+                () -> views.hierarchy.deleteSelected());
+        commands.bind(UNDO, KeyCodes.Z, KeyModifiers.CONTROL)
+                .bind(REDO, KeyCodes.Y, KeyModifiers.CONTROL)
+                .bind(REDO, KeyCodes.Z, KeyModifiers.CONTROL | KeyModifiers.SHIFT)
+                .bind(COPY, KeyCodes.C, KeyModifiers.CONTROL)
+                .bind(PASTE, KeyCodes.V, KeyModifiers.CONTROL)
+                .bind(DUPLICATE, KeyCodes.D, KeyModifiers.CONTROL)
+                .bind(DELETE, KeyCodes.DELETE, 0);
+        commands.register("tool.rotate", "Rotate", () -> views.scene.selectTool(UnitySceneToolbar.Tool.ROTATE));
+        commands.register("tool.scale", "Scale", () -> views.scene.selectTool(UnitySceneToolbar.Tool.SCALE));
+        commands.register("tool.move", "Move", () -> views.scene.selectTool(UnitySceneToolbar.Tool.MOVE));
+        commands.bind("tool.rotate", KeyCodes.R, 0).bind("tool.scale", KeyCodes.S, 0).bind("tool.move", 'T', 0);
+    }
+
+    /**
+     * @param views coordinated editor panels
+     * @param id command registry identifier
+     * @param label display label
+     * @param enabled condition checked before execution
+     * @param action operation acting on the selection or clipboard
+     */
+    private static void objectCommand(Views views, String id, String label, BooleanSupplier enabled, Runnable action) {
+        views.commands.register(id, label, () -> {
+            views.scene.cancelGizmo();
+            action.run();
+        }).enabledWhen(enabled);
+    }
+
+    /**
+     * Handles shortcuts specific to scene gestures and focused transform inputs.
      *
      * @param event routed keyboard input
      * @param views coordinated editor panels
-     * @return whether the command executed
      */
-    private static boolean handleSceneShortcut(KeyPressedEvent event, Views views) {
-        for (Widget target = event.target(); target != null; target = target.parent()) {
-            if (target instanceof TextInput || target instanceof TextArea || target instanceof ContextMenu
-                    || target instanceof Popup || target instanceof WindowWidget window && window.modal()
-                    || target == views.project) return false;
+    private static void handleSceneShortcut(KeyPressedEvent event, Views views) {
+        if (event.keyCode() == KeyCodes.ESCAPE && views.scene.cancelGizmo()) {
+            event.cancel();
+            return;
         }
-        int modifiers = event.modifiers() & SHORTCUT_MODIFIERS;
-        if (modifiers == KeyModifiers.CONTROL) {
-            return switch (event.keyCode()) {
-                case KeyCodes.C -> views.hierarchy.copySelected();
-                case KeyCodes.V -> views.hierarchy.paste();
-                case KeyCodes.D -> views.hierarchy.duplicateSelected();
-                default -> false;
-            };
+        if (event.phase() == EventPhase.CAPTURE && views.inspector.isTransformField(event.target())) {
+            EditorCommand command = views.commands.commandForKey(event.keyCode(), event.modifiers()).orElse(null);
+            if (command != null && (command.id().equals(UNDO) || command.id().equals(REDO)) && command.run()) {
+                event.cancel();
+            }
         }
-        if (modifiers != 0) return false;
-        if (event.keyCode() == KeyCodes.DELETE) return views.hierarchy.deleteSelected();
-        // The normalized key codes for letters match uppercase ASCII.
-        UnitySceneToolbar.Tool tool = switch (event.keyCode()) {
-            case 'R' -> UnitySceneToolbar.Tool.ROTATE;
-            case 'S' -> UnitySceneToolbar.Tool.SCALE;
-            case 'T' -> UnitySceneToolbar.Tool.MOVE;
-            default -> null;
-        };
-        if (tool == null) return false;
-        views.scene.selectTool(tool);
-        return true;
     }
 
     /**
@@ -280,8 +320,9 @@ public final class UnityInspectorScreen {
         return scene;
     }
 
-    private static EditorLayout defaultLayout() {
-        return EditorLayout.named("Default")
+    /** @return Unity Demo's initial layout preset */
+    private static DockLayoutSnapshot defaultLayout() {
+        return new EditorLayout()
                 .left(0.18f, "hierarchy")
                 .right(0.30f, "inspector")
                 .bottom(0.35f, "project", "console")

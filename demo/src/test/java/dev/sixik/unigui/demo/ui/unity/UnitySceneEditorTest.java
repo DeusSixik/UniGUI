@@ -685,10 +685,14 @@ class UnitySceneEditorTest {
         addComponent(fixture, "Rotator");
         assertEquals(90, cube.rotatorSpeed(), EPSILON);
         List<NumberField> fields = descendants(fixture.inspector, NumberField.class);
+        float originalX = cube.position(new MutableVec3()).x();
         fields.get(0).value(3.0);
 
         fixture.button("▶").click();
         fields.get(0).value(6.0);
+        focus(fixture, fixture.tree);
+        assertFalse(fixture.pressKey(KeyCodes.Z, KeyModifiers.CONTROL));
+        assertEquals(6, cube.position(new MutableVec3()).x(), EPSILON);
         descendants(fixture.inspector, TextInput.class).get(0).text("Temporary");
         descendants(fixture.inspector, Checkbox.class).get(0).checked(false);
         UnityComponentSection mesh = descendants(fixture.inspector, UnityComponentSection.class).stream()
@@ -719,6 +723,9 @@ class UnitySceneEditorTest {
         assertEquals(90, cube.rotatorSpeed(), EPSILON);
         assertEquals(List.of("Transform", "Mesh Renderer", "Rotator"), visibleSections(fixture.inspector).stream()
                 .map(UnityComponentSection::title).toList());
+        focus(fixture, fixture.tree);
+        assertTrue(fixture.pressKey(KeyCodes.Z, KeyModifiers.CONTROL));
+        assertEquals(originalX, cube.position(new MutableVec3()).x(), EPSILON);
     }
 
     /**

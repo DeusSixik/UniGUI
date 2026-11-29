@@ -26,6 +26,7 @@ java {
 dependencies {
     api project(':core')
     api project(':editor')
+    api project(':editor-kit')
 
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
     testRuntimeOnly 'it.unimi.dsi:fastutil:7.1.0'

@@ -26,6 +26,7 @@ java {
 dependencies {
     // The editor framework is pure Java on top of core: no Minecraft classes, so it builds and tests headless.
     api project(':core')
+    api project(':editor-kit')
     testImplementation 'it.unimi.dsi:fastutil:7.1.0'
 
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'

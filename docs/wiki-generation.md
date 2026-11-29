@@ -75,11 +75,11 @@ Generate Markdown for the current Minecraft profile:
 ./gradlew :1.20.1:common:generateWiki
 ```
 
-The `common:generateWiki` task also compiles and scans the portable `demo` module. Any
+The `common:generateWiki` task also compiles and scans the portable `demo` and `editor-kit` modules. Any
 `@WikiPage`, `@WikiSection`, `@WikiExample`, `@WikiMethod`, or `@WikiLink` declared under
-`demo/src/main/java` is merged into the same localized Wiki collection as the core/common
-pages. Demo pages use the same `docs/lang` translations and `docs/assets` directory, so
-links can cross between core and demo pages. The same classpath merge is used by
+their `src/main/java` directories is merged into the same localized Wiki collection as the core/common
+pages. Both modules use the same `docs/lang` translations and `docs/assets` directory, so
+links can cross between modules. The same classpath merge is used by
 `common:generateAiDocs` for `@AiDoc` entries.
 
 By default, output is written under `build/stonecutter/1.20.1/common/generated/wiki`.
@@ -101,6 +101,9 @@ wiki/
 The English **API / 3D Scene** reference starts at `en/api/3d-scene/scene-3d.md`
 inside this output. It links to camera controls, picking, anchors, Minecraft
 content, keyframe timelines and the renderer contract.
+
+The **API / Editor Kit** reference starts at `en/api/editor-kit/editor-shell.md`. Its
+Terrain Editor example shows how to connect a node graph and a 3D preview to the same shell.
 
 To write
 directly into a site's content directory, set `wikiOutputDir`:

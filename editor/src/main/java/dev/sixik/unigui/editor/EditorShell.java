@@ -3,7 +3,7 @@ package dev.sixik.unigui.editor;
 import dev.sixik.unigui.api.event.EventPhase;
 import dev.sixik.unigui.api.event.KeyPressedEvent;
 import dev.sixik.unigui.api.layout.Align;
-import dev.sixik.unigui.api.layout.Overflow;
+import dev.sixik.unigui.editorkit.EditorWorkspace;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.UiIcon;
 import dev.sixik.unigui.api.widget.Widget;
@@ -11,9 +11,6 @@ import dev.sixik.unigui.editor.style.ToolButton;
 import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.StackPanel;
-import dev.sixik.unigui.widgets.containers.VBox;
-import dev.sixik.unigui.widgets.docking.DockArea;
-import dev.sixik.unigui.widgets.docking.DockLayoutSnapshot;
 import dev.sixik.unigui.widgets.docking.DockPane;
 import dev.sixik.unigui.widgets.docking.DockingRoot;
 import dev.sixik.unigui.widgets.feedback.ContextMenu;
@@ -51,15 +48,14 @@ import java.util.function.Function;
  */
 public final class EditorShell {
     private static final String WINDOW_MENU = "Window";
-    private static final float GUTTER = 4.0f;
 
     private final EditorContext context;
     private final EditorTheme theme;
     private final Map<String, EditorPanel> panels;
-    private final Map<String, DockPane> panes = new LinkedHashMap<>();
     private final List<EditorLayout> layouts;
     private final DockingRoot dock = new DockingRoot();
     private final OverlayLayer overlay = new OverlayLayer();
+    private final EditorWorkspace workspace = new EditorWorkspace(dock, overlay);
     private final Widget root;
     private String currentLayout = "";
 
@@ -86,10 +82,9 @@ public final class EditorShell {
                     : DockPane.tool(panel.id(), panel.title(), content);
             pane.icon(panel.icon());
             pane.closable(panel.closable());
-            panes.put(panel.id(), pane);
+            workspace.register(pane, EditorWorkspace.Slot.valueOf(panel.slot().name()), panel.share());
         }
 
-        dock.layout(style -> style.widthPercent(100.0f).flexGrow(1.0f).flexShrink(1.0f));
         theme.styleDock(dock);
         if (!layouts.isEmpty()) applyLayout(layouts.get(0).name());
 
@@ -163,13 +158,7 @@ public final class EditorShell {
         EditorLayout layout = layouts.stream().filter(candidate -> candidate.name().equals(name)).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Unknown layout '" + name + "'. Known: "
                         + layouts.stream().map(EditorLayout::name).toList()));
-        DockLayoutSnapshot snapshot = layout.snapshot();
-        for (String id : referencedPanes(snapshot.root())) {
-            if (!panes.containsKey(id)) {
-                throw new IllegalArgumentException("Layout '" + name + "' refers to unknown panel '" + id + "'");
-            }
-        }
-        dock.restoreLayout(snapshot, panes);
+        workspace.restore(layout.snapshot());
         currentLayout = layout.name();
     }
 
@@ -178,7 +167,7 @@ public final class EditorShell {
      * @return {@code true}, если панель сейчас открыта
      */
     public boolean isOpen(String id) {
-        return dock.findPane(id) != null;
+        return workspace.isOpen(id);
     }
 
     /**
@@ -189,32 +178,7 @@ public final class EditorShell {
      * @throws IllegalArgumentException если такой панели нет
      */
     public void openPanel(String id) {
-        EditorPanel panel = panels.get(id);
-        DockPane pane = panes.get(id);
-        if (panel == null) throw new IllegalArgumentException("Unknown panel '" + id + "'");
-        if (isOpen(id)) {
-            dock.selectPane(id);
-            return;
-        }
-        String sibling = firstOpen(panel.slot());
-        if (sibling != null) {
-            dock.tabPane(sibling, pane);
-        } else {
-            String anchor = panel.slot() == PanelSlot.CENTER ? firstOpenAny() : firstOpen(PanelSlot.CENTER);
-            if (anchor == null) anchor = firstOpenAny();
-            if (anchor == null) {
-                dock.addPane(pane);
-            } else {
-                float share = Math.max(0.05f, Math.min(0.95f, panel.share()));
-                switch (panel.slot()) {
-                    case LEFT -> dock.splitPane(anchor, DockArea.LEFT, pane, share);
-                    case RIGHT -> dock.splitPane(anchor, DockArea.RIGHT, pane, complement(share));
-                    case BOTTOM -> dock.splitPane(anchor, DockArea.BOTTOM, pane, complement(share));
-                    default -> dock.tabPane(anchor, pane);
-                }
-            }
-        }
-        dock.selectPane(id);
+        workspace.open(id);
     }
 
     /**
@@ -223,34 +187,7 @@ public final class EditorShell {
      * @param id идентификатор панели
      */
     public void closePanel(String id) {
-        EditorPanel panel = panels.get(id);
-        if (panel == null || !panel.closable() || !isOpen(id)) return;
-        dock.manager().closePane(id);
-    }
-
-    private String firstOpen(PanelSlot slot) {
-        for (EditorPanel panel : panels.values()) {
-            if (panel.slot() == slot && isOpen(panel.id())) return panel.id();
-        }
-        return null;
-    }
-
-    private String firstOpenAny() {
-        for (EditorPanel panel : panels.values()) if (isOpen(panel.id())) return panel.id();
-        return null;
-    }
-
-    private static float complement(float share) {
-        return java.math.BigDecimal.ONE.subtract(new java.math.BigDecimal(Float.toString(share))).floatValue();
-    }
-
-    private static List<String> referencedPanes(DockLayoutSnapshot.Node node) {
-        List<String> ids = new ArrayList<>();
-        if (node == null) return ids;
-        ids.addAll(node.paneIds());
-        ids.addAll(referencedPanes(node.first()));
-        ids.addAll(referencedPanes(node.second()));
-        return ids;
+        workspace.close(id);
     }
 
     // ------------------------------------------------------------------ клавиши
@@ -342,7 +279,6 @@ public final class EditorShell {
 
     private Widget assemble(Builder builder) {
         StackPanel viewport = new StackPanel();
-        viewport.layout(style -> style.sizePercent(100.0f, 100.0f).overflow(Overflow.HIDDEN));
         // Сочетания срабатывают на всплытии: сфокусированная панель решает первой. Иначе Delete в графе удалил бы
         // виджет, выбранный в документе, а не ноду. Поля ввода могут поглощать клавиши, поэтому для них это делается
         // на входе: handleKey сам пропускает сочетания, которые поле использует.
@@ -351,38 +287,11 @@ public final class EditorShell {
             if (handleKey(event.keyCode(), event.modifiers(), event.target())) event.cancel();
         });
 
-        Box background = new Box();
-        background.themeEnabled(false);
-        background.backgroundVisible(true);
-        background.background().set(theme.workspaceBackground());
-        background.borderVisible(false);
-        background.layout(style -> style.sizePercent(100.0f, 100.0f));
-        viewport.addChild(background);
-
-        overlay.layout(style -> style.sizePercent(100.0f, 100.0f));
-
-        VBox column = new VBox();
-        column.spacing(0.0f);
-        column.layout(style -> style.sizePercent(100.0f, 100.0f));
-        column.addChild(menuBar(builder));
-        if (builder.hasToolbar()) {
-            column.addChild(theme.separator());
-            column.addChild(toolbar(builder));
-        }
-        // Зазор вокруг докинга: панели-острова не прилипают к краям окна.
-        HBox gutter = new HBox();
-        gutter.layout(style -> style.widthPercent(100.0f).flexGrow(1.0f).flexShrink(1.0f).minHeight(0.0f)
-                .padding(GUTTER, 0.0f, GUTTER, 0.0f));
-        gutter.addChild(dock);
-        gutter.applyQueuedMutations();
-        column.addChild(gutter);
-        if (builder.hasStatusBar()) column.addChild(statusBar(builder));
-        column.applyQueuedMutations();
-
-        overlay.content(column);
-        overlay.applyQueuedMutations();
-        viewport.addChild(overlay);
-        viewport.applyQueuedMutations();
+        HBox menu = menuBar(builder);
+        HBox toolbar = builder.hasToolbar() ? toolbar(builder) : null;
+        HBox status = builder.hasStatusBar() ? statusBar(builder) : null;
+        workspace.assemble(viewport, theme.workspaceBackground(), menu, toolbar == null ? null : theme.separator(),
+                toolbar, status);
         return viewport;
     }
 

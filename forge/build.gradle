@@ -38,9 +38,11 @@ dependencies {
     common(project(path: ':core')) { transitive false }
     // demo и editor нужны и в dev-запуске, а не только в итоговом jar (shadowBundle).
     common(project(path: ':editor')) { transitive false }
+    common(project(path: ':editor-kit')) { transitive false }
     common(project(path: ':demo')) { transitive false }
     shadowBundle(project(path: ':core')) { transitive false }
     shadowBundle(project(path: ':editor')) { transitive false }
+    shadowBundle(project(path: ':editor-kit')) { transitive false }
     shadowBundle(project(path: ':demo')) { transitive false }
     shadowBundle project(path: "${versionProject.path}:common", configuration: 'transformProductionForge')
 }

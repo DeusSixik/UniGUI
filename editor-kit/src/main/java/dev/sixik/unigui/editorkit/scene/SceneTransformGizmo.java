@@ -1,10 +1,7 @@
-package dev.sixik.unigui.demo.ui.scene;
+package dev.sixik.unigui.editorkit.scene;
 
-import dev.sixik.unigui.api.math.MutableColor;
-import dev.sixik.unigui.api.math.MutableMat4;
-import dev.sixik.unigui.api.math.MutableQuat;
-import dev.sixik.unigui.api.math.MutableVec3;
-import dev.sixik.unigui.api.math.Ray;
+import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.math.*;
 import dev.sixik.unigui.api.render.DrawPoint;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.scene.Camera3D;
@@ -22,53 +19,20 @@ import java.util.Locale;
  * Several nodes can be transformed together around the active node's pivot or the selection center,
  * optionally snapping to fixed increments.
  */
+@AiDoc(
+        summary = "Projected Move, Rotate and Scale handles for a Scene3D viewport.",
+        purpose = "Provides Local and Global transform tools with multi-selection and snapping.",
+        useWhen = {"Embedding transform tools in SceneEditorViewport or a custom Scene3D editor."},
+        criticalRules = {"Call select before begin, use drag for pointer updates and call end when the gesture stops.",
+                "Use SceneEditorViewport or a SceneTransformHistory transaction to restore changes on cancellation.",
+                "Coordinates passed to begin and drag are logical Scene3D canvas units."},
+        related = {"SceneEditorViewport", "SceneTransformHistory", "Scene3D"})
+@WikiPage(title = "SceneTransformGizmo", slug = "scene-transform-gizmo", category = "<key:editor.kit.category>",
+        summary = "<key:editor.kit.scene-transform-gizmo.summary>", order = 92)
+@WikiSection(title = "<key:wiki.section.overview.title>", markdown = "<key:editor.kit.scene-transform-gizmo.overview>", order = 10)
+@WikiLink(label = "SceneEditorViewport", target = "page:scene-editor-viewport")
+@WikiLink(label = "SceneTransformHistory", target = "page:scene-transform-history")
 public final class SceneTransformGizmo {
-    /**
-     * Ways of transforming the selected node.
-     */
-    public enum Mode {
-        /**
-         * Translation along a handle axis or plane.
-         */
-        MOVE,
-        /**
-         * Rotation about a handle axis.
-         */
-        ROTATE,
-        /**
-         * Scaling along a handle axis or uniformly from the center.
-         */
-        SCALE
-    }
-
-    /**
-     * Point the handles stand at when several nodes are selected.
-     */
-    public enum Pivot {
-        /**
-         * The active node's own pivot.
-         */
-        PIVOT,
-        /**
-         * The average of the selected nodes' pivots in world space.
-         */
-        CENTER
-    }
-
-    /**
-     * Coordinate frame used by the transform handles.
-     */
-    public enum Space {
-        /**
-         * Axes follow the object's accumulated rotation.
-         */
-        LOCAL,
-        /**
-         * Axes are aligned with the scene.
-         */
-        GLOBAL
-    }
-
     /**
      * Base gizmo radius in UI units.
      */
@@ -103,7 +67,6 @@ public final class SceneTransformGizmo {
      */
     private static final int PLANE_HANDLE_BASE = 3;
     private static final int CENTER_SCALE_HANDLE = 6;
-
     /**
      * Unit directions of the X, Y, Z axes.
      */
@@ -179,7 +142,6 @@ public final class SceneTransformGizmo {
             {4, 5, 6, 7}, // +v
             {0, 3, 2, 1}  // -v
     };
-
     /**
      * Viewport whose camera defines the projection.
      */
@@ -258,13 +220,25 @@ public final class SceneTransformGizmo {
      */
     private final MutableMat4 parentWorld = new MutableMat4();
     /**
-     * Active node: its axes define local space and its pivot defines {@link Pivot#PIVOT} mode.
-     */
-    private SceneNode selected;
-    /**
      * All nodes to transform without descendants of other selected nodes, including the active node.
      */
     private final List<SceneNode> targets = new ArrayList<>();
+    /**
+     * Scratch quaternion for incremental and resulting rotation.
+     */
+    private final MutableQuat rotation = new MutableQuat();
+    /**
+     * Depth-sorted order of the three linear axes for painting back-to-front.
+     */
+    private final int[] axisOrder = {0, 1, 2};
+    /**
+     * Requests a redraw of the pass that paints the handles.
+     */
+    private final Runnable invalidateOverlay;
+    /**
+     * Active node: its axes define local space and its pivot defines {@link Pivot#PIVOT} mode.
+     */
+    private SceneNode selected;
     /**
      * Where the handles stand for several nodes.
      */
@@ -310,20 +284,6 @@ public final class SceneTransformGizmo {
      */
     private Drag drag;
     /**
-     * Scratch quaternion for incremental and resulting rotation.
-     */
-    private final MutableQuat rotation = new MutableQuat();
-    /**
-     * Depth-sorted order of the three linear axes for painting back-to-front.
-     */
-    private final int[] axisOrder = {0, 1, 2};
-
-    /**
-     * Requests a redraw of the pass that paints the handles.
-     */
-    private final Runnable invalidateOverlay;
-
-    /**
      * Connects the gizmo to the camera and scene redraw requests.
      *
      * @param viewport scene over which the handles are drawn
@@ -331,7 +291,6 @@ public final class SceneTransformGizmo {
     public SceneTransformGizmo(Scene3D viewport) {
         this(viewport, false);
     }
-
     /**
      * Creates handles whose visual changes refresh an independently drawn overlay.
      *
@@ -343,12 +302,12 @@ public final class SceneTransformGizmo {
     }
 
     /**
-     * Creates handles with optional absolute limits for the standalone block showcase.
+     * Creates handles with optional limits on the edited local scale.
      *
      * @param viewport        scene to which the handles are attached
      * @param limitLocalScale whether to constrain the edited local scale to [0.15, 6]
      */
-    SceneTransformGizmo(Scene3D viewport, boolean limitLocalScale) {
+    public SceneTransformGizmo(Scene3D viewport, boolean limitLocalScale) {
         this(viewport, limitLocalScale, viewport::requestRender);
     }
 
@@ -359,7 +318,7 @@ public final class SceneTransformGizmo {
      * @param limitLocalScale   whether to constrain local scale to [0.15, 6]
      * @param invalidateOverlay redraw callback for the pass that paints the handles
      */
-    private SceneTransformGizmo(Scene3D viewport, boolean limitLocalScale, Runnable invalidateOverlay) {
+    public SceneTransformGizmo(Scene3D viewport, boolean limitLocalScale, Runnable invalidateOverlay) {
         this.viewport = viewport;
         this.limitLocalScale = limitLocalScale;
         this.invalidateOverlay = invalidateOverlay;
@@ -371,6 +330,110 @@ public final class SceneTransformGizmo {
         for (int p = 0; p < planeQuads.length; p++) {
             for (int c = 0; c < 4; c++) planeQuads[p][c] = new MutableVec3();
         }
+    }
+
+    /**
+     * @param node  candidate target
+     * @param nodes current selection
+     * @return true if a proper ancestor of the node is selected
+     */
+    private static boolean hasSelectedAncestor(SceneNode node, List<SceneNode> nodes) {
+        for (SceneNode parent = node.parent(); parent != null; parent = parent.parent()) {
+            if (nodes.contains(parent)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Moves a node so its pivot reaches a world-space point.
+     *
+     * @param start captured node state
+     * @param world target pivot in world space, overwritten with the local position
+     */
+    private static void placeWorld(NodeStart start, MutableVec3 world) {
+        if (start.worldToParent != null && !start.worldToParent.transformPoint(world, world)) return;
+        if (Float.isFinite(world.x()) && Float.isFinite(world.y()) && Float.isFinite(world.z())) {
+            start.node.setPosition(world.x(), world.y(), world.z());
+        }
+    }
+
+    /**
+     * Applies {@code matrix * (direction, 0)} so matrix translation has no effect.
+     *
+     * @param matrix    transform whose linear part is used
+     * @param direction input and output vector
+     */
+    private static void transformDirection(MutableMat4 matrix, MutableVec3 direction) {
+        direction.set((float) matrix.transformComponent(0, direction.x(), direction.y(), direction.z(), 0),
+                (float) matrix.transformComponent(1, direction.x(), direction.y(), direction.z(), 0),
+                (float) matrix.transformComponent(2, direction.x(), direction.y(), direction.z(), 0));
+    }
+
+    /**
+     * Draws a crisp border around a projected quad using filled edge strips (without emitting line commands).
+     */
+    private static void addQuadBorder(RenderContext context, DrawPoint p0, DrawPoint p1, DrawPoint p2, DrawPoint p3,
+                                      float thickness, MutableColor color) {
+        addEdgeQuad(context, p0, p1, thickness, color);
+        addEdgeQuad(context, p1, p2, thickness, color);
+        addEdgeQuad(context, p2, p3, thickness, color);
+        addEdgeQuad(context, p3, p0, thickness, color);
+    }
+
+    private static void addEdgeQuad(RenderContext context, DrawPoint a, DrawPoint b, float thickness, MutableColor color) {
+        float dx = b.x() - a.x(), dy = b.y() - a.y();
+        float len = (float) Math.hypot(dx, dy);
+        if (len < 1e-3f) return;
+        float nx = -dy / len * (thickness * 0.5f);
+        float ny = dx / len * (thickness * 0.5f);
+        context.addQuadFilled(
+                new DrawPoint(a.x() - nx, a.y() - ny),
+                new DrawPoint(b.x() - nx, b.y() - ny),
+                new DrawPoint(b.x() + nx, b.y() + ny),
+                new DrawPoint(a.x() + nx, a.y() + ny), color);
+    }
+
+    /**
+     * Computes a directional shading multiplier in [0.64, 1.12] for 3D cone and cube facets.
+     */
+    private static float shadeFactor(float nx, float ny, float nz) {
+        float dot = nx * KEY_LIGHT.x() + ny * KEY_LIGHT.y() + nz * KEY_LIGHT.z();
+        return 0.64f + 0.48f * (0.5f + 0.5f * Math.max(-1.0f, Math.min(1.0f, dot)));
+    }
+
+    /**
+     * Standard 2D point-in-triangle check independent of winding order.
+     */
+    private static boolean pointInTriangle(float px, float py, MutableVec3 a, MutableVec3 b, MutableVec3 c) {
+        float d1 = cross2(px - a.x(), py - a.y(), b.x() - a.x(), b.y() - a.y());
+        float d2 = cross2(px - b.x(), py - b.y(), c.x() - b.x(), c.y() - b.y());
+        float d3 = cross2(px - c.x(), py - c.y(), a.x() - c.x(), a.y() - c.y());
+        boolean hasNeg = (d1 < 0) || (d2 < 0) || (d3 < 0);
+        boolean hasPos = (d1 > 0) || (d2 > 0) || (d3 > 0);
+        return !(hasNeg && hasPos);
+    }
+
+    private static float cross2(float ax, float ay, float bx, float by) {
+        return ax * by - ay * bx;
+    }
+
+    /**
+     * Projects a point, marking clipped depth with {@code NaN}.
+     *
+     * @param camera scene camera
+     * @param world  world-space point in scene units
+     * @param out    destination for canvas coordinates and depth
+     * @return true when between the near and far clipping planes
+     */
+    private static boolean project(Camera3D camera, MutableVec3 world, MutableVec3 out) {
+        if (camera.project(world, out) && out.z() >= 0 && out.z() <= 1) return true;
+        out.set(0, 0, Float.NaN);
+        return false;
+    }
+
+    private static MutableVec3 normalized(float x, float y, float z) {
+        float len = (float) Math.sqrt(x * x + y * y + z * z);
+        return new MutableVec3(x / len, y / len, z / len);
     }
 
     /**
@@ -405,18 +468,6 @@ public final class SceneTransformGizmo {
             }
         }
         invalidateGeometry();
-    }
-
-    /**
-     * @param node  candidate target
-     * @param nodes current selection
-     * @return true if a proper ancestor of the node is selected
-     */
-    private static boolean hasSelectedAncestor(SceneNode node, List<SceneNode> nodes) {
-        for (SceneNode parent = node.parent(); parent != null; parent = parent.parent()) {
-            if (nodes.contains(parent)) return true;
-        }
-        return false;
     }
 
     /**
@@ -512,6 +563,9 @@ public final class SceneTransformGizmo {
      * @param y press Y coordinate in canvas units
      * @return true if an available handle was hit
      */
+    @WikiMethod(order = 10, summary = "Starts a drag when the canvas point hits a transform handle.")
+    @WikiReturn("whether a handle captured the gesture")
+    @AiDoc(order = 10, summary = "Starts a drag when the canvas point hits a transform handle.")
     public boolean begin(float x, float y) {
         int hit = hit(x, y);
         if (hit >= 0) return beginAxis(x, y, hit);
@@ -678,6 +732,8 @@ public final class SceneTransformGizmo {
      * @param y    current pointer Y coordinate in canvas units
      * @param snap whether to round the change to the configured steps
      */
+    @WikiMethod(order = 20, summary = "Updates the active handle from a logical canvas pointer position.")
+    @AiDoc(order = 20, summary = "Updates the active handle from a logical canvas pointer position.")
     public void drag(float x, float y, boolean snap) {
         if (drag == null) return;
         if (drag.kind == DragKind.PLANE) {
@@ -819,19 +875,6 @@ public final class SceneTransformGizmo {
     }
 
     /**
-     * Moves a node so its pivot reaches a world-space point.
-     *
-     * @param start captured node state
-     * @param world target pivot in world space, overwritten with the local position
-     */
-    private static void placeWorld(NodeStart start, MutableVec3 world) {
-        if (start.worldToParent != null && !start.worldToParent.transformPoint(world, world)) return;
-        if (Float.isFinite(world.x()) && Float.isFinite(world.y()) && Float.isFinite(world.z())) {
-            start.node.setPosition(world.x(), world.y(), world.z());
-        }
-    }
-
-    /**
      * Converts a directional stretch to the new length of a local basis vector.
      *
      * @param initial signed local scale factor
@@ -882,20 +925,10 @@ public final class SceneTransformGizmo {
     }
 
     /**
-     * Applies {@code matrix * (direction, 0)} so matrix translation has no effect.
-     *
-     * @param matrix    transform whose linear part is used
-     * @param direction input and output vector
-     */
-    private static void transformDirection(MutableMat4 matrix, MutableVec3 direction) {
-        direction.set((float) matrix.transformComponent(0, direction.x(), direction.y(), direction.z(), 0),
-                (float) matrix.transformComponent(1, direction.x(), direction.y(), direction.z(), 0),
-                (float) matrix.transformComponent(2, direction.x(), direction.y(), direction.z(), 0));
-    }
-
-    /**
      * Releases the active handle when the pointer is released.
      */
+    @WikiMethod(order = 30, summary = "Releases the active handle and keeps the current transform.")
+    @AiDoc(order = 30, summary = "Releases the active handle and keeps the current transform.")
     public void end() {
         if (drag == null) return;
         drag = null;
@@ -904,6 +937,8 @@ public final class SceneTransformGizmo {
     }
 
     /**
+     * Reports whether a pointer gesture is currently applying a transform.
+     *
      * @return true while a handle is being dragged
      */
     public boolean dragging() {
@@ -915,6 +950,8 @@ public final class SceneTransformGizmo {
      *
      * @param context render context in logical canvas coordinates
      */
+    @WikiMethod(order = 40, summary = "Draws the projected handles in a screen overlay.")
+    @AiDoc(order = 40, summary = "Draws the projected handles in a screen overlay.")
     public void paint(RenderContext context) {
         if (!prepareGeometry()) return;
         resolveViewDirection(viewport.camera(), pivot, viewDir);
@@ -985,30 +1022,6 @@ public final class SceneTransformGizmo {
             shadedColor.set(base.r(), base.g(), base.b(), (highlight ? 0.48f : 0.22f) * baseAlpha);
             context.addQuadFilled(p0, p1, p2, p3, shadedColor);
         }
-    }
-
-    /**
-     * Draws a crisp border around a projected quad using filled edge strips (without emitting line commands).
-     */
-    private static void addQuadBorder(RenderContext context, DrawPoint p0, DrawPoint p1, DrawPoint p2, DrawPoint p3,
-                                      float thickness, MutableColor color) {
-        addEdgeQuad(context, p0, p1, thickness, color);
-        addEdgeQuad(context, p1, p2, thickness, color);
-        addEdgeQuad(context, p2, p3, thickness, color);
-        addEdgeQuad(context, p3, p0, thickness, color);
-    }
-
-    private static void addEdgeQuad(RenderContext context, DrawPoint a, DrawPoint b, float thickness, MutableColor color) {
-        float dx = b.x() - a.x(), dy = b.y() - a.y();
-        float len = (float) Math.hypot(dx, dy);
-        if (len < 1e-3f) return;
-        float nx = -dy / len * (thickness * 0.5f);
-        float ny = dx / len * (thickness * 0.5f);
-        context.addQuadFilled(
-                new DrawPoint(a.x() - nx, a.y() - ny),
-                new DrawPoint(b.x() - nx, b.y() - ny),
-                new DrawPoint(b.x() + nx, b.y() + ny),
-                new DrawPoint(a.x() + nx, a.y() + ny), color);
     }
 
     /**
@@ -1339,14 +1352,6 @@ public final class SceneTransformGizmo {
     }
 
     /**
-     * Computes a directional shading multiplier in [0.64, 1.12] for 3D cone and cube facets.
-     */
-    private static float shadeFactor(float nx, float ny, float nz) {
-        float dot = nx * KEY_LIGHT.x() + ny * KEY_LIGHT.y() + nz * KEY_LIGHT.z();
-        return 0.64f + 0.48f * (0.5f + 0.5f * Math.max(-1.0f, Math.min(1.0f, dot)));
-    }
-
-    /**
      * Writes {@code baseColor} scaled by {@code shade} and {@code alpha} into {@link #shadedColor}.
      */
     private void setShaded(MutableColor baseColor, float shade, float alpha) {
@@ -1410,22 +1415,6 @@ public final class SceneTransformGizmo {
         if (!prepareGeometry()) return false;
         float dx = x - center.x(), dy = y - center.y();
         return dx * dx + dy * dy <= HIT_RADIUS * HIT_RADIUS;
-    }
-
-    /**
-     * Standard 2D point-in-triangle check independent of winding order.
-     */
-    private static boolean pointInTriangle(float px, float py, MutableVec3 a, MutableVec3 b, MutableVec3 c) {
-        float d1 = cross2(px - a.x(), py - a.y(), b.x() - a.x(), b.y() - a.y());
-        float d2 = cross2(px - b.x(), py - b.y(), c.x() - b.x(), c.y() - b.y());
-        float d3 = cross2(px - c.x(), py - c.y(), a.x() - c.x(), a.y() - c.y());
-        boolean hasNeg = (d1 < 0) || (d2 < 0) || (d3 < 0);
-        boolean hasPos = (d1 > 0) || (d2 > 0) || (d3 > 0);
-        return !(hasNeg && hasPos);
-    }
-
-    private static float cross2(float ax, float ay, float bx, float by) {
-        return ax * by - ay * bx;
     }
 
     /**
@@ -1565,20 +1554,6 @@ public final class SceneTransformGizmo {
     }
 
     /**
-     * Projects a point, marking clipped depth with {@code NaN}.
-     *
-     * @param camera scene camera
-     * @param world  world-space point in scene units
-     * @param out    destination for canvas coordinates and depth
-     * @return true when between the near and far clipping planes
-     */
-    private static boolean project(Camera3D camera, MutableVec3 world, MutableVec3 out) {
-        if (camera.project(world, out) && out.z() >= 0 && out.z() <= 1) return true;
-        out.set(0, 0, Float.NaN);
-        return false;
-    }
-
-    /**
      * Rejects degenerate segments and overly foreshortened linear axis projections.
      *
      * @param a segment start on canvas
@@ -1591,9 +1566,50 @@ public final class SceneTransformGizmo {
         return dx * dx + dy * dy > (mode == Mode.ROTATE ? 0.25f : 20 * 20);
     }
 
-    private static MutableVec3 normalized(float x, float y, float z) {
-        float len = (float) Math.sqrt(x * x + y * y + z * z);
-        return new MutableVec3(x / len, y / len, z / len);
+    /**
+     * Ways of transforming the selected node.
+     */
+    public enum Mode {
+        /**
+         * Translation along a handle axis or plane.
+         */
+        MOVE,
+        /**
+         * Rotation about a handle axis.
+         */
+        ROTATE,
+        /**
+         * Scaling along a handle axis or uniformly from the center.
+         */
+        SCALE
+    }
+
+    /**
+     * Point the handles stand at when several nodes are selected.
+     */
+    public enum Pivot {
+        /**
+         * The active node's own pivot.
+         */
+        PIVOT,
+        /**
+         * The average of the selected nodes' pivots in world space.
+         */
+        CENTER
+    }
+
+    /**
+     * Coordinate frame used by the transform handles.
+     */
+    public enum Space {
+        /**
+         * Axes follow the object's accumulated rotation.
+         */
+        LOCAL,
+        /**
+         * Axes are aligned with the scene.
+         */
+        GLOBAL
     }
 
     /**

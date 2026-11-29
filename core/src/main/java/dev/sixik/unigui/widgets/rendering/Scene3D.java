@@ -37,9 +37,11 @@ import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.math.Aabb;
 import dev.sixik.unigui.api.math.MutableMat4;
 import dev.sixik.unigui.api.math.MutableQuat;
+import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.MutableVec2;
 import dev.sixik.unigui.api.math.MutableVec3;
 import dev.sixik.unigui.api.math.RectView;
+import dev.sixik.unigui.api.math.Transform;
 import dev.sixik.unigui.api.math.Vec3View;
 import dev.sixik.unigui.api.render.RenderBackend;
 import dev.sixik.unigui.api.render.RenderContext;
@@ -238,6 +240,12 @@ public final class Scene3D extends RenderToTexture {
      * Texture placement shared by picking and anchors.
      */
     private final SceneViewport viewport = new SceneViewport();
+    /** Optional screen pass in camera canvas coordinates. */
+    private Painter canvasOverlay;
+    /** Canvas-to-layout transform used by screen overlay commands. */
+    private final Transform canvasOverlayTransform = new Transform();
+    /** Visible portion of the 3D pass in layout units. */
+    private final MutableRect canvasOverlayClip = new MutableRect();
     /**
      * Reusable two-dimensional point in UI units.
      */
@@ -1084,6 +1092,47 @@ public final class Scene3D extends RenderToTexture {
     }
 
     /**
+     * Maps a pointer to the logical coordinates used by {@link #camera()} and canvas overlays.
+     *
+     * @param x horizontal widget-local coordinate in UI units
+     * @param y vertical widget-local coordinate in UI units
+     * @param out destination in logical camera canvas units
+     * @param allowOutside whether to extrapolate outside the displayed image during a captured gesture
+     * @return true when the coordinates were mapped
+     */
+    @WikiMethod(section = "Picking and highlighting", sectionOrder = 20, order = 35,
+            summary = "Maps widget-local coordinates to the logical camera canvas.")
+    @WikiReturn("whether the point was mapped")
+    @AiDoc(summary = "Maps widget-local input to camera canvas coordinates, including texture fitting.")
+    public boolean canvasPoint(
+            @WikiParameter(description = "widget-local X in UI units.") float x,
+            @WikiParameter(description = "widget-local Y in UI units.") float y,
+            @WikiParameter(description = "destination in logical canvas units.") MutableVec2 out,
+            @WikiParameter(description = "extrapolate outside the displayed canvas during a captured drag.")
+            boolean allowOutside) {
+        prepareViewport();
+        return visible() && displayed() && viewport.toOverlayCanvas(x, y, out, allowOutside);
+    }
+
+    /**
+     * Sets an overlay painted after the textured scene and before UI anchors. Commands use the logical
+     * camera canvas and are clipped to its displayed area. Invalidate {@link InvalidationFlags#VISUAL}
+     * to redraw the overlay when its state changes.
+     *
+     * @param painter overlay painter, or null to clear it
+     * @return this viewport
+     */
+    @WikiMethod(section = "Configuration", sectionOrder = 10, order = 80,
+            summary = "Paints camera-aligned guides on screen without putting them in the scene texture.")
+    @WikiReturn("this viewport")
+    @AiDoc(summary = "Sets a clipped screen overlay in logical camera canvas coordinates.")
+    public Scene3D canvasOverlay(@WikiParameter(description = "overlay painter, or null.") Painter painter) {
+        canvasOverlay = painter;
+        invalidate(InvalidationFlags.VISUAL);
+        return this;
+    }
+
+    /**
      * Picks using the current viewport mapping.
      *
      * @param x horizontal coordinate relative to the widget.
@@ -1258,6 +1307,7 @@ public final class Scene3D extends RenderToTexture {
         synchronizeTexture();
         refreshHover();
         super.render(context);
+        renderCanvasOverlay(context);
         projectAnchors();
         renderAnchors(context);
     }
@@ -1356,6 +1406,7 @@ public final class Scene3D extends RenderToTexture {
             anchor.widget().dispose();
             anchor.dispose();
         }
+        canvasOverlay = null;
         super.dispose();
         rebuildChildren();
     }
@@ -1367,6 +1418,35 @@ public final class Scene3D extends RenderToTexture {
         TargetSize size = targetSize(pixelScale);
         camera.setViewport(size.logicalWidth(), size.logicalHeight());
         viewport.update(layoutBounds(), fit(), size);
+    }
+
+    /**
+     * Paints the screen overlay using the current camera-to-texture placement.
+     *
+     * @param context screen render context
+     */
+    private void renderCanvasOverlay(RenderContext context) {
+        Painter painter = canvasOverlay;
+        if (painter == null || !displayed() || !viewport.overlayGeometry(canvasOverlayTransform, canvasOverlayClip)) return;
+        RectView bounds = layoutBounds();
+        pushOpacity(context);
+        context.pushTransform(bounds, transform());
+        try {
+            context.pushClip(canvasOverlayClip.x(), canvasOverlayClip.y(), canvasOverlayClip.width(), canvasOverlayClip.height());
+            try {
+                context.pushTransform(bounds, canvasOverlayTransform);
+                try {
+                    painter.paint(context, viewport.canvasWidth(), viewport.canvasHeight());
+                } finally {
+                    context.popTransform();
+                }
+            } finally {
+                context.popClip();
+            }
+        } finally {
+            context.popTransform();
+            popOpacity(context);
+        }
     }
 
     /**
