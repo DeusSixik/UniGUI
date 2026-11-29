@@ -49,6 +49,9 @@ sourceSets {
                 rootProject.file('editor/src/main/java'),
                 rootProject.file('demo/src/main/java'),
         ]
+        if (mcVersion != '26.3') {
+            java.srcDir rootProject.file('common/src/main/java-glfw')
+        }
         resources.srcDirs = [
                 "src/main/resources-${sourceLine}",
                 rootProject.file('common/src/main/resources'),
