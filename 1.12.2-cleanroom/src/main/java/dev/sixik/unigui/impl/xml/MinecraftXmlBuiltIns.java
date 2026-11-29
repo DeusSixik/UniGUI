@@ -2,7 +2,9 @@ package dev.sixik.unigui.impl.xml;
 
 import dev.sixik.unigui.xaml.schema.SchemaContributions;
 
-/** Installs Minecraft-specific XAML widgets (namespace {@code mc}) into the shared schema. */
+/**
+ * Installs Minecraft-specific XAML widgets (namespace {@code mc}) into the shared schema.
+ */
 public final class MinecraftXmlBuiltIns {
     private static AutoCloseable contribution;
 

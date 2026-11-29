@@ -12,7 +12,9 @@ import net.minecraft.world.entity.LivingEntity;
  * прямоугольником, а поворот к курсору считает сам Minecraft относительно центра этого прямоугольника.</p>
  */
 final class MinecraftEntityPreviewCompat {
-    /** Вертикальный сдвиг модели, как у инвентаря игрока. */
+    /**
+     * Вертикальный сдвиг модели, как у инвентаря игрока.
+     */
     private static final float OFFSET_Y = 0.0625f;
 
     private MinecraftEntityPreviewCompat() {

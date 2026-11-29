@@ -6,11 +6,11 @@ import dev.sixik.unigui.api.render.RenderBackend;
 import dev.sixik.unigui.api.render.RenderTarget;
 
 /**
- * Дополнительная capability для backend-ов, умеющих выполнять UI PostEffect chain.
+ * Optional capability for backends that support executing a UI PostEffect chain.
  *
- * <p>Интерфейс отделён от {@link RenderBackend}, чтобы старые/простые backend-ы могли оставаться
- * только с прямым render path. Вызов через {@link UiPostEffectRenderer} автоматически откатится к
- * обычному {@link RenderBackend#render(DrawList, RenderTarget)}, если backend не поддерживает эффекты.</p>
+ * <p>This interface is separated from {@link RenderBackend} so legacy or simple backends can keep
+ * only the direct render path. Invoking through {@link UiPostEffectRenderer} automatically falls back to
+ * standard {@link RenderBackend#render(DrawList, RenderTarget)} if the backend does not support effects.</p>
  */
 @AiDoc(
         summary = "Optional capability interface for RenderBackend implementations that execute post-processing pipelines.",
@@ -19,17 +19,23 @@ import dev.sixik.unigui.api.render.RenderTarget;
         related = {"RenderBackend", "UiPostEffectRenderer", "UiPostEffectChain"}
 )
 public interface UiPostEffectBackend {
-    /** @return {@code true}, если backend может выполнить post-processing pass'ы */
+    /**
+     * @return {@code true} if the backend can execute post-processing passes
+     */
     default boolean supportsPostEffects() {
         return false;
     }
 
-    /** Рендерит draw list в экран/активный target с применением post effect. */
+    /**
+     * Renders the draw list to the screen/active target with the post effect applied.
+     */
     default void renderWithPostEffect(DrawList drawList, UiLayerBounds bounds, UiPostEffectChain chain) {
         renderWithPostEffect(drawList, bounds, chain, null);
     }
 
-    /** Рендерит draw list в указанный target с применением post effect. */
+    /**
+     * Renders the draw list into the specified target with the post effect applied.
+     */
     default void renderWithPostEffect(DrawList drawList, UiLayerBounds bounds, UiPostEffectChain chain, RenderTarget target) {
         if (this instanceof RenderBackend backend) {
             backend.render(drawList, target);

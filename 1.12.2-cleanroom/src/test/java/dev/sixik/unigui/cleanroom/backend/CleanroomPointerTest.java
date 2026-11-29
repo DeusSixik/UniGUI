@@ -2,9 +2,7 @@ package dev.sixik.unigui.cleanroom.backend;
 
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class CleanroomPointerTest {
     private static final float EPS = 1.0e-4f;

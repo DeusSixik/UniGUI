@@ -1,126 +1,94 @@
 package dev.sixik.unigui.api.layout;
 
+import dev.sixik.unigui.api.docs.*;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
 /**
- * Размер трека грида: фиксированная длина, процент, гибкая доля, размер по содержимому
- * или диапазон minmax между двумя такими значениями.
+ * Grid track sizing: fixed length, percentage, flexible fraction, content-sized,
+ * or a minmax range between two such values.
  *
- * <p>Соответствует поддерживаемому UniGUI-подмножеству CSS {@code <track-size>} для грид-контейнеров.
- * Экземпляры создаются статическими фабриками; {@link #repeat(int, GridTrack)} раскрывает
- * сокращения {@code repeat()} в обычный список треков.</p>
+ * <p>Corresponds to the UniGUI-supported subset of CSS {@code <track-size>} for grid containers.
+ * Instances are created with static factory methods; {@link #repeat(int, GridTrack)} expands
+ * {@code repeat()} shorthands into a plain track list.</p>
  */
+@AiDoc(
+        summary = "Grid track sizing specification (`Fixed`, `Percent`, `Flex`, `Auto`, `MinMax`).",
+        purpose = "Defines column and row track sizes for `LayoutStyle` grid templates and auto-track rules.",
+        useWhen = "Configuring `gridTemplateColumns`, `gridTemplateRows`, `gridAutoColumns`, or `gridAutoRows`.",
+        criticalRules = {
+                "Negative or non-finite values in `Fixed`, `Percent`, and `Flex` are clamped to `0`.",
+                "`repeat(count, track)` expands into a `List<GridTrack>`; counts below `1` yield an empty list."
+        },
+        related = {"LayoutStyle", "GridAutoFlow"})
+@WikiPage(
+        title = "GridTrack",
+        slug = "grid-track",
+        category = "<key:layout.style.category>",
+        summary = "<key:grid.track.summary>",
+        order = 20)
+@WikiSection(title = "<key:grid.track.section.overview.title>", markdown = "<key:grid.track.section.overview.body>", order = 10)
+@WikiExample(title = "<key:grid.track.example.basic.title>", code = "<key:grid.track.example.basic.code>", order = 10)
+@WikiLink(label = "LayoutStyle", target = "page:layout-style")
 public sealed interface GridTrack permits GridTrack.Fixed, GridTrack.Percent, GridTrack.Flex, GridTrack.Auto, GridTrack.MinMax {
     /**
-     * Фиксированный трек в пикселях.
+     * Creates a fixed track in pixels.
      *
-     * @param pixels размер трека, отрицательные значения становятся нулём
-     */
-    record Fixed(float pixels) implements GridTrack {
-        public Fixed {
-            pixels = sanitize(pixels);
-        }
-    }
-
-    /**
-     * Процент от содержимого грида.
-     *
-     * @param percent размер трека в процентах, где 100 означает весь размер содержимого
-     */
-    record Percent(float percent) implements GridTrack {
-        public Percent {
-            percent = sanitize(percent);
-        }
-    }
-
-    /**
-     * Гибкая доля оставшегося свободного места.
-     *
-     * @param weight весовой коэффициент доли, значения ниже нуля становятся нулём
-     */
-    record Flex(float weight) implements GridTrack {
-        public Flex {
-            weight = sanitize(weight);
-        }
-    }
-
-    /**
-     * Трек по размеру содержимого: подстраивается под крупнейший размещённый в нём элемент.
-     */
-    record Auto() implements GridTrack {
-    }
-
-    /**
-     * Трек, ограниченный минимальным и максимальным размерами.
-     *
-     * @param min минимальный размер трека
-     * @param max максимальный размер трека
-     */
-    record MinMax(GridTrack min, GridTrack max) implements GridTrack {
-        public MinMax {
-            min = min == null ? new Auto() : min;
-            max = max == null ? new Auto() : max;
-        }
-    }
-
-    /**
-     * Создаёт фиксированный трек в пикселях.
-     *
-     * @param pixels размер трека
-     * @return трек
+     * @param pixels track size
+     * @return track
      */
     static GridTrack px(float pixels) {
         return new Fixed(pixels);
     }
 
     /**
-     * Создаёт трек в процентах.
+     * Creates a percentage track.
      *
-     * @param percent размер трека в процентах
-     * @return трек
+     * @param percent track size in percent
+     * @return track
      */
     static GridTrack percent(float percent) {
         return new Percent(percent);
     }
 
     /**
-     * Создаёт гибкий долевой трек.
+     * Creates a flexible fractional track.
      *
-     * @param weight весовой коэффициент доли
-     * @return трек
+     * @param weight fraction weight factor
+     * @return track
      */
     static GridTrack fr(float weight) {
         return new Flex(weight);
     }
 
     /**
-     * Создаёт трек по размеру содержимого.
+     * Creates a content-sized track.
      *
-     * @return трек
+     * @return track
      */
     static GridTrack auto() {
         return new Auto();
     }
 
     /**
-     * Создаёт трек, ограниченный минимальным и максимальным размерами.
+     * Creates a track bounded by minimum and maximum sizes.
      *
-     * @param min минимальный размер трека
-     * @param max максимальный размер трека
-     * @return трек
+     * @param min minimum track size
+     * @param max maximum track size
+     * @return track
      */
     static GridTrack minmax(GridTrack min, GridTrack max) {
         return new MinMax(min, max);
     }
 
     /**
-     * Раскрывает сокращение {@code repeat()} в список треков.
+     * Expands a {@code repeat()} shorthand into a list of tracks.
      *
-     * @param count число повторений, значения ниже единицы дают пустой список
-     * @param track повторяемый трек
-     * @return список из {@code count} копий трека
+     * @param count repetition count; values below 1 yield an empty list
+     * @param track track to repeat
+     * @return list of {@code count} copies of the track
      */
     static List<GridTrack> repeat(int count, GridTrack track) {
         List<GridTrack> output = new ArrayList<>(Math.max(0, count));
@@ -136,12 +104,12 @@ public sealed interface GridTrack permits GridTrack.Fixed, GridTrack.Percent, Gr
     }
 
     /**
-     * Разбирает один токен трека вида {@code 100px}, {@code 50%}, {@code 1fr},
-     * {@code auto} или {@code minmax(100px, 1fr)}.
+     * Parses a single track token such as {@code 100px}, {@code 50%}, {@code 1fr},
+     * {@code auto}, or {@code minmax(100px, 1fr)}.
      *
-     * @param token один токен трека
-     * @return разобранный трек
-     * @throws IllegalArgumentException для неизвестных токенов
+     * @param token single track token
+     * @return parsed track
+     * @throws IllegalArgumentException for unrecognized tokens
      */
     static GridTrack parse(String token) {
         Objects.requireNonNull(token, "token");
@@ -167,5 +135,57 @@ public sealed interface GridTrack permits GridTrack.Fixed, GridTrack.Percent, Gr
             return new Fixed(Float.parseFloat(normalized.substring(0, normalized.length() - 2).trim()));
         }
         return new Fixed(Float.parseFloat(normalized));
+    }
+
+    /**
+     * Fixed track in pixels.
+     *
+     * @param pixels track size; negative values become zero
+     */
+    record Fixed(float pixels) implements GridTrack {
+        public Fixed {
+            pixels = sanitize(pixels);
+        }
+    }
+
+    /**
+     * Percentage of the grid content size.
+     *
+     * @param percent track size in percent, where 100 represents the full content size
+     */
+    record Percent(float percent) implements GridTrack {
+        public Percent {
+            percent = sanitize(percent);
+        }
+    }
+
+    /**
+     * Flexible share of remaining free space.
+     *
+     * @param weight fraction weight factor; values below zero become zero
+     */
+    record Flex(float weight) implements GridTrack {
+        public Flex {
+            weight = sanitize(weight);
+        }
+    }
+
+    /**
+     * Content-sized track: adapts to the largest item placed in it.
+     */
+    record Auto() implements GridTrack {
+    }
+
+    /**
+     * Track bounded by minimum and maximum sizes.
+     *
+     * @param min minimum track size
+     * @param max maximum track size
+     */
+    record MinMax(GridTrack min, GridTrack max) implements GridTrack {
+        public MinMax {
+            min = min == null ? new Auto() : min;
+            max = max == null ? new Auto() : max;
+        }
     }
 }

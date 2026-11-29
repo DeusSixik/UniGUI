@@ -1,6 +1,5 @@
 package dev.sixik.unigui.tests;
 
-import dev.sixik.unigui.backend.minecraft_impl.MinecraftClientCompat;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.layout.LayoutContext;
@@ -14,12 +13,12 @@ import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.render.UiRenderPolicy;
 import dev.sixik.unigui.api.render.shaders.ShaderHandle;
 import dev.sixik.unigui.api.text.RichText;
+import dev.sixik.unigui.backend.minecraft_impl.MinecraftClientCompat;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftClipboardService;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftFonts;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftWidgetScreen;
 import dev.sixik.unigui.impl.core.DefaultUIContext;
 import dev.sixik.unigui.impl.widget.WidgetBase;
-import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
 import java.util.List;
@@ -43,87 +42,89 @@ public final class DosTerminalDemo {
     private static final ShaderHandle CRT_SCREEN_SHADER = ShaderHandle.fragmentSource(
             "unigui:demo_dos_terminal_crt_screen",
             """
-            #version 150
-
-            in vec2 uv;
-            out vec4 FragColor;
-
-            uniform sampler2D SourceTexture;
-            uniform vec2 SourceSize;
-            uniform float SourceFlipY;
-            uniform float Time;
-            uniform float curvature;
-            uniform float chromaAmount;
-            uniform float scanlineAmount;
-            uniform float sweepAmount;
-
-            float hash(vec2 p) {
-                p = fract(p * vec2(123.34, 456.21));
-                p += dot(p, p + 45.32);
-                return fract(p.x * p.y);
-            }
-
-            vec2 textureUv(vec2 sourceUv) {
-                vec2 result = clamp(sourceUv, vec2(0.0), vec2(1.0));
-                if (SourceFlipY > 0.5) {
-                    result.y = 1.0 - result.y;
-                }
-                return result;
-            }
-
-            vec4 sampleSource(vec2 sourceUv) {
-                return texture(SourceTexture, textureUv(sourceUv));
-            }
-
-            void main() {
-                vec2 sourceUv = uv * 0.5 + 0.5;
-                vec2 centered = sourceUv * 2.0 - 1.0;
-
-                float r2 = dot(centered, centered);
-                sourceUv += centered * r2 * curvature;
-                if (sourceUv.x < 0.0 || sourceUv.x > 1.0 || sourceUv.y < 0.0 || sourceUv.y > 1.0) {
-                    FragColor = vec4(0.0, 0.0, 0.0, 1.0);
-                    return;
-                }
-
-                vec4 base = sampleSource(sourceUv);
-                vec3 color = base.rgb;
-
-                vec2 chroma = vec2(chromaAmount, 0.0);
-                vec3 chromatic = vec3(
-                        sampleSource(sourceUv + chroma).r,
-                        color.g,
-                        sampleSource(sourceUv - chroma).b);
-                color = mix(color, chromatic, 0.12);
-
-                float scan = 0.5 + 0.5 * sin(sourceUv.y * SourceSize.y * 3.14159);
-                color *= 1.0 - scanlineAmount * smoothstep(0.58, 1.0, scan);
-
-                float noise = hash(sourceUv * SourceSize.xy + Time * 30.0) - 0.5;
-                color += noise * 0.0025;
-
-                float phase = fract(Time * 0.18);
-                float active = 1.0 - smoothstep(0.30, 0.42, phase);
-                float sweepY = phase / 0.30;
-                float sweepCore = active * smoothstep(0.026, 0.0, abs(sourceUv.y - sweepY));
-                float sweepGlow = active * smoothstep(0.110, 0.0, abs(sourceUv.y - sweepY)) * 0.32;
-                color += vec3(0.020, 0.125, 0.045) * (sweepCore + sweepGlow) * sweepAmount;
-                color *= 1.0 + sweepCore * 0.08 * sweepAmount;
-
-                float vignette = smoothstep(1.30, 0.34, length(centered * vec2(0.88, 1.08)));
-                color *= 0.88 + vignette * 0.14;
-
-                float phosphor = smoothstep(0.05, 0.42, max(max(color.r, color.g), color.b));
-                color = mix(color, color * 1.06 + vec3(0.008, 0.030, 0.014), phosphor * 0.20);
-
-                FragColor = vec4(max(color, vec3(0.0)), base.a);
-            }
-            """);
+                    #version 150
+                    
+                    in vec2 uv;
+                    out vec4 FragColor;
+                    
+                    uniform sampler2D SourceTexture;
+                    uniform vec2 SourceSize;
+                    uniform float SourceFlipY;
+                    uniform float Time;
+                    uniform float curvature;
+                    uniform float chromaAmount;
+                    uniform float scanlineAmount;
+                    uniform float sweepAmount;
+                    
+                    float hash(vec2 p) {
+                        p = fract(p * vec2(123.34, 456.21));
+                        p += dot(p, p + 45.32);
+                        return fract(p.x * p.y);
+                    }
+                    
+                    vec2 textureUv(vec2 sourceUv) {
+                        vec2 result = clamp(sourceUv, vec2(0.0), vec2(1.0));
+                        if (SourceFlipY > 0.5) {
+                            result.y = 1.0 - result.y;
+                        }
+                        return result;
+                    }
+                    
+                    vec4 sampleSource(vec2 sourceUv) {
+                        return texture(SourceTexture, textureUv(sourceUv));
+                    }
+                    
+                    void main() {
+                        vec2 sourceUv = uv * 0.5 + 0.5;
+                        vec2 centered = sourceUv * 2.0 - 1.0;
+                    
+                        float r2 = dot(centered, centered);
+                        sourceUv += centered * r2 * curvature;
+                        if (sourceUv.x < 0.0 || sourceUv.x > 1.0 || sourceUv.y < 0.0 || sourceUv.y > 1.0) {
+                            FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+                            return;
+                        }
+                    
+                        vec4 base = sampleSource(sourceUv);
+                        vec3 color = base.rgb;
+                    
+                        vec2 chroma = vec2(chromaAmount, 0.0);
+                        vec3 chromatic = vec3(
+                                sampleSource(sourceUv + chroma).r,
+                                color.g,
+                                sampleSource(sourceUv - chroma).b);
+                        color = mix(color, chromatic, 0.12);
+                    
+                        float scan = 0.5 + 0.5 * sin(sourceUv.y * SourceSize.y * 3.14159);
+                        color *= 1.0 - scanlineAmount * smoothstep(0.58, 1.0, scan);
+                    
+                        float noise = hash(sourceUv * SourceSize.xy + Time * 30.0) - 0.5;
+                        color += noise * 0.0025;
+                    
+                        float phase = fract(Time * 0.18);
+                        float active = 1.0 - smoothstep(0.30, 0.42, phase);
+                        float sweepY = phase / 0.30;
+                        float sweepCore = active * smoothstep(0.026, 0.0, abs(sourceUv.y - sweepY));
+                        float sweepGlow = active * smoothstep(0.110, 0.0, abs(sourceUv.y - sweepY)) * 0.32;
+                        color += vec3(0.020, 0.125, 0.045) * (sweepCore + sweepGlow) * sweepAmount;
+                        color *= 1.0 + sweepCore * 0.08 * sweepAmount;
+                    
+                        float vignette = smoothstep(1.30, 0.34, length(centered * vec2(0.88, 1.08)));
+                        color *= 0.88 + vignette * 0.14;
+                    
+                        float phosphor = smoothstep(0.05, 0.42, max(max(color.r, color.g), color.b));
+                        color = mix(color, color * 1.06 + vec3(0.008, 0.030, 0.014), phosphor * 0.20);
+                    
+                        FragColor = vec4(max(color, vec3(0.0)), base.a);
+                    }
+                    """);
 
     private DosTerminalDemo() {
     }
 
-    /** Открывает demo-экран на клиенте Minecraft. */
+    /**
+     * Открывает demo-экран на клиенте Minecraft.
+     */
     public static void openDemoClient() {
         DefaultUIContext context = new DefaultUIContext(new MinecraftClipboardService());
         MinecraftWidgetScreen screen = new MinecraftWidgetScreen(
@@ -136,7 +137,9 @@ public final class DosTerminalDemo {
         MinecraftClientCompat.setScreen(screen);
     }
 
-    /** @return screen-level effect для имитации пузатого CRT-монитора */
+    /**
+     * @return screen-level effect для имитации пузатого CRT-монитора
+     */
     public static UiPostEffectChain crtScreenEffect() {
         return UiPostEffectChain.of(List.of(
                 UiPostEffectPass.shader(CRT_SCREEN_SHADER).uniforms(DosTerminalDemo::configureCrtUniforms)));
@@ -170,6 +173,12 @@ public final class DosTerminalDemo {
         };
 
         private float timeSeconds;
+
+        private static float noise(int seed, int index) {
+            int value = seed * 1103515245 + index * 12345 + 0x2D31;
+            value ^= value >>> 16;
+            return (value & 0xFFFF) / 65535.0f;
+        }
 
         @Override
         public void measure(LayoutContext context) {
@@ -285,12 +294,6 @@ public final class DosTerminalDemo {
             context.text(richText, x + 1.0f, y + 1.0f, width, height,
                     Paint.fill(MutableColor.rgba(0.02f, 0.0f, 0.0f, 0.40f)));
             context.text(richText, x, y, width, height, Paint.fill(color));
-        }
-
-        private static float noise(int seed, int index) {
-            int value = seed * 1103515245 + index * 12345 + 0x2D31;
-            value ^= value >>> 16;
-            return (value & 0xFFFF) / 65535.0f;
         }
     }
 }

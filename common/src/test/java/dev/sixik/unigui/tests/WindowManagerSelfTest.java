@@ -1,32 +1,33 @@
 package dev.sixik.unigui.tests;
 
-import dev.sixik.unigui.api.event.EventPhase;
-import dev.sixik.unigui.api.event.KeyPressedEvent;
-import dev.sixik.unigui.api.event.ModalOpenedEvent;
-import dev.sixik.unigui.api.event.WindowOpenedEvent;
-import dev.sixik.unigui.api.event.WindowResizedEvent;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.impl.core.DefaultUIContext;
 import dev.sixik.unigui.impl.input.TransformHitTester;
-import dev.sixik.unigui.widgets.interaction.Button;
+import dev.sixik.unigui.widgets.containers.PanelWidget;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
-import dev.sixik.unigui.widgets.interaction.TextInput;
 import dev.sixik.unigui.widgets.feedback.WindowWidget;
-import dev.sixik.unigui.api.event.PointerMovedEvent;
-import dev.sixik.unigui.api.event.PointerPressedEvent;
-import dev.sixik.unigui.api.event.PointerReleasedEvent;
-import dev.sixik.unigui.widgets.display.Text;
-import dev.sixik.unigui.widgets.feedback.WindowManager;
+import dev.sixik.unigui.widgets.interaction.Button;
 import dev.sixik.unigui.widgets.interaction.TextInput;
 
 public final class WindowManagerSelfTest {
     public static void main(String[] args) {
         new WindowManagerSelfTest().run();
+    }
+
+    private static void layout(OverlayLayer layer, float width, float height) {
+        layer.measure(new LayoutContext(width, height));
+        layer.arrange(new MutableRect(0.0f, 0.0f, width, height));
+    }
+
+    private static void expect(boolean condition, String message) {
+        if (!condition) {
+            throw new AssertionError(message);
+        }
     }
 
     private void run() {
@@ -419,17 +420,6 @@ public final class WindowManagerSelfTest {
         expect(Math.abs(local.localX() - 5.0f) < 0.01f
                         && Math.abs(local.localY() - 5.0f) < 0.01f,
                 "localPoint should invert scale around pivot");
-    }
-
-    private static void layout(OverlayLayer layer, float width, float height) {
-        layer.measure(new LayoutContext(width, height));
-        layer.arrange(new MutableRect(0.0f, 0.0f, width, height));
-    }
-
-    private static void expect(boolean condition, String message) {
-        if (!condition) {
-            throw new AssertionError(message);
-        }
     }
 
     private static final class Counter {

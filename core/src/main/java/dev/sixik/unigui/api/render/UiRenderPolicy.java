@@ -1,18 +1,12 @@
 package dev.sixik.unigui.api.render;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 
 /**
- * Политика частоты пересборки и рендера retained UI.
+ * Rebuild and render frequency policy for retained UI.
  *
- * <p>Policy позволяет runtime не перерисовывать UI каждый кадр, если экран статичен, или наоборот
- * держать непрерывный render для анимаций, shader effects и editor preview.</p>
+ * <p>The policy allows the runtime to skip redrawing static screens every frame, or conversely
+ * maintain continuous rendering for animations, shader effects, and editor previews.</p>
  */
 @AiDoc(
         summary = "Frame-rate and invalidation policy controlling how frequently retained UI trees are rebuilt and rendered.",
@@ -55,28 +49,9 @@ import dev.sixik.unigui.api.docs.WikiSection;
         code = "<key:ui.render.policy.example.vsync.code>",
         order = 20)
 public final class UiRenderPolicy {
-    /** Режим работы render policy. */
-    @AiDoc(
-            summary = "Operational modes for UiRenderPolicy.",
-            purpose = "Enumerates redraw triggers: continuous per-frame, on-dirty signal, fixed FPS interval, or display VSYNC.",
-            useWhen = {"Inspecting the active mode of a UiRenderPolicy instance."},
-            related = {"UiRenderPolicy"}
-    )
-    public enum Mode {
-        /** UI перестраивается и рендерится каждый кадр. */
-        CONTINUOUS,
-        /** UI рендерится только после invalidation/dirty signal. */
-        ON_DIRTY,
-        /** UI рендерится с фиксированной частотой. */
-        FIXED_FPS,
-        /** UI ориентируется на refresh rate окна/backend'а. */
-        VSYNC
-    }
-
     private static final UiRenderPolicy CONTINUOUS = new UiRenderPolicy(Mode.CONTINUOUS, 0.0f);
     private static final UiRenderPolicy ON_DIRTY = new UiRenderPolicy(Mode.ON_DIRTY, 0.0f);
     private static final UiRenderPolicy VSYNC = new UiRenderPolicy(Mode.VSYNC, 0.0f);
-
     private final Mode mode;
     private final float fps;
 
@@ -85,7 +60,9 @@ public final class UiRenderPolicy {
         this.fps = fps;
     }
 
-    /** @return policy непрерывного рендера */
+    /**
+     * @return continuous render policy
+     */
     @WikiMethod(
             title = "<key:ui.render.policy.method.continuous.title>",
             summary = "<key:ui.render.policy.method.continuous.summary>",
@@ -95,7 +72,9 @@ public final class UiRenderPolicy {
         return CONTINUOUS;
     }
 
-    /** @return policy рендера только по dirty/invalidation signal */
+    /**
+     * @return policy that renders only on dirty/invalidation signal
+     */
     @WikiMethod(
             title = "<key:ui.render.policy.method.on_dirty.title>",
             summary = "<key:ui.render.policy.method.on_dirty.summary>",
@@ -106,10 +85,10 @@ public final class UiRenderPolicy {
     }
 
     /**
-     * Создаёт policy фиксированной частоты.
+     * Creates a fixed-rate render policy.
      *
-     * @param fps частота кадров UI
-     * @return policy с фиксированным fps
+     * @param fps UI frame rate
+     * @return policy with fixed fps
      */
     @WikiMethod(
             title = "<key:ui.render.policy.method.fixed_fps.title>",
@@ -126,9 +105,9 @@ public final class UiRenderPolicy {
     }
 
     /**
-     * Использует текущую частоту обновления Minecraft/window как интервал UI render.
+     * Uses the current Minecraft/window refresh rate as the UI render interval.
      *
-     * @return policy, синхронизированная с vsync
+     * @return vsync-synchronized policy
      */
     @WikiMethod(
             title = "<key:ui.render.policy.method.vsync.title>",
@@ -139,7 +118,9 @@ public final class UiRenderPolicy {
         return VSYNC;
     }
 
-    /** @return режим policy */
+    /**
+     * @return policy mode
+     */
     @WikiMethod(
             title = "<key:ui.render.policy.method.mode.title>",
             summary = "<key:ui.render.policy.method.mode.summary>",
@@ -149,7 +130,9 @@ public final class UiRenderPolicy {
         return mode;
     }
 
-    /** @return fps для {@link Mode#FIXED_FPS} или {@code 0.0f} */
+    /**
+     * @return fps for {@link Mode#FIXED_FPS}, or {@code 0.0f}
+     */
     @WikiMethod(
             title = "<key:ui.render.policy.method.fps.title>",
             summary = "<key:ui.render.policy.method.fps.summary>",
@@ -160,9 +143,9 @@ public final class UiRenderPolicy {
     }
 
     /**
-     * Возвращает интервал fixed-fps policy в наносекундах.
+     * Returns the fixed-fps policy interval in nanoseconds.
      *
-     * @return интервал или {@code 0}, если режим не {@link Mode#FIXED_FPS}
+     * @return interval, or {@code 0} if the mode is not {@link Mode#FIXED_FPS}
      */
     @WikiMethod(
             title = "<key:ui.render.policy.method.interval_nanos.title>",
@@ -173,5 +156,33 @@ public final class UiRenderPolicy {
         return mode == Mode.FIXED_FPS
                 ? Math.max(1L, Math.round(1_000_000_000.0 / fps))
                 : 0L;
+    }
+
+    /**
+     * Render policy operating mode.
+     */
+    @AiDoc(
+            summary = "Operational modes for UiRenderPolicy.",
+            purpose = "Enumerates redraw triggers: continuous per-frame, on-dirty signal, fixed FPS interval, or display VSYNC.",
+            useWhen = {"Inspecting the active mode of a UiRenderPolicy instance."},
+            related = {"UiRenderPolicy"}
+    )
+    public enum Mode {
+        /**
+         * UI is rebuilt and rendered every frame.
+         */
+        CONTINUOUS,
+        /**
+         * UI is rendered only after an invalidation/dirty signal.
+         */
+        ON_DIRTY,
+        /**
+         * UI is rendered at a fixed frequency.
+         */
+        FIXED_FPS,
+        /**
+         * UI follows the window/backend refresh rate.
+         */
+        VSYNC
     }
 }

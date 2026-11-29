@@ -10,6 +10,14 @@ public record ViewportBounds(float x, float y, float width, float height) {
         height = sanitizeNonNegative(height);
     }
 
+    private static float sanitize(float value) {
+        return Float.isFinite(value) ? value : 0.0f;
+    }
+
+    private static float sanitizeNonNegative(float value) {
+        return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
+    }
+
     public float right() {
         return x + width;
     }
@@ -20,13 +28,5 @@ public record ViewportBounds(float x, float y, float width, float height) {
 
     public boolean empty() {
         return width <= 0.0f || height <= 0.0f;
-    }
-
-    private static float sanitize(float value) {
-        return Float.isFinite(value) ? value : 0.0f;
-    }
-
-    private static float sanitizeNonNegative(float value) {
-        return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
     }
 }

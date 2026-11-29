@@ -3,29 +3,29 @@ package dev.sixik.unigui.api.render;
 import java.util.Objects;
 
 /**
- * Immutable параметры создания offscreen render target'а.
+ * Immutable creation parameters for an offscreen render target.
  *
- * <p>Options описывают, нужен ли depth buffer, очищать ли target перед рендером и какое debug name
- * показать в backend tools. Равенство учитывает все поля, поэтому options можно использовать как ключ
- * в cache render target'ов.</p>
+ * <p>Options specify whether a depth buffer is required, whether the target should be cleared before rendering,
+ * and which debug name to show in backend tools. Equality covers all fields so options can serve as a key
+ * in render target caches.</p>
  */
-public final class RenderTargetOptions {
-    /** Color-only target без depth buffer. */
+public record RenderTargetOptions(boolean useDepth, boolean clearBeforeRender, String debugName) {
+    /**
+     * Color-only target without a depth buffer.
+     */
     public static final RenderTargetOptions COLOR = new RenderTargetOptions(false, true, "color");
 
-    /** Target с color и depth buffer. */
+    /**
+     * Target with both color and depth buffers.
+     */
     public static final RenderTargetOptions COLOR_DEPTH = new RenderTargetOptions(true, true, "color_depth");
 
-    private final boolean useDepth;
-    private final boolean clearBeforeRender;
-    private final String debugName;
-
     /**
-     * Создаёт options target'а.
+     * Creates target options.
      *
-     * @param useDepth нужен ли depth buffer
-     * @param clearBeforeRender очищать ли target перед каждым render pass
-     * @param debugName имя для diagnostics/backend tooling
+     * @param useDepth          whether a depth buffer is needed
+     * @param clearBeforeRender whether to clear the target before each render pass
+     * @param debugName         name for diagnostics/backend tooling
      */
     public RenderTargetOptions(boolean useDepth, boolean clearBeforeRender, String debugName) {
         this.useDepth = useDepth;
@@ -33,17 +33,26 @@ public final class RenderTargetOptions {
         this.debugName = debugName == null || debugName.isBlank() ? "render_target" : debugName;
     }
 
-    /** @return {@code true}, если target должен иметь depth buffer */
+    /**
+     * @return {@code true} if the target should have a depth buffer
+     */
+    @Override
     public boolean useDepth() {
         return useDepth;
     }
 
-    /** @return {@code true}, если backend должен очистить target перед render pass */
+    /**
+     * @return {@code true} if the backend should clear the target before a render pass
+     */
+    @Override
     public boolean clearBeforeRender() {
         return clearBeforeRender;
     }
 
-    /** @return debug name target'а */
+    /**
+     * @return target debug name
+     */
+    @Override
     public String debugName() {
         return debugName;
     }
@@ -57,8 +66,4 @@ public final class RenderTargetOptions {
                 && Objects.equals(debugName, that.debugName);
     }
 
-    @Override
-    public int hashCode() {
-        return Objects.hash(useDepth, clearBeforeRender, debugName);
-    }
 }

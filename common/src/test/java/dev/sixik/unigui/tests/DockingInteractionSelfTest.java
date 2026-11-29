@@ -1,35 +1,267 @@
 package dev.sixik.unigui.tests;
 
-import dev.sixik.unigui.api.event.PointerMovedEvent;
-import dev.sixik.unigui.api.event.PointerPressedEvent;
-import dev.sixik.unigui.api.event.PointerReleasedEvent;
-import dev.sixik.unigui.api.event.ScrollEvent;
-import dev.sixik.unigui.api.event.WindowMovedEvent;
-import dev.sixik.unigui.api.event.WindowMoveEndedEvent;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableRect;
-import dev.sixik.unigui.impl.core.DefaultUIContext;
-import dev.sixik.unigui.widgets.docking.DockArea;
-import dev.sixik.unigui.widgets.docking.DockColor;
-import dev.sixik.unigui.widgets.docking.DockTheme;
-import dev.sixik.unigui.widgets.docking.DockDropIntent;
-import dev.sixik.unigui.widgets.docking.DockNode;
-import dev.sixik.unigui.widgets.docking.DockPolicy;
-import dev.sixik.unigui.widgets.docking.DockPane;
-import dev.sixik.unigui.widgets.docking.DockingRoot;
-import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.widgets.display.Label;
-import dev.sixik.unigui.widgets.feedback.OverlayLayer;
-import dev.sixik.unigui.widgets.containers.StackPanel;
-import dev.sixik.unigui.widgets.feedback.WindowWidget;
 import dev.sixik.unigui.api.render.DrawCommand;
 import dev.sixik.unigui.api.render.DrawCommandType;
 import dev.sixik.unigui.api.render.DrawList;
+import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.impl.core.DefaultUIContext;
+import dev.sixik.unigui.widgets.containers.StackPanel;
+import dev.sixik.unigui.widgets.display.Label;
+import dev.sixik.unigui.widgets.docking.*;
+import dev.sixik.unigui.widgets.feedback.OverlayLayer;
+import dev.sixik.unigui.widgets.feedback.WindowWidget;
 
 public final class DockingInteractionSelfTest {
     public static void main(String[] args) {
         new DockingInteractionSelfTest().run();
+    }
+
+    private static boolean tabbedTogether(DockingRoot root, String firstId, String secondId) {
+        return leafWith(root.rootNode(), firstId, secondId);
+    }
+
+    private static boolean leafWith(dev.sixik.unigui.widgets.docking.DockNode node, String firstId, String secondId) {
+        if (node == null) return false;
+        if (node.isLeaf()) {
+            boolean first = false;
+            boolean second = false;
+            for (DockPane pane : node.panes()) {
+                if (pane.id().equals(firstId)) first = true;
+                if (pane.id().equals(secondId)) second = true;
+            }
+            return first && second;
+        }
+        return leafWith(node.first(), firstId, secondId) || leafWith(node.second(), firstId, secondId);
+    }
+
+    private static DrawList renderRoot(DockingRoot root) {
+        DrawList drawList = new DrawList();
+        root.render(new dev.sixik.unigui.impl.render.DefaultRenderContext(drawList));
+        return drawList;
+    }
+
+    private static boolean hasOverflowDots(DrawList drawList) {
+        return countFillColor(drawList, themeColor(DockColor.OVERFLOW_GLYPH)) >= 1;
+    }
+
+    private static boolean hasOverflowMenu(DrawList drawList) {
+        return countFillColor(drawList, themeColor(DockColor.OVERFLOW_BACKGROUND)) >= 1;
+    }
+
+    private static boolean hasFloatingPreview(DrawList drawList) {
+        return hasDropFill(drawList);
+    }
+
+    private static boolean hasDropFill(DrawList drawList) {
+        for (DrawCommand command : drawList.commands()) {
+            if ((command.type() == DrawCommandType.ROUNDED_RECT || command.type() == DrawCommandType.RECT)
+                    && command.paint() != null
+                    && !command.paint().isStroke()
+                    && sameColor(command.paint().color(), themeColor(DockColor.DROP_FILL))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static dev.sixik.unigui.api.math.ColorView themeColor(DockColor role) {
+        return DockTheme.defaultTheme().color(role);
+    }
+
+    private static boolean sameColor(dev.sixik.unigui.api.math.ColorView actual, dev.sixik.unigui.api.math.ColorView expected) {
+        return almostEqual(actual.r(), expected.r()) && almostEqual(actual.g(), expected.g())
+                && almostEqual(actual.b(), expected.b()) && almostEqual(actual.a(), expected.a());
+    }
+
+    private static int countFillColor(DrawList drawList, dev.sixik.unigui.api.math.ColorView color) {
+        return countFillColor(drawList, color.r(), color.g(), color.b(), color.a());
+    }
+
+    private static int countFillColor(DrawList drawList, float r, float g, float b, float a) {
+        int count = 0;
+        for (DrawCommand command : drawList.commands()) {
+            if (command.paint() != null
+                    && !command.paint().isStroke()
+                    && almostEqual(command.paint().color().r(), r)
+                    && almostEqual(command.paint().color().g(), g)
+                    && almostEqual(command.paint().color().b(), b)
+                    && almostEqual(command.paint().color().a(), a)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static java.util.Set<String> docTitles(DrawList drawList) {
+        java.util.Set<String> titles = new java.util.LinkedHashSet<>();
+        for (DrawCommand command : drawList.commands()) {
+            if (command.type() != DrawCommandType.TEXT) continue;
+            String text = command.richText() != null ? command.richText().plainText() : command.text();
+            if (text != null && text.matches("Doc \\d+")) {
+                titles.add(text);
+            }
+        }
+        return titles;
+    }
+
+    private static boolean textPresent(DrawList drawList, String text) {
+        return docTitles(drawList).contains(text);
+    }
+
+    private static float[] textCenter(DrawList drawList, String text) {
+        for (DrawCommand command : drawList.commands()) {
+            if (command.type() != DrawCommandType.TEXT) continue;
+            String rendered = command.richText() != null ? command.richText().plainText() : command.text();
+            if (text.equals(rendered)) {
+                return new float[]{
+                        command.bounds().x() + command.bounds().width() * 0.5f,
+                        command.bounds().y() + command.bounds().height() * 0.5f};
+            }
+        }
+        throw new AssertionError("Text '" + text + "' not found in draw list");
+    }
+
+    private static Label content(String text) {
+        Label label = new Label(text);
+        label.layout(style -> style.size(90.0f, 18.0f).flexGrow(1).flexShrink(1.0f));
+        return label;
+    }
+
+    private static void press(DefaultUIContext context, Widget target, float x, float y, int pointerId) {
+        context.routedEvents().dispatch(new PointerPressedEvent(
+                target, x, y, x, y, pointerId, PointerButton.PRIMARY));
+    }
+
+    private static void move(DefaultUIContext context, Widget target, float x, float y, int pointerId) {
+        context.routedEvents().dispatch(new PointerMovedEvent(target, x, y, x, y, pointerId));
+    }
+
+    private static void release(DefaultUIContext context, Widget target, float x, float y, int pointerId) {
+        context.routedEvents().dispatch(new PointerReleasedEvent(
+                target, x, y, x, y, pointerId, PointerButton.PRIMARY));
+    }
+
+    private static java.util.List<String> tabOrder(DockingRoot root) {
+        java.util.List<String> ids = new java.util.ArrayList<>();
+        for (DockPane pane : root.manager().panes()) {
+            ids.add(pane.id());
+        }
+        return ids;
+    }
+
+    /**
+     * Bounds первого залитого DROP_FILL-прямоугольника (превью дропа)
+     * или {@code null}, если превью нет.
+     */
+    private static MutableRect dropFillRect(DrawList drawList) {
+        for (DrawCommand command : drawList.commands()) {
+            if ((command.type() == DrawCommandType.ROUNDED_RECT || command.type() == DrawCommandType.RECT)
+                    && command.paint() != null
+                    && !command.paint().isStroke()
+                    && sameColor(command.paint().color(), themeColor(DockColor.DROP_FILL))) {
+                dev.sixik.unigui.api.math.RectView bounds = command.bounds();
+                return new MutableRect(bounds.x(), bounds.y(), bounds.width(), bounds.height());
+            }
+        }
+        return null;
+    }
+
+    private static boolean nearRect(dev.sixik.unigui.api.math.RectView actual,
+                                    float x, float y, float width, float height) {
+        return actual != null
+                && Math.abs(actual.x() - x) <= 1.5f
+                && Math.abs(actual.y() - y) <= 1.5f
+                && Math.abs(actual.width() - width) <= 1.5f
+                && Math.abs(actual.height() - height) <= 1.5f;
+    }
+
+    private static void layout(DockingRoot root, float width, float height) {
+        root.measure(new LayoutContext(width, height));
+        root.arrange(new MutableRect(0.0f, 0.0f, width, height));
+    }
+
+    /**
+     * Возвращает центр диаманта креста для single-leaf root.
+     *
+     * <p>Фикстура обязана держать все панели в одном листе (= bounds root):
+     * тогда геометрия публичного {@code crossCellRect} точна без гаданий.</p>
+     */
+    private static float[] diamondCenter(DockingRoot root, DockArea area) {
+        dev.sixik.unigui.api.math.RectView bounds = root.layoutBounds();
+        dev.sixik.unigui.api.math.MutableRect cell = DockingRoot.crossCellRect(bounds, area);
+        return new float[]{cell.x() + cell.width() * 0.5f, cell.y() + cell.height() * 0.5f};
+    }
+
+    /**
+     * Центр ячейки креста внутреннего root окна-хоста: точка дропа
+     * для window↔window жестов, устойчивая к хедеру/паддингам окна.
+     */
+    private static float[] cellCenter(DockingRoot root, DockArea area) {
+        return diamondCenter(root, area);
+    }
+
+    private static void layout(OverlayLayer layer, float width, float height) {
+        layer.measure(new LayoutContext(width, height));
+        layer.arrange(new MutableRect(0.0f, 0.0f, width, height));
+    }
+
+    /**
+     * Фикстура «root в оверлее»: root фиксированного размера в левом верхнем
+     * углу слоя. Нужна жестам окно↔док: tear-off складывает окно в слой,
+     * а foreign-превью ищет цель от окна вверх до слоя.
+     *
+     * @return overlay-слой (уже измеренный и разложенный)
+     */
+    private static OverlayLayer overlayFixture(DefaultUIContext context, DockingRoot root,
+                                               float rootWidth, float rootHeight, float layerWidth, float layerHeight) {
+        root.layout(style -> style.size(rootWidth, rootHeight).flexGrow(0).flexShrink(0.0f));
+        StackPanel host = new StackPanel();
+        host.addChild(root);
+        OverlayLayer layer = new OverlayLayer(host);
+        layer.setUiContextInternal(context);
+        layout(layer, layerWidth, layerHeight);
+        return layer;
+    }
+
+    private static void expect(boolean condition, String message) {
+        if (!condition) {
+            throw new AssertionError(message);
+        }
+    }
+
+    private static long countCommands(DrawList drawList, DrawCommandType type) {
+        return drawList.commands().stream().filter(command -> command.type() == type).count();
+    }
+
+    private static boolean textDrawnInsideClip(DrawList drawList, String text, dev.sixik.unigui.api.math.RectView clip) {
+        java.util.ArrayList<Boolean> stack = new java.util.ArrayList<>();
+        for (DrawCommand command : drawList.commands()) {
+            if (command.type() == DrawCommandType.PUSH_CLIP) {
+                stack.add(boundsEqual(command.bounds(), clip));
+            } else if (command.type() == DrawCommandType.POP_CLIP) {
+                if (!stack.isEmpty()) {
+                    stack.remove(stack.size() - 1);
+                }
+            } else if (command.type() == DrawCommandType.TEXT && text.equals(command.text())) {
+                return stack.contains(Boolean.TRUE);
+            }
+        }
+        return false;
+    }
+
+    private static boolean boundsEqual(dev.sixik.unigui.api.math.RectView a, dev.sixik.unigui.api.math.RectView b) {
+        return almostEqual(a.x(), b.x())
+                && almostEqual(a.y(), b.y())
+                && almostEqual(a.width(), b.width())
+                && almostEqual(a.height(), b.height());
+    }
+
+    private static boolean almostEqual(float a, float b) {
+        return Math.abs(a - b) <= 0.01f;
     }
 
     private void run() {
@@ -398,23 +630,6 @@ public final class DockingInteractionSelfTest {
                         && almostEqual(second.layoutBounds().height(), 140.0f),
                 "Releasing the restored window outside triggers should keep it floating at the remembered size");
     }
-    private static boolean tabbedTogether(DockingRoot root, String firstId, String secondId) {
-        return leafWith(root.rootNode(), firstId, secondId);
-    }
-
-    private static boolean leafWith(dev.sixik.unigui.widgets.docking.DockNode node, String firstId, String secondId) {
-        if (node == null) return false;
-        if (node.isLeaf()) {
-            boolean first = false;
-            boolean second = false;
-            for (DockPane pane : node.panes()) {
-                if (pane.id().equals(firstId)) first = true;
-                if (pane.id().equals(secondId)) second = true;
-            }
-            return first && second;
-        }
-        return leafWith(node.first(), firstId, secondId) || leafWith(node.second(), firstId, secondId);
-    }
 
     private void testDropZonesFitSmallLeaf() {
         // Геометрия: крест целиком внутри листа даже на маленьких размерах —
@@ -496,7 +711,7 @@ public final class DockingInteractionSelfTest {
         expect(!root.dockDragging()
                         && !root.dockDropPreview().valid()
                         && countCommands(settled, DrawCommandType.ROUNDED_RECT)
-                                < countCommands(dragging, DrawCommandType.ROUNDED_RECT),
+                        < countCommands(dragging, DrawCommandType.ROUNDED_RECT),
                 "Drop zones should disappear after the drop settles");
     }
 
@@ -818,6 +1033,7 @@ public final class DockingInteractionSelfTest {
         WindowWidget modal = new WindowWidget("Modal", content("Modal body")).modal(true);
         expect(!modal.dockable(), "Modal windows should never dock");
     }
+
     private void testWindowOnWindowTabsViaZones() {
         DefaultUIContext context = new DefaultUIContext();
         OverlayLayer layer = new OverlayLayer(new StackPanel());
@@ -1186,93 +1402,6 @@ public final class DockingInteractionSelfTest {
                 "Selecting a visible overflow tab should activate it without resetting the tab strip scroll offset");
     }
 
-    private static DrawList renderRoot(DockingRoot root) {
-        DrawList drawList = new DrawList();
-        root.render(new dev.sixik.unigui.impl.render.DefaultRenderContext(drawList));
-        return drawList;
-    }
-
-    private static boolean hasOverflowDots(DrawList drawList) {
-        return countFillColor(drawList, themeColor(DockColor.OVERFLOW_GLYPH)) >= 1;
-    }
-
-    private static boolean hasOverflowMenu(DrawList drawList) {
-        return countFillColor(drawList, themeColor(DockColor.OVERFLOW_BACKGROUND)) >= 1;
-    }
-
-    private static boolean hasFloatingPreview(DrawList drawList) {
-        return hasDropFill(drawList);
-    }
-
-    private static boolean hasDropFill(DrawList drawList) {
-        for (DrawCommand command : drawList.commands()) {
-            if ((command.type() == DrawCommandType.ROUNDED_RECT || command.type() == DrawCommandType.RECT)
-                    && command.paint() != null
-                    && !command.paint().isStroke()
-                    && sameColor(command.paint().color(), themeColor(DockColor.DROP_FILL))) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static dev.sixik.unigui.api.math.ColorView themeColor(DockColor role) {
-        return DockTheme.defaultTheme().color(role);
-    }
-
-    private static boolean sameColor(dev.sixik.unigui.api.math.ColorView actual, dev.sixik.unigui.api.math.ColorView expected) {
-        return almostEqual(actual.r(), expected.r()) && almostEqual(actual.g(), expected.g())
-                && almostEqual(actual.b(), expected.b()) && almostEqual(actual.a(), expected.a());
-    }
-
-    private static int countFillColor(DrawList drawList, dev.sixik.unigui.api.math.ColorView color) {
-        return countFillColor(drawList, color.r(), color.g(), color.b(), color.a());
-    }
-
-    private static int countFillColor(DrawList drawList, float r, float g, float b, float a) {
-        int count = 0;
-        for (DrawCommand command : drawList.commands()) {
-            if (command.paint() != null
-                    && !command.paint().isStroke()
-                    && almostEqual(command.paint().color().r(), r)
-                    && almostEqual(command.paint().color().g(), g)
-                    && almostEqual(command.paint().color().b(), b)
-                    && almostEqual(command.paint().color().a(), a)) {
-                count++;
-            }
-        }
-        return count;
-    }
-
-    private static java.util.Set<String> docTitles(DrawList drawList) {
-        java.util.Set<String> titles = new java.util.LinkedHashSet<>();
-        for (DrawCommand command : drawList.commands()) {
-            if (command.type() != DrawCommandType.TEXT) continue;
-            String text = command.richText() != null ? command.richText().plainText() : command.text();
-            if (text != null && text.matches("Doc \\d+")) {
-                titles.add(text);
-            }
-        }
-        return titles;
-    }
-
-    private static boolean textPresent(DrawList drawList, String text) {
-        return docTitles(drawList).contains(text);
-    }
-
-    private static float[] textCenter(DrawList drawList, String text) {
-        for (DrawCommand command : drawList.commands()) {
-            if (command.type() != DrawCommandType.TEXT) continue;
-            String rendered = command.richText() != null ? command.richText().plainText() : command.text();
-            if (text.equals(rendered)) {
-                return new float[]{
-                        command.bounds().x() + command.bounds().width() * 0.5f,
-                        command.bounds().y() + command.bounds().height() * 0.5f};
-            }
-        }
-        throw new AssertionError("Text '" + text + "' not found in draw list");
-    }
-
     private void testTinySplitLayoutDoesNotProduceNegativeBounds() {
         DockingRoot root = new DockingRoot();
         DockPane left = new DockPane("left", "Left", content("Left body"));
@@ -1307,145 +1436,6 @@ public final class DockingInteractionSelfTest {
                 "DockingRoot should balance clip push/pop commands while rendering");
         expect(textDrawnInsideClip(drawList, "Content marker", canvas.content().layoutBounds()),
                 "DockingRoot should clip selected pane content to its leaf content bounds");
-    }
-
-    private static Label content(String text) {
-        Label label = new Label(text);
-        label.layout(style -> style.size(90.0f, 18.0f).flexGrow(1).flexShrink(1.0f));
-        return label;
-    }
-
-    private static void press(DefaultUIContext context, Widget target, float x, float y, int pointerId) {
-        context.routedEvents().dispatch(new PointerPressedEvent(
-                target, x, y, x, y, pointerId, PointerButton.PRIMARY));
-    }
-
-    private static void move(DefaultUIContext context, Widget target, float x, float y, int pointerId) {
-        context.routedEvents().dispatch(new PointerMovedEvent(target, x, y, x, y, pointerId));
-    }
-
-    private static void release(DefaultUIContext context, Widget target, float x, float y, int pointerId) {
-        context.routedEvents().dispatch(new PointerReleasedEvent(
-                target, x, y, x, y, pointerId, PointerButton.PRIMARY));
-    }
-
-    private static java.util.List<String> tabOrder(DockingRoot root) {
-        java.util.List<String> ids = new java.util.ArrayList<>();
-        for (DockPane pane : root.manager().panes()) {
-            ids.add(pane.id());
-        }
-        return ids;
-    }
-
-    /**
-     * Bounds первого залитого DROP_FILL-прямоугольника (превью дропа)
-     * или {@code null}, если превью нет.
-     */
-    private static MutableRect dropFillRect(DrawList drawList) {
-        for (DrawCommand command : drawList.commands()) {
-            if ((command.type() == DrawCommandType.ROUNDED_RECT || command.type() == DrawCommandType.RECT)
-                    && command.paint() != null
-                    && !command.paint().isStroke()
-                    && sameColor(command.paint().color(), themeColor(DockColor.DROP_FILL))) {
-                dev.sixik.unigui.api.math.RectView bounds = command.bounds();
-                return new MutableRect(bounds.x(), bounds.y(), bounds.width(), bounds.height());
-            }
-        }
-        return null;
-    }
-
-    private static boolean nearRect(dev.sixik.unigui.api.math.RectView actual,
-            float x, float y, float width, float height) {
-        return actual != null
-                && Math.abs(actual.x() - x) <= 1.5f
-                && Math.abs(actual.y() - y) <= 1.5f
-                && Math.abs(actual.width() - width) <= 1.5f
-                && Math.abs(actual.height() - height) <= 1.5f;
-    }
-
-    private static void layout(DockingRoot root, float width, float height) {
-        root.measure(new LayoutContext(width, height));
-        root.arrange(new MutableRect(0.0f, 0.0f, width, height));
-    }
-
-    /**
-     * Возвращает центр диаманта креста для single-leaf root.
-     *
-     * <p>Фикстура обязана держать все панели в одном листе (= bounds root):
-     * тогда геометрия публичного {@code crossCellRect} точна без гаданий.</p>
-     */
-    private static float[] diamondCenter(DockingRoot root, DockArea area) {
-        dev.sixik.unigui.api.math.RectView bounds = root.layoutBounds();
-        dev.sixik.unigui.api.math.MutableRect cell = DockingRoot.crossCellRect(bounds, area);
-        return new float[]{cell.x() + cell.width() * 0.5f, cell.y() + cell.height() * 0.5f};
-    }
-
-    /**
-     * Центр ячейки креста внутреннего root окна-хоста: точка дропа
-     * для window↔window жестов, устойчивая к хедеру/паддингам окна.
-     */
-    private static float[] cellCenter(DockingRoot root, DockArea area) {
-        return diamondCenter(root, area);
-    }
-
-    private static void layout(OverlayLayer layer, float width, float height) {
-        layer.measure(new LayoutContext(width, height));
-        layer.arrange(new MutableRect(0.0f, 0.0f, width, height));
-    }
-
-    /**
-     * Фикстура «root в оверлее»: root фиксированного размера в левом верхнем
-     * углу слоя. Нужна жестам окно↔док: tear-off складывает окно в слой,
-     * а foreign-превью ищет цель от окна вверх до слоя.
-     *
-     * @return overlay-слой (уже измеренный и разложенный)
-     */
-    private static OverlayLayer overlayFixture(DefaultUIContext context, DockingRoot root,
-            float rootWidth, float rootHeight, float layerWidth, float layerHeight) {
-        root.layout(style -> style.size(rootWidth, rootHeight).flexGrow(0).flexShrink(0.0f));
-        StackPanel host = new StackPanel();
-        host.addChild(root);
-        OverlayLayer layer = new OverlayLayer(host);
-        layer.setUiContextInternal(context);
-        layout(layer, layerWidth, layerHeight);
-        return layer;
-    }
-
-    private static void expect(boolean condition, String message) {
-        if (!condition) {
-            throw new AssertionError(message);
-        }
-    }
-
-    private static long countCommands(DrawList drawList, DrawCommandType type) {
-        return drawList.commands().stream().filter(command -> command.type() == type).count();
-    }
-
-    private static boolean textDrawnInsideClip(DrawList drawList, String text, dev.sixik.unigui.api.math.RectView clip) {
-        java.util.ArrayList<Boolean> stack = new java.util.ArrayList<>();
-        for (DrawCommand command : drawList.commands()) {
-            if (command.type() == DrawCommandType.PUSH_CLIP) {
-                stack.add(boundsEqual(command.bounds(), clip));
-            } else if (command.type() == DrawCommandType.POP_CLIP) {
-                if (!stack.isEmpty()) {
-                    stack.remove(stack.size() - 1);
-                }
-            } else if (command.type() == DrawCommandType.TEXT && text.equals(command.text())) {
-                return stack.contains(Boolean.TRUE);
-            }
-        }
-        return false;
-    }
-
-    private static boolean boundsEqual(dev.sixik.unigui.api.math.RectView a, dev.sixik.unigui.api.math.RectView b) {
-        return almostEqual(a.x(), b.x())
-                && almostEqual(a.y(), b.y())
-                && almostEqual(a.width(), b.width())
-                && almostEqual(a.height(), b.height());
-    }
-
-    private static boolean almostEqual(float a, float b) {
-        return Math.abs(a - b) <= 0.01f;
     }
 
     private static final class Counter {

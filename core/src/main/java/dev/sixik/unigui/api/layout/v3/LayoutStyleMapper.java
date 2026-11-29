@@ -4,31 +4,31 @@ import dev.sixik.unigui.api.layout.LayoutConstraints;
 import dev.sixik.unigui.api.layout.LayoutStyle;
 
 /**
- * Преобразует текущий изменяемый {@code LayoutStyle} и устаревшие {@code LayoutConstraints} в снимки V3.
+ * Converts mutable {@code LayoutStyle} and legacy {@code LayoutConstraints} into V3 snapshots.
  */
 public final class LayoutStyleMapper {
     /**
-     * Запрещает создание экземпляров; только статические преобразования.
+     * Prevents instantiation; static conversion helpers only.
      */
     private LayoutStyleMapper() {
     }
 
     /**
-     * Преобразует изменяемый стиль в неизменяемый снимок V3.
+     * Converts a mutable style into an immutable V3 snapshot.
      */
     public static LayoutStyleSnapshot from(LayoutStyle style) {
         return LayoutStyleSnapshot.from(style);
     }
 
     /**
-     * Преобразует ограничения старого формата в неизменяемый снимок V3.
+     * Converts legacy constraints into an immutable V3 snapshot.
      */
     public static LayoutStyleSnapshot from(LayoutConstraints constraints) {
         return LayoutStyleSnapshot.from(constraints);
     }
 
     /**
-     * Преобразует стиль в снимок V3; при {@code null}-стиле использует запасные ограничения.
+     * Converts a style into a V3 snapshot, falling back to legacy constraints when {@code style} is {@code null}.
      */
     public static LayoutStyleSnapshot from(LayoutStyle style, LayoutConstraints fallbackConstraints) {
         if (style != null) {

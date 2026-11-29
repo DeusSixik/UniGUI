@@ -2,6 +2,7 @@ package dev.sixik.unigui.api.render.shaders;
 
 import dev.sixik.unigui.api.docs.AiDoc;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -9,11 +10,11 @@ import java.util.ServiceLoader;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Глобальный registry shader providers, используемый render backend'ами.
+ * Global registry of shader providers used by render backends.
  *
- * <p>Resolve order: embedded source в {@link ShaderHandle}, preferred providers из вызова,
- * вручную зарегистрированные providers, ServiceLoader providers и classpath fallback. Ошибки
- * отдельных providers намеренно подавляются, чтобы один сломанный provider не ломал весь UI.</p>
+ * <p>Resolution order: embedded source in {@link ShaderHandle}, preferred providers from the call,
+ * manually registered providers, ServiceLoader providers, and classpath fallback. Exceptions from
+ * individual providers are intentionally suppressed so one broken provider does not break the entire UI.</p>
  */
 @AiDoc(
         summary = "Global registry and resolution dispatcher for ShaderProvider implementations.",
@@ -37,10 +38,10 @@ public final class ShaderProviders {
     }
 
     /**
-     * Регистрирует provider вручную.
+     * Manually registers a provider.
      *
-     * @param provider поставщик shader source-ов
-     * @return closeable, который удаляет provider из registry
+     * @param provider shader source supplier
+     * @return closeable that removes the provider from the registry
      */
     public static AutoCloseable register(ShaderProvider provider) {
         ShaderProvider normalized = Objects.requireNonNull(provider, "provider");
@@ -49,82 +50,82 @@ public final class ShaderProviders {
     }
 
     /**
-     * Удаляет provider из ручной регистрации.
+     * Unregisters a manually registered provider.
      *
-     * @param provider provider для удаления
-     * @return {@code true}, если provider был зарегистрирован
+     * @param provider provider to remove
+     * @return {@code true} if the provider was registered
      */
     public static boolean unregister(ShaderProvider provider) {
         return provider != null && REGISTERED.remove(provider);
     }
 
     /**
-     * @return snapshot вручную зарегистрированных providers
+     * @return snapshot of manually registered providers
      */
     public static List<ShaderProvider> registeredProviders() {
         return List.copyOf(REGISTERED);
     }
 
     /**
-     * Разрешает shader source с опциональным списком preferred providers.
+     * Resolves shader source with an optional list of preferred providers.
      *
-     * @param handle handle шейдера
-     * @param preferredProviders providers с максимальным приоритетом
-     * @return shader source или empty
+     * @param handle             shader handle
+     * @param preferredProviders highest-priority providers
+     * @return shader source or empty
      */
     public static Optional<ShaderSource> resolve(ShaderHandle handle, ShaderProvider... preferredProviders) {
         return Optional.ofNullable(resolveOrNull(handle, preferredProviders));
     }
 
     /**
-     * Разрешает shader source без создания {@link Optional}.
+     * Resolves shader source without allocating an {@link Optional}.
      *
-     * <p>Метод предназначен для backend'ов и других горячих путей рендера.
-     * При отсутствии source возвращается {@code null}.</p>
+     * <p>Intended for backends and other hot render paths.
+     * Returns {@code null} if no source is found.</p>
      *
-     * @param handle handle шейдера
-     * @param preferredProviders providers с максимальным приоритетом
-     * @return shader source или {@code null}
+     * @param handle             shader handle
+     * @param preferredProviders highest-priority providers
+     * @return shader source or {@code null}
      */
     public static ShaderSource resolveOrNull(ShaderHandle handle, ShaderProvider... preferredProviders) {
         return resolveOrNullInternal(handle, null, preferredProviders);
     }
 
     /**
-     * Разрешает shader source через один preferred provider без создания varargs-массива.
+     * Resolves shader source via a single preferred provider without allocating a varargs array.
      *
-     * @param handle handle шейдера
-     * @param preferredProvider provider с максимальным приоритетом
-     * @return shader source или {@code null}
+     * @param handle            shader handle
+     * @param preferredProvider highest-priority provider
+     * @return shader source or {@code null}
      */
     public static ShaderSource resolveOrNull(ShaderHandle handle, ShaderProvider preferredProvider) {
         return resolveOrNullInternal(handle, preferredProvider, null);
     }
 
     /**
-     * Разрешает shader source через стандартный provider chain без {@link Optional}.
+     * Resolves shader source through the standard provider chain without {@link Optional}.
      *
-     * @param handle handle шейдера
-     * @return shader source или {@code null}
+     * @param handle shader handle
+     * @return shader source or {@code null}
      */
     public static ShaderSource resolveOrNull(ShaderHandle handle) {
         return resolveOrNullInternal(handle, null, null);
     }
 
     /**
-     * Разрешает shader source через стандартный provider chain.
+     * Resolves shader source through the standard provider chain.
      *
-     * @param handle handle шейдера
-     * @return shader source или empty
+     * @param handle shader handle
+     * @return shader source or empty
      */
     public static Optional<ShaderSource> resolve(ShaderHandle handle) {
         return Optional.ofNullable(resolveOrNull(handle));
     }
 
     /**
-     * Возвращает полный snapshot provider chain после ServiceLoader discovery.
+     * Returns a full snapshot of the provider chain after ServiceLoader discovery.
      *
-     * @return providers в порядке применения
+     * @return providers in resolution order
      */
     public static List<ShaderProvider> allProvidersSnapshot() {
         ensureServicesLoaded();
@@ -135,7 +136,9 @@ public final class ShaderProviders {
         return List.copyOf(providers);
     }
 
-    /** Повторно загружает providers из ServiceLoader. */
+    /**
+     * Reloads providers from ServiceLoader.
+     */
     public static void reloadServices() {
         SERVICES.clear();
         servicesLoaded = false;
@@ -202,7 +205,7 @@ public final class ShaderProviders {
                 SERVICES.addIfAbsent(provider);
             }
         } catch (Throwable ignored) {
-            // ServiceLoader discovery выполняется best-effort; ручная регистрация и classpath fallback остаются доступными.
+            // ServiceLoader discovery runs best-effort; manual registration and classpath fallback remain available.
         }
     }
 }

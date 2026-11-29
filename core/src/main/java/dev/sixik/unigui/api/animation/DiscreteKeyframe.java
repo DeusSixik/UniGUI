@@ -1,12 +1,12 @@
 package dev.sixik.unigui.api.animation;
 
 /**
- * Дискретная временная точка: предыдущее значение удерживается до {@link #timeSeconds()},
- * после чего свойство мгновенно получает {@link #value()}.
+ * Discrete keyframe: the previous value is held until {@link #timeSeconds()},
+ * after which the property immediately snaps to {@link #value()}.
  *
- * @param timeSeconds время от начала storyboard в секундах
- * @param value значение свойства
- * @param <T> тип значения
+ * @param timeSeconds time offset from the start of the storyboard in seconds
+ * @param value       property value
+ * @param <T>         value type
  */
 public record DiscreteKeyframe<T>(float timeSeconds, T value) implements Keyframe<T> {
     public DiscreteKeyframe {

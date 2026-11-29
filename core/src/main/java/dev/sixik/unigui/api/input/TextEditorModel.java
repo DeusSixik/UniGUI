@@ -1,7 +1,22 @@
 package dev.sixik.unigui.api.input;
 
+import dev.sixik.unigui.api.docs.AiDoc;
+
 import java.util.Objects;
 
+/**
+ * Single-line Unicode-safe text buffer, caret, and selection model.
+ */
+@AiDoc(
+        summary = "UTF-16 surrogate-safe text editing model managing text, caret index, selection range, word navigation, and max length.",
+        purpose = "Provides shared text input mechanics for TextField and editable widgets without coupling to rendering.",
+        useWhen = {"Implementing text input widgets or manipulating editable text state programmatically."},
+        criticalRules = {
+                "All indices are clamped to valid UTF-16 code point boundaries via `clampToCodePointBoundary`.",
+                "`silentText(String)` updates the buffer without firing the ChangeListener."
+        },
+        related = {"ClipboardService", "InputHandle"}
+)
 public final class TextEditorModel {
     private String text = "";
     private int cursorIndex;
@@ -10,14 +25,55 @@ public final class TextEditorModel {
     private int maxLength = Integer.MAX_VALUE;
     private ChangeListener changeListener = ChangeListener.NOOP;
 
+    public static boolean isPrintable(int codePoint) {
+        return codePoint >= 32 && !Character.isISOControl(codePoint);
+    }
+
+    public static String sanitizePrintable(String text) {
+        String normalized = normalize(text);
+        StringBuilder builder = new StringBuilder(normalized.length());
+        normalized.codePoints()
+                .filter(TextEditorModel::isPrintable)
+                .forEach(builder::appendCodePoint);
+        return builder.toString();
+    }
+
+    public static int clampToCodePointBoundary(String text, int index) {
+        String value = normalize(text);
+        int clamped = clamp(index, 0, value.length());
+        if (clamped > 0
+                && clamped < value.length()
+                && Character.isLowSurrogate(value.charAt(clamped))
+                && Character.isHighSurrogate(value.charAt(clamped - 1))) {
+            return clamped - 1;
+        }
+        return clamped;
+    }
+
+    private static boolean isWordCodePoint(int codePoint) {
+        return Character.isLetterOrDigit(codePoint) || codePoint == '_';
+    }
+
+    private static String normalize(String text) {
+        return text == null ? "" : text;
+    }
+
+    private static int clamp(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
     public String text() {
         return text;
     }
 
+    @AiDoc(section = "Text Buffer", sectionOrder = 10, order = 10,
+            summary = "Replaces the text buffer, clamps to maxLength, and notifies the ChangeListener if modified.")
     public boolean text(String text) {
         return setText(normalize(text), true);
     }
 
+    @AiDoc(section = "Text Buffer", sectionOrder = 10, order = 20,
+            summary = "Replaces the text buffer without notifying the ChangeListener.")
     public boolean silentText(String text) {
         return setText(normalize(text), false);
     }
@@ -57,6 +113,8 @@ public final class TextEditorModel {
         return hasSelection() ? text.substring(selectionStart(), selectionEnd()) : "";
     }
 
+    @AiDoc(section = "Selection & Cursor", sectionOrder = 20, order = 10,
+            summary = "Sets the selection anchor and focus (moving the cursor to focus), clamped to code point boundaries.")
     public boolean select(int start, int end) {
         int normalizedAnchor = clampToCodePointBoundary(text, start);
         int normalizedFocus = clampToCodePointBoundary(text, end);
@@ -68,6 +126,8 @@ public final class TextEditorModel {
         return changed;
     }
 
+    @AiDoc(section = "Selection & Cursor", sectionOrder = 20, order = 20,
+            summary = "Moves the cursor to the given index, optionally extending the current selection.")
     public boolean moveCursor(int cursorIndex, boolean extendSelection) {
         int clamped = clampToCodePointBoundary(text, cursorIndex);
         if (extendSelection) {
@@ -80,6 +140,8 @@ public final class TextEditorModel {
         return clearSelection() || changed;
     }
 
+    @AiDoc(section = "Selection & Cursor", sectionOrder = 20, order = 30,
+            summary = "Selects the entire text buffer.")
     public boolean selectAll() {
         return select(0, text.length());
     }
@@ -108,11 +170,15 @@ public final class TextEditorModel {
         return changed;
     }
 
+    @AiDoc(section = "Editing", sectionOrder = 30, order = 10,
+            summary = "Inserts a printable Unicode code point at the cursor or replaces the current selection.")
     public boolean insertCodePoint(int codePoint) {
         if (!isPrintable(codePoint)) return false;
         return insertText(new String(Character.toChars(codePoint)));
     }
 
+    @AiDoc(section = "Editing", sectionOrder = 30, order = 20,
+            summary = "Inserts text at the cursor or replaces the active selection, respecting maxLength.")
     public boolean insertText(String text) {
         String inserted = normalize(text);
         int start = selectionStart();
@@ -132,6 +198,8 @@ public final class TextEditorModel {
         return changed;
     }
 
+    @AiDoc(section = "Editing", sectionOrder = 30, order = 30,
+            summary = "Deletes the selected text or the code point immediately before the cursor.")
     public boolean backspace() {
         if (deleteSelectionIfNeeded()) return true;
         if (cursorIndex <= 0 || text.isEmpty()) return false;
@@ -153,6 +221,8 @@ public final class TextEditorModel {
         return changed;
     }
 
+    @AiDoc(section = "Editing", sectionOrder = 30, order = 40,
+            summary = "Deletes the selected text or the code point immediately after the cursor.")
     public boolean delete() {
         if (deleteSelectionIfNeeded()) return true;
         if (cursorIndex >= text.length() || text.isEmpty()) return false;
@@ -177,31 +247,6 @@ public final class TextEditorModel {
     public TextEditorModel onChanged(ChangeListener changeListener) {
         this.changeListener = changeListener == null ? ChangeListener.NOOP : changeListener;
         return this;
-    }
-
-    public static boolean isPrintable(int codePoint) {
-        return codePoint >= 32 && !Character.isISOControl(codePoint);
-    }
-
-    public static String sanitizePrintable(String text) {
-        String normalized = normalize(text);
-        StringBuilder builder = new StringBuilder(normalized.length());
-        normalized.codePoints()
-                .filter(TextEditorModel::isPrintable)
-                .forEach(builder::appendCodePoint);
-        return builder.toString();
-    }
-
-    public static int clampToCodePointBoundary(String text, int index) {
-        String value = normalize(text);
-        int clamped = clamp(index, 0, value.length());
-        if (clamped > 0
-                && clamped < value.length()
-                && Character.isLowSurrogate(value.charAt(clamped))
-                && Character.isHighSurrogate(value.charAt(clamped - 1))) {
-            return clamped - 1;
-        }
-        return clamped;
     }
 
     private boolean setText(String text, boolean emitChange) {
@@ -265,10 +310,6 @@ public final class TextEditorModel {
         return position;
     }
 
-    private static boolean isWordCodePoint(int codePoint) {
-        return Character.isLetterOrDigit(codePoint) || codePoint == '_';
-    }
-
     private String trimToMax(String value) {
         return value.length() <= maxLength ? value : value.substring(0, clampToCodePointBoundary(value, maxLength));
     }
@@ -276,14 +317,6 @@ public final class TextEditorModel {
     private void normalizeSelectionBounds() {
         if (selectionAnchor >= 0) selectionAnchor = clampToCodePointBoundary(text, selectionAnchor);
         if (selectionFocus >= 0) selectionFocus = clampToCodePointBoundary(text, selectionFocus);
-    }
-
-    private static String normalize(String text) {
-        return text == null ? "" : text;
-    }
-
-    private static int clamp(int value, int min, int max) {
-        return Math.max(min, Math.min(max, value));
     }
 
     @FunctionalInterface

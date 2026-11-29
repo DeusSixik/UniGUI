@@ -1,30 +1,25 @@
 package dev.sixik.unigui.widgets.minecraft;
 
-import dev.sixik.unigui.api.event.SelectionChangedEvent;
 import dev.sixik.unigui.api.event.EventListener;
 import dev.sixik.unigui.api.event.EventSubscription;
+import dev.sixik.unigui.api.event.SelectionChangedEvent;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.text.TextRun;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftFonts;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftGuiRenderBackend;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.interaction.SearchableGridPickerWidget;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.*;
 
 /**
  * Compact Minecraft item selector backed by the generic searchable grid picker.
@@ -54,6 +49,14 @@ public class MinecraftItemPickerWidget extends SearchableGridPickerWidget<Minecr
             reloadFromRegistry();
         } else {
             items(List.of());
+        }
+    }
+
+    private static String safeDescriptionId(Item item) {
+        try {
+            return item.getDescriptionId();
+        } catch (RuntimeException | LinkageError ignored) {
+            return "";
         }
     }
 
@@ -253,14 +256,6 @@ public class MinecraftItemPickerWidget extends SearchableGridPickerWidget<Minecr
     private ItemStack stackFor(ItemEntry entry) {
         if (entry == null) return ItemStack.EMPTY;
         return stackCache.computeIfAbsent(entry, value -> new ItemStack(value.item()));
-    }
-
-    private static String safeDescriptionId(Item item) {
-        try {
-            return item.getDescriptionId();
-        } catch (RuntimeException | LinkageError ignored) {
-            return "";
-        }
     }
 
     public record ItemEntry(ResourceLocation id, Item item) {

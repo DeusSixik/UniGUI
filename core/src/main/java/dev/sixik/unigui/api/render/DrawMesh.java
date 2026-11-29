@@ -2,14 +2,15 @@ package dev.sixik.unigui.api.render;
 
 import dev.sixik.unigui.api.docs.AiDoc;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
 import java.util.Collections;
 import java.util.List;
 
 /**
- * Immutable-like triangle mesh для {@link DrawCommandType#MESH}.
+ * Immutable-like triangle mesh for {@link DrawCommandType#MESH}.
  *
- * <p>Mesh хранит список вершин в порядке треугольников: каждые три вершины образуют один triangle.
- * Конструктор копирует входные вершины, чтобы draw list не зависел от внешних mutable объектов.</p>
+ * <p>The mesh stores a list of vertices in triangle order: every three vertices form one triangle.
+ * The constructor copies input vertices so the draw list does not depend on external mutable objects.</p>
  */
 @AiDoc(
         summary = "Triangle mesh holding indexed or sequential DrawVertex entries for custom geometry rendering.",
@@ -29,9 +30,9 @@ public final class DrawMesh {
     private final List<DrawVertex> verticesView = Collections.unmodifiableList(vertices);
 
     /**
-     * Создаёт mesh из списка вершин.
+     * Creates a mesh from a list of vertices.
      *
-     * @param vertices вершины треугольников; {@code null} элементы игнорируются
+     * @param vertices triangle vertices; {@code null} elements are ignored
      */
     public DrawMesh(List<DrawVertex> vertices) {
         if (vertices != null) {
@@ -42,28 +43,28 @@ public final class DrawMesh {
     }
 
     /**
-     * Создаёт triangle mesh.
+     * Creates a triangle mesh.
      *
-     * @param vertices вершины, сгруппированные по три
-     * @return новый mesh
+     * @param vertices vertices grouped in threes
+     * @return new mesh
      */
     public static DrawMesh triangles(List<DrawVertex> vertices) {
         return new DrawMesh(vertices);
     }
 
     /**
-     * Создаёт mesh, забирая свежий список вершин без покомпонентного копирования.
+     * Creates a mesh by taking ownership of a freshly built vertex list without per-element copying.
      *
-     * <p>В отличие от конструктора, вершины не копируются: метод предназначен для
-     * горячего пути, где список собран локально и больше никому не принадлежит
-     * (генераторы лент, immediate-примитивы {@link RenderContext}). Переданный
-     * список после вызова использовать нельзя; {@code null}-элементы пропускаются.</p>
+     * <p>Unlike the constructor, vertices are not copied: this method is intended for hot paths
+     * where the list was built locally and belongs to no other owner
+     * (ribbon generators, immediate primitives of {@link RenderContext}). The passed list must not
+     * be reused after this call; {@code null} elements are skipped.</p>
      *
-     * @param vertices свежие вершины треугольников; сам список переиспользуется
-     * @return новый mesh, владеющий вершинами
+     * @param vertices freshly created triangle vertices; the list itself is consumed
+     * @return new mesh owning the vertices
      */
     public static DrawMesh owned(ObjectArrayList<DrawVertex> vertices) {
-        DrawMesh mesh = new DrawMesh((List<DrawVertex>) null);
+        DrawMesh mesh = new DrawMesh(null);
         if (vertices != null) {
             Object[] raw = vertices.elements();
             for (int i = 0, size = vertices.size(); i < size; i++) {
@@ -74,31 +75,39 @@ public final class DrawMesh {
         return mesh;
     }
 
-    /** @return read-only view вершин */
+    /**
+     * @return unmodifiable view of vertices
+     */
     public List<DrawVertex> vertices() {
         return verticesView;
     }
 
     /**
-     * Возвращает raw array fastutil-списка для горячих backend loops.
+     * Returns the raw backing array of the fastutil list for hot backend loops.
      *
-     * @return внутренний массив; читать только первые {@link #vertexCount()} элементов
+     * @return backing array; read only the first {@link #vertexCount()} elements
      */
     public Object[] vertexElements() {
         return vertices.elements();
     }
 
-    /** @return количество вершин */
+    /**
+     * @return vertex count
+     */
     public int vertexCount() {
         return vertices.size();
     }
 
-    /** @return {@code true}, если mesh не содержит вершин */
+    /**
+     * @return {@code true} if the mesh contains no vertices
+     */
     public boolean isEmpty() {
         return vertices.isEmpty();
     }
 
-    /** @return независимая копия mesh */
+    /**
+     * @return independent copy of the mesh
+     */
     public DrawMesh copy() {
         return new DrawMesh(vertices);
     }

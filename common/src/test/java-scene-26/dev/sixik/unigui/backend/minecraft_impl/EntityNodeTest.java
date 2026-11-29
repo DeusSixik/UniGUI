@@ -13,24 +13,36 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockMakers;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.withSettings;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
-/** Проверяет ID сущностей, которые ванильный рендерер читает при разборе модели предмета. */
+/**
+ * Проверяет ID сущностей, которые ванильный рендерер читает при разборе модели предмета.
+ */
 final class EntityNodeTest {
-    /** Загружает ванильные реестры без клиента. */
+    /**
+     * Загружает ванильные реестры без клиента.
+     */
     @BeforeAll
     static void bootstrap() {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
     }
 
-    /** Проверяет, что фабрика создаёт превью с уникальными ID, доступными рендереру предметов. */
+    /**
+     * Создаёт окружение для фабрики сущности. Сам зомби и его логика ID остаются ванильными.
+     *
+     * @return заглушка уровня с набором возможностей базовой игры.
+     */
+    private static Level previewLevel() {
+        Level level = mock(Level.class, withSettings().mockMaker(MockMakers.SUBCLASS));
+        when(level.enabledFeatures()).thenReturn(FeatureFlags.DEFAULT_FLAGS);
+        return level;
+    }
+
+    /**
+     * Проверяет, что фабрика создаёт превью с уникальными ID, доступными рендереру предметов.
+     */
     @Test
     void previewEntity_outsideWorld_hasDistinctIdsForVanillaItemResolver() {
         Level level = previewLevel();
@@ -45,7 +57,9 @@ final class EntityNodeTest {
         assertNotEquals(first.getId(), second.getId());
     }
 
-    /** Проверяет назначение отсутствующего ID и сохранение ID игровой сущности. */
+    /**
+     * Проверяет назначение отсутствующего ID и сохранение ID игровой сущности.
+     */
     @Test
     void constructor_forExternalEntity_assignsOnlyMissingId() {
         var entity = MinecraftClientCompat.previewEntity(MinecraftClientCompat.ZOMBIE, previewLevel());
@@ -57,15 +71,5 @@ final class EntityNodeTest {
 
         entity.setId(42);
         assertEquals(42, MinecraftScene.entity(EntityNode.of(entity)).getId());
-    }
-
-    /**
-     * Создаёт окружение для фабрики сущности. Сам зомби и его логика ID остаются ванильными.
-     * @return заглушка уровня с набором возможностей базовой игры.
-     */
-    private static Level previewLevel() {
-        Level level = mock(Level.class, withSettings().mockMaker(MockMakers.SUBCLASS));
-        when(level.enabledFeatures()).thenReturn(FeatureFlags.DEFAULT_FLAGS);
-        return level;
     }
 }

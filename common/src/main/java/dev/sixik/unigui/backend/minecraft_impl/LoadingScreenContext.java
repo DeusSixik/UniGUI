@@ -6,8 +6,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.LoadingOverlay;
 import net.minecraft.server.packs.resources.ReloadInstance;
 
-import java.util.Optional;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Consumer;
 
 /**
@@ -28,9 +28,9 @@ public final class LoadingScreenContext {
     private final boolean fadeIn;
 
     LoadingScreenContext(LoadingOverlay overlay, Minecraft minecraft,
-                        ReloadInstance reloadInstance,
-                        Consumer<Optional<Throwable>> completionConsumer,
-                        boolean fadeIn) {
+                         ReloadInstance reloadInstance,
+                         Consumer<Optional<Throwable>> completionConsumer,
+                         boolean fadeIn) {
         this.overlay = Objects.requireNonNull(overlay, "overlay");
         this.minecraft = Objects.requireNonNull(minecraft, "minecraft");
         this.reloadInstance = Objects.requireNonNull(reloadInstance, "reloadInstance");
@@ -38,17 +38,28 @@ public final class LoadingScreenContext {
         this.fadeIn = fadeIn;
     }
 
-    /** @return оригинальный LoadingOverlay, для которого создан контекст */
+    private static float clamp(float value) {
+        if (!Float.isFinite(value)) return 0.0f;
+        return Math.max(0.0f, Math.min(1.0f, value));
+    }
+
+    /**
+     * @return оригинальный LoadingOverlay, для которого создан контекст
+     */
     public LoadingOverlay overlay() {
         return overlay;
     }
 
-    /** @return экземпляр Minecraft из конструктора LoadingOverlay */
+    /**
+     * @return экземпляр Minecraft из конструктора LoadingOverlay
+     */
     public Minecraft minecraft() {
         return minecraft;
     }
 
-    /** @return оригинальный ReloadInstance из конструктора LoadingOverlay */
+    /**
+     * @return оригинальный ReloadInstance из конструктора LoadingOverlay
+     */
     public ReloadInstance reloadInstance() {
         return reloadInstance;
     }
@@ -62,7 +73,9 @@ public final class LoadingScreenContext {
         return clamp(reloadInstance.getActualProgress());
     }
 
-    /** @return {@code true}, если reload завершён */
+    /**
+     * @return {@code true}, если reload завершён
+     */
     public boolean done() {
         return reloadInstance.isDone();
     }
@@ -88,10 +101,5 @@ public final class LoadingScreenContext {
      */
     public Consumer<Optional<Throwable>> completionConsumer() {
         return completionConsumer;
-    }
-
-    private static float clamp(float value) {
-        if (!Float.isFinite(value)) return 0.0f;
-        return Math.max(0.0f, Math.min(1.0f, value));
     }
 }

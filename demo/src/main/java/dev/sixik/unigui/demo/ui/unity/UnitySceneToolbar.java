@@ -13,6 +13,8 @@ import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.api.widget.render.WidgetRender;
+import dev.sixik.unigui.demo.ui.scene.SceneTransformGizmo.Pivot;
+import dev.sixik.unigui.demo.ui.scene.SceneTransformGizmo.Space;
 import dev.sixik.unigui.impl.text.TextEngine;
 import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.containers.HBox;
@@ -25,14 +27,17 @@ import dev.sixik.unigui.widgets.interaction.NumberField;
 
 import java.util.List;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 /**
- * Элементы управления Scene View в стиле Unity, которые живут внутри панели Scene и не могут из неё выйти:
- * верхняя строка настроек (Center/Local, сетка, привязка, режим отображения, Gizmos). Плавающая панель
- * инструментов с докингом - {@link UnityToolsOverlay}.
+ * Unity-style Scene View controls hosted inside the Scene panel without escaping its bounds:
+ * top settings bar (Center/Local, grid, snapping, draw mode, Gizmos). The floating dockable
+ * toolbar is {@link UnityToolsOverlay}.
  */
 final class UnitySceneToolbar {
-    /** Инструменты трансформации Scene View. */
+    /**
+     * Scene View transform tools.
+     */
     enum Tool {
         HAND, MOVE, ROTATE, SCALE, RECT, TRANSFORM
     }
@@ -44,14 +49,16 @@ final class UnitySceneToolbar {
     }
 
     /**
-     * Верхняя строка Scene View с горизонтальной прокруткой.
+     * Horizontally scrollable Scene View top bar.
      *
-     * <p>Если элементы не помещаются, по краям появляются кнопки со стрелками; кнопка видна, только пока в её
-     * сторону есть что прокручивать, и при удержании двигает строку. Колесо мыши тоже прокручивает строку.</p>
+     * <p>When controls overflow, arrow buttons appear at the edges; each button is visible only while
+     * content can scroll in that direction and scrolls the bar while held. Mouse wheel scrolling also works.</p>
      *
-     * @return готовая панель высотой {@value #BAR_HEIGHT} px
+     * @param options   settings edited by the bar
+     * @param onChanged runs after any setting changes
+     * @return top bar with height {@value #BAR_HEIGHT} px
      */
-    static StackPanel createTopBar() {
+    static StackPanel createTopBar(UnitySceneViewOptions options, Runnable onChanged) {
         StackPanel host = new StackPanel();
         host.layout(style -> style.widthPercent(100.0f).height(BAR_HEIGHT).flexGrow(0.0f).flexShrink(0.0f));
 
@@ -63,10 +70,10 @@ final class UnitySceneToolbar {
         background.layout(style -> style.sizePercent(100.0f, 100.0f));
         host.addChild(background);
 
-        ScrollView scroll = new ScrollView(buildTopBarContent());
+        ScrollView scroll = new ScrollView(buildTopBarContent(options, onChanged));
         scroll.layout(style -> style.sizePercent(100.0f, 100.0f)
                 .overflowX(Overflow.AUTO).overflowY(Overflow.HIDDEN));
-        // Полосы прокрутки не нужны: их заменяют стрелки по краям.
+        // Scrollbars are omitted and replaced by edge arrow buttons.
         scroll.scrollStep(48.0f);
         scroll.scrollbarTrackColor().set(UnityStyles.BG_TOOLBAR.r(), UnityStyles.BG_TOOLBAR.g(),
                 UnityStyles.BG_TOOLBAR.b(), 0.0f);
@@ -77,14 +84,16 @@ final class UnitySceneToolbar {
 
         EdgeArrow left = new EdgeArrow(scroll, -1);
         EdgeArrow right = new EdgeArrow(scroll, 1);
-        // Скрытые виджеты не получают tick, поэтому показом стрелок управляет всегда видимый наблюдатель.
+        // Hidden widgets do not receive tick, so an always-visible watcher controls arrow visibility.
         host.addChild(new ArrowWatcher(scroll, left, right, host));
         host.addChild(left);
         host.addChild(right);
         return host;
     }
 
-    /** Кнопка-стрелка у края панели: при удержании прокручивает панель в свою сторону. */
+    /**
+     * Edge arrow button: scrolls the toolbar in its direction while held.
+     */
     private static final class EdgeArrow extends Button {
         private static final float SPEED = 420.0f;
         private final ScrollView scroll;
@@ -135,7 +144,9 @@ final class UnitySceneToolbar {
         }
     }
 
-    /** Невидимый наблюдатель: показывает стрелку, только если в её сторону панель можно прокрутить. */
+    /**
+     * Invisible watcher: shows an arrow only when the bar can scroll in that direction.
+     */
     private static final class ArrowWatcher extends Box {
         private final ScrollView scroll;
         private final EdgeArrow left;
@@ -173,41 +184,71 @@ final class UnitySceneToolbar {
         }
     }
 
-    private static HBox buildTopBarContent() {
+    /**
+     * Builds the controls hosted in the scrollable toolbar.
+     *
+     * @param options   settings edited by the controls
+     * @param onChanged runs after a setting changes
+     * @return row containing the scene view controls
+     */
+    private static HBox buildTopBarContent(UnitySceneViewOptions options, Runnable onChanged) {
         HBox bar = new HBox();
         bar.themeEnabled(false);
         bar.borderVisible(false);
         bar.spacing(4.0f);
-        // Ширина по содержимому и без сжатия: именно так строка выходит за видимую область и прокручивается.
+        // Size to content without shrinking so the row can overflow and scroll horizontally.
         bar.layout(style -> style.height(BAR_HEIGHT)
                 .padding(6.0f, 0.0f, 6.0f, 0.0f)
                 .alignItems(Align.CENTER)
                 .flexGrow(0.0f).flexShrink(0.0f));
 
-        bar.addChild(dropdown("Center", UnityIcons.CUBE_OUTLINE_ICON, List.of("Center", "Pivot")));
-        bar.addChild(dropdown("Local", UnityIcons.CUBE_OUTLINE_ICON, List.of("Local", "Global")));
+        bar.addChild(dropdown(options.pivot == Pivot.CENTER ? "Center" : "Pivot", UnityIcons.CUBE_OUTLINE_ICON,
+                List.of("Center", "Pivot"), option -> {
+                    options.pivot = "Pivot".equals(option) ? Pivot.PIVOT : Pivot.CENTER;
+                    onChanged.run();
+                }));
+        bar.addChild(dropdown(options.space == Space.LOCAL ? "Local" : "Global", UnityIcons.CUBE_OUTLINE_ICON,
+                List.of("Local", "Global"), option -> {
+                    options.space = "Local".equals(option) ? Space.LOCAL : Space.GLOBAL;
+                    onChanged.run();
+                }));
         bar.addChild(verticalSeparator());
 
-        boolean[] grid = {true};
-        bar.addChild(iconToggle(UnityIcons.GRID_ICON, 24.0f, () -> grid[0], () -> grid[0] = !grid[0]));
-        bar.addChild(numberField("1", 36.0f));
+        bar.addChild(iconToggle(UnityIcons.GRID_ICON, 24.0f, () -> options.grid, () -> {
+            options.grid = !options.grid;
+            onChanged.run();
+        }));
         bar.addChild(verticalSeparator());
 
-        // Привязка перемещения, вращения и масштаба.
-        for (String[] snap : new String[][]{{"0.25"}, {"15"}, {"1"}}) {
-            bar.addChild(numberField(snap[0], 40.0f));
-        }
+        // Snapping: the magnet toggles it persistently, holding Ctrl enables it while dragging.
+        bar.addChild(iconToggle(UnityIcons.SNAP_ICON, 24.0f, () -> options.snap, () -> {
+            options.snap = !options.snap;
+            onChanged.run();
+        }));
+        bar.addChild(iconLabel(UnityIcons.TOOL_MOVE_ICON));
+        bar.addChild(snapField(options.moveStep, value -> options.moveStep = (float) value, onChanged));
+        bar.addChild(iconLabel(UnityIcons.TOOL_ROTATE_ICON));
+        bar.addChild(snapField(options.rotateStep, value -> options.rotateStep = (float) value, onChanged));
+        bar.addChild(iconLabel(UnityIcons.TOOL_SCALE_ICON));
+        bar.addChild(snapField(options.scaleStep, value -> options.scaleStep = (float) value, onChanged));
 
         Box spacer = new Box();
         spacer.themeEnabled(false);
         spacer.layout(style -> style.width(16.0f).height(1.0f).flexGrow(1.0f).flexShrink(0.0f));
         bar.addChild(spacer);
 
-        bar.addChild(dropdown("Shaded", null, List.of("Shaded", "Wireframe", "Shaded Wireframe")));
+        List<String> modes = new java.util.ArrayList<>();
+        for (UnitySceneViewOptions.DrawMode mode : UnitySceneViewOptions.DrawMode.values()) modes.add(mode.label());
+        bar.addChild(dropdown(options.drawMode.label(), null, modes, option -> {
+            options.drawMode = UnitySceneViewOptions.DrawMode.fromLabel(option);
+            onChanged.run();
+        }));
         boolean[] twoD = {false};
         bar.addChild(textToggle("2D", 26.0f, () -> twoD[0], () -> twoD[0] = !twoD[0]));
-        boolean[] light = {true};
-        bar.addChild(iconToggle(UnityIcons.SUN_ICON, 24.0f, () -> light[0], () -> light[0] = !light[0]));
+        bar.addChild(iconToggle(UnityIcons.SUN_ICON, 24.0f, () -> options.lighting, () -> {
+            options.lighting = !options.lighting;
+            onChanged.run();
+        }));
         boolean[] audio = {false};
         bar.addChild(iconToggle(UnityIcons.SPEAKER_ICON, 24.0f, () -> audio[0], () -> audio[0] = !audio[0]));
         bar.addChild(dropdown("Effects", null, List.of("Skybox", "Fog", "Flares", "Always Refresh")));
@@ -215,7 +256,45 @@ final class UnitySceneToolbar {
         return bar;
     }
 
-    /** Фон кнопки при наведении и нажатии. */
+    /**
+     * Small non-interactive icon placed before a snap field.
+     *
+     * @param icon glyph to draw
+     * @return 14 px wide label
+     */
+    private static Button iconLabel(UiIcon icon) {
+        Button label = flatButton(14.0f, BUTTON_HEIGHT);
+        label.enabled(false);
+        label.renderer(WidgetRender.of(Button.class, (draw, btn) -> {
+            RectView b = btn.layoutBounds();
+            icon.draw(draw, b.x() + 1.0f, b.y() + (b.height() - 12.0f) * 0.5f, 12.0f, UnityStyles.TEXT_MUTED);
+        }));
+        return label;
+    }
+
+    /**
+     * Numeric snap step that ignores values that are not positive.
+     *
+     * @param value     initial step
+     * @param apply     stores an accepted step
+     * @param onChanged runs after a step is stored
+     * @return the field
+     */
+    private static NumberField snapField(float value, java.util.function.DoubleConsumer apply, Runnable onChanged) {
+        NumberField field = numberField(Float.toString(value), 40.0f);
+        field.range(0.0, 360.0);
+        field.step(value >= 1 ? 1.0 : 0.05);
+        field.onValueChanged(event -> {
+            if (!(event.newValue() > 0)) return;
+            apply.accept(event.newValue());
+            onChanged.run();
+        });
+        return field;
+    }
+
+    /**
+     * Button background on hover and press.
+     */
     static void paintHover(dev.sixik.unigui.api.render.DrawScope draw, Button btn, RectView b) {
         if (btn.pressed()) {
             draw.rectFilled(b.x(), b.y(), b.width(), b.height(), UnityStyles.BG_WORKSPACE);
@@ -234,7 +313,9 @@ final class UnitySceneToolbar {
         return button;
     }
 
-    /** Кнопка-переключатель с иконкой: выбранное состояние подсвечивается синим. */
+    /**
+     * Icon toggle button: highlights the active state in blue.
+     */
     private static Button iconToggle(UiIcon icon, float width, BooleanSupplier selected, Runnable toggle) {
         Button button = flatButton(width, BUTTON_HEIGHT);
         button.renderer(WidgetRender.of(Button.class, (draw, btn) -> {
@@ -252,7 +333,9 @@ final class UnitySceneToolbar {
         return button;
     }
 
-    /** Текстовая кнопка-переключатель. */
+    /**
+     * Text toggle button.
+     */
     private static Button textToggle(String text, float width, BooleanSupplier selected, Runnable toggle) {
         Button button = flatButton(width, BUTTON_HEIGHT);
         button.renderer(WidgetRender.of(Button.class, (draw, btn) -> {
@@ -279,13 +362,27 @@ final class UnitySceneToolbar {
     }
 
     /**
-     * Выпадающая кнопка с необязательной иконкой, подписью и стрелкой. Выбранный пункт становится подписью.
+     * Dropdown button with an optional icon, label, and arrow. The selected item becomes the label.
      */
     private static Button dropdown(String initial, UiIcon icon, List<String> options) {
-        String[] current = {initial};
+        return dropdown(initial, icon, options, option -> {
+        });
+    }
+
+    /**
+     * Builds a dropdown that updates its label and notifies the caller on selection.
+     *
+     * @param initial    starting label
+     * @param icon       optional icon
+     * @param options    labels shown in the menu
+     * @param onSelected receives the chosen label
+     * @return dropdown button
+     */
+    private static Button dropdown(String initial, UiIcon icon, List<String> options, Consumer<String> onSelected) {
         float iconSpace = icon == null ? 0.0f : 18.0f;
         float width = 10.0f + iconSpace + TextEngine.measureLineWidth(longest(initial, options)) + 22.0f;
         Button button = flatButton(width, BUTTON_HEIGHT);
+        button.text(initial);
         button.renderer(WidgetRender.of(Button.class, (draw, btn) -> {
             RectView b = btn.layoutBounds();
             ColorView bg = btn.pressed() ? UnityStyles.BG_BUTTON_ACTIVE
@@ -297,7 +394,7 @@ final class UnitySceneToolbar {
                 icon.draw(draw, x, b.y() + (b.height() - 13.0f) * 0.5f, 13.0f, UnityStyles.TEXT_PRIMARY);
                 x += iconSpace;
             }
-            RichText rich = RichText.plain(current[0]);
+            RichText rich = RichText.plain(btn.text());
             float textHeight = TextEngine.measureTextHeight(draw.context(), rich);
             float available = Math.max(0.0f, b.x() + b.width() - 16.0f - x);
             draw.pushTextClip(x, b.y(), available, b.height());
@@ -318,8 +415,8 @@ final class UnitySceneToolbar {
             float menuWidth = Math.max(110.0f, width);
             for (String option : options) {
                 UnityStyles.addContextMenuItem(menu, option, true, menuWidth, () -> {
-                    current[0] = option;
-                    button.invalidate(dev.sixik.unigui.api.core.InvalidationFlags.VISUAL);
+                    button.text(option);
+                    onSelected.accept(option);
                 });
             }
             overlay.addOverlay(menu);

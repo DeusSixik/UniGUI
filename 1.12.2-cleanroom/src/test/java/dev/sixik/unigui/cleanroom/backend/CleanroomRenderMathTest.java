@@ -8,12 +8,17 @@ import dev.sixik.unigui.api.render.TransformLayer;
 import dev.sixik.unigui.impl.render.ScissorStack;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.*;
 
 class CleanroomRenderMathTest {
     private static final float EPS = 1.0e-4f;
+
+    private static void assertRect(float x, float y, float width, float height, MutableRect actual) {
+        assertEquals(x, actual.x(), EPS, "x");
+        assertEquals(y, actual.y(), EPS, "y");
+        assertEquals(width, actual.width(), EPS, "width");
+        assertEquals(height, actual.height(), EPS, "height");
+    }
 
     @Test
     void argb_fullOpacity_encodesChannels() {
@@ -212,12 +217,5 @@ class CleanroomRenderMathTest {
     @Test
     void blend_nullFallsBackToNormal() {
         assertEquals(CleanroomRenderMath.blendDstRgb(BlendMode.NORMAL), CleanroomRenderMath.blendDstRgb(null));
-    }
-
-    private static void assertRect(float x, float y, float width, float height, MutableRect actual) {
-        assertEquals(x, actual.x(), EPS, "x");
-        assertEquals(y, actual.y(), EPS, "y");
-        assertEquals(width, actual.width(), EPS, "width");
-        assertEquals(height, actual.height(), EPS, "height");
     }
 }

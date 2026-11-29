@@ -27,58 +27,9 @@ import java.util.Objects;
  * fonts are registered on demand instead of at startup.</p>
  */
 public final class CleanroomFonts {
-    /**
-     * Fonts that ship inside the UniGUI jar ({@code assets/unigui/fonts}). File names are lowercase because 1.12.2 lowercases the path of every {@code ResourceLocation}.
-     */
-    public enum Builtin {
-        /**
-         * Cuprum Bold, a narrow technical sans.
-         */
-        CUPRUM_BOLD("unigui:cuprum_bold", "cuprum-bold.ttf"),
-        /**
-         * Monocraft, a monospaced font in the Minecraft style.
-         */
-        MONOCRAFT("unigui:monocraft", "monocraft.ttf"),
-        /**
-         * Oswald Regular, a condensed grotesque.
-         */
-        OSWALD("unigui:oswald", "oswald-regular.ttf"),
-        /**
-         * Perfect DOS VGA 437, a bitmap-style DOS font.
-         */
-        PERFECT_DOS_VGA("unigui:perfect_dos_vga", "perfectdosvga437.ttf"),
-        /**
-         * Play Regular, a rounded display sans.
-         */
-        PLAY("unigui:play", "play_regular.ttf");
-
-        private final String id;
-        private final ResourceLocation location;
-
-        Builtin(String id, String file) {
-            this.id = id;
-            this.location = new ResourceLocation("unigui", "fonts/" + file);
-        }
-
-        /**
-         * @return registry id of the face
-         */
-        public String id() {
-            return id;
-        }
-
-        /**
-         * @return resource the face is loaded from
-         */
-        public ResourceLocation location() {
-            return location;
-        }
-    }
-
     private static final Logger LOGGER = LogManager.getLogger("unigui");
     private static final Map<String, ResourceLocation> LOADED = new LinkedHashMap<>();
     private static boolean listening;
-
     private CleanroomFonts() {
     }
 
@@ -154,6 +105,54 @@ public final class CleanroomFonts {
                 // The previous face stays registered; a pack that drops a font must not break the UI.
                 LOGGER.warn("UniGUI font {} could not be reloaded from {}", entry.getKey(), entry.getValue(), e);
             }
+        }
+    }
+
+    /**
+     * Fonts that ship inside the UniGUI jar ({@code assets/unigui/fonts}). File names are lowercase because 1.12.2 lowercases the path of every {@code ResourceLocation}.
+     */
+    public enum Builtin {
+        /**
+         * Cuprum Bold, a narrow technical sans.
+         */
+        CUPRUM_BOLD("unigui:cuprum_bold", "cuprum-bold.ttf"),
+        /**
+         * Monocraft, a monospaced font in the Minecraft style.
+         */
+        MONOCRAFT("unigui:monocraft", "monocraft.ttf"),
+        /**
+         * Oswald Regular, a condensed grotesque.
+         */
+        OSWALD("unigui:oswald", "oswald-regular.ttf"),
+        /**
+         * Perfect DOS VGA 437, a bitmap-style DOS font.
+         */
+        PERFECT_DOS_VGA("unigui:perfect_dos_vga", "perfectdosvga437.ttf"),
+        /**
+         * Play Regular, a rounded display sans.
+         */
+        PLAY("unigui:play", "play_regular.ttf");
+
+        private final String id;
+        private final ResourceLocation location;
+
+        Builtin(String id, String file) {
+            this.id = id;
+            this.location = new ResourceLocation("unigui", "fonts/" + file);
+        }
+
+        /**
+         * @return registry id of the face
+         */
+        public String id() {
+            return id;
+        }
+
+        /**
+         * @return resource the face is loaded from
+         */
+        public ResourceLocation location() {
+            return location;
         }
     }
 }

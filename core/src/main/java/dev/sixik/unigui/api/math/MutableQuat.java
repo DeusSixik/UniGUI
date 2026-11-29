@@ -1,14 +1,6 @@
 package dev.sixik.unigui.api.math;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.docs.WikiThrows;
+import dev.sixik.unigui.api.docs.*;
 
 /**
  * Mutable unit quaternion representing an active rotation in a right-handed coordinate system.
@@ -156,7 +148,7 @@ public final class MutableQuat implements QuatView {
     /**
      * Sets {@code q = (axis / |axis| * sin(angle/2), cos(angle/2))}.
      *
-     * @param axis finite nonzero rotation axis.
+     * @param axis  finite nonzero rotation axis.
      * @param angle finite angle in radians.
      * @return this quaternion.
      * @throws IllegalArgumentException if the axis is zero or an argument is nonfinite.
@@ -185,7 +177,7 @@ public final class MutableQuat implements QuatView {
     /**
      * Sets {@code qY(yaw) * qX(pitch)}, combining rotations about Y and X.
      *
-     * @param yaw finite angle about world Y in radians.
+     * @param yaw   finite angle about world Y in radians.
      * @param pitch finite angle about local X in radians.
      * @return this quaternion.
      * @throws IllegalArgumentException if either angle is nonfinite.
@@ -234,9 +226,9 @@ public final class MutableQuat implements QuatView {
      * Rotates v according to {@code v + w*t + q.xyz × t}, where {@code t = 2*(q.xyz × v)/|q|²}.
      * The squared length compensates for rounding of the stored quaternion components.
      *
-     * @param vx X component of input v.
-     * @param vy Y component of input v.
-     * @param vz Z component of input v.
+     * @param vx  X component of input v.
+     * @param vy  Y component of input v.
+     * @param vz  Z component of input v.
      * @param out reusable result vector in the units of v.
      * @return out.
      */

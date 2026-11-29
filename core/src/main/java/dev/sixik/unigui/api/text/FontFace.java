@@ -3,11 +3,11 @@ package dev.sixik.unigui.api.text;
 import dev.sixik.unigui.api.docs.AiDoc;
 
 /**
- * Backend-independent handle одного font face.
+ * Backend-independent handle of a single font face.
  *
- * <p>Face описывает данные шрифта и умеет отдавать метрики для requested pixel size. Владение
- * GPU atlas, glyph cache и backend texture ресурсами остаётся внутри renderer'а или text engine:
- * публичный API не должен протаскивать эти детали наружу.</p>
+ * <p>A face describes font data and provides metrics for a requested pixel size. Ownership of the
+ * GPU atlas, glyph cache, and backend texture resources remains inside the renderer or text engine:
+ * the public API must not leak those implementation details.</p>
  *
  * @see FontRegistry
  * @see FontMetrics
@@ -20,29 +20,29 @@ import dev.sixik.unigui.api.docs.AiDoc;
 )
 public interface FontFace {
     /**
-     * Возвращает стабильный id шрифта.
+     * Returns the stable font identifier.
      *
-     * @return id, под которым face зарегистрирован в {@link FontRegistry}
+     * @return the id under which this face is registered in {@link FontRegistry}
      */
     String id();
 
     /**
-     * Возвращает метрики шрифта для указанного размера.
+     * Returns the font metrics for the specified size.
      *
-     * @param pixelSize размер текста в логических UI-пикселях
-     * @return ascent/descent/line-height для данного размера
+     * @param pixelSize text size in logical UI pixels
+     * @return ascent/descent/line-height metrics for the given size
      */
     FontMetrics metrics(float pixelSize);
 
     /**
-     * Измеряет advance одного Unicode code point.
+     * Measures the horizontal advance of a single Unicode code point.
      *
-     * <p>Метод принимает code point, а не Java {@code char}, чтобы surrogate pairs и emoji-like
-     * символы не ломали cursor/selection math.</p>
+     * <p>Accepts a code point rather than a Java {@code char} so that surrogate pairs and emoji-like
+     * characters do not break cursor/selection math.</p>
      *
      * @param codePoint Unicode code point
-     * @param pixelSize размер текста в логических UI-пикселях
-     * @return горизонтальный advance glyph'а
+     * @param pixelSize text size in logical UI pixels
+     * @return horizontal advance of the glyph
      */
     float advance(int codePoint, float pixelSize);
 }

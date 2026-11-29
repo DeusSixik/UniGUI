@@ -1,13 +1,7 @@
 package dev.sixik.unigui.tests;
 
-import dev.sixik.unigui.widgets.docking.DockArea;
-import dev.sixik.unigui.widgets.docking.DockLayoutSnapshot;
-import dev.sixik.unigui.widgets.docking.DockLayoutSnapshotCodec;
-import dev.sixik.unigui.widgets.docking.DockNode;
-import dev.sixik.unigui.widgets.docking.DockPane;
-import dev.sixik.unigui.widgets.docking.DockSplitOrientation;
-import dev.sixik.unigui.widgets.docking.DockingRoot;
 import dev.sixik.unigui.widgets.display.Label;
+import dev.sixik.unigui.widgets.docking.*;
 import dev.sixik.unigui.widgets.feedback.WindowWidget;
 
 import java.util.List;
@@ -16,6 +10,30 @@ import java.util.Map;
 public final class DockingModelSelfTest {
     public static void main(String[] args) {
         new DockingModelSelfTest().run();
+    }
+
+    private static java.util.List<String> order(DockingRoot root) {
+        java.util.List<String> ids = new java.util.ArrayList<>();
+        for (DockPane pane : root.manager().panes()) {
+            ids.add(pane.id());
+        }
+        return ids;
+    }
+
+    private static DockPane pane(String id, String title) {
+        Label label = new Label(title + " body");
+        label.layout(style -> style.size(90.0f, 18.0f).flexGrow(1).flexShrink(1.0f));
+        return new DockPane(id, title, label);
+    }
+
+    private static boolean near(float left, float right) {
+        return Math.abs(left - right) < 0.01f;
+    }
+
+    private static void expect(boolean condition, String message) {
+        if (!condition) {
+            throw new AssertionError(message);
+        }
     }
 
     private void run() {
@@ -181,30 +199,6 @@ public final class DockingModelSelfTest {
                         && root.manager().containsPane("scene")
                         && root.manager().containsPane("side"),
                 "Reorder across leaves should be a no-op: cross-leaf moves go through drop");
-    }
-
-    private static java.util.List<String> order(DockingRoot root) {
-        java.util.List<String> ids = new java.util.ArrayList<>();
-        for (DockPane pane : root.manager().panes()) {
-            ids.add(pane.id());
-        }
-        return ids;
-    }
-
-    private static DockPane pane(String id, String title) {
-        Label label = new Label(title + " body");
-        label.layout(style -> style.size(90.0f, 18.0f).flexGrow(1).flexShrink(1.0f));
-        return new DockPane(id, title, label);
-    }
-
-    private static boolean near(float left, float right) {
-        return Math.abs(left - right) < 0.01f;
-    }
-
-    private static void expect(boolean condition, String message) {
-        if (!condition) {
-            throw new AssertionError(message);
-        }
     }
 
     private static final class Counter {

@@ -5,12 +5,12 @@ import dev.sixik.unigui.api.docs.AiDoc;
 import java.util.function.LongSupplier;
 
 /**
- * Источник «тиков» для анимированных текстур.
+ * Tick source for animated textures.
  *
- * <p>Один тик равен {@link #MILLIS_PER_TICK} миллисекундам, как тик Minecraft (20 тиков в секунду).
- * Core ничего не знает о конкретном игровом цикле, поэтому по умолчанию тики считаются по системным часам.
- * Backend может подставить настоящий счётчик клиентских тиков через {@link #source(LongSupplier)}:
- * тогда анимация встаёт на паузу вместе с игрой.</p>
+ * <p>One tick equals {@link #MILLIS_PER_TICK} milliseconds, matching a Minecraft tick (20 ticks per second).
+ * Core has no dependency on a specific game loop, so by default ticks are derived from the system clock.
+ * A backend can supply the actual client tick counter via {@link #source(LongSupplier)} so animations
+ * pause along with the game.</p>
  */
 @AiDoc(
         summary = "Global tick source driving AnimatedTexture frame selection; defaults to wall-clock time at 20 ticks per second.",
@@ -26,7 +26,7 @@ import java.util.function.LongSupplier;
         related = {"AnimatedTexture", "TextureHandle"})
 public final class TextureClock {
     /**
-     * Длительность одного тика в миллисекундах.
+     * Duration of a single tick in milliseconds.
      */
     public static final long MILLIS_PER_TICK = 50L;
 
@@ -38,16 +38,16 @@ public final class TextureClock {
     }
 
     /**
-     * @return текущее число тиков по активному источнику
+     * @return current tick count from the active source
      */
     public static long ticks() {
         return source.getAsLong();
     }
 
     /**
-     * Подменяет источник тиков.
+     * Replaces the tick source.
      *
-     * @param ticks новый источник; {@code null} возвращает системные часы
+     * @param ticks new tick source; {@code null} restores the system wall clock
      */
     public static void source(LongSupplier ticks) {
         source = ticks == null ? WALL_CLOCK : ticks;

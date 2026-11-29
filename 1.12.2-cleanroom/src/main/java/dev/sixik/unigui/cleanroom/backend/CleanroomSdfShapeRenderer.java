@@ -1,20 +1,13 @@
 package dev.sixik.unigui.cleanroom.backend;
 
-import dev.sixik.unigui.cleanroom.backend.CleanroomGlCapabilities.ShaderTier;
 import dev.sixik.unigui.api.render.DrawCommand;
+import dev.sixik.unigui.cleanroom.backend.CleanroomGlCapabilities.ShaderTier;
 import dev.sixik.unigui.impl.render.DrawBatch;
 import dev.sixik.unigui.impl.render.shaders.SdfShapeShaderSources;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.lwjgl.BufferUtils;
-import org.lwjgl.opengl.ARBInstancedArrays;
-import org.lwjgl.opengl.GL;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL15;
-import org.lwjgl.opengl.GL20;
-import org.lwjgl.opengl.GL30;
-import org.lwjgl.opengl.GL31;
-import org.lwjgl.opengl.GL33;
+import org.lwjgl.opengl.*;
 
 import java.nio.FloatBuffer;
 

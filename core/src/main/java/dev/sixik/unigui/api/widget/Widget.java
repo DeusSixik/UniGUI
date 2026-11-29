@@ -3,14 +3,7 @@ package dev.sixik.unigui.api.widget;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.UIContext;
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.event.Event;
 import dev.sixik.unigui.api.event.EventEmitter;
 import dev.sixik.unigui.api.input.MouseCursor;
@@ -20,32 +13,33 @@ import dev.sixik.unigui.api.layout.LayoutSize;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.math.Transform;
 import dev.sixik.unigui.api.render.RenderContext;
-import dev.sixik.unigui.api.style.Style;
 import dev.sixik.unigui.api.style.MutableStyle;
+import dev.sixik.unigui.api.style.Style;
 import dev.sixik.unigui.xaml.UiDiagnostic;
 
 import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Базовый контракт любого элемента UI-дерева.
+ * Base contract for any element in the UI tree.
  *
- * <p>Виджет одновременно участвует в нескольких pipeline: layout, input, focus, style resolving,
- * animation/tick и render. Интерфейс намеренно не диктует конкретную реализацию хранения состояния,
- * но фиксирует точки входа, которые runtime вызывает каждый кадр.</p>
+ * <p>A widget participates simultaneously in several pipelines: layout, input, focus, style
+ * resolution, animation/tick, and rendering. The interface intentionally does not dictate a
+ * specific state storage implementation, but fixes the entry points invoked by the runtime each
+ * frame.</p>
  *
- * <p>Типичный жизненный цикл выглядит так:</p>
+ * <p>A typical lifecycle runs as follows:</p>
  *
  * <ul>
- *     <li>{@link #measure(LayoutContext)} рассчитывает желаемый размер;</li>
- *     <li>{@link #arrange(RectView)} сохраняет финальные bounds;</li>
- *     <li>{@link #handle(Event)} принимает routed/direct input events;</li>
- *     <li>{@link #tick(FrameContext)} обновляет состояние, transition'ы и timers;</li>
- *     <li>{@link #render(RenderContext)} добавляет draw-команды.</li>
+ *     <li>{@link #measure(LayoutContext)} computes the desired size;</li>
+ *     <li>{@link #arrange(RectView)} stores the final bounds;</li>
+ *     <li>{@link #handle(Event)} receives routed/direct input events;</li>
+ *     <li>{@link #tick(FrameContext)} updates state, transitions, and timers;</li>
+ *     <li>{@link #render(RenderContext)} emits draw commands.</li>
  * </ul>
  *
- * <p>Изменения состояния должны помечать нужные {@link InvalidationFlags}. Это позволяет runtime
- * не пересчитывать layout или render cache без необходимости.</p>
+ * <p>State changes must mark the appropriate {@link InvalidationFlags}, allowing the runtime to
+ * avoid recomputing layout or render caches unnecessarily.</p>
  */
 @AiDoc(
         summary = "Root interface for all UI tree elements: defines the lifecycle, layout, input, style, and render contracts.",
@@ -93,9 +87,9 @@ import java.util.function.Consumer;
 @WikiLink(label = "LayoutStyle", target = "page:layout-style")
 public interface Widget extends EventEmitter {
     /**
-     * Возвращает runtime-контекст, к которому привязан виджет.
+     * Returns the runtime context attached to this widget.
      *
-     * @return UI context с dispatcher, input, theme и debug-сервисами
+     * @return UI context with dispatcher, input, theme, and debug services
      */
     @WikiMethod(section = "<key:widget.base.api.section.lifecycle>", sectionOrder = 60, order = 10,
             title = "<key:widget.method.ui_context.title>", summary = "<key:widget.method.ui_context.summary>")
@@ -104,9 +98,9 @@ public interface Widget extends EventEmitter {
     UIContext uiContext();
 
     /**
-     * Возвращает родительский виджет в UI-дереве.
+     * Returns the parent widget in the UI tree.
      *
-     * @return parent или {@code null}, если виджет является root или ещё не добавлен в дерево
+     * @return parent, or {@code null} if the widget is the root or not yet attached to a tree
      */
     @WikiMethod(section = "<key:widget.base.api.section.lifecycle>", sectionOrder = 60, order = 20,
             title = "<key:widget.method.parent.title>", summary = "<key:widget.method.parent.summary>")
@@ -115,12 +109,12 @@ public interface Widget extends EventEmitter {
     Widget parent();
 
     /**
-     * Возвращает дочерние виджеты.
+     * Returns the child widgets.
      *
-     * <p>Порядок списка обычно совпадает с layout/render order и используется input pipeline для
-     * hit testing. Возвращаемый список не обязан быть изменяемым.</p>
+     * <p>The list order typically matches the layout/render order and is used by the input pipeline
+     * for hit testing. The returned list is not required to be mutable.</p>
      *
-     * @return дети виджета в порядке обхода
+     * @return children of this widget in traversal order
      */
     @WikiMethod(section = "<key:widget.base.api.section.lifecycle>", sectionOrder = 60, order = 30,
             title = "<key:widget.method.children.title>", summary = "<key:widget.method.children.summary>")
@@ -129,9 +123,9 @@ public interface Widget extends EventEmitter {
     List<Widget> children();
 
     /**
-     * Возвращает runtime/editor id виджета внутри UI-дерева.
+     * Returns the runtime/editor id of the widget within the UI tree.
      *
-     * @return id или пустая строка, если id не задан
+     * @return id, or an empty string if no id is set
      */
     @WikiMethod(section = "<key:widget.base.api.section.identity>", sectionOrder = 10, order = 12,
             title = "<key:widget.method.get_id.title>", summary = "<key:widget.method.get_id.summary>")
@@ -142,10 +136,10 @@ public interface Widget extends EventEmitter {
     }
 
     /**
-     * Задаёт runtime/editor id виджета внутри UI-дерева.
+     * Sets the runtime/editor id of the widget within the UI tree.
      *
-     * @param id новый id; реализация может нормализовать {@code null} в пустую строку
-     * @return этот виджет для fluent-настройки
+     * @param id new id; implementations may normalize {@code null} to an empty string
+     * @return this widget for fluent chaining
      */
     @WikiMethod(section = "<key:widget.base.api.section.identity>", sectionOrder = 10, order = 10,
             title = "<key:widget.method.id.title>", summary = "<key:widget.method.id.summary>")
@@ -156,9 +150,9 @@ public interface Widget extends EventEmitter {
     }
 
     /**
-     * Возвращает явный id стиля, назначенный виджету через атрибут {@code style}.
+     * Returns the explicit style id assigned to the widget via the {@code style} attribute.
      *
-     * @return style id или пустая строка
+     * @return style id, or an empty string
      */
     @WikiMethod(section = "<key:widget.base.api.section.identity>", sectionOrder = 10, order = 22,
             title = "<key:widget.method.get_style_id.title>", summary = "<key:widget.method.get_style_id.summary>")
@@ -169,10 +163,10 @@ public interface Widget extends EventEmitter {
     }
 
     /**
-     * Задаёт явный id стиля, назначенный виджету через атрибут {@code style}.
+     * Sets the explicit style id assigned to the widget via the {@code style} attribute.
      *
-     * @param styleId id стиля из Theme/StylePack
-     * @return этот виджет для fluent-настройки
+     * @param styleId style id from Theme/StylePack
+     * @return this widget for fluent chaining
      */
     @WikiMethod(section = "<key:widget.base.api.section.identity>", sectionOrder = 10, order = 20,
             title = "<key:widget.method.style_id.title>", summary = "<key:widget.method.style_id.summary>")
@@ -183,9 +177,9 @@ public interface Widget extends EventEmitter {
     }
 
     /**
-     * Возвращает style classes виджета в порядке назначения.
+     * Returns the widget's style classes in assignment order.
      *
-     * @return read-only или snapshot список классов
+     * @return read-only or snapshot list of classes
      */
     @WikiMethod(section = "<key:widget.base.api.section.identity>", sectionOrder = 10, order = 32,
             title = "<key:widget.method.get_style_classes.title>", summary = "<key:widget.method.get_style_classes.summary>")
@@ -196,10 +190,10 @@ public interface Widget extends EventEmitter {
     }
 
     /**
-     * Задаёт style classes одной строкой, разделённой пробелами или запятыми.
+     * Sets style classes using a single string separated by spaces or commas.
      *
-     * @param styleClasses строка классов, например {@code "primary compact"}
-     * @return этот виджет для fluent-настройки
+     * @param styleClasses class string, e.g. {@code "primary compact"}
+     * @return this widget for fluent chaining
      */
     @WikiMethod(section = "<key:widget.base.api.section.identity>", sectionOrder = 10, order = 30,
             title = "<key:widget.method.style_class.title>", summary = "<key:widget.method.style_class.summary>")
@@ -210,20 +204,20 @@ public interface Widget extends EventEmitter {
     }
 
     /**
-     * Алиас {@link #styleClass(String)} для API, где имя во множественном числе читается лучше.
+     * Alias for {@link #styleClass(String)} where the plural name reads more naturally.
      *
-     * @param styleClasses строка классов, разделённых пробелами или запятыми
-     * @return этот виджет для fluent-настройки
+     * @param styleClasses space- or comma-separated class string
+     * @return this widget for fluent chaining
      */
     default Widget styleClasses(String styleClasses) {
         return styleClass(styleClasses);
     }
 
     /**
-     * Добавляет один style class.
+     * Adds a single style class.
      *
-     * @param styleClass добавляемый class id
-     * @return этот виджет для fluent-настройки
+     * @param styleClass class id to add
+     * @return this widget for fluent chaining
      */
     @WikiMethod(section = "<key:widget.base.api.section.identity>", sectionOrder = 10, order = 34,
             title = "<key:widget.method.add_style_class.title>", summary = "<key:widget.method.add_style_class.summary>")
@@ -234,10 +228,10 @@ public interface Widget extends EventEmitter {
     }
 
     /**
-     * Удаляет один style class.
+     * Removes a single style class.
      *
-     * @param styleClass удаляемый class id
-     * @return этот виджет для fluent-настройки
+     * @param styleClass class id to remove
+     * @return this widget for fluent chaining
      */
     @WikiMethod(section = "<key:widget.base.api.section.identity>", sectionOrder = 10, order = 36,
             title = "<key:widget.method.remove_style_class.title>", summary = "<key:widget.method.remove_style_class.summary>")
@@ -248,60 +242,60 @@ public interface Widget extends EventEmitter {
     }
 
     /**
-     * Проверяет наличие style class.
+     * Checks whether a style class is present.
      *
-     * @param styleClass class id для проверки
-     * @return {@code true}, если class назначен виджету
+     * @param styleClass class id to check
+     * @return {@code true} if the class is assigned to the widget
      */
     default boolean hasStyleClass(String styleClass) {
         return false;
     }
 
     /**
-     * Добавляет встроенные визуальные объявления стиля к этому виджету.
+     * Appends inline visual style declarations to this widget.
      *
-     * <p>Объявления объединяются с уже заданным встроенным стилем и имеют приоритет
-     * над значениями темы. Строка без двоеточия считается ссылкой на {@link #styleId(String)}
-     * для совместимости с краткой записью ссылок на стили.</p>
+     * <p>Declarations are merged with any existing inline style and take precedence over theme
+     * values. A string without a colon is treated as a reference to {@link #styleId(String)} for
+     * compatibility with shorthand style references.</p>
      *
-     * @param declarations объявления, например {@code "background: #7a1f1f; radius: 8;"}
-     * @return этот виджет
+     * @param declarations style declarations, e.g. {@code "background: #7a1f1f; radius: 8;"}
+     * @return this widget
      */
     default Widget style(String declarations) {
         return this;
     }
 
     /**
-     * Изменяет тот же набор встроенных стилей с проверкой типизированных ключей компилятором.
+     * Mutates the same inline style set with compile-time checked typed keys.
      *
-     * @param update функция настройки стиля
-     * @return этот виджет
+     * @param update style configuration callback
+     * @return this widget
      */
     default Widget style(Consumer<MutableStyle> update) {
         return this;
     }
 
     /**
-     * Удаляет inline-объявления, добавленные через {@link #style(String)} и {@link #style(Consumer)}.
-     * Глобальная тема, component defaults и назначенные родителем local styles остаются активны.
+     * Clears inline declarations added via {@link #style(String)} and {@link #style(Consumer)}.
+     * The global theme, component defaults, and parent-assigned local styles remain active.
      *
-     * @return этот виджет
+     * @return this widget
      */
     default Widget styleClear() {
         return this;
     }
 
     /**
-     * @return диагностика, собранная при разборе встроенных объявлений стиля
+     * @return diagnostics collected while parsing inline style declarations
      */
     default List<UiDiagnostic> styleDiagnostics() {
         return List.of();
     }
 
     /**
-     * Возвращает текущие границы виджета после layout.
+     * Returns the current widget bounds after layout.
      *
-     * @return arranged bounds в координатах parent/root, принятых текущей реализацией
+     * @return arranged bounds in the parent/root coordinate space used by the implementation
      */
     @WikiMethod(section = "<key:widget.base.api.section.layout>", sectionOrder = 20, order = 10,
             title = "<key:widget.method.layout_bounds.title>", summary = "<key:widget.method.layout_bounds.summary>")
@@ -310,9 +304,9 @@ public interface Widget extends EventEmitter {
     RectView layoutBounds();
 
     /**
-     * Возвращает размер, который виджет запросил у системы layout на последнем measure.
+     * Returns the size the widget requested from the layout system during the last measure pass.
      *
-     * @return desired size или {@link LayoutSize#ZERO}, если виджет ещё не измерен
+     * @return desired size, or {@link LayoutSize#ZERO} if the widget has not been measured yet
      */
     @WikiMethod(section = "<key:widget.base.api.section.layout>", sectionOrder = 20, order = 20,
             title = "<key:widget.method.desired_size.title>", summary = "<key:widget.method.desired_size.summary>")
@@ -323,14 +317,13 @@ public interface Widget extends EventEmitter {
     }
 
     /**
-     * Измеряет минимальный контентный размер (схлопнутый до предела, но без потерь).
+     * Measures the minimum content size (collapsed as tightly as possible without loss).
      *
-     * <p>Дефолт измеряет виджет в нулевом доступном пространстве по главной оси.
-     * Виджеты с нетривиальным контентом (текст) переопределяют точнее.
-     * Вызов перезаписывает {@link #desiredSize()}, после него нужен повторный
-     * обычный {@code measure}.</p>
+     * <p>The default implementation measures the widget with zero available space on the main axis.
+     * Widgets with non-trivial content (such as text) override this more accurately. Calling this
+     * overwrites {@link #desiredSize()}, so a regular {@code measure} pass is required afterwards.</p>
      *
-     * @return минимальный контентный размер
+     * @return minimum content size
      */
     default LayoutSize minContentSize() {
         measure(new LayoutContext(0.0f, Float.POSITIVE_INFINITY));
@@ -338,12 +331,12 @@ public interface Widget extends EventEmitter {
     }
 
     /**
-     * Измеряет максимальный контентный размер (без переносов и ужатий).
+     * Measures the maximum content size (without line wrapping or shrinking).
      *
-     * <p>Вызов перезаписывает {@link #desiredSize()}, после него нужен повторный
-     * обычный {@code measure}.</p>
+     * <p>Calling this overwrites {@link #desiredSize()}, so a regular {@code measure} pass is
+     * required afterwards.</p>
      *
-     * @return максимальный контентный размер
+     * @return maximum content size
      */
     default LayoutSize maxContentSize() {
         measure(new LayoutContext(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY));
@@ -351,30 +344,29 @@ public interface Widget extends EventEmitter {
     }
 
     /**
-     * Возвращает baseline контента для baseline-выравнивания.
+     * Returns the content baseline for baseline alignment.
      *
-     * <p>Расстояние от cross-start края border box до baseline первой строки.
-     * {@code NaN} означает отсутствие baseline (не участвует в выравнивании).
-     * В текущей версии учитывается только row-направлениями, где cross-ось
-     * вертикальна.</p>
+     * <p>Distance from the cross-start edge of the border box to the baseline of the first line.
+     * {@code NaN} indicates no baseline (excluded from baseline alignment). In the current version
+     * this is considered only in row directions where the cross axis is vertical.</p>
      *
-     * @return baseline в пикселях или {@code NaN}
+     * @return baseline in pixels, or {@code NaN}
      */
     default float contentBaseline() {
         return Float.NaN;
     }
 
     /**
-     * Возвращает transform, применяемый при render и hit-testing.
+     * Returns the transform applied during rendering and hit testing.
      *
-     * @return текущий transform виджета
+     * @return current widget transform
      */
     Transform transform();
 
     /**
-     * Возвращает флаги инвалидации самого виджета.
+     * Returns the invalidation flags of the widget itself.
      *
-     * @return bitmask из {@link InvalidationFlags}
+     * @return bitmask of {@link InvalidationFlags}
      */
     @WikiMethod(section = "<key:widget.base.api.section.lifecycle>", sectionOrder = 60, order = 40,
             title = "<key:widget.method.invalidation_flags.title>", summary = "<key:widget.method.invalidation_flags.summary>")
@@ -383,16 +375,16 @@ public interface Widget extends EventEmitter {
     int invalidationFlags();
 
     /**
-     * Возвращает legacy layout constraints виджета.
+     * Returns the widget's legacy layout constraints.
      *
-     * @return constraints или {@link LayoutConstraints#DEFAULT}
+     * @return constraints, or {@link LayoutConstraints#DEFAULT}
      */
     default LayoutConstraints layoutConstraints() {
         return LayoutConstraints.DEFAULT;
     }
 
     /**
-     * Возвращает режим видимости виджета.
+     * Returns the widget's visibility mode.
      *
      * @return visibility mode
      */
@@ -405,9 +397,9 @@ public interface Widget extends EventEmitter {
     }
 
     /**
-     * Проверяет, должен ли виджет отображаться и участвовать во вводе.
+     * Checks whether the widget should be rendered and participate in input.
      *
-     * @return {@code true} только для {@link Visibility#VISIBLE}
+     * @return {@code true} only for {@link Visibility#VISIBLE}
      */
     @WikiMethod(section = "<key:widget.base.api.section.state>", sectionOrder = 40, order = 12,
             title = "<key:widget.method.visible.title>", summary = "<key:widget.method.visible.summary>")
@@ -418,9 +410,9 @@ public interface Widget extends EventEmitter {
     }
 
     /**
-     * Проверяет, доступен ли виджет для взаимодействия пользователя.
+     * Checks whether the widget is available for user interaction.
      *
-     * @return {@code true}, если input/focus события не должны игнорироваться disabled-состоянием
+     * @return {@code true} if input/focus events should not be ignored due to a disabled state
      */
     @WikiMethod(section = "<key:widget.base.api.section.state>", sectionOrder = 40, order = 14,
             title = "<key:widget.method.enabled.title>", summary = "<key:widget.method.enabled.summary>")
@@ -431,9 +423,9 @@ public interface Widget extends EventEmitter {
     }
 
     /**
-     * Проверяет, находится ли указатель над виджетом.
+     * Checks whether the pointer is currently over the widget.
      *
-     * @return {@code true}, если hover manager считает виджет активным hover target
+     * @return {@code true} if the hover manager treats this widget as the active hover target
      */
     @WikiMethod(section = "<key:widget.base.api.section.state>", sectionOrder = 40, order = 16,
             title = "<key:widget.method.hovered.title>", summary = "<key:widget.method.hovered.summary>")
@@ -444,36 +436,36 @@ public interface Widget extends EventEmitter {
     }
 
     /**
-     * Возвращает курсор, который нужно показать в указанной локальной точке виджета.
+     * Returns the mouse cursor to display at the specified local point within the widget.
      *
-     * @param localX X в локальных координатах виджета
-     * @param localY Y в локальных координатах виджета
-     * @return cursor для текущей точки
+     * @param localX X in widget-local coordinates
+     * @param localY Y in widget-local coordinates
+     * @return cursor for the given point
      */
     default MouseCursor mouseCursorAt(float localX, float localY) {
         return MouseCursor.DEFAULT;
     }
 
     /**
-     * Курсор, который виджет навязывает дочерним виджетам под указателем.
+     * Cursor that the widget forces onto child widgets under the pointer.
      *
-     * <p>{@link #mouseCursorAt} спрашивают только у самого глубокого виджета под курсором, поэтому
-     * контейнер, чья «рамка» перекрыта детьми (край окна под докинг-областью, ручка изменения размера под
-     * контентом), не может показать свой курсор. Этот хук позволяет ему это сделать: ближайший к виджету
-     * под курсором предок с ненулевым ответом побеждает.</p>
+     * <p>{@link #mouseCursorAt} is queried only on the deepest widget under the cursor, so a
+     * container whose "frame" is covered by children (a window edge beneath a docking area, or a
+     * resize handle beneath content) cannot show its own cursor otherwise. This hook lets it do so:
+     * the ancestor closest to the widget under the cursor returning a non-null cursor wins.</p>
      *
-     * @param rootX X указателя в root-координатах
-     * @param rootY Y указателя в root-координатах
-     * @return курсор-override или {@code null}, если виджет ничего не навязывает
+     * @param rootX pointer X in root coordinates
+     * @param rootY pointer Y in root coordinates
+     * @return cursor override, or {@code null} if the widget does not impose one
      */
     default MouseCursor mouseCursorOverrideAt(float rootX, float rootY) {
         return null;
     }
 
     /**
-     * Проверяет, может ли виджет получать клавиатурный фокус.
+     * Checks whether the widget can receive keyboard focus.
      *
-     * @return {@code true}, если focus manager может выбрать этот виджет
+     * @return {@code true} if the focus manager may select this widget
      */
     @WikiMethod(section = "<key:widget.base.api.section.state>", sectionOrder = 40, order = 20,
             title = "<key:widget.method.focusable.title>", summary = "<key:widget.method.focusable.summary>")
@@ -484,62 +476,62 @@ public interface Widget extends EventEmitter {
     }
 
     /**
-     * Проверяет, образует ли виджет отдельную область фокусировки.
+     * Checks whether the widget establishes a separate focus scope.
      *
-     * @return {@code true}, если потомки должны обходиться как отдельный focus scope
+     * @return {@code true} if descendants should be traversed as a distinct focus scope
      */
     default boolean focusScope() {
         return false;
     }
 
     /**
-     * Возвращает порядок обхода фокуса.
+     * Returns the focus traversal order.
      *
-     * @return числовой приоритет; меньшие значения обычно идут раньше
+     * @return numeric priority; lower values typically come first
      */
     default int focusOrder() {
         return 0;
     }
 
     /**
-     * Проверяет, ограничивает ли виджет область применения локальных стилей.
+     * Checks whether the widget limits the scope of local styles.
      *
-     * @return {@code true}, если локальные стили не должны протекать за этот subtree
+     * @return {@code true} if local styles should not leak outside this subtree
      */
     default boolean styleScope() {
         return false;
     }
 
     /**
-     * Возвращает локальный стиль для указанного типа виджета.
+     * Returns the local style for the specified widget type.
      *
-     * <p>Локальные стили позволяют контейнеру переопределить visual preset потомков без изменения
-     * глобальной Theme. Если стиль не найден, нужно вернуть {@link Style#EMPTY}.</p>
+     * <p>Local styles allow a container to override the visual preset of descendants without
+     * mutating the global Theme. If no style is found, {@link Style#EMPTY} should be returned.</p>
      *
-     * @param widgetType style type виджета, например {@code Button.STYLE_TYPE}
-     * @return локальный стиль или {@link Style#EMPTY}
+     * @param widgetType widget style type, e.g. {@code Button.STYLE_TYPE}
+     * @return local style, or {@link Style#EMPTY}
      */
     default Style localStyle(String widgetType) {
         return Style.EMPTY;
     }
 
     /**
-     * Возвращает inline-стиль самого виджета (то, что задано через {@code style(...)}).
+     * Returns the widget's own inline style (set via {@code style(...)}).
      *
-     * <p>В отличие от {@link #localStyle(String)}, inline-стиль <b>не каскадируется</b> на потомков:
-     * он применяется только к этому виджету и имеет наивысший приоритет среди стилевых слоёв.
-     * Чтобы изменить стиль потомков, используйте {@code localStyle(widgetType, style)}.</p>
+     * <p>Unlike {@link #localStyle(String)}, an inline style <b>does not cascade</b> to
+     * descendants: it applies only to this widget and has the highest priority among style layers.
+     * To change descendants' styles, use {@code localStyle(widgetType, style)}.</p>
      *
-     * @return inline-стиль или {@link Style#EMPTY}
+     * @return inline style, or {@link Style#EMPTY}
      */
     default Style inlineStyle() {
         return Style.EMPTY;
     }
 
     /**
-     * Возвращает агрегированные флаги инвалидации виджета и его потомков.
+     * Returns the aggregated invalidation flags of this widget and its descendants.
      *
-     * @return bitmask текущего subtree
+     * @return bitmask of the current subtree
      */
     default int subtreeInvalidationFlags() {
         int flags = invalidationFlags();
@@ -550,9 +542,9 @@ public interface Widget extends EventEmitter {
     }
 
     /**
-     * Помечает часть состояния виджета как требующую пересчёта или перерисовки.
+     * Marks part of the widget's state as requiring recalculation or redraw.
      *
-     * @param flags bitmask из {@link InvalidationFlags}
+     * @param flags bitmask of {@link InvalidationFlags}
      */
     @WikiMethod(section = "<key:widget.base.api.section.lifecycle>", sectionOrder = 60, order = 42,
             title = "<key:widget.method.invalidate.title>", summary = "<key:widget.method.invalidate.summary>")
@@ -560,9 +552,9 @@ public interface Widget extends EventEmitter {
     void invalidate(@WikiParameter(description = "<key:widget.method.invalidate.param.flags>") int flags);
 
     /**
-     * Снимает указанные флаги инвалидации после успешного обновления.
+     * Clears the specified invalidation flags after a successful update.
      *
-     * @param flags bitmask, который был обработан runtime'ом
+     * @param flags bitmask that has been processed by the runtime
      */
     @WikiMethod(section = "<key:widget.base.api.section.lifecycle>", sectionOrder = 60, order = 44,
             title = "<key:widget.method.clear_invalidation.title>", summary = "<key:widget.method.clear_invalidation.summary>")
@@ -570,9 +562,9 @@ public interface Widget extends EventEmitter {
     void clearInvalidation(@WikiParameter(description = "<key:widget.method.clear_invalidation.param.flags>") int flags);
 
     /**
-     * Измеряет желаемый размер виджета с учётом переданного layout context.
+     * Measures the widget's desired size under the given layout context.
      *
-     * @param context constraints, scale и служебные данные layout pass
+     * @param context constraints, scale, and metadata of the layout pass
      */
     @WikiMethod(section = "<key:widget.base.api.section.layout>", sectionOrder = 20, order = 30,
             title = "<key:widget.method.measure.title>", summary = "<key:widget.method.measure.summary>")
@@ -580,22 +572,22 @@ public interface Widget extends EventEmitter {
     void measure(@WikiParameter(description = "<key:widget.method.measure.param.context>") LayoutContext context);
 
     /**
-     * Измеряет виджет с пропуском повторных вызовов на чистом поддереве.
+     * Measures the widget while skipping repeated calls on a clean subtree.
      *
-     * <p>Обычная реализация сохраняет прежнее поведение. {@code WidgetBase}
-     * переопределяет метод и пропускает повторный measure, если поддерево
-     * чистое и контекст совпадает с последним измерением.</p>
+     * <p>The default implementation keeps the standard behavior. {@code WidgetBase} overrides this
+     * method and skips re-measuring if the subtree is clean and the context matches the last
+     * measurement.</p>
      *
-     * @param context constraints, scale и служебные данные layout pass
+     * @param context constraints, scale, and metadata of the layout pass
      */
     default void measureCached(LayoutContext context) {
         measure(context);
     }
 
     /**
-     * Размещает виджет в рассчитанных bounds и обновляет layout state.
+     * Positions the widget within the computed bounds and updates layout state.
      *
-     * @param bounds финальный прямоугольник виджета
+     * @param bounds final rectangle for the widget
      */
     @WikiMethod(section = "<key:widget.base.api.section.layout>", sectionOrder = 20, order = 40,
             title = "<key:widget.method.arrange.title>", summary = "<key:widget.method.arrange.summary>")
@@ -603,9 +595,9 @@ public interface Widget extends EventEmitter {
     void arrange(@WikiParameter(description = "<key:widget.method.arrange.param.bounds>") RectView bounds);
 
     /**
-     * Рисует виджет в текущем render context.
+     * Draws the widget into the current render context.
      *
-     * @param context render context кадра
+     * @param context frame render context
      */
     @WikiMethod(section = "<key:widget.base.api.section.render>", sectionOrder = 50, order = 10,
             title = "<key:widget.method.render.title>", summary = "<key:widget.method.render.summary>")
@@ -613,21 +605,21 @@ public interface Widget extends EventEmitter {
     void render(@WikiParameter(description = "<key:widget.method.render.param.context>") RenderContext context);
 
     /**
-     * Рендерит виджет через retained-фрагмент, если реализация поддерживает такой кэш.
+     * Renders the widget via a retained fragment if the implementation supports such caching.
      *
-     * <p>Обычная реализация сохраняет прежнее поведение. {@code WidgetBase}
-     * переопределяет метод и переиспользует команды стабильного виджета.</p>
+     * <p>The default implementation keeps the standard behavior. {@code WidgetBase} overrides this
+     * method and reuses commands for a stable widget.</p>
      *
-     * @param context render context текущего кадра
+     * @param context render context for the current frame
      */
     default void renderCached(RenderContext context) {
         render(context);
     }
 
     /**
-     * Обрабатывает входящее событие UI.
+     * Processes an incoming UI event.
      *
-     * @param event событие input/runtime pipeline
+     * @param event event from the input/runtime pipeline
      */
     @WikiMethod(section = "<key:widget.base.api.section.lifecycle>", sectionOrder = 60, order = 50,
             title = "<key:widget.method.handle.title>", summary = "<key:widget.method.handle.summary>")
@@ -635,9 +627,9 @@ public interface Widget extends EventEmitter {
     void handle(@WikiParameter(description = "<key:widget.method.handle.param.event>") Event event);
 
     /**
-     * Обновляет состояние виджета на каждом кадре.
+     * Updates the widget's state on each frame.
      *
-     * @param frame snapshot текущего кадра
+     * @param frame snapshot of the current frame
      */
     @WikiMethod(section = "<key:widget.base.api.section.lifecycle>", sectionOrder = 60, order = 60,
             title = "<key:widget.method.tick.title>", summary = "<key:widget.method.tick.summary>")
@@ -646,10 +638,10 @@ public interface Widget extends EventEmitter {
     }
 
     /**
-     * Освобождает ресурсы виджета перед удалением из дерева UI.
+     * Releases widget resources before removal from the UI tree.
      *
-     * <p>Метод должен освобождать только ресурсы, которыми владеет сам виджет. Глобальные renderer,
-     * shared texture/font cache и registry очищаются их владельцами.</p>
+     * <p>This method must release only resources owned by the widget itself. Global renderers,
+     * shared texture/font caches, and registries are cleaned up by their own owners.</p>
      */
     @WikiMethod(section = "<key:widget.base.api.section.lifecycle>", sectionOrder = 60, order = 70,
             title = "<key:widget.method.dispose.title>", summary = "<key:widget.method.dispose.summary>")

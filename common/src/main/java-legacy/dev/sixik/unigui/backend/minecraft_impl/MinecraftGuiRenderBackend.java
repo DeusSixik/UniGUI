@@ -1,49 +1,25 @@
 package dev.sixik.unigui.backend.minecraft_impl;
 
-import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexSorting;
 import com.mojang.math.Axis;
 import dev.sixik.unigui.api.core.FrameContext;
-import dev.sixik.unigui.api.posteffect.UiLayerBounds;
-import dev.sixik.unigui.api.posteffect.UiPostEffectBackend;
-import dev.sixik.unigui.api.posteffect.UiPostEffectBlendMode;
-import dev.sixik.unigui.api.posteffect.UiPostEffectChain;
-import dev.sixik.unigui.api.posteffect.UiPostEffectPass;
-import dev.sixik.unigui.api.posteffect.UiPostEffectRegistry;
-import dev.sixik.unigui.api.posteffect.UiPostEffects;
-import dev.sixik.unigui.api.math.ColorView;
-import dev.sixik.unigui.api.math.MutableColor;
-import dev.sixik.unigui.api.math.MutableRect;
-import dev.sixik.unigui.api.math.RectView;
-import dev.sixik.unigui.api.math.Transform;
-import dev.sixik.unigui.api.render.DrawCommand;
-import dev.sixik.unigui.api.render.DrawCommandType;
-import dev.sixik.unigui.api.render.DrawList;
-import dev.sixik.unigui.api.render.DrawMesh;
-import dev.sixik.unigui.api.render.DrawVertex;
-import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderBackend;
-import dev.sixik.unigui.api.render.RenderTarget;
-import dev.sixik.unigui.api.render.RenderTargetOptions;
-import dev.sixik.unigui.api.render.Scene3DRenderer;
-import dev.sixik.unigui.api.render.TextureHandle;
-import dev.sixik.unigui.api.render.TextureOptions;
-import dev.sixik.unigui.api.render.VectorPath;
+import dev.sixik.unigui.api.debug.ProfileScope;
+import dev.sixik.unigui.api.debug.UiProfiler;
+import dev.sixik.unigui.api.math.*;
+import dev.sixik.unigui.api.posteffect.*;
+import dev.sixik.unigui.api.render.*;
 import dev.sixik.unigui.api.render.shaders.ShaderDrawOptions;
 import dev.sixik.unigui.api.render.shaders.ShaderUniforms;
-import dev.sixik.unigui.impl.render.DrawBatch;
-import dev.sixik.unigui.impl.render.DrawBatcher;
-import dev.sixik.unigui.impl.render.RenderTargetCache;
-import dev.sixik.unigui.impl.render.ScissorStack;
-import dev.sixik.unigui.impl.render.SimpleDrawBatcher;
-import dev.sixik.unigui.impl.text.DefaultFontRegistry;
-import dev.sixik.unigui.impl.text.TextEngine;
 import dev.sixik.unigui.api.text.FontFace;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.text.TextRun;
+import dev.sixik.unigui.impl.render.*;
+import dev.sixik.unigui.impl.text.DefaultFontRegistry;
+import dev.sixik.unigui.impl.text.TextEngine;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -55,14 +31,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
-import org.lwjgl.opengl.GL;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.ARBTimerQuery;
-import org.lwjgl.opengl.GL13;
-import org.lwjgl.opengl.GL14;
-import org.lwjgl.opengl.GL15;
-import org.lwjgl.opengl.GL30;
-import org.lwjgl.opengl.GL33;
+import org.lwjgl.opengl.*;
 import org.lwjgl.system.MemoryStack;
 
 import java.nio.IntBuffer;
@@ -99,12 +68,17 @@ public final class MinecraftGuiRenderBackend implements RenderBackend, UiPostEff
      * аллокации record + boxing на каждую команду.
      */
     private static final int TEXTURE_BINDING_CACHE_SIZE = 512;
-
+    /**
+     * Откат к захвату GL-состояния на каждую команду ({@code -Dunigui.legacyGlState=true}).
+     * Диагностика визуальных артефактов: по умолчанию текстуры/меши/текст состояние
+     * не сохраняют (каждый метод выставляет полное, см. ниже), а сохраняется оно
+     * только вокруг произвольных CUSTOM-команд.
+     */
+    private static final boolean LEGACY_GL_STATE =
+            Boolean.getBoolean("unigui.legacyGlState");
     private final Minecraft minecraft;
     private final DrawBatcher batcher;
-    private ScissorStack scissorStack = new ScissorStack();
     private final ObjectArrayList<PostEffectRenderState> postEffectRenderStates = new ObjectArrayList<>();
-    private int postEffectRenderStateDepth;
     private final MinecraftSdfTextRenderer sdfTextRenderer =
             new MinecraftSdfTextRenderer(DefaultFontRegistry.global());
     private final MinecraftMixedTextRenderer mixedTextRenderer;
@@ -114,15 +88,21 @@ public final class MinecraftGuiRenderBackend implements RenderBackend, UiPostEff
     private final RenderTargetCache postEffectLayerTargets = new RenderTargetCache(this);
     private final RenderTargetCache postEffectPingTargets = new RenderTargetCache(this);
     private final TextureBindingCache textureBindings = new TextureBindingCache(TEXTURE_BINDING_CACHE_SIZE);
+    private final DrawList postEffectDrawList = new DrawList();
+    private final FastItemRenderer fastItemRenderer;
+    /**
+     * Profiler for the screen work currently using this backend.
+     */
+    private UiProfiler profiler = UiProfiler.NOOP;
+    private ScissorStack scissorStack = new ScissorStack();
+    private int postEffectRenderStateDepth;
+    private GuiGraphics graphics;
     /**
      * Рендерер сцены, владеющий программами и индексированными буферами OpenGL.
      */
-    private final LegacyScene3DRenderer sceneRenderer = new LegacyScene3DRenderer(textureBindings::resolve, () -> {
+    private final GlSceneRenderer sceneRenderer = new GlSceneRenderer(new MinecraftGlScenePlatform(textureBindings::resolve, () -> {
         if (this.graphics != null) this.graphics.flush();
-    });
-    private final DrawList postEffectDrawList = new DrawList();
-    private final FastItemRenderer fastItemRenderer;
-    private GuiGraphics graphics;
+    }));
     private int appliedScissorDepth;
     private MinecraftRenderTarget activeRenderTarget;
     private float activeRenderTargetScaleX = 1.0f;
@@ -134,23 +114,6 @@ public final class MinecraftGuiRenderBackend implements RenderBackend, UiPostEff
     private boolean gpuTimerUnavailable;
     private boolean gpuTimerUsesArb;
     private float lastFrameGpuMillis = -1.0f;
-
-    /**
-     * Откат к захвату GL-состояния на каждую команду ({@code -Dunigui.legacyGlState=true}).
-     * Диагностика визуальных артефактов: по умолчанию текстуры/меши/текст состояние
-     * не сохраняют (каждый метод выставляет полное, см. ниже), а сохраняется оно
-     * только вокруг произвольных CUSTOM-команд.
-     */
-    private static final boolean LEGACY_GL_STATE =
-            Boolean.getBoolean("unigui.legacyGlState");
-
-    private static RenderState captureState() {
-        return LEGACY_GL_STATE ? RenderState.capture() : null;
-    }
-
-    private static void restoreState(RenderState state) {
-        if (state != null) state.restore();
-    }
 
     public MinecraftGuiRenderBackend(GuiGraphics graphics) {
         this(graphics, Minecraft.getInstance(), SimpleDrawBatcher.INSTANCE);
@@ -167,9 +130,164 @@ public final class MinecraftGuiRenderBackend implements RenderBackend, UiPostEff
         UiPostEffects.ensureRegistered();
     }
 
+    private static RenderState captureState() {
+        return LEGACY_GL_STATE ? RenderState.capture() : null;
+    }
+
+    private static void restoreState(RenderState state) {
+        if (state != null) state.restore();
+    }
+
+    private static boolean isPassthroughOnly(List<UiPostEffectPass> passes) {
+        if (passes == null || passes.size() != 1) return false;
+        UiPostEffectPass pass = passes.get(0);
+        return pass != null
+                && UiPostEffects.PASSTHROUGH.equals(pass.shaderId())
+                && pass.blendMode() == UiPostEffectBlendMode.REPLACE
+                && pass.uniforms().isEmpty()
+                && pass.textures().isEmpty();
+    }
+
+    /**
+     * Возвращает половину Z-диапазона ортопроекции для offscreen target'а.
+     *
+     * <p>Во время GUI-прохода Minecraft держит в ModelView сдвиг по Z (в 1.20.1 это {@code -11000}),
+     * поэтому вершины попадают в проекцию, только если {@code depth >= |modelViewZ| + запас}.
+     * Если брать глубину только от размера target'а, маленькие target'ы (локальные post-effect слои,
+     * {@code effectScale < 1}) целиком обрезаются по Z и остаются пустыми.</p>
+     *
+     * @param target target, для которого строится проекция
+     * @return положительная полуглубина: z-диапазон проекции равен {@code [-depth, depth]}
+     */
+    private static float renderTargetProjectionDepth(MinecraftRenderTarget target) {
+        float sizeDepth = Math.max(target.width(), target.height()) * RENDER_TARGET_DEPTH_PER_TEXEL;
+        float modelViewDepth = Math.abs(RenderSystem.getModelViewMatrix().m32()) + RENDER_TARGET_DEPTH_MARGIN;
+        return Math.max(MIN_RENDER_TARGET_DEPTH, Math.max(sizeDepth, modelViewDepth));
+    }
+
+    private static TimerQuerySupport timerQuerySupport() {
+        try {
+            if (GL.getCapabilities() == null) {
+                return TimerQuerySupport.NONE;
+            }
+            if (GL.getCapabilities().OpenGL33) {
+                return TimerQuerySupport.OPENGL33;
+            }
+            if (GL.getCapabilities().GL_ARB_timer_query) {
+                return TimerQuerySupport.ARB;
+            }
+            return TimerQuerySupport.NONE;
+        } catch (Throwable ignored) {
+            return TimerQuerySupport.NONE;
+        }
+    }
+
+    private static void appendMeshBatchVertices(Object buffer, DrawBatch batch, Matrix4f basePose,
+                                                boolean textured, TextureBinding binding) {
+        Object[] rawCommands = batch.commandElements();
+        for (int commandIndex = 0, commandCount = batch.size(); commandIndex < commandCount; commandIndex++) {
+            DrawCommand command = (DrawCommand) rawCommands[commandIndex];
+            if (command == null || command.mesh() == null || command.mesh().isEmpty()) continue;
+
+            Matrix4f matrix = MinecraftTransform.commandMatrix(basePose, command);
+            DrawMesh mesh = command.mesh();
+            Object[] rawVertices = mesh.vertexElements();
+            for (int vertexIndex = 0, vertexCount = mesh.vertexCount(); vertexIndex < vertexCount; vertexIndex++) {
+                DrawVertex vertex = (DrawVertex) rawVertices[vertexIndex];
+                if (textured) {
+                    float v = binding.flipY() ? 1.0f - vertex.v() : vertex.v();
+                    addTextureVertex(buffer, matrix, vertex.x(), vertex.y(), vertex.u(), v, vertex.color());
+                } else {
+                    addColorVertex(buffer, matrix, vertex.x(), vertex.y(), argb(vertex.color()));
+                }
+            }
+        }
+    }
+
+    private static float transformX(Matrix4f matrix, float x, float y) {
+        return matrix.m00() * x + matrix.m10() * y + matrix.m30();
+    }
+
+    private static float transformY(Matrix4f matrix, float x, float y) {
+        return matrix.m01() * x + matrix.m11() * y + matrix.m31();
+    }
+
+    private static float sanitizeScale(float scale) {
+        return Float.isFinite(scale) && scale > 0.0f ? scale : 1.0f;
+    }
+
+    private static void addTextureVertex(Object buffer, Matrix4f matrix, float x, float y, float u, float v, ColorView tint) {
+        MinecraftBufferCompat.textureColorVertex(buffer, matrix, x, y, u, v, argb(tint));
+    }
+
+    private static void addColorVertex(Object buffer, Matrix4f matrix, float x, float y, int color) {
+        MinecraftBufferCompat.colorVertex(buffer, matrix, x, y, color);
+    }
+
+    private static int argb(ColorView color) {
+        int a = channel(color.a());
+        int r = channel(color.r());
+        int g = channel(color.g());
+        int b = channel(color.b());
+        return (a << 24) | (r << 16) | (g << 8) | b;
+    }
+
+    private static int alphaChannel(ColorView color) {
+        return color == null ? 255 : channel(color.a());
+    }
+
+    private static int channel(float value) {
+        return Math.max(0, Math.min(255, Math.round(value * 255.0f)));
+    }
+
+    private static int round(float value) {
+        return Math.round(value);
+    }
+
+    private static float clamp(float value, float min, float max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    private static float clamp01(float value) {
+        if (!Float.isFinite(value)) return 1.0f;
+        return Math.max(0.0f, Math.min(1.0f, value));
+    }
+
+    private static int segmentsFor(float radius) {
+        return Math.max(16, Math.min(96, Math.round(radius * 0.5f)));
+    }
+
+    private static int curveSegments(float x0, float y0, float x1, float y1) {
+        float dx = x1 - x0;
+        float dy = y1 - y0;
+        float distance = (float) Math.sqrt(dx * dx + dy * dy);
+        return Math.max(8, Math.min(48, Math.round(distance * 0.25f)));
+    }
+
+    private static float quadraticX(float x0, float x1, float x2, float t) {
+        float inverse = 1.0f - t;
+        return inverse * inverse * x0 + 2.0f * inverse * t * x1 + t * t * x2;
+    }
+
+    private static float cubicX(float x0, float x1, float x2, float x3, float t) {
+        float inverse = 1.0f - t;
+        float inverse2 = inverse * inverse;
+        float t2 = t * t;
+        return inverse2 * inverse * x0 + 3.0f * inverse2 * t * x1 + 3.0f * inverse * t2 * x2 + t2 * t * x3;
+    }
+
     public MinecraftGuiRenderBackend graphics(GuiGraphics graphics) {
         this.graphics = Objects.requireNonNull(graphics, "graphics");
         return this;
+    }
+
+    /**
+     * Sets the profiler for synchronous 2D work on this backend.
+     *
+     * @param profiler active screen profiler or the no-op profiler
+     */
+    void profiler(UiProfiler profiler) {
+        this.profiler = profiler;
     }
 
     @Override
@@ -379,11 +497,6 @@ public final class MinecraftGuiRenderBackend implements RenderBackend, UiPostEff
         }
     }
 
-    @FunctionalInterface
-    private interface VanillaTooltipDraw {
-        void draw(int guiX, int guiY);
-    }
-
     private void renderItemPreviewTexture(TextureHandle texture, float x, float y, float size, float opacity) {
         DrawCommand command = DrawCommand.texture(
                 texture,
@@ -528,7 +641,6 @@ public final class MinecraftGuiRenderBackend implements RenderBackend, UiPostEff
         }
     }
 
-
     @Override
     public boolean supportsPostEffects() {
         return true;
@@ -551,7 +663,7 @@ public final class MinecraftGuiRenderBackend implements RenderBackend, UiPostEff
         }
 
         PostEffectRenderState renderState = pushPostEffectRenderState();
-        try {
+        try (ProfileScope ignored = profiler.scope("UI2D.postEffects")) {
             int targetWidth = layerBounds.targetWidth();
             int targetHeight = layerBounds.targetHeight();
             float layerScaleX = targetWidth / layerBounds.safeWidth();
@@ -582,16 +694,6 @@ public final class MinecraftGuiRenderBackend implements RenderBackend, UiPostEff
         } finally {
             popPostEffectRenderState(renderState);
         }
-    }
-
-    private static boolean isPassthroughOnly(List<UiPostEffectPass> passes) {
-        if (passes == null || passes.size() != 1) return false;
-        UiPostEffectPass pass = passes.get(0);
-        return pass != null
-                && UiPostEffects.PASSTHROUGH.equals(pass.shaderId())
-                && pass.blendMode() == UiPostEffectBlendMode.REPLACE
-                && pass.uniforms().isEmpty()
-                && pass.textures().isEmpty();
     }
 
     private PostEffectRenderState pushPostEffectRenderState() {
@@ -736,23 +838,6 @@ public final class MinecraftGuiRenderBackend implements RenderBackend, UiPostEff
                 VertexSorting.ORTHOGRAPHIC_Z);
     }
 
-    /**
-     * Возвращает половину Z-диапазона ортопроекции для offscreen target'а.
-     *
-     * <p>Во время GUI-прохода Minecraft держит в ModelView сдвиг по Z (в 1.20.1 это {@code -11000}),
-     * поэтому вершины попадают в проекцию, только если {@code depth >= |modelViewZ| + запас}.
-     * Если брать глубину только от размера target'а, маленькие target'ы (локальные post-effect слои,
-     * {@code effectScale < 1}) целиком обрезаются по Z и остаются пустыми.</p>
-     *
-     * @param target target, для которого строится проекция
-     * @return положительная полуглубина: z-диапазон проекции равен {@code [-depth, depth]}
-     */
-    private static float renderTargetProjectionDepth(MinecraftRenderTarget target) {
-        float sizeDepth = Math.max(target.width(), target.height()) * RENDER_TARGET_DEPTH_PER_TEXEL;
-        float modelViewDepth = Math.abs(RenderSystem.getModelViewMatrix().m32()) + RENDER_TARGET_DEPTH_MARGIN;
-        return Math.max(MIN_RENDER_TARGET_DEPTH, Math.max(sizeDepth, modelViewDepth));
-    }
-
     private float renderTargetScaleX(MinecraftRenderTarget target) {
         if (minecraft.getWindow() == null || minecraft.getWindow().getGuiScaledWidth() <= 0) return 1.0f;
         return target.width() == minecraft.getWindow().getWidth()
@@ -767,25 +852,35 @@ public final class MinecraftGuiRenderBackend implements RenderBackend, UiPostEff
                 : 1.0f;
     }
 
+    /**
+     * Builds batches and submits their commands in draw-list order.
+     *
+     * @param drawList commands for the current screen or offscreen target
+     */
     private void renderBatches(DrawList drawList) {
-        List<DrawBatch> batches = batcher.batch(drawList);
-        if (batches instanceof ObjectArrayList<?> objectBatches) {
-            Object[] rawBatches = objectBatches.elements();
-            for (int i = 0, size = objectBatches.size(); i < size; i++) {
-                DrawBatch batch = (DrawBatch) rawBatches[i];
+        List<DrawBatch> batches;
+        try (ProfileScope ignored = profiler.scope("UI2D.batchCommands")) {
+            batches = batcher.batch(drawList);
+        }
+        try (ProfileScope ignored = profiler.scope("UI2D.submitBatches")) {
+            if (batches instanceof ObjectArrayList<?> objectBatches) {
+                Object[] rawBatches = objectBatches.elements();
+                for (int i = 0, size = objectBatches.size(); i < size; i++) {
+                    DrawBatch batch = (DrawBatch) rawBatches[i];
+                    renderBatch(batch);
+                    if (batch.isBarrier()) {
+                        graphics.flush();
+                    }
+                }
+                return;
+            }
+
+            for (int i = 0, size = batches.size(); i < size; i++) {
+                DrawBatch batch = batches.get(i);
                 renderBatch(batch);
                 if (batch.isBarrier()) {
                     graphics.flush();
                 }
-            }
-            return;
-        }
-
-        for (int i = 0, size = batches.size(); i < size; i++) {
-            DrawBatch batch = batches.get(i);
-            renderBatch(batch);
-            if (batch.isBarrier()) {
-                graphics.flush();
             }
         }
     }
@@ -894,149 +989,6 @@ public final class MinecraftGuiRenderBackend implements RenderBackend, UiPostEff
         return gpuTimerUsesArb ? ARBTimerQuery.GL_TIME_ELAPSED : GL33.GL_TIME_ELAPSED;
     }
 
-    private static TimerQuerySupport timerQuerySupport() {
-        try {
-            if (GL.getCapabilities() == null) {
-                return TimerQuerySupport.NONE;
-            }
-            if (GL.getCapabilities().OpenGL33) {
-                return TimerQuerySupport.OPENGL33;
-            }
-            if (GL.getCapabilities().GL_ARB_timer_query) {
-                return TimerQuerySupport.ARB;
-            }
-            return TimerQuerySupport.NONE;
-        } catch (Throwable ignored) {
-            return TimerQuerySupport.NONE;
-        }
-    }
-
-    /**
-     * Переиспользуемый снимок GL/UI-состояния для вложенного post-effect прохода.
-     *
-     * <p>PostProcessingLayer выполняется из CUSTOM-команды уже активного draw list. Поэтому
-     * offscreen-рендер не должен очищать scissor stack родителя, наследовать его pose или
-     * безусловно оставлять main framebuffer активным после завершения.</p>
-     */
-    private static final class PostEffectRenderState {
-        private final ScissorStack isolatedScissorStack = new ScissorStack();
-        private ScissorStack outerScissorStack;
-        private MinecraftRenderTarget activeRenderTarget;
-        private float activeRenderTargetScaleX;
-        private float activeRenderTargetScaleY;
-        private float nestedClipCoordinateScale;
-        private int appliedScissorDepth;
-        private boolean renderTargetScissorEnabled;
-        private int drawFramebuffer;
-        private int readFramebuffer;
-        private int viewportX;
-        private int viewportY;
-        private int viewportWidth;
-        private int viewportHeight;
-        private boolean scissorEnabled;
-        private int scissorX;
-        private int scissorY;
-        private int scissorWidth;
-        private int scissorHeight;
-        private boolean poseIsolated;
-
-        private void capture(MinecraftGuiRenderBackend backend) {
-            backend.graphics.flush();
-            outerScissorStack = backend.scissorStack;
-            activeRenderTarget = backend.activeRenderTarget;
-            activeRenderTargetScaleX = backend.activeRenderTargetScaleX;
-            activeRenderTargetScaleY = backend.activeRenderTargetScaleY;
-            nestedClipCoordinateScale = backend.nestedClipCoordinateScale;
-            appliedScissorDepth = backend.appliedScissorDepth;
-            renderTargetScissorEnabled = backend.renderTargetScissorEnabled;
-            drawFramebuffer = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
-            readFramebuffer = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
-            scissorEnabled = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
-
-            try (MemoryStack stack = MemoryStack.stackPush()) {
-                IntBuffer viewport = stack.mallocInt(4);
-                IntBuffer scissor = stack.mallocInt(4);
-                GL11.glGetIntegerv(GL11.GL_VIEWPORT, viewport);
-                GL11.glGetIntegerv(GL11.GL_SCISSOR_BOX, scissor);
-                viewportX = viewport.get(0);
-                viewportY = viewport.get(1);
-                viewportWidth = viewport.get(2);
-                viewportHeight = viewport.get(3);
-                scissorX = scissor.get(0);
-                scissorY = scissor.get(1);
-                scissorWidth = scissor.get(2);
-                scissorHeight = scissor.get(3);
-            }
-
-            backend.graphics.pose().pushPose();
-            backend.graphics.pose().last().pose().identity();
-            poseIsolated = true;
-            isolatedScissorStack.clear();
-            backend.scissorStack = isolatedScissorStack;
-            backend.appliedScissorDepth = 0;
-            backend.renderTargetScissorEnabled = false;
-            backend.activeRenderTarget = null;
-            backend.activeRenderTargetScaleX = 1.0f;
-            backend.activeRenderTargetScaleY = 1.0f;
-            backend.nestedClipCoordinateScale = 1.0f;
-            RenderSystem.disableScissor();
-        }
-
-        private void prepareComposite(MinecraftGuiRenderBackend backend) {
-            backend.graphics.flush();
-            restoreParentState(backend);
-        }
-
-        private void isolateScissor(MinecraftGuiRenderBackend backend) {
-            isolatedScissorStack.clear();
-            backend.scissorStack = isolatedScissorStack;
-            backend.appliedScissorDepth = 0;
-            backend.renderTargetScissorEnabled = false;
-            RenderSystem.disableScissor();
-        }
-
-        private void restore(MinecraftGuiRenderBackend backend) {
-            backend.graphics.flush();
-            restoreParentState(backend);
-        }
-
-        private void restoreParentState(MinecraftGuiRenderBackend backend) {
-            if (backend.scissorStack == isolatedScissorStack) {
-                backend.clearScissorStack();
-            }
-            if (poseIsolated) {
-                backend.graphics.pose().popPose();
-                poseIsolated = false;
-            }
-            backend.scissorStack = outerScissorStack;
-            backend.activeRenderTarget = activeRenderTarget;
-            backend.activeRenderTargetScaleX = activeRenderTargetScaleX;
-            backend.activeRenderTargetScaleY = activeRenderTargetScaleY;
-            backend.nestedClipCoordinateScale = nestedClipCoordinateScale;
-            backend.appliedScissorDepth = appliedScissorDepth;
-            backend.renderTargetScissorEnabled = renderTargetScissorEnabled;
-
-            GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, drawFramebuffer);
-            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, readFramebuffer);
-            GL11.glViewport(viewportX, viewportY, viewportWidth, viewportHeight);
-            restoreScissor();
-        }
-
-        private void restoreScissor() {
-            if (scissorEnabled) {
-                RenderSystem.enableScissor(scissorX, scissorY, scissorWidth, scissorHeight);
-            } else {
-                RenderSystem.disableScissor();
-            }
-        }
-    }
-
-    private enum TimerQuerySupport {
-        NONE,
-        OPENGL33,
-        ARB
-    }
-
     private void renderBatch(DrawBatch batch) {
         boolean renderingToPremultipliedTarget = activeRenderTarget != null;
         if (MinecraftShapeBatchRenderer.supports(batch.type())
@@ -1106,28 +1058,6 @@ public final class MinecraftGuiRenderBackend implements RenderBackend, UiPostEff
         } finally {
             MinecraftTextureSamplerState.restoreTo(samplerDepth);
             restoreState(state);
-        }
-    }
-
-    private static void appendMeshBatchVertices(Object buffer, DrawBatch batch, Matrix4f basePose,
-                                                boolean textured, TextureBinding binding) {
-        Object[] rawCommands = batch.commandElements();
-        for (int commandIndex = 0, commandCount = batch.size(); commandIndex < commandCount; commandIndex++) {
-            DrawCommand command = (DrawCommand) rawCommands[commandIndex];
-            if (command == null || command.mesh() == null || command.mesh().isEmpty()) continue;
-
-            Matrix4f matrix = MinecraftTransform.commandMatrix(basePose, command);
-            DrawMesh mesh = command.mesh();
-            Object[] rawVertices = mesh.vertexElements();
-            for (int vertexIndex = 0, vertexCount = mesh.vertexCount(); vertexIndex < vertexCount; vertexIndex++) {
-                DrawVertex vertex = (DrawVertex) rawVertices[vertexIndex];
-                if (textured) {
-                    float v = binding.flipY() ? 1.0f - vertex.v() : vertex.v();
-                    addTextureVertex(buffer, matrix, vertex.x(), vertex.y(), vertex.u(), v, vertex.color());
-                } else {
-                    addColorVertex(buffer, matrix, vertex.x(), vertex.y(), argb(vertex.color()));
-                }
-            }
         }
     }
 
@@ -1277,14 +1207,6 @@ public final class MinecraftGuiRenderBackend implements RenderBackend, UiPostEff
         return new MutableRect(left, top, Math.max(0.0f, right - left), Math.max(0.0f, bottom - top));
     }
 
-    private static float transformX(Matrix4f matrix, float x, float y) {
-        return matrix.m00() * x + matrix.m10() * y + matrix.m30();
-    }
-
-    private static float transformY(Matrix4f matrix, float x, float y) {
-        return matrix.m01() * x + matrix.m11() * y + matrix.m31();
-    }
-
     private RectView scaledClipBounds(RectView bounds) {
         float scale = nestedClipCoordinateScale;
         if (scale == 1.0f) return bounds;
@@ -1293,10 +1215,6 @@ public final class MinecraftGuiRenderBackend implements RenderBackend, UiPostEff
                 bounds.y() * scale,
                 bounds.width() * scale,
                 bounds.height() * scale);
-    }
-
-    private static float sanitizeScale(float scale) {
-        return Float.isFinite(scale) && scale > 0.0f ? scale : 1.0f;
     }
 
     private void popClip() {
@@ -1797,17 +1715,10 @@ public final class MinecraftGuiRenderBackend implements RenderBackend, UiPostEff
     }
 
     private RichText resolveDefaultFont(RichText text) {
-        RichText.Builder builder = RichText.builder();
-        for (TextRun run : text.runs()) {
-            builder.font(run.font() == null ? defaultFont() : run.font())
-                    .size(run.pixelSize())
-                    .color(run.color())
-                    .brush(run.brush())
-                    .tracking(run.tracking())
-                    .transform(run.transform())
-                    .append(run.text());
-        }
-        return builder.build();
+        // mapTextRuns сохраняет inline-span'ы: пересборка через runs() теряла ширину иконок.
+        return text.mapTextRuns(run -> run
+                .withFont(run.font() == null ? defaultFont() : run.font())
+                .withText(run.text()));
     }
 
     private void drawLine(float x1, float y1, float x2, float y2, Paint paint) {
@@ -1896,64 +1807,135 @@ public final class MinecraftGuiRenderBackend implements RenderBackend, UiPostEff
         RenderSystem.disableBlend();
     }
 
-    private static void addTextureVertex(Object buffer, Matrix4f matrix, float x, float y, float u, float v, ColorView tint) {
-        MinecraftBufferCompat.textureColorVertex(buffer, matrix, x, y, u, v, argb(tint));
+    private enum TimerQuerySupport {
+        NONE,
+        OPENGL33,
+        ARB
     }
 
-    private static void addColorVertex(Object buffer, Matrix4f matrix, float x, float y, int color) {
-        MinecraftBufferCompat.colorVertex(buffer, matrix, x, y, color);
+    @FunctionalInterface
+    private interface VanillaTooltipDraw {
+        void draw(int guiX, int guiY);
     }
 
-    private static int argb(ColorView color) {
-        int a = channel(color.a());
-        int r = channel(color.r());
-        int g = channel(color.g());
-        int b = channel(color.b());
-        return (a << 24) | (r << 16) | (g << 8) | b;
-    }
+    /**
+     * Переиспользуемый снимок GL/UI-состояния для вложенного post-effect прохода.
+     *
+     * <p>PostProcessingLayer выполняется из CUSTOM-команды уже активного draw list. Поэтому
+     * offscreen-рендер не должен очищать scissor stack родителя, наследовать его pose или
+     * безусловно оставлять main framebuffer активным после завершения.</p>
+     */
+    private static final class PostEffectRenderState {
+        private final ScissorStack isolatedScissorStack = new ScissorStack();
+        private ScissorStack outerScissorStack;
+        private MinecraftRenderTarget activeRenderTarget;
+        private float activeRenderTargetScaleX;
+        private float activeRenderTargetScaleY;
+        private float nestedClipCoordinateScale;
+        private int appliedScissorDepth;
+        private boolean renderTargetScissorEnabled;
+        private int drawFramebuffer;
+        private int readFramebuffer;
+        private int viewportX;
+        private int viewportY;
+        private int viewportWidth;
+        private int viewportHeight;
+        private boolean scissorEnabled;
+        private int scissorX;
+        private int scissorY;
+        private int scissorWidth;
+        private int scissorHeight;
+        private boolean poseIsolated;
 
-    private static int alphaChannel(ColorView color) {
-        return color == null ? 255 : channel(color.a());
-    }
+        private void capture(MinecraftGuiRenderBackend backend) {
+            backend.graphics.flush();
+            outerScissorStack = backend.scissorStack;
+            activeRenderTarget = backend.activeRenderTarget;
+            activeRenderTargetScaleX = backend.activeRenderTargetScaleX;
+            activeRenderTargetScaleY = backend.activeRenderTargetScaleY;
+            nestedClipCoordinateScale = backend.nestedClipCoordinateScale;
+            appliedScissorDepth = backend.appliedScissorDepth;
+            renderTargetScissorEnabled = backend.renderTargetScissorEnabled;
+            drawFramebuffer = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+            readFramebuffer = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+            scissorEnabled = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
 
-    private static int channel(float value) {
-        return Math.max(0, Math.min(255, Math.round(value * 255.0f)));
-    }
+            try (MemoryStack stack = MemoryStack.stackPush()) {
+                IntBuffer viewport = stack.mallocInt(4);
+                IntBuffer scissor = stack.mallocInt(4);
+                GL11.glGetIntegerv(GL11.GL_VIEWPORT, viewport);
+                GL11.glGetIntegerv(GL11.GL_SCISSOR_BOX, scissor);
+                viewportX = viewport.get(0);
+                viewportY = viewport.get(1);
+                viewportWidth = viewport.get(2);
+                viewportHeight = viewport.get(3);
+                scissorX = scissor.get(0);
+                scissorY = scissor.get(1);
+                scissorWidth = scissor.get(2);
+                scissorHeight = scissor.get(3);
+            }
 
-    private static int round(float value) {
-        return Math.round(value);
-    }
+            backend.graphics.pose().pushPose();
+            backend.graphics.pose().last().pose().identity();
+            poseIsolated = true;
+            isolatedScissorStack.clear();
+            backend.scissorStack = isolatedScissorStack;
+            backend.appliedScissorDepth = 0;
+            backend.renderTargetScissorEnabled = false;
+            backend.activeRenderTarget = null;
+            backend.activeRenderTargetScaleX = 1.0f;
+            backend.activeRenderTargetScaleY = 1.0f;
+            backend.nestedClipCoordinateScale = 1.0f;
+            RenderSystem.disableScissor();
+        }
 
-    private static float clamp(float value, float min, float max) {
-        return Math.max(min, Math.min(max, value));
-    }
+        private void prepareComposite(MinecraftGuiRenderBackend backend) {
+            backend.graphics.flush();
+            restoreParentState(backend);
+        }
 
-    private static float clamp01(float value) {
-        if (!Float.isFinite(value)) return 1.0f;
-        return Math.max(0.0f, Math.min(1.0f, value));
-    }
+        private void isolateScissor(MinecraftGuiRenderBackend backend) {
+            isolatedScissorStack.clear();
+            backend.scissorStack = isolatedScissorStack;
+            backend.appliedScissorDepth = 0;
+            backend.renderTargetScissorEnabled = false;
+            RenderSystem.disableScissor();
+        }
 
-    private static int segmentsFor(float radius) {
-        return Math.max(16, Math.min(96, Math.round(radius * 0.5f)));
-    }
+        private void restore(MinecraftGuiRenderBackend backend) {
+            backend.graphics.flush();
+            restoreParentState(backend);
+        }
 
-    private static int curveSegments(float x0, float y0, float x1, float y1) {
-        float dx = x1 - x0;
-        float dy = y1 - y0;
-        float distance = (float) Math.sqrt(dx * dx + dy * dy);
-        return Math.max(8, Math.min(48, Math.round(distance * 0.25f)));
-    }
+        private void restoreParentState(MinecraftGuiRenderBackend backend) {
+            if (backend.scissorStack == isolatedScissorStack) {
+                backend.clearScissorStack();
+            }
+            if (poseIsolated) {
+                backend.graphics.pose().popPose();
+                poseIsolated = false;
+            }
+            backend.scissorStack = outerScissorStack;
+            backend.activeRenderTarget = activeRenderTarget;
+            backend.activeRenderTargetScaleX = activeRenderTargetScaleX;
+            backend.activeRenderTargetScaleY = activeRenderTargetScaleY;
+            backend.nestedClipCoordinateScale = nestedClipCoordinateScale;
+            backend.appliedScissorDepth = appliedScissorDepth;
+            backend.renderTargetScissorEnabled = renderTargetScissorEnabled;
 
-    private static float quadraticX(float x0, float x1, float x2, float t) {
-        float inverse = 1.0f - t;
-        return inverse * inverse * x0 + 2.0f * inverse * t * x1 + t * t * x2;
-    }
+            GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, drawFramebuffer);
+            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, readFramebuffer);
+            GL11.glViewport(viewportX, viewportY, viewportWidth, viewportHeight);
+            restoreScissor();
+        }
 
-    private static float cubicX(float x0, float x1, float x2, float x3, float t) {
-        float inverse = 1.0f - t;
-        float inverse2 = inverse * inverse;
-        float t2 = t * t;
-        return inverse2 * inverse * x0 + 3.0f * inverse2 * t * x1 + 3.0f * inverse * t2 * x2 + t2 * t * x3;
+        private void restoreScissor() {
+            if (scissorEnabled) {
+                RenderSystem.enableScissor(scissorX, scissorY, scissorWidth, scissorHeight);
+            } else {
+                RenderSystem.disableScissor();
+            }
+        }
     }
 
     record TextureBinding(Integer textureId, ResourceLocation location, boolean flipY,

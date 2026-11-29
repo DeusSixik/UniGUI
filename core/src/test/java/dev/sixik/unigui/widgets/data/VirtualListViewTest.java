@@ -1,19 +1,17 @@
 package dev.sixik.unigui.widgets.data;
 
+import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.style.StyleKeyRegistry;
 import dev.sixik.unigui.api.style.StyleKeys;
 import dev.sixik.unigui.api.style.StylePack;
 import dev.sixik.unigui.api.style.VirtualListViewMode;
 import dev.sixik.unigui.impl.core.DefaultUIContext;
-import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.widgets.display.Label;
 import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class VirtualListViewTest {
     @Test

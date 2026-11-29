@@ -8,9 +8,7 @@ import dev.sixik.unigui.xaml.logic.GraphDebugger;
 import dev.sixik.unigui.xaml.preview.ComponentPreview;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 final class GraphDebuggerTest {
     private static final String COMPONENT = """
@@ -36,14 +34,14 @@ final class GraphDebuggerTest {
 
     private ComponentPreview preview;
 
+    private static String param(ComponentInstance instance, String name) {
+        return String.valueOf(instance.get(name));
+    }
+
     private ComponentInstance shown() {
         preview = new ComponentPreview(Xaml.defaultSchema(), LoadOptions.DEFAULT);
         assertTrue(preview.show(XamlFormat.INSTANCE.read(COMPONENT)).shown(), preview.error());
         return preview.host().orElseThrow().instance();
-    }
-
-    private static String param(ComponentInstance instance, String name) {
-        return String.valueOf(instance.get(name));
     }
 
     @Test

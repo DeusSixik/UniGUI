@@ -1,16 +1,15 @@
 package dev.sixik.unigui.api.text;
 
 import dev.sixik.unigui.api.docs.AiDoc;
-
 import dev.sixik.unigui.api.math.ColorView;
 
 /**
- * Одноцветная text brush-заливка.
+ * Solid single-color text brush.
  *
- * <p>Класс полезен там, где API принимает общий {@link TextBrush}. Для обычного текста чаще
- * проще оставить {@link TextRun#color()} или paint color.</p>
+ * <p>Useful where an API accepts a general {@link TextBrush}. For ordinary text it is usually
+ * simpler to leave {@link TextRun#color()} or the widget paint color.</p>
  *
- * @param color immutable snapshot цвета brush'а
+ * @param color immutable snapshot of the brush color
  */
 @AiDoc(
         summary = "Solid single-color implementation of TextBrush.",

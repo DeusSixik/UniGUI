@@ -2,16 +2,12 @@ package dev.sixik.unigui.widgets.rendering;
 
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.FramePhase;
+import dev.sixik.unigui.api.debug.DebugFlags;
+import dev.sixik.unigui.api.debug.ProfileScopeSnapshot;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.MutableRect;
-import dev.sixik.unigui.api.render.DrawCommand;
-import dev.sixik.unigui.api.render.DrawCommandType;
-import dev.sixik.unigui.api.render.DrawList;
-import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderBackend;
-import dev.sixik.unigui.api.render.RenderTarget;
-import dev.sixik.unigui.api.render.RenderTargetOptions;
-import dev.sixik.unigui.api.render.TextureFilter;
+import dev.sixik.unigui.api.render.*;
+import dev.sixik.unigui.impl.core.DefaultUIContext;
 import dev.sixik.unigui.impl.render.DefaultRenderContext;
 import dev.sixik.unigui.impl.render.SimpleRenderTarget;
 import dev.sixik.unigui.widgets.caching.CachedSubtreeMissReason;
@@ -22,11 +18,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * {@link RenderToTexture}: размер текстуры, режимы обновления и {@link CachedSubtreeWidget} поверх него.
@@ -34,6 +26,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class RenderToTextureTest {
     private static final float EPS = 1.0e-4f;
     private static final MutableColor RED = new MutableColor(1.0f, 0.0f, 0.0f, 1.0f);
+
+    private static RenderToTexture.Painter fillPainter() {
+        return (context, width, height) -> context.rect(0.0f, 0.0f, width, height, Paint.fill(RED));
+    }
 
     @Test
     void autoSize_usesPixelScaleTimesResolutionScale() {
@@ -48,6 +44,37 @@ class RenderToTextureTest {
         assertEquals(3.0f, h.backend.lastScale, EPS);
         assertEquals(150, h.backend.lastTarget.width());
         assertNotNull(rtt.texture());
+    }
+
+    /**
+     * Records the three stages of a texture refresh once and omits them for disabled or cached rendering.
+     */
+    @Test
+    void offscreenProfile_refreshOnly_recordsOrderedStages() {
+        Harness h = new Harness(1.0f);
+        DefaultUIContext ui = new DefaultUIContext();
+        RenderToTexture rtt = new RenderToTexture().painter(fillPainter())
+                .updateMode(RenderToTexture.UpdateMode.ON_CHANGE);
+        rtt.setUiContextInternal(ui);
+        rtt.arrange(new MutableRect(0, 0, 20, 20));
+
+        ui.profiler().beginFrame(1);
+        h.render(rtt);
+        assertTrue(ui.profiler().snapshot().scopes().isEmpty());
+
+        ui.enableDebugFlags(DebugFlags.PROFILER_OVERLAY);
+        ui.profiler().beginFrame(2);
+        rtt.requestRender();
+        h.render(rtt);
+        List<ProfileScopeSnapshot> scopes = ui.profiler().snapshot().scopes();
+        assertEquals(List.of("RenderToTexture.acquireTarget", "RenderToTexture.buildDrawList", "RenderToTexture.submit2D"),
+                scopes.stream().map(ProfileScopeSnapshot::name).toList());
+        assertTrue(scopes.stream().allMatch(scope -> scope.calls() == 1));
+
+        ui.profiler().beginFrame(3);
+        h.render(rtt);
+        assertTrue(ui.profiler().snapshot().scopes().isEmpty());
+        assertEquals(2, h.backend.renderCalls);
     }
 
     @Test
@@ -243,10 +270,6 @@ class RenderToTextureTest {
         assertTrue(rtt.invalidationFlags() != 0);
     }
 
-    private static RenderToTexture.Painter fillPainter() {
-        return (context, width, height) -> context.rect(0.0f, 0.0f, width, height, Paint.fill(RED));
-    }
-
     private static final class Harness {
         final FakeBackend backend = new FakeBackend();
         final DrawList list = new DrawList();
@@ -271,10 +294,10 @@ class RenderToTextureTest {
     }
 
     private static final class FakeBackend implements RenderBackend {
+        final List<DrawCommand> offscreenCommands = new ArrayList<>();
         int renderCalls;
         float lastScale = Float.NaN;
         RenderTarget lastTarget;
-        final List<DrawCommand> offscreenCommands = new ArrayList<>();
 
         @Override
         public RenderTarget createRenderTarget(int width, int height, RenderTargetOptions options) {

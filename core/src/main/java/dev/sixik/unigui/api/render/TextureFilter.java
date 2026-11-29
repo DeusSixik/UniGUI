@@ -3,9 +3,9 @@ package dev.sixik.unigui.api.render;
 import dev.sixik.unigui.api.docs.AiDoc;
 
 /**
- * Режим фильтрации texture sampling.
+ * Texture sampling filter mode.
  *
- * <p>Конкретный backend сопоставляет эти значения со своими sampler/filter state.</p>
+ * <p>Each backend maps these values to its own sampler/filter state.</p>
  */
 @AiDoc(
         summary = "Texture sampling interpolation filter governing minification and magnification algorithms.",
@@ -32,15 +32,23 @@ import dev.sixik.unigui.api.docs.AiDoc;
                                 """)
         })
 public enum TextureFilter {
-    /** Ближайший пиксель, подходит для pixel-art UI. */
+    /**
+     * Nearest-neighbor sampling, suitable for pixel-art UI.
+     */
     NEAREST,
 
-    /** Линейная фильтрация для сглаженного масштабирования. */
+    /**
+     * Linear filtering for smooth scaling.
+     */
     LINEAR,
 
-    /** Nearest sampling с nearest mipmap level. */
+    /**
+     * Nearest sampling with nearest mipmap level.
+     */
     NEAREST_MIPMAP_NEAREST,
 
-    /** Linear sampling с linear mipmap interpolation. */
+    /**
+     * Linear sampling with linear mipmap interpolation.
+     */
     LINEAR_MIPMAP_LINEAR
 }

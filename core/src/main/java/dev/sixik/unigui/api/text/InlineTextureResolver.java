@@ -1,25 +1,32 @@
 package dev.sixik.unigui.api.text;
 
+import dev.sixik.unigui.api.docs.AiDoc;
 import dev.sixik.unigui.api.render.TextureHandle;
 
 /**
- * Поставщик texture-handle'ов для marker-based inline icons.
+ * Provider of texture handles for marker-based inline icons.
  *
- * <p>Resolver получает строковый id и уже нормализованный размер в UI-пикселях. Это позволяет
- * подключить Minecraft assets, SDM shop assets или любой другой модовый источник без зависимости
- * {@code api.text} от конкретного backend'а.</p>
+ * <p>The resolver receives a string id and a normalized size in UI pixels. This allows plugging in
+ * Minecraft assets, SDM shop assets, or any mod-provided source without coupling {@code api.text}
+ * to a specific backend.</p>
  *
  * @see InlineContentResolvers#textureMarkers(InlineTextureResolver)
  */
+@AiDoc(
+        summary = "Provider interface resolving string asset ids and requested UI pixel dimensions into TextureHandle instances.",
+        purpose = "Decouples marker-based inline icon resolution in api.text from concrete asset/texture backends.",
+        useWhen = {"Supplying textures to InlineContentResolvers.textureMarkers or InlineMarkerHandler.textures."},
+        related = {"InlineContentResolvers", "InlineMarkerHandler", "TextureHandle"}
+)
 @FunctionalInterface
 public interface InlineTextureResolver {
     /**
-     * Возвращает texture-handle для inline marker'а.
+     * Returns a texture handle for an inline marker.
      *
-     * @param id id из marker'а без префикса {@code icon:} или {@code texture:}
-     * @param width запрошенная ширина в UI-пикселях
-     * @param height запрошенная высота в UI-пикселях
-     * @return texture-handle или {@code null}, если marker нужно оставить обычным текстом
+     * @param id     id from the marker without the {@code icon:} or {@code texture:} prefix
+     * @param width  requested width in UI pixels
+     * @param height requested height in UI pixels
+     * @return texture handle, or {@code null} if the marker should remain literal text
      */
     TextureHandle resolve(String id, int width, int height);
 }

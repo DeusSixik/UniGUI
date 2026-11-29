@@ -4,10 +4,7 @@ import dev.sixik.unigui.xaml.edit.EditorSession;
 import dev.sixik.unigui.xaml.edit.Edits;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 final class EditTransactionTest {
     private final EditorSession session = EditorSession.create(

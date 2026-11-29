@@ -1,5 +1,6 @@
 package dev.sixik.unigui.backend.minecraft_impl;
 
+import dev.sixik.unigui.api.scene.EntityActionClip;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Overlay;
 import net.minecraft.client.gui.screens.Screen;
@@ -17,6 +18,14 @@ import org.jetbrains.annotations.Nullable;
  * типам сущностей только через этот класс; у каждой версии своя реализация.</p>
  */
 public final class MinecraftClientCompat {
+    /**
+     * Whether native item and entity models can use scene surface effects.
+     */
+    public static final boolean NATIVE_SCENE_MATERIALS = true;
+    /**
+     * Whether the backend can draw vanilla particle emitters in Scene3D.
+     */
+    public static final boolean NATIVE_SCENE_PARTICLES = true;
     public static final EntityType<? extends LivingEntity> ZOMBIE = EntityType.ZOMBIE;
     public static final EntityType<? extends LivingEntity> SKELETON = EntityType.SKELETON;
     public static final EntityType<? extends LivingEntity> CREEPER = EntityType.CREEPER;
@@ -25,8 +34,14 @@ public final class MinecraftClientCompat {
     public static final EntityType<? extends LivingEntity> COW = EntityType.COW;
     public static final EntityType<? extends LivingEntity> SHEEP = EntityType.SHEEP;
     public static final EntityType<? extends LivingEntity> CHICKEN = EntityType.CHICKEN;
-
     private MinecraftClientCompat() {
+    }
+
+    /**
+     * @return the native six-tick main-hand swing preset
+     */
+    static EntityActionClip<?> mainHandSwing() {
+        return LegacySceneAnimation.SWING;
     }
 
     /**
@@ -76,5 +91,33 @@ public final class MinecraftClientCompat {
      */
     public static boolean itemsReady() {
         return true;
+    }
+
+    /**
+     * Opens the 3D chunk preview screen (vanilla chunk generation is implemented on Minecraft 26.3).
+     */
+    public static void openChunkDemo() {
+        dev.sixik.unigui.tests.SceneChunkDemo.open();
+    }
+
+    public static boolean hasChunkPreviewWorld() {
+        return false;
+    }
+
+    public static long currentChunkWorldSeed() {
+        return 0L;
+    }
+
+    public static int currentPlayerChunkX() {
+        return 0;
+    }
+
+    public static int currentPlayerChunkZ() {
+        return 0;
+    }
+
+    public static java.util.concurrent.CompletableFuture<ChunkPreviewData> generatePreviewChunk(
+            long seed, int chunkX, int chunkZ, int chunksX, int chunksZ) {
+        return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException("Need open in world"));
     }
 }

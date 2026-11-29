@@ -2,12 +2,7 @@ package dev.sixik.unigui.cleanroom.backend;
 
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.RectView;
-import dev.sixik.unigui.api.render.DrawCommand;
-import dev.sixik.unigui.api.render.DrawCommandType;
-import dev.sixik.unigui.api.render.DrawMesh;
-import dev.sixik.unigui.api.render.DrawVertex;
-import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.VectorPath;
+import dev.sixik.unigui.api.render.*;
 import dev.sixik.unigui.impl.render.PathAntiAliasing;
 
 import java.util.Arrays;
@@ -50,6 +45,128 @@ final class CleanroomShapeTessellator implements PathAntiAliasing.VertexSink {
     // Color state of the PATH sink.
     private int sinkRgb;
     private float sinkAlpha;
+
+    /**
+     * @return {@code true} for the command types {@link #append} understands
+     */
+    static boolean supports(DrawCommandType type) {
+        return type == DrawCommandType.RECT || type == DrawCommandType.ROUNDED_RECT
+                || type == DrawCommandType.LINE || type == DrawCommandType.CIRCLE
+                || type == DrawCommandType.PATH || type == DrawCommandType.MESH;
+    }
+
+    /**
+     * @return {@code true} for the textured command types {@link #append} understands
+     */
+    static boolean supportsTexture(DrawCommandType type) {
+        return type == DrawCommandType.TEXTURE || type == DrawCommandType.TEXTURED_QUAD;
+    }
+
+    private static void roundedOutline(Points target, float x1, float y1, float x2, float y2, float radius,
+                                       int cornerSegments) {
+        arc(target, x1 + radius, y1 + radius, radius, radius, (float) Math.PI, (float) (Math.PI * 1.5), cornerSegments);
+        arc(target, x2 - radius, y1 + radius, radius, radius, (float) (Math.PI * 1.5), TAU, cornerSegments);
+        arc(target, x2 - radius, y2 - radius, radius, radius, 0.0f, (float) (Math.PI * 0.5), cornerSegments);
+        arc(target, x1 + radius, y2 - radius, radius, radius, (float) (Math.PI * 0.5), (float) Math.PI, cornerSegments);
+    }
+
+    private static void arc(Points target, float cx, float cy, float rx, float ry, float start, float end,
+                            int segments) {
+        for (int i = 0; i <= segments; i++) {
+            float angle = start + (end - start) * i / segments;
+            target.add(cx + (float) Math.cos(angle) * rx, cy + (float) Math.sin(angle) * ry);
+        }
+    }
+
+    /**
+     * Points of a closed outline without its repeated first point.
+     */
+    private static int uniqueClosedCount(Points outline) {
+        int count = outline.size();
+        return count > 1 && samePoint(outline, 0, count - 1) ? count - 1 : count;
+    }
+
+    // ---- shapes -------------------------------------------------------------------------------------------
+
+    private static boolean samePoint(Points p, int left, int right) {
+        return Math.abs(p.x(left) - p.x(right)) < 0.0001f && Math.abs(p.y(left) - p.y(right)) < 0.0001f;
+    }
+
+    /**
+     * Arc samples per rounded-rectangle corner.
+     */
+    static int cornerSegments(float radius) {
+        return Math.max(3, Math.min(12, Math.round(radius * 0.4f)));
+    }
+
+    /**
+     * Samples of a full circle / ellipse outline.
+     */
+    static int curveSegments(float radius) {
+        return Math.max(12, Math.min(64, Math.round(radius * 0.75f)));
+    }
+
+    /**
+     * Segments of a quadratic curve for a pixel tolerance: the error is at most {@code |P0 - 2 P1 + P2| / (4 n^2)}.
+     */
+    static int quadraticSegments(float x0, float y0, float x1, float y1, float x2, float y2, float pixelsPerLocalUnit) {
+        float sx = x0 - 2.0f * x1 + x2;
+        float sy = y0 - 2.0f * y1 + y2;
+        float deviation = (float) Math.sqrt(sx * sx + sy * sy) * pixelsPerLocalUnit;
+        return clampSegments(Math.sqrt(deviation / (4.0f * CURVE_TOLERANCE_PIXELS)));
+    }
+
+    /**
+     * Segments of a cubic curve for a pixel tolerance: the error is at most {@code 0.75 D / n^2}, with {@code D} the
+     * larger second difference of the control polygon.
+     */
+    static int cubicSegments(float x0, float y0, float x1, float y1, float x2, float y2, float x3, float y3,
+                             float pixelsPerLocalUnit) {
+        float ax = x0 - 2.0f * x1 + x2;
+        float ay = y0 - 2.0f * y1 + y2;
+        float bx = x1 - 2.0f * x2 + x3;
+        float by = y1 - 2.0f * y2 + y3;
+        float deviation = (float) Math.sqrt(Math.max(ax * ax + ay * ay, bx * bx + by * by)) * pixelsPerLocalUnit;
+        return clampSegments(Math.sqrt(0.75f * deviation / CURVE_TOLERANCE_PIXELS));
+    }
+
+    private static int clampSegments(double estimate) {
+        if (!Double.isFinite(estimate)) return MIN_CURVE_SEGMENTS;
+        return Math.max(MIN_CURVE_SEGMENTS, Math.min(MAX_CURVE_SEGMENTS, (int) Math.ceil(estimate)));
+    }
+
+    private static float quadratic(float p0, float p1, float p2, float t) {
+        float inverse = 1.0f - t;
+        return inverse * inverse * p0 + 2.0f * inverse * t * p1 + t * t * p2;
+    }
+
+    private static float cubic(float p0, float p1, float p2, float p3, float t) {
+        float inverse = 1.0f - t;
+        return inverse * inverse * inverse * p0 + 3.0f * inverse * inverse * t * p1
+                + 3.0f * inverse * t * t * p2 + t * t * t * p3;
+    }
+
+    private static float positiveThickness(float value) {
+        return Float.isFinite(value) ? Math.max(MIN_STROKE_WIDTH, value) : MIN_STROKE_WIDTH;
+    }
+
+    private static float pixelCenter(float value) {
+        return (float) Math.floor(value) + 0.5f;
+    }
+
+    private static float clamp(float value, float min, float max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    // ---- primitives ---------------------------------------------------------------------------------------
+
+    private static int argb(ColorView color, float opacity) {
+        return CleanroomRenderMath.argb(color, opacity);
+    }
+
+    private static int channel(float value) {
+        return Math.max(0, Math.min(255, Math.round(value * 255.0f)));
+    }
 
     /**
      * Selects where vertices go.
@@ -98,24 +215,6 @@ final class CleanroomShapeTessellator implements PathAntiAliasing.VertexSink {
         }
         return out.size() - before;
     }
-
-    /**
-     * @return {@code true} for the command types {@link #append} understands
-     */
-    static boolean supports(DrawCommandType type) {
-        return type == DrawCommandType.RECT || type == DrawCommandType.ROUNDED_RECT
-                || type == DrawCommandType.LINE || type == DrawCommandType.CIRCLE
-                || type == DrawCommandType.PATH || type == DrawCommandType.MESH;
-    }
-
-    /**
-     * @return {@code true} for the textured command types {@link #append} understands
-     */
-    static boolean supportsTexture(DrawCommandType type) {
-        return type == DrawCommandType.TEXTURE || type == DrawCommandType.TEXTURED_QUAD;
-    }
-
-    // ---- shapes -------------------------------------------------------------------------------------------
 
     private void appendRect(RectView bounds, Paint paint, float opacity) {
         float x1 = Math.min(bounds.x(), bounds.x() + bounds.width());
@@ -177,6 +276,8 @@ final class CleanroomShapeTessellator implements PathAntiAliasing.VertexSink {
         roundedOutline(innerPoints, innerX1, innerY1, innerX2, innerY2, Math.max(0.0f, radius - thickness), cornerSegments);
         ring(points, innerPoints, color);
     }
+
+    // ---- geometry helpers ---------------------------------------------------------------------------------
 
     private void appendLine(DrawCommand command, float opacity) {
         RectView bounds = command.bounds();
@@ -400,8 +501,6 @@ final class CleanroomShapeTessellator implements PathAntiAliasing.VertexSink {
         vertex(x, y, 0.0f, 0.0f, (alpha << 24) | sinkRgb);
     }
 
-    // ---- primitives ---------------------------------------------------------------------------------------
-
     private void quad(float x1, float y1, float x2, float y2, int color) {
         vertex(x1, y1, color);
         vertex(x1, y2, color);
@@ -477,8 +576,6 @@ final class CleanroomShapeTessellator implements PathAntiAliasing.VertexSink {
         out.add(affine[0] * x + affine[2] * y + affine[4], affine[1] * x + affine[3] * y + affine[5], u, v, color);
     }
 
-    // ---- geometry helpers ---------------------------------------------------------------------------------
-
     /**
      * Width of one physical pixel in command-local units, or {@code 0} if the transform is degenerate.
      */
@@ -486,108 +583,6 @@ final class CleanroomShapeTessellator implements PathAntiAliasing.VertexSink {
         float determinant = Math.abs(affine[0] * affine[3] - affine[1] * affine[2]);
         float scale = pixelsPerUnit * (float) Math.sqrt(determinant);
         return scale > 1.0e-6f && Float.isFinite(scale) ? 1.0f / scale : 0.0f;
-    }
-
-    private static void roundedOutline(Points target, float x1, float y1, float x2, float y2, float radius,
-                                       int cornerSegments) {
-        arc(target, x1 + radius, y1 + radius, radius, radius, (float) Math.PI, (float) (Math.PI * 1.5), cornerSegments);
-        arc(target, x2 - radius, y1 + radius, radius, radius, (float) (Math.PI * 1.5), TAU, cornerSegments);
-        arc(target, x2 - radius, y2 - radius, radius, radius, 0.0f, (float) (Math.PI * 0.5), cornerSegments);
-        arc(target, x1 + radius, y2 - radius, radius, radius, (float) (Math.PI * 0.5), (float) Math.PI, cornerSegments);
-    }
-
-    private static void arc(Points target, float cx, float cy, float rx, float ry, float start, float end,
-                            int segments) {
-        for (int i = 0; i <= segments; i++) {
-            float angle = start + (end - start) * i / segments;
-            target.add(cx + (float) Math.cos(angle) * rx, cy + (float) Math.sin(angle) * ry);
-        }
-    }
-
-    /**
-     * Points of a closed outline without its repeated first point.
-     */
-    private static int uniqueClosedCount(Points outline) {
-        int count = outline.size();
-        return count > 1 && samePoint(outline, 0, count - 1) ? count - 1 : count;
-    }
-
-    private static boolean samePoint(Points p, int left, int right) {
-        return Math.abs(p.x(left) - p.x(right)) < 0.0001f && Math.abs(p.y(left) - p.y(right)) < 0.0001f;
-    }
-
-    /**
-     * Arc samples per rounded-rectangle corner.
-     */
-    static int cornerSegments(float radius) {
-        return Math.max(3, Math.min(12, Math.round(radius * 0.4f)));
-    }
-
-    /**
-     * Samples of a full circle / ellipse outline.
-     */
-    static int curveSegments(float radius) {
-        return Math.max(12, Math.min(64, Math.round(radius * 0.75f)));
-    }
-
-    /**
-     * Segments of a quadratic curve for a pixel tolerance: the error is at most {@code |P0 - 2 P1 + P2| / (4 n^2)}.
-     */
-    static int quadraticSegments(float x0, float y0, float x1, float y1, float x2, float y2, float pixelsPerLocalUnit) {
-        float sx = x0 - 2.0f * x1 + x2;
-        float sy = y0 - 2.0f * y1 + y2;
-        float deviation = (float) Math.sqrt(sx * sx + sy * sy) * pixelsPerLocalUnit;
-        return clampSegments(Math.sqrt(deviation / (4.0f * CURVE_TOLERANCE_PIXELS)));
-    }
-
-    /**
-     * Segments of a cubic curve for a pixel tolerance: the error is at most {@code 0.75 D / n^2}, with {@code D} the
-     * larger second difference of the control polygon.
-     */
-    static int cubicSegments(float x0, float y0, float x1, float y1, float x2, float y2, float x3, float y3,
-                             float pixelsPerLocalUnit) {
-        float ax = x0 - 2.0f * x1 + x2;
-        float ay = y0 - 2.0f * y1 + y2;
-        float bx = x1 - 2.0f * x2 + x3;
-        float by = y1 - 2.0f * y2 + y3;
-        float deviation = (float) Math.sqrt(Math.max(ax * ax + ay * ay, bx * bx + by * by)) * pixelsPerLocalUnit;
-        return clampSegments(Math.sqrt(0.75f * deviation / CURVE_TOLERANCE_PIXELS));
-    }
-
-    private static int clampSegments(double estimate) {
-        if (!Double.isFinite(estimate)) return MIN_CURVE_SEGMENTS;
-        return Math.max(MIN_CURVE_SEGMENTS, Math.min(MAX_CURVE_SEGMENTS, (int) Math.ceil(estimate)));
-    }
-
-    private static float quadratic(float p0, float p1, float p2, float t) {
-        float inverse = 1.0f - t;
-        return inverse * inverse * p0 + 2.0f * inverse * t * p1 + t * t * p2;
-    }
-
-    private static float cubic(float p0, float p1, float p2, float p3, float t) {
-        float inverse = 1.0f - t;
-        return inverse * inverse * inverse * p0 + 3.0f * inverse * inverse * t * p1
-                + 3.0f * inverse * t * t * p2 + t * t * t * p3;
-    }
-
-    private static float positiveThickness(float value) {
-        return Float.isFinite(value) ? Math.max(MIN_STROKE_WIDTH, value) : MIN_STROKE_WIDTH;
-    }
-
-    private static float pixelCenter(float value) {
-        return (float) Math.floor(value) + 0.5f;
-    }
-
-    private static float clamp(float value, float min, float max) {
-        return Math.max(min, Math.min(max, value));
-    }
-
-    private static int argb(ColorView color, float opacity) {
-        return CleanroomRenderMath.argb(color, opacity);
-    }
-
-    private static int channel(float value) {
-        return Math.max(0, Math.min(255, Math.round(value * 255.0f)));
     }
 
     /**

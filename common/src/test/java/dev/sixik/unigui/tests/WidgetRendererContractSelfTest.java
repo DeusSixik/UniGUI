@@ -4,23 +4,19 @@ import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.render.DrawList;
 import dev.sixik.unigui.api.render.DrawScope;
+import dev.sixik.unigui.api.style.MutableStyle;
+import dev.sixik.unigui.api.style.MutableTheme;
+import dev.sixik.unigui.api.style.StyleIds;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.api.widget.render.WidgetRender;
 import dev.sixik.unigui.api.widget.render.WidgetRenderRegistry;
 import dev.sixik.unigui.api.widget.render.WidgetRole;
-import dev.sixik.unigui.api.style.MutableStyle;
-import dev.sixik.unigui.api.style.MutableTheme;
-import dev.sixik.unigui.api.style.StyleIds;
 import dev.sixik.unigui.impl.render.DefaultRenderContext;
-import dev.sixik.unigui.widgets.interaction.Button;
-import dev.sixik.unigui.widgets.interaction.Checkbox;
-import dev.sixik.unigui.widgets.interaction.HoldButton;
-import dev.sixik.unigui.widgets.interaction.RadioButton;
-import dev.sixik.unigui.widgets.interaction.ToggleButton;
-import dev.sixik.unigui.widgets.interaction.ToggleSwitch;
-import dev.sixik.unigui.widgets.interaction.ToolButton;
+import dev.sixik.unigui.widgets.interaction.*;
 
-/** Проверяет инварианты единого renderer-контракта: один интерфейс, роль, слот. */
+/**
+ * Проверяет инварианты единого renderer-контракта: один интерфейс, роль, слот.
+ */
 public final class WidgetRendererContractSelfTest {
     private WidgetRendererContractSelfTest() {
     }

@@ -3,16 +3,13 @@ package dev.sixik.unigui.backend.minecraft_impl;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import dev.sixik.unigui.api.backend.UniGuiLogger;
+import dev.sixik.unigui.api.backend.UniGuiRuntime;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.DrawCommand;
 import dev.sixik.unigui.api.render.TextureHandle;
 import dev.sixik.unigui.api.render.TextureOptions;
-import dev.sixik.unigui.api.render.shaders.ShaderDrawOptions;
-import dev.sixik.unigui.api.render.shaders.ShaderHandle;
-import dev.sixik.unigui.api.render.shaders.ShaderProviders;
-import dev.sixik.unigui.api.render.shaders.ShaderSource;
-import dev.sixik.unigui.api.render.shaders.ShaderUniform;
-import dev.sixik.unigui.api.render.shaders.ShaderUniforms;
+import dev.sixik.unigui.api.render.shaders.*;
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import net.minecraft.client.Minecraft;
@@ -25,8 +22,6 @@ import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL14;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.system.MemoryStack;
-import dev.sixik.unigui.api.backend.UniGuiLogger;
-import dev.sixik.unigui.api.backend.UniGuiRuntime;
 
 import java.nio.FloatBuffer;
 import java.util.IdentityHashMap;
@@ -67,6 +62,60 @@ final class MinecraftShaderQuadRenderer implements AutoCloseable {
     MinecraftShaderQuadRenderer(Minecraft minecraft) {
         programs.defaultReturnValue(-1);
         shaderProvider = new MinecraftResourceShaderProvider(minecraft);
+    }
+
+    /**
+     * Линкует GLSL-программу с последовательными индексами атрибутов.
+     *
+     * @param id             имя программы для журнала.
+     * @param vertexSource   исходник вершинной стадии.
+     * @param fragmentSource исходник фрагментной стадии.
+     * @param attributes     имена атрибутов с индекса ноль.
+     * @return идентификатор программы или ноль при ошибке.
+     */
+    static int linkProgram(String id, String vertexSource, String fragmentSource, String... attributes) {
+        int vertex = compileShader(id, GL20.GL_VERTEX_SHADER, vertexSource);
+        int fragment = compileShader(id, GL20.GL_FRAGMENT_SHADER, fragmentSource);
+        if (vertex == 0 || fragment == 0) {
+            if (vertex != 0) GL20.glDeleteShader(vertex);
+            if (fragment != 0) GL20.glDeleteShader(fragment);
+            return 0;
+        }
+
+        int program = GL20.glCreateProgram();
+        GL20.glAttachShader(program, vertex);
+        GL20.glAttachShader(program, fragment);
+        if (attributes.length == 0) GL20.glBindAttribLocation(program, 0, "Position");
+        for (int i = 0; i < attributes.length; i++) GL20.glBindAttribLocation(program, i, attributes[i]);
+        GL20.glLinkProgram(program);
+        GL20.glDeleteShader(vertex);
+        GL20.glDeleteShader(fragment);
+
+        if (GL20.glGetProgrami(program, GL20.GL_LINK_STATUS) == GL11.GL_FALSE) {
+            LOGGER.error("Failed to link UniGUI shader {}: {}", id, GL20.glGetProgramInfoLog(program));
+            GL20.glDeleteProgram(program);
+            return 0;
+        }
+        return program;
+    }
+
+    private static int compileShader(String id, int type, String source) {
+        int shader = GL20.glCreateShader(type);
+        GL20.glShaderSource(shader, source);
+        GL20.glCompileShader(shader);
+        if (GL20.glGetShaderi(shader, GL20.GL_COMPILE_STATUS) == GL11.GL_FALSE) {
+            LOGGER.error("Failed to compile UniGUI {} shader {}: {}",
+                    type == GL20.GL_VERTEX_SHADER ? "vertex" : "fragment",
+                    id,
+                    GL20.glGetShaderInfoLog(shader));
+            GL20.glDeleteShader(shader);
+            return 0;
+        }
+        return shader;
+    }
+
+    private static float sanitizeScale(float scale) {
+        return Float.isFinite(scale) && scale > 0.0f ? scale : 1.0f;
     }
 
     boolean render(GuiGraphics graphics,
@@ -118,7 +167,6 @@ final class MinecraftShaderQuadRenderer implements AutoCloseable {
             state.restore();
         }
     }
-
 
     private void bindSourceTexture(int program, TextureHandle texture) {
         if (texture == null) return;
@@ -270,60 +318,6 @@ final class MinecraftShaderQuadRenderer implements AutoCloseable {
     private void uploadMat4(int program, String name, FloatBuffer values) {
         int location = uniformLocation(program, name);
         if (location >= 0) GL20.glUniformMatrix4fv(location, false, values);
-    }
-
-    /**
-     * Линкует GLSL-программу с последовательными индексами атрибутов.
-     *
-     * @param id             имя программы для журнала.
-     * @param vertexSource   исходник вершинной стадии.
-     * @param fragmentSource исходник фрагментной стадии.
-     * @param attributes     имена атрибутов с индекса ноль.
-     * @return идентификатор программы или ноль при ошибке.
-     */
-    static int linkProgram(String id, String vertexSource, String fragmentSource, String... attributes) {
-        int vertex = compileShader(id, GL20.GL_VERTEX_SHADER, vertexSource);
-        int fragment = compileShader(id, GL20.GL_FRAGMENT_SHADER, fragmentSource);
-        if (vertex == 0 || fragment == 0) {
-            if (vertex != 0) GL20.glDeleteShader(vertex);
-            if (fragment != 0) GL20.glDeleteShader(fragment);
-            return 0;
-        }
-
-        int program = GL20.glCreateProgram();
-        GL20.glAttachShader(program, vertex);
-        GL20.glAttachShader(program, fragment);
-        if (attributes.length == 0) GL20.glBindAttribLocation(program, 0, "Position");
-        for (int i = 0; i < attributes.length; i++) GL20.glBindAttribLocation(program, i, attributes[i]);
-        GL20.glLinkProgram(program);
-        GL20.glDeleteShader(vertex);
-        GL20.glDeleteShader(fragment);
-
-        if (GL20.glGetProgrami(program, GL20.GL_LINK_STATUS) == GL11.GL_FALSE) {
-            LOGGER.error("Failed to link UniGUI shader {}: {}", id, GL20.glGetProgramInfoLog(program));
-            GL20.glDeleteProgram(program);
-            return 0;
-        }
-        return program;
-    }
-
-    private static int compileShader(String id, int type, String source) {
-        int shader = GL20.glCreateShader(type);
-        GL20.glShaderSource(shader, source);
-        GL20.glCompileShader(shader);
-        if (GL20.glGetShaderi(shader, GL20.GL_COMPILE_STATUS) == GL11.GL_FALSE) {
-            LOGGER.error("Failed to compile UniGUI {} shader {}: {}",
-                    type == GL20.GL_VERTEX_SHADER ? "vertex" : "fragment",
-                    id,
-                    GL20.glGetShaderInfoLog(shader));
-            GL20.glDeleteShader(shader);
-            return 0;
-        }
-        return shader;
-    }
-
-    private static float sanitizeScale(float scale) {
-        return Float.isFinite(scale) && scale > 0.0f ? scale : 1.0f;
     }
 
     @Override

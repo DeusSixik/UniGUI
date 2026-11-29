@@ -65,6 +65,36 @@ final class UiCustomPipeline {
     }
 
     /**
+     * Создаёт неизменяемый вершинный буфер из float-значений.
+     */
+    static GpuBuffer staticVertices(String label, float... values) {
+        ByteBuffer data = MemoryUtil.memAlloc(values.length * Float.BYTES);
+        try {
+            for (float value : values) data.putFloat(value);
+            data.flip();
+            return RenderSystem.getDevice().createBuffer(() -> label, GpuBuffer.USAGE_VERTEX, data);
+        } finally {
+            MemoryUtil.memFree(data);
+        }
+    }
+
+    /**
+     * Переводит вершинный шейдер UniGUI под пайплайн: {@code #version 330} и матрица проекции из блока
+     * {@code Projection} (вершины UniGUI уже в координатах цели, ModelView единичная и убирается).
+     */
+    static String projectionVertex(String source, String owner) {
+        String block = "layout(std140) uniform Projection {\n    mat4 ProjMat;\n};";
+        String patched = source
+                .replace("#version 150", "#version 330")
+                .replace("uniform mat4 ModelViewMat;\nuniform mat4 ProjMat;", block)
+                .replace("ProjMat * ModelViewMat * ", "ProjMat * ");
+        if (!patched.contains(block) || patched.contains("ModelViewMat") || !patched.contains("#version 330")) {
+            throw new IllegalStateException(owner + " vertex shader changed; update its pipeline patch");
+        }
+        return patched;
+    }
+
+    /**
      * @return {@code true}, если пайплайн ещё не отказал
      */
     boolean usable() {
@@ -110,35 +140,5 @@ final class UiCustomPipeline {
         } else {
             LOGGER.error("UniGUI " + name + " pipeline disabled: " + reason, failure);
         }
-    }
-
-    /**
-     * Создаёт неизменяемый вершинный буфер из float-значений.
-     */
-    static GpuBuffer staticVertices(String label, float... values) {
-        ByteBuffer data = MemoryUtil.memAlloc(values.length * Float.BYTES);
-        try {
-            for (float value : values) data.putFloat(value);
-            data.flip();
-            return RenderSystem.getDevice().createBuffer(() -> label, GpuBuffer.USAGE_VERTEX, data);
-        } finally {
-            MemoryUtil.memFree(data);
-        }
-    }
-
-    /**
-     * Переводит вершинный шейдер UniGUI под пайплайн: {@code #version 330} и матрица проекции из блока
-     * {@code Projection} (вершины UniGUI уже в координатах цели, ModelView единичная и убирается).
-     */
-    static String projectionVertex(String source, String owner) {
-        String block = "layout(std140) uniform Projection {\n    mat4 ProjMat;\n};";
-        String patched = source
-                .replace("#version 150", "#version 330")
-                .replace("uniform mat4 ModelViewMat;\nuniform mat4 ProjMat;", block)
-                .replace("ProjMat * ModelViewMat * ", "ProjMat * ");
-        if (!patched.contains(block) || patched.contains("ModelViewMat") || !patched.contains("#version 330")) {
-            throw new IllegalStateException(owner + " vertex shader changed; update its pipeline patch");
-        }
-        return patched;
     }
 }

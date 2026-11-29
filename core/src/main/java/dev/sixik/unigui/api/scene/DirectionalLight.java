@@ -1,22 +1,16 @@
 package dev.sixik.unigui.api.scene;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.docs.WikiThrows;
+import dev.sixik.unigui.api.docs.*;
 
 /**
  * Light with parallel rays. The Lambertian contribution is
  * {@code intensity * max(0, -dot(n, direction))}, where n is the unit world-space normal
  * and direction points along the light rays.
  *
- * @param x X component of the normalized ray direction.
- * @param y Y component of the normalized ray direction.
- * @param z Z component of the normalized ray direction.
- * @param colorRgb color in the low 24 bits, in RGB order.
+ * @param x         X component of the normalized ray direction.
+ * @param y         Y component of the normalized ray direction.
+ * @param z         Z component of the normalized ray direction.
+ * @param colorRgb  color in the low 24 bits, in RGB order.
  * @param intensity finite nonnegative brightness multiplier. Zero disables the contribution.
  */
 @WikiPage(
@@ -44,14 +38,19 @@ import dev.sixik.unigui.api.docs.WikiThrows;
         examples = @AiDoc.Example(title = "Add overhead light", code = """
                 scene.setDirectionalLight(new DirectionalLight(1, -2, 1, 0xFFF1DB, 0.7f));
                 """))
-public record DirectionalLight(float x, float y, float z, int colorRgb, float intensity) {
+public record DirectionalLight(
+        @WikiParameter(description = "World-space X component of the ray direction.") float x,
+        @WikiParameter(description = "World-space Y component of the ray direction.") float y,
+        @WikiParameter(description = "World-space Z component of the ray direction.") float z,
+        @WikiParameter(description = "RGB color in the low 24 bits.") int colorRgb,
+        @WikiParameter(description = "Finite nonnegative brightness multiplier.") float intensity) {
     /**
      * Normalizes the ray direction by dividing x, y and z by {@code sqrt(x*x + y*y + z*z)}.
      *
-     * @param x world-space X component of the ray direction.
-     * @param y world-space Y component of the ray direction.
-     * @param z world-space Z component of the ray direction.
-     * @param colorRgb RGB color. The high byte is ignored.
+     * @param x         world-space X component of the ray direction.
+     * @param y         world-space Y component of the ray direction.
+     * @param z         world-space Z component of the ray direction.
+     * @param colorRgb  RGB color. The high byte is ignored.
      * @param intensity finite nonnegative brightness multiplier.
      * @throws IllegalArgumentException if the direction is zero or nonfinite, or the intensity is invalid.
      */

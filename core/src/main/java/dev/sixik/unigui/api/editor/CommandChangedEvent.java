@@ -5,7 +5,9 @@ import dev.sixik.unigui.api.event.EventType;
 
 import java.util.Objects;
 
-/** Event emitted when an editor command is registered or its observable state changes. */
+/**
+ * Event emitted when an editor command is registered or its observable state changes.
+ */
 public final class CommandChangedEvent extends BaseEvent {
     public static final EventType<CommandChangedEvent> TYPE = EventType.create("editor.command.changed");
 

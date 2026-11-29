@@ -1,39 +1,18 @@
 package dev.sixik.unigui.tests;
 
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiGif;
-import dev.sixik.unigui.api.docs.WikiIcon;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.docs.WikiThrows;
+import dev.sixik.unigui.api.docs.*;
+
 import java.io.IOException;
+import java.lang.reflect.*;
 import java.net.JarURLConnection;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.Enumeration;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
-
-import java.lang.reflect.AnnotatedElement;
-import java.lang.reflect.Constructor;
-import java.lang.reflect.Executable;
-import java.lang.reflect.Method;
-import java.lang.reflect.Parameter;
 
 /**
  * Generates site-ready Markdown pages from the UniGUI wiki annotations.
@@ -148,10 +127,6 @@ public final class WikiMarkdownGenerator {
                 // Optional Minecraft or loader classes may not be present in every documentation runtime.
             }
         }
-        pages.sort(Comparator
-                .comparing((Class<?> type) -> type.getAnnotation(WikiPage.class).category().toLowerCase(Locale.ROOT))
-                .thenComparingInt(type -> type.getAnnotation(WikiPage.class).order())
-                .thenComparing(type -> type.getAnnotation(WikiPage.class).title().toLowerCase(Locale.ROOT)));
         validateUniqueSlugs(pages);
         return List.copyOf(pages);
     }
@@ -199,8 +174,15 @@ public final class WikiMarkdownGenerator {
             StringBuilder index = new StringBuilder("# ")
                     .append(localization.resolve("<key:wiki.index.title>", locale, "wiki.index.title"))
                     .append("\n\n");
+            List<Class<?>> orderedPages = new ArrayList<>(pages);
+            orderedPages.sort(Comparator
+                    .comparing((Class<?> type) -> localization.resolve(type.getAnnotation(WikiPage.class).category(),
+                            locale, type.getName() + ".category"))
+                    .thenComparingInt(type -> type.getAnnotation(WikiPage.class).order())
+                    .thenComparing(type -> localization.resolve(type.getAnnotation(WikiPage.class).title(),
+                            locale, type.getName() + ".title"), String.CASE_INSENSITIVE_ORDER));
             String currentCategory = null;
-            for (Class<?> type : pages) {
+            for (Class<?> type : orderedPages) {
                 WikiPage page = type.getAnnotation(WikiPage.class);
                 String context = type.getName();
                 String title = localization.resolve(page.title(), locale, context + ".title");

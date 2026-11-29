@@ -1,13 +1,6 @@
 package dev.sixik.unigui.api.style;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.docs.WikiThrows;
+import dev.sixik.unigui.api.docs.*;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 
 import java.util.Collections;
@@ -16,12 +9,12 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Изменяемая реализация {@link Style}.
+ * Mutable implementation of {@link Style}.
  *
- * <p>Класс используется в Java builders, XML loader'е и editor tooling, где стиль нужно собирать
- * постепенно: добавлять свойства, state override'ы и renderer override. Все значения проверяются
- * по типу через {@link StyleKey#type()}, поэтому ошибка в значении обнаруживается в момент записи,
- * а не во время рендера виджета.</p>
+ * <p>Used by Java builders, the XML loader, and editor tooling where a style is assembled
+ * incrementally by adding properties, state overrides, and a renderer override. All values are
+ * type-checked against {@link StyleKey#type()} on write so mismatches fail immediately rather than
+ * during widget rendering.</p>
  *
  * @see StyleKey
  * @see WidgetState
@@ -63,12 +56,12 @@ public final class MutableStyle implements Style {
     private long version;
 
     /**
-     * Записывает значение свойства для обычного состояния {@link WidgetState#NORMAL}.
+     * Stores a property value for the {@link WidgetState#NORMAL} state.
      *
-     * @param key типизированный ключ свойства
-     * @param value значение свойства или {@code null}
-     * @return этот стиль для fluent-настройки
-     * @param <T> Java-тип свойства
+     * @param key   typed property key
+     * @param value property value or {@code null}
+     * @param <T>   Java type of the property
+     * @return this style for fluent configuration
      */
     @AiDoc(section = "Properties", sectionOrder = 10, order = 10,
             summary = "Stores a typed property for the `NORMAL` widget state.")
@@ -83,13 +76,13 @@ public final class MutableStyle implements Style {
     }
 
     /**
-     * Записывает значение свойства для конкретного состояния виджета.
+     * Stores a property value for a specific widget state.
      *
-     * @param key типизированный ключ свойства
-     * @param state состояние, для которого действует значение
-     * @param value значение свойства или {@code null}
-     * @return этот стиль для fluent-настройки
-     * @param <T> Java-тип свойства
+     * @param key   typed property key
+     * @param state widget state for which the value applies
+     * @param value property value or {@code null}
+     * @param <T>   Java type of the property
+     * @return this style for fluent configuration
      */
     @AiDoc(section = "Properties", sectionOrder = 10, order = 20,
             summary = "Stores a typed property override for one widget state.")
@@ -112,21 +105,21 @@ public final class MutableStyle implements Style {
     }
 
     /**
-     * Удаляет значение свойства из обычного состояния.
+     * Removes a property value from the {@link WidgetState#NORMAL} state.
      *
-     * @param key ключ свойства
-     * @return этот стиль для fluent-настройки
+     * @param key property key
+     * @return this style for fluent configuration
      */
     public MutableStyle remove(StyleKey<?> key) {
         return remove(key, WidgetState.NORMAL);
     }
 
     /**
-     * Удаляет значение свойства из конкретного состояния.
+     * Removes a property value from a specific widget state.
      *
-     * @param key ключ свойства
-     * @param state состояние, из которого нужно удалить значение
-     * @return этот стиль для fluent-настройки
+     * @param key   property key
+     * @param state state from which the value should be removed
+     * @return this style for fluent configuration
      */
     public MutableStyle remove(StyleKey<?> key, WidgetState state) {
         Objects.requireNonNull(key, "key");
@@ -142,10 +135,10 @@ public final class MutableStyle implements Style {
     }
 
     /**
-     * Добавляет все значения другого стиля, сохраняя записи для отдельных состояний.
+     * Copies all values from another style, preserving per-state entries.
      *
-     * @param source исходный стиль; null и пустой стиль игнорируются
-     * @return этот стиль для fluent-настройки
+     * @param source source style; null and {@link Style#EMPTY} are ignored
+     * @return this style for fluent configuration
      */
     @AiDoc(section = "Composition", sectionOrder = 20, order = 10,
             summary = "Copies all normal and state-specific values from another style.")
@@ -164,26 +157,26 @@ public final class MutableStyle implements Style {
     }
 
     /**
-     * Задаёт renderer override для виджетов, использующих этот стиль.
+     * Sets a renderer override for widgets using this style.
      *
-     * <p>Конкретный виджет приводит значение к своему renderer-интерфейсу. Локальный renderer,
-     * назначенный прямо на instance виджета, остаётся приоритетнее этого style-значения.</p>
+     * <p>Each widget casts the value to its expected renderer interface. A local renderer
+     * assigned directly on a widget instance still takes priority over this style value.</p>
      *
-     * @param renderer renderer-объект, совместимый с конкретным типом виджета
-     * @return этот стиль для fluent-настройки
+     * @param renderer renderer object compatible with the target widget type
+     * @return this style for fluent configuration
      */
     public MutableStyle renderer(Object renderer) {
         return put(StyleKeys.RENDERER, renderer);
     }
 
     /**
-     * Задаёт renderer override по id из {@link dev.sixik.unigui.api.widget.render.WidgetRenderRegistry}.
+     * Sets a renderer override by id from {@link dev.sixik.unigui.api.widget.render.WidgetRenderRegistry}.
      *
-     * <p>Этот вариант нужен для декларативных StylePack/XML стилей, где нельзя хранить Java-объект,
-     * но можно сослаться на renderer по стабильной строке.</p>
+     * <p>This variant is used for declarative StylePack/XML styles that cannot hold a Java object
+     * directly, allowing them to reference a registered renderer by a stable string id.</p>
      *
-     * @param rendererId id renderer'а в registry
-     * @return этот стиль для fluent-настройки
+     * @param rendererId renderer id in the registry
+     * @return this style for fluent configuration
      */
     @AiDoc(section = "Rendering", sectionOrder = 30, order = 10,
             summary = "Selects a renderer registered by stable string id.")

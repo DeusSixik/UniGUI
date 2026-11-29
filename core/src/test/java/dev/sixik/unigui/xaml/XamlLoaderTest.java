@@ -13,15 +13,7 @@ import dev.sixik.unigui.api.render.TextureFilter;
 import dev.sixik.unigui.api.selection.SelectionMode;
 import dev.sixik.unigui.api.text.InlineContentSpan;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.xaml.bind.XamlBindingContext;
-import dev.sixik.unigui.xaml.bind.XamlBindingStatus;
-import dev.sixik.unigui.xaml.bind.XamlCommandRegistry;
-import dev.sixik.unigui.xaml.bind.XamlMutableObservableValue;
-import dev.sixik.unigui.widgets.containers.Box;
-import dev.sixik.unigui.widgets.containers.HBox;
-import dev.sixik.unigui.widgets.containers.ScrollView;
-import dev.sixik.unigui.widgets.containers.VBox;
-import dev.sixik.unigui.widgets.containers.WrapPanel;
+import dev.sixik.unigui.widgets.containers.*;
 import dev.sixik.unigui.widgets.data.VirtualListView;
 import dev.sixik.unigui.widgets.data.VirtualTableView;
 import dev.sixik.unigui.widgets.display.ImageView;
@@ -38,14 +30,12 @@ import dev.sixik.unigui.widgets.interaction.Slider;
 import dev.sixik.unigui.widgets.interaction.TextArea;
 import dev.sixik.unigui.widgets.map.MapCanvas;
 import dev.sixik.unigui.widgets.map.MapMarker;
-import dev.sixik.unigui.widgets.navigation.Accordion;
-import dev.sixik.unigui.widgets.navigation.Breadcrumb;
-import dev.sixik.unigui.widgets.navigation.ExpandablePanel;
-import dev.sixik.unigui.widgets.navigation.PageView;
-import dev.sixik.unigui.widgets.navigation.TabControl;
-import dev.sixik.unigui.widgets.navigation.TreeList;
-import dev.sixik.unigui.widgets.navigation.TreeView;
+import dev.sixik.unigui.widgets.navigation.*;
 import dev.sixik.unigui.widgets.world.WorldCanvas;
+import dev.sixik.unigui.xaml.bind.XamlBindingContext;
+import dev.sixik.unigui.xaml.bind.XamlBindingStatus;
+import dev.sixik.unigui.xaml.bind.XamlCommandRegistry;
+import dev.sixik.unigui.xaml.bind.XamlMutableObservableValue;
 import dev.sixik.unigui.xaml.load.LoadOptions;
 import dev.sixik.unigui.xaml.load.LoadedScreen;
 import dev.sixik.unigui.xaml.load.XamlLoadException;
@@ -54,17 +44,7 @@ import dev.sixik.unigui.xaml.schema.Schema;
 import dev.sixik.unigui.xaml.schema.TypeInfo;
 import org.junit.jupiter.api.Test;
 
-import java.io.ByteArrayInputStream;
-import java.nio.charset.StandardCharsets;
-import java.util.concurrent.atomic.AtomicInteger;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Поведение загрузчика. Основа — проверки прежнего загрузчика ({@code XmlLegacyBehaviorTest}), перенесённые на
@@ -90,6 +70,20 @@ final class XamlLoaderTest {
 
     // ------------------------------------------------------------------ перенесено из прежних проверок
 
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void defineAnnotated(Schema schema, Class<? extends Widget> type) {
+        schema.defineAnnotated((Class) type);
+    }
+
+    private static void located(String xaml, String part, int minimumLine) {
+        XamlLoadException failure = assertThrows(XamlLoadException.class, () -> Xaml.load(xaml));
+        assertTrue(failure.getMessage().contains(part), failure.getMessage());
+        UiDiagnostic diagnostic = failure.diagnostics().get(0);
+        assertTrue(diagnostic.hasLocation(), "diagnostic must carry a position: " + diagnostic);
+        assertTrue(diagnostic.line() >= minimumLine && diagnostic.column() > 0, diagnostic.toString());
+        assertTrue(failure.getMessage().contains("line") && failure.getMessage().contains("column"), failure.getMessage());
+    }
+
     @Test
     void typedRootAttributesAndChildren() {
         VBox root = Xaml.load("""
@@ -109,7 +103,7 @@ final class XamlLoaderTest {
         assertTrue(near(root.layoutStyle().height().value(), 120.0f));
         assertEquals(Align.CENTER, root.layoutStyle().alignItems(), "enums parse case-insensitively");
         assertTrue(near(root.layoutStyle().padding().top(), 10.0f) && near(root.layoutStyle().padding().right(), 8.0f)
-                && near(root.layoutStyle().padding().bottom(), 10.0f) && near(root.layoutStyle().padding().left(), 8.0f),
+                        && near(root.layoutStyle().padding().bottom(), 10.0f) && near(root.layoutStyle().padding().left(), 8.0f),
                 "CSS-like top/right/bottom/left");
 
         Label title = Xaml.get(root, "title", Label.class);
@@ -293,6 +287,8 @@ final class XamlLoaderTest {
         fails("<Button onClick=\"{Command}\" />", Button.class, "Command requires a name");
     }
 
+    // ------------------------------------------------------------------ схема и аннотации
+
     @Test
     void textureAttributes() {
         Box textured = Xaml.load("""
@@ -356,71 +352,6 @@ final class XamlLoaderTest {
                 """, ScrollView.class);
         assertInstanceOf(VBox.class, scroll.content());
         assertEquals("Row", Xaml.get(scroll, "row", Label.class).text());
-    }
-
-    // ------------------------------------------------------------------ схема и аннотации
-
-    public static class Badge extends TextWidget {
-        private float importance;
-
-        public float importance() {
-            return importance;
-        }
-
-        public Badge importance(float importance) {
-            this.importance = importance;
-            return this;
-        }
-    }
-
-    @XamlWidget("AnnotatedBadge")
-    public static class AnnotatedBadge extends TextWidget {
-        enum Tone {INFO, WARNING}
-
-        private float importance;
-        private boolean active;
-        private Tone tone = Tone.INFO;
-        private final MutableColor accent = new MutableColor();
-
-        public float importance() {
-            return importance;
-        }
-
-        @XamlProperty(value = "importance", category = "Behavior", defaultValue = "0")
-        public AnnotatedBadge importance(float importance) {
-            this.importance = importance;
-            return this;
-        }
-
-        public boolean active() {
-            return active;
-        }
-
-        @XamlProperty(value = "active", category = "Behavior", defaultValue = "false")
-        public AnnotatedBadge active(boolean active) {
-            this.active = active;
-            return this;
-        }
-
-        public Tone tone() {
-            return tone;
-        }
-
-        @XamlProperty(value = "tone", category = "Content", defaultValue = "info")
-        public AnnotatedBadge tone(Tone tone) {
-            this.tone = tone == null ? Tone.INFO : tone;
-            return this;
-        }
-
-        public MutableColor accent() {
-            return accent;
-        }
-
-        @XamlProperty(value = "accent", category = "Appearance", defaultValue = "#FFFFFFFF")
-        public AnnotatedBadge accent(MutableColor accent) {
-            this.accent.set(accent == null ? new MutableColor() : accent);
-            return this;
-        }
     }
 
     @Test
@@ -531,13 +462,6 @@ final class XamlLoaderTest {
         assertFalse(panel.expanded());
     }
 
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private static void defineAnnotated(Schema schema, Class<? extends Widget> type) {
-        schema.defineAnnotated((Class) type);
-    }
-
-    // ------------------------------------------------------------------ binding
-
     @Test
     void bindingExpressionsFollowTheirSources() {
         XamlBindingContext context = XamlBindingContext.empty();
@@ -580,6 +504,8 @@ final class XamlLoaderTest {
         mismatch.close();
     }
 
+    // ------------------------------------------------------------------ binding
+
     @Test
     void bindingModesAndErrors() {
         XamlBindingContext context = XamlBindingContext.empty();
@@ -618,8 +544,6 @@ final class XamlLoaderTest {
         second.close();
     }
 
-    // ------------------------------------------------------------------ новые возможности
-
     @Test
     void staticResourcesAreScopedAndConvertedByTheTargetProperty() {
         VBox root = Xaml.load("<VBox " + X + """
@@ -652,6 +576,8 @@ final class XamlLoaderTest {
         fails("<VBox><VBox.Resources><Label x:Key=\"a\" xmlns:x=\"https://unigui.dev/xaml\"/></VBox.Resources></VBox>",
                 "Use <Style> for property sets");
     }
+
+    // ------------------------------------------------------------------ новые возможности
 
     @Test
     void regularPropertiesAcceptElementSyntax() {
@@ -689,8 +615,6 @@ final class XamlLoaderTest {
         assertEquals(TreeDump.dump(fromText), TreeDump.dump(fromBuilder));
     }
 
-    // ------------------------------------------------------------------ ошибки
-
     @Test
     void failureDiagnostics() {
         fails("<Missing />", "Unknown widget type 'Missing'");
@@ -722,14 +646,7 @@ final class XamlLoaderTest {
         assertTrue(wrongType.getMessage().contains("exists, but is VBox, not Label"));
     }
 
-    private static void located(String xaml, String part, int minimumLine) {
-        XamlLoadException failure = assertThrows(XamlLoadException.class, () -> Xaml.load(xaml));
-        assertTrue(failure.getMessage().contains(part), failure.getMessage());
-        UiDiagnostic diagnostic = failure.diagnostics().get(0);
-        assertTrue(diagnostic.hasLocation(), "diagnostic must carry a position: " + diagnostic);
-        assertTrue(diagnostic.line() >= minimumLine && diagnostic.column() > 0, diagnostic.toString());
-        assertTrue(failure.getMessage().contains("line") && failure.getMessage().contains("column"), failure.getMessage());
-    }
+    // ------------------------------------------------------------------ ошибки
 
     @Test
     void diagnosticLocations() {
@@ -742,5 +659,68 @@ final class XamlLoaderTest {
         XamlLoadException precise = assertThrows(XamlLoadException.class,
                 () -> Xaml.load("<Label\n  text=\"ok\"\n  color=\"nope\"/>"));
         assertEquals(3, precise.diagnostics().get(0).line(), "the position points at the offending attribute, not the element");
+    }
+
+    public static class Badge extends TextWidget {
+        private float importance;
+
+        public float importance() {
+            return importance;
+        }
+
+        public Badge importance(float importance) {
+            this.importance = importance;
+            return this;
+        }
+    }
+
+    @XamlWidget("AnnotatedBadge")
+    public static class AnnotatedBadge extends TextWidget {
+        private final MutableColor accent = new MutableColor();
+        private float importance;
+        private boolean active;
+        private Tone tone = Tone.INFO;
+
+        public float importance() {
+            return importance;
+        }
+
+        @XamlProperty(value = "importance", category = "Behavior", defaultValue = "0")
+        public AnnotatedBadge importance(float importance) {
+            this.importance = importance;
+            return this;
+        }
+
+        public boolean active() {
+            return active;
+        }
+
+        @XamlProperty(value = "active", category = "Behavior", defaultValue = "false")
+        public AnnotatedBadge active(boolean active) {
+            this.active = active;
+            return this;
+        }
+
+        public Tone tone() {
+            return tone;
+        }
+
+        @XamlProperty(value = "tone", category = "Content", defaultValue = "info")
+        public AnnotatedBadge tone(Tone tone) {
+            this.tone = tone == null ? Tone.INFO : tone;
+            return this;
+        }
+
+        public MutableColor accent() {
+            return accent;
+        }
+
+        @XamlProperty(value = "accent", category = "Appearance", defaultValue = "#FFFFFFFF")
+        public AnnotatedBadge accent(MutableColor accent) {
+            this.accent.set(accent == null ? new MutableColor() : accent);
+            return this;
+        }
+
+        enum Tone {INFO, WARNING}
     }
 }

@@ -5,11 +5,7 @@ import dev.sixik.unigui.api.scene.Scene;
 import dev.sixik.unigui.api.scene.StructureNode;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.IntTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.*;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FurnaceBlock;
@@ -23,16 +19,31 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
 
 class StructureNodeTest {
     @BeforeAll
     static void bootstrap() {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
+    }
+
+    private static CompoundTag template(BlockState state, int index) {
+        CompoundTag template = new CompoundTag();
+        ListTag palette = new ListTag();
+        palette.add(NbtUtils.writeBlockState(state));
+        template.put("palette", palette);
+        ListTag positions = new ListTag();
+        positions.add(IntTag.valueOf(1));
+        positions.add(IntTag.valueOf(0));
+        positions.add(IntTag.valueOf(2));
+        CompoundTag block = new CompoundTag();
+        block.put("pos", positions);
+        block.putInt("state", index);
+        ListTag blocks = new ListTag();
+        blocks.add(block);
+        template.put("blocks", blocks);
+        return template;
     }
 
     @Test
@@ -52,7 +63,9 @@ class StructureNodeTest {
                 MinecraftScene.block(structure, BlockPos.ZERO));
     }
 
-    /** Проверяет сохранение данных block entity при обновлении свойств блока. */
+    /**
+     * Проверяет сохранение данных block entity при обновлении свойств блока.
+     */
     @Test
     void setBlock_withCompatibleState_preservesBlockEntity() {
         StructureNode structure = new StructureNode(MinecraftScene.PLATFORM);
@@ -123,23 +136,5 @@ class StructureNodeTest {
         node.setState(Blocks.GRASS_BLOCK.defaultBlockState());
         assertEquals(initial + 1, scene.revision());
         assertSame(Blocks.GRASS_BLOCK.defaultBlockState(), MinecraftScene.state(node));
-    }
-
-    private static CompoundTag template(BlockState state, int index) {
-        CompoundTag template = new CompoundTag();
-        ListTag palette = new ListTag();
-        palette.add(NbtUtils.writeBlockState(state));
-        template.put("palette", palette);
-        ListTag positions = new ListTag();
-        positions.add(IntTag.valueOf(1));
-        positions.add(IntTag.valueOf(0));
-        positions.add(IntTag.valueOf(2));
-        CompoundTag block = new CompoundTag();
-        block.put("pos", positions);
-        block.putInt("state", index);
-        ListTag blocks = new ListTag();
-        blocks.add(block);
-        template.put("blocks", blocks);
-        return template;
     }
 }

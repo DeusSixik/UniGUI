@@ -6,11 +6,23 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class CleanroomLayerRegistryTest {
+    private static CleanroomLayerRegistry.LayerRenderer renderer(String name, List<String> calls) {
+        return new CleanroomLayerRegistry.LayerRenderer() {
+            @Override
+            public void render(int width, int height, int mouseX, int mouseY, float partialTick) {
+                calls.add(name);
+            }
+
+            @Override
+            public void close() {
+                calls.add("close");
+            }
+        };
+    }
+
     @Test
     void render_ordersByPriorityAndFiltersVisibility() {
         CleanroomLayerRegistry<String> registry = new CleanroomLayerRegistry<>();
@@ -50,19 +62,5 @@ class CleanroomLayerRegistryTest {
         assertTrue(handle.closed());
         assertFalse(handle.enabled());
         assertEquals(List.of("close"), calls);
-    }
-
-    private static CleanroomLayerRegistry.LayerRenderer renderer(String name, List<String> calls) {
-        return new CleanroomLayerRegistry.LayerRenderer() {
-            @Override
-            public void render(int width, int height, int mouseX, int mouseY, float partialTick) {
-                calls.add(name);
-            }
-
-            @Override
-            public void close() {
-                calls.add("close");
-            }
-        };
     }
 }

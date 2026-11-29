@@ -8,7 +8,9 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
-/** Подключает UniGUI после рендера загрузочного overlay Minecraft 1.20.1. */
+/**
+ * Подключает UniGUI после рендера загрузочного overlay Minecraft 1.20.1.
+ */
 @Mixin(GameRenderer.class)
 public abstract class MixinGameRendererLoading {
     @Redirect(

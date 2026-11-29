@@ -1,26 +1,42 @@
 package dev.sixik.unigui.api.render;
 
+import dev.sixik.unigui.api.docs.AiDoc;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 
 import java.util.Objects;
 
 /**
- * Квадратная иконка, которую можно нарисовать в любой точке UI.
+ * Square icon that can be drawn at any point in the UI.
  *
- * <p>Иконка не привязана к виджету: вкладки докинга, заголовки окон, меню и кнопки получают одну и ту же
- * абстракцию и рисуют её в прямоугольнике {@code size x size}. Это убирает необходимость собирать
- * {@code CanvasWidget} на каждую иконку и позволяет использовать атласы, глифы и процедурные векторные
- * рисунки одним и тем же API.</p>
+ * <p>An icon is decoupled from widgets: docking tabs, window titles, menus, and buttons all accept the same
+ * abstraction and render it into a {@code size x size} square. This removes the need to build a
+ * {@code CanvasWidget} for every icon and allows atlases, glyphs, and procedural vector drawings to share
+ * a single API.</p>
  *
- * <p>Параметр {@code tint} — цвет, который тема предлагает для иконки (например, приглушённый для
- * неактивной вкладки). Монохромные иконки ({@link #mask}, {@link #glyph}) красятся им целиком, цветные
- * ({@link #texture}) и лямбды-рисовальщики берут из него только прозрачность, поэтому затемнение неактивных
- * вкладок и fade при перетаскивании работают для любых иконок. Процедурную иконку можно задать обычной лямбдой.</p>
+ * <p>The {@code tint} parameter is the color suggested by the theme (e.g., muted for an inactive tab).
+ * Monochrome icons ({@link #mask}, {@link #glyph}) are tinted completely by it, whereas colored icons
+ * ({@link #texture}) and custom lambda drawers use only its alpha channel so inactive tab dimming and
+ * drag fading work uniformly for any icon. Procedural icons can be supplied as plain lambdas.</p>
  */
+@AiDoc(
+        summary = "Lightweight functional abstraction for rendering square icons from textures, atlases, masks, glyphs, or procedural drawing.",
+        purpose = "Allows dock tabs, window headers, buttons, and menus to render icons uniformly without wrapping them in widgets.",
+        useWhen = {
+                "Create colored icons via `UiIcon.texture(...)`, tinted masks via `UiIcon.mask(...)`, or font glyphs via `UiIcon.glyph(...)`.",
+                "Provide a procedural vector icon using a lambda `(draw, x, y, size, tint) -> ...`."
+        },
+        criticalRules = {
+                "`UiIcon.NONE` occupies zero space (`isNone() == true`) and draws nothing.",
+                "Colored texture icons preserve their RGB colors and apply only `tint.a()`, while mask/glyph icons apply the full `tint`."
+        },
+        related = {"DrawScope", "TextureHandle", "ColorView"}
+)
 @FunctionalInterface
 public interface UiIcon {
-    /** Иконка-пустышка: ничего не рисует и не резервирует место. */
+    /**
+     * Empty icon placeholder: draws nothing and reserves no space.
+     */
     UiIcon NONE = new UiIcon() {
         @Override
         public void draw(DrawScope draw, float x, float y, float size, ColorView tint) {
@@ -33,44 +49,24 @@ public interface UiIcon {
     };
 
     /**
-     * Рисует иконку в квадрате.
+     * Colored icon from a full texture. Texture colors are preserved; only alpha is taken from the theme tint.
      *
-     * @param draw scope рисования
-     * @param x левая граница квадрата
-     * @param y верхняя граница квадрата
-     * @param size сторона квадрата в UI-пикселях
-     * @param tint цвет, предложенный темой
-     */
-    void draw(DrawScope draw, float x, float y, float size, ColorView tint);
-
-    /**
-     * Возвращает {@code true} для {@link #NONE}: такая иконка не занимает место в заголовке.
-     *
-     * @return признак пустой иконки
-     */
-    default boolean isNone() {
-        return false;
-    }
-
-    /**
-     * Цветная иконка из всей текстуры. Цвета текстуры сохраняются, от темы берётся только прозрачность.
-     *
-     * @param texture текстура иконки
-     * @return иконка
+     * @param texture icon texture
+     * @return icon
      */
     static UiIcon texture(TextureHandle texture) {
         return texture(texture, 0.0f, 0.0f, 1.0f, 1.0f);
     }
 
     /**
-     * Цветная иконка из области атласа. Цвета сохраняются, от темы берётся только прозрачность.
+     * Colored icon from an atlas region. Texture colors are preserved; only alpha is taken from the theme tint.
      *
-     * @param texture текстура-атлас
-     * @param u левая граница области в диапазоне {@code 0..1}
-     * @param v верхняя граница области в диапазоне {@code 0..1}
-     * @param uWidth ширина области в диапазоне {@code 0..1}
-     * @param vHeight высота области в диапазоне {@code 0..1}
-     * @return иконка
+     * @param texture atlas texture
+     * @param u       left boundary of the region in {@code 0..1} range
+     * @param v       top boundary of the region in {@code 0..1} range
+     * @param uWidth  region width in {@code 0..1} range
+     * @param vHeight region height in {@code 0..1} range
+     * @return icon
      */
     static UiIcon texture(TextureHandle texture, float u, float v, float uWidth, float vHeight) {
         Objects.requireNonNull(texture, "texture");
@@ -80,10 +76,10 @@ public interface UiIcon {
     }
 
     /**
-     * Монохромная иконка-маска: текстура целиком красится цветом темы.
+     * Monochrome mask icon: the entire texture is tinted with the theme color.
      *
-     * @param texture белая/альфа-маска иконки
-     * @return иконка
+     * @param texture white/alpha icon mask
+     * @return icon
      */
     static UiIcon mask(TextureHandle texture) {
         Objects.requireNonNull(texture, "texture");
@@ -92,14 +88,34 @@ public interface UiIcon {
     }
 
     /**
-     * Иконка из короткого текстового глифа (символ шрифта иконок или эмодзи), красится цветом темы.
+     * Icon from a short text glyph (icon-font character or emoji), tinted with the theme color.
      *
-     * @param glyph текст, рисуемый в квадрате
-     * @return иконка
+     * @param glyph text rendered inside the square
+     * @return icon
      */
     static UiIcon glyph(String glyph) {
         String text = glyph == null ? "" : glyph;
         if (text.isEmpty()) return NONE;
         return (draw, x, y, size, tint) -> draw.text(text, x, y, size, size, Paint.fill(tint));
+    }
+
+    /**
+     * Draws the icon inside a square.
+     *
+     * @param draw drawing scope
+     * @param x    left edge of the square
+     * @param y    top edge of the square
+     * @param size square side length in UI pixels
+     * @param tint theme-suggested color
+     */
+    void draw(DrawScope draw, float x, float y, float size, ColorView tint);
+
+    /**
+     * Returns {@code true} for {@link #NONE}: such an icon occupies no space in a header.
+     *
+     * @return whether the icon is empty
+     */
+    default boolean isNone() {
+        return false;
     }
 }

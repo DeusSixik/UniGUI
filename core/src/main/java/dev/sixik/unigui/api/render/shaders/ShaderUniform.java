@@ -5,10 +5,10 @@ import dev.sixik.unigui.api.docs.AiDoc;
 import java.util.Arrays;
 
 /**
- * Immutable значение одного shader uniform.
+ * Immutable value of a single shader uniform.
  *
- * <p>Uniform хранит тип и либо float-array payload, либо int payload. Массивы копируются при создании
- * и чтении, чтобы draw-команда не зависела от внешнего mutable массива.</p>
+ * <p>A uniform stores its type and either a float-array payload or an int payload. Arrays are copied on
+ * creation and read so the draw command does not depend on an external mutable array.</p>
  */
 @AiDoc(
         summary = "Immutable container holding a single typed shader parameter payload (float, int, vector, or mat4).",
@@ -23,16 +23,6 @@ import java.util.Arrays;
         },
         related = {"ShaderUniforms", "ShaderHandle", "DrawScope"})
 public final class ShaderUniform {
-    /** Поддерживаемые типы shader uniform. */
-    public enum Type {
-        FLOAT,
-        INT,
-        VEC2,
-        VEC3,
-        VEC4,
-        MAT4
-    }
-
     private final Type type;
     private final float[] floats;
     private final int integer;
@@ -44,45 +34,51 @@ public final class ShaderUniform {
     }
 
     /**
-     * Создаёт float uniform.
+     * Creates a float uniform.
      *
-     * @param value float-значение
-     * @return uniform типа {@link Type#FLOAT}
+     * @param value float value
+     * @return uniform of type {@link Type#FLOAT}
      */
     public static ShaderUniform float1(float value) {
         return new ShaderUniform(Type.FLOAT, new float[]{value}, 0);
     }
 
     /**
-     * Создаёт int uniform.
+     * Creates an int uniform.
      *
-     * @param value int-значение
-     * @return uniform типа {@link Type#INT}
+     * @param value int value
+     * @return uniform of type {@link Type#INT}
      */
     public static ShaderUniform int1(int value) {
         return new ShaderUniform(Type.INT, null, value);
     }
 
-    /** @return uniform типа {@link Type#VEC2} */
+    /**
+     * @return uniform of type {@link Type#VEC2}
+     */
     public static ShaderUniform vec2(float x, float y) {
         return new ShaderUniform(Type.VEC2, new float[]{x, y}, 0);
     }
 
-    /** @return uniform типа {@link Type#VEC3} */
+    /**
+     * @return uniform of type {@link Type#VEC3}
+     */
     public static ShaderUniform vec3(float x, float y, float z) {
         return new ShaderUniform(Type.VEC3, new float[]{x, y, z}, 0);
     }
 
-    /** @return uniform типа {@link Type#VEC4} */
+    /**
+     * @return uniform of type {@link Type#VEC4}
+     */
     public static ShaderUniform vec4(float x, float y, float z, float w) {
         return new ShaderUniform(Type.VEC4, new float[]{x, y, z, w}, 0);
     }
 
     /**
-     * Создаёт mat4 uniform.
+     * Creates a mat4 uniform.
      *
-     * @param values ровно 16 float-значений
-     * @return uniform типа {@link Type#MAT4}
+     * @param values exactly 16 float values
+     * @return uniform of type {@link Type#MAT4}
      */
     public static ShaderUniform mat4(float[] values) {
         if (values == null || values.length != 16) {
@@ -91,23 +87,43 @@ public final class ShaderUniform {
         return new ShaderUniform(Type.MAT4, values, 0);
     }
 
-    /** @return тип uniform */
+    /**
+     * @return uniform type
+     */
     public Type type() {
         return type;
     }
 
-    /** @return копия float payload */
+    /**
+     * @return copy of the float payload
+     */
     public float[] floats() {
         return Arrays.copyOf(floats, floats.length);
     }
 
-    /** @return int payload uniform'а */
+    /**
+     * @return int payload of the uniform
+     */
     public int integer() {
         return integer;
     }
 
-    /** @return независимая копия uniform */
+    /**
+     * @return independent copy of the uniform
+     */
     public ShaderUniform copy() {
         return new ShaderUniform(type, floats, integer);
+    }
+
+    /**
+     * Supported shader uniform types.
+     */
+    public enum Type {
+        FLOAT,
+        INT,
+        VEC2,
+        VEC3,
+        VEC4,
+        MAT4
     }
 }

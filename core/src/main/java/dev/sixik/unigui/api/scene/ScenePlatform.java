@@ -1,14 +1,6 @@
 package dev.sixik.unigui.api.scene;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.docs.WikiThrows;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.math.Aabb;
 
 /**
@@ -66,11 +58,39 @@ import dev.sixik.unigui.api.math.Aabb;
                 """))
 public interface ScenePlatform {
     /**
+     * Installs the adapter during client startup.
+     *
+     * @param platform adapter for the current client, or null to clear it.
+     */
+    @WikiMethod(section = "Lifecycle", sectionOrder = 10, order = 10,
+            summary = "Installs the adapter during client startup.")
+    @AiDoc(section = "Lifecycle", sectionOrder = 10, order = 10,
+            summary = "Installs the adapter during client startup.")
+    static void install(
+            @WikiParameter(description = "adapter for the current client, or null to clear it.") ScenePlatform platform) {
+        ScenePlatformHolder.current = platform;
+    }
+
+    /**
+     * Reads the installed adapter used by scene nodes for bounds and picking.
+     *
+     * @return the adapter, or null before installation.
+     */
+    @WikiMethod(section = "Lifecycle", sectionOrder = 10, order = 20,
+            summary = "Reads the installed adapter used by scene nodes for bounds and picking.")
+    @WikiReturn("the adapter, or null before installation")
+    @AiDoc(section = "Lifecycle", sectionOrder = 10, order = 20,
+            summary = "Reads the installed adapter used by scene nodes for bounds and picking.")
+    static ScenePlatform current() {
+        return ScenePlatformHolder.current;
+    }
+
+    /**
      * Resolves a block specification.
      *
      * @param spec parsed block specification.
      * @return the native block state, or null when temporarily unavailable.
-     * @throws IllegalArgumentException if a block, property or value is unknown.
+     * @throws IllegalArgumentException      if a block, property or value is unknown.
      * @throws UnsupportedOperationException if this form is unsupported.
      */
     @WikiMethod(section = "Blocks", sectionOrder = 20, order = 10,
@@ -87,7 +107,7 @@ public interface ScenePlatform {
      * Checks and converts native input to a block state.
      *
      * @param block native state or block.
-     * @param meta legacy metadata, or -1 when omitted.
+     * @param meta  legacy metadata, or -1 when omitted.
      * @return the native state, or null when temporarily unavailable.
      * @throws IllegalArgumentException if the object type is invalid for this version.
      */
@@ -120,11 +140,11 @@ public interface ScenePlatform {
     /**
      * Creates or updates a block entity outside the world.
      *
-     * @param state new native block state.
+     * @param state    new native block state.
      * @param previous old block entity, or null. Reuse it when compatible to preserve data and animation.
-     * @param x local block X, zero for a {@link BlockNode}.
-     * @param y local block Y, zero for a single block.
-     * @param z local block Z, zero for a single block.
+     * @param x        local block X, zero for a {@link BlockNode}.
+     * @param y        local block Y, zero for a single block.
+     * @param z        local block Z, zero for a single block.
      * @return the block entity, or null if absent or unsupported.
      */
     @WikiMethod(section = "Blocks", sectionOrder = 20, order = 40,
@@ -148,7 +168,7 @@ public interface ScenePlatform {
      *
      * @param id item ID such as {@code minecraft:diamond_sword}.
      * @return the native item, or null when temporarily unavailable.
-     * @throws IllegalArgumentException if the item is unknown.
+     * @throws IllegalArgumentException      if the item is unknown.
      * @throws UnsupportedOperationException if item rendering is unsupported.
      */
     @WikiMethod(section = "Items", sectionOrder = 30, order = 10,
@@ -168,7 +188,7 @@ public interface ScenePlatform {
      *
      * @param item a native stack or item.
      * @return the resolved native item, or null when temporarily unavailable.
-     * @throws IllegalArgumentException if the input type is invalid.
+     * @throws IllegalArgumentException      if the input type is invalid.
      * @throws UnsupportedOperationException if item rendering is unsupported.
      */
     @WikiMethod(section = "Items", sectionOrder = 30, order = 20,
@@ -202,7 +222,7 @@ public interface ScenePlatform {
     /**
      * Reads model bounds for the requested placement.
      *
-     * @param item value from {@link #resolveItem} or {@link #nativeItem}.
+     * @param item    value from {@link #resolveItem} or {@link #nativeItem}.
      * @param display model placement.
      * @return local bounds, or null for an empty item. Defaults to {@link #itemBounds(Object)}.
      */
@@ -222,7 +242,7 @@ public interface ScenePlatform {
      *
      * @param id entity type ID such as {@code minecraft:zombie}.
      * @return the native entity, or null if temporarily unavailable.
-     * @throws IllegalArgumentException if the type is unknown.
+     * @throws IllegalArgumentException      if the type is unknown.
      * @throws UnsupportedOperationException if entity rendering is unsupported.
      */
     @WikiMethod(section = "Entities", sectionOrder = 40, order = 10,
@@ -242,7 +262,7 @@ public interface ScenePlatform {
      *
      * @param entity native entity, entity type or another adapter-supported object.
      * @return the native entity, or null if temporarily unavailable.
-     * @throws IllegalArgumentException if the input type is invalid.
+     * @throws IllegalArgumentException      if the input type is invalid.
      * @throws UnsupportedOperationException if entity rendering is unsupported.
      */
     @WikiMethod(section = "Entities", sectionOrder = 40, order = 20,
@@ -279,8 +299,8 @@ public interface ScenePlatform {
      *
      * @param id resource ID without the structure directory and file extension.
      * @return a new structure bound to this platform.
-     * @throws java.io.IOException if the file is missing or invalid.
-     * @throws IllegalArgumentException if the ID is invalid.
+     * @throws java.io.IOException           if the file is missing or invalid.
+     * @throws IllegalArgumentException      if the ID is invalid.
      * @throws UnsupportedOperationException if structure resources are unsupported.
      */
     @WikiMethod(section = "Structures", sectionOrder = 50, order = 10,
@@ -294,34 +314,6 @@ public interface ScenePlatform {
     default StructureNode loadStructure(
             @WikiParameter(description = "resource ID without the structure directory and file extension.") String id) throws java.io.IOException {
         throw unsupported("Structure files");
-    }
-
-    /**
-     * Installs the adapter during client startup.
-     *
-     * @param platform adapter for the current client, or null to clear it.
-     */
-    @WikiMethod(section = "Lifecycle", sectionOrder = 10, order = 10,
-            summary = "Installs the adapter during client startup.")
-    @AiDoc(section = "Lifecycle", sectionOrder = 10, order = 10,
-            summary = "Installs the adapter during client startup.")
-    static void install(
-            @WikiParameter(description = "adapter for the current client, or null to clear it.") ScenePlatform platform) {
-        ScenePlatformHolder.current = platform;
-    }
-
-    /**
-     * Reads the installed adapter used by scene nodes for bounds and picking.
-     *
-     * @return the adapter, or null before installation.
-     */
-    @WikiMethod(section = "Lifecycle", sectionOrder = 10, order = 20,
-            summary = "Reads the installed adapter used by scene nodes for bounds and picking.")
-    @WikiReturn("the adapter, or null before installation")
-    @AiDoc(section = "Lifecycle", sectionOrder = 10, order = 20,
-            summary = "Reads the installed adapter used by scene nodes for bounds and picking.")
-    static ScenePlatform current() {
-        return ScenePlatformHolder.current;
     }
 
     /**

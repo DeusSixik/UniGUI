@@ -3,11 +3,11 @@ package dev.sixik.unigui.api.render;
 import dev.sixik.unigui.api.docs.AiDoc;
 
 /**
- * Тип команды в retained draw list.
+ * Type of a command in a retained draw list.
  *
- * <p>{@link DrawCommand} хранит общий набор полей, а этот enum говорит backend'у, какие из них
- * нужно интерпретировать: bounds/paint для прямоугольника, texture/uv для изображения,
- * shader/uniforms для shader-команды и так далее.</p>
+ * <p>{@link DrawCommand} holds a shared set of fields, while this enum tells the backend which of them
+ * to interpret: bounds/paint for a rectangle, texture/uv for an image, shader/uniforms for a shader command,
+ * and so on.</p>
  */
 @AiDoc(
         summary = "Enumeration of draw command categories recorded into DrawList.",
@@ -23,32 +23,60 @@ import dev.sixik.unigui.api.docs.AiDoc;
         related = {"DrawCommand", "DrawList", "RenderBackend"}
 )
 public enum DrawCommandType {
-    /** Прямоугольник без скругления. */
+    /**
+     * Rectangle without rounded corners.
+     */
     RECT,
-    /** Прямоугольник со скруглёнными углами. */
+    /**
+     * Rectangle with rounded corners.
+     */
     ROUNDED_RECT,
-    /** Линия между двумя точками. */
+    /**
+     * Line between two points.
+     */
     LINE,
-    /** Эллипс или круг внутри bounds. */
+    /**
+     * Ellipse or circle within bounds.
+     */
     CIRCLE,
-    /** Векторный path. */
+    /**
+     * Vector path.
+     */
     PATH,
-    /** Plain или rich text. */
+    /**
+     * Plain or rich text.
+     */
     TEXT,
-    /** Текстура внутри bounds/uv. */
+    /**
+     * Texture within bounds/uv.
+     */
     TEXTURE,
-    /** Произвольный текстурированный quad с четырьмя позициями и UV. */
+    /**
+     * Arbitrary textured quad with four positions and UVs.
+     */
     TEXTURED_QUAD,
-    /** Начало clip/scissor области. */
+    /**
+     * Start of a clip/scissor region.
+     */
     PUSH_CLIP,
-    /** Завершение последней clip/scissor области. */
+    /**
+     * End of the most recent clip/scissor region.
+     */
     POP_CLIP,
-    /** Произвольный triangle mesh. */
+    /**
+     * Arbitrary triangle mesh.
+     */
     MESH,
-    /** Quad, который рисуется через shader. */
+    /**
+     * Quad drawn using a shader.
+     */
     SHADER,
-    /** Низкоуровневая draw command marker/заглушка. */
+    /**
+     * Low-level draw command marker/placeholder.
+     */
     DRAW_CMD,
-    /** Backend callback через {@link CustomDraw}. */
+    /**
+     * Backend callback via {@link CustomDraw}.
+     */
     CUSTOM
 }

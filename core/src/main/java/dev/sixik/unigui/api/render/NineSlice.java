@@ -1,27 +1,21 @@
 package dev.sixik.unigui.api.render;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 
 import java.util.Objects;
 
 /**
- * Nine-slice (nine-patch) источник для растягиваемых текстурных фонов.
+ * Nine-slice (nine-patch) source for stretchable texture backgrounds.
  *
- * <p>Текстура делится на 9 областей: 4 угла рисуются без растяжения, 4 края
- * тянутся вдоль одной оси, центр растягивается по обеим. Рамки виджетов,
- * панели и кнопки на texture-скинах не размывают углы при любом размере.</p>
+ * <p>The texture is divided into 9 regions: 4 corners are drawn unscaled, 4 edges stretch
+ * along a single axis, and the center stretches along both axes. Widget frames, panels, and buttons
+ * using texture skins preserve sharp corners at any size.</p>
  *
- * <p>Границы задаются в пикселях текстуры и относятся ко всей текстуре целиком.
- * Использование — через {@link DrawScope#nineSlice(NineSlice, float, float, float, float, Paint)}.</p>
+ * <p>Borders are specified in texture pixels and apply to the entire texture.
+ * Used via {@link DrawScope#nineSlice(NineSlice, float, float, float, float, Paint)}.</p>
  *
  * <pre>{@code
- * NineSlice panel = NineSlice.of(texture, 6.0f); // uniform рамка 6px
+ * NineSlice panel = NineSlice.of(texture, 6.0f); // uniform 6px border
  * draw.nineSlice(panel, x, y, width, height, Paint.fill(tint));
  * }</pre>
  */
@@ -85,12 +79,20 @@ public final class NineSlice {
     private final float right;
     private final float bottom;
 
+    private NineSlice(TextureHandle texture, float left, float top, float right, float bottom) {
+        this.texture = Objects.requireNonNull(texture, "texture");
+        this.left = sanitizeBorder(left);
+        this.top = sanitizeBorder(top);
+        this.right = sanitizeBorder(right);
+        this.bottom = sanitizeBorder(bottom);
+    }
+
     /**
-     * Создаёт nine-slice с одинаковой рамкой со всех сторон.
+     * Creates a nine-slice with uniform borders on all sides.
      *
-     * @param texture текстура целиком
-     * @param border ширина рамки в пикселях текстуры
-     * @return новый nine-slice
+     * @param texture full source texture
+     * @param border  border width in texture pixels
+     * @return new nine-slice
      */
     @WikiMethod(
             title = "<key:nine.slice.method.of_uniform.title>",
@@ -104,14 +106,14 @@ public final class NineSlice {
     }
 
     /**
-     * Создаёт nine-slice с независимыми рамками.
+     * Creates a nine-slice with independent border insets.
      *
-     * @param texture текстура целиком
-     * @param left левая рамка в пикселях текстуры
-     * @param top верхняя рамка в пикселях текстуры
-     * @param right правая рамка в пикселях текстуры
-     * @param bottom нижняя рамка в пикселях текстуры
-     * @return новый nine-slice
+     * @param texture full source texture
+     * @param left    left border in texture pixels
+     * @param top     top border in texture pixels
+     * @param right   right border in texture pixels
+     * @param bottom  bottom border in texture pixels
+     * @return new nine-slice
      */
     @WikiMethod(
             title = "<key:nine.slice.method.of_borders.title>",
@@ -124,16 +126,12 @@ public final class NineSlice {
         return new NineSlice(texture, left, top, right, bottom);
     }
 
-    private NineSlice(TextureHandle texture, float left, float top, float right, float bottom) {
-        this.texture = Objects.requireNonNull(texture, "texture");
-        this.left = sanitizeBorder(left);
-        this.top = sanitizeBorder(top);
-        this.right = sanitizeBorder(right);
-        this.bottom = sanitizeBorder(bottom);
+    private static float sanitizeBorder(float value) {
+        return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
     }
 
     /**
-     * @return текстура-источник
+     * @return source texture
      */
     @WikiMethod(
             title = "<key:nine.slice.method.texture_get.title>",
@@ -147,7 +145,7 @@ public final class NineSlice {
     }
 
     /**
-     * @return левая рамка в пикселях текстуры
+     * @return left border in texture pixels
      */
     @WikiMethod(
             title = "<key:nine.slice.method.left_get.title>",
@@ -161,7 +159,7 @@ public final class NineSlice {
     }
 
     /**
-     * @return верхняя рамка в пикселях текстуры
+     * @return top border in texture pixels
      */
     @WikiMethod(
             title = "<key:nine.slice.method.top_get.title>",
@@ -175,7 +173,7 @@ public final class NineSlice {
     }
 
     /**
-     * @return правая рамка в пикселях текстуры
+     * @return right border in texture pixels
      */
     @WikiMethod(
             title = "<key:nine.slice.method.right_get.title>",
@@ -189,7 +187,7 @@ public final class NineSlice {
     }
 
     /**
-     * @return нижняя рамка в пикселях текстуры
+     * @return bottom border in texture pixels
      */
     @WikiMethod(
             title = "<key:nine.slice.method.bottom_get.title>",
@@ -221,9 +219,5 @@ public final class NineSlice {
     @Override
     public String toString() {
         return "NineSlice(" + texture.id() + " " + left + "/" + top + "/" + right + "/" + bottom + ")";
-    }
-
-    private static float sanitizeBorder(float value) {
-        return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
     }
 }

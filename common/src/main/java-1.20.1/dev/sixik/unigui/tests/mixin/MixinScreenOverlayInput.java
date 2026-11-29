@@ -8,7 +8,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Передаёт ввод мыши screen-overlay слоям Minecraft 1.20.1. */
+/**
+ * Передаёт ввод мыши screen-overlay слоям Minecraft 1.20.1.
+ */
 @Mixin(ContainerEventHandler.class)
 public interface MixinScreenOverlayInput {
     @Inject(method = "mouseClicked(DDI)Z", at = @At("HEAD"), cancellable = true)

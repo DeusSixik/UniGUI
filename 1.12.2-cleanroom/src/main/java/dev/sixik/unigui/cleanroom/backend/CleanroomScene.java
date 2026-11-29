@@ -2,16 +2,8 @@ package dev.sixik.unigui.cleanroom.backend;
 
 import dev.sixik.unigui.api.math.Aabb;
 import dev.sixik.unigui.api.render.SimpleTextureHandle;
-import dev.sixik.unigui.api.scene.BlockNode;
-import dev.sixik.unigui.api.scene.BlockSpec;
-import dev.sixik.unigui.api.scene.Material;
-import dev.sixik.unigui.api.scene.Mesh3D;
-import dev.sixik.unigui.api.scene.ScenePlatform;
-import dev.sixik.unigui.api.scene.StructureNode;
-import dev.sixik.unigui.backend.shared.LegacyBlockIds;
-import dev.sixik.unigui.backend.shared.LegacyBlockModels;
-import dev.sixik.unigui.backend.shared.LegacySceneQuads;
-import dev.sixik.unigui.backend.shared.LegacySceneVanilla;
+import dev.sixik.unigui.api.scene.*;
+import dev.sixik.unigui.backend.shared.*;
 import net.minecraft.block.Block;
 import net.minecraft.block.properties.IProperty;
 import net.minecraft.block.state.IBlockState;
@@ -20,6 +12,7 @@ import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.block.model.IBakedModel;
 import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.renderer.vertex.VertexFormat;
+import net.minecraft.entity.Entity;
 import net.minecraft.init.Blocks;
 import net.minecraft.nbt.CompressedStreamTools;
 import net.minecraft.nbt.NBTTagCompound;
@@ -78,6 +71,134 @@ public final class CleanroomScene implements ScenePlatform, LegacyBlockModels.Ba
      */
     public static IBlockState requireState(BlockNode node) {
         return (IBlockState) node.requireNativeState(PLATFORM);
+    }
+
+    /**
+     * Returns the model's live source, for example to equip a preview before displaying it.
+     *
+     * @param node entity node
+     * @return native entity, or null if the source is unavailable or its preview needs a world
+     */
+    public static Entity entity(EntityNode node) {
+        return node.nativeEntity(PLATFORM) instanceof CleanroomSceneContent.SceneEntity handle ? handle.entity() : null;
+    }
+
+    /**
+     * Reads the first palette and the blocks of a gzip-compressed structure template.
+     *
+     * @param input compressed template.
+     * @return structure in template coordinates.
+     * @throws IOException if the stream is unreadable or the template is malformed.
+     */
+    public static StructureNode readStructure(InputStream input) throws IOException {
+        NBTTagCompound template = CompressedStreamTools.readCompressed(input);
+        NBTTagList paletteTags = template.getTagList("palette", 10);
+        if (paletteTags.tagCount() == 0) throw new IOException("Missing structure palette");
+        IBlockState[] palette = new IBlockState[paletteTags.tagCount()];
+        for (int i = 0; i < palette.length; i++) palette[i] = NBTUtil.readBlockState(paletteTags.getCompoundTagAt(i));
+        NBTTagList blocks = template.getTagList("blocks", 10);
+        StructureNode structure = new StructureNode(PLATFORM);
+        for (int i = 0; i < blocks.tagCount(); i++) {
+            NBTTagCompound entry = blocks.getCompoundTagAt(i);
+            NBTTagList pos = entry.getTagList("pos", 3);
+            int state = entry.getInteger("state");
+            if (pos.tagCount() != 3 || state < 0 || state >= palette.length) {
+                throw new IOException("Invalid structure block entry " + i);
+            }
+            try {
+                structure.setBlock(pos.getIntAt(0), pos.getIntAt(1), pos.getIntAt(2), palette[state]);
+            } catch (IllegalArgumentException invalid) {
+                throw new IOException("Invalid structure block entry " + i, invalid);
+            }
+        }
+        return structure;
+    }
+
+    /**
+     * @param block block of a placed model
+     * @return chest texture basename for the chests baked by {@link LegacyChestModel}, or null for other blocks
+     */
+    static String chestTexture(Block block) {
+        if (block == Blocks.CHEST) return "normal";
+        if (block == Blocks.TRAPPED_CHEST) return "trapped";
+        if (block == Blocks.ENDER_CHEST) return "ender";
+        return null;
+    }
+
+    /**
+     * Converts metadata with the block's own mapping.
+     *
+     * @param block block owning the mapping.
+     * @param meta  metadata from 0 to 15.
+     * @return the matching state.
+     */
+    @SuppressWarnings("deprecation")
+    private static IBlockState stateFromMeta(Block block, int meta) {
+        if (meta > 15) throw new IllegalArgumentException("Block metadata must be 0..15: " + meta);
+        return block.getStateFromMeta(meta);
+    }
+
+    /**
+     * Applies one parsed property value.
+     *
+     * @param state    current state.
+     * @param property property of the block.
+     * @param value    property value as written in the string.
+     * @param spec     source string for error messages.
+     * @param <T>      property value type.
+     * @return the updated state.
+     */
+    private static <T extends Comparable<T>> IBlockState withValue(IBlockState state, IProperty<T> property, String value,
+                                                                   BlockSpec spec) {
+        var parsed = property.parseValue(value);
+        if (!parsed.isPresent()) {
+            throw new IllegalArgumentException("Invalid value '" + value + "' for property '" + property.getName()
+                    + "' in " + spec);
+        }
+        return state.withProperty(property, parsed.get());
+    }
+
+    /**
+     * Unpacks the positions and atlas UVs without assuming a fixed byte stride for modded models.
+     *
+     * @param out       accumulator for block-local quads.
+     * @param state     state providing block tints.
+     * @param quads     general or face-specific quads.
+     * @param minecraft client providing block tints.
+     * @param buffer    scratch space for one vertex element of up to four components.
+     * @param lit       whether to defer directional shading to the scene
+     */
+    private static void append(LegacySceneQuads out, IBlockState state, List<BakedQuad> quads, Minecraft minecraft,
+                               float[] buffer, boolean lit) {
+        for (BakedQuad quad : quads) {
+            VertexFormat format = quad.getFormat();
+            int position = -1, uv = -1;
+            for (int i = 0; i < format.getElementCount(); i++) {
+                var element = format.getElement(i);
+                switch (element.getUsage()) {
+                    case POSITION -> position = i;
+                    case UV -> {
+                        if (element.getIndex() == 0) uv = i;
+                    }
+                }
+            }
+            if (position < 0 || uv < 0) continue;
+            int tint = quad.hasTintIndex()
+                    ? minecraft.getBlockColors().colorMultiplier(state, null, null, quad.getTintIndex()) : -1;
+            EnumFacing face = quad.getFace();
+            int color = 0xFF000000 | tint;
+            if (!lit && quad.shouldApplyDiffuseLighting()) {
+                color = LegacySceneQuads.shade(color, face.getXOffset(), face.getYOffset(), face.getZOffset());
+            }
+            int[] data = quad.getVertexData();
+            for (int i = 0; i < 4; i++) {
+                LightUtil.unpack(data, buffer, format, i, position);
+                float x = buffer[0], y = buffer[1], z = buffer[2];
+                LightUtil.unpack(data, buffer, format, i, uv);
+                out.vertex(x, y, z, buffer[0], buffer[1], face.getXOffset(), face.getYOffset(),
+                        face.getZOffset(), color);
+            }
+        }
     }
 
     /**
@@ -164,37 +285,6 @@ public final class CleanroomScene implements ScenePlatform, LegacyBlockModels.Ba
             if (input != null) return readStructure(input);
         }
         throw new IOException("Unknown structure: " + name);
-    }
-
-    /**
-     * Reads the first palette and the blocks of a gzip-compressed structure template.
-     *
-     * @param input compressed template.
-     * @return structure in template coordinates.
-     * @throws IOException if the stream is unreadable or the template is malformed.
-     */
-    public static StructureNode readStructure(InputStream input) throws IOException {
-        NBTTagCompound template = CompressedStreamTools.readCompressed(input);
-        NBTTagList paletteTags = template.getTagList("palette", 10);
-        if (paletteTags.tagCount() == 0) throw new IOException("Missing structure palette");
-        IBlockState[] palette = new IBlockState[paletteTags.tagCount()];
-        for (int i = 0; i < palette.length; i++) palette[i] = NBTUtil.readBlockState(paletteTags.getCompoundTagAt(i));
-        NBTTagList blocks = template.getTagList("blocks", 10);
-        StructureNode structure = new StructureNode(PLATFORM);
-        for (int i = 0; i < blocks.tagCount(); i++) {
-            NBTTagCompound entry = blocks.getCompoundTagAt(i);
-            NBTTagList pos = entry.getTagList("pos", 3);
-            int state = entry.getInteger("state");
-            if (pos.tagCount() != 3 || state < 0 || state >= palette.length) {
-                throw new IOException("Invalid structure block entry " + i);
-            }
-            try {
-                structure.setBlock(pos.getIntAt(0), pos.getIntAt(1), pos.getIntAt(2), palette[state]);
-            } catch (IllegalArgumentException invalid) {
-                throw new IOException("Invalid structure block entry " + i, invalid);
-            }
-        }
-        return structure;
     }
 
     /**
@@ -304,100 +394,38 @@ public final class CleanroomScene implements ScenePlatform, LegacyBlockModels.Ba
      */
     @Override
     public LegacyBlockModels.Surface bake(Object nativeState) {
+        return bake(nativeState, false);
+    }
+
+    /**
+     * @param nativeState resolved Minecraft block state
+     * @param lit         whether to keep normals and biome tint with scene lighting
+     * @return baked surface, or null if there is no block model
+     */
+    LegacyBlockModels.Surface bake(Object nativeState, boolean lit) {
         IBlockState state = (IBlockState) nativeState;
+        Block block = state.getBlock();
+        String chest = chestTexture(block);
+        if (chest != null) return LegacyChestModel.bake(chest, block.getMetaFromState(state), lit);
+        // Banners, beds, shulker boxes and skulls have no block model; their tile entity renderer draws them.
         if (state.getRenderType() != EnumBlockRenderType.MODEL) return null;
         Minecraft minecraft = Minecraft.getMinecraft();
         IBakedModel model = minecraft.getBlockRendererDispatcher().getModelForState(state);
         LegacySceneQuads vertices = new LegacySceneQuads();
         float[] buffer = new float[4];
-        append(vertices, state, model.getQuads(state, null, 0), minecraft, buffer);
+        append(vertices, state, model.getQuads(state, null, 0), minecraft, buffer, lit);
         for (EnumFacing face : EnumFacing.VALUES) {
-            append(vertices, state, model.getQuads(state, face, 0), minecraft, buffer);
+            append(vertices, state, model.getQuads(state, face, 0), minecraft, buffer, lit);
         }
         Mesh3D mesh = vertices.build();
         if (mesh == null) return null;
-        Material.AlphaMode alpha = switch (state.getBlock().getRenderLayer()) {
+        Material.AlphaMode alpha = switch (block.getRenderLayer()) {
             case SOLID -> Material.AlphaMode.OPAQUE;
             case CUTOUT, CUTOUT_MIPPED -> Material.AlphaMode.CUTOUT;
             case TRANSLUCENT -> Material.AlphaMode.TRANSLUCENT;
         };
-        // Face shading is baked like in the world, so scene lights do not change Minecraft blocks.
-        return new LegacyBlockModels.Surface(mesh, new Material(0xFFFFFFFF, ATLAS, Material.Shading.UNLIT, alpha, 0.1f,
+        var shading = lit ? Material.Shading.LIT : Material.Shading.UNLIT;
+        return new LegacyBlockModels.Surface(mesh, new Material(0xFFFFFFFF, ATLAS, shading, alpha, 0.1f,
                 Material.Culling.BACK));
-    }
-
-    /**
-     * Converts metadata with the block's own mapping.
-     *
-     * @param block block owning the mapping.
-     * @param meta  metadata from 0 to 15.
-     * @return the matching state.
-     */
-    @SuppressWarnings("deprecation")
-    private static IBlockState stateFromMeta(Block block, int meta) {
-        if (meta > 15) throw new IllegalArgumentException("Block metadata must be 0..15: " + meta);
-        return block.getStateFromMeta(meta);
-    }
-
-    /**
-     * Applies one parsed property value.
-     *
-     * @param state    current state.
-     * @param property property of the block.
-     * @param value    property value as written in the string.
-     * @param spec     source string for error messages.
-     * @param <T>      property value type.
-     * @return the updated state.
-     */
-    private static <T extends Comparable<T>> IBlockState withValue(IBlockState state, IProperty<T> property, String value,
-                                                                   BlockSpec spec) {
-        var parsed = property.parseValue(value);
-        if (!parsed.isPresent()) {
-            throw new IllegalArgumentException("Invalid value '" + value + "' for property '" + property.getName()
-                    + "' in " + spec);
-        }
-        return state.withProperty(property, parsed.get());
-    }
-
-    /**
-     * Unpacks the positions and atlas UVs without assuming a fixed byte stride for modded models.
-     *
-     * @param out       accumulator for block-local quads.
-     * @param state     state providing block tints.
-     * @param quads     general or face-specific quads.
-     * @param minecraft client providing block tints.
-     * @param buffer    scratch space for one vertex element of up to four components.
-     */
-    private static void append(LegacySceneQuads out, IBlockState state, List<BakedQuad> quads, Minecraft minecraft,
-                               float[] buffer) {
-        for (BakedQuad quad : quads) {
-            VertexFormat format = quad.getFormat();
-            int position = -1, uv = -1;
-            for (int i = 0; i < format.getElementCount(); i++) {
-                var element = format.getElement(i);
-                switch (element.getUsage()) {
-                    case POSITION -> position = i;
-                    case UV -> {
-                        if (element.getIndex() == 0) uv = i;
-                    }
-                }
-            }
-            if (position < 0 || uv < 0) continue;
-            int tint = quad.hasTintIndex()
-                    ? minecraft.getBlockColors().colorMultiplier(state, null, null, quad.getTintIndex()) : -1;
-            EnumFacing face = quad.getFace();
-            int color = 0xFF000000 | tint;
-            if (quad.shouldApplyDiffuseLighting()) {
-                color = LegacySceneQuads.shade(color, face.getXOffset(), face.getYOffset(), face.getZOffset());
-            }
-            int[] data = quad.getVertexData();
-            for (int i = 0; i < 4; i++) {
-                LightUtil.unpack(data, buffer, format, i, position);
-                float x = buffer[0], y = buffer[1], z = buffer[2];
-                LightUtil.unpack(data, buffer, format, i, uv);
-                out.vertex(x, y, z, buffer[0], buffer[1], face.getXOffset(), face.getYOffset(),
-                        face.getZOffset(), color);
-            }
-        }
     }
 }

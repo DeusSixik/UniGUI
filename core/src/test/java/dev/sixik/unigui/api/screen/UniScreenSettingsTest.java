@@ -8,11 +8,14 @@ import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class UniScreenSettingsTest {
+    private static Widget widget() {
+        return (Widget) Proxy.newProxyInstance(Widget.class.getClassLoader(), new Class<?>[]{Widget.class},
+                (proxy, method, args) -> null);
+    }
+
     @Test
     void defaultFont_roundTripsAndCanBeReset() {
         UniScreen screen = new UniScreen(widget());
@@ -51,10 +54,5 @@ class UniScreenSettingsTest {
         assertFalse(handler.keyPressed(66, 12, 3));
         assertFalse(handler.keyReleased(65, 12, 3));
         assertFalse(handler.textInput('a', 0));
-    }
-
-    private static Widget widget() {
-        return (Widget) Proxy.newProxyInstance(Widget.class.getClassLoader(), new Class<?>[]{Widget.class},
-                (proxy, method, args) -> null);
     }
 }

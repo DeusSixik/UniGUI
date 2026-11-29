@@ -4,7 +4,9 @@ import dev.sixik.unigui.api.widget.Widget;
 
 import java.util.Objects;
 
-/** Routed event отпускания клавиши. */
+/**
+ * Routed event отпускания клавиши.
+ */
 public final class KeyReleasedEvent extends BaseEvent implements RoutableWidgetEvent {
     public static final EventType<KeyReleasedEvent> TYPE = EventType.create("key.released");
 

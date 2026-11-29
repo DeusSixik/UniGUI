@@ -1,12 +1,6 @@
 package dev.sixik.unigui.api.scene;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.docs.WikiThrows;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.render.TextureHandle;
 
 import java.util.Objects;
@@ -14,12 +8,12 @@ import java.util.Objects;
 /**
  * Immutable surface settings for a mesh.
  *
- * @param colorArgb ARGB tint multiplied by the vertex and texture colors.
- * @param texture backend texture, or null for an untextured surface.
- * @param shading lighting mode.
- * @param alphaMode alpha handling mode.
+ * @param colorArgb   ARGB tint multiplied by the vertex and texture colors.
+ * @param texture     backend texture, or null for an untextured surface.
+ * @param shading     lighting mode.
+ * @param alphaMode   alpha handling mode.
  * @param alphaCutoff minimum alpha kept in {@link AlphaMode#CUTOUT} mode, in [0, 1].
- * @param culling triangle faces to cull.
+ * @param culling     triangle faces to cull.
  */
 @WikiPage(
         title = "Material", slug = "scene-material",
@@ -53,8 +47,13 @@ import java.util.Objects;
                         Material.AlphaMode.TRANSLUCENT, 0.5f, Material.Culling.NONE);
                 node.setMaterial(glass);
                 """))
-public record Material(int colorArgb, TextureHandle texture, Shading shading,
-                       AlphaMode alphaMode, float alphaCutoff, Culling culling) {
+public record Material(
+        @WikiParameter(description = "ARGB tint multiplied by vertex and texture colors.") int colorArgb,
+        @WikiParameter(description = "Backend texture handle, or null for an untextured surface.") TextureHandle texture,
+        @WikiParameter(description = "Scene lighting mode.") Shading shading,
+        @WikiParameter(description = "Alpha handling mode.") AlphaMode alphaMode,
+        @WikiParameter(description = "Minimum alpha in CUTOUT mode, in [0, 1].") float alphaCutoff,
+        @WikiParameter(description = "Faces excluded from rendering.") Culling culling) {
     /**
      * Opaque white unlit surface with back-face culling.
      */
@@ -64,13 +63,13 @@ public record Material(int colorArgb, TextureHandle texture, Shading shading,
     /**
      * Validates and stores surface settings.
      *
-     * @param colorArgb ARGB tint.
-     * @param texture backend texture, or null.
-     * @param shading lighting mode.
-     * @param alphaMode alpha handling mode.
+     * @param colorArgb   ARGB tint.
+     * @param texture     backend texture, or null.
+     * @param shading     lighting mode.
+     * @param alphaMode   alpha handling mode.
      * @param alphaCutoff alpha threshold in [0, 1].
-     * @param culling triangle faces to cull.
-     * @throws NullPointerException if shading, alphaMode or culling is null.
+     * @param culling     triangle faces to cull.
+     * @throws NullPointerException     if shading, alphaMode or culling is null.
      * @throws IllegalArgumentException if alphaCutoff is outside [0, 1] or NaN.
      */
     @WikiMethod(section = "Surface", sectionOrder = 10, order = 10,

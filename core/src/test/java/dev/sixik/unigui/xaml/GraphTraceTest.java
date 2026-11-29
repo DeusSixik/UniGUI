@@ -7,10 +7,7 @@ import dev.sixik.unigui.xaml.logic.GraphTrace;
 import dev.sixik.unigui.xaml.preview.ComponentPreview;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 final class GraphTraceTest {
     private static final String COMPONENT = """

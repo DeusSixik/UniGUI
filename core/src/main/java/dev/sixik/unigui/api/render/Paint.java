@@ -1,21 +1,15 @@
 package dev.sixik.unigui.api.render;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 
 /**
- * Параметры заливки или обводки draw-команды.
+ * Fill or stroke styling parameters for a draw command.
  *
- * <p>{@code Paint} хранит цвет, stroke/fill режим, толщину линии, blend mode и dash pattern.
- * Объект изменяемый для удобной fluent-настройки, но {@link DrawCommand} делает копию paint при
- * записи, поэтому дальнейшие изменения не влияют на уже добавленные команды.</p>
+ * <p>{@code Paint} holds color, stroke/fill mode, line thickness, blend mode, and dash pattern.
+ * The object is mutable for convenient fluent configuration, while {@link DrawCommand} copies the paint
+ * upon recording so subsequent mutations do not affect previously added commands.</p>
  */
 @AiDoc(
         summary = "Styling descriptor for draw commands configuring RGBA colors, stroke widths, fill/stroke modes, Porter-Duff blending, and dashed lines.",
@@ -86,17 +80,17 @@ import dev.sixik.unigui.api.math.MutableColor;
         order = 20)
 public final class Paint {
     private final MutableColor color = new MutableColor();
+    private final MutableColor endColor = new MutableColor();
     private float strokeWidth;
     private boolean stroke;
     private BlendMode blendMode = BlendMode.NORMAL;
     private float dashLength;
     private float dashGap;
     private float dashOffset;
-    private final MutableColor endColor = new MutableColor();
     private boolean gradient;
 
     /**
-     * Создаёт paint с параметрами по умолчанию: белый цвет заливки, без обводки, нормальный blend mode.
+     * Creates a paint with default parameters: white fill color, no stroke, normal blend mode.
      */
     @WikiMethod(
             title = "<key:paint.method.constructor.title>",
@@ -108,10 +102,10 @@ public final class Paint {
     }
 
     /**
-     * Создаёт fill paint.
+     * Creates a fill paint.
      *
-     * @param color цвет заливки
-     * @return новый paint
+     * @param color fill color
+     * @return new paint
      */
     @WikiMethod(
             title = "<key:paint.method.fill.title>",
@@ -125,11 +119,11 @@ public final class Paint {
     }
 
     /**
-     * Создаёт stroke paint.
+     * Creates a stroke paint.
      *
-     * @param color цвет обводки
-     * @param width толщина обводки в UI-пикселях
-     * @return новый paint
+     * @param color stroke color
+     * @param width stroke width in UI pixels
+     * @return new paint
      */
     @WikiMethod(
             title = "<key:paint.method.stroke_factory.title>",
@@ -142,8 +136,12 @@ public final class Paint {
         return new Paint().color(color).stroke(true).strokeWidth(width);
     }
 
+    private static float sanitizeDash(float value) {
+        return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
+    }
+
     /**
-     * @return mutable цвет paint'а
+     * @return mutable paint color
      */
     @WikiMethod(
             title = "<key:paint.method.color_get.title>",
@@ -157,10 +155,10 @@ public final class Paint {
     }
 
     /**
-     * Задаёт цвет paint'а.
+     * Sets the paint color.
      *
-     * @param color новый цвет
-     * @return этот paint для fluent-настройки
+     * @param color new color
+     * @return this paint for fluent configuration
      */
     @WikiMethod(
             title = "<key:paint.method.color_set.title>",
@@ -175,7 +173,7 @@ public final class Paint {
     }
 
     /**
-     * @return {@code true}, если у линии задан конечный цвет (градиент вдоль линии)
+     * @return {@code true} if the line has an end color (gradient along the line)
      */
     @WikiMethod(
             title = "<key:paint.method.has_gradient.title>",
@@ -189,9 +187,9 @@ public final class Paint {
     }
 
     /**
-     * Конечный цвет градиента линии. Имеет смысл, только если {@link #hasGradient()} возвращает {@code true}.
+     * End color of the line gradient. Meaningful only when {@link #hasGradient()} returns {@code true}.
      *
-     * @return mutable конечный цвет
+     * @return mutable end color
      */
     @WikiMethod(
             title = "<key:paint.method.end_color_get.title>",
@@ -205,12 +203,12 @@ public final class Paint {
     }
 
     /**
-     * Делает линию градиентной: цвет плавно переходит от {@link #color()} в начале линии к {@code endColor} в
-     * её конце. Учитывается только линиями ({@code line}, {@code addLine}); остальные фигуры рисуются цветом
-     * {@link #color()}.
+     * Makes a line gradient: color smoothly interpolates from {@link #color()} at the start of the line
+     * to {@code endColor} at its end. Honored only by lines ({@code line}, {@code addLine}); other shapes
+     * are drawn using {@link #color()}.
      *
-     * @param endColor цвет в конце линии; {@code null} убирает градиент
-     * @return этот paint для fluent-настройки
+     * @param endColor color at the end of the line; {@code null} removes the gradient
+     * @return this paint for fluent configuration
      */
     @WikiMethod(
             title = "<key:paint.method.gradient_to.title>",
@@ -229,9 +227,9 @@ public final class Paint {
     }
 
     /**
-     * Убирает градиент линии: она снова рисуется одним цветом {@link #color()}.
+     * Removes the line gradient so it is drawn with a single {@link #color()} again.
      *
-     * @return этот paint для fluent-настройки
+     * @return this paint for fluent configuration
      */
     @WikiMethod(
             title = "<key:paint.method.clear_gradient.title>",
@@ -247,7 +245,7 @@ public final class Paint {
     }
 
     /**
-     * @return толщина stroke в UI-пикселях
+     * @return stroke width in UI pixels
      */
     @WikiMethod(
             title = "<key:paint.method.stroke_width_get.title>",
@@ -261,10 +259,10 @@ public final class Paint {
     }
 
     /**
-     * Задаёт толщину stroke.
+     * Sets the stroke width.
      *
-     * @param strokeWidth толщина в UI-пикселях
-     * @return этот paint для fluent-настройки
+     * @param strokeWidth width in UI pixels
+     * @return this paint for fluent configuration
      */
     @WikiMethod(
             title = "<key:paint.method.stroke_width_set.title>",
@@ -279,7 +277,7 @@ public final class Paint {
     }
 
     /**
-     * @return {@code true}, если paint описывает обводку, а не заливку
+     * @return {@code true} if the paint describes a stroke rather than a fill
      */
     @WikiMethod(
             title = "<key:paint.method.is_stroke.title>",
@@ -293,10 +291,10 @@ public final class Paint {
     }
 
     /**
-     * Переключает paint между stroke и fill.
+     * Switches the paint between stroke and fill.
      *
-     * @param stroke {@code true} для stroke, {@code false} для fill
-     * @return этот paint для fluent-настройки
+     * @param stroke {@code true} for stroke, {@code false} for fill
+     * @return this paint for fluent configuration
      */
     @WikiMethod(
             title = "<key:paint.method.stroke_mode_set.title>",
@@ -311,7 +309,7 @@ public final class Paint {
     }
 
     /**
-     * @return blend mode paint'а
+     * @return paint blend mode
      */
     @WikiMethod(
             title = "<key:paint.method.blend_mode_get.title>",
@@ -325,10 +323,10 @@ public final class Paint {
     }
 
     /**
-     * Задаёт blend mode.
+     * Sets the blend mode.
      *
-     * @param blendMode режим смешивания; {@code null} превращается в {@link BlendMode#NORMAL}
-     * @return этот paint для fluent-настройки
+     * @param blendMode blending mode; {@code null} falls back to {@link BlendMode#NORMAL}
+     * @return this paint for fluent configuration
      */
     @WikiMethod(
             title = "<key:paint.method.blend_mode_set.title>",
@@ -343,7 +341,7 @@ public final class Paint {
     }
 
     /**
-     * @return {@code true}, если stroke должен рисоваться пунктиром
+     * @return {@code true} if the stroke should be drawn dashed
      */
     @WikiMethod(
             title = "<key:paint.method.dashed.title>",
@@ -357,7 +355,7 @@ public final class Paint {
     }
 
     /**
-     * @return длина видимого dash-сегмента
+     * @return length of a visible dash segment
      */
     @WikiMethod(
             title = "<key:paint.method.dash_length_get.title>",
@@ -371,7 +369,7 @@ public final class Paint {
     }
 
     /**
-     * @return длина gap между dash-сегментами
+     * @return length of the gap between dash segments
      */
     @WikiMethod(
             title = "<key:paint.method.dash_gap_get.title>",
@@ -385,7 +383,7 @@ public final class Paint {
     }
 
     /**
-     * @return смещение dash pattern
+     * @return dash pattern offset
      */
     @WikiMethod(
             title = "<key:paint.method.dash_offset_get.title>",
@@ -399,11 +397,11 @@ public final class Paint {
     }
 
     /**
-     * Задаёт dash pattern для stroke-линий.
+     * Sets the dash pattern for stroke lines.
      *
-     * @param length длина видимого сегмента
-     * @param gap длина промежутка
-     * @return этот paint для fluent-настройки
+     * @param length visible segment length
+     * @param gap    gap length
+     * @return this paint for fluent configuration
      */
     @WikiMethod(
             title = "<key:paint.method.dash_set.title>",
@@ -419,10 +417,10 @@ public final class Paint {
     }
 
     /**
-     * Задаёт смещение dash pattern.
+     * Sets the dash pattern offset.
      *
-     * @param dashOffset смещение pattern
-     * @return этот paint для fluent-настройки
+     * @param dashOffset pattern offset
+     * @return this paint for fluent configuration
      */
     @WikiMethod(
             title = "<key:paint.method.dash_offset_set.title>",
@@ -437,9 +435,9 @@ public final class Paint {
     }
 
     /**
-     * Очищает dash pattern.
+     * Clears the dash pattern.
      *
-     * @return этот paint для fluent-настройки
+     * @return this paint for fluent configuration
      */
     @WikiMethod(
             title = "<key:paint.method.clear_dash.title>",
@@ -456,7 +454,7 @@ public final class Paint {
     }
 
     /**
-     * @return независимая копия paint'а
+     * @return independent copy of the paint
      */
     @WikiMethod(
             title = "<key:paint.method.copy.title>",
@@ -471,7 +469,9 @@ public final class Paint {
         return copy;
     }
 
-    /** Копирует состояние paint в уже существующий объект без создания нового paint. */
+    /**
+     * Copies paint state into an existing instance without allocating a new paint.
+     */
     Paint copyFrom(Paint source) {
         if (source == null) {
             return reset();
@@ -488,7 +488,9 @@ public final class Paint {
         return this;
     }
 
-    /** Сбрасывает paint в состояние по умолчанию для повторного использования draw command. */
+    /**
+     * Resets the paint to default state for draw command reuse.
+     */
     Paint reset() {
         color.set(1.0f, 1.0f, 1.0f, 1.0f);
         strokeWidth = 0.0f;
@@ -498,9 +500,5 @@ public final class Paint {
         dashGap = 0.0f;
         dashOffset = 0.0f;
         return clearGradient();
-    }
-
-    private static float sanitizeDash(float value) {
-        return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
     }
 }

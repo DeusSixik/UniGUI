@@ -9,10 +9,7 @@ import dev.sixik.unigui.xaml.load.LoadOptions;
 import dev.sixik.unigui.xaml.load.XamlLoadException;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 final class StyleResourceTest {
     private static final String DOC = """
@@ -37,6 +34,17 @@ final class StyleResourceTest {
 
     private static float opacity(Widget widget) {
         return ((dev.sixik.unigui.impl.widget.WidgetBase) widget).opacity();
+    }
+
+    private static void assertRejected(String doc, String fragment) {
+        XamlLoadException failure = assertThrows(XamlLoadException.class, () -> Xaml.load(doc), fragment);
+        assertTrue(failure.getMessage().contains(fragment), "expected '" + fragment + "' in: " + failure.getMessage());
+        assertTrue(failure.diagnostics().get(0).hasLocation(), failure.getMessage());
+    }
+
+    private static String withStyle(String style, String use) {
+        return "<VBox><VBox.Resources>" + style.replace("<Style ", "<Style xmlns:x=\"https://unigui.dev/xaml\" ")
+                + "</VBox.Resources>" + use + "</VBox>";
     }
 
     @Test
@@ -69,6 +77,8 @@ final class StyleResourceTest {
         assertEquals("Label", ((Label) Xaml.get(root, "dim")).text());
     }
 
+    // ------------------------------------------------------------------ ошибки
+
     @Test
     void stylesCanComeFromAnOuterScope() {
         Widget root = Xaml.load("""
@@ -84,26 +94,13 @@ final class StyleResourceTest {
         XamlBindingContext data = XamlBindingContext.empty();
         var name = data.mutable("user.name", String.class, "Steve");
         Widget label = Xaml.load("""
-                <Label id="l">
-                  <Label.Resources><Style x:Key="Named" xmlns:x="https://unigui.dev/xaml"><Setter Property="text" Value="{Binding user.name}"/></Style></Label.Resources>
-                </Label>""".replace("<Label id=\"l\">", "<Label id=\"l\" Style=\"Named\">"),
+                        <Label id="l">
+                          <Label.Resources><Style x:Key="Named" xmlns:x="https://unigui.dev/xaml"><Setter Property="text" Value="{Binding user.name}"/></Style></Label.Resources>
+                        </Label>""".replace("<Label id=\"l\">", "<Label id=\"l\" Style=\"Named\">"),
                 LoadOptions.DEFAULT.bindingContext(data));
         assertEquals("Steve", ((Label) label).text());
         name.set("Alex");
         assertEquals("Alex", ((Label) label).text(), "a binding inside a style stays live");
-    }
-
-    // ------------------------------------------------------------------ ошибки
-
-    private static void assertRejected(String doc, String fragment) {
-        XamlLoadException failure = assertThrows(XamlLoadException.class, () -> Xaml.load(doc), fragment);
-        assertTrue(failure.getMessage().contains(fragment), "expected '" + fragment + "' in: " + failure.getMessage());
-        assertTrue(failure.diagnostics().get(0).hasLocation(), failure.getMessage());
-    }
-
-    private static String withStyle(String style, String use) {
-        return "<VBox><VBox.Resources>" + style.replace("<Style ", "<Style xmlns:x=\"https://unigui.dev/xaml\" ")
-                + "</VBox.Resources>" + use + "</VBox>";
     }
 
     @Test

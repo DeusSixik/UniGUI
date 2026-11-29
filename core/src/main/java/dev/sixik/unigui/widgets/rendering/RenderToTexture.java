@@ -11,6 +11,7 @@ import dev.sixik.unigui.api.docs.WikiSection;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.UIContext;
+import dev.sixik.unigui.api.debug.UiProfiler;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.layout.LayoutSize;
 import dev.sixik.unigui.api.math.MutableColor;
@@ -878,7 +879,7 @@ public class RenderToTexture extends WidgetBase {
         RenderTarget target = renderer.renderToTarget(width, height, targetOptions, coordinateScale,
                 offscreen -> paintContent(offscreen, bounds, logicalWidth, logicalHeight, !rawPass),
                 rawPass ? destination -> renderRawPass(backend, destination, logicalWidth, logicalHeight,
-                        coordinateScale) : null);
+                        coordinateScale) : null, UiProfiler.active(uiContext()));
         TextureHandle source = target.colorTexture();
         if (texture == null || texture.source() != source) texture = new SampledTexture(source, filter);
         textureWidth = width;

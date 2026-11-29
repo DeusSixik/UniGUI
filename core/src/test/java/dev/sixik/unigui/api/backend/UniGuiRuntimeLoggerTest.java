@@ -24,30 +24,40 @@ class UniGuiRuntimeLoggerTest {
         }
     }
 
-    private static final class TestBackend implements UniGuiBackend {
-        private final List<String> calls;
-
-        private TestBackend(List<String> calls) {
-            this.calls = calls;
-        }
+    private record TestBackend(List<String> calls) implements UniGuiBackend {
 
         @Override
-        public void openScreen(UniScreen screen) {
-            throw new UnsupportedOperationException();
-        }
+            public void openScreen(UniScreen screen) {
+                throw new UnsupportedOperationException();
+            }
 
-        @Override
-        public UniGuiLogger logger(String name) {
-            return new UniGuiLogger() {
-                @Override public void debug(String message, Object... arguments) { record("DEBUG", message, arguments); }
-                @Override public void info(String message, Object... arguments) { record("INFO", message, arguments); }
-                @Override public void warn(String message, Object... arguments) { record("WARN", message, arguments); }
-                @Override public void error(String message, Object... arguments) { record("ERROR", message, arguments); }
+            @Override
+            public UniGuiLogger logger(String name) {
+                return new UniGuiLogger() {
+                    @Override
+                    public void debug(String message, Object... arguments) {
+                        record("DEBUG", message, arguments);
+                    }
 
-                private void record(String level, String message, Object... arguments) {
-                    calls.add(level + ":" + message + ":" + arguments[0]);
-                }
-            };
+                    @Override
+                    public void info(String message, Object... arguments) {
+                        record("INFO", message, arguments);
+                    }
+
+                    @Override
+                    public void warn(String message, Object... arguments) {
+                        record("WARN", message, arguments);
+                    }
+
+                    @Override
+                    public void error(String message, Object... arguments) {
+                        record("ERROR", message, arguments);
+                    }
+
+                    private void record(String level, String message, Object... arguments) {
+                        calls.add(level + ":" + message + ":" + arguments[0]);
+                    }
+                };
+            }
         }
-    }
 }

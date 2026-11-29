@@ -5,13 +5,7 @@ import dev.sixik.unigui.api.scene.Mesh3D;
 import dev.sixik.unigui.api.scene.ScenePlatform;
 import dev.sixik.unigui.api.scene.StructureNode;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.WeakHashMap;
+import java.util.*;
 
 /**
  * Baked block geometry for the 1.7.10 and 1.12.2 scene renderer, shared by every
@@ -27,56 +21,6 @@ public final class LegacyBlockModels {
      * Marker stored for states without supported geometry, so they are not baked every frame.
      */
     private static final Object NO_GEOMETRY = new Object();
-
-    /**
-     * Version-specific source of block geometry.
-     */
-    public interface Baker {
-        /**
-         * @return the platform that resolves {@link dev.sixik.unigui.api.scene.BlockNode} sources.
-         */
-        ScenePlatform platform();
-
-        /**
-         * @return a counter that changes whenever the block atlas is rebuilt.
-         */
-        int resourceGeneration();
-
-        /**
-         * Builds the geometry of one block state.
-         *
-         * @param state a native state returned by {@link #platform()}.
-         * @return block-local geometry, or null for a block without supported geometry.
-         */
-        Surface bake(Object state);
-
-        /**
-         * Tells whether a block fills its cell and hides the faces of its neighbours.
-         *
-         * @param state a native state returned by {@link #platform()}.
-         * @return true for an opaque full cube.
-         */
-        default boolean isOpaqueCube(Object state) {
-            return false;
-        }
-    }
-
-    /**
-     * A block's atlas geometry and material.
-     *
-     * @param mesh     block-local triangles.
-     * @param material atlas texture, shading and blend mode.
-     */
-    public record Surface(Mesh3D mesh, Material material) {
-        /**
-         * @throws NullPointerException if the mesh or material is null.
-         */
-        public Surface {
-            Objects.requireNonNull(mesh, "mesh");
-            Objects.requireNonNull(material, "material");
-        }
-    }
-
     /**
      * Version-specific geometry source.
      */
@@ -226,6 +170,55 @@ public final class LegacyBlockModels {
             return neighbour != null && baker.isOpaqueCube(neighbour);
         }
         return false;
+    }
+
+    /**
+     * Version-specific source of block geometry.
+     */
+    public interface Baker {
+        /**
+         * @return the platform that resolves {@link dev.sixik.unigui.api.scene.BlockNode} sources.
+         */
+        ScenePlatform platform();
+
+        /**
+         * @return a counter that changes whenever the block atlas is rebuilt.
+         */
+        int resourceGeneration();
+
+        /**
+         * Builds the geometry of one block state.
+         *
+         * @param state a native state returned by {@link #platform()}.
+         * @return block-local geometry, or null for a block without supported geometry.
+         */
+        Surface bake(Object state);
+
+        /**
+         * Tells whether a block fills its cell and hides the faces of its neighbours.
+         *
+         * @param state a native state returned by {@link #platform()}.
+         * @return true for an opaque full cube.
+         */
+        default boolean isOpaqueCube(Object state) {
+            return false;
+        }
+    }
+
+    /**
+     * A block's atlas geometry and material.
+     *
+     * @param mesh     block-local triangles.
+     * @param material atlas texture, shading and blend mode.
+     */
+    public record Surface(Mesh3D mesh, Material material) {
+        /**
+         * @throws NullPointerException if the mesh or material is null.
+         */
+        public Surface {
+            Objects.requireNonNull(mesh, "mesh");
+            Objects.requireNonNull(material, "material");
+        }
     }
 
     /**

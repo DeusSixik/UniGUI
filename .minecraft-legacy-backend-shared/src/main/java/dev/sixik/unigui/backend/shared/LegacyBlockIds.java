@@ -138,15 +138,6 @@ public final class LegacyBlockIds {
     }
 
     /**
-     * Old id with metadata.
-     *
-     * @param id   namespaced old id.
-     * @param meta metadata from 0 to 15.
-     */
-    public record Legacy(String id, int meta) {
-    }
-
-    /**
      * Rewrites a block spec for an old registry.
      *
      * @param spec       parsed block string.
@@ -263,5 +254,14 @@ public final class LegacyBlockIds {
      */
     private static void item(String modern, String legacy, int meta) {
         ITEMS.put(modern, new Legacy("minecraft:" + legacy, meta));
+    }
+
+    /**
+     * Old id with metadata.
+     *
+     * @param id   namespaced old id.
+     * @param meta metadata from 0 to 15.
+     */
+    public record Legacy(String id, int meta) {
     }
 }

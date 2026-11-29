@@ -1,24 +1,18 @@
 package dev.sixik.unigui.api.style;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 
 import java.util.Map;
 
 /**
- * Неизменяемое представление набора style-свойств виджета.
+ * Immutable view of a widget's style property set.
  *
- * <p>{@code Style} хранит значения по типизированным ключам {@link StyleKey} и состояниям
- * {@link WidgetState}. Один и тот же ключ может иметь обычное значение для {@link WidgetState#NORMAL}
- * и override для состояний вроде {@link WidgetState#HOVERED} или {@link WidgetState#PRESSED}.</p>
+ * <p>{@code Style} stores values keyed by typed {@link StyleKey} and {@link WidgetState}.
+ * The same key can hold a base value for {@link WidgetState#NORMAL} alongside overrides for
+ * states such as {@link WidgetState#HOVERED} or {@link WidgetState#PRESSED}.</p>
  *
- * <p>Виджет обычно не создаёт {@code Style} напрямую. Он получает его из {@link Theme},
- * {@link StylePack} или локального style-scope, а затем читает нужные значения через
+ * <p>Widgets typically do not construct a {@code Style} directly. Instead, they obtain one from a
+ * {@link Theme}, {@link StylePack}, or local style scope, and read values via
  * {@link #get(StyleKey, WidgetState, Object)}.</p>
  *
  * <pre>{@code
@@ -64,19 +58,21 @@ import java.util.Map;
 @WikiExample(title = "<key:style.example.inline.title>",
         code = "<key:style.example.inline.code>", order = 10)
 public interface Style {
-    /** Пустой стиль, который всегда возвращает переданный fallback. */
+    /**
+     * Empty style that always returns the supplied fallback.
+     */
     Style EMPTY = new Style() {
     };
 
     /**
-     * Парсит одиночный XML-элемент {@code <Style>} через стандартный registry свойств.
+     * Parses a single XML {@code <Style>} element using the built-in property registry.
      *
-     * <p>Метод читает только style-свойства: {@code <Setter>} и {@code <State>}. Атрибуты уровня
-     * {@link StyleDefinition}, {@code <Event>} и связи с renderer'ом не попадают в {@code Style};
-     * для полного style pack'а используй {@link StylePack#from(String)}.</p>
+     * <p>Reads only style properties: {@code <Setter>} and {@code <State>}. {@link StyleDefinition}-level
+     * attributes, {@code <Event>} bindings, and renderer references are not captured in {@code Style};
+     * for a complete style pack, use {@link StylePack#from(String)}.</p>
      *
-     * @param xml XML с корневым элементом {@code <Style>}
-     * @return загруженный стиль
+     * @param xml XML with a {@code <Style>} root element
+     * @return parsed style
      */
     @AiDoc(section = "Parsing", sectionOrder = 10, order = 10,
             summary = "Parses one XML `<Style>` element with the built-in property registry.")
@@ -88,11 +84,11 @@ public interface Style {
     }
 
     /**
-     * Парсит одиночный XML-элемент {@code <Style>} через указанный registry свойств.
+     * Parses a single XML {@code <Style>} element using the specified property registry.
      *
-     * @param xml XML с корневым элементом {@code <Style>}
-     * @param registry registry известных style-свойств
-     * @return загруженный стиль
+     * @param xml      XML with a {@code <Style>} root element
+     * @param registry registry of known style properties
+     * @return parsed style
      */
     @AiDoc(section = "Parsing", sectionOrder = 10, order = 20,
             summary = "Parses one XML `<Style>` element with a custom property registry.")
@@ -106,12 +102,12 @@ public interface Style {
     }
 
     /**
-     * Разбирает встроенные объявления, например {@code "background: #7a1f1f; radius: 8;"}.
-     * Короткая форма пропускает ошибочные объявления; для получения
-     * диагностики используй {@link StyleTextParser#parseEditor(String)}.
+     * Parses inline declarations such as {@code "background: #7a1f1f; radius: 8;"}.
+     * This shorthand skips invalid declarations; to inspect diagnostics, use
+     * {@link StyleTextParser#parseEditor(String)}.
      *
-     * @param text объявления встроенного стиля
-     * @return разобранный стиль
+     * @param text inline style declarations
+     * @return parsed style
      */
     @AiDoc(section = "Parsing", sectionOrder = 10, order = 30,
             summary = "Parses semicolon-separated inline declarations and skips invalid entries.")
@@ -123,28 +119,27 @@ public interface Style {
     }
 
     /**
-     * Возвращает версию стиля для кэшей и invalidation.
+     * Returns the style version for caching and invalidation.
      *
-     * <p>Версия должна меняться при любом изменении значений. Неизменяемые стили могут
-     * возвращать {@code 0}.</p>
+     * <p>The version must change whenever values are modified. Immutable styles may return {@code 0}.</p>
      *
-     * @return монотонный или агрегированный номер версии
+     * @return monotonic or aggregated version number
      */
     default long version() {
         return 0L;
     }
 
     /**
-     * Возвращает значение свойства для указанного состояния.
+     * Returns the property value for the specified state.
      *
-     * <p>Реализация может сама делать fallback на {@link WidgetState#NORMAL}. Если значение
-     * не найдено, возвращается {@code fallback}.</p>
+     * <p>Implementations may fall back to {@link WidgetState#NORMAL}. If no value is found,
+     * {@code fallback} is returned.</p>
      *
-     * @param key типизированный ключ свойства
-     * @param state состояние виджета; {@code null} трактуется как {@link WidgetState#NORMAL}
-     * @param fallback значение по умолчанию
-     * @return найденное значение или {@code fallback}
-     * @param <T> Java-тип свойства
+     * @param key      typed property key
+     * @param state    widget state; {@code null} is treated as {@link WidgetState#NORMAL}
+     * @param fallback default value
+     * @param <T>      Java type of the property
+     * @return resolved value or {@code fallback}
      */
     @AiDoc(section = "Reading", sectionOrder = 20, order = 10,
             summary = "Reads a typed property for a widget state, using the supplied fallback when absent.")
@@ -159,22 +154,22 @@ public interface Style {
     }
 
     /**
-     * Возвращает снимок всех значений, сгруппированных по состояниям.
+     * Returns a snapshot of all values grouped by widget state.
      *
-     * <p>Метод нужен редактору, сериализации и отладочным инспекторам. Возвращаемые карты
-     * должны рассматриваться как read-only снимок.</p>
+     * <p>Used by the editor, serialization, and debug inspectors. Returned maps must be treated
+     * as read-only snapshots.</p>
      *
-     * @return значения стиля по состояниям
+     * @return style values by state
      */
     default Map<WidgetState, Map<StyleKey<?>, Object>> values() {
         return Map.of();
     }
 
     /**
-     * Возвращает значения только для одного состояния.
+     * Returns values for a single widget state.
      *
-     * @param state состояние виджета; {@code null} трактуется как {@link WidgetState#NORMAL}
-     * @return read-only карта значений или пустая карта
+     * @param state widget state; {@code null} is treated as {@link WidgetState#NORMAL}
+     * @return read-only map of values or an empty map
      */
     default Map<StyleKey<?>, Object> values(WidgetState state) {
         WidgetState normalized = state == null ? WidgetState.NORMAL : state;

@@ -1,19 +1,25 @@
 package dev.sixik.unigui.api.render;
 
 /**
- * Цель рендера, в которую backend может вывести draw list.
+ * Render destination into which a backend can output a draw list.
  *
- * <p>Render target может быть экраном, offscreen framebuffer'ом или backend-specific texture target.
- * Публичный контракт отдаёт только размер и color texture, чтобы результат можно было использовать
- * дальше как обычную {@link TextureHandle}.</p>
+ * <p>A render target may represent the screen, an offscreen framebuffer, or a backend-specific texture target.
+ * The public contract exposes only its dimensions and color texture so the result can be reused
+ * as a standard {@link TextureHandle}.</p>
  */
 public interface RenderTarget {
-    /** @return ширина target'а в backend pixels */
+    /**
+     * @return target width in backend pixels
+     */
     int width();
 
-    /** @return высота target'а в backend pixels */
+    /**
+     * @return target height in backend pixels
+     */
     int height();
 
-    /** @return color texture target'а */
+    /**
+     * @return color texture of the target
+     */
     TextureHandle colorTexture();
 }

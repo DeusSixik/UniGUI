@@ -10,7 +10,10 @@ public final class DebugFlags {
     public static final int FOCUS_AND_HOVER = 1 << 5;
     public static final int PROFILER_OVERLAY = 1 << 6;
     public static final int CACHED_SUBTREE = 1 << 7;
-    /** Все доступные debug-визуализации. */
+    /**
+     * Uses Tracy for the current UI context's timing scopes and scene counters.
+     */
+    public static final int TRACY_PROFILER = 1 << 8;
     public static final int ALL = WIDGET_BOUNDS | DIRTY_FLAGS | DRAW_COMMANDS | BATCHES | OVERDRAW | FOCUS_AND_HOVER | PROFILER_OVERLAY | CACHED_SUBTREE;
 
     private DebugFlags() {

@@ -1,14 +1,7 @@
 package dev.sixik.unigui.api.scene;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.docs.WikiThrows;
+import dev.sixik.unigui.api.docs.*;
+
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -25,10 +18,10 @@ import java.util.Objects;
  * </ul>
  * <p>Parsing checks syntax. The installed {@link ScenePlatform} resolves IDs, properties and values.</p>
  *
- * @param text trimmed source string.
- * @param id namespaced block ID.
+ * @param text       trimmed source string.
+ * @param id         namespaced block ID.
  * @param properties immutable map of properties in source order.
- * @param meta legacy metadata, or {@code -1} when omitted.
+ * @param meta       legacy metadata, or {@code -1} when omitted.
  */
 @WikiPage(
         title = "BlockSpec", slug = "block-spec",
@@ -58,7 +51,11 @@ import java.util.Objects;
                 BlockSpec furnace = BlockSpec.parse("minecraft:furnace[facing=south]");
                 BlockSpec wool = BlockSpec.parse("minecraft:wool@14");
                 """))
-public record BlockSpec(String text, String id, Map<String, String> properties, int meta) {
+public record BlockSpec(
+        @WikiParameter(description = "Original block specification.") String text,
+        @WikiParameter(description = "Namespaced block ID.") String id,
+        @WikiParameter(description = "Block-state properties, copied into an immutable map.") Map<String, String> properties,
+        @WikiParameter(description = "Nonnegative legacy metadata, or -1 when omitted.") int meta) {
     /**
      * Default namespace for an ID without a colon.
      */
@@ -67,11 +64,11 @@ public record BlockSpec(String text, String id, Map<String, String> properties, 
     /**
      * Validates the fields and makes the property map immutable.
      *
-     * @param text source block specification.
-     * @param id namespaced block ID.
+     * @param text       source block specification.
+     * @param id         namespaced block ID.
      * @param properties block-state properties.
-     * @param meta nonnegative metadata, or -1 when omitted.
-     * @throws NullPointerException if text, id or properties is null.
+     * @param meta       nonnegative metadata, or -1 when omitted.
+     * @throws NullPointerException     if text, id or properties is null.
      * @throws IllegalArgumentException if meta is below -1.
      */
     @WikiMethod(section = "Parsing", sectionOrder = 10, order = 10,
@@ -92,7 +89,7 @@ public record BlockSpec(String text, String id, Map<String, String> properties, 
      *
      * @param value text such as {@code minecraft:furnace[facing=north]} or {@code minecraft:wool@14}.
      * @return parsed block specification.
-     * @throws NullPointerException if value is null.
+     * @throws NullPointerException     if value is null.
      * @throws IllegalArgumentException if the syntax is invalid.
      */
     @WikiMethod(section = "Parsing", sectionOrder = 10, order = 20,
@@ -134,34 +131,10 @@ public record BlockSpec(String text, String id, Map<String, String> properties, 
     }
 
     /**
-     * Checks whether the specification includes metadata.
-     *
-     * @return true if the source includes {@code @meta}.
-     */
-    @WikiMethod(section = "Parsing", sectionOrder = 10, order = 30,
-            summary = "Checks whether the specification includes metadata.")
-    @WikiReturn("true if the source includes `@meta`")
-    @AiDoc(section = "Parsing", sectionOrder = 10, order = 30,
-            summary = "Checks whether the specification includes metadata.")
-    public boolean hasMeta() {
-        return meta >= 0;
-    }
-
-    /**
-     * Returns the source string.
-     *
-     * @return {@link #text()}.
-     */
-    @Override
-    public String toString() {
-        return text;
-    }
-
-    /**
      * Adds the default namespace and validates the characters in the ID.
      *
      * @param source source string for error messages.
-     * @param id ID without properties or metadata.
+     * @param id     ID without properties or metadata.
      * @return the namespaced ID.
      */
     private static String normalizeId(String source, String id) {
@@ -183,8 +156,8 @@ public record BlockSpec(String text, String id, Map<String, String> properties, 
      * Parses comma-separated {@code name=value} properties.
      *
      * @param source source string for error messages.
-     * @param body text inside the brackets.
-     * @param out output map for parsed properties.
+     * @param body   text inside the brackets.
+     * @param out    output map for parsed properties.
      */
     private static void parseProperties(String source, String body, Map<String, String> out) {
         if (body.isBlank()) return;
@@ -202,7 +175,7 @@ public record BlockSpec(String text, String id, Map<String, String> properties, 
      * Parses nonnegative legacy metadata.
      *
      * @param source source string for error messages.
-     * @param value text after {@code @}.
+     * @param value  text after {@code @}.
      * @return the metadata.
      */
     private static int parseMeta(String source, String value) {
@@ -224,5 +197,29 @@ public record BlockSpec(String text, String id, Map<String, String> properties, 
      */
     private static IllegalArgumentException invalid(String source, String reason) {
         return new IllegalArgumentException("Invalid block '" + source + "': " + reason);
+    }
+
+    /**
+     * Checks whether the specification includes metadata.
+     *
+     * @return true if the source includes {@code @meta}.
+     */
+    @WikiMethod(section = "Parsing", sectionOrder = 10, order = 30,
+            summary = "Checks whether the specification includes metadata.")
+    @WikiReturn("true if the source includes `@meta`")
+    @AiDoc(section = "Parsing", sectionOrder = 10, order = 30,
+            summary = "Checks whether the specification includes metadata.")
+    public boolean hasMeta() {
+        return meta >= 0;
+    }
+
+    /**
+     * Returns the source string.
+     *
+     * @return {@link #text()}.
+     */
+    @Override
+    public String toString() {
+        return text;
     }
 }

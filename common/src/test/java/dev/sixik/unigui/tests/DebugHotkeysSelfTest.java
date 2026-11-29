@@ -2,10 +2,10 @@ package dev.sixik.unigui.tests;
 
 import dev.sixik.unigui.api.debug.DebugFlags;
 import dev.sixik.unigui.api.debug.DebugOverlaySettings;
-import dev.sixik.unigui.backend.minecraft_impl.MinecraftDebugHotkeys;
-import dev.sixik.unigui.impl.core.DefaultUIContext;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.KeyModifiers;
+import dev.sixik.unigui.backend.minecraft_impl.MinecraftDebugHotkeys;
+import dev.sixik.unigui.impl.core.DefaultUIContext;
 
 /**
  * Проверяет отладочные хоткеи без запуска Minecraft: матчинг комбинаций,
@@ -40,6 +40,13 @@ public final class DebugHotkeysSelfTest {
         expect(!MinecraftDebugHotkeys.handle(context, KeyCodes.P, CTRL_SHIFT, false), "key release ignored");
         expect(!DebugFlags.has(context.debugFlags(), DebugFlags.PROFILER_OVERLAY), "release does not toggle");
         expect(!MinecraftDebugHotkeys.handle(context, KeyCodes.Q, CTRL_SHIFT, true), "unknown key ignored");
+        int altShift = KeyModifiers.ALT | KeyModifiers.SHIFT;
+        expect(MinecraftDebugHotkeys.matches(KeyCodes.P, altShift), "alt+shift+P matches");
+        expect(MinecraftDebugHotkeys.handle(context, KeyCodes.P, altShift, true), "Tracy shortcut consumed");
+        expect(DebugFlags.has(context.debugFlags(), DebugFlags.TRACY_PROFILER), "Tracy enabled");
+        expect(MinecraftDebugHotkeys.handle(context, KeyCodes.P, CTRL_SHIFT, true), "frame profiler shortcut consumed");
+        expect(DebugFlags.has(context.debugFlags(), DebugFlags.PROFILER_OVERLAY), "frame profiler enabled");
+        expect(!DebugFlags.has(context.debugFlags(), DebugFlags.TRACY_PROFILER), "Tracy disabled when switching");
 
         // Scale оверлея: +/- шаг 0.25, кламп 0.25..4.0 внутри DebugOverlaySettings.
         DebugOverlaySettings settings = context.debugOverlaySettings();

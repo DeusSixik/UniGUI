@@ -1,15 +1,15 @@
 package dev.sixik.unigui.api.layout;
 
 /**
- * Автоматические отступы по каждой стороне для flex- и slot-компоновки.
+ * Per-side automatic margins for flex and slot layout.
  *
- * <p>Аналог CSS {@code margin: auto}: автоматический отступ поглощает свободное место своей оси
- * вместо фиксированного сдвига. На главной оси автоматические отступы делят свободное место
- * и отменяют {@code justify-content}; на поперечной оси пара автоматических отступов
- * центрирует элемент, один — прижимает его к противоположной стороне.</p>
+ * <p>Equivalent to CSS {@code margin: auto}: an automatic margin absorbs free space along its axis
+ * instead of applying a fixed offset. On the main axis, automatic margins share free space and
+ * override {@code justify-content}; on the cross axis, a pair of automatic margins centers the
+ * item, while a single automatic margin pushes it to the opposite edge.</p>
  *
- * <p>Фиксированные пиксельные отступы хранятся в {@link EdgeInsets} через {@code LayoutStyle.margin()};
- * этот тип лишь отмечает, какие стороны автоматические.</p>
+ * <p>Fixed pixel margins are stored in {@link EdgeInsets} via {@code LayoutStyle.margin()};
+ * this type only marks which sides are automatic.</p>
  */
 public record AutoMargins(boolean left, boolean top, boolean right, boolean bottom) {
     public static final AutoMargins NONE = new AutoMargins(false, false, false, false);
@@ -18,13 +18,13 @@ public record AutoMargins(boolean left, boolean top, boolean right, boolean bott
     public static final AutoMargins VERTICAL = new AutoMargins(false, true, false, true);
 
     /**
-     * Создаёт автоматические отступы для выбранных сторон.
+     * Creates automatic margin flags for the selected sides.
      *
-     * @param left автоматический отступ слева
-     * @param top автоматический отступ сверху
-     * @param right автоматический отступ справа
-     * @param bottom автоматический отступ снизу
-     * @return флаги отступов
+     * @param left   automatic left margin
+     * @param top    automatic top margin
+     * @param right  automatic right margin
+     * @param bottom automatic bottom margin
+     * @return margin flags
      */
     public static AutoMargins of(boolean left, boolean top, boolean right, boolean bottom) {
         if (!left && !top && !right && !bottom) {
@@ -37,27 +37,27 @@ public record AutoMargins(boolean left, boolean top, boolean right, boolean bott
     }
 
     /**
-     * Проверяет, есть ли хоть один автоматический отступ.
+     * Checks whether at least one side has an automatic margin.
      *
-     * @return {@code true}, если хотя бы одна сторона автоматическая
+     * @return {@code true} if at least one side is automatic
      */
     public boolean any() {
         return left || top || right || bottom;
     }
 
     /**
-     * Подсчитывает автоматические отступы на горизонтальной оси.
+     * Counts automatic margins along the horizontal axis.
      *
-     * @return 0, 1 или 2
+     * @return 0, 1, or 2
      */
     public int horizontalCount() {
         return (left ? 1 : 0) + (right ? 1 : 0);
     }
 
     /**
-     * Подсчитывает автоматические отступы на вертикальной оси.
+     * Counts automatic margins along the vertical axis.
      *
-     * @return 0, 1 или 2
+     * @return 0, 1, or 2
      */
     public int verticalCount() {
         return (top ? 1 : 0) + (bottom ? 1 : 0);

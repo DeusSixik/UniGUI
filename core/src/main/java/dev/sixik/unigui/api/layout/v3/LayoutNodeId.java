@@ -2,7 +2,9 @@ package dev.sixik.unigui.api.layout.v3;
 
 import java.util.Objects;
 
-/** Стабильный идентификатор, связывающий результат компоновки с виджетом или синтетическим узлом. */
+/**
+ * Stable identifier associating a layout result with a widget or synthetic node.
+ */
 public record LayoutNodeId(String value) {
     public LayoutNodeId {
         value = Objects.requireNonNull(value, "value").trim();

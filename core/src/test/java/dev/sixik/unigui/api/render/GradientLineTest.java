@@ -7,9 +7,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Градиентная линия: одна команда {@link DrawCommandType#LINE} с конечным цветом в {@link Paint}, которую бэкенды
@@ -19,6 +17,21 @@ class GradientLineTest {
     private static final float EPS = 1.0e-5f;
     private static final MutableColor RED = new MutableColor(1.0f, 0.0f, 0.0f, 1.0f);
     private static final MutableColor BLUE = new MutableColor(0.0f, 0.0f, 1.0f, 0.5f);
+
+    private static List<DrawCommand> lines(DrawList list) {
+        List<DrawCommand> found = new ArrayList<>();
+        for (DrawCommand command : list.commands()) {
+            if (command.type() == DrawCommandType.LINE) found.add(command);
+        }
+        return found;
+    }
+
+    private static void assertColor(MutableColor color, float r, float g, float b, float a) {
+        assertEquals(r, color.r(), EPS);
+        assertEquals(g, color.g(), EPS);
+        assertEquals(b, color.b(), EPS);
+        assertEquals(a, color.a(), EPS);
+    }
 
     @Test
     void addLine_withEndColor_emitsOneLineCarryingBothColors() {
@@ -107,20 +120,5 @@ class GradientLineTest {
         context.addLine(0.0f, 0.0f, 10.0f, 0.0f, RED, 1.0f);
 
         assertFalse(lines(list).get(0).paint().hasGradient());
-    }
-
-    private static List<DrawCommand> lines(DrawList list) {
-        List<DrawCommand> found = new ArrayList<>();
-        for (DrawCommand command : list.commands()) {
-            if (command.type() == DrawCommandType.LINE) found.add(command);
-        }
-        return found;
-    }
-
-    private static void assertColor(MutableColor color, float r, float g, float b, float a) {
-        assertEquals(r, color.r(), EPS);
-        assertEquals(g, color.g(), EPS);
-        assertEquals(b, color.b(), EPS);
-        assertEquals(a, color.a(), EPS);
     }
 }

@@ -26,7 +26,9 @@ final class ReferenceGeneratorTest {
         assertEquals(ReferenceGenerator.render(Schema.builtIns()), ReferenceGenerator.render(Schema.builtIns()));
     }
 
-    /** Свойство с {@code |} в описании не должно добавлять колонки: в строке свойства ровно шесть разделителей. */
+    /**
+     * Свойство с {@code |} в описании не должно добавлять колонки: в строке свойства ровно шесть разделителей.
+     */
     @Test
     void tableCellsCannotBreakTheTable() {
         String text = ReferenceGenerator.render(Schema.builtIns());

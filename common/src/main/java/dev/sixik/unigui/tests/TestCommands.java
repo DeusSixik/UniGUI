@@ -1,6 +1,5 @@
 package dev.sixik.unigui.tests;
 
-import dev.sixik.unigui.backend.minecraft_impl.MinecraftClientCompat;
 import com.mojang.brigadier.CommandDispatcher;
 import dev.sixik.unigui.api.debug.DebugFlags;
 import dev.sixik.unigui.api.debug.DebugOverlayAnchor;
@@ -14,12 +13,7 @@ import dev.sixik.unigui.api.text.Fonts;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.text.TextOverflowMode;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.xaml.bind.XamlBindingContext;
-import dev.sixik.unigui.xaml.bind.XamlCommandRegistry;
-import dev.sixik.unigui.xaml.bind.XamlMutableObservableValue;
-import dev.sixik.unigui.xaml.Xaml;
-import dev.sixik.unigui.xaml.load.LoadOptions;
-import dev.sixik.unigui.xaml.load.LoadedScreen;
+import dev.sixik.unigui.backend.minecraft_impl.MinecraftClientCompat;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftClipboardService;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftFonts;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftWidgetScreen;
@@ -43,6 +37,12 @@ import dev.sixik.unigui.widgets.minecraft.MinecraftBlockPreviewWidget;
 import dev.sixik.unigui.widgets.minecraft.MinecraftEntityPreviewWidget;
 import dev.sixik.unigui.widgets.minecraft.MinecraftItemPreviewWidget;
 import dev.sixik.unigui.widgets.navigation.*;
+import dev.sixik.unigui.xaml.Xaml;
+import dev.sixik.unigui.xaml.bind.XamlBindingContext;
+import dev.sixik.unigui.xaml.bind.XamlCommandRegistry;
+import dev.sixik.unigui.xaml.bind.XamlMutableObservableValue;
+import dev.sixik.unigui.xaml.load.LoadOptions;
+import dev.sixik.unigui.xaml.load.LoadedScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -92,7 +92,10 @@ public final class TestCommands {
                 .then(Commands.literal("scene").executes(ctx -> {
                     SceneMeshDemo.openBlocksDemo();
                     return 0;
-                }))
+                }).then(Commands.literal("chunk").executes(ctx -> {
+                    MinecraftClientCompat.openChunkDemo();
+                    return 0;
+                })))
                 .then(Commands.literal("tutorial").executes(ctx -> {
                     SceneTutorialDemo.open();
                     return 0;

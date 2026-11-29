@@ -1,11 +1,11 @@
 package dev.sixik.unigui.backend.minecraft_impl;
 
+import dev.sixik.unigui.api.backend.UniGuiRuntime;
 import dev.sixik.unigui.api.core.UIContext;
-import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.api.screen.UniRenderLayer;
 import dev.sixik.unigui.api.screen.UniRenderLayerRegistration;
 import dev.sixik.unigui.api.screen.UniRenderTarget;
-import dev.sixik.unigui.api.backend.UniGuiRuntime;
+import dev.sixik.unigui.api.widget.Widget;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.GuiGraphics;
@@ -34,14 +34,10 @@ public final class ScreenOverlayRender {
     private static final MinecraftRenderLayerRegistry<Object> REGISTRY =
             new MinecraftRenderLayerRegistry<>();
     private static final List<PointerBlocker> POINTER_BLOCKERS = new CopyOnWriteArrayList<>();
-
     /**
-     * Колбэк, сообщающий, что overlay перекрывает курсор и ванильный экран
-     * под ним не должен реагировать на мышь (hover, tooltip, клики по слотам).
+     * Идёт ли сейчас передача ввода слоям (защита от повторного входа).
      */
-    public interface PointerBlocker {
-        boolean blocksPointer(Screen screen, double mouseX, double mouseY);
-    }
+    private static boolean dispatching;
 
     private ScreenOverlayRender() {
     }
@@ -190,9 +186,6 @@ public final class ScreenOverlayRender {
         return screen != null && dispatch(() -> REGISTRY.charTyped(screen, codePoint, modifiers));
     }
 
-    /** Идёт ли сейчас передача ввода слоям (защита от повторного входа). */
-    private static boolean dispatching;
-
     /**
      * Передаёт событие ввода слоям без повторного входа.
      *
@@ -209,5 +202,13 @@ public final class ScreenOverlayRender {
         } finally {
             dispatching = false;
         }
+    }
+
+    /**
+     * Колбэк, сообщающий, что overlay перекрывает курсор и ванильный экран
+     * под ним не должен реагировать на мышь (hover, tooltip, клики по слотам).
+     */
+    public interface PointerBlocker {
+        boolean blocksPointer(Screen screen, double mouseX, double mouseY);
     }
 }

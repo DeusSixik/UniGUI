@@ -1,23 +1,23 @@
 package dev.sixik.unigui.api.layout;
 
 /**
- * Порядок автораскладки элементов грида без явных позиций.
+ * Auto-placement order for grid items without explicit positions.
  */
 public enum GridAutoFlow {
     /**
-     * Заполняет строки по порядку, создавая неявные строки по мере нужды.
+     * Fills rows sequentially, creating implicit rows as needed.
      */
     ROW,
     /**
-     * Заполняет колонки по порядку, создавая неявные колонки по мере нужды.
+     * Fills columns sequentially, creating implicit columns as needed.
      */
     COLUMN,
     /**
-     * Построчный порядок с заполнением пустот от объединяющих элементов.
+     * Row-major order that backfills earlier gaps left by spanning items.
      */
     ROW_DENSE,
     /**
-     * Поколоночный порядок с заполнением пустот от объединяющих элементов.
+     * Column-major order that backfills earlier gaps left by spanning items.
      */
     COLUMN_DENSE
 }

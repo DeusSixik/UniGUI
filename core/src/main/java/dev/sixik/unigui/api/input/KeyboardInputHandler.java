@@ -2,7 +2,9 @@ package dev.sixik.unigui.api.input;
 
 import dev.sixik.unigui.api.docs.AiDoc;
 
-/** Optional screen-level keyboard interceptor, invoked before focused widgets receive input. */
+/**
+ * Optional screen-level keyboard interceptor, invoked before focused widgets receive input.
+ */
 @FunctionalInterface
 @AiDoc(
         summary = "Screen-level keyboard event interceptor evaluated before passing events to focused widgets.",

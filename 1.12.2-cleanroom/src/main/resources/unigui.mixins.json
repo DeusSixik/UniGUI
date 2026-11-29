@@ -5,10 +5,15 @@
   "target": "@env(DEFAULT)",
   "refmap": "unigui.refmap.json",
   "client": [
-    "MixinGuiScreenUniGuiOverlay",
     "MixinGuiContainerUniGuiOverlay",
+    "MixinGuiScreenUniGuiOverlay",
     "MixinGuiUtilsTooltipOrder",
-    "MixinLoadingScreenRenderer"
+    "MixinLoadingScreenRenderer",
+    "MixinSceneModelRenderer",
+    "MixinSceneVertexUploader",
+    "SceneParticleAccess",
+    "SceneParticleFactories",
+    "SceneTileEntityAccess"
   ],
   "mixins": [],
   "server": [],

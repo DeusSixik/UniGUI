@@ -8,12 +8,11 @@ import dev.sixik.unigui.api.math.MutableRect;
 import java.util.Objects;
 
 /**
- * Один текстурный слой поверхности: текстура + её размещение и тонировка.
+ * Single texture layer of a surface: texture plus its placement and tinting.
  *
- * <p>Слой — изменяемый value-объект: handle, fit, UV source, nine-slice рамки
- * и tint живут вместе, чтобы пачка текстур рисовалась одним проходом без
- * размазывания настроек по параллельным массивам. {@code null}-текстура —
- * пустой слой, рендер его пропускает.</p>
+ * <p>A layer is a mutable value object: handle, fit, UV source, nine-slice borders, and tint live together
+ * so a stack of textures can be drawn in one pass without spreading settings across parallel arrays.
+ * A {@code null} texture represents an empty layer that rendering skips.</p>
  */
 @AiDoc(
         summary = "Mutable single-layer texture descriptor bundling texture handle, UV bounds, tint color, ImageFit, and slice borders.",
@@ -28,9 +27,9 @@ import java.util.Objects;
         },
         related = {"TextureGroup", "TextureHandle", "ImageFit", "SliceBorders", "ColorView"})
 public final class TextureLayer {
-    private TextureHandle texture;
     private final MutableRect source = new MutableRect(0.0f, 0.0f, 1.0f, 1.0f);
     private final MutableColor tint = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
+    private TextureHandle texture;
     private ImageFit fit = ImageFit.STRETCH;
     private SliceBorders sliceBorders = SliceBorders.ZERO;
     private float insetLeft;
@@ -40,26 +39,44 @@ public final class TextureLayer {
     private boolean visible = true;
 
     /**
-     * Создаёт слой с текстурой и дефолтным размещением (весь UV, stretch, белый tint).
+     * Creates a layer with a texture and default placement (full UV, stretch, white tint).
      *
-     * @param texture handle текстуры или {@code null} для пустого слоя
+     * @param texture texture handle or {@code null} for an empty layer
      */
     public TextureLayer(TextureHandle texture) {
         this.texture = texture;
     }
 
+    private static boolean sameRect(MutableRect left, MutableRect right) {
+        return Float.compare(left.x(), right.x()) == 0
+                && Float.compare(left.y(), right.y()) == 0
+                && Float.compare(left.width(), right.width()) == 0
+                && Float.compare(left.height(), right.height()) == 0;
+    }
+
+    private static boolean sameColor(MutableColor left, MutableColor right) {
+        return Float.compare(left.r(), right.r()) == 0
+                && Float.compare(left.g(), right.g()) == 0
+                && Float.compare(left.b(), right.b()) == 0
+                && Float.compare(left.a(), right.a()) == 0;
+    }
+
+    private static float finite(float value) {
+        return Float.isFinite(value) ? value : 0.0f;
+    }
+
     /**
-     * @return handle текстуры или {@code null}
+     * @return texture handle or {@code null}
      */
     public TextureHandle texture() {
         return texture;
     }
 
     /**
-     * Задаёт handle текстуры.
+     * Sets the texture handle.
      *
-     * @param texture handle или {@code null}, чтобы опустошить слой
-     * @return этот слой для chained-настройки
+     * @param texture handle or {@code null} to clear the layer
+     * @return this layer for chained configuration
      */
     public TextureLayer texture(TextureHandle texture) {
         this.texture = texture;
@@ -67,20 +84,20 @@ public final class TextureLayer {
     }
 
     /**
-     * @return live UV source-rect
+     * @return live UV source rectangle
      */
     public MutableRect source() {
         return source;
     }
 
     /**
-     * Задаёт UV source-rect.
+     * Sets the UV source rectangle.
      *
-     * @param u      начальная U-координата
-     * @param v      начальная V-координата
-     * @param width  ширина UV-области
-     * @param height высота UV-области
-     * @return этот слой для chained-настройки
+     * @param u      starting U coordinate
+     * @param v      starting V coordinate
+     * @param width  UV region width
+     * @param height UV region height
+     * @return this layer for chained configuration
      */
     public TextureLayer source(float u, float v, float width, float height) {
         source.set(u, v, width, height);
@@ -88,17 +105,17 @@ public final class TextureLayer {
     }
 
     /**
-     * @return live tint-цвет слоя
+     * @return live layer tint color
      */
     public MutableColor tint() {
         return tint;
     }
 
     /**
-     * Задаёт tint-цвет слоя.
+     * Sets the layer tint color.
      *
-     * @param color новый tint; {@code null} игнорируется
-     * @return этот слой для chained-настройки
+     * @param color new tint; {@code null} is ignored
+     * @return this layer for chained configuration
      */
     public TextureLayer tint(ColorView color) {
         if (color != null) tint.set(color);
@@ -106,17 +123,17 @@ public final class TextureLayer {
     }
 
     /**
-     * @return fit-режим слоя
+     * @return layer fit mode
      */
     public ImageFit fit() {
         return fit;
     }
 
     /**
-     * Задаёт fit-режим слоя.
+     * Sets the layer fit mode.
      *
-     * @param fit режим; {@code null} трактуется как {@link ImageFit#STRETCH}
-     * @return этот слой для chained-настройки
+     * @param fit mode; {@code null} is treated as {@link ImageFit#STRETCH}
+     * @return this layer for chained configuration
      */
     public TextureLayer fit(ImageFit fit) {
         this.fit = fit == null ? ImageFit.STRETCH : fit;
@@ -124,17 +141,17 @@ public final class TextureLayer {
     }
 
     /**
-     * @return рамки nine-slice в пикселях текстуры
+     * @return nine-slice borders in texture pixels
      */
     public SliceBorders sliceBorders() {
         return sliceBorders;
     }
 
     /**
-     * Задаёт рамки nine-slice.
+     * Sets the nine-slice borders.
      *
-     * @param borders рамки; {@code null} сбрасывает к нулевым
-     * @return этот слой для chained-настройки
+     * @param borders borders; {@code null} resets to zero borders
+     * @return this layer for chained configuration
      */
     public TextureLayer sliceBorders(SliceBorders borders) {
         this.sliceBorders = borders == null ? SliceBorders.ZERO : borders;
@@ -142,45 +159,45 @@ public final class TextureLayer {
     }
 
     /**
-     * Задаёт одинаковые рамки nine-slice со всех сторон.
+     * Sets uniform nine-slice borders on all sides.
      *
-     * @param border ширина рамки в пикселях текстуры
-     * @return этот слой для chained-настройки
+     * @param border border width in texture pixels
+     * @return this layer for chained configuration
      */
     public TextureLayer sliceBorders(float border) {
         return sliceBorders(SliceBorders.all(border));
     }
 
     /**
-     * Возвращает левый отступ слоя в логических пикселях.
+     * Returns the left layer inset in logical pixels.
      */
     public float insetLeft() {
         return insetLeft;
     }
 
     /**
-     * Возвращает верхний отступ слоя в логических пикселях.
+     * Returns the top layer inset in logical pixels.
      */
     public float insetTop() {
         return insetTop;
     }
 
     /**
-     * Возвращает правый отступ слоя в логических пикселях.
+     * Returns the right layer inset in logical pixels.
      */
     public float insetRight() {
         return insetRight;
     }
 
     /**
-     * Возвращает нижний отступ слоя в логических пикселях.
+     * Returns the bottom layer inset in logical pixels.
      */
     public float insetBottom() {
         return insetBottom;
     }
 
     /**
-     * Задаёт отступы слоя от целевых bounds в логических пикселях.
+     * Sets layer insets from target bounds in logical pixels.
      */
     public TextureLayer insets(float left, float top, float right, float bottom) {
         insetLeft = finite(left);
@@ -191,14 +208,14 @@ public final class TextureLayer {
     }
 
     /**
-     * Задаёт одинаковый отступ со всех сторон в логических пикселях.
+     * Sets uniform inset on all sides in logical pixels.
      */
     public TextureLayer inset(float value) {
         return insets(value, value, value, value);
     }
 
     /**
-     * Создаёт целевые bounds слоя с учётом отступов.
+     * Computes target bounds of the layer accounting for insets.
      */
     public MutableRect bounds(float x, float y, float width, float height) {
         return new MutableRect(x + insetLeft, y + insetTop,
@@ -207,17 +224,17 @@ public final class TextureLayer {
     }
 
     /**
-     * @return {@code true}, если слой участвует в рендере
+     * @return {@code true} if the layer participates in rendering
      */
     public boolean visible() {
         return visible;
     }
 
     /**
-     * Показывает или прячет слой без удаления из пачки.
+     * Shows or hides the layer without removing it from the stack.
      *
-     * @param visible {@code true}, чтобы рисовать слой
-     * @return этот слой для chained-настройки
+     * @param visible {@code true} to render the layer
+     * @return this layer for chained configuration
      */
     public TextureLayer visible(boolean visible) {
         this.visible = visible;
@@ -225,7 +242,7 @@ public final class TextureLayer {
     }
 
     /**
-     * @return {@code true}, если слой нечего рисовать
+     * @return {@code true} if the layer has nothing to draw
      */
     public boolean isEmpty() {
         return texture == null;
@@ -255,24 +272,6 @@ public final class TextureLayer {
                 Float.floatToIntBits(tint.r()), Float.floatToIntBits(tint.g()),
                 Float.floatToIntBits(tint.b()), Float.floatToIntBits(tint.a()),
                 fit, sliceBorders, insetLeft, insetTop, insetRight, insetBottom, visible);
-    }
-
-    private static boolean sameRect(MutableRect left, MutableRect right) {
-        return Float.compare(left.x(), right.x()) == 0
-                && Float.compare(left.y(), right.y()) == 0
-                && Float.compare(left.width(), right.width()) == 0
-                && Float.compare(left.height(), right.height()) == 0;
-    }
-
-    private static boolean sameColor(MutableColor left, MutableColor right) {
-        return Float.compare(left.r(), right.r()) == 0
-                && Float.compare(left.g(), right.g()) == 0
-                && Float.compare(left.b(), right.b()) == 0
-                && Float.compare(left.a(), right.a()) == 0;
-    }
-
-    private static float finite(float value) {
-        return Float.isFinite(value) ? value : 0.0f;
     }
 
     @Override

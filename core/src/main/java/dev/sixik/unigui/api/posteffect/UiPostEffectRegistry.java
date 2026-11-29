@@ -1,23 +1,17 @@
 package dev.sixik.unigui.api.posteffect;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
 
 /**
- * Registry именованных UI PostEffect definition'ов.
+ * Registry of named UI PostEffect definitions.
  *
- * <p>Registry хранит только backend-neutral данные. Backend сам решает, как загрузить shader source,
- * создать временные targets и выполнить pass'ы. Global registry используется Java API, XML/XAML и
- * будущим StylePack resolver'ом как общее место для стандартных и пользовательских эффектов.</p>
+ * <p>The registry stores only backend-neutral data. The backend decides how to load shader sources,
+ * create temporary targets, and execute passes. The global registry is used by the Java API, XML/XAML,
+ * and future StylePack resolvers as the shared store for standard and custom effects.</p>
  */
 @WikiPage(
         title = "UiPostEffectRegistry",
@@ -47,7 +41,9 @@ public final class UiPostEffectRegistry {
 
     private final LinkedHashMap<String, UiPostEffectDefinition> definitions = new LinkedHashMap<>();
 
-    /** @return глобальный registry эффектов */
+    /**
+     * @return global effects registry
+     */
     @WikiMethod(
             title = "<key:ui.post.effect.registry.method.global.title>",
             summary = "<key:ui.post.effect.registry.method.global.summary>"
@@ -57,7 +53,14 @@ public final class UiPostEffectRegistry {
         return GLOBAL;
     }
 
-    /** Регистрирует definition по его id. Повторная регистрация id заменяет старую запись. */
+    private static String normalizeId(String id) {
+        String normalized = id == null ? "" : id.trim();
+        return normalized.isEmpty() ? null : normalized;
+    }
+
+    /**
+     * Registers a definition by its id. Re-registering an existing id replaces the previous entry.
+     */
     @WikiMethod(
             title = "<key:ui.post.effect.registry.method.register.title>",
             summary = "<key:ui.post.effect.registry.method.register.summary>"
@@ -70,7 +73,9 @@ public final class UiPostEffectRegistry {
         return this;
     }
 
-    /** Удаляет эффект из registry. */
+    /**
+     * Removes an effect from the registry.
+     */
     @WikiMethod(
             title = "<key:ui.post.effect.registry.method.unregister.title>",
             summary = "<key:ui.post.effect.registry.method.unregister.summary>"
@@ -82,7 +87,9 @@ public final class UiPostEffectRegistry {
         return normalized != null && definitions.remove(normalized) != null;
     }
 
-    /** Ищет definition по id. */
+    /**
+     * Finds a definition by id.
+     */
     @WikiMethod(
             title = "<key:ui.post.effect.registry.method.find.title>",
             summary = "<key:ui.post.effect.registry.method.find.summary>"
@@ -96,7 +103,9 @@ public final class UiPostEffectRegistry {
         return definition == null ? Optional.empty() : Optional.of(definition.copy());
     }
 
-    /** @return snapshot всех зарегистрированных definition'ов */
+    /**
+     * @return snapshot of all registered definitions
+     */
     @WikiMethod(
             title = "<key:ui.post.effect.registry.method.definitions.title>",
             summary = "<key:ui.post.effect.registry.method.definitions.summary>"
@@ -108,7 +117,9 @@ public final class UiPostEffectRegistry {
                 .toList();
     }
 
-    /** @return snapshot id зарегистрированных эффектов */
+    /**
+     * @return snapshot of registered effect ids
+     */
     @WikiMethod(
             title = "<key:ui.post.effect.registry.method.ids.title>",
             summary = "<key:ui.post.effect.registry.method.ids.summary>"
@@ -116,10 +127,5 @@ public final class UiPostEffectRegistry {
     @WikiReturn("<key:ui.post.effect.registry.method.ids.return>")
     public synchronized List<String> ids() {
         return List.copyOf(definitions.keySet());
-    }
-
-    private static String normalizeId(String id) {
-        String normalized = id == null ? "" : id.trim();
-        return normalized.isEmpty() ? null : normalized;
     }
 }

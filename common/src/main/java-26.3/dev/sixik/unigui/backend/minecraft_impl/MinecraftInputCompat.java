@@ -3,6 +3,7 @@ package dev.sixik.unigui.backend.minecraft_impl;
 import com.mojang.blaze3d.platform.VideoMode;
 import com.mojang.blaze3d.platform.cursor.CursorType;
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
+import dev.sixik.unigui.api.input.MouseCapture;
 import dev.sixik.unigui.api.input.MouseCursor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -118,6 +119,13 @@ public final class MinecraftInputCompat {
     }
 
     private MinecraftInputCompat() {
+    }
+
+    /**
+     * @return native relative mouse device for the current Minecraft window
+     */
+    static MouseCapture.Device mouseCaptureDevice() {
+        return new SdlMouseCaptureDevice();
     }
 
     private static void map(int sdlScancode, int glfwKey) {

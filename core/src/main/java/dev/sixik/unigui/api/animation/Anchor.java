@@ -5,35 +5,52 @@ import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.math.Vec2View;
 
 /**
- * Именованная точка внутри прямоугольных границ.
+ * Named point within rectangular bounds.
  *
- * <p>Координаты anchor задаются относительно bounds: {@code 0.0} соответствует левой или верхней
- * стороне, {@code 0.5} — центру, {@code 1.0} — правой или нижней стороне. В отличие от
- * {@link TransformOrigin}, этот тип не меняет состояние виджета и подходит для расчёта pivot,
- * точки привязки popup или начальной точки эффекта.</p>
+ * <p>Anchor coordinates are specified relative to bounds: {@code 0.0} corresponds to the left or top
+ * edge, {@code 0.5} to the center, and {@code 1.0} to the right or bottom edge. Unlike
+ * {@link TransformOrigin}, this enum does not mutate widget state and is suitable for computing a
+ * pivot, popup attachment point, or effect origin.</p>
  *
- * <p>Для разового расчёта используйте {@link #resolve(RectView)}. В горячем пути передавайте
- * заранее созданный {@link MutableVec2} в {@link #resolve(RectView, MutableVec2)}, чтобы избежать
- * аллокации.</p>
+ * <p>For one-off calculations, use {@link #resolve(RectView)}. On hot paths, pass a pre-allocated
+ * {@link MutableVec2} to {@link #resolve(RectView, MutableVec2)} to avoid allocations.</p>
  */
 public enum Anchor {
-    /** Левый верхний угол. */
+    /**
+     * Top-left corner.
+     */
     LEFT_TOP(0.0f, 0.0f),
-    /** Центр верхней стороны. */
+    /**
+     * Center of the top edge.
+     */
     TOP(0.5f, 0.0f),
-    /** Правый верхний угол. */
+    /**
+     * Top-right corner.
+     */
     RIGHT_TOP(1.0f, 0.0f),
-    /** Центр левой стороны. */
+    /**
+     * Center of the left edge.
+     */
     LEFT_CENTER(0.0f, 0.5f),
-    /** Центр прямоугольника. */
+    /**
+     * Center of the rectangle.
+     */
     CENTER(0.5f, 0.5f),
-    /** Центр правой стороны. */
+    /**
+     * Center of the right edge.
+     */
     RIGHT_CENTER(1.0f, 0.5f),
-    /** Левый нижний угол. */
+    /**
+     * Bottom-left corner.
+     */
     LEFT_BOTTOM(0.0f, 1.0f),
-    /** Центр нижней стороны. */
+    /**
+     * Center of the bottom edge.
+     */
     BOTTOM(0.5f, 1.0f),
-    /** Правый нижний угол. */
+    /**
+     * Bottom-right corner.
+     */
     RIGHT_BOTTOM(1.0f, 1.0f);
 
     private final float relativeX;
@@ -44,28 +61,36 @@ public enum Anchor {
         this.relativeY = relativeY;
     }
 
-    /** @return относительная координата по X в диапазоне 0..1 */
-    public float relativeX() { return relativeX; }
-
-    /** @return относительная координата по Y в диапазоне 0..1 */
-    public float relativeY() { return relativeY; }
+    /**
+     * @return relative X coordinate in the range 0..1
+     */
+    public float relativeX() {
+        return relativeX;
+    }
 
     /**
-     * Рассчитывает абсолютную точку внутри bounds.
+     * @return relative Y coordinate in the range 0..1
+     */
+    public float relativeY() {
+        return relativeY;
+    }
+
+    /**
+     * Resolves the absolute point inside {@code bounds}.
      *
-     * @param bounds прямоугольные границы
-     * @return новая точка с абсолютными координатами
+     * @param bounds rectangular bounds
+     * @return a new vector containing the resolved absolute coordinates
      */
     public Vec2View resolve(RectView bounds) {
         return resolve(bounds, new MutableVec2());
     }
 
     /**
-     * Рассчитывает абсолютную точку без создания нового объекта.
+     * Resolves the absolute point without allocating a new object.
      *
-     * @param bounds прямоугольные границы
-     * @param result объект, в который будет записан результат
-     * @return переданный {@code result}
+     * @param bounds rectangular bounds
+     * @param result destination vector populated with the resolved coordinates
+     * @return the passed {@code result} instance
      */
     public MutableVec2 resolve(RectView bounds, MutableVec2 result) {
         if (bounds == null) throw new IllegalArgumentException("bounds must not be null");

@@ -1,26 +1,16 @@
 package dev.sixik.unigui.tests;
 
-import dev.sixik.unigui.api.animation.Anchor;
-import dev.sixik.unigui.api.animation.AnimationController;
-import dev.sixik.unigui.api.animation.AnimationEasing;
-import dev.sixik.unigui.api.animation.Easing;
-import dev.sixik.unigui.api.animation.IntTransition;
-import dev.sixik.unigui.api.animation.Interpolator;
-import dev.sixik.unigui.api.animation.Interpolators;
-import dev.sixik.unigui.api.animation.ShakeAnimation;
-import dev.sixik.unigui.api.animation.Timeline;
-import dev.sixik.unigui.api.animation.TransitionSpec;
-import dev.sixik.unigui.api.math.MutableVec2;
-import dev.sixik.unigui.api.math.RectView;
-import dev.sixik.unigui.impl.core.QueuedUiDispatcher;
-import dev.sixik.unigui.api.animation.Tween;
+import dev.sixik.unigui.api.animation.*;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.FramePhase;
 import dev.sixik.unigui.api.math.MutableColor;
+import dev.sixik.unigui.api.math.MutableVec2;
+import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.style.MutableStyle;
 import dev.sixik.unigui.api.style.StyleKeyRegistry;
 import dev.sixik.unigui.api.style.StyleKeys;
 import dev.sixik.unigui.api.style.WidgetState;
+import dev.sixik.unigui.impl.core.QueuedUiDispatcher;
 import dev.sixik.unigui.impl.style.DefaultTheme;
 import dev.sixik.unigui.widgets.interaction.Button;
 
@@ -44,6 +34,27 @@ public final class AnimationInterpolationSelfTest {
         test.staggerStartsItemsWithAnOffset();
         test.styleTransitionsAreRegisteredAndDoNotRestart();
         System.out.println("AnimationInterpolationSelfTest passed");
+    }
+
+    private static void expectThrows(Runnable action, String message) {
+        try {
+            action.run();
+        } catch (IllegalArgumentException expected) {
+            return;
+        }
+        throw new AssertionError(message);
+    }
+
+    private static FrameContext animationFrame(long index, float deltaSeconds) {
+        return new FrameContext(index, deltaSeconds, 0.0f, FramePhase.ANIMATION);
+    }
+
+    private static void expectClose(float actual, float expected, String message) {
+        expect(Math.abs(actual - expected) <= EPSILON, message + ": " + actual + " != " + expected);
+    }
+
+    private static void expect(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
     }
 
     private void intTransitionRoundsWithoutOverflow() {
@@ -161,20 +172,27 @@ public final class AnimationInterpolationSelfTest {
                 "cubic bezier should reject a non-finite Y coordinate");
     }
 
-    private static void expectThrows(Runnable action, String message) {
-        try {
-            action.run();
-        } catch (IllegalArgumentException expected) {
-            return;
-        }
-        throw new AssertionError(message);
-    }
     private void anchorAndShakeAreReusable() {
         RectView bounds = new RectView() {
-            @Override public float x() { return 10.0f; }
-            @Override public float y() { return 20.0f; }
-            @Override public float width() { return 100.0f; }
-            @Override public float height() { return 60.0f; }
+            @Override
+            public float x() {
+                return 10.0f;
+            }
+
+            @Override
+            public float y() {
+                return 20.0f;
+            }
+
+            @Override
+            public float width() {
+                return 100.0f;
+            }
+
+            @Override
+            public float height() {
+                return 60.0f;
+            }
         };
         MutableVec2 point = Anchor.RIGHT_BOTTOM.resolve(bounds, new MutableVec2());
         expectClose(point.x(), 110.0f, "anchor should resolve absolute X");
@@ -187,6 +205,7 @@ public final class AnimationInterpolationSelfTest {
         expect(shake.isFinished(), "shake should finish at its duration");
         expectClose(shake.offsetX(), 0.0f, "finished shake should have no residual offset");
     }
+
     private void staggerStartsItemsWithAnOffset() {
         ProbeAnimation[] animations = new ProbeAnimation[3];
         Timeline timeline = Timeline.stagger(
@@ -249,9 +268,6 @@ public final class AnimationInterpolationSelfTest {
                 "reapplying the same style target should not restart its transition");
     }
 
-    private static FrameContext animationFrame(long index, float deltaSeconds) {
-        return new FrameContext(index, deltaSeconds, 0.0f, FramePhase.ANIMATION);
-    }
     private void backgroundControllerMutationUsesDispatcher() {
         QueuedUiDispatcher dispatcher = new QueuedUiDispatcher(Thread.currentThread());
         AnimationController controller = new AnimationController(dispatcher);
@@ -275,20 +291,15 @@ public final class AnimationInterpolationSelfTest {
         expect(controller.size() == 0,
                 "stop should remove the animation on the UI thread");
     }
-    private static void expectClose(float actual, float expected, String message) {
-        expect(Math.abs(actual - expected) <= EPSILON, message + ": " + actual + " != " + expected);
-    }
-
-    private static void expect(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-    }
 
     private static final class ProbeAnimation implements dev.sixik.unigui.api.animation.PlayableAnimation {
         private final float duration;
         private float elapsed;
         private int updates;
 
-        private ProbeAnimation(float duration) { this.duration = duration; }
+        private ProbeAnimation(float duration) {
+            this.duration = duration;
+        }
 
         @Override
         public void update(float deltaSeconds) {
@@ -297,10 +308,14 @@ public final class AnimationInterpolationSelfTest {
         }
 
         @Override
-        public boolean isFinished() { return elapsed >= duration; }
+        public boolean isFinished() {
+            return elapsed >= duration;
+        }
 
         @Override
-        public void cancel() { elapsed = duration; }
+        public void cancel() {
+            elapsed = duration;
+        }
     }
 
     private static final class StyleTransitionProbeButton extends Button {
@@ -324,6 +339,7 @@ public final class AnimationInterpolationSelfTest {
             return Button.STYLE_TYPE;
         }
     }
+
     private static final class Point {
         private final float x;
         private final float y;
@@ -337,10 +353,16 @@ public final class AnimationInterpolationSelfTest {
     private static final class Holder {
         private Point value;
 
-        private Holder(Point value) { this.value = value; }
+        private Holder(Point value) {
+            this.value = value;
+        }
 
-        private Point value() { return value; }
+        private Point value() {
+            return value;
+        }
 
-        private void value(Point value) { this.value = value; }
+        private void value(Point value) {
+            this.value = value;
+        }
     }
 }

@@ -1,11 +1,11 @@
 package dev.sixik.unigui.api.animation;
 
 /**
- * Читает текущее float-значение кастомного свойства виджета для generic animation engine.
+ * Reads the current float value of a custom widget property for the generic animation engine.
  *
- * <p>Интерфейс нужен, когда свойство не входит в {@link AnimatedProperty}, но его всё равно нужно
- * плавно менять через {@link FloatTransition}. Виджет передаёт reader вместе с
- * {@link FloatValueWriter}: reader берёт стартовое значение, writer применяет значения на кадрах.</p>
+ * <p>This interface is used when a property is not part of {@link AnimatedProperty}, yet still needs
+ * to be smoothly updated through {@link FloatTransition}. The widget supplies a reader together with
+ * {@link FloatValueWriter}: the reader captures the initial value and the writer applies per-frame values.</p>
  *
  * <pre>{@code
  * widget.animateParameter(key, progress::value, progress::value, 86.0f, transition);
@@ -16,9 +16,9 @@ package dev.sixik.unigui.api.animation;
 @FunctionalInterface
 public interface FloatValueReader {
     /**
-     * Возвращает текущее значение свойства.
+     * Returns the current property value.
      *
-     * @return float-значение, которое будет стартом transition'а
+     * @return float value used as the transition start
      */
     float get();
 }

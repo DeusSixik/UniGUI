@@ -1,17 +1,9 @@
 package dev.sixik.unigui.impl.xml.minecraft;
 
+import dev.sixik.unigui.widgets.minecraft.*;
 import dev.sixik.unigui.xaml.UiName;
 import dev.sixik.unigui.xaml.XamlNamespaces;
-import dev.sixik.unigui.xaml.schema.Converters;
-import dev.sixik.unigui.xaml.schema.Meta;
-import dev.sixik.unigui.xaml.schema.Schema;
-import dev.sixik.unigui.xaml.schema.TypeInfo;
-import dev.sixik.unigui.xaml.schema.ValueKind;
-import dev.sixik.unigui.widgets.minecraft.MinecraftBlockPreviewWidget;
-import dev.sixik.unigui.widgets.minecraft.MinecraftEntityPreviewWidget;
-import dev.sixik.unigui.widgets.minecraft.MinecraftItemPickerWidget;
-import dev.sixik.unigui.widgets.minecraft.MinecraftItemPreviewWidget;
-import dev.sixik.unigui.widgets.minecraft.MinecraftTexturePickerWidget;
+import dev.sixik.unigui.xaml.schema.*;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;

@@ -1,26 +1,22 @@
 package dev.sixik.unigui.api.layout.v3;
 
-import java.util.Collection;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 
 /**
- * Упорядоченный набор результатов одного прохода вычисления компоновки V3.
+ * Ordered set of results from a single V3 layout computation pass.
  */
 public final class LayoutOutput {
     /**
-     * Идентификатор корневого узла прохода компоновки.
+     * Root node identifier for the layout pass.
      */
     private final LayoutNodeId rootId;
     /**
-     * Результаты компоновки по идентификаторам узлов.
+     * Layout results keyed by node identifier.
      */
     private final Map<LayoutNodeId, LayoutResult> results;
 
     /**
-     * Создаёт вывод прохода с корневым идентификатором и картой результатов.
+     * Creates pass output with a root identifier and result map.
      */
     public LayoutOutput(LayoutNodeId rootId, Map<LayoutNodeId, LayoutResult> results) {
         this.rootId = Objects.requireNonNull(rootId, "rootId");
@@ -29,35 +25,35 @@ public final class LayoutOutput {
     }
 
     /**
-     * Создаёт строитель вывода для заданного корневого узла.
+     * Creates an output builder for the given root node.
      */
     public static Builder builder(LayoutNodeId rootId) {
         return new Builder(rootId);
     }
 
     /**
-     * Возвращает результат корневого узла.
+     * Returns the layout result for the root node.
      */
     public LayoutResult rootResult() {
         return result(rootId);
     }
 
     /**
-     * Возвращает результат узла по его идентификатору или {@code null}.
+     * Returns the layout result for the given node identifier, or {@code null}.
      */
     public LayoutResult result(LayoutNodeId id) {
         return results.get(id);
     }
 
     /**
-     * Возвращает все результаты по идентификаторам узлов.
+     * Returns all layout results keyed by node identifier.
      */
     public Map<LayoutNodeId, LayoutResult> results() {
         return results;
     }
 
     /**
-     * Возвращает результаты в порядке обхода дерева.
+     * Returns layout results in tree traversal order.
      */
     public Collection<LayoutResult> orderedResults() {
         return results.values();
@@ -65,23 +61,23 @@ public final class LayoutOutput {
 
     public static final class Builder {
         /**
-         * Идентификатор корневого узла собираемого вывода.
+         * Root node identifier of the output being built.
          */
         private final LayoutNodeId rootId;
         /**
-         * Накапливаемые результаты по идентификаторам узлов.
+         * Accumulated results keyed by node identifier.
          */
         private final LinkedHashMap<LayoutNodeId, LayoutResult> results = new LinkedHashMap<>();
 
         /**
-         * Создаёт строитель вывода для заданного корневого узла.
+         * Creates an output builder for the given root node.
          */
         private Builder(LayoutNodeId rootId) {
             this.rootId = Objects.requireNonNull(rootId, "rootId");
         }
 
         /**
-         * Добавляет результат узла; {@code null} игнорируется.
+         * Adds a node result; {@code null} is ignored.
          */
         public Builder add(LayoutResult result) {
             if (result != null) {
@@ -91,14 +87,14 @@ public final class LayoutOutput {
         }
 
         /**
-         * Возвращает уже добавленный результат по идентификатору или {@code null}.
+         * Returns an already-added result for the identifier, or {@code null}.
          */
         public LayoutResult peek(LayoutNodeId id) {
             return results.get(id);
         }
 
         /**
-         * Строит неизменяемый вывод из накопленных результатов.
+         * Builds an immutable output from the accumulated results.
          */
         public LayoutOutput build() {
             return new LayoutOutput(rootId, results);

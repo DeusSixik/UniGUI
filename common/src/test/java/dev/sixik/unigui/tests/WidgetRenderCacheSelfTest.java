@@ -11,11 +11,31 @@ import dev.sixik.unigui.impl.render.DefaultRenderContext;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.feedback.Tooltip;
 
-/** Проверяет базовый retained-cache листового виджета. */
+/**
+ * Проверяет базовый retained-cache листового виджета.
+ */
 public final class WidgetRenderCacheSelfTest {
     public static void main(String[] args) {
         new WidgetRenderCacheSelfTest().run();
         System.out.println("WidgetRenderCacheSelfTest passed");
+    }
+
+    private static void assertEquals(int expected, int actual, String message) {
+        if (expected != actual) {
+            throw new AssertionError(message + ": expected " + expected + ", got " + actual);
+        }
+    }
+
+    private static void assertEquals(long expected, long actual, String message) {
+        if (expected != actual) {
+            throw new AssertionError(message + ": expected " + expected + ", got " + actual);
+        }
+    }
+
+    private static void assertClose(float expected, float actual, String message) {
+        if (Math.abs(expected - actual) > 0.0005f) {
+            throw new AssertionError(message + ": expected " + expected + ", got " + actual);
+        }
     }
 
     private void run() {
@@ -95,24 +115,6 @@ public final class WidgetRenderCacheSelfTest {
             renderCalls++;
             context.rect(0.0f, 0.0f, 10.0f, 10.0f,
                     Paint.fill(new MutableColor(1.0f, 1.0f, 1.0f, 1.0f)));
-        }
-    }
-
-    private static void assertEquals(int expected, int actual, String message) {
-        if (expected != actual) {
-            throw new AssertionError(message + ": expected " + expected + ", got " + actual);
-        }
-    }
-
-    private static void assertEquals(long expected, long actual, String message) {
-        if (expected != actual) {
-            throw new AssertionError(message + ": expected " + expected + ", got " + actual);
-        }
-    }
-
-    private static void assertClose(float expected, float actual, String message) {
-        if (Math.abs(expected - actual) > 0.0005f) {
-            throw new AssertionError(message + ": expected " + expected + ", got " + actual);
         }
     }
 }

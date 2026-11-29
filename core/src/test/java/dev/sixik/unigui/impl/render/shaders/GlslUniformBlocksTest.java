@@ -8,11 +8,7 @@ import java.nio.ByteOrder;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Конвертация обычных uniform-переменных пользовательских шейдеров в std140-блок (нужна для Vulkan).
@@ -42,6 +38,22 @@ class GlslUniformBlocksTest {
                 FragColor = texture(SourceTexture, uv) * Time;
             }
             """;
+
+    private static List<String> names(GlslUniformBlocks.Result result) {
+        return result.members().stream().map(GlslUniformBlocks.Member::name).toList();
+    }
+
+    private static List<Integer> offsets(GlslUniformBlocks.Result result) {
+        return result.members().stream().map(GlslUniformBlocks.Member::offset).toList();
+    }
+
+    private static int offset(GlslUniformBlocks.Result result, String name) {
+        return result.members().stream().filter(m -> m.name().equals(name)).findFirst().orElseThrow().offset();
+    }
+
+    private static long lines(String source) {
+        return source.chars().filter(c -> c == '\n').count();
+    }
 
     @Test
     void movesPlainUniformsIntoOneSharedBlock() {
@@ -180,21 +192,5 @@ class GlslUniformBlocksTest {
         assertEquals(0.75f, buffer.getFloat(base + offset(result, "weights") + 16), "array stride is 16");
         assertEquals(0.0f, buffer.getFloat(base + offset(result, "missing")));
         assertEquals(-1.0f, buffer.getFloat(0), "bytes before the block are untouched");
-    }
-
-    private static List<String> names(GlslUniformBlocks.Result result) {
-        return result.members().stream().map(GlslUniformBlocks.Member::name).toList();
-    }
-
-    private static List<Integer> offsets(GlslUniformBlocks.Result result) {
-        return result.members().stream().map(GlslUniformBlocks.Member::offset).toList();
-    }
-
-    private static int offset(GlslUniformBlocks.Result result, String name) {
-        return result.members().stream().filter(m -> m.name().equals(name)).findFirst().orElseThrow().offset();
-    }
-
-    private static long lines(String source) {
-        return source.chars().filter(c -> c == '\n').count();
     }
 }

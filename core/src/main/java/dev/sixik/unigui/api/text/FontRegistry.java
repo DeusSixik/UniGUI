@@ -8,11 +8,11 @@ import java.nio.file.Path;
 import java.util.Map;
 
 /**
- * Registry шрифтов, загруженных независимо от Minecraft resource/font managers.
+ * Registry of fonts loaded independently of Minecraft resource/font managers.
  *
- * <p>Этот контракт нужен для standalone renderer'ов, editor preview и случаев, когда UniGUI должен
- * работать с собственным набором шрифтов. Registry хранит {@link FontFace} по строковому id и
- * предоставляет default face для виджетов, у которых не указан явный шрифт.</p>
+ * <p>This contract is required for standalone renderers, editor previews, and cases where UniGUI
+ * operates with its own font set. The registry stores {@link FontFace} instances by string id and
+ * provides a default face for widgets that do not specify an explicit font.</p>
  *
  * @see Fonts#global()
  */
@@ -24,61 +24,61 @@ import java.util.Map;
 )
 public interface FontRegistry {
     /**
-     * Загружает font face из файла.
+     * Loads a font face from a file.
      *
-     * @param id стабильный id шрифта внутри registry
-     * @param path путь к font file
-     * @return зарегистрированный face
-     * @throws IOException если файл нельзя прочитать или распарсить
+     * @param id   stable font id within the registry
+     * @param path path to the font file
+     * @return the registered face
+     * @throws IOException if the file cannot be read or parsed
      */
     FontFace register(String id, Path path) throws IOException;
 
     /**
-     * Загружает font face из stream'а.
+     * Loads a font face from a stream.
      *
-     * @param id стабильный id шрифта внутри registry
-     * @param input stream с font data; владение закрытием зависит от реализации
-     * @return зарегистрированный face
-     * @throws IOException если stream нельзя прочитать или распарсить
+     * @param id    stable font id within the registry
+     * @param input stream containing font data; stream closing ownership depends on the implementation
+     * @return the registered face
+     * @throws IOException if the stream cannot be read or parsed
      */
     FontFace register(String id, InputStream input) throws IOException;
 
     /**
-     * Загружает font face из массива байтов.
+     * Loads a font face from a byte array.
      *
-     * @param id стабильный id шрифта внутри registry
+     * @param id   stable font id within the registry
      * @param data font data
-     * @return зарегистрированный face
-     * @throws IOException если данные нельзя распарсить
+     * @return the registered face
+     * @throws IOException if the data cannot be parsed
      */
     FontFace register(String id, byte[] data) throws IOException;
 
     /**
-     * Ищет зарегистрированный font face.
+     * Looks up a registered font face.
      *
-     * @param id id шрифта
-     * @return face или {@code null}, если id неизвестен
+     * @param id font id
+     * @return the face, or {@code null} if the id is unknown
      */
     FontFace find(String id);
 
     /**
-     * Возвращает default face для text widgets.
+     * Returns the default face for text widgets.
      *
-     * @return default font face
+     * @return the default font face
      */
     FontFace defaultFace();
 
     /**
-     * Назначает default face для виджетов без явного font.
+     * Sets the default face for widgets without an explicit font.
      *
-     * @param face новый default face
+     * @param face the new default face
      */
     void defaultFace(FontFace face);
 
     /**
-     * Возвращает snapshot или read-only view зарегистрированных шрифтов.
+     * Returns a snapshot or read-only view of registered fonts.
      *
-     * @return map {@code fontId -> fontFace}
+     * @return map of {@code fontId -> fontFace}
      */
     Map<String, FontFace> faces();
 }

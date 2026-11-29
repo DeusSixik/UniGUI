@@ -1,22 +1,13 @@
 package dev.sixik.unigui.widgets.graph;
 
-import dev.sixik.unigui.api.event.EventPhase;
-import dev.sixik.unigui.api.event.KeyPressedEvent;
-import dev.sixik.unigui.api.event.PointerMovedEvent;
-import dev.sixik.unigui.api.event.PointerPressedEvent;
-import dev.sixik.unigui.api.event.PointerReleasedEvent;
-import dev.sixik.unigui.api.event.ScrollEvent;
-import dev.sixik.unigui.api.math.MutableColor;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.layout.LayoutContext;
+import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
-import dev.sixik.unigui.widgets.graph.node.NodeBuilder;
-import dev.sixik.unigui.widgets.graph.node.NodeType;
-import dev.sixik.unigui.widgets.graph.node.PortType;
-import dev.sixik.unigui.widgets.graph.node.RerouteModule;
-import dev.sixik.unigui.widgets.graph.node.ValueEditors;
+import dev.sixik.unigui.widgets.graph.node.*;
 import dev.sixik.unigui.widgets.interaction.TextField;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,20 +15,21 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
-/** Палитра нод: открытие, поиск, выбор, закрытие и интеграция с графом (ПКМ, Space, провод в пустое место). */
+/**
+ * Палитра нод: открытие, поиск, выбор, закрытие и интеграция с графом (ПКМ, Space, провод в пустое место).
+ */
 class NodePaletteTest {
     private static final float EPS = 1.0e-3f;
 
     private OverlayLayer layer;
     private NodeGraph graph;
     private NodePalette palette;
+
+    private static List<String> ids(List<NodeType> types) {
+        return types.stream().map(NodeType::id).toList();
+    }
 
     @BeforeEach
     void setUp() {
@@ -77,10 +69,6 @@ class NodePaletteTest {
 
     private void keyOnPalette(int code) {
         palette.handle(new KeyPressedEvent(palette, code, 0, 0));
-    }
-
-    private static List<String> ids(List<NodeType> types) {
-        return types.stream().map(NodeType::id).toList();
     }
 
     // ---- открытие и закрытие ----

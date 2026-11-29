@@ -4,9 +4,9 @@ import dev.sixik.unigui.api.backend.UniGuiBackend;
 import dev.sixik.unigui.api.backend.UniGuiLogger;
 import dev.sixik.unigui.api.core.UIContext;
 import dev.sixik.unigui.api.scene.ScenePlatform;
-import dev.sixik.unigui.api.screen.UniScreen;
 import dev.sixik.unigui.api.screen.UniRenderLayer;
 import dev.sixik.unigui.api.screen.UniRenderTarget;
+import dev.sixik.unigui.api.screen.UniScreen;
 import dev.sixik.unigui.impl.core.DefaultUIContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -27,11 +27,6 @@ public final class MinecraftUiRuntimeBackend implements UniGuiBackend {
      */
     public MinecraftUiRuntimeBackend() {
         ScenePlatform.install(MinecraftScene.PLATFORM);
-    }
-
-    @Override
-    public UniGuiLogger logger(String name) {
-        return new Log4j2UniGuiLogger(name);
     }
 
     /**
@@ -58,32 +53,6 @@ public final class MinecraftUiRuntimeBackend implements UniGuiBackend {
             }
         });
         return nativeLayer;
-    }
-
-    @Override
-    public LayerHandle registerLayer(UniRenderLayer layer, UniRenderTarget target,
-                                     Predicate<Object> visibility, int priority) {
-        Objects.requireNonNull(layer, "layer");
-        Objects.requireNonNull(target, "target");
-        Objects.requireNonNull(visibility, "visibility");
-        MinecraftWidgetRenderLayer nativeLayer = createLayer(layer);
-        return switch (target) {
-            case HUD -> wrap(layer, HudRender.register(nativeLayer,
-                    client -> visibility.test(client), priority));
-            case SCREEN_OVERLAY -> wrap(layer, ScreenOverlayRender.register(nativeLayer,
-                    screen -> visibility.test(screen), priority));
-            case LOADING_SCREEN -> wrap(layer, LoadingScreenRender.register(nativeLayer,
-                    client -> visibility.test(client), priority));
-        };
-    }
-
-    @Override
-    public void clearLayers(UniRenderTarget target) {
-        switch (target) {
-            case HUD -> HudRender.clear();
-            case SCREEN_OVERLAY -> ScreenOverlayRender.clear();
-            case LOADING_SCREEN -> LoadingScreenRender.clear();
-        }
     }
 
     private static <C> LayerHandle wrap(UniRenderLayer layer,
@@ -125,6 +94,37 @@ public final class MinecraftUiRuntimeBackend implements UniGuiBackend {
                 layer.close();
             }
         };
+    }
+
+    @Override
+    public UniGuiLogger logger(String name) {
+        return new Log4j2UniGuiLogger(name);
+    }
+
+    @Override
+    public LayerHandle registerLayer(UniRenderLayer layer, UniRenderTarget target,
+                                     Predicate<Object> visibility, int priority) {
+        Objects.requireNonNull(layer, "layer");
+        Objects.requireNonNull(target, "target");
+        Objects.requireNonNull(visibility, "visibility");
+        MinecraftWidgetRenderLayer nativeLayer = createLayer(layer);
+        return switch (target) {
+            case HUD -> wrap(layer, HudRender.register(nativeLayer,
+                    client -> visibility.test(client), priority));
+            case SCREEN_OVERLAY -> wrap(layer, ScreenOverlayRender.register(nativeLayer,
+                    screen -> visibility.test(screen), priority));
+            case LOADING_SCREEN -> wrap(layer, LoadingScreenRender.register(nativeLayer,
+                    client -> visibility.test(client), priority));
+        };
+    }
+
+    @Override
+    public void clearLayers(UniRenderTarget target) {
+        switch (target) {
+            case HUD -> HudRender.clear();
+            case SCREEN_OVERLAY -> ScreenOverlayRender.clear();
+            case LOADING_SCREEN -> LoadingScreenRender.clear();
+        }
     }
 
     @Override

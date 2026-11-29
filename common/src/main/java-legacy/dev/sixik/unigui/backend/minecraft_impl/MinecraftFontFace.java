@@ -11,7 +11,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** FontFace backed by a Minecraft FontSet and its resource-pack glyph providers. */
+/**
+ * FontFace backed by a Minecraft FontSet and its resource-pack glyph providers.
+ */
 public final class MinecraftFontFace implements FontFace {
     private static final float VANILLA_BASE_SIZE = 9.0f;
 
@@ -27,6 +29,19 @@ public final class MinecraftFontFace implements FontFace {
 
     public MinecraftFontFace(String location) {
         this(ResourceLocation.tryParse(Objects.requireNonNull(location, "location")));
+    }
+
+    private static float normalizeSize(float pixelSize) {
+        return Float.isFinite(pixelSize) ? Math.max(1.0f, pixelSize) : VANILLA_BASE_SIZE;
+    }
+
+    private static Font minecraftFont() {
+        try {
+            Minecraft minecraft = Minecraft.getInstance();
+            return minecraft == null ? null : minecraft.font;
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 
     public ResourceLocation location() {
@@ -60,19 +75,6 @@ public final class MinecraftFontFace implements FontFace {
                     .withStyle(style -> style.withFont(location));
             return Math.max(0.0f, font.width(component)) / VANILLA_BASE_SIZE;
         }) * size;
-    }
-
-    private static float normalizeSize(float pixelSize) {
-        return Float.isFinite(pixelSize) ? Math.max(1.0f, pixelSize) : VANILLA_BASE_SIZE;
-    }
-
-    private static Font minecraftFont() {
-        try {
-            Minecraft minecraft = Minecraft.getInstance();
-            return minecraft == null ? null : minecraft.font;
-        } catch (Throwable ignored) {
-            return null;
-        }
     }
 
     private UnitMetrics unitMetrics() {

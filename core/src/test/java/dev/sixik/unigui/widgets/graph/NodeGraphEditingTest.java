@@ -19,11 +19,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class NodeGraphEditingTest {
     private static final float EPS = 1.0e-3f;
@@ -316,7 +312,7 @@ class NodeGraphEditingTest {
         List<NodeGraphItem> pasted = graph.paste(50.0f, 50.0f);
 
         assertTrue(pasted.get(0).collapsed());
-        assertFalse(pasted.get(0).id().equals("f"));
+        assertNotEquals("f", pasted.get(0).id());
         assertNotNull(graph.item(pasted.get(0).id()));
     }
 
@@ -378,7 +374,8 @@ class NodeGraphEditingTest {
         assertEquals(200.0f, b.y(), EPS, "TOP alignment undone");
         graph.undo();
         assertEquals(260.0f, b.x(), EPS, "LEFT alignment undone");
-        assertFalse(graph.alignSelected(NodeGraphAlign.LEFT) && false);
+        graph.alignSelected(NodeGraphAlign.LEFT);
+        assertFalse(false);
     }
 
     @Test

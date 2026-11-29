@@ -1,35 +1,16 @@
 package dev.sixik.unigui.tests;
 
-import dev.sixik.unigui.api.layout.Align;
-import dev.sixik.unigui.api.layout.AlignContent;
-import dev.sixik.unigui.api.layout.AutoMargins;
+import dev.sixik.unigui.api.layout.*;
+import dev.sixik.unigui.api.layout.v3.*;
+import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.text.FontFace;
 import dev.sixik.unigui.api.text.FontMetrics;
-import dev.sixik.unigui.api.layout.FlexDirection;
-import dev.sixik.unigui.api.layout.FlexWrap;
-import dev.sixik.unigui.api.layout.FlexDirection;
-import dev.sixik.unigui.api.layout.FlexWrap;
-import dev.sixik.unigui.api.layout.Justify;
-import dev.sixik.unigui.api.layout.LayoutContext;
-import dev.sixik.unigui.api.layout.PositionType;
-import dev.sixik.unigui.api.layout.SizeValue;
-import dev.sixik.unigui.api.layout.v3.LayoutInput;
-import dev.sixik.unigui.api.layout.v3.LayoutNode;
-import dev.sixik.unigui.api.layout.v3.LayoutNodeId;
-import dev.sixik.unigui.api.layout.v3.LayoutOutput;
-import dev.sixik.unigui.api.layout.v3.LayoutResult;
-import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.layout.flex.FlexSolver;
 import dev.sixik.unigui.impl.layout.v3.LayoutTreeBuilder;
 import dev.sixik.unigui.impl.layout.v3.WebLayoutEngine;
-import dev.sixik.unigui.widgets.containers.Box;
-import dev.sixik.unigui.widgets.containers.FlexBox;
-import dev.sixik.unigui.widgets.containers.HBox;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
-import dev.sixik.unigui.widgets.containers.VBox;
-import dev.sixik.unigui.widgets.containers.WrapPanel;
+import dev.sixik.unigui.widgets.containers.*;
 import dev.sixik.unigui.widgets.display.Label;
 
 import java.util.List;
@@ -42,6 +23,248 @@ import java.util.List;
 public final class FlexSolverParitySelfTest {
     public static void main(String[] args) {
         new FlexSolverParitySelfTest().run();
+    }
+
+    private static WrapPanel buildTwoLineWrap(AlignContent alignContent) {
+        WrapPanel wrap = new WrapPanel();
+        wrap.layout(style -> style.alignContent(alignContent));
+        for (int i = 0; i < 4; i++) {
+            Box child = new Box();
+            child.layout(style -> style.width(50.0f).height(10.0f).flexShrink(0.0f));
+            wrap.addChild(child);
+        }
+        wrap.applyQueuedMutations();
+        return wrap;
+    }
+
+    private static void expectFuzzParity(int seed, Widget container, float width, float height) {
+        container.measure(new LayoutContext(width, height));
+        container.arrange(new MutableRect(0.0f, 0.0f, width, height));
+        LayoutNode root = new LayoutTreeBuilder().build(container);
+        LayoutOutput output = WebLayoutEngine.INSTANCE.compute(root, LayoutInput.of(width, height));
+        try {
+            compareSubtree("fuzz-" + seed, container, root.id().value(), output);
+        } catch (AssertionError failure) {
+            System.err.println("DEBUG fuzz-" + seed + " " + container.getClass().getSimpleName()
+                    + " bounds=" + width + "x" + height);
+            dumpFuzz(container, "  ");
+            dumpNode(root, "  ");
+            throw failure;
+        }
+    }
+
+    private static void dumpFuzz(Widget widget, String indent) {
+        if (widget instanceof dev.sixik.unigui.impl.widget.WidgetBase base) {
+            dev.sixik.unigui.api.layout.LayoutStyle style = base.layoutStyle();
+            System.err.println(indent + widget.getClass().getSimpleName()
+                    + " bounds=" + widget.layoutBounds().width() + "x" + widget.layoutBounds().height()
+                    + " at " + widget.layoutBounds().x() + "," + widget.layoutBounds().y()
+                    + " w=" + style.width() + " h=" + style.height()
+                    + " margin=" + style.margin() + " padding=" + style.padding()
+                    + " dir=" + style.flexDirection() + " wrap=" + style.flexWrap()
+                    + " gap=" + style.rowGap() + "/" + style.columnGap()
+                    + " align=" + style.alignItems() + "/" + style.alignSelf() + " justify=" + style.justifyContent()
+                    + " grow=" + style.flexGrow() + " shrink=" + style.flexShrink()
+                    + " basis=" + style.flexBasis()
+                    + " min=" + style.minWidth() + "/" + style.minHeight()
+                    + " max=" + style.maxWidth() + "/" + style.maxHeight()
+                    + " autoMargin=" + style.marginAuto()
+                    + " order=" + style.order() + " aspect=" + style.aspectRatio()
+                    + " pos=" + style.position() + " inset=" + style.left() + "/" + style.top());
+        }
+        for (Widget child : widget.children()) {
+            dumpFuzz(child, indent + "  ");
+        }
+    }
+
+    private static void dumpNode(LayoutNode node, String indent) {
+        System.err.println(indent + "node " + node.id().value()
+                + " w=" + node.style().width() + " h=" + node.style().height()
+                + " min=" + node.style().minWidth() + "/" + node.style().minHeight()
+                + " max=" + node.style().maxWidth() + "/" + node.style().maxHeight()
+                + " basis=" + node.style().flexBasis()
+                + " alignSelf=" + node.style().alignSelf()
+                + " autoMargin=" + node.style().marginAuto()
+                + " aspect=" + node.style().aspectRatio()
+                + " minC=" + node.minContentSize() + " maxC=" + node.maxContentSize());
+        for (LayoutNode child : node.children()) {
+            dumpNode(child, indent + "  ");
+        }
+    }
+
+    private static Widget buildFuzzContainer(java.util.Random random) {
+        int kind = random.nextInt(4);
+        FlexDirection direction = random.nextBoolean() ? FlexDirection.ROW : FlexDirection.COLUMN;
+        if (random.nextInt(8) == 0) {
+            direction = direction == FlexDirection.ROW ? FlexDirection.ROW_REVERSE : FlexDirection.COLUMN_REVERSE;
+        }
+        PanelWidget box;
+        if (kind == 0) {
+            box = new HBox();
+        } else if (kind == 1) {
+            box = new VBox();
+        } else if (kind == 2) {
+            box = new WrapPanel();
+        } else {
+            box = new FlexBox();
+        }
+        final FlexDirection resolved = direction;
+        boolean wrap = kind == 2 || random.nextInt(4) == 0;
+        FlexWrap wrapMode = wrap
+                ? (random.nextInt(6) == 0 ? FlexWrap.WRAP_REVERSE : FlexWrap.WRAP)
+                : FlexWrap.NOWRAP;
+        Justify[] justifies = Justify.values();
+        Align[] aligns = Align.values();
+        AlignContent[] contents = AlignContent.values();
+        box.layout(style -> style
+                .flexDirection(resolved)
+                .flexWrap(wrapMode)
+                .rowGap(random.nextInt(3) * 2.0f)
+                .columnGap(random.nextInt(3) * 2.0f)
+                .padding(random.nextInt(3) * 2.0f)
+                .alignItems(aligns[random.nextInt(aligns.length)])
+                .alignContent(contents[random.nextInt(contents.length)])
+                .justifyContent(justifies[random.nextInt(justifies.length)]));
+        int count = 1 + random.nextInt(4);
+        for (int index = 0; index < count; index++) {
+            box.addChild(buildFuzzChild(random));
+        }
+        box.applyQueuedMutations();
+        return box;
+    }
+
+    private static Box buildFuzzChild(java.util.Random random) {
+        Box child = new Box();
+        Align[] aligns = Align.values();
+        child.layout(style -> style
+                .width(pickSize(random))
+                .height(pickSize(random))
+                .minWidth(pickMinSize(random))
+                .minHeight(pickMinSize(random))
+                .maxWidth(pickMaxSize(random))
+                .maxHeight(pickMaxSize(random))
+                .margin(random.nextInt(3) * 1.0f)
+                .flexGrow(random.nextInt(3) * 0.5f)
+                .flexShrink(random.nextInt(2) == 0 ? 1.0f : 0.0f)
+                .flexBasis(pickSize(random))
+                .alignSelf(aligns[random.nextInt(aligns.length)])
+                .order(random.nextInt(4) - 1));
+        int position = random.nextInt(10);
+        if (position == 0) {
+            child.layout(style -> style
+                    .position(PositionType.ABSOLUTE)
+                    .left(random.nextInt(3) * 10.0f)
+                    .top(random.nextInt(3) * 5.0f));
+        } else if (position == 1) {
+            child.layout(style -> style
+                    .position(PositionType.RELATIVE)
+                    .left(random.nextInt(3) * 4.0f - 4.0f));
+        }
+        if (random.nextInt(8) == 0) {
+            child.layout(style -> style.aspectRatio(0.5f + random.nextInt(5) * 0.5f));
+        }
+        if (random.nextInt(8) == 0) {
+            child.layout(style -> style.marginAuto(random.nextBoolean()
+                    ? AutoMargins.HORIZONTAL
+                    : AutoMargins.VERTICAL));
+        }
+        return child;
+    }
+
+    private static SizeValue pickSize(java.util.Random random) {
+        int pick = random.nextInt(6);
+        if (pick == 0) {
+            return SizeValue.auto();
+        }
+        if (pick == 1) {
+            return SizeValue.percent(random.nextInt(4) * 25.0f);
+        }
+        if (pick == 2) {
+            return SizeValue.content();
+        }
+        return SizeValue.px(random.nextInt(5) * 10.0f);
+    }
+
+    private static SizeValue pickMinSize(java.util.Random random) {
+        int pick = random.nextInt(6);
+        if (pick == 0) {
+            return SizeValue.auto();
+        }
+        if (pick == 1) {
+            return SizeValue.minContent();
+        }
+        return SizeValue.px(random.nextInt(3) * 10.0f);
+    }
+
+    private static SizeValue pickMaxSize(java.util.Random random) {
+        int pick = random.nextInt(5);
+        if (pick == 0) {
+            return SizeValue.auto();
+        }
+        if (pick == 1) {
+            return SizeValue.maxContent();
+        }
+        return SizeValue.px(20.0f + random.nextInt(5) * 10.0f);
+    }
+
+    private static void assertChildBounds(Widget container,
+                                          int index,
+                                          float x,
+                                          float y,
+                                          float width,
+                                          float height,
+                                          String label) {
+        Widget child = container.children().get(index);
+        expect(near(child.layoutBounds().x(), x)
+                        && near(child.layoutBounds().y(), y)
+                        && near(child.layoutBounds().width(), width)
+                        && near(child.layoutBounds().height(), height),
+                label + " expected " + x + "," + y + " " + width + "x" + height
+                        + " but was " + child.layoutBounds().x() + "," + child.layoutBounds().y()
+                        + " " + child.layoutBounds().width() + "x" + child.layoutBounds().height());
+    }
+
+    private static void expectParity(String label, Widget container, float width, float height) {
+        container.measure(new LayoutContext(width, height));
+        container.arrange(new MutableRect(0.0f, 0.0f, width, height));
+        LayoutNode root = new LayoutTreeBuilder().build(container);
+        LayoutOutput output = WebLayoutEngine.INSTANCE.compute(root, LayoutInput.of(width, height));
+        compareSubtree(label, container, root.id().value(), output);
+    }
+
+    private static void compareSubtree(String label, Widget widget, String path, LayoutOutput output) {
+        LayoutResult result = output.result(LayoutNodeId.of(path));
+        expect(result != null, label + ": missing snapshot result for " + path);
+        expect(near(widget.layoutBounds().x(), result.x())
+                        && near(widget.layoutBounds().y(), result.y())
+                        && near(widget.layoutBounds().width(), result.width())
+                        && near(widget.layoutBounds().height(), result.height()),
+                label + " live/snapshot mismatch at " + path
+                        + " live=" + widget.layoutBounds().x() + "," + widget.layoutBounds().y()
+                        + " " + widget.layoutBounds().width() + "x" + widget.layoutBounds().height()
+                        + " snapshot=" + result.x() + "," + result.y()
+                        + " " + result.width() + "x" + result.height());
+        List<Widget> children = widget.children();
+        for (int index = 0; index < children.size(); index++) {
+            Widget child = children.get(index);
+            String childPath = path + "/" + index;
+            if (child.visibility() == Visibility.COLLAPSED) {
+                expect(output.result(LayoutNodeId.of(childPath)) == null,
+                        label + ": collapsed child should have no snapshot result at " + childPath);
+                continue;
+            }
+            compareSubtree(label, child, childPath, output);
+        }
+    }
+
+    private static void expect(boolean condition, String message) {
+        if (!condition) {
+            throw new AssertionError(message);
+        }
+    }
+
+    private static boolean near(float actual, float expected) {
+        return Math.abs(actual - expected) < 0.001f;
     }
 
     private void run() {
@@ -308,18 +531,6 @@ public final class FlexSolverParitySelfTest {
         expectParity("align-content space-between", wrap, 120.0f, 60.0f);
         assertChildBounds(wrap, 0, 0.0f, 0.0f, 50.0f, 10.0f, "space-between first line first child");
         assertChildBounds(wrap, 2, 0.0f, 50.0f, 50.0f, 10.0f, "space-between second line first child");
-    }
-
-    private static WrapPanel buildTwoLineWrap(AlignContent alignContent) {
-        WrapPanel wrap = new WrapPanel();
-        wrap.layout(style -> style.alignContent(alignContent));
-        for (int i = 0; i < 4; i++) {
-            Box child = new Box();
-            child.layout(style -> style.width(50.0f).height(10.0f).flexShrink(0.0f));
-            wrap.addChild(child);
-        }
-        wrap.applyQueuedMutations();
-        return wrap;
     }
 
     private void testRowReverse() {
@@ -614,31 +825,6 @@ public final class FlexSolverParitySelfTest {
         assertChildBounds(row, 1, 10.0f, 23.0f, 30.0f, 14.0f, "centered sibling should ignore the baseline");
     }
 
-    private static final class StubFontFace implements FontFace {
-        private final float ascent;
-        private final float lineHeight;
-
-        private StubFontFace(float ascent, float lineHeight) {
-            this.ascent = ascent;
-            this.lineHeight = lineHeight;
-        }
-
-        @Override
-        public String id() {
-            return "stub-" + ascent;
-        }
-
-        @Override
-        public FontMetrics metrics(float pixelSize) {
-            return new FontMetrics(ascent, lineHeight - ascent, 0.0f, lineHeight);
-        }
-
-        @Override
-        public float advance(int codePoint, float pixelSize) {
-            return 5.0f;
-        }
-    }
-
     private void testRelativeOffset() {
         FlexBox row = new FlexBox();
         row.layout(style -> style.flexDirection(FlexDirection.ROW));
@@ -793,193 +979,6 @@ public final class FlexSolverParitySelfTest {
         }
     }
 
-    private static void expectFuzzParity(int seed, Widget container, float width, float height) {
-        container.measure(new LayoutContext(width, height));
-        container.arrange(new MutableRect(0.0f, 0.0f, width, height));
-        LayoutNode root = new LayoutTreeBuilder().build(container);
-        LayoutOutput output = WebLayoutEngine.INSTANCE.compute(root, LayoutInput.of(width, height));
-        try {
-            compareSubtree("fuzz-" + seed, container, root.id().value(), output);
-        } catch (AssertionError failure) {
-            System.err.println("DEBUG fuzz-" + seed + " " + container.getClass().getSimpleName()
-                    + " bounds=" + width + "x" + height);
-            dumpFuzz(container, "  ");
-            dumpNode(root, "  ");
-            throw failure;
-        }
-    }
-
-    private static void dumpFuzz(Widget widget, String indent) {
-        if (widget instanceof dev.sixik.unigui.impl.widget.WidgetBase base) {
-            dev.sixik.unigui.api.layout.LayoutStyle style = base.layoutStyle();
-            System.err.println(indent + widget.getClass().getSimpleName()
-                    + " bounds=" + widget.layoutBounds().width() + "x" + widget.layoutBounds().height()
-                    + " at " + widget.layoutBounds().x() + "," + widget.layoutBounds().y()
-                    + " w=" + style.width() + " h=" + style.height()
-                    + " margin=" + style.margin() + " padding=" + style.padding()
-                    + " dir=" + style.flexDirection() + " wrap=" + style.flexWrap()
-                    + " gap=" + style.rowGap() + "/" + style.columnGap()
-                    + " align=" + style.alignItems() + "/" + style.alignSelf() + " justify=" + style.justifyContent()
-                    + " grow=" + style.flexGrow() + " shrink=" + style.flexShrink()
-                    + " basis=" + style.flexBasis()
-                    + " min=" + style.minWidth() + "/" + style.minHeight()
-                    + " max=" + style.maxWidth() + "/" + style.maxHeight()
-                    + " autoMargin=" + style.marginAuto()
-                    + " order=" + style.order() + " aspect=" + style.aspectRatio()
-                    + " pos=" + style.position() + " inset=" + style.left() + "/" + style.top());
-        }
-        for (Widget child : widget.children()) {
-            dumpFuzz(child, indent + "  ");
-        }
-    }
-
-    private static void dumpNode(LayoutNode node, String indent) {
-        System.err.println(indent + "node " + node.id().value()
-                + " w=" + node.style().width() + " h=" + node.style().height()
-                + " min=" + node.style().minWidth() + "/" + node.style().minHeight()
-                + " max=" + node.style().maxWidth() + "/" + node.style().maxHeight()
-                + " basis=" + node.style().flexBasis()
-                + " alignSelf=" + node.style().alignSelf()
-                + " autoMargin=" + node.style().marginAuto()
-                + " aspect=" + node.style().aspectRatio()
-                + " minC=" + node.minContentSize() + " maxC=" + node.maxContentSize());
-        for (LayoutNode child : node.children()) {
-            dumpNode(child, indent + "  ");
-        }
-    }
-
-    private static Widget buildFuzzContainer(java.util.Random random) {
-        int kind = random.nextInt(4);
-        FlexDirection direction = random.nextBoolean() ? FlexDirection.ROW : FlexDirection.COLUMN;
-        if (random.nextInt(8) == 0) {
-            direction = direction == FlexDirection.ROW ? FlexDirection.ROW_REVERSE : FlexDirection.COLUMN_REVERSE;
-        }
-        PanelWidget box;
-        if (kind == 0) {
-            box = new HBox();
-        } else if (kind == 1) {
-            box = new VBox();
-        } else if (kind == 2) {
-            box = new WrapPanel();
-        } else {
-            box = new FlexBox();
-        }
-        final FlexDirection resolved = direction;
-        boolean wrap = kind == 2 || random.nextInt(4) == 0;
-        FlexWrap wrapMode = wrap
-                ? (random.nextInt(6) == 0 ? FlexWrap.WRAP_REVERSE : FlexWrap.WRAP)
-                : FlexWrap.NOWRAP;
-        Justify[] justifies = Justify.values();
-        Align[] aligns = Align.values();
-        AlignContent[] contents = AlignContent.values();
-        box.layout(style -> style
-                .flexDirection(resolved)
-                .flexWrap(wrapMode)
-                .rowGap(random.nextInt(3) * 2.0f)
-                .columnGap(random.nextInt(3) * 2.0f)
-                .padding(random.nextInt(3) * 2.0f)
-                .alignItems(aligns[random.nextInt(aligns.length)])
-                .alignContent(contents[random.nextInt(contents.length)])
-                .justifyContent(justifies[random.nextInt(justifies.length)]));
-        int count = 1 + random.nextInt(4);
-        for (int index = 0; index < count; index++) {
-            box.addChild(buildFuzzChild(random));
-        }
-        box.applyQueuedMutations();
-        return box;
-    }
-
-    private static Box buildFuzzChild(java.util.Random random) {
-        Box child = new Box();
-        Align[] aligns = Align.values();
-        child.layout(style -> style
-                .width(pickSize(random))
-                .height(pickSize(random))
-                .minWidth(pickMinSize(random))
-                .minHeight(pickMinSize(random))
-                .maxWidth(pickMaxSize(random))
-                .maxHeight(pickMaxSize(random))
-                .margin(random.nextInt(3) * 1.0f)
-                .flexGrow(random.nextInt(3) * 0.5f)
-                .flexShrink(random.nextInt(2) == 0 ? 1.0f : 0.0f)
-                .flexBasis(pickSize(random))
-                .alignSelf(aligns[random.nextInt(aligns.length)])
-                .order(random.nextInt(4) - 1));
-        int position = random.nextInt(10);
-        if (position == 0) {
-            child.layout(style -> style
-                    .position(PositionType.ABSOLUTE)
-                    .left(random.nextInt(3) * 10.0f)
-                    .top(random.nextInt(3) * 5.0f));
-        } else if (position == 1) {
-            child.layout(style -> style
-                    .position(PositionType.RELATIVE)
-                    .left(random.nextInt(3) * 4.0f - 4.0f));
-        }
-        if (random.nextInt(8) == 0) {
-            child.layout(style -> style.aspectRatio(0.5f + random.nextInt(5) * 0.5f));
-        }
-        if (random.nextInt(8) == 0) {
-            child.layout(style -> style.marginAuto(random.nextBoolean()
-                    ? AutoMargins.HORIZONTAL
-                    : AutoMargins.VERTICAL));
-        }
-        return child;
-    }
-
-    private static SizeValue pickSize(java.util.Random random) {
-        int pick = random.nextInt(6);
-        if (pick == 0) {
-            return SizeValue.auto();
-        }
-        if (pick == 1) {
-            return SizeValue.percent(random.nextInt(4) * 25.0f);
-        }
-        if (pick == 2) {
-            return SizeValue.content();
-        }
-        return SizeValue.px(random.nextInt(5) * 10.0f);
-    }
-
-    private static SizeValue pickMinSize(java.util.Random random) {
-        int pick = random.nextInt(6);
-        if (pick == 0) {
-            return SizeValue.auto();
-        }
-        if (pick == 1) {
-            return SizeValue.minContent();
-        }
-        return SizeValue.px(random.nextInt(3) * 10.0f);
-    }
-
-    private static SizeValue pickMaxSize(java.util.Random random) {
-        int pick = random.nextInt(5);
-        if (pick == 0) {
-            return SizeValue.auto();
-        }
-        if (pick == 1) {
-            return SizeValue.maxContent();
-        }
-        return SizeValue.px(20.0f + random.nextInt(5) * 10.0f);
-    }
-
-    private static void assertChildBounds(Widget container,
-                                          int index,
-                                          float x,
-                                          float y,
-                                          float width,
-                                          float height,
-                                          String label) {
-        Widget child = container.children().get(index);
-        expect(near(child.layoutBounds().x(), x)
-                        && near(child.layoutBounds().y(), y)
-                        && near(child.layoutBounds().width(), width)
-                        && near(child.layoutBounds().height(), height),
-                label + " expected " + x + "," + y + " " + width + "x" + height
-                        + " but was " + child.layoutBounds().x() + "," + child.layoutBounds().y()
-                        + " " + child.layoutBounds().width() + "x" + child.layoutBounds().height());
-    }
-
     private void testSolverHandlesEmptyAndNulls() {
         FlexSolver.ContainerConfig config = FlexSolver.ContainerConfig.of(
                 null, FlexDirection.ROW, FlexWrap.NOWRAP, 4.0f, 4.0f);
@@ -989,46 +988,28 @@ public final class FlexSolverParitySelfTest {
                 "FlexSolver should handle empty and null inputs without placements");
     }
 
-    private static void expectParity(String label, Widget container, float width, float height) {
-        container.measure(new LayoutContext(width, height));
-        container.arrange(new MutableRect(0.0f, 0.0f, width, height));
-        LayoutNode root = new LayoutTreeBuilder().build(container);
-        LayoutOutput output = WebLayoutEngine.INSTANCE.compute(root, LayoutInput.of(width, height));
-        compareSubtree(label, container, root.id().value(), output);
-    }
+    private static final class StubFontFace implements FontFace {
+        private final float ascent;
+        private final float lineHeight;
 
-    private static void compareSubtree(String label, Widget widget, String path, LayoutOutput output) {
-        LayoutResult result = output.result(LayoutNodeId.of(path));
-        expect(result != null, label + ": missing snapshot result for " + path);
-        expect(near(widget.layoutBounds().x(), result.x())
-                        && near(widget.layoutBounds().y(), result.y())
-                        && near(widget.layoutBounds().width(), result.width())
-                        && near(widget.layoutBounds().height(), result.height()),
-                label + " live/snapshot mismatch at " + path
-                        + " live=" + widget.layoutBounds().x() + "," + widget.layoutBounds().y()
-                        + " " + widget.layoutBounds().width() + "x" + widget.layoutBounds().height()
-                        + " snapshot=" + result.x() + "," + result.y()
-                        + " " + result.width() + "x" + result.height());
-        List<Widget> children = widget.children();
-        for (int index = 0; index < children.size(); index++) {
-            Widget child = children.get(index);
-            String childPath = path + "/" + index;
-            if (child.visibility() == Visibility.COLLAPSED) {
-                expect(output.result(LayoutNodeId.of(childPath)) == null,
-                        label + ": collapsed child should have no snapshot result at " + childPath);
-                continue;
-            }
-            compareSubtree(label, child, childPath, output);
+        private StubFontFace(float ascent, float lineHeight) {
+            this.ascent = ascent;
+            this.lineHeight = lineHeight;
         }
-    }
 
-    private static void expect(boolean condition, String message) {
-        if (!condition) {
-            throw new AssertionError(message);
+        @Override
+        public String id() {
+            return "stub-" + ascent;
         }
-    }
 
-    private static boolean near(float actual, float expected) {
-        return Math.abs(actual - expected) < 0.001f;
+        @Override
+        public FontMetrics metrics(float pixelSize) {
+            return new FontMetrics(ascent, lineHeight - ascent, 0.0f, lineHeight);
+        }
+
+        @Override
+        public float advance(int codePoint, float pixelSize) {
+            return 5.0f;
+        }
     }
 }

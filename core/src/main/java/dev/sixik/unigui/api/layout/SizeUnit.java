@@ -2,31 +2,31 @@ package dev.sixik.unigui.api.layout;
 
 public enum SizeUnit {
     /**
-     * Автоматический размер: вычисляется из содержимого или ограничений родителя.
+     * Automatic size: computed from content or parent constraints.
      */
     AUTO,
     /**
-     * Фиксированный размер в пикселях.
+     * Fixed size in UI pixels.
      */
     PIXELS,
     /**
-     * Размер в процентах от доступного размера родителя.
+     * Percentage of the parent's available size.
      */
     PERCENT,
     /**
-     * Размер по содержимому: вычисляется из измеренного содержимого, см. {@code flex-basis: content}.
+     * Content-based size computed from measured content; see {@code flex-basis: content}.
      */
     CONTENT,
     /**
-     * Минимальный размер содержимого по его внутренней ширине.
+     * Minimum content size based on intrinsic minimum width.
      */
     MIN_CONTENT,
     /**
-     * Максимальный размер содержимого по его внутренней ширине.
+     * Maximum content size based on intrinsic maximum width.
      */
     MAX_CONTENT,
     /**
-     * Размер по содержимому, ограниченный пиксельным пределом.
+     * Content-based size clamped by a pixel limit.
      */
     FIT_CONTENT
 }

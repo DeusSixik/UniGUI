@@ -1,15 +1,15 @@
 package dev.sixik.unigui.api.style;
 
 /**
- * Способ размещения виртуальных элементов {@code VirtualListView}.
+ * Layout mode for virtual items in {@code VirtualListView}.
  */
 public enum VirtualListViewMode {
     /**
-     * Элементы занимают отдельные строки на всю доступную ширину.
+     * Items occupy individual rows spanning the full available width.
      */
     LIST,
     /**
-     * Элементы размещаются в адаптивной или фиксированной сетке.
+     * Items are arranged in a responsive or fixed grid.
      */
     GRID
 }

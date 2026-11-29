@@ -5,10 +5,10 @@ import dev.sixik.unigui.api.docs.AiDoc;
 import java.util.Objects;
 
 /**
- * Простая immutable реализация {@link TextureHandle}.
+ * Simple immutable implementation of {@link TextureHandle}.
  *
- * <p>Класс удобен для адаптеров backend'а, тестов и inline texture resolver'ов: он хранит id,
- * размеры, optional native handle и {@link TextureOptions}, не навязывая конкретный тип ресурса.</p>
+ * <p>Convenient for backend adapters, tests, and inline texture resolvers: stores id, dimensions,
+ * optional native handle, and {@link TextureOptions} without imposing a specific resource type.</p>
  */
 @AiDoc(
         summary = "Standard immutable implementation of TextureHandle for tests, dynamic texture providers, and backend adapters.",
@@ -31,44 +31,39 @@ import java.util.Objects;
                                 TextureHandle handle = new SimpleTextureHandle("mod:icon", 16, 16, nativeTex, TextureOptions.defaults());
                                 """)
         })
-public final class SimpleTextureHandle implements TextureHandle {
-    private final String id;
-    private final int width;
-    private final int height;
-    private final Object nativeHandle;
-    private final TextureOptions options;
-
+public record SimpleTextureHandle(String id, int width, int height, Object nativeHandle,
+                                  TextureOptions options) implements TextureHandle {
     /**
-     * Создаёт handle без native object.
+     * Creates a handle without a native object.
      *
-     * @param id id текстуры
-     * @param width ширина в пикселях
-     * @param height высота в пикселях
+     * @param id     texture id
+     * @param width  width in pixels
+     * @param height height in pixels
      */
     public SimpleTextureHandle(String id, int width, int height) {
         this(id, width, height, null);
     }
 
     /**
-     * Создаёт handle с native object и default options.
+     * Creates a handle with a native object and default options.
      *
-     * @param id id текстуры
-     * @param width ширина в пикселях
-     * @param height высота в пикселях
-     * @param nativeHandle backend-specific объект текстуры
+     * @param id           texture id
+     * @param width        width in pixels
+     * @param height       height in pixels
+     * @param nativeHandle backend-specific texture object
      */
     public SimpleTextureHandle(String id, int width, int height, Object nativeHandle) {
         this(id, width, height, nativeHandle, TextureOptions.defaults());
     }
 
     /**
-     * Создаёт handle с полным набором параметров.
+     * Creates a handle with the full parameter set.
      *
-     * @param id id текстуры
-     * @param width ширина в пикселях
-     * @param height высота в пикселях
-     * @param nativeHandle backend-specific объект текстуры
-     * @param options sampling/wrap параметры
+     * @param id           texture id
+     * @param width        width in pixels
+     * @param height       height in pixels
+     * @param nativeHandle backend-specific texture object
+     * @param options      sampling/wrap parameters
      */
     public SimpleTextureHandle(String id, int width, int height, Object nativeHandle, TextureOptions options) {
         this.id = Objects.requireNonNull(id, "id");
@@ -79,39 +74,14 @@ public final class SimpleTextureHandle implements TextureHandle {
     }
 
     /**
-     * Возвращает handle с другими texture options.
+     * Returns a handle with updated texture options.
      *
-     * @param options новые options
-     * @return текущий handle, если options совпадают, иначе новый handle
+     * @param options new options
+     * @return current handle if options match, otherwise a new handle
      */
     public SimpleTextureHandle withOptions(TextureOptions options) {
         TextureOptions normalized = options == null ? TextureOptions.defaults() : options;
         if (this.options.equals(normalized)) return this;
         return new SimpleTextureHandle(id, width, height, nativeHandle, normalized);
-    }
-
-    @Override
-    public String id() {
-        return id;
-    }
-
-    @Override
-    public int width() {
-        return width;
-    }
-
-    @Override
-    public int height() {
-        return height;
-    }
-
-    @Override
-    public TextureOptions options() {
-        return options;
-    }
-
-    @Override
-    public Object nativeHandle() {
-        return nativeHandle;
     }
 }

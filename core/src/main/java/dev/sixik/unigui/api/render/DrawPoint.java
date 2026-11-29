@@ -3,10 +3,10 @@ package dev.sixik.unigui.api.render;
 import dev.sixik.unigui.api.docs.AiDoc;
 
 /**
- * Immutable 2D-точка в логических UI-координатах.
+ * Immutable 2D point in logical UI coordinates.
  *
- * @param x X-координата
- * @param y Y-координата
+ * @param x X coordinate
+ * @param y Y coordinate
  */
 @AiDoc(
         summary = "Immutable 2D floating-point coordinate point used for polylines, ribbon paths, and vector geometry.",

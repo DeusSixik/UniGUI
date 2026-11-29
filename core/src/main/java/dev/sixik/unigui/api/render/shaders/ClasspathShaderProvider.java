@@ -8,10 +8,10 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Загружает shader-файлы из Java classpath.
+ * Loads shader files from the Java classpath.
  *
- * <p>Provider ищет fragment/vertex sources по candidates из {@link ShaderResourcePaths}. Он нужен как
- * дефолтный fallback для модов и приложений, которые кладут shader resources рядом с Java assets.</p>
+ * <p>The provider searches for fragment/vertex sources using candidates from {@link ShaderResourcePaths}.
+ * It serves as a default fallback for mods and applications that place shader resources alongside Java assets.</p>
  */
 @AiDoc(
         summary = "Standard ShaderProvider resolving shader source files from the Java application classpath.",
@@ -28,26 +28,39 @@ public final class ClasspathShaderProvider implements ShaderProvider {
     private final ClassLoader classLoader;
 
     /**
-     * Создаёт provider с context class loader текущего потока.
+     * Creates a provider using the current thread's context class loader.
      */
     public ClasspathShaderProvider() {
         this(defaultClassLoader());
     }
 
     /**
-     * Создаёт provider с явным class loader.
+     * Creates a provider with an explicit class loader.
      *
-     * @param classLoader loader для поиска resources
+     * @param classLoader loader used to resolve resources
      */
     public ClasspathShaderProvider(ClassLoader classLoader) {
         this.classLoader = Objects.requireNonNull(classLoader, "classLoader");
     }
 
+    private static String stripLeadingSlash(String path) {
+        String normalized = path == null ? "" : path;
+        while (normalized.startsWith("/")) {
+            normalized = normalized.substring(1);
+        }
+        return normalized;
+    }
+
+    private static ClassLoader defaultClassLoader() {
+        ClassLoader context = Thread.currentThread().getContextClassLoader();
+        return context == null ? ClasspathShaderProvider.class.getClassLoader() : context;
+    }
+
     /**
-     * Пытается загрузить source для shader handle из classpath.
+     * Attempts to load source for a shader handle from the classpath.
      *
-     * @param handle handle шейдера
-     * @return shader source или empty
+     * @param handle shader handle
+     * @return shader source or empty
      */
     @Override
     public Optional<ShaderSource> load(ShaderHandle handle) {
@@ -80,18 +93,5 @@ public final class ClasspathShaderProvider implements ShaderProvider {
         } catch (Throwable ignored) {
             return null;
         }
-    }
-
-    private static String stripLeadingSlash(String path) {
-        String normalized = path == null ? "" : path;
-        while (normalized.startsWith("/")) {
-            normalized = normalized.substring(1);
-        }
-        return normalized;
-    }
-
-    private static ClassLoader defaultClassLoader() {
-        ClassLoader context = Thread.currentThread().getContextClassLoader();
-        return context == null ? ClasspathShaderProvider.class.getClassLoader() : context;
     }
 }

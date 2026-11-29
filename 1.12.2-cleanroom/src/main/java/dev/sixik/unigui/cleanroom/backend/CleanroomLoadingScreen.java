@@ -11,6 +11,53 @@ package dev.sixik.unigui.cleanroom.backend;
  * <p>A layer reads the current state through {@link #context()}; it is {@code null} when nothing is loading.</p>
  */
 public final class CleanroomLoadingScreen {
+    private static final Context CONTEXT = new Context();
+    private static volatile boolean active;
+
+    private CleanroomLoadingScreen() {
+    }
+
+    /**
+     * @return the active loading state, or {@code null} if no loading screen is shown
+     */
+    public static Context context() {
+        return active ? CONTEXT : null;
+    }
+
+    /**
+     * @return {@code true} while a loading screen is shown
+     */
+    public static boolean isLoading() {
+        return active;
+    }
+
+    static void begin(Kind kind, String title) {
+        CONTEXT.kind = kind;
+        CONTEXT.title = title == null ? "" : title;
+        CONTEXT.message = "";
+        CONTEXT.progress = -1;
+        active = true;
+    }
+
+    static void message(String message) {
+        CONTEXT.message = message == null ? "" : message;
+    }
+
+    static void progress(int percent) {
+        CONTEXT.progress = percent;
+    }
+
+    static void end() {
+        active = false;
+    }
+
+    /**
+     * @return the kind of the active screen, {@code null} if none
+     */
+    static Kind kind() {
+        return active ? CONTEXT.kind : null;
+    }
+
     /**
      * Which vanilla screen is on.
      */
@@ -66,52 +113,5 @@ public final class CleanroomLoadingScreen {
             int percent = progress;
             return percent < 0 ? -1.0f : Math.min(100, percent) / 100.0f;
         }
-    }
-
-    private static final Context CONTEXT = new Context();
-    private static volatile boolean active;
-
-    private CleanroomLoadingScreen() {
-    }
-
-    /**
-     * @return the active loading state, or {@code null} if no loading screen is shown
-     */
-    public static Context context() {
-        return active ? CONTEXT : null;
-    }
-
-    /**
-     * @return {@code true} while a loading screen is shown
-     */
-    public static boolean isLoading() {
-        return active;
-    }
-
-    static void begin(Kind kind, String title) {
-        CONTEXT.kind = kind;
-        CONTEXT.title = title == null ? "" : title;
-        CONTEXT.message = "";
-        CONTEXT.progress = -1;
-        active = true;
-    }
-
-    static void message(String message) {
-        CONTEXT.message = message == null ? "" : message;
-    }
-
-    static void progress(int percent) {
-        CONTEXT.progress = percent;
-    }
-
-    static void end() {
-        active = false;
-    }
-
-    /**
-     * @return the kind of the active screen, {@code null} if none
-     */
-    static Kind kind() {
-        return active ? CONTEXT.kind : null;
     }
 }

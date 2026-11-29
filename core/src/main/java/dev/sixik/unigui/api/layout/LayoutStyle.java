@@ -1,62 +1,53 @@
 package dev.sixik.unigui.api.layout;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.widgets.core.Orientation;
 
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
-import dev.sixik.unigui.widgets.core.Orientation;
 
 /**
- * Набор правил, по которым родитель вычисляет размер и положение виджета.
+ * Set of rules used by a parent to compute a widget's size and position.
  *
- * <p>Layout (компоновка) — это автоматическое размещение элементов интерфейса.
- * Вместо того чтобы вручную задавать каждому виджету координаты экрана, вы
- * описываете отношения между ним и родителем: желаемый размер, отступы,
- * возможность занять свободное место и выравнивание. Когда содержимое или
- * размер родителя меняется, layout пересчитывает дочерние элементы.</p>
+ * <p>Layout is the automatic placement of UI elements. Instead of manually assigning
+ * screen coordinates to every widget, you describe relationships between a widget and
+ * its parent: desired size, spacing, ability to claim free space, and alignment. When
+ * content or the parent size changes, layout recalculates child bounds.</p>
  *
- * <p>Обычно стиль настраивают прямо на виджете:</p>
+ * <p>Styles are typically configured directly on a widget:</p>
  *
  * <pre>{@code
  * button.layout(style -> style
- *         .width(120.0f)       // ширина 120 UI-пикселей
- *         .height(32.0f)       // высота 32 UI-пикселя
- *         .flexNone());        // не растягивать и не сжимать flex-правилами
+ *         .width(120.0f)       // width of 120 UI pixels
+ *         .height(32.0f)       // height of 32 UI pixels
+ *         .flexNone());        // do not grow or shrink via flex rules
  * }</pre>
  *
- * <p>Для чтения остальных примеров полезны несколько простых понятий:</p>
+ * <p>A few basic concepts are helpful when reading the remaining examples:</p>
  * <ul>
- *     <li><b>Родитель</b> — контейнер, который размещает виджет; <b>ребёнок</b> —
- *         виджет внутри контейнера.</li>
- *     <li><b>Предпочтительный размер</b> — размер, который виджет просит у layout.
- *         Это не всегда итоговый размер: ограничения родителя, flex-распределение
- *         и min/max могут его изменить.</li>
- *     <li><b>{@code auto}</b> — попросить layout подобрать размер по содержимому
- *         или доступному месту. Это не синоним 100%.</li>
- *     <li><b>Flex-контейнер</b> — контейнер, который размещает детей подряд в строку
- *         или колонку. Его направление задаёт главную ось: у {@link FlexDirection#ROW}
- *         это ширина, у {@link FlexDirection#COLUMN} — высота. Перпендикулярное
- *         направление называется поперечной осью.</li>
- *     <li><b>Свободное место</b> — часть размера родителя, которая осталась после
- *         размещения базовых размеров детей и отступов. {@code flexGrow} делит это
- *         место между детьми как вес, а {@code flexShrink} задаёт, кто уступает
- *         место, если его не хватает.</li>
+ *     <li><b>Parent</b> — the container that arranges a widget; <b>child</b> —
+ *         a widget inside the container.</li>
+ *     <li><b>Preferred size</b> — the size a widget requests from layout.
+ *         It is not always the final size: parent constraints, flex distribution,
+ *         and min/max bounds can change it.</li>
+ *     <li><b>{@code auto}</b> — asks layout to determine the size from content
+ *         or available space. It is not synonymous with 100%.</li>
+ *     <li><b>Flex container</b> — a container that places children sequentially in a row
+ *         or column. Its direction defines the main axis: width for {@link FlexDirection#ROW},
+ *         height for {@link FlexDirection#COLUMN}. The perpendicular direction is the cross axis.</li>
+ *     <li><b>Free space</b> — the portion of the parent's size remaining after
+ *         placing children's base sizes and gaps. {@code flexGrow} divides this space
+ *         among children as a weight, while {@code flexShrink} defines who yields
+ *         space when there is not enough of it.</li>
  * </ul>
  *
- * <p>Внешний {@link #margin(EdgeInsets) margin} отделяет виджет от соседей.
- * Внутренний {@link #padding(EdgeInsets) padding} отодвигает содержимое виджета
- * от его краёв. Эти отступы влияют на размещение внутри контейнера, но не
- * перемещают сам родительский контейнер.</p>
+ * <p>Outer {@link #margin(EdgeInsets) margin} separates a widget from its siblings.
+ * Inner {@link #padding(EdgeInsets) padding} offsets a widget's content from its edges.
+ * These insets affect placement inside the container, but do not move the parent container itself.</p>
  *
- * <p>Пример: заголовок сохраняет высоту, а область содержимого забирает остаток
- * высоты колонки и прокручивается при переполнении:</p>
+ * <p>Example: a header preserves its height while the content area claims the remaining
+ * column height and scrolls on overflow:</p>
  *
  * <pre>{@code
  * VBox root = new VBox();
@@ -66,13 +57,12 @@ import dev.sixik.unigui.widgets.core.Orientation;
  * root.addChild(body);
  * }</pre>
  *
- * <p>Часто используемые сокращения: {@link #fixed(float, float)} задаёт размер,
- * который flex не меняет; {@link #fill()} просит 100% ширины и высоты;
- * {@link #expand()} забирает свободное место только по главной оси родителя;
- * {@link #center()} центрирует детей контейнера. Эти методы не взаимозаменяемы.</p>
+ * <p>Commonly used shortcuts: {@link #fixed(float, float)} sets a size that flex does not alter;
+ * {@link #fill()} requests 100% width and height; {@link #expand()} claims free space only along
+ * the parent's main axis; {@link #center()} centers a container's children. These methods are not interchangeable.</p>
  *
- * <p>API использует знакомые CSS-понятия, но не обещает полную совместимость с CSS.
- * Отличия и ограничения конкретных свойств описаны рядом с методами.</p>
+ * <p>The API uses familiar CSS concepts, but does not promise full CSS compatibility.
+ * Differences and limitations of specific properties are documented next to their methods.</p>
  *
  * @see SizeValue
  * @see FlexDirection
@@ -108,7 +98,7 @@ import dev.sixik.unigui.widgets.core.Orientation;
                                 VBox root = new VBox();
                                 Label header = new Label("Files");
                                 VBox content = new VBox();
-
+                                
                                 header.layout(style -> style.height(24.0f).flexNone());
                                 content.layout(style -> style.expand().padding(12.0f));
                                 root.addChild(header);
@@ -164,214 +154,246 @@ import dev.sixik.unigui.widgets.core.Orientation;
         order = 20)
 public final class LayoutStyle {
     /**
-     * Callback, который уведомляет владельца об изменении правил компоновки.
+     * Callback that notifies the owner when layout rules change.
      */
     private Runnable onChanged;
     /**
-     * Глубина вложенных пакетных обновлений.
+     * Nesting depth of batched updates.
      */
     private int updateDepth;
     /**
-     * Флаг отложенного уведомления до завершения пакетного обновления.
+     * Flag for a deferred notification until the batched update completes.
      */
     private boolean pendingChange;
 
     /**
-     * Режим участия виджета в потоке компоновки.
+     * Widget participation mode in the layout flow.
      */
     private PositionType position = PositionType.RELATIVE;
     /**
-     * Желаемая ширина; {@code auto} означает размер по содержимому или родителю.
+     * Desired width; {@code auto} means sized by content or parent.
      */
     private SizeValue width = SizeValue.auto();
     /**
-     * Желаемая высота; {@code auto} означает размер по содержимому или родителю.
+     * Desired height; {@code auto} means sized by content or parent.
      */
     private SizeValue height = SizeValue.auto();
     /**
-     * Минимальная ширина; по умолчанию ограничение отсутствует кроме нуля.
+     * Minimum width; defaults to no constraint other than zero.
      */
     private SizeValue minWidth = SizeValue.px(0.0f);
     /**
-     * Минимальная высота; по умолчанию ограничение отсутствует кроме нуля.
+     * Minimum height; defaults to no constraint other than zero.
      */
     private SizeValue minHeight = SizeValue.px(0.0f);
     /**
-     * Максимальная ширина; {@code auto} означает отсутствие верхней границы.
+     * Maximum width; {@code auto} means no upper bound.
      */
     private SizeValue maxWidth = SizeValue.auto();
     /**
-     * Максимальная высота; {@code auto} означает отсутствие верхней границы.
+     * Maximum height; {@code auto} means no upper bound.
      */
     private SizeValue maxHeight = SizeValue.auto();
     /**
-     * Фиксированные внешние отступы вокруг виджета в UI-пикселях.
+     * Fixed outer margins around the widget in UI pixels.
      */
     private EdgeInsets margin = EdgeInsets.ZERO;
     /**
-     * Стороны внешнего отступа, которым разрешено поглощать свободное место.
+     * Margin sides allowed to absorb free space.
      */
     private AutoMargins marginAuto = AutoMargins.NONE;
     /**
-     * Внутренние отступы между краем контейнера и его содержимым в UI-пикселях.
+     * Inner padding between container edges and content in UI pixels.
      */
     private EdgeInsets padding = EdgeInsets.ZERO;
     /**
-     * Правило отображения содержимого, выходящего за левую или правую границу.
+     * Rule for handling content overflowing the left or right edge.
      */
     private Overflow overflowX = Overflow.VISIBLE;
     /**
-     * Правило отображения содержимого, выходящего за верхнюю или нижнюю границу.
+     * Rule for handling content overflowing the top or bottom edge.
      */
     private Overflow overflowY = Overflow.VISIBLE;
     /**
-     * Направление главной оси flex-контейнера.
+     * Main axis direction of the flex container.
      */
     private FlexDirection flexDirection = FlexDirection.COLUMN;
     /**
-     * Определяет, переносить ли детей flex-контейнера на дополнительные строки или колонки.
+     * Controls whether flex container children wrap onto additional rows or columns.
      */
     private FlexWrap flexWrap = FlexWrap.NOWRAP;
     /**
-     * Расстояние между строками/линиями в UI-пикселях.
+     * Spacing between rows/lines in UI pixels.
      */
     private float rowGap;
     /**
-     * Расстояние между колонками/детьми в строке в UI-пикселях.
+     * Spacing between columns/items in a row in UI pixels.
      */
     private float columnGap;
     /**
-     * Вес для получения свободного места на главной оси; не процент.
+     * Weight for claiming free space along the main axis; not a percentage.
      */
     private float flexGrow;
     /**
-     * Вес для уступания места при нехватке размера на главной оси.
+     * Weight for yielding space when main-axis space is insufficient.
      */
     private float flexShrink;
     /**
-     * Базовый размер до применения flexGrow/flexShrink.
+     * Base size before applying flexGrow/flexShrink.
      */
     private SizeValue flexBasis = SizeValue.auto();
     /**
-     * Дополнительный порядок среди соседей; меньшее значение размещается раньше.
+     * Additional ordering among siblings; lower values are placed earlier.
      */
     private int order;
     /**
-     * Желаемое отношение ширины к высоте или {@code NaN}, если оно не задано.
+     * Desired width-to-height ratio, or {@code NaN} if unset.
      */
     private float aspectRatio = Float.NaN;
     /**
-     * Шаблон явных колонок сетки.
+     * Explicit grid column track template.
      */
     private List<GridTrack> gridTemplateColumns = List.of();
     /**
-     * Шаблон явных строк сетки.
+     * Explicit grid row track template.
      */
     private List<GridTrack> gridTemplateRows = List.of();
     /**
-     * Шаблоны колонок, которые сетка создаёт автоматически.
+     * Track templates for columns created automatically by the grid.
      */
     private List<GridTrack> gridAutoColumns = List.of();
     /**
-     * Шаблоны строк, которые сетка создаёт автоматически.
+     * Track templates for rows created automatically by the grid.
      */
     private List<GridTrack> gridAutoRows = List.of();
     /**
-     * Направление автоматического размещения детей сетки.
+     * Direction for auto-placing grid children.
      */
     private GridAutoFlow gridAutoFlow = GridAutoFlow.ROW;
     /**
-     * Начальная колонка ребёнка в сетке; неположительное значение означает автоматическое место.
+     * Starting grid column for a child; non-positive values mean automatic placement.
      */
     private int gridColumnStart;
     /**
-     * Число колонок, занимаемых ребёнком сетки.
+     * Number of grid columns spanned by a child.
      */
     private int gridColumnSpan = 1;
     /**
-     * Начальная строка ребёнка в сетке; неположительное значение означает автоматическое место.
+     * Starting grid row for a child; non-positive values mean automatic placement.
      */
     private int gridRowStart;
     /**
-     * Число строк, занимаемых ребёнком сетки.
+     * Number of grid rows spanned by a child.
      */
     private int gridRowSpan = 1;
     /**
-     * Порядок рисования и проверки нажатий относительно соседей.
+     * Draw and hit-test order relative to siblings.
      */
     private int zIndex;
     /**
-     * Выравнивание детей flex-контейнера поперёк главной оси.
+     * Cross-axis alignment of flex container children.
      */
     private Align alignItems = Align.STRETCH;
     /**
-     * Переопределение выравнивания одного ребёнка внутри родителя.
+     * Alignment override for a single child within its parent.
      */
     private Align alignSelf = Align.AUTO;
     /**
-     * Распределение нескольких flex-линий по поперечной оси.
+     * Distribution of multiple flex lines along the cross axis.
      */
     private AlignContent alignContent = AlignContent.STRETCH;
     /**
-     * Legacy-выравнивание слотов по горизонтали.
+     * Legacy horizontal slot alignment.
      */
     private Alignment horizontalAlignment = Alignment.STRETCH;
     /**
-     * Legacy-выравнивание слотов по вертикали.
+     * Legacy vertical slot alignment.
      */
     private Alignment verticalAlignment = Alignment.STRETCH;
     /**
-     * Распределение детей flex-контейнера вдоль главной оси.
+     * Distribution of flex container children along the main axis.
      */
     private Justify justifyContent = Justify.START;
     /**
-     * Отступ от левого края родителя для абсолютного/relative-позиционирования.
+     * Offset from the parent's left edge for absolute/relative positioning.
      */
     private SizeValue left = SizeValue.auto();
     /**
-     * Отступ от верхнего края родителя для абсолютного/relative-позиционирования.
+     * Offset from the parent's top edge for absolute/relative positioning.
      */
     private SizeValue top = SizeValue.auto();
     /**
-     * Отступ от правого края родителя для абсолютного/relative-позиционирования.
+     * Offset from the parent's right edge for absolute/relative positioning.
      */
     private SizeValue right = SizeValue.auto();
     /**
-     * Отступ от нижнего края родителя для абсолютного/relative-позиционирования.
+     * Offset from the parent's bottom edge for absolute/relative positioning.
      */
     private SizeValue bottom = SizeValue.auto();
 
     /**
-     * Создаёт стиль с начальными правилами компоновки.
+     * Creates a style with initial layout rules.
      *
-     * <p>В начальном состоянии виджет остаётся в обычном порядке детей родителя,
-     * просит размер {@code auto}, не растёт и не сжимается автоматически,
-     * а дети flex-контейнера растягиваются поперёк главной оси.</p>
+     * <p>By default, a widget remains in normal child flow, requests {@code auto} size,
+     * does not grow or shrink automatically, and flex container children stretch across the main axis.</p>
      */
     public LayoutStyle() {
     }
 
     /**
-     * Создаёт стиль и задаёт callback, который вызывается при изменении layout-свойств.
+     * Creates a style and sets the callback invoked when layout properties change.
      *
-     * @param onChanged callback инвалидации layout'а; может быть {@code null}
+     * @param onChanged layout invalidation callback; may be {@code null}
      */
     public LayoutStyle(Runnable onChanged) {
         this.onChanged = onChanged;
     }
 
+    private static SizeValue fromLayoutFloat(float value) {
+        return LayoutConstraints.isAuto(value) ? SizeValue.auto() : SizeValue.px(value);
+    }
+
+    private static SizeValue fromMaximumLayoutFloat(float value) {
+        return Float.isFinite(value) ? SizeValue.px(value) : SizeValue.auto();
+    }
+
+    private static Align commonAlignment(Alignment horizontal, Alignment vertical) {
+        if (horizontal != vertical) return Align.AUTO;
+        return switch (horizontal == null ? Alignment.STRETCH : horizontal) {
+            case START -> Align.START;
+            case CENTER -> Align.CENTER;
+            case END -> Align.END;
+            case BASELINE -> Align.BASELINE;
+            case STRETCH -> Align.AUTO;
+        };
+    }
+
+    private static Alignment toLegacyAlignment(Align align) {
+        return switch (align == null ? Align.AUTO : align) {
+            case START -> Alignment.START;
+            case CENTER -> Alignment.CENTER;
+            case END -> Alignment.END;
+            case BASELINE -> Alignment.BASELINE;
+            case AUTO, STRETCH -> Alignment.STRETCH;
+        };
+    }
+
+    private static float sanitize(float value) {
+        return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
+    }
+
     /**
-     * Заменяет callback, который узнаёт об изменении стиля.
+     * Replaces the callback notified when the style changes.
      *
-     * <p>Обычно callback назначает сам виджет: после изменения он помечает
-     * расположение устаревшим, чтобы пересчитать его перед следующим показом.
-     * При ручном использовании callback вызывается после каждого реального
-     * изменения, а внутри {@link #update(Consumer)} — один раз после всей группы.</p>
+     * <p>Usually the widget assigns this callback itself: after a change, it marks
+     * layout as dirty so it recalculates before the next render. When used manually,
+     * the callback is invoked after every actual change, or once at the end of a group
+     * inside {@link #update(Consumer)}.</p>
      *
-     * @param onChanged новый callback изменения; может быть {@code null}
-     * @return этот стиль для fluent-настройки
+     * @param onChanged new change callback; may be {@code null}
+     * @return this style for fluent configuration
      */
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.onchanged.title>",
             summary = "<key:layout.style.method.onchanged.summary>",
             section = "<key:layout.style.api.section.update>",
@@ -384,14 +406,14 @@ public final class LayoutStyle {
     }
 
     /**
-     * Выполняет несколько изменений и отправляет одно уведомление в конце.
+     * Applies multiple changes and sends a single notification at the end.
      *
-     * <p>Например, при смене ширины и высоты layout не будет дважды просить
-     * родителя пересчитать расположение. Метод безопасно поддерживает вложенные
-     * вызовы: уведомление произойдёт после выхода из самого внешнего блока.</p>
+     * <p>For example, changing both width and height will not ask the parent
+     * to recompute layout twice. Nested calls are safely supported: notification
+     * occurs once the outermost block exits.</p>
      *
-     * @param update блок изменений
-     * @return этот стиль для fluent-настройки
+     * @param update change block
+     * @return this style for fluent configuration
      */
     @WikiMethod(
             title = "<key:layout.style.method.update.title>",
@@ -421,13 +443,13 @@ public final class LayoutStyle {
     }
 
     /**
-     * Создаёт независимую копию текущих layout-настроек.
+     * Creates an independent copy of the current layout settings.
      *
-     * @return новый {@code LayoutStyle} с теми же значениями, но без callback'а изменения
+     * @return new {@code LayoutStyle} with the same values, without the change callback
      */
     @AiDoc(section = "Batching & Copies", sectionOrder = 10, order = 20,
             summary = "Returns an independent copy of the settings without the owner's change callback.")
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.copy.title>",
             summary = "<key:layout.style.method.copy.summary>",
             section = "<key:layout.style.api.section.update>",
@@ -439,18 +461,18 @@ public final class LayoutStyle {
     }
 
     /**
-     * Копирует все layout-свойства другого объекта в этот объект.
+     * Copies all layout properties from another object into this object.
      *
-     * <p>Текущий объект остаётся тем же, поэтому виджет-владелец и его callback
-     * не теряются. Изменения отправляют не более одного уведомления. Если
-     * {@code other == null}, устанавливаются начальные значения, как у нового стиля.</p>
+     * <p>The current instance remains the same, so the owning widget and its callback
+     * are preserved. Changes emit at most one notification. If {@code other == null},
+     * defaults matching a new style are applied.</p>
      *
-     * @param other источник настроек
-     * @return этот стиль для fluent-настройки
+     * @param other source settings
+     * @return this style for fluent configuration
      */
     @AiDoc(section = "Batching & Copies", sectionOrder = 10, order = 30,
             summary = "Copies all layout properties from another style while preserving this object's callback.")
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.copyfrom.title>",
             summary = "<key:layout.style.method.copyfrom.summary>",
             section = "<key:layout.style.api.section.update>",
@@ -503,25 +525,24 @@ public final class LayoutStyle {
     }
 
     /**
-     * Возвращает, как родитель размещает виджет относительно остальных детей.
+     * Returns how the parent positions the widget relative to its siblings.
      *
-     * @return текущий режим; обычно {@link PositionType#RELATIVE}
+     * @return current mode; typically {@link PositionType#RELATIVE}
      */
     public PositionType position() {
         return position;
     }
 
     /**
-     * Выбирает, должен ли виджет занимать место в обычном порядке детей.
+     * Chooses whether the widget occupies space in the normal child order.
      *
-     * <p>При {@link PositionType#RELATIVE} родитель сначала ставит виджет рядом
-     * с остальными детьми, затем при необходимости сдвигает его через insets.
-     * При {@link PositionType#ABSOLUTE} координаты задаются относительно родителя,
-     * а соседние дети ведут себя так, будто этого виджета нет. У {@link PositionType#FIXED}
-     * в текущей версии нет привязки к экрану: он ведёт себя как absolute относительно
-     * ближайшего layout-хоста.</p>
+     * <p>With {@link PositionType#RELATIVE}, the parent first places the widget alongside
+     * other children, then shifts it via insets if needed. With {@link PositionType#ABSOLUTE},
+     * coordinates are relative to the parent and sibling children behave as if this widget
+     * were absent. In the current version, {@link PositionType#FIXED} has no screen anchoring
+     * and behaves like absolute relative to the nearest layout host.</p>
      *
-     * <p>Пример абсолютного бейджа внутри панели:</p>
+     * <p>Example of an absolute badge inside a panel:</p>
      * <pre>{@code
      * badge.layout(style -> style
      *         .position(PositionType.ABSOLUTE)
@@ -529,12 +550,12 @@ public final class LayoutStyle {
      *         .top(4.0f));
      * }</pre>
      *
-     * @param position режим позиционирования; {@code null} нормализуется в {@link PositionType#RELATIVE}
-     * @return этот стиль для fluent-настройки
+     * @param position positioning mode; {@code null} normalizes to {@link PositionType#RELATIVE}
+     * @return this style for fluent configuration
      */
     @AiDoc(section = "Size & Position", sectionOrder = 20, order = 10,
             summary = "Selects normal-flow participation (`RELATIVE`/`STATIC`) or out-of-flow positioning (`ABSOLUTE`/`FIXED`).")
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.position.title>",
             summary = "<key:layout.style.method.position.summary>",
             section = "<key:layout.style.api.section.size>",
@@ -550,29 +571,29 @@ public final class LayoutStyle {
     }
 
     /**
-     * Возвращает ширину, которую виджет просит у родителя.
+     * Returns the width requested by the widget from its parent.
      *
-     * <p>Это запрос, а не обещание итогового размера: родитель может ограничить
-     * ширину через min/max или изменить её правилами flex/grid.</p>
+     * <p>This is a request, not a guarantee of the final size: the parent may clamp
+     * the width via min/max or alter it via flex/grid rules.</p>
      *
-     * @return ширина в пикселях, процентах либо специальное значение вроде {@code auto}
+     * @return width in pixels, percent, or a special value such as {@code auto}
      */
     public SizeValue width() {
         return width;
     }
 
     /**
-     * Задаёт желаемую ширину виджета.
+     * Sets the desired width of the widget.
      *
-     * <p>Например, фиксированное значение удобно для кнопки. {@code auto} просит
-     * родителя подобрать размер по содержимому и доступному месту. Процент задаёт
-     * долю ширины родителя, если её можно определить. Если родитель ограничивает
-     * доступный размер, итог может отличаться от запроса.</p>
+     * <p>For example, a fixed value works well for a button. {@code auto} asks the parent
+     * to derive the size from content and available space. A percentage specifies a fraction
+     * of the parent's width when determinable. If the parent constrains available space,
+     * the final size may differ from the request.</p>
      *
-     * @param width новая ширина; {@code null} нормализуется в {@code auto}
-     * @return этот стиль для fluent-настройки
+     * @param width new width; {@code null} normalizes to {@code auto}
+     * @return this style for fluent configuration
      */
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.width.sizevalue.title>",
             summary = "<key:layout.style.method.width.sizevalue.summary>",
             section = "<key:layout.style.api.section.size>",
@@ -584,16 +605,16 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт желаемую ширину в UI-пикселях.
+     * Sets the desired width in UI pixels.
      *
-     * <p>Передача значения {@link LayoutConstraints#AUTO} из старого API также означает
-     * {@code auto}. Остальные невалидные/отрицательные значения нормализуются через
+     * <p>Passing {@link LayoutConstraints#AUTO} from the legacy API also means
+     * {@code auto}. Other invalid/negative values are normalized via
      * {@link SizeValue#px(float)}.</p>
      *
-     * @param pixels ширина в пикселях или {@link LayoutConstraints#AUTO}
-     * @return этот стиль для fluent-настройки
+     * @param pixels width in pixels or {@link LayoutConstraints#AUTO}
+     * @return this style for fluent configuration
      */
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.width.pixels.title>",
             summary = "<key:layout.style.method.width.pixels.summary>",
             section = "<key:layout.style.api.section.size>",
@@ -605,33 +626,33 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт ширину как долю доступной ширины родителя.
+     * Sets the width as a percentage of the parent's available width.
      *
-     * <p>Например, {@code 50} просит половину ширины родителя, а {@code 100} —
-     * всю доступную ширину. Если ширина родителя ещё неизвестна, движок может
-     * отложить или иначе разрешить процентное значение.</p>
+     * <p>For example, {@code 50} requests half the parent's width, and {@code 100} requests
+     * the full available width. If the parent's width is not yet known, the engine may
+     * defer or otherwise resolve the percentage value.</p>
      *
-     * @param percent процент от ширины родителя; {@code 100.0f} означает 100%
-     * @return этот стиль для fluent-настройки
+     * @param percent percentage of parent width; {@code 100.0f} means 100%
+     * @return this style for fluent configuration
      */
     public LayoutStyle widthPercent(float percent) {
         return width(SizeValue.percent(percent));
     }
 
     /**
-     * Задаёт желаемые ширину и высоту одной операцией.
+     * Sets desired width and height in a single operation.
      *
-     * <p>Значения {@link SizeValue#auto()}, пиксели и проценты можно смешивать.
-     * Например, фиксированная ширина вместе с автоматической высотой позволяет
-     * высоте подстроиться под текст.</p>
+     * <p>{@link SizeValue#auto()}, pixels, and percentages can be mixed.
+     * For example, a fixed width combined with automatic height allows the height
+     * to adapt to text content.</p>
      *
-     * @param width  желаемая ширина; {@code null} означает {@code auto}
-     * @param height желаемая высота; {@code null} означает {@code auto}
-     * @return этот стиль для fluent-настройки
+     * @param width  desired width; {@code null} means {@code auto}
+     * @param height desired height; {@code null} means {@code auto}
+     * @return this style for fluent configuration
      */
     @AiDoc(section = "Size & Position", sectionOrder = 20, order = 20,
             summary = "Sets width and height as `auto`, pixels, percentages, or intrinsic `SizeValue` values.")
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.size.sizevalue.title>",
             summary = "<key:layout.style.method.size.sizevalue.summary>",
             section = "<key:layout.style.api.section.size>",
@@ -646,11 +667,11 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт ширину и высоту в UI-пикселях одной операцией.
+     * Sets width and height in UI pixels in a single operation.
      *
-     * @param width  ширина в пикселях или {@link LayoutConstraints#AUTO}
-     * @param height высота в пикселях или {@link LayoutConstraints#AUTO}
-     * @return этот стиль для fluent-настройки
+     * @param width  width in pixels or {@link LayoutConstraints#AUTO}
+     * @param height height in pixels or {@link LayoutConstraints#AUTO}
+     * @return this style for fluent configuration
      */
     @WikiMethod(
             title = "<key:layout.style.method.size.title>",
@@ -672,15 +693,15 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт долю доступной ширины и высоты родителя.
+     * Sets fractions of the parent's available width and height.
      *
-     * @param widthPercent  ширина в процентах
-     * @param heightPercent высота в процентах
-     * @return этот стиль для fluent-настройки
+     * @param widthPercent  width in percent
+     * @param heightPercent height in percent
+     * @return this style for fluent configuration
      */
     @AiDoc(section = "Size & Position", sectionOrder = 20, order = 40,
             summary = "Sets width and height as percentages of the parent's available size.")
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.sizepercent.title>",
             summary = "<key:layout.style.method.sizepercent.summary>",
             section = "<key:layout.style.api.section.size>",
@@ -692,19 +713,19 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт фиксированные ширину и высоту, которые flex не будет менять.
+     * Sets fixed width and height that flex will not change.
      *
-     * <p>В отличие от {@link #size(float, float)}, этот помощник также выключает
-     * автоматическое расширение и сжатие на главной оси. Например, фиксированный
-     * заголовок не отдаст часть высоты растущей области содержимого.</p>
+     * <p>Unlike {@link #size(float, float)}, this helper also disables automatic
+     * growth and shrinking along the main axis. For instance, a fixed header will not
+     * yield part of its height to a growing content area.</p>
      *
-     * @param width  ширина в пикселях
-     * @param height высота в пикселях
-     * @return этот стиль для fluent-настройки
+     * @param width  width in pixels
+     * @param height height in pixels
+     * @return this style for fluent configuration
      */
     @AiDoc(section = "Size & Position", sectionOrder = 20, order = 50,
             summary = "Sets the size and disables flex growth and shrink for a fixed element.")
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.fixed.title>",
             summary = "<key:layout.style.method.fixed.summary>",
             section = "<key:layout.style.api.section.size>",
@@ -721,17 +742,17 @@ public final class LayoutStyle {
     }
 
     /**
-     * Просит 100% доступной ширины и 100% доступной высоты родителя.
+     * Requests 100% of the parent's available width and 100% of its available height.
      *
-     * <p>Это процентный запрос по обеим осям. Он сам по себе не означает
-     * «занять то, что осталось после соседей». Для этого у flex-контейнера
-     * используйте {@link #expand()}.</p>
+     * <p>This is a percentage request on both axes. By itself it does not mean
+     * "take whatever space remains after siblings"; for that in a flex container,
+     * use {@link #expand()}.</p>
      *
-     * @return этот стиль для fluent-настройки
+     * @return this style for fluent configuration
      */
     @AiDoc(section = "Size & Position", sectionOrder = 20, order = 60,
             summary = "Requests 100% of the available width and height; this is not the same as `expand()`.")
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.fill.title>",
             summary = "<key:layout.style.method.fill.summary>",
             section = "<key:layout.style.api.section.size>",
@@ -743,24 +764,24 @@ public final class LayoutStyle {
     }
 
     /**
-     * Возвращает высоту, которую виджет просит у родителя.
+     * Returns the height requested by the widget from its parent.
      *
-     * @return высота: {@code auto}, пиксели или проценты
+     * @return height: {@code auto}, pixels, or percent
      */
     public SizeValue height() {
         return height;
     }
 
     /**
-     * Задаёт желаемую высоту виджета.
+     * Sets the desired height of the widget.
      *
-     * <p>Итоговая высота может быть ограничена родителем, min/max или правилами
-     * распределения свободного места. {@code auto} оставляет выбор layout-у.</p>
+     * <p>The final height may be constrained by the parent, min/max bounds, or free-space
+     * distribution rules. {@code auto} leaves the choice to layout.</p>
      *
-     * @param height новая высота; {@code null} нормализуется в {@code auto}
-     * @return этот стиль для fluent-настройки
+     * @param height new height; {@code null} normalizes to {@code auto}
+     * @return this style for fluent configuration
      */
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.height.sizevalue.title>",
             summary = "<key:layout.style.method.height.sizevalue.summary>",
             section = "<key:layout.style.api.section.size>",
@@ -772,12 +793,12 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт желаемую высоту в UI-пикселях.
+     * Sets the desired height in UI pixels.
      *
-     * @param pixels высота в пикселях или значение {@link LayoutConstraints#AUTO} из старого API
-     * @return этот стиль для fluent-настройки
+     * @param pixels height in pixels or {@link LayoutConstraints#AUTO} from the legacy API
+     * @return this style for fluent configuration
      */
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.height.pixels.title>",
             summary = "<key:layout.style.method.height.pixels.summary>",
             section = "<key:layout.style.api.section.size>",
@@ -789,35 +810,35 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт высоту как долю доступной высоты родителя.
+     * Sets the height as a fraction of the parent's available height.
      *
-     * @param percent процент от высоты родителя; {@code 100.0f} означает 100%
-     * @return этот стиль для fluent-настройки
+     * @param percent percentage of parent height; {@code 100.0f} means 100%
+     * @return this style for fluent configuration
      */
     public LayoutStyle heightPercent(float percent) {
         return height(SizeValue.percent(percent));
     }
 
     /**
-     * Возвращает нижнюю границу ширины.
+     * Returns the lower bound for width.
      *
-     * @return минимально допустимая ширина
+     * @return minimum allowed width
      */
     public SizeValue minWidth() {
         return minWidth;
     }
 
     /**
-     * Не позволяет виджету стать уже заданного значения.
+     * Prevents the widget from becoming narrower than the specified value.
      *
-     * <p>Родитель может пытаться сжать ребёнка, чтобы уместить соседей. Минимум
-     * задаёт предел такого сжатия. Если минимум больше доступного места, виджет
-     * может выйти за границы контейнера.</p>
+     * <p>A parent may try to shrink a child to fit siblings. The minimum sets a floor
+     * for such shrinking. If the minimum exceeds available space, the widget may overflow
+     * the container bounds.</p>
      *
-     * @param minWidth минимальная ширина; {@code null} нормализуется в {@code auto}
-     * @return этот стиль для fluent-настройки
+     * @param minWidth minimum width; {@code null} normalizes to {@code auto}
+     * @return this style for fluent configuration
      */
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.minwidth.title>",
             summary = "<key:layout.style.method.minwidth.summary>",
             section = "<key:layout.style.api.section.size>",
@@ -829,41 +850,41 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт минимальную ширину в UI-пикселях.
+     * Sets minimum width in UI pixels.
      *
-     * @param pixels минимальная ширина
-     * @return этот стиль для fluent-настройки
+     * @param pixels minimum width
+     * @return this style for fluent configuration
      */
     public LayoutStyle minWidth(float pixels) {
         return minWidth(SizeValue.px(pixels));
     }
 
     /**
-     * Задаёт минимальную ширину как долю ширины родителя.
+     * Sets minimum width as a fraction of the parent's width.
      *
-     * @param percent минимальная ширина в процентах
-     * @return этот стиль для fluent-настройки
+     * @param percent minimum width in percent
+     * @return this style for fluent configuration
      */
     public LayoutStyle minWidthPercent(float percent) {
         return minWidth(SizeValue.percent(percent));
     }
 
     /**
-     * Возвращает нижнюю границу высоты.
+     * Returns the lower bound for height.
      *
-     * @return нижняя граница высоты
+     * @return lower bound for height
      */
     public SizeValue minHeight() {
         return minHeight;
     }
 
     /**
-     * Не позволяет виджету стать ниже заданного значения.
+     * Prevents the widget from becoming shorter than the specified value.
      *
-     * @param minHeight минимальная высота; {@code null} нормализуется в {@code auto}
-     * @return этот стиль для fluent-настройки
+     * @param minHeight minimum height; {@code null} normalizes to {@code auto}
+     * @return this style for fluent configuration
      */
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.minheight.title>",
             summary = "<key:layout.style.method.minheight.summary>",
             section = "<key:layout.style.api.section.size>",
@@ -875,31 +896,31 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт минимальную высоту в UI-пикселях.
+     * Sets minimum height in UI pixels.
      *
-     * @param pixels минимальная высота
-     * @return этот стиль для fluent-настройки
+     * @param pixels minimum height
+     * @return this style for fluent configuration
      */
     public LayoutStyle minHeight(float pixels) {
         return minHeight(SizeValue.px(pixels));
     }
 
     /**
-     * Задаёт минимальную высоту как долю высоты родителя.
+     * Sets minimum height as a fraction of the parent's height.
      *
-     * @param percent минимальная высота в процентах
-     * @return этот стиль для fluent-настройки
+     * @param percent minimum height in percent
+     * @return this style for fluent configuration
      */
     public LayoutStyle minHeightPercent(float percent) {
         return minHeight(SizeValue.percent(percent));
     }
 
     /**
-     * Задаёт нижние границы ширины и высоты одной операцией.
+     * Sets minimum width and height bounds in a single operation.
      *
-     * @param width  минимальная ширина
-     * @param height минимальная высота
-     * @return этот стиль для fluent-настройки
+     * @param width  minimum width
+     * @param height minimum height
+     * @return this style for fluent configuration
      */
     public LayoutStyle minSize(SizeValue width, SizeValue height) {
         return update(style -> {
@@ -909,35 +930,35 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт минимальные ширину и высоту в UI-пикселях.
+     * Sets minimum width and height in UI pixels.
      *
-     * @param width  минимальная ширина
-     * @param height минимальная высота
-     * @return этот стиль для fluent-настройки
+     * @param width  minimum width
+     * @param height minimum height
+     * @return this style for fluent configuration
      */
     public LayoutStyle minSize(float width, float height) {
         return minSize(SizeValue.px(width), SizeValue.px(height));
     }
 
     /**
-     * Возвращает верхнюю границу ширины.
+     * Returns the upper bound for width.
      *
-     * @return верхняя граница ширины или {@code auto}, если ограничение не задано
+     * @return upper bound for width, or {@code auto} if unconstrained
      */
     public SizeValue maxWidth() {
         return maxWidth;
     }
 
     /**
-     * Не позволяет виджету стать шире заданного значения.
+     * Prevents the widget from becoming wider than the specified value.
      *
-     * <p>Родитель может распределять свободное место между растущими детьми.
-     * Максимум останавливает рост этого виджета. {@code auto} снимает верхний предел.</p>
+     * <p>A parent may distribute free space among growing children. The maximum
+     * caps this widget's growth. {@code auto} removes the upper limit.</p>
      *
-     * @param maxWidth максимальная ширина; {@code null} нормализуется в {@code auto}
-     * @return этот стиль для fluent-настройки
+     * @param maxWidth maximum width; {@code null} normalizes to {@code auto}
+     * @return this style for fluent configuration
      */
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.maxwidth.title>",
             summary = "<key:layout.style.method.maxwidth.summary>",
             section = "<key:layout.style.api.section.size>",
@@ -949,43 +970,43 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт максимальную ширину в UI-пикселях.
+     * Sets maximum width in UI pixels.
      *
-     * <p>Бесконечность или NaN трактуются как {@code auto}, то есть без явного max.</p>
+     * <p>Infinity or NaN are treated as {@code auto}, meaning no explicit maximum.</p>
      *
-     * @param pixels максимальная ширина
-     * @return этот стиль для fluent-настройки
+     * @param pixels maximum width
+     * @return this style for fluent configuration
      */
     public LayoutStyle maxWidth(float pixels) {
         return maxWidth(fromMaximumLayoutFloat(pixels));
     }
 
     /**
-     * Задаёт максимальную ширину как долю ширины родителя.
+     * Sets maximum width as a fraction of the parent's width.
      *
-     * @param percent максимальная ширина в процентах
-     * @return этот стиль для fluent-настройки
+     * @param percent maximum width in percent
+     * @return this style for fluent configuration
      */
     public LayoutStyle maxWidthPercent(float percent) {
         return maxWidth(SizeValue.percent(percent));
     }
 
     /**
-     * Возвращает верхнюю границу высоты.
+     * Returns the upper bound for height.
      *
-     * @return верхняя граница высоты или {@code auto}, если ограничение не задано
+     * @return upper bound for height, or {@code auto} if unconstrained
      */
     public SizeValue maxHeight() {
         return maxHeight;
     }
 
     /**
-     * Не позволяет виджету стать выше заданного значения.
+     * Prevents the widget from becoming taller than the specified value.
      *
-     * @param maxHeight максимальная высота; {@code null} нормализуется в {@code auto}
-     * @return этот стиль для fluent-настройки
+     * @param maxHeight maximum height; {@code null} normalizes to {@code auto}
+     * @return this style for fluent configuration
      */
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.maxheight.title>",
             summary = "<key:layout.style.method.maxheight.summary>",
             section = "<key:layout.style.api.section.size>",
@@ -997,33 +1018,33 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт максимальную высоту в UI-пикселях.
+     * Sets maximum height in UI pixels.
      *
-     * <p>Бесконечность или NaN трактуются как {@code auto}, то есть без явного max.</p>
+     * <p>Infinity or NaN are treated as {@code auto}, meaning no explicit maximum.</p>
      *
-     * @param pixels максимальная высота
-     * @return этот стиль для fluent-настройки
+     * @param pixels maximum height
+     * @return this style for fluent configuration
      */
     public LayoutStyle maxHeight(float pixels) {
         return maxHeight(fromMaximumLayoutFloat(pixels));
     }
 
     /**
-     * Задаёт максимальную высоту как долю высоты родителя.
+     * Sets maximum height as a fraction of the parent's height.
      *
-     * @param percent максимальная высота в процентах
-     * @return этот стиль для fluent-настройки
+     * @param percent maximum height in percent
+     * @return this style for fluent configuration
      */
     public LayoutStyle maxHeightPercent(float percent) {
         return maxHeight(SizeValue.percent(percent));
     }
 
     /**
-     * Задаёт верхние границы ширины и высоты одной операцией.
+     * Sets maximum width and height bounds in a single operation.
      *
-     * @param width  максимальная ширина
-     * @param height максимальная высота
-     * @return этот стиль для fluent-настройки
+     * @param width  maximum width
+     * @param height maximum height
+     * @return this style for fluent configuration
      */
     public LayoutStyle maxSize(SizeValue width, SizeValue height) {
         return update(style -> {
@@ -1033,11 +1054,11 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт максимальные ширину и высоту в UI-пикселях.
+     * Sets maximum width and height in UI pixels.
      *
-     * @param width  максимальная ширина
-     * @param height максимальная высота
-     * @return этот стиль для fluent-настройки
+     * @param width  maximum width
+     * @param height maximum height
+     * @return this style for fluent configuration
      */
     public LayoutStyle maxSize(float width, float height) {
         return update(style -> {
@@ -1047,39 +1068,39 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт максимальные ширину и высоту как доли размеров родителя.
+     * Sets maximum width and height as fractions of the parent's dimensions.
      *
-     * @param widthPercent  максимальная ширина в процентах
-     * @param heightPercent максимальная высота в процентах
-     * @return этот стиль для fluent-настройки
+     * @param widthPercent  maximum width in percent
+     * @param heightPercent maximum height in percent
+     * @return this style for fluent configuration
      */
     public LayoutStyle maxSizePercent(float widthPercent, float heightPercent) {
         return maxSize(SizeValue.percent(widthPercent), SizeValue.percent(heightPercent));
     }
 
     /**
-     * Возвращает внешний отступ виджета.
+     * Returns the outer margin of the widget.
      *
-     * @return margin вокруг виджета
+     * @return margin around the widget
      */
     public EdgeInsets margin() {
         return margin;
     }
 
     /**
-     * Задаёт внешний отступ виджета.
+     * Sets the outer margin of the widget.
      *
-     * <p>Margin — свободное пространство снаружи границ виджета. Оно отделяет
-     * виджет от соседей и учитывается при расчёте места, которое занимают дети
-     * в родителе. Само содержимое виджета margin не отодвигает — для этого нужен
-     * {@link #padding(EdgeInsets) padding}.</p>
+     * <p>Margin is empty space outside the widget's bounds. It separates the widget
+     * from siblings and is accounted for when calculating space occupied by children
+     * in a parent. Margin does not inset the widget's own content — use
+     * {@link #padding(EdgeInsets) padding} for that.</p>
      *
-     * @param margin внешний отступ; {@code null} нормализуется в {@link EdgeInsets#ZERO}
-     * @return этот стиль для fluent-настройки
+     * @param margin outer margin; {@code null} normalizes to {@link EdgeInsets#ZERO}
+     * @return this style for fluent configuration
      */
     @AiDoc(section = "Spacing & Overflow", sectionOrder = 30, order = 10,
             summary = "Sets outer spacing that separates the widget from siblings without moving its inner content.")
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.margin.insets.title>",
             summary = "<key:layout.style.method.margin.insets.summary>",
             section = "<key:layout.style.api.section.spacing>",
@@ -1095,15 +1116,15 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт одинаковый внешний отступ со всех четырёх сторон.
+     * Sets a uniform outer margin on all four sides.
      *
-     * <p>Например, {@code margin(4)} оставляет по 4 UI-пикселя между виджетом
-     * и соседями сверху, справа, снизу и слева.</p>
+     * <p>For example, {@code margin(4)} leaves 4 UI pixels between the widget
+     * and its neighbors on the top, right, bottom, and left.</p>
      *
-     * @param all отступ слева, сверху, справа и снизу
-     * @return этот стиль для fluent-настройки
+     * @param all margin on the left, top, right, and bottom
+     * @return this style for fluent configuration
      */
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.margin.uniform.title>",
             summary = "<key:layout.style.method.margin.uniform.summary>",
             section = "<key:layout.style.api.section.spacing>",
@@ -1115,13 +1136,13 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт внешний отступ отдельно для горизонтальных и вертикальных сторон.
+     * Sets outer margins separately for horizontal and vertical sides.
      *
-     * @param horizontal отступ слева и справа
-     * @param vertical   отступ сверху и снизу
-     * @return этот стиль для fluent-настройки
+     * @param horizontal left and right margin
+     * @param vertical   top and bottom margin
+     * @return this style for fluent configuration
      */
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.margin.axes.title>",
             summary = "<key:layout.style.method.margin.axes.summary>",
             section = "<key:layout.style.api.section.spacing>",
@@ -1133,38 +1154,38 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт внешний отступ независимо для каждой стороны.
+     * Sets the outer margin independently for each side.
      *
-     * @param left   отступ слева
-     * @param top    отступ сверху
-     * @param right  отступ справа
-     * @param bottom отступ снизу
-     * @return этот стиль для fluent-настройки
+     * @param left   left margin
+     * @param top    top margin
+     * @param right  right margin
+     * @param bottom bottom margin
+     * @return this style for fluent configuration
      */
     public LayoutStyle margin(float left, float top, float right, float bottom) {
         return margin(new EdgeInsets(left, top, right, bottom));
     }
 
     /**
-     * Возвращает стороны, у которых внешний отступ распределяет свободное место.
+     * Returns the sides whose outer margin distributes free space.
      *
-     * @return флаги автоматических margin, никогда {@code null}
+     * @return automatic margin flags, never {@code null}
      */
     public AutoMargins marginAuto() {
         return marginAuto;
     }
 
     /**
-     * Задаёт автоматические margin.
+     * Sets automatic margins.
      *
-     * <p>Автоматический margin поглощает свободное место вместо фиксированного
-     * отступа: на главной оси делит его с другими auto-margin и отменяет
-     * {@code justify-content}, на поперечной центрирует (пара) или прижимает
-     * к противоположной стороне (один). Пиксельные margin из {@link #margin()}
-     * на auto-сторонах игнорируются в layout-математике.</p>
+     * <p>An automatic margin absorbs free space instead of applying a fixed offset:
+     * on the main axis it shares free space with other auto margins and overrides
+     * {@code justify-content}; on the cross axis a pair centers the widget while a single
+     * auto margin pushes it to the opposite edge. Pixel margins from {@link #margin()}
+     * on auto sides are ignored in layout math.</p>
      *
-     * @param marginAuto флаги; {@code null} нормализуется в {@link AutoMargins#NONE}
-     * @return этот стиль для fluent-настройки
+     * @param marginAuto flags; {@code null} normalizes to {@link AutoMargins#NONE}
+     * @return this style for fluent configuration
      */
     public LayoutStyle marginAuto(AutoMargins marginAuto) {
         AutoMargins normalized = marginAuto == null ? AutoMargins.NONE : marginAuto;
@@ -1175,15 +1196,15 @@ public final class LayoutStyle {
     }
 
     /**
-     * Включает автоматические отступы слева и справа.
+     * Enables automatic margins on the left and right sides.
      *
-     * <p>В горизонтальном контейнере пара таких отступов обычно центрирует
-     * виджет, а один автоматический отступ может прижать его к одному из краёв.
-     * Точный результат зависит от направления главной оси родителя.</p>
+     * <p>In a horizontal container, a pair of such margins typically centers the widget,
+     * while a single automatic margin can push it to one edge. The exact outcome depends
+     * on the parent's main axis direction.</p>
      *
-     * @return этот стиль для fluent-настройки
+     * @return this style for fluent configuration
      */
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.margin.autoh.title>",
             summary = "<key:layout.style.method.margin.autoh.summary>",
             section = "<key:layout.style.api.section.spacing>",
@@ -1195,12 +1216,12 @@ public final class LayoutStyle {
     }
 
     /**
-     * Включает автоматические отступы сверху и снизу. В вертикальном контейнере
-     * они распределяют свободную высоту вокруг виджета.
+     * Enables automatic margins on the top and bottom sides. In a vertical container,
+     * they distribute free height around the widget.
      *
-     * @return этот стиль для fluent-настройки
+     * @return this style for fluent configuration
      */
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.margin.autov.title>",
             summary = "<key:layout.style.method.margin.autov.summary>",
             section = "<key:layout.style.api.section.spacing>",
@@ -1212,28 +1233,28 @@ public final class LayoutStyle {
     }
 
     /**
-     * Возвращает внутренний отступ от краёв виджета до его содержимого.
+     * Returns the inner padding from the widget's edges to its content.
      *
-     * @return padding внутри виджета
+     * @return padding inside the widget
      */
     public EdgeInsets padding() {
         return padding;
     }
 
     /**
-     * Задаёт внутренний отступ контейнера.
+     * Sets the inner padding of the container.
      *
-     * <p>Padding — пространство внутри границ контейнера. Например, padding сверху
-     * отодвигает дочерние виджеты от верхнего края. Чем больше padding, тем
-     * меньше места остаётся для содержимого. В отличие от {@link #margin()},
-     * этот отступ не отделяет контейнер от его соседей.</p>
+     * <p>Padding is space inside the container's bounds. For example, top padding
+     * pushes child widgets away from the top edge. More padding leaves less room
+     * for content. Unlike {@link #margin()}, this spacing does not separate the
+     * container from its siblings.</p>
      *
-     * @param padding внутренний отступ; {@code null} нормализуется в {@link EdgeInsets#ZERO}
-     * @return этот стиль для fluent-настройки
+     * @param padding inner padding; {@code null} normalizes to {@link EdgeInsets#ZERO}
+     * @return this style for fluent configuration
      */
     @AiDoc(section = "Spacing & Overflow", sectionOrder = 30, order = 20,
             summary = "Sets inner spacing between the container bounds and its content.")
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.padding.insets.title>",
             summary = "<key:layout.style.method.padding.insets.summary>",
             section = "<key:layout.style.api.section.spacing>",
@@ -1249,10 +1270,10 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт одинаковый внутренний отступ со всех четырёх сторон.
+     * Sets uniform inner padding on all four sides.
      *
-     * @param all отступ слева, сверху, справа и снизу
-     * @return этот стиль для fluent-настройки
+     * @param all padding on the left, top, right, and bottom
+     * @return this style for fluent configuration
      */
     @WikiMethod(
             title = "<key:layout.style.method.padding.title>",
@@ -1267,13 +1288,13 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт внутренний отступ отдельно для горизонтальных и вертикальных сторон.
+     * Sets inner padding separately for horizontal and vertical sides.
      *
-     * @param horizontal отступ слева и справа
-     * @param vertical   отступ сверху и снизу
-     * @return этот стиль для fluent-настройки
+     * @param horizontal left and right padding
+     * @param vertical   top and bottom padding
+     * @return this style for fluent configuration
      */
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.padding.axes.title>",
             summary = "<key:layout.style.method.padding.axes.summary>",
             section = "<key:layout.style.api.section.spacing>",
@@ -1285,40 +1306,39 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт внутренний отступ независимо для каждой стороны.
+     * Sets inner padding independently for each side.
      *
-     * @param left   отступ слева
-     * @param top    отступ сверху
-     * @param right  отступ справа
-     * @param bottom отступ снизу
-     * @return этот стиль для fluent-настройки
+     * @param left   left padding
+     * @param top    top padding
+     * @param right  right padding
+     * @param bottom bottom padding
+     * @return this style for fluent configuration
      */
     public LayoutStyle padding(float left, float top, float right, float bottom) {
         return padding(new EdgeInsets(left, top, right, bottom));
     }
 
     /**
-     * Возвращает правило для содержимого, которое выходит за левую или правую границу.
+     * Returns the rule for content overflowing the left or right edge.
      *
-     * @return режим overflow по X
+     * @return overflow mode along X
      */
     public Overflow overflowX() {
         return overflowX;
     }
 
     /**
-     * Задаёт, что делать с содержимым, которое шире виджета.
+     * Sets what happens to content wider than the widget.
      *
-     * <p>В зависимости от {@link Overflow} содержимое может оставаться видимым,
-     * обрезаться по границе или прокручиваться. Прокрутку по этой оси выполняет
-     * {@code ScrollView}.</p>
+     * <p>Depending on {@link Overflow}, content may remain visible, be clipped at the
+     * boundary, or scroll. Scrolling along this axis is handled by {@code ScrollView}.</p>
      *
-     * @param overflowX режим overflow; {@code null} нормализуется в {@link Overflow#VISIBLE}
-     * @return этот стиль для fluent-настройки
+     * @param overflowX overflow mode; {@code null} normalizes to {@link Overflow#VISIBLE}
+     * @return this style for fluent configuration
      */
     @AiDoc(section = "Spacing & Overflow", sectionOrder = 30, order = 30,
             summary = "Controls content that exceeds the width (`VISIBLE`, `HIDDEN`, or `AUTO`).")
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.overflowx.title>",
             summary = "<key:layout.style.method.overflowx.summary>",
             section = "<key:layout.style.api.section.spacing>",
@@ -1334,26 +1354,26 @@ public final class LayoutStyle {
     }
 
     /**
-     * Возвращает правило для содержимого, которое выходит за верхнюю или нижнюю границу.
+     * Returns the rule for content overflowing the top or bottom edge.
      *
-     * @return режим overflow по Y
+     * @return overflow mode along Y
      */
     public Overflow overflowY() {
         return overflowY;
     }
 
     /**
-     * Задаёт, что делать с содержимым, которое выше виджета.
+     * Sets what happens to content taller than the widget.
      *
-     * <p>Например, {@link Overflow#AUTO} включает прокрутку, когда содержимое
-     * не помещается по высоте. Прокрутку выполняет {@code ScrollView}.</p>
+     * <p>For example, {@link Overflow#AUTO} enables scrolling when content does not
+     * fit vertically. Scrolling is handled by {@code ScrollView}.</p>
      *
-     * @param overflowY режим overflow; {@code null} нормализуется в {@link Overflow#VISIBLE}
-     * @return этот стиль для fluent-настройки
+     * @param overflowY overflow mode; {@code null} normalizes to {@link Overflow#VISIBLE}
+     * @return this style for fluent configuration
      */
     @AiDoc(section = "Spacing & Overflow", sectionOrder = 30, order = 40,
             summary = "Controls content that exceeds the height; scrolling is implemented by `ScrollView`.")
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.overflowy.title>",
             summary = "<key:layout.style.method.overflowy.summary>",
             section = "<key:layout.style.api.section.spacing>",
@@ -1369,14 +1389,14 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт одинаковое правило переполнения по ширине и высоте.
+     * Sets the same overflow rule for both width and height.
      *
-     * @param overflow режим overflow для обеих осей
-     * @return этот стиль для fluent-настройки
+     * @param overflow overflow mode for both axes
+     * @return this style for fluent configuration
      */
     @AiDoc(section = "Spacing & Overflow", sectionOrder = 30, order = 50,
             summary = "Sets overflow behavior for both axes at once.")
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.overflow.title>",
             summary = "<key:layout.style.method.overflow.summary>",
             section = "<key:layout.style.api.section.spacing>",
@@ -1391,25 +1411,24 @@ public final class LayoutStyle {
     }
 
     /**
-     * Возвращает направление главной оси flex-контейнера.
+     * Returns the main axis direction of the flex container.
      *
-     * @return {@link FlexDirection#ROW} для горизонтального ряда или {@link FlexDirection#COLUMN} для вертикальной колонки
+     * @return {@link FlexDirection#ROW} for a horizontal row or {@link FlexDirection#COLUMN} for a vertical column
      */
     public FlexDirection flexDirection() {
         return flexDirection;
     }
 
     /**
-     * Задаёт направление главной оси flex-контейнера.
+     * Sets the main axis direction of the flex container.
      *
-     * <p>У контейнера это определяет, как раскладываются его дети. У дочернего
-     * виджета это влияет на раскладку его собственных детей, если он сам является
-     * контейнером.</p>
+     * <p>On a container, this defines how its children are laid out. On a child widget,
+     * it affects the layout of its own children if it is also a container.</p>
      *
-     * @param flexDirection направление; {@code null} нормализуется в {@link FlexDirection#COLUMN}
-     * @return этот стиль для fluent-настройки
+     * @param flexDirection direction; {@code null} normalizes to {@link FlexDirection#COLUMN}
+     * @return this style for fluent configuration
      */
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.flexdirection.title>",
             summary = "<key:layout.style.method.flexdirection.summary>",
             section = "<key:layout.style.api.section.flex>",
@@ -1425,26 +1444,26 @@ public final class LayoutStyle {
     }
 
     /**
-     * Возвращает правило переноса детей, если они не помещаются на одной линии.
+     * Returns the wrapping rule for children when they do not fit on a single line.
      *
-     * @return текущий режим wrap
+     * @return current wrap mode
      */
     public FlexWrap flexWrap() {
         return flexWrap;
     }
 
     /**
-     * Задаёт, должны ли дети переходить на следующие строки или колонки,
-     * когда места на одной линии не хватает.
+     * Sets whether children wrap onto additional rows or columns when space on a single
+     * line is exhausted.
      *
-     * <p>При {@link FlexWrap#NOWRAP} все дети остаются на одной линии; при
-     * {@link FlexWrap#WRAP} лишние дети переходят на следующую. Направление
-     * линии зависит от {@link #flexDirection()}.</p>
+     * <p>With {@link FlexWrap#NOWRAP}, all children stay on one line; with
+     * {@link FlexWrap#WRAP}, overflowing children move to the next line. Line direction
+     * depends on {@link #flexDirection()}.</p>
      *
-     * @param flexWrap режим переноса; {@code null} нормализуется в {@link FlexWrap#NOWRAP}
-     * @return этот стиль для fluent-настройки
+     * @param flexWrap wrap mode; {@code null} normalizes to {@link FlexWrap#NOWRAP}
+     * @return this style for fluent configuration
      */
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.flexwrap.title>",
             summary = "<key:layout.style.method.flexwrap.summary>",
             section = "<key:layout.style.api.section.flex>",
@@ -1460,23 +1479,22 @@ public final class LayoutStyle {
     }
 
     /**
-     * Возвращает вертикальное расстояние между рядами элементов.
+     * Returns the vertical spacing between item rows.
      *
-     * @return row gap в пикселях
+     * @return row gap in pixels
      */
     public float rowGap() {
         return rowGap;
     }
 
     /**
-     * Задаёт расстояние сверху вниз между рядами элементов.
+     * Sets the top-to-bottom spacing between item rows.
      *
-     * <p>Ряд появляется, например, если включён перенос детей или используется
-     * сетка. Для расстояния между элементами в горизонтальном ряду используйте
-     * {@link #columnGap(float)}.</p>
+     * <p>Rows appear, for example, when wrapping is enabled or in a grid layout.
+     * For spacing between items in a horizontal row, use {@link #columnGap(float)}.</p>
      *
-     * @param rowGap промежуток в пикселях; отрицательные/NaN значения станут 0
-     * @return этот стиль для fluent-настройки
+     * @param rowGap gap in pixels; negative/NaN values become 0
+     * @return this style for fluent configuration
      */
     public LayoutStyle rowGap(float rowGap) {
         float normalized = sanitize(rowGap);
@@ -1487,20 +1505,19 @@ public final class LayoutStyle {
     }
 
     /**
-     * Возвращает горизонтальное расстояние между колонками элементов.
+     * Returns the horizontal spacing between item columns.
      *
-     * @return column gap в пикселях
+     * @return column gap in pixels
      */
     public float columnGap() {
         return columnGap;
     }
 
     /**
-     * Задаёт расстояние слева направо между элементами в строке или между
-     * колонками сетки.
+     * Sets the left-to-right spacing between items in a row or between grid columns.
      *
-     * @param columnGap промежуток в пикселях; отрицательные/NaN значения станут 0
-     * @return этот стиль для fluent-настройки
+     * @param columnGap gap in pixels; negative/NaN values become 0
+     * @return this style for fluent configuration
      */
     public LayoutStyle columnGap(float columnGap) {
         float normalized = sanitize(columnGap);
@@ -1511,14 +1528,14 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт одинаковое расстояние между соседними рядами и колонками.
+     * Sets the same spacing between adjacent rows and columns.
      *
-     * @param gap промежуток в пикселях
-     * @return этот стиль для fluent-настройки
+     * @param gap spacing in pixels
+     * @return this style for fluent configuration
      */
     @AiDoc(section = "Flex Layout", sectionOrder = 40, order = 20,
             summary = "Sets the same gap between rows and columns.")
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.gap.uniform.title>",
             summary = "<key:layout.style.method.gap.uniform.summary>",
             section = "<key:layout.style.api.section.flex>",
@@ -1533,15 +1550,15 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт расстояние между соседями на главной оси и сбрасывает поперечный gap.
+     * Sets spacing between siblings along the main axis and resets the cross-axis gap.
      *
-     * <p>{@link Orientation#HORIZONTAL} задаёт {@code columnGap}, а
-     * {@link Orientation#VERTICAL} — {@code rowGap}. Метод не меняет направление
-     * flex и режим переноса.</p>
+     * <p>{@link Orientation#HORIZONTAL} sets {@code columnGap}, and
+     * {@link Orientation#VERTICAL} sets {@code rowGap}. This method does not alter
+     * flex direction or wrap mode.</p>
      *
-     * @param orientation направление главной оси; {@code null} трактуется как {@link Orientation#VERTICAL}
-     * @param spacing расстояние в логических пикселях; отрицательные и неконечные значения нормализуются в ноль
-     * @return этот стиль для fluent-настройки
+     * @param orientation main axis orientation; {@code null} is treated as {@link Orientation#VERTICAL}
+     * @param spacing     spacing in logical pixels; negative and non-finite values normalize to zero
+     * @return this style for fluent configuration
      */
     @AiDoc(section = "Flex Layout", sectionOrder = 40, order = 30,
             summary = "Sets spacing along the selected orientation and clears the cross-axis gap.")
@@ -1554,18 +1571,18 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт вертикальное и горизонтальное расстояние между элементами.
+     * Sets vertical and horizontal spacing between items.
      *
-     * <p>Первое число относится к расстоянию между рядами (сверху вниз), второе —
-     * между колонками или соседями в строке (слева направо).</p>
+     * <p>The first value applies to spacing between rows (top to bottom); the second
+     * applies between columns or siblings in a row (left to right).</p>
      *
-     * @param rowGap    расстояние между flex-строками или линиями переноса
-     * @param columnGap расстояние между flex-колонками или элементами строки
-     * @return этот стиль для fluent-настройки
+     * @param rowGap    spacing between flex rows or wrapped lines
+     * @param columnGap spacing between flex columns or row items
+     * @return this style for fluent configuration
      */
     @AiDoc(section = "Flex Layout", sectionOrder = 40, order = 40,
             summary = "Sets row and column gaps independently.")
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.gap.axes.title>",
             summary = "<key:layout.style.method.gap.axes.summary>",
             section = "<key:layout.style.api.section.flex>",
@@ -1580,32 +1597,31 @@ public final class LayoutStyle {
     }
 
     /**
-     * Возвращает grow-вес виджета на главной оси родителя.
+     * Returns the grow weight of the widget along its parent's main axis.
      *
-     * @return grow-вес; 0 означает "не забирать свободное место"
+     * @return grow weight; 0 means "do not claim free space"
      */
     public float flexGrow() {
         return flexGrow;
     }
 
     /**
-     * Задаёт, как дочерний виджет забирает свободное место у flex-родителя.
+     * Sets how a child widget claims free space inside a flex parent.
      *
-     * <p>{@code flexGrow} работает только когда у родителя после размещения базовых
-     * размеров осталось свободное место на главной оси. Значение — это вес, а не
-     * процент:</p>
+     * <p>{@code flexGrow} applies only when the parent has remaining free space along
+     * the main axis after placing base sizes. The value is a weight, not a percentage:</p>
      *
      * <ul>
-     *     <li>{@code 0} — не расширяться;</li>
-     *     <li>{@code 1} — забирать свободное место наравне с другими детьми с {@code grow = 1};</li>
-     *     <li>{@code 2} — получить в два раза больше свободного места, чем sibling с {@code grow = 1}.</li>
+     *     <li>{@code 0} — do not grow;</li>
+     *     <li>{@code 1} — share free space equally with other children that have {@code grow = 1};</li>
+     *     <li>{@code 2} — receive twice as much free space as a sibling with {@code grow = 1}.</li>
      * </ul>
      *
-     * <p>Для {@link FlexDirection#COLUMN} главная ось — высота, для {@link FlexDirection#ROW}
-     * главная ось — ширина.</p>
+     * <p>For {@link FlexDirection#COLUMN} the main axis is height; for {@link FlexDirection#ROW}
+     * the main axis is width.</p>
      *
-     * @param flexGrow grow-вес; отрицательные/NaN значения станут 0
-     * @return этот стиль для fluent-настройки
+     * @param flexGrow grow weight; negative/NaN values become 0
+     * @return this style for fluent configuration
      */
     public LayoutStyle flexGrow(float flexGrow) {
         float normalized = sanitize(flexGrow);
@@ -1616,26 +1632,26 @@ public final class LayoutStyle {
     }
 
     /**
-     * Возвращает shrink-вес виджета на главной оси родителя.
+     * Returns the shrink weight of the widget along its parent's main axis.
      *
-     * <p>Дефолт — {@code 0} (не сжиматься): осознанное отличие от CSS, где дефолт
-     * {@code 1}. Игровые UI обычно задают размеры явно, и автосжатие даёт
-     * неожиданные сплющивания. Для веб-поведения задайте {@code 1} явно.</p>
+     * <p>Defaults to {@code 0} (do not shrink): an intentional difference from CSS, where
+     * the default is {@code 1}. Game UIs typically specify explicit sizes, and automatic
+     * shrinking causes unexpected squishing. For web-like behavior, set {@code 1} explicitly.</p>
      *
-     * @return shrink-вес; 0 означает "не сжиматься из-за нехватки места"
+     * @return shrink weight; 0 means "do not shrink when space is tight"
      */
     public float flexShrink() {
         return flexShrink;
     }
 
     /**
-     * Задаёт, как дочерний виджет отдаёт место, когда flex-родителю не хватает размера.
+     * Sets how a child widget yields space when a flex parent runs out of room.
      *
-     * <p>{@code flexShrink = 0} — дефолт: виджет не ужимается. {@code 1} полезен,
-     * когда виджет может отдавать место соседям.</p>
+     * <p>{@code flexShrink = 0} is the default: the widget does not shrink. {@code 1} is useful
+     * when the widget is allowed to yield space to siblings.</p>
      *
-     * @param flexShrink shrink-вес; отрицательные/NaN значения станут 0
-     * @return этот стиль для fluent-настройки
+     * @param flexShrink shrink weight; negative/NaN values become 0
+     * @return this style for fluent configuration
      */
     public LayoutStyle flexShrink(float flexShrink) {
         float normalized = sanitize(flexShrink);
@@ -1646,55 +1662,54 @@ public final class LayoutStyle {
     }
 
     /**
-     * Возвращает базовый размер виджета на главной оси до применения grow/shrink.
+     * Returns the widget's base size along the main axis before grow/shrink is applied.
      *
-     * @return flex basis: {@code auto}, пиксели или проценты
+     * @return flex basis: {@code auto}, pixels, or percent
      */
     public SizeValue flexBasis() {
         return flexBasis;
     }
 
     /**
-     * Задаёт начальный размер ребёнка вдоль главной оси до распределения свободного места.
+     * Sets the initial size of a child along the main axis before free-space distribution.
      *
-     * <p>{@code auto} обычно означает: взять {@code width/height} по главной оси или
-     * измеренный размер содержимого.</p>
+     * <p>{@code auto} usually means using {@code width/height} along the main axis
+     * or the measured content size.</p>
      *
-     * @param flexBasis базовый размер; {@code null} нормализуется в {@code auto}
-     * @return этот стиль для fluent-настройки
+     * @param flexBasis base size; {@code null} normalizes to {@code auto}
+     * @return this style for fluent configuration
      */
     public LayoutStyle flexBasis(SizeValue flexBasis) {
         return setSize(this.flexBasis, flexBasis, value -> this.flexBasis = value);
     }
 
     /**
-     * Задаёт flex basis в пикселях.
+     * Sets flex basis in pixels.
      *
-     * @param pixels базовый размер в пикселях или значение {@link LayoutConstraints#AUTO} из старого API
-     * @return этот стиль для fluent-настройки
+     * @param pixels base size in pixels or {@link LayoutConstraints#AUTO} from the legacy API
+     * @return this style for fluent configuration
      */
     public LayoutStyle flexBasis(float pixels) {
         return flexBasis(fromLayoutFloat(pixels));
     }
 
     /**
-     * Возвращает порядок раскладки виджета среди детей того же родителя.
+     * Returns the layout order of the widget among children of the same parent.
      *
-     * @return order; по умолчанию 0, меньшие идут раньше
+     * @return order; defaults to 0, lower values are placed first
      */
     public int order() {
         return order;
     }
 
     /**
-     * Задаёт порядок раскладки виджета среди детей того же родителя.
+     * Sets the layout order of the widget among children of the same parent.
      *
-     * <p>Дети сортируются по возрастанию перед раскладкой; при одинаковом
-     * значении сохраняется их исходный порядок у родителя. Отрицательные значения
-     * разрешены.</p>
+     * <p>Children are sorted in ascending order before layout; equal values preserve
+     * their original order in the parent. Negative values are allowed.</p>
      *
-     * @param order порядок раскладки
-     * @return этот стиль для fluent-настройки
+     * @param order layout order
+     * @return this style for fluent configuration
      */
     public LayoutStyle order(int order) {
         if (this.order == order) return this;
@@ -1704,14 +1719,14 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт {@code flexGrow}, {@code flexShrink} и {@code flexBasis} одной операцией.
+     * Sets {@code flexGrow}, {@code flexShrink}, and {@code flexBasis} in a single operation.
      *
-     * <p>Аналог CSS shorthand {@code flex: grow shrink basis}.</p>
+     * <p>Equivalent to the CSS shorthand {@code flex: grow shrink basis}.</p>
      *
-     * @param grow   grow-вес
-     * @param shrink shrink-вес
-     * @param basis  базовый размер на главной оси
-     * @return этот стиль для fluent-настройки
+     * @param grow   grow weight
+     * @param shrink shrink weight
+     * @param basis  base size along the main axis
+     * @return this style for fluent configuration
      */
     @WikiMethod(
             title = "<key:layout.style.method.flex.title>",
@@ -1736,41 +1751,41 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт {@code flexGrow}, {@code flexShrink} и пиксельный {@code flexBasis} одной операцией.
+     * Sets {@code flexGrow}, {@code flexShrink}, and a pixel {@code flexBasis} in a single operation.
      *
-     * @param grow        grow-вес
-     * @param shrink      shrink-вес
-     * @param basisPixels базовый размер на главной оси в пикселях
-     * @return этот стиль для fluent-настройки
+     * @param grow        grow weight
+     * @param shrink      shrink weight
+     * @param basisPixels base size along the main axis in pixels
+     * @return this style for fluent configuration
      */
     public LayoutStyle flex(float grow, float shrink, float basisPixels) {
         return flex(grow, shrink, SizeValue.px(basisPixels));
     }
 
     /**
-     * Возвращает предпочитаемое соотношение сторон (ширина / высота).
+     * Returns the preferred aspect ratio (width / height).
      *
-     * @return ratio или {@code NaN}, если не задано
+     * @return ratio or {@code NaN} if unset
      */
     public float aspectRatio() {
         return aspectRatio;
     }
 
     /**
-     * Задаёт предпочитаемое соотношение сторон (ширина / высота).
+     * Sets the preferred aspect ratio (width / height).
      *
-     * <p>Когда ровно одна ось {@code auto}, она выводится из другой через ratio:
-     * {@code width = height × ratio}, {@code height = width ÷ ratio}.
-     * Явные размеры, {@code flex-basis} и {@code min/max} имеют приоритет и могут
-     * нарушить ratio, как в вебе. Невалидные ({@code NaN}, ≤ 0, бесконечные)
-     * значения означают отсутствие ratio.</p>
+     * <p>When exactly one axis is {@code auto}, it is derived from the other via the ratio:
+     * {@code width = height * ratio}, {@code height = width / ratio}.
+     * Explicit sizes, {@code flex-basis}, and {@code min/max} take precedence and may
+     * override the ratio, as on the web. Invalid ({@code NaN}, <= 0, infinite) values
+     * mean no ratio is set.</p>
      *
-     * @param ratio соотношение ширины к высоте, например {@code 16.0f / 9.0f}
-     * @return этот стиль для fluent-настройки
+     * @param ratio width-to-height ratio, e.g. {@code 16.0f / 9.0f}
+     * @return this style for fluent configuration
      */
     @AiDoc(section = "Grid & Alignment", sectionOrder = 50, order = 10,
             summary = "Sets a positive width-to-height ratio when one axis remains `auto`.")
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.aspectratio.title>",
             summary = "<key:layout.style.method.aspectratio.summary>",
             section = "<key:layout.style.api.section.grid>",
@@ -1786,27 +1801,27 @@ public final class LayoutStyle {
     }
 
     /**
-     * Возвращает заданную последовательность колонок сетки.
+     * Returns the configured sequence of grid columns.
      *
-     * <p>Каждый {@link GridTrack} описывает ширину одной колонки: например,
-     * фиксированную ширину, долю свободного места или размер по содержимому.
-     * Если шаблон пуст, сетка подбирает колонки автоматически.</p>
+     * <p>Each {@link GridTrack} describes the width of one column: for example,
+     * a fixed width, a share of free space, or content-sized. If the template is empty,
+     * the grid determines columns automatically.</p>
      *
-     * @return немодифицируемый список треков, пустой если не задан
+     * @return unmodifiable list of tracks, empty if unset
      */
     public List<GridTrack> gridTemplateColumns() {
         return gridTemplateColumns;
     }
 
     /**
-     * Задаёт колонки сетки и ширину каждой из них.
+     * Sets the grid columns and the width of each column.
      *
-     * <p>Например, {@code gridTemplateColumns(GridTrack.px(80), GridTrack.fr(1))}
-     * создаёт узкую колонку шириной 80 пикселей и вторую колонку, которая занимает
-     * оставшееся место. Один {@link GridTrack} описывает одну колонку.</p>
+     * <p>For example, {@code gridTemplateColumns(GridTrack.px(80), GridTrack.fr(1))}
+     * creates a narrow 80-pixel column and a second column that takes the remaining space.
+     * One {@link GridTrack} describes one column.</p>
      *
-     * @param tracks треки; {@code null} означает пустой шаблон
-     * @return этот стиль для fluent-настройки
+     * @param tracks tracks; {@code null} means an empty template
+     * @return this style for fluent configuration
      */
     @WikiMethod(
             title = "<key:layout.style.method.grid.columns.title>",
@@ -1829,12 +1844,12 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт колонки сетки и ширину каждой из них.
+     * Sets the grid columns and the width of each column.
      *
-     * @param tracks треки
-     * @return этот стиль для fluent-настройки
+     * @param tracks tracks
+     * @return this style for fluent configuration
      */
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.grid.columns.varargs.title>",
             summary = "<key:layout.style.method.grid.columns.varargs.summary>",
             section = "<key:layout.style.api.section.grid>",
@@ -1846,29 +1861,29 @@ public final class LayoutStyle {
     }
 
     /**
-     * Возвращает заданную последовательность строк сетки.
+     * Returns the configured sequence of grid rows.
      *
-     * <p>Каждый {@link GridTrack} описывает высоту одной строки. Пустой шаблон
-     * позволяет сетке создавать строки по мере необходимости.</p>
+     * <p>Each {@link GridTrack} describes the height of one row. An empty template
+     * lets the grid create rows as needed.</p>
      *
-     * @return немодифицируемый список треков, пустой если не задан
+     * @return unmodifiable list of tracks, empty if unset
      */
     public List<GridTrack> gridTemplateRows() {
         return gridTemplateRows;
     }
 
     /**
-     * Задаёт строки сетки и высоту каждой из них.
+     * Sets the grid rows and the height of each row.
      *
-     * <p>Например, строка {@code GridTrack.px(32)} имеет постоянную высоту
-     * 32 пикселя. Один {@link GridTrack} описывает одну строку.</p>
+     * <p>For example, {@code GridTrack.px(32)} gives a row a constant height of 32 pixels.
+     * One {@link GridTrack} describes one row.</p>
      *
-     * @param tracks треки; {@code null} означает пустой шаблон
-     * @return этот стиль для fluent-настройки
+     * @param tracks tracks; {@code null} means an empty template
+     * @return this style for fluent configuration
      */
     @AiDoc(section = "Grid & Alignment", sectionOrder = 50, order = 30,
             summary = "Sets an explicit row template from `GridTrack`.")
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.grid.rows.title>",
             summary = "<key:layout.style.method.grid.rows.summary>",
             section = "<key:layout.style.api.section.grid>",
@@ -1884,12 +1899,12 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт строки сетки и высоту каждой из них.
+     * Sets the grid rows and the height of each row.
      *
-     * @param tracks треки
-     * @return этот стиль для fluent-настройки
+     * @param tracks tracks
+     * @return this style for fluent configuration
      */
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.grid.rows.varargs.title>",
             summary = "<key:layout.style.method.grid.rows.varargs.summary>",
             section = "<key:layout.style.api.section.grid>",
@@ -1901,27 +1916,27 @@ public final class LayoutStyle {
     }
 
     /**
-     * Возвращает размеры колонок, которые сетка создаёт автоматически.
+     * Returns the sizes of columns created automatically by the grid.
      *
-     * @return немодифицируемый список треков
+     * @return unmodifiable list of tracks
      */
     public List<GridTrack> gridAutoColumns() {
         return gridAutoColumns;
     }
 
     /**
-     * Задаёт размеры автоматически создаваемых колонок сетки.
+     * Sets the sizes of automatically created grid columns.
      *
-     * <p>Явные колонки задаются через {@link #gridTemplateColumns(GridTrack...)}.
-     * Если детей больше, чем мест в заданном шаблоне, сетка создаёт дополнительные
-     * колонки и использует для них этот шаблон.</p>
+     * <p>Explicit columns are defined via {@link #gridTemplateColumns(GridTrack...)}.
+     * If there are more children than slots in the explicit template, the grid creates
+     * additional columns using this template.</p>
      *
-     * @param tracks треки; {@code null} означает пустой список
-     * @return этот стиль для fluent-настройки
+     * @param tracks tracks; {@code null} means an empty list
+     * @return this style for fluent configuration
      */
     @AiDoc(section = "Grid & Alignment", sectionOrder = 50, order = 40,
             summary = "Sets sizes for automatically created columns when explicit columns are exhausted.")
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.grid.autocolumns.title>",
             summary = "<key:layout.style.method.grid.autocolumns.summary>",
             section = "<key:layout.style.api.section.grid>",
@@ -1937,37 +1952,37 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт размеры автоматически создаваемых колонок сетки.
+     * Sets the sizes of automatically created grid columns.
      *
-     * @param tracks треки; {@code null} означает пустой список
-     * @return этот стиль для fluent-настройки
+     * @param tracks tracks; {@code null} means an empty list
+     * @return this style for fluent configuration
      */
     public LayoutStyle gridAutoColumnsOf(GridTrack... tracks) {
         return gridAutoColumns(tracks == null ? List.of() : List.of(tracks));
     }
 
     /**
-     * Возвращает размеры строк, которые сетка создаёт автоматически.
+     * Returns the sizes of rows created automatically by the grid.
      *
-     * @return немодифицируемый список треков
+     * @return unmodifiable list of tracks
      */
     public List<GridTrack> gridAutoRows() {
         return gridAutoRows;
     }
 
     /**
-     * Задаёт размеры автоматически создаваемых строк сетки.
+     * Sets the sizes of automatically created grid rows.
      *
-     * <p>Явные строки задаются через {@link #gridTemplateRows(GridTrack...)}.
-     * Если для размещения детей строк не хватает, дополнительные строки берут
-     * размеры из этого шаблона.</p>
+     * <p>Explicit rows are defined via {@link #gridTemplateRows(GridTrack...)}.
+     * If there are not enough explicit rows to place all children, additional rows
+     * take their sizes from this template.</p>
      *
-     * @param tracks треки; {@code null} означает пустой список
-     * @return этот стиль для fluent-настройки
+     * @param tracks tracks; {@code null} means an empty list
+     * @return this style for fluent configuration
      */
     @AiDoc(section = "Grid & Alignment", sectionOrder = 50, order = 50,
             summary = "Sets sizes for automatically created rows when explicit rows are exhausted.")
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.grid.autorows.title>",
             summary = "<key:layout.style.method.grid.autorows.summary>",
             section = "<key:layout.style.api.section.grid>",
@@ -1983,37 +1998,37 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт размеры автоматически создаваемых строк сетки.
+     * Sets the sizes of automatically created grid rows.
      *
-     * @param tracks треки; {@code null} означает пустой список
-     * @return этот стиль для fluent-настройки
+     * @param tracks tracks; {@code null} means an empty list
+     * @return this style for fluent configuration
      */
     public LayoutStyle gridAutoRowsOf(GridTrack... tracks) {
         return gridAutoRows(tracks == null ? List.of() : List.of(tracks));
     }
 
     /**
-     * Возвращает направление автопозиционирования в гриде.
+     * Returns the grid auto-placement direction.
      *
-     * @return текущий auto-flow
+     * @return current auto-flow
      */
     public GridAutoFlow gridAutoFlow() {
         return gridAutoFlow;
     }
 
     /**
-     * Задаёт направление, в котором сетка автоматически ищет свободные ячейки.
+     * Sets the direction in which the grid searches for free cells automatically.
      *
-     * <p>Ячейка — пересечение одной строки и одной колонки. Например, режим
-     * {@link GridAutoFlow#ROW} сначала заполняет текущую строку слева направо,
-     * а затем переходит к следующей.</p>
+     * <p>A cell is the intersection of one row and one column. For example,
+     * {@link GridAutoFlow#ROW} fills the current row from left to right first,
+     * then moves to the next row.</p>
      *
-     * @param flow направление; {@code null} нормализуется в {@link GridAutoFlow#ROW}
-     * @return этот стиль для fluent-настройки
+     * @param flow direction; {@code null} normalizes to {@link GridAutoFlow#ROW}
+     * @return this style for fluent configuration
      */
     @AiDoc(section = "Grid & Alignment", sectionOrder = 50, order = 60,
             summary = "Selects the direction used to find free cells during auto-placement.")
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.grid.autoflow.title>",
             summary = "<key:layout.style.method.grid.autoflow.summary>",
             section = "<key:layout.style.api.section.grid>",
@@ -2029,55 +2044,55 @@ public final class LayoutStyle {
     }
 
     /**
-     * Возвращает номер линии, с которой ребёнок занимает колонки сетки.
+     * Returns the grid column line at which the child starts occupying columns.
      *
-     * @return стартовая линия или неположительное для auto
+     * @return starting line, or non-positive for auto
      */
     public int gridColumnStart() {
         return gridColumnStart;
     }
 
     /**
-     * Возвращает число колонок сетки, занимаемых ребёнком.
+     * Returns the number of grid columns occupied by the child.
      *
-     * @return span, минимум 1
+     * @return span, minimum 1
      */
     public int gridColumnSpan() {
         return gridColumnSpan;
     }
 
     /**
-     * Возвращает номер линии, с которой ребёнок занимает строки сетки.
+     * Returns the grid row line at which the child starts occupying rows.
      *
-     * @return стартовая линия или неположительное для auto
+     * @return starting line, or non-positive for auto
      */
     public int gridRowStart() {
         return gridRowStart;
     }
 
     /**
-     * Возвращает число строк сетки, занимаемых ребёнком.
+     * Returns the number of grid rows occupied by the child.
      *
-     * @return span, минимум 1
+     * @return span, minimum 1
      */
     public int gridRowSpan() {
         return gridRowSpan;
     }
 
     /**
-     * Задаёт начальную колонку и ширину ребёнка в сетке.
+     * Sets the starting column and column span of a child in the grid.
      *
-     * <p>Линии нумеруются с 1: значение {@code start = 1} означает первую колонку.
-     * {@code start <= 0} поручает сетке найти место автоматически. Параметр
-     * {@code span} задаёт, сколько колонок подряд занимает ребёнок.</p>
+     * <p>Lines are 1-based: {@code start = 1} means the first column.
+     * {@code start <= 0} lets the grid pick a slot automatically. {@code span}
+     * specifies how many consecutive columns the child occupies.</p>
      *
-     * @param start стартовая линия 1-based, ≤ 0 означает auto
-     * @param span  span, значения меньше 1 нормализуются в 1
-     * @return этот стиль для fluent-настройки
+     * @param start 1-based starting line; {@code <= 0} means auto
+     * @param span  span; values below 1 normalize to 1
+     * @return this style for fluent configuration
      */
     @AiDoc(section = "Grid & Alignment", sectionOrder = 50, order = 70,
             summary = "Pins a child to a grid column and sets its span; `start <= 0` means auto-placement.")
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.grid.column.title>",
             summary = "<key:layout.style.method.grid.column.summary>",
             section = "<key:layout.style.api.section.grid>",
@@ -2099,19 +2114,19 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт начальную строку и высоту ребёнка в сетке.
+     * Sets the starting row and row span of a child in the grid.
      *
-     * <p>Линии нумеруются с 1: значение {@code start = 1} означает первую строку.
-     * {@code start <= 0} поручает сетке найти место автоматически. Параметр
-     * {@code span} задаёт, сколько строк подряд занимает ребёнок.</p>
+     * <p>Lines are 1-based: {@code start = 1} means the first row.
+     * {@code start <= 0} lets the grid pick a slot automatically. {@code span}
+     * specifies how many consecutive rows the child occupies.</p>
      *
-     * @param start стартовая линия 1-based, ≤ 0 означает auto
-     * @param span  span, значения меньше 1 нормализуются в 1
-     * @return этот стиль для fluent-настройки
+     * @param start 1-based starting line; {@code <= 0} means auto
+     * @param span  span; values below 1 normalize to 1
+     * @return this style for fluent configuration
      */
     @AiDoc(section = "Grid & Alignment", sectionOrder = 50, order = 80,
             summary = "Pins a child to a grid row and sets its span; `start <= 0` means auto-placement.")
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.grid.row.title>",
             summary = "<key:layout.style.method.grid.row.summary>",
             section = "<key:layout.style.api.section.grid>",
@@ -2133,30 +2148,29 @@ public final class LayoutStyle {
     }
 
     /**
-     * Возвращает порядок рисования виджета относительно его соседей.
+     * Returns the draw order of the widget relative to its siblings.
      *
-     * @return z-index, по умолчанию 0
+     * @return z-index, defaults to 0
      */
     public int zIndex() {
         return zIndex;
     }
 
     /**
-     * Задаёт порядок рисования виджета относительно его соседей.
+     * Sets the draw order of the widget relative to its siblings.
      *
-     * <p>Дети рисуются от меньшего значения к большему; при одинаковых значениях
-     * сохраняется их порядок в родителе. Проверка, какой виджет находится под
-     * курсором или нажатием, выполняется в обратном порядке: сначала проверяются
-     * виджеты, нарисованные поверх остальных. Отрицательное значение рисует
-     * виджет раньше остальных детей его родителя. Вложенный контейнер при этом
-     * не изолирует порядок рисования своих детей в отдельный слой.</p>
+     * <p>Children are drawn from lower to higher values; equal values preserve
+     * parent child order. Hit-testing for cursor or click checks runs in reverse
+     * order: widgets drawn on top are tested first. A negative value draws the
+     * widget before other children of its parent. Nested containers do not isolate
+     * their children's draw order into a separate stacking context.</p>
      *
      * @param zIndex z-index
-     * @return этот стиль для fluent-настройки
+     * @return this style for fluent configuration
      */
     @AiDoc(section = "Grid & Alignment", sectionOrder = 50, order = 90,
             summary = "Sets draw order among siblings; lower values are drawn earlier.")
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.zindex.title>",
             summary = "<key:layout.style.method.zindex.summary>",
             section = "<key:layout.style.api.section.grid>",
@@ -2171,15 +2185,15 @@ public final class LayoutStyle {
     }
 
     /**
-     * Одновременно задаёт направление размещения детей и правило переноса.
+     * Sets both child layout direction and wrapping rule together.
      *
-     * @param direction направление главной оси
-     * @param wrap      режим переноса
-     * @return этот стиль для fluent-настройки
+     * @param direction main axis direction
+     * @param wrap      wrapping mode
+     * @return this style for fluent configuration
      */
     @AiDoc(section = "Flex Layout", sectionOrder = 40, order = 10,
             summary = "Sets the flex container's main axis and wrapping mode together.")
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.flexflow.title>",
             summary = "<key:layout.style.method.flexflow.summary>",
             section = "<key:layout.style.api.section.flex>",
@@ -2194,22 +2208,22 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт краткую форму flex-настроек с указанным весом роста.
+     * Sets the shorthand flex configuration with the specified grow weight.
      *
-     * <p>Эквивалентно {@code flex(grow, 1, 0%)}: ребёнок может расти и сжиматься,
-     * а начальный размер на главной оси равен нулю.</p>
+     * <p>Equivalent to {@code flex(grow, 1, 0%)}: the child can grow and shrink,
+     * with an initial main-axis size of zero.</p>
      */
     public LayoutStyle flex(float grow) {
         return flex(grow, 1.0f, SizeValue.percent(0.0f));
     }
 
     /**
-     * Разрешает виджету расти и сжиматься, начиная с заданного размера или
-     * размера содержимого (эквивалент {@code grow = 1, shrink = 1, basis = auto}).
+     * Allows the widget to grow and shrink starting from its configured or content size
+     * (equivalent to {@code grow = 1, shrink = 1, basis = auto}).
      */
     @AiDoc(section = "Flex Layout", sectionOrder = 40, order = 60,
             summary = "Enables `grow = 1`, `shrink = 1`, and `basis = auto`.")
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.flexauto.title>",
             summary = "<key:layout.style.method.flexauto.summary>",
             section = "<key:layout.style.api.section.flex>",
@@ -2221,12 +2235,12 @@ public final class LayoutStyle {
     }
 
     /**
-     * Оставляет размер по настройке или содержимому, запрещает рост и разрешает
-     * сжатие при нехватке места (эквивалент {@code 0 1 auto}).
+     * Keeps the configured or content size, forbids growth, and allows shrinking
+     * when space is tight (equivalent to {@code 0 1 auto}).
      */
     @AiDoc(section = "Flex Layout", sectionOrder = 40, order = 70,
             summary = "Keeps the base size and allows only flex shrink (`0 1 auto`).")
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.flexinitial.title>",
             summary = "<key:layout.style.method.flexinitial.summary>",
             section = "<key:layout.style.api.section.flex>",
@@ -2238,12 +2252,12 @@ public final class LayoutStyle {
     }
 
     /**
-     * Оставляет размер по настройке или содержимому и запрещает flex-рост
-     * и flex-сжатие (эквивалент {@code 0 0 auto}).
+     * Keeps the configured or content size and disables both flex growth
+     * and flex shrink (equivalent to {@code 0 0 auto}).
      */
     @AiDoc(section = "Flex Layout", sectionOrder = 40, order = 80,
             summary = "Disables flex growth and shrink (`0 0 auto`).")
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.flexnone.title>",
             summary = "<key:layout.style.method.flexnone.summary>",
             section = "<key:layout.style.api.section.flex>",
@@ -2255,16 +2269,16 @@ public final class LayoutStyle {
     }
 
     /**
-     * Занимает свободное место на главной оси flex-контейнера.
+     * Claims remaining free space along the flex container's main axis.
      *
-     * <p>Эквивалентно {@code flex(1, 1, 0)}. В {@link FlexDirection#COLUMN}
-     * это оставшаяся высота, в {@link FlexDirection#ROW} — оставшаяся ширина.</p>
+     * <p>Equivalent to {@code flex(1, 1, 0)}. In {@link FlexDirection#COLUMN}
+     * this is remaining height; in {@link FlexDirection#ROW} this is remaining width.</p>
      *
-     * @return этот стиль для fluent-настройки
+     * @return this style for fluent configuration
      */
     @AiDoc(section = "Flex Layout", sectionOrder = 40, order = 90,
             summary = "Takes remaining free space on the main axis (`1 1 0px`).")
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.expand.title>",
             summary = "<key:layout.style.method.expand.summary>",
             section = "<key:layout.style.api.section.flex>",
@@ -2276,37 +2290,37 @@ public final class LayoutStyle {
     }
 
     /**
-     * Запрещает виджету отдавать часть своего размера, когда flex-родителю
-     * не хватает места на главной оси.
+     * Prevents the widget from yielding part of its size when a flex parent
+     * runs out of space on the main axis.
      *
-     * @return этот стиль для fluent-настройки
+     * @return this style for fluent configuration
      */
     public LayoutStyle noShrink() {
         return flexShrink(0.0f);
     }
 
     /**
-     * Возвращает, как контейнер выравнивает детей поперёк направления их ряда.
+     * Returns how the container aligns children perpendicular to their row/column direction.
      *
-     * @return текущий align-items контейнера
+     * @return current align-items of the container
      */
     public Align alignItems() {
         return alignItems;
     }
 
     /**
-     * Задаёт выравнивание детей контейнера на поперечной оси.
+     * Sets cross-axis alignment for children of the container.
      *
-     * <p>Для {@link FlexDirection#ROW} поперечная ось — вертикальная, для
-     * {@link FlexDirection#COLUMN} — горизонтальная. Например, {@link Align#CENTER}
-     * центрирует детей поперёк направления раскладки.</p>
+     * <p>For {@link FlexDirection#ROW} the cross axis is vertical; for
+     * {@link FlexDirection#COLUMN} it is horizontal. For example, {@link Align#CENTER}
+     * centers children perpendicular to the layout direction.</p>
      *
-     * @param alignItems выравнивание детей; {@code null} нормализуется в {@link Align#STRETCH}
-     * @return этот стиль для fluent-настройки
+     * @param alignItems child alignment; {@code null} normalizes to {@link Align#STRETCH}
+     * @return this style for fluent configuration
      */
     @AiDoc(section = "Grid & Alignment", sectionOrder = 50, order = 100,
             summary = "Aligns a container's children on the cross axis.")
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.alignitems.title>",
             summary = "<key:layout.style.method.alignitems.summary>",
             section = "<key:layout.style.api.section.flex>",
@@ -2322,27 +2336,27 @@ public final class LayoutStyle {
     }
 
     /**
-     * Возвращает переопределение выравнивания для этого ребёнка.
+     * Returns the alignment override for this child.
      *
-     * @return align-self дочернего виджета
+     * @return align-self of the child widget
      */
     public Align alignSelf() {
         return alignSelf;
     }
 
     /**
-     * Задаёт индивидуальное выравнивание этого виджета внутри родителя.
+     * Sets individual alignment of this widget inside its parent.
      *
-     * <p>Используется дочерним виджетом, чтобы переопределить {@link #alignItems()} родителя.
-     * {@link Align#AUTO} означает "использовать поведение по умолчанию". Метод также
-     * синхронизирует legacy {@link #horizontalAlignment()} и {@link #verticalAlignment()}.</p>
+     * <p>Used by a child widget to override the parent's {@link #alignItems()}.
+     * {@link Align#AUTO} means "use default behavior". This method also synchronizes
+     * the legacy {@link #horizontalAlignment()} and {@link #verticalAlignment()} fields.</p>
      *
-     * @param alignSelf выравнивание виджета; {@code null} нормализуется в {@link Align#AUTO}
-     * @return этот стиль для fluent-настройки
+     * @param alignSelf widget alignment; {@code null} normalizes to {@link Align#AUTO}
+     * @return this style for fluent configuration
      */
     @AiDoc(section = "Grid & Alignment", sectionOrder = 50, order = 110,
             summary = "Overrides the parent's cross-axis alignment for this child.")
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.alignself.title>",
             summary = "<key:layout.style.method.alignself.summary>",
             section = "<key:layout.style.api.section.flex>",
@@ -2371,28 +2385,27 @@ public final class LayoutStyle {
     }
 
     /**
-     * Возвращает, как контейнер распределяет несколько перенесённых линий детей.
+     * Returns how the container distributes multiple wrapped child lines.
      *
-     * @return текущий align-content контейнера
+     * @return current align-content of the container
      */
     public AlignContent alignContent() {
         return alignContent;
     }
 
     /**
-     * Задаёт распределение wrap-линий контейнера на поперечной оси.
+     * Sets distribution of the container's wrapped lines along the cross axis.
      *
-     * <p>Работает только когда контейнер переносит детей на несколько линий
-     * ({@link FlexWrap#WRAP}). Одиночная линия всегда ведёт себя по
-     * {@link #alignItems()}.</p>
+     * <p>Applies only when the container wraps children onto multiple lines
+     * ({@link FlexWrap#WRAP}). A single line always follows {@link #alignItems()}.</p>
      *
-     * @param alignContent распределение линий; {@code null} нормализуется в {@link AlignContent#STRETCH}
-     * @return этот стиль для fluent-настройки
+     * @param alignContent line distribution; {@code null} normalizes to {@link AlignContent#STRETCH}
+     * @return this style for fluent configuration
      */
     @AiDoc(section = "Grid & Alignment", sectionOrder = 50, order = 120,
             summary = "Distributes multiple wrapped lines on the cross axis.",
             criticalRules = "Has no visible effect when wrapping produces only one line.")
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.aligncontent.title>",
             summary = "<key:layout.style.method.aligncontent.summary>",
             section = "<key:layout.style.api.section.flex>",
@@ -2408,26 +2421,26 @@ public final class LayoutStyle {
     }
 
     /**
-     * Возвращает, как контейнер размещает группу детей вдоль направления ряда.
+     * Returns how the container places the group of children along the row/column direction.
      *
-     * @return текущий justify-content контейнера
+     * @return current justify-content of the container
      */
     public Justify justifyContent() {
         return justifyContent;
     }
 
     /**
-     * Задаёт распределение детей контейнера на главной оси.
+     * Sets distribution of the container's children along the main axis.
      *
-     * <p>Например, {@link Justify#CENTER} центрирует всю группу детей, а
-     * {@link Justify#SPACE_BETWEEN} распределяет свободное место между ними.</p>
+     * <p>For example, {@link Justify#CENTER} centers the entire group of children, while
+     * {@link Justify#SPACE_BETWEEN} distributes free space between them.</p>
      *
-     * @param justifyContent распределение; {@code null} нормализуется в {@link Justify#START}
-     * @return этот стиль для fluent-настройки
+     * @param justifyContent distribution; {@code null} normalizes to {@link Justify#START}
+     * @return this style for fluent configuration
      */
     @AiDoc(section = "Grid & Alignment", sectionOrder = 50, order = 130,
             summary = "Distributes a container's children on the main axis.")
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.justifycontent.title>",
             summary = "<key:layout.style.method.justifycontent.summary>",
             section = "<key:layout.style.api.section.flex>",
@@ -2443,11 +2456,11 @@ public final class LayoutStyle {
     }
 
     /**
-     * Центрирует детей контейнера по главной и поперечной осям.
+     * Centers the container's children along both main and cross axes.
      *
-     * <p>Обычно вызывается на {@code VBox}, {@code HBox} или другом flex-контейнере.</p>
+     * <p>Typically called on a {@code VBox}, {@code HBox}, or other flex container.</p>
      *
-     * @return этот стиль для fluent-настройки
+     * @return this style for fluent configuration
      */
     @WikiMethod(
             title = "<key:layout.style.method.center.title>",
@@ -2466,13 +2479,13 @@ public final class LayoutStyle {
     }
 
     /**
-     * Центрирует конкретный flex-элемент на поперечной оси его родителя.
+     * Centers a specific flex item along its parent's cross axis.
      *
-     * @return этот стиль для fluent-настройки
+     * @return this style for fluent configuration
      */
     @AiDoc(section = "Grid & Alignment", sectionOrder = 50, order = 150,
             summary = "Centers this flex item on its parent's cross axis.")
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.centerself.title>",
             summary = "<key:layout.style.method.centerself.summary>",
             section = "<key:layout.style.api.section.grid>",
@@ -2484,7 +2497,7 @@ public final class LayoutStyle {
     }
 
     /**
-     * Возвращает расстояние от левого края родителя до левого края виджета.
+     * Returns the distance from the parent's left edge to the widget's left edge.
      *
      * @return left inset
      */
@@ -2493,29 +2506,29 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт расстояние от левого края родителя до левого края виджета.
+     * Sets the distance from the parent's left edge to the widget's left edge.
      *
-     * <p>Обычно используется вместе с {@link #position(PositionType)} = {@link PositionType#ABSOLUTE}.</p>
+     * <p>Typically used together with {@link #position(PositionType)} = {@link PositionType#ABSOLUTE}.</p>
      *
-     * @param left отступ слева; {@code null} нормализуется в {@code auto}
-     * @return этот стиль для fluent-настройки
+     * @param left left inset; {@code null} normalizes to {@code auto}
+     * @return this style for fluent configuration
      */
     public LayoutStyle left(SizeValue left) {
         return setSize(this.left, left, value -> this.left = value);
     }
 
     /**
-     * Задаёт левый inset в пикселях.
+     * Sets the left inset in pixels.
      *
-     * @param pixels отступ слева
-     * @return этот стиль для fluent-настройки
+     * @param pixels left inset
+     * @return this style for fluent configuration
      */
     public LayoutStyle left(float pixels) {
         return left(SizeValue.px(pixels));
     }
 
     /**
-     * Возвращает расстояние от верхнего края родителя до верхнего края виджета.
+     * Returns the distance from the parent's top edge to the widget's top edge.
      *
      * @return top inset
      */
@@ -2524,27 +2537,27 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт расстояние от верхнего края родителя до верхнего края виджета.
+     * Sets the distance from the parent's top edge to the widget's top edge.
      *
-     * @param top отступ сверху; {@code null} нормализуется в {@code auto}
-     * @return этот стиль для fluent-настройки
+     * @param top top inset; {@code null} normalizes to {@code auto}
+     * @return this style for fluent configuration
      */
     public LayoutStyle top(SizeValue top) {
         return setSize(this.top, top, value -> this.top = value);
     }
 
     /**
-     * Задаёт верхний inset в пикселях.
+     * Sets the top inset in pixels.
      *
-     * @param pixels отступ сверху
-     * @return этот стиль для fluent-настройки
+     * @param pixels top inset
+     * @return this style for fluent configuration
      */
     public LayoutStyle top(float pixels) {
         return top(SizeValue.px(pixels));
     }
 
     /**
-     * Возвращает расстояние от правого края родителя до правого края виджета.
+     * Returns the distance from the parent's right edge to the widget's right edge.
      *
      * @return right inset
      */
@@ -2553,27 +2566,27 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт расстояние от правого края родителя до правого края виджета.
+     * Sets the distance from the parent's right edge to the widget's right edge.
      *
-     * @param right отступ справа; {@code null} нормализуется в {@code auto}
-     * @return этот стиль для fluent-настройки
+     * @param right right inset; {@code null} normalizes to {@code auto}
+     * @return this style for fluent configuration
      */
     public LayoutStyle right(SizeValue right) {
         return setSize(this.right, right, value -> this.right = value);
     }
 
     /**
-     * Задаёт правый inset в пикселях.
+     * Sets the right inset in pixels.
      *
-     * @param pixels отступ справа
-     * @return этот стиль для fluent-настройки
+     * @param pixels right inset
+     * @return this style for fluent configuration
      */
     public LayoutStyle right(float pixels) {
         return right(SizeValue.px(pixels));
     }
 
     /**
-     * Возвращает расстояние от нижнего края родителя до нижнего края виджета.
+     * Returns the distance from the parent's bottom edge to the widget's bottom edge.
      *
      * @return bottom inset
      */
@@ -2582,42 +2595,42 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт расстояние от нижнего края родителя до нижнего края виджета.
+     * Sets the distance from the parent's bottom edge to the widget's bottom edge.
      *
-     * @param bottom отступ снизу; {@code null} нормализуется в {@code auto}
-     * @return этот стиль для fluent-настройки
+     * @param bottom bottom inset; {@code null} normalizes to {@code auto}
+     * @return this style for fluent configuration
      */
     public LayoutStyle bottom(SizeValue bottom) {
         return setSize(this.bottom, bottom, value -> this.bottom = value);
     }
 
     /**
-     * Задаёт нижний inset в пикселях.
+     * Sets the bottom inset in pixels.
      *
-     * @param pixels отступ снизу
-     * @return этот стиль для fluent-настройки
+     * @param pixels bottom inset
+     * @return this style for fluent configuration
      */
     public LayoutStyle bottom(float pixels) {
         return bottom(SizeValue.px(pixels));
     }
 
     /**
-     * Задаёт расстояния до всех четырёх краёв родителя одной операцией.
+     * Sets distances to all four parent edges in a single operation.
      *
-     * <p>Эти значения называют inset. Обычно они нужны при {@link PositionType#ABSOLUTE}:
-     * например, {@code inset(0)} прижимает виджет ко всем краям родителя. Если
-     * противоположные стороны заданы одновременно, они могут также определять
-     * размер виджета между этими сторонами.</p>
+     * <p>These values are called insets. They are typically used with {@link PositionType#ABSOLUTE}:
+     * for instance, {@code inset(0)} anchors the widget to all edges of its parent. When
+     * opposite sides are specified simultaneously, they can also determine the widget's size
+     * between those sides.</p>
      *
-     * @param left   отступ слева
-     * @param top    отступ сверху
-     * @param right  отступ справа
-     * @param bottom отступ снизу
-     * @return этот стиль для fluent-настройки
+     * @param left   left inset
+     * @param top    top inset
+     * @param right  right inset
+     * @param bottom bottom inset
+     * @return this style for fluent configuration
      */
     @AiDoc(section = "Size & Position", sectionOrder = 20, order = 70,
             summary = "Sets distances to all parent edges, typically for `ABSOLUTE` positioning.")
-        @WikiMethod(
+    @WikiMethod(
             title = "<key:layout.style.method.inset.title>",
             summary = "<key:layout.style.method.inset.summary>",
             section = "<key:layout.style.api.section.size>",
@@ -2634,34 +2647,34 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт одинаковое расстояние до всех четырёх краёв родителя.
+     * Sets a uniform distance to all four parent edges.
      *
-     * @param all отступ слева, сверху, справа и снизу
-     * @return этот стиль для fluent-настройки
+     * @param all left, top, right, and bottom inset
+     * @return this style for fluent configuration
      */
     public LayoutStyle inset(float all) {
         return inset(all, all, all, all);
     }
 
     /**
-     * Задаёт одинаковые горизонтальные и вертикальные расстояния до краёв.
+     * Sets uniform horizontal and vertical edge distances.
      *
-     * @param horizontal отступ слева и справа
-     * @param vertical   отступ сверху и снизу
-     * @return этот стиль для fluent-настройки
+     * @param horizontal left and right inset
+     * @param vertical   top and bottom inset
+     * @return this style for fluent configuration
      */
     public LayoutStyle inset(float horizontal, float vertical) {
         return inset(horizontal, vertical, horizontal, vertical);
     }
 
     /**
-     * Задаёт расстояние до каждого края родителя в UI-пикселях.
+     * Sets the distance to each parent edge in UI pixels.
      *
-     * @param left   отступ слева
-     * @param top    отступ сверху
-     * @param right  отступ справа
-     * @param bottom отступ снизу
-     * @return этот стиль для fluent-настройки
+     * @param left   left inset
+     * @param top    top inset
+     * @param right  right inset
+     * @param bottom bottom inset
+     * @return this style for fluent configuration
      */
     public LayoutStyle inset(float left, float top, float right, float bottom) {
         return inset(
@@ -2691,39 +2704,6 @@ public final class LayoutStyle {
         }
     }
 
-    private static SizeValue fromLayoutFloat(float value) {
-        return LayoutConstraints.isAuto(value) ? SizeValue.auto() : SizeValue.px(value);
-    }
-
-    private static SizeValue fromMaximumLayoutFloat(float value) {
-        return Float.isFinite(value) ? SizeValue.px(value) : SizeValue.auto();
-    }
-
-    private static Align commonAlignment(Alignment horizontal, Alignment vertical) {
-        if (horizontal != vertical) return Align.AUTO;
-        return switch (horizontal == null ? Alignment.STRETCH : horizontal) {
-            case START -> Align.START;
-            case CENTER -> Align.CENTER;
-            case END -> Align.END;
-            case BASELINE -> Align.BASELINE;
-            case STRETCH -> Align.AUTO;
-        };
-    }
-
-    private static Alignment toLegacyAlignment(Align align) {
-        return switch (align == null ? Align.AUTO : align) {
-            case START -> Alignment.START;
-            case CENTER -> Alignment.CENTER;
-            case END -> Alignment.END;
-            case BASELINE -> Alignment.BASELINE;
-            case AUTO, STRETCH -> Alignment.STRETCH;
-        };
-    }
-
-    private static float sanitize(float value) {
-        return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
-    }
-
     void setLegacyAlignmentInternal(Alignment horizontal, Alignment vertical) {
         horizontalAlignment = horizontal == null ? Alignment.STRETCH : horizontal;
         verticalAlignment = vertical == null ? Alignment.STRETCH : vertical;
@@ -2739,20 +2719,19 @@ public final class LayoutStyle {
     }
 
     // -------------------------------------------------------------------------
-    // API совместимости со старым форматом
+    // Legacy compatibility API
     // -------------------------------------------------------------------------
 
     /**
-     * Переносит старые {@link LayoutConstraints} в {@code LayoutStyle}.
+     * Transfers legacy {@link LayoutConstraints} into this {@code LayoutStyle}.
      *
-     * <p>Метод переносит предпочтительные и ограничивающие размеры, margin, grow
-     * и выравнивание старого API. Если ограничения отсутствуют, используется
-     * {@link LayoutConstraints#DEFAULT}.</p>
+     * <p>Copies preferred and bounding sizes, margin, grow, and alignment from the
+     * legacy API. If constraints are absent, {@link LayoutConstraints#DEFAULT} is used.</p>
      *
-     * @param constraints ограничения старого API или {@code null}
-     * @return этот стиль для fluent-настройки
-     * @deprecated используйте {@code LayoutStyle} напрямую; метод оставлен для
-     * переходного слоя и старых интеграций
+     * @param constraints legacy API constraints or {@code null}
+     * @return this style for fluent configuration
+     * @deprecated use {@code LayoutStyle} directly; kept for the transition layer
+     * and legacy integrations
      */
     @Deprecated(forRemoval = false)
     public LayoutStyle applyLegacyConstraints(LayoutConstraints constraints) {
@@ -2760,17 +2739,17 @@ public final class LayoutStyle {
     }
 
     /**
-     * Преобразует текущий стиль в старый формат {@link LayoutConstraints}.
+     * Converts the current style into the legacy {@link LayoutConstraints} format.
      *
-     * <p>Проценты не имеют прямого аналога в ограничениях старого API, поэтому для них
-     * используется значение из {@code fallback}. {@code auto} для preferred-размера
-     * становится {@link LayoutConstraints#AUTO}, а {@code auto} для max-размера —
+     * <p>Percentages have no direct equivalent in legacy constraints, so values from
+     * {@code fallback} are used for them. {@code auto} for preferred sizes becomes
+     * {@link LayoutConstraints#AUTO}, and {@code auto} for max sizes becomes
      * {@link Float#POSITIVE_INFINITY}.</p>
      *
-     * @param fallback значения для неподдерживаемых и процентных полей
-     * @return представление текущего стиля layout в старом формате
-     * @deprecated используйте {@code LayoutStyle} или V3 snapshot напрямую;
-     * метод оставлен для обратной совместимости
+     * @param fallback values for unsupported and percentage fields
+     * @return legacy representation of the current layout style
+     * @deprecated use {@code LayoutStyle} or V3 snapshots directly;
+     * kept for backward compatibility
      */
     @Deprecated(forRemoval = false)
     public LayoutConstraints toLegacyConstraints(LayoutConstraints fallback) {
@@ -2778,11 +2757,10 @@ public final class LayoutStyle {
     }
 
     /**
-     * Возвращает legacy-выравнивание по горизонтали.
+     * Returns the legacy horizontal alignment.
      *
-     * @return горизонтальное выравнивание
-     * @deprecated используйте {@link #alignItems(Align)} или
-     * {@link #alignSelf(Align)} для flex-выравнивания
+     * @return horizontal alignment
+     * @deprecated use {@link #alignItems(Align)} or {@link #alignSelf(Align)} for flex alignment
      */
     @Deprecated(forRemoval = false)
     public Alignment horizontalAlignment() {
@@ -2790,14 +2768,13 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт старое горизонтальное выравнивание слота виджета.
+     * Sets the legacy horizontal slot alignment of the widget.
      *
-     * <p>Этот метод сохранён для кода, написанного до flex-выравнивания. В новом
-     * коде обычно задают {@link #alignItems(Align)} у родителя или
-     * {@link #alignSelf(Align)} у ребёнка.</p>
+     * <p>Retained for code written before flex alignment. In new code, configure
+     * {@link #alignItems(Align)} on the parent or {@link #alignSelf(Align)} on the child.</p>
      *
-     * @param horizontal горизонтальное выравнивание
-     * @return этот стиль для fluent-настройки
+     * @param horizontal horizontal alignment
+     * @return this style for fluent configuration
      */
     public LayoutStyle horizontalAlignment(Alignment horizontal) {
         Alignment normalized = horizontal == null ? Alignment.STRETCH : horizontal;
@@ -2809,11 +2786,10 @@ public final class LayoutStyle {
     }
 
     /**
-     * Возвращает legacy-выравнивание по вертикали.
+     * Returns the legacy vertical alignment.
      *
-     * @return вертикальное выравнивание
-     * @deprecated используйте {@link #alignItems(Align)} или
-     * {@link #alignSelf(Align)} для flex-выравнивания
+     * @return vertical alignment
+     * @deprecated use {@link #alignItems(Align)} or {@link #alignSelf(Align)} for flex alignment
      */
     @Deprecated(forRemoval = false)
     public Alignment verticalAlignment() {
@@ -2821,14 +2797,14 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт старое вертикальное выравнивание слота виджета.
+     * Sets the legacy vertical slot alignment of the widget.
      *
-     * <p>Этот метод сохранён для совместимости. В flex-контейнере выравнивание
-     * зависит от направления главной оси, поэтому обычно удобнее применять
-     * {@link #alignItems(Align)} к родителю или {@link #alignSelf(Align)} к ребёнку.</p>
+     * <p>Retained for compatibility. In a flex container, alignment depends on the
+     * main axis direction, so it is usually clearer to apply {@link #alignItems(Align)}
+     * on the parent or {@link #alignSelf(Align)} on the child.</p>
      *
-     * @param vertical вертикальное выравнивание
-     * @return этот стиль для fluent-настройки
+     * @param vertical vertical alignment
+     * @return this style for fluent configuration
      */
     public LayoutStyle verticalAlignment(Alignment vertical) {
         Alignment normalized = vertical == null ? Alignment.STRETCH : vertical;
@@ -2840,13 +2816,13 @@ public final class LayoutStyle {
     }
 
     /**
-     * Задаёт legacy-выравнивание по горизонтали и вертикали.
+     * Sets legacy horizontal and vertical alignment.
      *
-     * @param horizontal горизонтальное выравнивание; {@code null} нормализуется в {@link Alignment#STRETCH}
-     * @param vertical   вертикальное выравнивание; {@code null} нормализуется в {@link Alignment#STRETCH}
-     * @return этот стиль для fluent-настройки
-     * @deprecated для flex-контейнеров используйте {@link #alignItems(Align)}
-     * на родителе и {@link #alignSelf(Align)} на дочернем виджете
+     * @param horizontal horizontal alignment; {@code null} normalizes to {@link Alignment#STRETCH}
+     * @param vertical   vertical alignment; {@code null} normalizes to {@link Alignment#STRETCH}
+     * @return this style for fluent configuration
+     * @deprecated for flex containers, use {@link #alignItems(Align)} on the parent
+     * and {@link #alignSelf(Align)} on the child widget
      */
     @Deprecated(forRemoval = false)
     public LayoutStyle align(Alignment horizontal, Alignment vertical) {

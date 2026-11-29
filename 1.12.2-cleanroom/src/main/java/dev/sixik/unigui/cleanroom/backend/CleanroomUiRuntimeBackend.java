@@ -4,9 +4,9 @@ import dev.sixik.unigui.api.backend.UniGuiBackend;
 import dev.sixik.unigui.api.backend.UniGuiLogger;
 import dev.sixik.unigui.api.core.UIContext;
 import dev.sixik.unigui.api.input.MouseCursor;
-import dev.sixik.unigui.api.screen.UniScreen;
 import dev.sixik.unigui.api.screen.UniRenderLayer;
 import dev.sixik.unigui.api.screen.UniRenderTarget;
+import dev.sixik.unigui.api.screen.UniScreen;
 import dev.sixik.unigui.impl.core.DefaultUIContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiScreen;
@@ -23,21 +23,21 @@ import java.util.function.Predicate;
  */
 public final class CleanroomUiRuntimeBackend implements UniGuiBackend {
     private final Map<UniScreen, CleanroomWidgetScreen> openScreens = new IdentityHashMap<>();
-
-    @Override
-    public UniGuiLogger logger(String name) {
-        return new Log4j2UniGuiLogger(name);
-    }
     private final CleanroomLayerRegistry<Object> hudLayers = new CleanroomLayerRegistry<>();
     private final CleanroomLayerRegistry<Object> overlayLayers = new CleanroomLayerRegistry<>();
     private final CleanroomLayerRegistry<Object> loadingLayers = new CleanroomLayerRegistry<>();
     private final CleanroomPointer overlayPointer = new CleanroomPointer();
     private final CleanroomMouseCursors cursors = new CleanroomMouseCursors();
-    private MouseCursor overlayCursor;
     private final CleanroomWheel overlayWheel = new CleanroomWheel();
     private final CleanroomPointerBlockers<GuiScreen> pointerBlockers = new CleanroomPointerBlockers<>();
     private final CleanroomKeyRepeat keyRepeat = new CleanroomKeyRepeat(CleanroomKeyRepeat.of(
             Keyboard::areRepeatEventsEnabled, Keyboard::enableRepeatEvents));
+    private MouseCursor overlayCursor;
+
+    @Override
+    public UniGuiLogger logger(String name) {
+        return new Log4j2UniGuiLogger(name);
+    }
 
     @Override
     public void openScreen(UniScreen screen) {

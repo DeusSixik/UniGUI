@@ -1,27 +1,44 @@
 package dev.sixik.unigui.api.style;
 
-import java.util.ArrayList;
-import java.util.EnumMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import dev.sixik.unigui.api.docs.AiDoc;
+import dev.sixik.unigui.api.docs.WikiLink;
+import dev.sixik.unigui.api.docs.WikiPage;
+import dev.sixik.unigui.api.docs.WikiSection;
+
+import java.util.*;
 
 /**
- * Упорядоченный стек стилей, где более поздние слои перекрывают ранние.
+ * Ordered stack of styles where later layers override earlier ones.
  *
- * <p>Этот класс используется после разрешения StylePack selector'ов: fallback, binding style,
- * class/id selector'ы и явный style id складываются в один {@code ResolvedStyle}. При чтении
- * свойства каждый следующий слой получает значение предыдущего слоя как fallback.</p>
+ * <p>Used after resolving {@link StylePack} selectors: fallback, binding style, class/id selectors,
+ * and explicit style id are combined into one {@code ResolvedStyle}. When reading a property, each
+ * subsequent layer receives the previous layer's result as its fallback.</p>
  *
- * @see StylePack#resolveStyleFor(String, String, java.util.Collection)
+ * @see StylePack#resolveStyleFor(String, String, Collection)
  */
-public final class ResolvedStyle implements Style {
-    private final List<Style> layers;
-
+@AiDoc(
+        summary = "Ordered composite `Style` stack where later layers override earlier ones.",
+        purpose = "Combines token, fallback, binding, selector, and explicit style layers into a single `Style` view.",
+        useWhen = "Layer multiple styles in ascending priority order via `ResolvedStyle.of(List)`.",
+        criticalRules = {
+                "Layers are ordered from lowest to highest priority.",
+                "Null and `Style.EMPTY` layers are stripped during construction; `ResolvedStyle.of` returns `Style.EMPTY` if none remain."
+        },
+        related = {"Style", "StylePack", "ThemeTokens"})
+@WikiPage(
+        title = "ResolvedStyle",
+        slug = "resolved-style",
+        category = "<key:core.styling.category>",
+        summary = "<key:resolved.style.summary>",
+        order = 60)
+@WikiSection(title = "<key:resolved.style.section.overview.title>", markdown = "<key:resolved.style.section.overview.body>", order = 10)
+@WikiLink(label = "Style", target = "page:style")
+@WikiLink(label = "StylePack", target = "page:style-pack")
+public record ResolvedStyle(List<Style> layers) implements Style {
     /**
-     * Создаёт resolved style из списка слоёв.
+     * Creates a resolved style from a list of layers.
      *
-     * @param layers слои в порядке возрастания приоритета
+     * @param layers layers in ascending order of priority
      */
     public ResolvedStyle(List<Style> layers) {
         if (layers == null || layers.isEmpty()) {
@@ -38,10 +55,10 @@ public final class ResolvedStyle implements Style {
     }
 
     /**
-     * Создаёт resolved style или возвращает {@link Style#EMPTY}, если полезных слоёв нет.
+     * Creates a resolved style or returns {@link Style#EMPTY} if there are no non-empty layers.
      *
-     * @param layers слои в порядке возрастания приоритета
-     * @return resolved style или пустой стиль
+     * @param layers layers in ascending order of priority
+     * @return resolved style or {@link Style#EMPTY}
      */
     public static Style of(List<Style> layers) {
         ResolvedStyle resolved = new ResolvedStyle(layers);
@@ -49,8 +66,9 @@ public final class ResolvedStyle implements Style {
     }
 
     /**
-     * @return слои в порядке возрастания приоритета
+     * @return layers in ascending order of priority
      */
+    @Override
     public List<Style> layers() {
         return layers;
     }

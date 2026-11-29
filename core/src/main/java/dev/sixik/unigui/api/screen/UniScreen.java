@@ -2,13 +2,7 @@ package dev.sixik.unigui.api.screen;
 
 import dev.sixik.unigui.api.backend.UniGuiRuntime;
 import dev.sixik.unigui.api.core.UIContext;
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.input.KeyboardInputHandler;
 import dev.sixik.unigui.api.render.UiRenderPolicy;
 import dev.sixik.unigui.api.text.FontFace;
@@ -213,7 +207,9 @@ public final class UniScreen {
         return this;
     }
 
-    /** Returns the screen-level font face, or {@code null} to use the backend default. */
+    /**
+     * Returns the screen-level font face, or {@code null} to use the backend default.
+     */
     @WikiMethod(
             title = "<key:uni.screen.method.default_font_get.title>",
             summary = "<key:uni.screen.method.default_font_get.summary>"
@@ -223,7 +219,9 @@ public final class UniScreen {
         return defaultFont;
     }
 
-    /** Sets the screen-level default font face; {@code null} restores the backend default. */
+    /**
+     * Sets the screen-level default font face; {@code null} restores the backend default.
+     */
     @WikiMethod(
             title = "<key:uni.screen.method.default_font_set.title>",
             summary = "<key:uni.screen.method.default_font_set.summary>"
@@ -235,7 +233,9 @@ public final class UniScreen {
         return this;
     }
 
-    /** Returns the optional screen-level keyboard interceptor. */
+    /**
+     * Returns the optional screen-level keyboard interceptor.
+     */
     @WikiMethod(
             title = "<key:uni.screen.method.keyboard_input_handler_get.title>",
             summary = "<key:uni.screen.method.keyboard_input_handler_get.summary>"
@@ -245,7 +245,9 @@ public final class UniScreen {
         return keyboardInputHandler;
     }
 
-    /** Sets an optional screen-level keyboard interceptor. */
+    /**
+     * Sets an optional screen-level keyboard interceptor.
+     */
     @WikiMethod(
             title = "<key:uni.screen.method.keyboard_input_handler_set.title>",
             summary = "<key:uni.screen.method.keyboard_input_handler_set.summary>"

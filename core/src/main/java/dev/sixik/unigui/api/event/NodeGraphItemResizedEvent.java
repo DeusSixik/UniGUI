@@ -35,16 +35,49 @@ public final class NodeGraphItemResizedEvent extends BaseEvent implements Routab
         this.pointerId = pointerId;
     }
 
-    @Override public EventType<NodeGraphItemResizedEvent> type() { return TYPE; }
-    @Override public Widget target() { return target; }
-    @Override public Widget currentTarget() { return currentTarget; }
-    @Override public EventPhase phase() { return phase; }
-    public String itemId() { return itemId; }
-    public float oldWidth() { return oldWidth; }
-    public float oldHeight() { return oldHeight; }
-    public float newWidth() { return newWidth; }
-    public float newHeight() { return newHeight; }
-    public int pointerId() { return pointerId; }
+    @Override
+    public EventType<NodeGraphItemResizedEvent> type() {
+        return TYPE;
+    }
+
+    @Override
+    public Widget target() {
+        return target;
+    }
+
+    @Override
+    public Widget currentTarget() {
+        return currentTarget;
+    }
+
+    @Override
+    public EventPhase phase() {
+        return phase;
+    }
+
+    public String itemId() {
+        return itemId;
+    }
+
+    public float oldWidth() {
+        return oldWidth;
+    }
+
+    public float oldHeight() {
+        return oldHeight;
+    }
+
+    public float newWidth() {
+        return newWidth;
+    }
+
+    public float newHeight() {
+        return newHeight;
+    }
+
+    public int pointerId() {
+        return pointerId;
+    }
 
     @Override
     public NodeGraphItemResizedEvent routeTo(Widget currentTarget, EventPhase phase) {

@@ -6,22 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CleanroomKeyRepeatTest {
-    private static final class Fake implements CleanroomKeyRepeat.Repeat {
-        boolean value;
-        int writes;
-
-        @Override
-        public boolean enabled() {
-            return value;
-        }
-
-        @Override
-        public void enabled(boolean enabled) {
-            value = enabled;
-            writes++;
-        }
-    }
-
     @Test
     void enablesWhileWantedAndRestoresAfterwards() {
         Fake fake = new Fake();
@@ -54,5 +38,21 @@ class CleanroomKeyRepeatTest {
         repeat.release();
         repeat.release();
         assertTrue(fake.writes == 2);
+    }
+
+    private static final class Fake implements CleanroomKeyRepeat.Repeat {
+        boolean value;
+        int writes;
+
+        @Override
+        public boolean enabled() {
+            return value;
+        }
+
+        @Override
+        public void enabled(boolean enabled) {
+            value = enabled;
+            writes++;
+        }
     }
 }

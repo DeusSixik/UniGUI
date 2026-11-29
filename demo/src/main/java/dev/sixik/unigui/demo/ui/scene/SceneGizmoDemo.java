@@ -3,22 +3,18 @@ package dev.sixik.unigui.demo.ui.scene;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.UIContext;
 import dev.sixik.unigui.api.event.EventPhase;
-import dev.sixik.unigui.api.event.KeyPressedEvent;
 import dev.sixik.unigui.api.event.PointerEvent;
 import dev.sixik.unigui.api.event.PointerExitedEvent;
 import dev.sixik.unigui.api.event.PointerMovedEvent;
 import dev.sixik.unigui.api.event.PointerPressedEvent;
 import dev.sixik.unigui.api.event.PointerReleasedEvent;
 import dev.sixik.unigui.api.event.ScrollEvent;
-import dev.sixik.unigui.api.input.KeyCodes;
-import dev.sixik.unigui.api.input.KeyboardState;
 import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.layout.Align;
 import dev.sixik.unigui.api.layout.FlexWrap;
 import dev.sixik.unigui.api.math.MutableVec3;
 import dev.sixik.unigui.api.render.ImageFit;
 import dev.sixik.unigui.api.scene.BlockNode;
-import dev.sixik.unigui.api.scene.FreeFlyCameraController;
 import dev.sixik.unigui.api.scene.StructureNode;
 import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.containers.HBox;
@@ -33,30 +29,19 @@ import dev.sixik.unigui.widgets.rendering.Scene3D;
  */
 public final class SceneGizmoDemo extends Box {
     /**
-     * Скорость свободной камеры в блоках в секунду.
-     */
-    private static final float FLY_SPEED = 5.0f;
-    /**
-     * Угол поворота камеры в радианах на единицу UI при перетаскивании.
-     */
-    private static final double LOOK_SPEED = 0.006;
-
-    /**
      * Вьюпорт, принимающий выбор объектов и клавиатурный ввод.
      */
     private final Scene3D viewport = new Scene3D().highlightBlocks(true);
     /**
      * Оси и кольца выбранного объекта.
      */
-    private final SceneTransformGizmo gizmo = new SceneTransformGizmo(viewport);
-    /**
-     * Контроллер свободного полёта, использующий ту же позу камеры.
-     */
-    private final FreeFlyCameraController fly = new FreeFlyCameraController(viewport.camera());
+    private final SceneTransformGizmo gizmo = new SceneTransformGizmo(viewport, true);
     /**
      * Переключатель свободной камеры.
      */
     private final Checkbox flyMode = new Checkbox("Spectator Camera");
+    /** Enables toggled relative mouse look in spectator mode. */
+    private final Checkbox lockMouse = new Checkbox("Lock mouse");
     /**
      * Короткая подсказка для активной камеры.
      */
@@ -66,17 +51,13 @@ public final class SceneGizmoDemo extends Box {
      */
     private ToggleButton activeTool;
     /**
-     * Кнопка текущего жеста демо или null, когда жест завершён.
+     * Whether the transform gizmo owns the active drag.
      */
-    private PointerButton dragButton;
+    private boolean draggingGizmo;
     /**
      * Идентификатор указателя, захваченного для текущего жеста.
      */
     private int dragPointer;
-    /**
-     * Последняя позиция указателя в координатах вьюпорта при повороте камеры.
-     */
-    private float lookX, lookY;
 
     /**
      * Собирает сцену с тремя редактируемыми блоками и панелью управления.
@@ -114,10 +95,7 @@ public final class SceneGizmoDemo extends Box {
         viewport.on(PointerReleasedEvent.TYPE, this::release);
         viewport.on(PointerExitedEvent.TYPE, event -> gizmo.clearHover());
         viewport.on(ScrollEvent.TYPE, event -> {
-            if (event.phase() == EventPhase.TARGET && dragButton != null) event.cancel();
-        });
-        viewport.on(KeyPressedEvent.TYPE, event -> {
-            if (event.phase() == EventPhase.TARGET && flyMode.checked() && flyKey(event.keyCode())) event.cancel();
+            if (event.phase() == EventPhase.TARGET && draggingGizmo) event.cancel();
         });
 
         HBox toolbar = new HBox();
@@ -129,6 +107,13 @@ public final class SceneGizmoDemo extends Box {
         flyMode.layout(style -> style.height(22).flexShrink(0));
         flyMode.onCheckedChanged(event -> setFlyMode(event.newValue()));
         toolbar.addChild(flyMode);
+        lockMouse.layout(style -> style.height(22).flexShrink(0));
+        lockMouse.onCheckedChanged(event -> {
+            viewport.mouseCaptureMode(event.newValue() ? Scene3D.MouseCaptureMode.TOGGLE : Scene3D.MouseCaptureMode.NONE);
+            updateHelp();
+            focusViewport();
+        });
+        toolbar.addChild(lockMouse);
         setFlyMode(false);
 
         VBox column = new VBox();
@@ -178,26 +163,34 @@ public final class SceneGizmoDemo extends Box {
             activeTool.silentChecked(false);
             activeTool = button;
             gizmo.mode(mode);
+            gizmo.space(mode == SceneTransformGizmo.Mode.SCALE
+                    ? SceneTransformGizmo.Space.LOCAL : SceneTransformGizmo.Space.GLOBAL);
             focusViewport();
         });
         return button;
     }
 
     /**
-     * Переключает контроллеры камеры. При выходе восстанавливает позу сохранённой орбиты.
+     * Switches between built-in flight and orbit input.
      *
-     * @param enabled true при включённом свободном полёте.
+     * @param enabled true to enter free flight
      */
     private void setFlyMode(boolean enabled) {
         finishDrag();
-        viewport.cameraControls(!enabled);
-        if (enabled) {
-            focusViewport();
-            help.text("WASD to fly · Space / Shift to rise or descend · Right-drag to look");
-        } else {
-            // Free flight changes the camera pose directly, so the orbit controller retains its parameters.
-            viewport.orbit().rotate(0, 0);
+        viewport.cameraMode(enabled ? Scene3D.CameraMode.FLY : Scene3D.CameraMode.ORBIT);
+        lockMouse.enabled(enabled);
+        if (enabled) focusViewport();
+        updateHelp();
+    }
+
+    /** Updates the viewport controls hint for the current camera and mouse settings. */
+    private void updateHelp() {
+        if (viewport.cameraMode() == Scene3D.CameraMode.ORBIT) {
             help.text("Drag away from the gizmo to orbit · Scroll to zoom");
+        } else if (viewport.mouseCaptureMode() == Scene3D.MouseCaptureMode.TOGGLE) {
+            help.text("WASD to fly · Space / Shift to rise or descend · Right-click to lock · Esc to release");
+        } else {
+            help.text("WASD to fly · Space / Shift to rise or descend · Ctrl to boost · Right-drag to look");
         }
     }
 
@@ -209,62 +202,50 @@ public final class SceneGizmoDemo extends Box {
     }
 
     /**
-     * Начинает преобразование или поворот взгляда и захватывает указатель.
+     * Captures the pointer when a primary press starts a gizmo transform.
      *
-     * @param event нажатие в локальных координатах вьюпорта.
+     * @param event press in viewport-local coordinates
      */
     private void press(PointerPressedEvent event) {
         if (!onViewport(event) || event.isCancelled() || uiContext() == null) return;
-        if (dragButton != null) {
+        if (draggingGizmo) {
             event.cancel();
             return;
         }
         if (uiContext().capturedPointer(event.pointerId()) != null) return;
-        PointerButton button = event.button();
-        if (button == PointerButton.SECONDARY && flyMode.checked()) {
-            lookX = event.localX();
-            lookY = event.localY();
-        } else if (button != PointerButton.PRIMARY || !gizmo.begin(event.localX(), event.localY())) {
-            return;
-        }
-        dragButton = button;
+        if (event.button() != PointerButton.PRIMARY || !gizmo.begin(event.localX(), event.localY())) return;
+        draggingGizmo = true;
         dragPointer = event.pointerId();
         uiContext().capturePointer(dragPointer, viewport);
         event.cancel();
     }
 
     /**
-     * Обновляет наведение, преобразование объекта или направление взгляда.
+     * Updates the gizmo hover or the active transform.
      *
-     * @param event новая позиция в локальных координатах вьюпорта.
+     * @param event pointer movement in viewport-local coordinates
      */
     private void move(PointerMovedEvent event) {
         if (!onViewport(event)) return;
         UIContext context = uiContext();
         if (context == null) return;
-        if (dragButton == null) {
+        if (!draggingGizmo) {
             if (context.capturedPointer(event.pointerId()) == null) gizmo.hover(event.localX(), event.localY());
             return;
         }
         if (event.pointerId() != dragPointer) return;
-        if (dragButton == PointerButton.PRIMARY) {
-            gizmo.drag(event.localX(), event.localY());
-        } else {
-            fly.look((lookX - event.localX()) * LOOK_SPEED, (lookY - event.localY()) * LOOK_SPEED);
-            lookX = event.localX();
-            lookY = event.localY();
-        }
+        gizmo.drag(event.localX(), event.localY());
         event.cancel();
     }
 
     /**
-     * Завершает жест на отпускании той кнопки, с которой он начался.
+     * Completes the transform when its pointer releases the primary button.
      *
-     * @param event отпускание указателя.
+     * @param event pointer release in viewport-local coordinates
      */
     private void release(PointerReleasedEvent event) {
-        if (!onViewport(event) || dragButton != event.button() || dragPointer != event.pointerId()) return;
-        if (dragButton == PointerButton.PRIMARY) gizmo.drag(event.localX(), event.localY());
+        if (!onViewport(event) || !draggingGizmo || event.button() != PointerButton.PRIMARY || dragPointer != event.pointerId()) return;
+        gizmo.drag(event.localX(), event.localY());
         finishDrag();
         event.cancel();
     }
@@ -273,10 +254,10 @@ public final class SceneGizmoDemo extends Box {
      * Освобождает указатель и снимает активную ручку.
      */
     private void finishDrag() {
-        if (dragButton == null) return;
+        if (!draggingGizmo) return;
         UIContext context = uiContext();
         if (context != null) context.releasePointer(dragPointer, viewport);
-        dragButton = null;
+        draggingGizmo = false;
         gizmo.end();
     }
 
@@ -291,43 +272,19 @@ public final class SceneGizmoDemo extends Box {
     }
 
     /**
-     * Перемещает камеру по удерживаемым клавишам. Нормирует вектор ввода, чтобы диагональ
-     * имела ту же скорость: {@code displacement = speed * dt * input / length(input)}.
+     * Ends a gizmo drag when its viewport loses focus or pointer capture.
      *
-     * @param frame параметры кадра, включая dt в секундах.
+     * @param frame current UI frame
      */
     @Override
     public void tick(FrameContext frame) {
         if (!visible()) return;
         UIContext context = uiContext();
-        boolean focused = context != null && context.focusManager().isFocused(viewport);
-        if (dragButton != null && (!focused || context.capturedPointer(dragPointer) != viewport)) finishDrag();
-        if (flyMode.checked() && focused && dragButton != PointerButton.PRIMARY && frame != null) {
-            KeyboardState keys = context.keyboard();
-            float right = axis(keys, KeyCodes.D, KeyCodes.A);
-            float forward = axis(keys, KeyCodes.W, KeyCodes.S);
-            float up = (keys.isDown(KeyCodes.SPACE) ? 1 : 0)
-                    - (keys.isDown(KeyCodes.LEFT_SHIFT) || keys.isDown(KeyCodes.RIGHT_SHIFT) ? 1 : 0);
-            float length = (float) Math.sqrt(right * right + forward * forward + up * up);
-            float seconds = frame.deltaSeconds();
-            if (length > 0 && seconds > 0 && Float.isFinite(seconds)) {
-                float distance = FLY_SPEED * Math.min(0.1f, seconds) / length;
-                fly.move(right * distance, up * distance, forward * distance);
-            }
+        if (draggingGizmo && (context == null || !context.focusManager().isFocused(viewport)
+                || context.capturedPointer(dragPointer) != viewport)) {
+            finishDrag();
         }
         super.tick(frame);
-    }
-
-    /**
-     * Вычитает состояния противоположных клавиш.
-     *
-     * @param keys     состояние клавиатуры.
-     * @param positive код клавиши положительного направления.
-     * @param negative код клавиши отрицательного направления.
-     * @return направление от −1 до 1.
-     */
-    private static int axis(KeyboardState keys, int positive, int negative) {
-        return (keys.isDown(positive) ? 1 : 0) - (keys.isDown(negative) ? 1 : 0);
     }
 
     /**
@@ -339,17 +296,4 @@ public final class SceneGizmoDemo extends Box {
         super.dispose();
     }
 
-    /**
-     * Проверяет, управляет ли клавиша полётом.
-     *
-     * @param key нормализованный код клавиши.
-     * @return true для клавиш перемещения свободной камеры.
-     */
-    private static boolean flyKey(int key) {
-        return switch (key) {
-            case KeyCodes.W, KeyCodes.A, KeyCodes.S, KeyCodes.D, KeyCodes.SPACE,
-                 KeyCodes.LEFT_SHIFT, KeyCodes.RIGHT_SHIFT -> true;
-            default -> false;
-        };
-    }
 }

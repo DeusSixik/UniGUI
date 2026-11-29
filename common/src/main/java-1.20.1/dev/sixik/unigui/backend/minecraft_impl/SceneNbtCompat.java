@@ -9,9 +9,9 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import java.io.BufferedInputStream;
 import java.io.DataInputStream;
-import java.util.zip.GZIPInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.zip.GZIPInputStream;
 
 /**
  * Адаптирует чтение NBT для Minecraft 1.20.1.

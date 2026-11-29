@@ -17,59 +17,19 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class CleanroomProfilingTest {
     private static final MutableColor WHITE = new MutableColor(1, 1, 1, 1);
 
-    /** Records what the overlay would be told. */
-    private static final class Recorder implements UiDebugCounters {
-        int commands;
-        final Map<DrawCommandType, Integer> byType = new EnumMap<>(DrawCommandType.class);
-        final List<String> batches = new ArrayList<>();
-        int[] features;
-        long[] sdf;
-
-        @Override
-        public void recordDrawCommands(int count) {
-            commands = count;
-        }
-
-        @Override
-        public void recordDrawCommand(DrawCommandType type) {
-            byType.merge(type, 1, Integer::sum);
-        }
-
-        @Override
-        public void recordBatch(DrawCommandType type, int commandCount, boolean barrier, int estimatedDrawCalls,
-                                int estimatedVertices, int estimatedIndices) {
-            batches.add(type + ":" + commandCount + ":" + estimatedDrawCalls + ":" + estimatedVertices);
-        }
-
-        @Override
-        public void recordRenderFeatures(int textGlyphs, int textCommands, int textureCommands, int textureSwitches,
-                                         int meshVertices, int pathElements, int transformCommands,
-                                         int clipCommands) {
-            features = new int[]{textGlyphs, textCommands, textureCommands, textureSwitches, clipCommands};
-        }
-
-        @Override
-        public void recordSdfRuntime(long passes, long commands, long drawCalls, long uniformUploads, long flushes,
-                                     long nanos) {
-            sdf = new long[]{passes, commands, drawCalls, uniformUploads, flushes, nanos};
-        }
+    private static DrawCommand rect() {
+        return DrawCommand.rect(new MutableRect(0, 0, 10, 10), Paint.fill(WHITE));
     }
 
     @AfterEach
     void reset() {
         CleanroomSdfStats.enabled(false);
         CleanroomSdfStats.drainInto(null);
-    }
-
-    private static DrawCommand rect() {
-        return DrawCommand.rect(new MutableRect(0, 0, 10, 10), Paint.fill(WHITE));
     }
 
     @Test
@@ -151,5 +111,45 @@ class CleanroomProfilingTest {
         assertEquals(1.5f, CleanroomGpuTimer.nanosToMillis(1_500_000L), 1.0e-6f);
         assertEquals(0.0f, CleanroomGpuTimer.nanosToMillis(0L));
         assertTrue(Float.isNaN(CleanroomGpuTimer.lastMillis()), "no measurement before the first query completes");
+    }
+
+    /**
+     * Records what the overlay would be told.
+     */
+    private static final class Recorder implements UiDebugCounters {
+        final Map<DrawCommandType, Integer> byType = new EnumMap<>(DrawCommandType.class);
+        final List<String> batches = new ArrayList<>();
+        int commands;
+        int[] features;
+        long[] sdf;
+
+        @Override
+        public void recordDrawCommands(int count) {
+            commands = count;
+        }
+
+        @Override
+        public void recordDrawCommand(DrawCommandType type) {
+            byType.merge(type, 1, Integer::sum);
+        }
+
+        @Override
+        public void recordBatch(DrawCommandType type, int commandCount, boolean barrier, int estimatedDrawCalls,
+                                int estimatedVertices, int estimatedIndices) {
+            batches.add(type + ":" + commandCount + ":" + estimatedDrawCalls + ":" + estimatedVertices);
+        }
+
+        @Override
+        public void recordRenderFeatures(int textGlyphs, int textCommands, int textureCommands, int textureSwitches,
+                                         int meshVertices, int pathElements, int transformCommands,
+                                         int clipCommands) {
+            features = new int[]{textGlyphs, textCommands, textureCommands, textureSwitches, clipCommands};
+        }
+
+        @Override
+        public void recordSdfRuntime(long passes, long commands, long drawCalls, long uniformUploads, long flushes,
+                                     long nanos) {
+            sdf = new long[]{passes, commands, drawCalls, uniformUploads, flushes, nanos};
+        }
     }
 }

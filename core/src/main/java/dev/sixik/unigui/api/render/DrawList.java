@@ -1,27 +1,22 @@
 package dev.sixik.unigui.api.render;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.math.MutableRect;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
 import java.util.Collections;
 import java.util.List;
 
 /**
- * Retained список draw-команд одного UI кадра.
+ * Retained list of draw commands for a single UI frame.
  *
- * <p>Виджеты не рисуют в backend напрямую. Они добавляют {@link DrawCommand} в {@code DrawList},
- * после чего backend может выполнить batching, clipping, transforms и непосредственный GPU render.
- * Команды копируются при добавлении, чтобы состояние renderer'а не менялось после записи.</p>
+ * <p>Widgets do not draw directly into the backend. They append {@link DrawCommand}s to {@code DrawList},
+ * allowing the backend to perform batching, clipping, transforms, and direct GPU rendering.
+ * Commands are copied upon addition so renderer state cannot mutate after recording.</p>
  *
- * <p>Channels позволяют временно писать команды в несколько слоёв и затем слить их обратно в
- * стабильном порядке. Это удобно для виджетов, которым нужно рисовать background, content и overlay
- * из разных мест кода.</p>
+ * <p>Channels allow temporarily writing commands into multiple layers and merging them back in a
+ * deterministic order. This is useful for widgets that need to emit background, content, and overlay
+ * commands from different code paths.</p>
  */
 @AiDoc(
         summary = "Retained frame command buffer recording backend-neutral draw primitives, managing command recycling pools, and providing multi-channel layering.",
@@ -109,9 +104,9 @@ public final class DrawList {
     private int currentChannel;
 
     /**
-     * Добавляет команду в текущий список или активный channel.
+     * Appends a command to the current list or active channel.
      *
-     * @param command команда; {@code null} игнорируется
+     * @param command command; {@code null} is ignored
      */
     @WikiMethod(
             title = "<key:draw.list.method.add.title>",
@@ -125,10 +120,10 @@ public final class DrawList {
     }
 
     /**
-     * Получает команду из retained-пула.
+     * Obtains a command from the retained pool.
      *
-     * <p>Команду нельзя хранить после следующего {@link #clear()} и нельзя повторно
-     * добавлять в список. Метод используется внутренними render-helper'ами.</p>
+     * <p>The command must not be retained past the next {@link #clear()} and must not be added
+     * twice. Used by internal render helpers.</p>
      */
     @WikiMethod(
             title = "<key:draw.list.method.obtain.title>",
@@ -144,7 +139,9 @@ public final class DrawList {
         return new DrawCommand(type);
     }
 
-    /** Передаёт draw list уже подготовленную команду без глубокой копии. */
+    /**
+     * Transfers an already prepared command to the draw list without deep copying.
+     */
     void addOwned(DrawCommand command) {
         if (command == null) return;
         TextureViews.resolve(command, viewScratch);
@@ -155,7 +152,9 @@ public final class DrawList {
         }
     }
 
-    /** Очищает команды, текущий path и active channels. */
+    /**
+     * Clears commands, the current path, and active channels.
+     */
     @WikiMethod(
             title = "<key:draw.list.method.clear.title>",
             summary = "<key:draw.list.method.clear.summary>",
@@ -181,7 +180,9 @@ public final class DrawList {
         }
     }
 
-    /** @return read-only view команд */
+    /**
+     * @return unmodifiable view of commands
+     */
     @WikiMethod(
             title = "<key:draw.list.method.commands.title>",
             summary = "<key:draw.list.method.commands.summary>",
@@ -192,9 +193,9 @@ public final class DrawList {
     }
 
     /**
-     * Возвращает raw array fastutil-списка для backend loops.
+     * Returns the raw backing array of the fastutil list for backend loops.
      *
-     * @return внутренний массив; читать только первые {@link #size()} элементов
+     * @return backing array; read only the first {@link #size()} elements
      */
     @WikiMethod(
             title = "<key:draw.list.method.command_elements.title>",
@@ -205,7 +206,9 @@ public final class DrawList {
         return commands.elements();
     }
 
-    /** @return количество команд */
+    /**
+     * @return command count
+     */
     @WikiMethod(
             title = "<key:draw.list.method.size.title>",
             summary = "<key:draw.list.method.size.summary>",
@@ -215,7 +218,9 @@ public final class DrawList {
         return commands.size();
     }
 
-    /** @return shared path builder текущего draw list */
+    /**
+     * @return shared path builder of the current draw list
+     */
     @WikiMethod(
             title = "<key:draw.list.method.path.title>",
             summary = "<key:draw.list.method.path.summary>",
@@ -225,7 +230,9 @@ public final class DrawList {
         return path;
     }
 
-    /** Очищает shared path builder. */
+    /**
+     * Clears the shared path builder.
+     */
     @WikiMethod(
             title = "<key:draw.list.method.path_clear.title>",
             summary = "<key:draw.list.method.path_clear.summary>",
@@ -234,7 +241,9 @@ public final class DrawList {
         path.clear();
     }
 
-    /** @return {@code true}, если draw list сейчас пишет в channels */
+    /**
+     * @return {@code true} if the draw list is currently writing into channels
+     */
     @WikiMethod(
             title = "<key:draw.list.method.channels_active.title>",
             summary = "<key:draw.list.method.channels_active.summary>",
@@ -244,7 +253,9 @@ public final class DrawList {
         return channels != null;
     }
 
-    /** @return индекс текущего channel */
+    /**
+     * @return index of the current channel
+     */
     @WikiMethod(
             title = "<key:draw.list.method.current_channel.title>",
             summary = "<key:draw.list.method.current_channel.summary>",
@@ -255,9 +266,9 @@ public final class DrawList {
     }
 
     /**
-     * Разделяет draw list на несколько channels.
+     * Splits the draw list into multiple channels.
      *
-     * @param count количество channels; значения меньше 1 превращаются в 1
+     * @param count channel count; values less than 1 are clamped to 1
      */
     @WikiMethod(
             title = "<key:draw.list.method.channels_split.title>",
@@ -280,9 +291,9 @@ public final class DrawList {
     }
 
     /**
-     * Выбирает active channel для следующих команд.
+     * Selects the active channel for subsequent commands.
      *
-     * @param channel индекс channel'а; значение clamp'ится в доступный диапазон
+     * @param channel channel index; clamped to the valid range
      */
     @WikiMethod(
             title = "<key:draw.list.method.channels_set_current.title>",
@@ -295,7 +306,9 @@ public final class DrawList {
         currentChannel = Math.max(0, Math.min(channel, channels.size() - 1));
     }
 
-    /** Сливает channels обратно в основной список команд. */
+    /**
+     * Merges channels back into the primary command list.
+     */
     @WikiMethod(
             title = "<key:draw.list.method.channels_merge.title>",
             summary = "<key:draw.list.method.channels_merge.summary>",

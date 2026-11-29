@@ -3,17 +3,19 @@ package dev.sixik.unigui.api.style;
 import java.util.List;
 
 /**
- * Канонические строковые id для декларативных анимаций StylePack.
+ * Canonical string ids for declarative {@link StylePack} animations.
  *
- * <p>Эти id используются в {@link StylePropertyTween#propertyName()} и
- * {@link StyleDefinition#eventAnimation(String, String)}. Их лучше брать отсюда,
- * а не писать руками строки вроде {@code "scale"} или {@code "onClick"}.</p>
+ * <p>These ids are used in {@link StylePropertyTween#propertyName()} and
+ * {@link StyleDefinition#eventAnimation(String, String)}. Prefer these constants over
+ * hand-typing raw strings like {@code "scale"} or {@code "onClick"}.</p>
  */
 public final class StyleAnimationIds {
     private StyleAnimationIds() {
     }
 
-    /** Id событий, к которым StylePack может привязывать animation preset. */
+    /**
+     * Event ids to which a {@link StylePack} can bind an animation preset.
+     */
     public static final class Event {
         public static final String ON_CLICK = "onClick";
         public static final String ON_FOCUS = "onFocus";
@@ -33,7 +35,9 @@ public final class StyleAnimationIds {
         public static final String ON_SEARCH_SUBMITTED = "onSearchSubmitted";
         public static final String ON_ERROR = "onError";
 
-        /** Базовый набор событий, который имеет смысл показывать почти всем focusable/hoverable виджетам. */
+        /**
+         * Baseline event set relevant to nearly all focusable/hoverable widgets.
+         */
         public static final List<String> COMMON_WIDGET = List.of(
                 ON_FOCUS,
                 ON_BLUR,
@@ -43,7 +47,9 @@ public final class StyleAnimationIds {
                 ON_PRESS,
                 ON_RELEASE);
 
-        /** События обычной кнопки. */
+        /**
+         * Events for standard clickable buttons.
+         */
         public static final List<String> BUTTON = List.of(
                 ON_CLICK,
                 ON_FOCUS,
@@ -54,7 +60,9 @@ public final class StyleAnimationIds {
                 ON_PRESS,
                 ON_RELEASE);
 
-        /** События редактируемого текстового поля. */
+        /**
+         * Events for editable text input fields.
+         */
         public static final List<String> TEXT_INPUT = List.of(
                 ON_TEXT_CHANGED,
                 ON_FOCUS,
@@ -63,7 +71,9 @@ public final class StyleAnimationIds {
                 ON_HOVER_ENTER,
                 ON_HOVER_EXIT);
 
-        /** События checked-контролов: ToggleButton, Checkbox, RadioButton, ToggleSwitch. */
+        /**
+         * Events for checked controls: ToggleButton, Checkbox, RadioButton, ToggleSwitch.
+         */
         public static final List<String> CHECKED_CONTROL = List.of(
                 ON_CLICK,
                 ON_CHECKED_CHANGED,
@@ -76,7 +86,9 @@ public final class StyleAnimationIds {
                 ON_PRESS,
                 ON_RELEASE);
 
-        /** События search-поля. */
+        /**
+         * Events for search fields.
+         */
         public static final List<String> SEARCH_FIELD = List.of(
                 ON_SEARCH_CHANGED,
                 ON_SEARCH_SUBMITTED,
@@ -88,7 +100,9 @@ public final class StyleAnimationIds {
                 ON_HOVER_ENTER,
                 ON_HOVER_EXIT);
 
-        /** События value-based контролов: Slider, ScrollBar, ProgressBar/NumberField. */
+        /**
+         * Events for value-based controls: Slider, ScrollBar, ProgressBar/NumberField.
+         */
         public static final List<String> VALUE_CONTROL = List.of(
                 ON_VALUE_CHANGED,
                 ON_FOCUS,
@@ -103,7 +117,9 @@ public final class StyleAnimationIds {
         }
     }
 
-    /** Id свойств, которые могут выступать target'ом в StylePropertyTween. */
+    /**
+     * Property ids that can serve as targets in {@link StylePropertyTween}.
+     */
     public static final class Property {
         public static final String POSITION_X = "position.x";
         public static final String POSITION_Y = "position.y";
@@ -132,7 +148,9 @@ public final class StyleAnimationIds {
         public static final String TEXTURE = "texture";
         public static final String TEXTURE_TINT = "textureTint";
 
-        /** Transform/visibility свойства доступны всем WidgetBase-наследникам. */
+        /**
+         * Transform and visibility properties available to all {@code WidgetBase} subclasses.
+         */
         public static final List<String> COMMON_WIDGET = List.of(
                 POSITION_X,
                 POSITION_Y,
@@ -142,7 +160,9 @@ public final class StyleAnimationIds {
                 ROTATION_DEGREES,
                 OPACITY);
 
-        /** Визуальная подложка Box и наследников. */
+        /**
+         * Visual surface properties for {@code Box} and subclasses.
+         */
         public static final List<String> BOX = List.of(
                 BACKGROUND_COLOR,
                 BACKGROUND_TEXTURE_TINT,
@@ -153,7 +173,9 @@ public final class StyleAnimationIds {
                 SCALE,
                 ROTATION_DEGREES);
 
-        /** Кнопочные виджеты: Button, ToggleButton, Checkbox, RadioButton, ToggleSwitch. */
+        /**
+         * Button-like widgets: Button, ToggleButton, Checkbox, RadioButton, ToggleSwitch.
+         */
         public static final List<String> BUTTON = List.of(
                 TEXT_COLOR,
                 BACKGROUND_COLOR,
@@ -164,7 +186,9 @@ public final class StyleAnimationIds {
                 SCALE,
                 ROTATION_DEGREES);
 
-        /** Однострочные поля ввода. */
+        /**
+         * Single-line text input fields.
+         */
         public static final List<String> TEXT_INPUT = List.of(
                 TEXT_COLOR,
                 PLACEHOLDER_COLOR,
@@ -176,7 +200,9 @@ public final class StyleAnimationIds {
                 OPACITY,
                 SCALE);
 
-        /** Value-based контролы. */
+        /**
+         * Value-based controls.
+         */
         public static final List<String> VALUE_CONTROL = List.of(
                 VALUE,
                 TRACK_COLOR,
@@ -185,7 +211,9 @@ public final class StyleAnimationIds {
                 OPACITY,
                 SCALE);
 
-        /** Текстурные виджеты. */
+        /**
+         * Texture widgets.
+         */
         public static final List<String> TEXTURE_WIDGET = List.of(
                 TEXTURE,
                 TEXTURE_TINT,

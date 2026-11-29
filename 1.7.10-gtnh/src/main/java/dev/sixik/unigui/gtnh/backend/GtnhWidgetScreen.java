@@ -4,21 +4,25 @@ import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.FramePhase;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.UIContext;
+import dev.sixik.unigui.api.debug.DebugFlags;
 import dev.sixik.unigui.api.debug.ProfileScope;
+import dev.sixik.unigui.api.debug.UiProfiler;
 import dev.sixik.unigui.api.input.InputHandle;
+import dev.sixik.unigui.api.input.KeyCodes;
+import dev.sixik.unigui.api.input.MouseCapture;
 import dev.sixik.unigui.api.input.KeyModifiers;
 import dev.sixik.unigui.api.input.KeyboardInputHandler;
 import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.render.DrawList;
-import dev.sixik.unigui.api.render.RenderBackend;
 import dev.sixik.unigui.api.render.UiRenderPolicy;
 import dev.sixik.unigui.api.screen.UniScreen;
 import dev.sixik.unigui.api.text.FontFace;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.debug.DebugHotkeys;
 import dev.sixik.unigui.impl.debug.DebugOverlayRenderer;
+import dev.sixik.unigui.impl.core.DefaultUIContext;
 import dev.sixik.unigui.impl.render.DefaultRenderContext;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import net.minecraft.client.Minecraft;
@@ -34,14 +38,20 @@ final class GtnhWidgetScreen extends GuiScreen implements GtnhRenderHost {
     private final UniScreen source;
     private final Widget root;
     private final UIContext uiContext;
+    /** Native relative mouse input owned by this screen. */
+    private final MouseCapture mouseCapture;
     private final InputHandle inputHandle;
     private final Runnable closeAction;
     private final String screenTitle;
     private final GtnhPointer pointer = new GtnhPointer();
     private final GtnhWheel wheelTracker = new GtnhWheel();
     private final DrawList drawList = new DrawList();
+    /** Commands for the on-screen profiler overlay, rendered after measuring the UI. */
+    private final DrawList debugOverlayDrawList = new DrawList();
+    /** Reusable drawing context for profiler overlay commands. */
+    private final DefaultRenderContext debugOverlayContext = new DefaultRenderContext(debugOverlayDrawList);
     private final DefaultRenderContext renderContext = new DefaultRenderContext(drawList);
-    private final RenderBackend renderBackend;
+    private final GtnhGuiRenderBackend renderBackend;
     private final GtnhRenderCache renderCache;
     private FontFace defaultFont;
     private KeyboardInputHandler keyboardInputHandler;
@@ -52,7 +62,6 @@ final class GtnhWidgetScreen extends GuiScreen implements GtnhRenderHost {
     private boolean closed;
     private long frameIndex;
     private long lastFrameNanos;
-    private float lastFrameCpuMillis;
     private float lastFrameTotalMillis;
 
     GtnhWidgetScreen(UniScreen source, UIContext uiContext, Runnable closeAction) {
@@ -60,9 +69,11 @@ final class GtnhWidgetScreen extends GuiScreen implements GtnhRenderHost {
         this.root = source.root();
         this.uiContext = uiContext;
         this.inputHandle = new InputHandle(root, uiContext);
+        this.mouseCapture = new MouseCapture(root, uiContext, new GtnhMouseCaptureDevice());
         this.closeAction = closeAction;
         this.screenTitle = source.title();
         this.renderBackend = new GtnhGuiRenderBackend(this);
+        debugOverlayContext.backend(renderBackend);
         this.renderCache = new GtnhRenderCache(renderBackend);
         this.renderContext.backend(renderBackend);
         attachContext(root);
@@ -90,6 +101,7 @@ final class GtnhWidgetScreen extends GuiScreen implements GtnhRenderHost {
 
     @Override
     public void initGui() {
+        if (uiContext instanceof DefaultUIContext context) context.mouseCapture(mouseCapture);
         layoutInitialized = false;
         // Held keys repeat in text fields; the window default is off in 1.7.10.
         Keyboard.enableRepeatEvents(true);
@@ -108,7 +120,11 @@ final class GtnhWidgetScreen extends GuiScreen implements GtnhRenderHost {
 
         float scale = effectiveUiScale();
         // Pointer motion is polled per frame; handleMouseInput only runs once per game tick (20 Hz).
-        if (pointer.poll(this, width, height)) {
+        if (mouseCapture.active()) {
+            Minecraft client = Minecraft.getMinecraft();
+            mouseCapture.poll(width / (scale * Math.max(1, client.displayWidth)),
+                    height / (scale * Math.max(1, client.displayHeight)));
+        } else if (pointer.poll(this, width, height)) {
             inputHandle.pointerMoved(pointer.x() / scale, pointer.y() / scale, 0);
         }
         deliverWheel(scale);
@@ -121,7 +137,6 @@ final class GtnhWidgetScreen extends GuiScreen implements GtnhRenderHost {
         uiContext.profiler().beginFrame(frameIndex);
         uiContext.debugCounters().beginFrame(frameIndex);
         boolean stats = GtnhProfiling.beginFrame(uiContext);
-        uiContext.debugCounters().recordFrameCpuMillis(lastFrameCpuMillis);
         uiContext.debugCounters().recordFrameTotalMillis(lastFrameTotalMillis);
         try (ProfileScope ignored = uiContext.profiler().scope("animation")) {
             root.tick(new FrameContext(frameIndex, delta, partialTicks, FramePhase.ANIMATION));
@@ -132,34 +147,47 @@ final class GtnhWidgetScreen extends GuiScreen implements GtnhRenderHost {
         }
         // Offscreen widgets size their textures in physical pixels per UI unit.
         renderContext.pixelScale(pixelsPerUnitX());
-        drawList.clear();
-        try (ProfileScope ignored = uiContext.profiler().scope("buildDrawList")) {
-            UiRenderPolicy policy = source.renderPolicy();
-            if (GtnhRenderPolicies.usesCache(policy.mode())) {
-                renderCache.render(policy, root, renderContext, layoutChanged, logicalWidth, logicalHeight, now,
-                    GtnhProfiling.counters(uiContext, stats));
-            } else {
-                renderCache.close();
-                root.render(renderContext);
-            }
-        }
-        // Counted before the overlay is appended: it should not measure itself.
-        if (stats) GtnhProfiling.recordDrawList(uiContext, drawList);
-        DebugOverlayRenderer.render(renderContext, uiContext, logicalWidth, logicalHeight);
-        lastFrameCpuMillis = (System.nanoTime() - now) / 1_000_000.0f;
-
-        GL11.glPushMatrix();
-        GL11.glScalef(scale, scale, 1.0f);
+        UiProfiler profiler = UiProfiler.active(uiContext);
+        boolean profileOverlay = DebugFlags.has(uiContext.debugFlags(), DebugFlags.PROFILER_OVERLAY);
+        renderBackend.profiler(profiler);
         try {
-            if (!screenTitle.isEmpty()) drawCenteredString(fontRendererObj, screenTitle, width / 2, 8, 0xFFFFFF);
-            renderBackend.beginFrame(new FrameContext(frameIndex, 0.0f, partialTicks, FramePhase.RENDER));
-            renderBackend.render(drawList, null);
+            drawList.clear();
+            try (ProfileScope ignored = uiContext.profiler().scope("buildDrawList")) {
+                UiRenderPolicy policy = source.renderPolicy();
+                if (GtnhRenderPolicies.usesCache(policy.mode())) {
+                    renderCache.render(policy, root, renderContext, layoutChanged, logicalWidth, logicalHeight, now,
+                        GtnhProfiling.counters(uiContext, stats));
+                } else {
+                    renderCache.close();
+                    root.render(renderContext);
+                }
+            }
+            if (stats) GtnhProfiling.recordDrawList(uiContext, drawList);
+
+            GL11.glPushMatrix();
+            GL11.glScalef(scale, scale, 1.0f);
+            try {
+                if (!screenTitle.isEmpty()) drawCenteredString(fontRendererObj, screenTitle, width / 2, 8, 0xFFFFFF);
+                renderBackend.beginFrame(new FrameContext(frameIndex, 0.0f, partialTicks, FramePhase.RENDER));
+                try (ProfileScope ignored = profiler.scope("renderBackend")) {
+                    renderBackend.render(drawList, null);
+                }
+                renderBackend.profiler(UiProfiler.NOOP);
+                uiContext.debugCounters().recordFrameCpuMillis((System.nanoTime() - now) / 1_000_000.0f);
+                if (profileOverlay) {
+                    debugOverlayDrawList.clear();
+                    debugOverlayContext.pixelScale(renderContext.pixelScale());
+                    DebugOverlayRenderer.render(debugOverlayContext, uiContext, logicalWidth, logicalHeight);
+                    renderBackend.render(debugOverlayDrawList, null);
+                }
+            } finally {
+                renderBackend.endFrame();
+                GL11.glPopMatrix();
+            }
         } finally {
-            renderBackend.endFrame();
-            GL11.glPopMatrix();
+            renderBackend.profiler(UiProfiler.NOOP);
         }
         lastFrameTotalMillis = (System.nanoTime() - now) / 1_000_000.0f;
-        uiContext.debugCounters().recordFrameCpuMillis(lastFrameCpuMillis);
         uiContext.debugCounters().recordFrameTotalMillis(lastFrameTotalMillis);
         uiContext.keyboard().endFrame();
         GtnhClientBootstrap.backend().renderScreen(this, mouseX, mouseY, partialTicks);
@@ -175,6 +203,10 @@ final class GtnhWidgetScreen extends GuiScreen implements GtnhRenderHost {
     private void deliverWheel(float scale) {
         int wheel = wheelTracker.poll();
         if (wheel == 0) return;
+        if (mouseCapture.active()) {
+            wheelTracker.markConsumed(wheel, System.nanoTime());
+            return;
+        }
         float notches = GtnhWheel.notches(wheel);
         if (!GtnhClientBootstrap.backend().screenMouseScrolled(this, pointer.x(), pointer.y(), notches)) {
             inputHandle.pointerScrolled(pointer.x() / scale, pointer.y() / scale, 0.0f, notches,
@@ -212,6 +244,7 @@ final class GtnhWidgetScreen extends GuiScreen implements GtnhRenderHost {
 
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int button) {
+        if (mouseCapture.button(pointerButton(button), true)) return;
         if (GtnhClientBootstrap.backend().screenMouseClicked(this, mouseX, mouseY, button)) return;
         float x = mouseX / effectiveUiScale();
         float y = mouseY / effectiveUiScale();
@@ -223,6 +256,7 @@ final class GtnhWidgetScreen extends GuiScreen implements GtnhRenderHost {
     protected void mouseMovedOrUp(int mouseX, int mouseY, int state) {
         // 1.7.10 reports plain motion here too (state -1); the frame polls the pointer, so only releases matter.
         if (state < 0) return;
+        if (mouseCapture.button(pointerButton(state), false)) return;
         if (GtnhClientBootstrap.backend().screenMouseReleased(this, mouseX, mouseY, state)) return;
         float x = mouseX / effectiveUiScale();
         float y = mouseY / effectiveUiScale();
@@ -234,7 +268,7 @@ final class GtnhWidgetScreen extends GuiScreen implements GtnhRenderHost {
     public void handleMouseInput() {
         float mouseX = Mouse.getEventX() * width / (float) Math.max(1, Minecraft.getMinecraft().displayWidth);
         float mouseY = height - Mouse.getEventY() * height / (float) Math.max(1, Minecraft.getMinecraft().displayHeight) - 1.0f;
-        int wheel = Mouse.getEventDWheel();
+        int wheel = mouseCapture.active() ? 0 : Mouse.getEventDWheel();
         // The frame already delivered this notch (see deliverWheel); the tick event is a duplicate.
         if (wheel != 0 && wheelTracker.swallow(wheel, System.nanoTime())) wheel = 0;
         if (wheel != 0 && GtnhClientBootstrap.backend().screenMouseScrolled(this,
@@ -253,6 +287,7 @@ final class GtnhWidgetScreen extends GuiScreen implements GtnhRenderHost {
         super.handleKeyboardInput();
         int keyCode = Keyboard.getEventKey();
         int coreKeyCode = GtnhKeyCodes.toCore(keyCode);
+        if (coreKeyCode == KeyCodes.ESCAPE && !Keyboard.getEventKeyState() && mouseCapture.escape(false)) return;
         int modifiers = currentModifiers();
         if (keyCode != Keyboard.KEY_NONE && !Keyboard.getEventKeyState() && coreKeyCode >= 0
             && keyboardInputHandler != null
@@ -265,6 +300,7 @@ final class GtnhWidgetScreen extends GuiScreen implements GtnhRenderHost {
     @Override
     protected void keyTyped(char typedChar, int keyCode) {
         int key = GtnhKeyCodes.toCore(keyCode);
+        if (key == KeyCodes.ESCAPE && mouseCapture.escape(true)) return;
         int modifiers = currentModifiers();
         boolean keyConsumed = false;
         if (keyboardInputHandler != null) {
@@ -284,10 +320,14 @@ final class GtnhWidgetScreen extends GuiScreen implements GtnhRenderHost {
     public void onGuiClosed() {
         if (closed) return;
         closed = true;
+        mouseCapture.clear();
+        if (uiContext instanceof DefaultUIContext context && context.mouseCapture() == mouseCapture) {
+            context.mouseCapture(null);
+        }
         Keyboard.enableRepeatEvents(false);
         GtnhClientBootstrap.backend().resetCursor();
         renderCache.close();
-        ((GtnhGuiRenderBackend) renderBackend).close();
+        renderBackend.close();
         inputHandle.clear();
         root.dispose();
         closeAction.run();
@@ -303,7 +343,7 @@ final class GtnhWidgetScreen extends GuiScreen implements GtnhRenderHost {
 
     GtnhWidgetScreen defaultFont(FontFace font) {
         defaultFont = font == null ? MinecraftFonts.defaultFace() : font;
-        ((GtnhGuiRenderBackend) renderBackend).defaultFont(defaultFont);
+        renderBackend.defaultFont(defaultFont);
         return this;
     }
 

@@ -1,27 +1,27 @@
 package dev.sixik.unigui.api.layout;
 
 /**
- * Устаревшее выравнивание области по отдельным осям, сохранённое для совместимости.
+ * Legacy per-axis area alignment retained for backward compatibility.
  */
 public enum Alignment {
     /**
-     * Выравнивает или размещает значение в начале доступной области.
+     * Aligns or places the item at the start of the available area.
      */
     START,
     /**
-     * Выравнивает или размещает значение по центру доступной области.
+     * Aligns or places the item at the center of the available area.
      */
     CENTER,
     /**
-     * Выравнивает или размещает значение в конце доступной области.
+     * Aligns or places the item at the end of the available area.
      */
     END,
     /**
-     * Выравнивает значение по baseline первой строки.
+     * Aligns the item along the first-line baseline.
      */
     BASELINE,
     /**
-     * Растягивает элемент на всё доступное место оси.
+     * Stretches the item to fill all available space along the axis.
      */
     STRETCH
 }

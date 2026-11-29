@@ -3,11 +3,12 @@ package dev.sixik.unigui.api.text;
 import dev.sixik.unigui.api.docs.AiDoc;
 
 /**
- * Один атом раскладки внутри {@link RichText}.
+ * A single layout atom inside {@link RichText}.
  *
- * <p>Span может быть обычным текстовым run'ом ({@link TextRun}) или неделимым inline-контентом
- * ({@link InlineContentSpan}). Text engine проходит по списку span'ов слева направо, измеряя
- * каждый атом и сохраняя fallback text для debug, clipboard, search и сериализации.</p>
+ * <p>A span can be a regular text run ({@link TextRun}) or an indivisible inline content item
+ * ({@link InlineContentSpan}). The text engine iterates over the span list left to right,
+ * measuring each atom and preserving fallback text for debugging, clipboard, search, and
+ * serialization.</p>
  *
  * @see RichText#spans()
  */
@@ -19,14 +20,14 @@ import dev.sixik.unigui.api.docs.AiDoc;
 )
 public interface RichTextSpan {
     /**
-     * Plain-text представление span'а.
+     * Plain-text representation of this span.
      *
-     * @return текст, который используется вне rich-render path
+     * @return text used outside the rich-render path
      */
     String fallbackText();
 
     /**
-     * @return {@code true}, если span не должен участвовать в layout и render
+     * @return {@code true} if the span should not participate in layout or rendering
      */
     default boolean isEmpty() {
         return fallbackText().isEmpty();

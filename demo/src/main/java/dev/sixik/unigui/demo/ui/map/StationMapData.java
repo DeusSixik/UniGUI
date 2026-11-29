@@ -26,6 +26,10 @@ public record StationMapData(
         rooms = List.copyOf(rooms == null ? List.of() : rooms);
     }
 
+    private static String blankFallback(String value, String fallback) {
+        return value == null || value.isBlank() ? fallback : value;
+    }
+
     /**
      * Station room/piece. local* coordinates are relative to dockWorld.
      */
@@ -115,9 +119,5 @@ public record StationMapData(
 
     public record Point3i(int x, int y, int z) {
         public static final Point3i ZERO = new Point3i(0, 0, 0);
-    }
-
-    private static String blankFallback(String value, String fallback) {
-        return value == null || value.isBlank() ? fallback : value;
     }
 }

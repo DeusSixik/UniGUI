@@ -1,16 +1,18 @@
 package dev.sixik.unigui.widgets.minecraft;
 
-import dev.sixik.unigui.backend.minecraft_impl.MinecraftClientCompat;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.render.TextureHandle;
+import dev.sixik.unigui.backend.minecraft_impl.MinecraftClientCompat;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftGuiRenderBackend;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 
 public final class MinecraftBlockPreviewWidget extends MinecraftPreviewWidget {
     private Block block;
-    /** Стек создаётся лениво: в 26.x до загрузки мира {@code ItemStack} создать нельзя. */
+    /**
+     * Стек создаётся лениво: в 26.x до загрузки мира {@code ItemStack} создать нельзя.
+     */
     private ItemStack stack;
 
     public MinecraftBlockPreviewWidget(String label, Block block) {

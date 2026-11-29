@@ -8,25 +8,86 @@ import dev.sixik.unigui.api.debug.ProfileScope;
 import dev.sixik.unigui.api.debug.UiDebugSnapshot;
 import dev.sixik.unigui.api.event.TextInputEvent;
 import dev.sixik.unigui.api.math.MutableRect;
-import dev.sixik.unigui.api.render.DrawCommand;
-import dev.sixik.unigui.api.render.DrawCommandType;
-import dev.sixik.unigui.api.render.DrawList;
-import dev.sixik.unigui.api.render.RenderBackend;
-import dev.sixik.unigui.api.render.RenderTarget;
-import dev.sixik.unigui.api.render.RenderTargetOptions;
+import dev.sixik.unigui.api.render.*;
 import dev.sixik.unigui.impl.core.DefaultUIContext;
 import dev.sixik.unigui.impl.debug.DebugOverlayRenderer;
 import dev.sixik.unigui.impl.render.DefaultRenderContext;
 import dev.sixik.unigui.impl.render.SimpleRenderTarget;
-import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.caching.CachedSubtreeMissReason;
 import dev.sixik.unigui.widgets.caching.CachedSubtreeStats;
 import dev.sixik.unigui.widgets.caching.CachedSubtreeWidget;
+import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.data.VirtualTableView;
 
 public final class CachedSubtreeInvalidationSelfTest {
     public static void main(String[] args) {
         new CachedSubtreeInvalidationSelfTest().run();
+    }
+
+    private static void assertStats(String label, CachedSubtreeStats stats, long renderCalls, long hits, long misses,
+                                    long textureRenders, CachedSubtreeMissReason reason) {
+        expect(stats.renderCalls() == renderCalls, label + " renderCalls expected " + renderCalls + " got " + stats.renderCalls());
+        expect(stats.cacheHits() == hits, label + " hits expected " + hits + " got " + stats.cacheHits());
+        expect(stats.cacheMisses() == misses, label + " misses expected " + misses + " got " + stats.cacheMisses());
+        expect(stats.textureRenders() == textureRenders, label + " textureRenders expected " + textureRenders + " got " + stats.textureRenders());
+        expect(stats.lastMissReason() == reason, label + " miss reason expected " + reason + " got " + stats.lastMissReason());
+    }
+
+    private static void assertDebugCounters(String label, UiDebugSnapshot snapshot, long hits, long misses, long textureRenders, String reason) {
+        expect(snapshot.textureCacheHits() == hits, label + " debug hits expected " + hits + " got " + snapshot.textureCacheHits());
+        expect(snapshot.textureCacheMisses() == misses, label + " debug misses expected " + misses + " got " + snapshot.textureCacheMisses());
+        expect(snapshot.textureRenders() == textureRenders, label + " debug texture renders expected " + textureRenders + " got " + snapshot.textureRenders());
+        expect(snapshot.lastTextureCacheMissReason().equals(reason), label + " debug reason expected " + reason + " got " + snapshot.lastTextureCacheMissReason());
+    }
+
+    private static boolean containsText(DrawList drawList, String expected) {
+        for (DrawCommand command : drawList.commands()) {
+            if (command.type() == DrawCommandType.TEXT && command.text() != null && command.text().contains(expected)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean metricColorDiffers(DrawList drawList, String first, String second) {
+        DrawCommand firstCommand = textCommand(drawList, first);
+        DrawCommand secondCommand = textCommand(drawList, second);
+        if (firstCommand == null || secondCommand == null) return false;
+        return firstCommand.paint().color().r() != secondCommand.paint().color().r()
+                || firstCommand.paint().color().g() != secondCommand.paint().color().g()
+                || firstCommand.paint().color().b() != secondCommand.paint().color().b();
+    }
+
+    private static DrawCommand textCommand(DrawList drawList, String prefix) {
+        for (DrawCommand command : drawList.commands()) {
+            if (command.type() == DrawCommandType.TEXT && command.text() != null
+                    && command.text().startsWith(prefix)) {
+                return command;
+            }
+        }
+        return null;
+    }
+
+    private static void recordFrameTimings(DefaultUIContext uiContext, long frameIndex,
+                                           float totalMillis, float cpuMillis, float gpuMillis) {
+        uiContext.debugCounters().beginFrame(frameIndex);
+        uiContext.debugCounters().recordFrameTotalMillis(totalMillis);
+        uiContext.debugCounters().recordFrameCpuMillis(cpuMillis);
+        uiContext.debugCounters().recordFrameGpuMillis(gpuMillis);
+    }
+
+    private static void renderCachedFrame(DefaultUIContext uiContext, CachedSubtreeWidget cached,
+                                          DefaultRenderContext renderContext, DrawList drawList, long frameIndex) {
+        uiContext.debugCounters().beginFrame(frameIndex);
+        cached.tick(new FrameContext(frameIndex, 1.0f / 60.0f, 0.0f, FramePhase.RENDER));
+        drawList.clear();
+        cached.render(renderContext);
+    }
+
+    private static void expect(boolean condition, String message) {
+        if (!condition) {
+            throw new AssertionError(message);
+        }
     }
 
     private void run() {
@@ -186,72 +247,6 @@ public final class CachedSubtreeInvalidationSelfTest {
         DebugOverlayRenderer.render(new DefaultRenderContext(overlay), uiContext, 1000.0f, 600.0f);
         expect(containsText(overlay, "Total 20.00 ms (Avg: 15.00 ms, Min: 10.00 ms, Max: 20.00 ms)"),
                 "debug overlay should retain only the configured frame sample window");
-    }
-
-    private static void assertStats(String label, CachedSubtreeStats stats, long renderCalls, long hits, long misses,
-                                    long textureRenders, CachedSubtreeMissReason reason) {
-        expect(stats.renderCalls() == renderCalls, label + " renderCalls expected " + renderCalls + " got " + stats.renderCalls());
-        expect(stats.cacheHits() == hits, label + " hits expected " + hits + " got " + stats.cacheHits());
-        expect(stats.cacheMisses() == misses, label + " misses expected " + misses + " got " + stats.cacheMisses());
-        expect(stats.textureRenders() == textureRenders, label + " textureRenders expected " + textureRenders + " got " + stats.textureRenders());
-        expect(stats.lastMissReason() == reason, label + " miss reason expected " + reason + " got " + stats.lastMissReason());
-    }
-
-    private static void assertDebugCounters(String label, UiDebugSnapshot snapshot, long hits, long misses, long textureRenders, String reason) {
-        expect(snapshot.textureCacheHits() == hits, label + " debug hits expected " + hits + " got " + snapshot.textureCacheHits());
-        expect(snapshot.textureCacheMisses() == misses, label + " debug misses expected " + misses + " got " + snapshot.textureCacheMisses());
-        expect(snapshot.textureRenders() == textureRenders, label + " debug texture renders expected " + textureRenders + " got " + snapshot.textureRenders());
-        expect(snapshot.lastTextureCacheMissReason().equals(reason), label + " debug reason expected " + reason + " got " + snapshot.lastTextureCacheMissReason());
-    }
-
-    private static boolean containsText(DrawList drawList, String expected) {
-        for (DrawCommand command : drawList.commands()) {
-            if (command.type() == DrawCommandType.TEXT && command.text() != null && command.text().contains(expected)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean metricColorDiffers(DrawList drawList, String first, String second) {
-        DrawCommand firstCommand = textCommand(drawList, first);
-        DrawCommand secondCommand = textCommand(drawList, second);
-        if (firstCommand == null || secondCommand == null) return false;
-        return firstCommand.paint().color().r() != secondCommand.paint().color().r()
-                || firstCommand.paint().color().g() != secondCommand.paint().color().g()
-                || firstCommand.paint().color().b() != secondCommand.paint().color().b();
-    }
-
-    private static DrawCommand textCommand(DrawList drawList, String prefix) {
-        for (DrawCommand command : drawList.commands()) {
-            if (command.type() == DrawCommandType.TEXT && command.text() != null
-                    && command.text().startsWith(prefix)) {
-                return command;
-            }
-        }
-        return null;
-    }
-
-    private static void recordFrameTimings(DefaultUIContext uiContext, long frameIndex,
-                                           float totalMillis, float cpuMillis, float gpuMillis) {
-        uiContext.debugCounters().beginFrame(frameIndex);
-        uiContext.debugCounters().recordFrameTotalMillis(totalMillis);
-        uiContext.debugCounters().recordFrameCpuMillis(cpuMillis);
-        uiContext.debugCounters().recordFrameGpuMillis(gpuMillis);
-    }
-
-    private static void renderCachedFrame(DefaultUIContext uiContext, CachedSubtreeWidget cached,
-                                          DefaultRenderContext renderContext, DrawList drawList, long frameIndex) {
-        uiContext.debugCounters().beginFrame(frameIndex);
-        cached.tick(new FrameContext(frameIndex, 1.0f / 60.0f, 0.0f, FramePhase.RENDER));
-        drawList.clear();
-        cached.render(renderContext);
-    }
-
-    private static void expect(boolean condition, String message) {
-        if (!condition) {
-            throw new AssertionError(message);
-        }
     }
 
     private static final class TestRenderBackend implements RenderBackend {

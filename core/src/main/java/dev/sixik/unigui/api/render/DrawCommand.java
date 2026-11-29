@@ -1,30 +1,30 @@
 package dev.sixik.unigui.api.render;
 
 import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.ColorView;
+import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.math.Transform;
 import dev.sixik.unigui.api.render.shaders.ShaderDrawOptions;
 import dev.sixik.unigui.api.render.shaders.ShaderHandle;
 import dev.sixik.unigui.api.render.shaders.ShaderUniforms;
 import dev.sixik.unigui.api.text.RichText;
-
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Одна backend-neutral команда отрисовки в {@link DrawList}.
+ * Single backend-neutral draw command in a {@link DrawList}.
  *
- * <p>Команда хранит тип, bounds, paint, transform, optional texture/text/path/mesh/shader данные и
- * используется как промежуточный формат между виджетами и {@link RenderBackend}. Большинство setter'ов
- * возвращают саму команду, чтобы renderer мог собирать её fluent-цепочкой.</p>
+ * <p>A command stores its type, bounds, paint, transform, and optional texture/text/path/mesh/shader data,
+ * acting as the intermediate format between widgets and {@link RenderBackend}. Most setters return the
+ * command itself so renderers can assemble it fluently.</p>
  *
- * <p>Команда копирует mutable данные при записи: {@link Paint}, {@link VectorPath}, {@link DrawMesh},
- * {@link Transform} и shader options не должны протекать наружу после попадания в draw list.</p>
+ * <p>Mutable inputs are copied on write: {@link Paint}, {@link VectorPath}, {@link DrawMesh},
+ * {@link Transform}, and shader options cannot leak out once placed into the draw list.</p>
  */
 @AiDoc(
         summary = "Backend-neutral draw command recorded into a DrawList representing a single procedural drawing primitive, image, text run, mesh, or clip state.",
@@ -40,14 +40,22 @@ import java.util.Map;
         related = {"DrawCommandType", "DrawList", "Paint", "Transform", "DrawMesh", "TextureHandle", "VectorPath"}
 )
 public final class DrawCommand {
-    private DrawCommandType type;
     private final MutableRect bounds = new MutableRect();
     private final MutableRect uv = new MutableRect(0.0f, 0.0f, 1.0f, 1.0f);
     private final Transform transform = new Transform();
     private final ObjectArrayList<TransformLayer> transformStack = new ObjectArrayList<>();
-    /** Пул слоёв, которые временно не входят в активный стек команды. */
+    /**
+     * Pool of layers temporarily removed from the command's active stack.
+     */
     private final ObjectArrayList<TransformLayer> recycledTransformLayers = new ObjectArrayList<>();
     private final List<TransformLayer> transformStackView = Collections.unmodifiableList(transformStack);
+    /**
+     * Explicit text brush-fill rectangle; active only when {@link #hasBrushBounds} is true.
+     */
+    private final MutableRect brushBounds = new MutableRect();
+    private final LinkedHashMap<String, TextureHandle> shaderTextures = new LinkedHashMap<>();
+    private final Map<String, TextureHandle> shaderTexturesView = Collections.unmodifiableMap(shaderTextures);
+    private DrawCommandType type;
     private Paint paint = new Paint();
     private VectorPath path;
     private DrawMesh mesh;
@@ -55,15 +63,11 @@ public final class DrawCommand {
     private String text;
     private RichText richText;
     private boolean textPixelSnap = true;
-    /** Явный прямоугольник brush-заливки текста; действует только при {@link #hasBrushBounds}. */
-    private final MutableRect brushBounds = new MutableRect();
     private boolean hasBrushBounds;
     private CustomDraw customDraw;
     private ShaderHandle shader;
     private ShaderUniforms shaderUniforms = ShaderUniforms.empty();
     private ShaderDrawOptions shaderOptions = ShaderDrawOptions.defaults();
-    private final LinkedHashMap<String, TextureHandle> shaderTextures = new LinkedHashMap<>();
-    private final Map<String, TextureHandle> shaderTexturesView = Collections.unmodifiableMap(shaderTextures);
     private float radius;
     private int segments;
     private float quadX1;
@@ -84,142 +88,150 @@ public final class DrawCommand {
     private float quadV4;
 
     /**
-     * Создаёт команду прямоугольника.
+     * Creates a command of the specified type.
      *
-     * @param bounds bounds команды
-     * @param paint параметры заливки/обводки
-     * @return новая команда
+     * @param type draw command type
+     */
+    public DrawCommand(DrawCommandType type) {
+        this.type = type;
+    }
+
+    /**
+     * Creates a rectangle command.
+     *
+     * @param bounds command bounds
+     * @param paint  fill/stroke parameters
+     * @return new command
      */
     public static DrawCommand rect(RectView bounds, Paint paint) {
         return new DrawCommand(DrawCommandType.RECT).bounds(bounds).paint(paint);
     }
 
     /**
-     * Создаёт команду текстуры.
+     * Creates a texture command.
      *
-     * @param texture handle текстуры
-     * @param bounds bounds назначения
-     * @param paint tint/blend параметры
-     * @return новая команда
+     * @param texture texture handle
+     * @param bounds  destination bounds
+     * @param paint   tint/blend parameters
+     * @return new command
      */
     public static DrawCommand texture(TextureHandle texture, RectView bounds, Paint paint) {
         return new DrawCommand(DrawCommandType.TEXTURE).texture(texture).bounds(bounds).paint(paint);
     }
 
     /**
-     * Создаёт команду plain text.
+     * Creates a plain text command.
      *
-     * @param text текст
-     * @param bounds bounds текстового блока
-     * @param paint цвет и blend параметры
-     * @return новая команда
+     * @param text   text string
+     * @param bounds text block bounds
+     * @param paint  color and blend parameters
+     * @return new command
      */
     public static DrawCommand text(String text, RectView bounds, Paint paint) {
         return new DrawCommand(DrawCommandType.TEXT).text(text).bounds(bounds).paint(paint);
     }
 
     /**
-     * Создаёт команду vector path.
+     * Creates a vector path command.
      *
-     * @param path path для рендера
-     * @param bounds bounds path-команды
-     * @param paint параметры заливки/обводки
-     * @return новая команда
+     * @param path   path to render
+     * @param bounds path command bounds
+     * @param paint  fill/stroke parameters
+     * @return new command
      */
     public static DrawCommand path(VectorPath path, RectView bounds, Paint paint) {
         return new DrawCommand(DrawCommandType.PATH).path(path).bounds(bounds).paint(paint);
     }
 
     /**
-     * Создаёт команду окружности/эллипса.
+     * Creates a circle/ellipse command.
      *
-     * @param bounds bounds фигуры
-     * @param paint параметры рендера
-     * @return новая команда
+     * @param bounds shape bounds
+     * @param paint  render parameters
+     * @return new command
      */
     public static DrawCommand circle(RectView bounds, Paint paint) {
         return new DrawCommand(DrawCommandType.CIRCLE).bounds(bounds).paint(paint);
     }
 
     /**
-     * Создаёт команду линии.
+     * Creates a line command.
      *
-     * @param bounds хранит start point и delta до end point
-     * @param paint параметры stroke
-     * @return новая команда
+     * @param bounds stores start point and delta to end point
+     * @param paint  stroke parameters
+     * @return new command
      */
     public static DrawCommand line(RectView bounds, Paint paint) {
         return new DrawCommand(DrawCommandType.LINE).bounds(bounds).paint(paint);
     }
 
     /**
-     * Создаёт команду custom callback.
+     * Creates a custom callback command.
      *
-     * @param customDraw callback backend-specific рендера
-     * @return новая команда
+     * @param customDraw backend-specific render callback
+     * @return new command
      */
     public static DrawCommand custom(CustomDraw customDraw) {
         return new DrawCommand(DrawCommandType.CUSTOM).customDraw(customDraw);
     }
 
     /**
-     * Создаёт shader-команду.
+     * Creates a shader command.
      *
-     * @param shader handle шейдера
-     * @param bounds bounds fullscreen/quad области
-     * @param uniforms uniforms команды
-     * @return новая команда
+     * @param shader   shader handle
+     * @param bounds   fullscreen/quad region bounds
+     * @param uniforms command uniforms
+     * @return new command
      */
     public static DrawCommand shader(ShaderHandle shader, RectView bounds, ShaderUniforms uniforms) {
         return new DrawCommand(DrawCommandType.SHADER).shader(shader).bounds(bounds).shaderUniforms(uniforms);
     }
 
     /**
-     * Создаёт mesh-команду.
+     * Creates a mesh command.
      *
-     * @param mesh треугольная mesh-геометрия
-     * @param texture необязательная текстура
-     * @return новая команда
+     * @param mesh    triangle mesh geometry
+     * @param texture optional texture
+     * @return new command
      */
     public static DrawCommand mesh(DrawMesh mesh, TextureHandle texture) {
         return new DrawCommand(DrawCommandType.MESH).mesh(mesh).texture(texture);
     }
 
     /**
-     * Создаёт marker-команду {@link DrawCommandType#DRAW_CMD}.
+     * Creates a marker command {@link DrawCommandType#DRAW_CMD}.
      *
-     * @return новая команда
+     * @return new command
      */
     public static DrawCommand drawCmd() {
         return new DrawCommand(DrawCommandType.DRAW_CMD);
     }
 
     /**
-     * Создаёт команду открытия clip/scissor области.
+     * Creates a command that pushes a clip/scissor region.
      *
-     * @param bounds bounds clip области
-     * @return новая команда
+     * @param bounds clip region bounds
+     * @return new command
      */
     public static DrawCommand pushClip(RectView bounds) {
         return new DrawCommand(DrawCommandType.PUSH_CLIP).bounds(bounds);
     }
 
     /**
-     * Создаёт команду закрытия последней clip/scissor области.
+     * Creates a command that pops the most recent clip/scissor region.
      *
-     * @return новая команда
+     * @return new command
      */
     public static DrawCommand popClip() {
         return new DrawCommand(DrawCommandType.POP_CLIP);
     }
 
-    /**
-     * Создаёт команду указанного типа.
-     *
-     * @param type тип draw-команды
-     */
-    public DrawCommand(DrawCommandType type) {
-        this.type = type;
+    private static int countNonNullLayers(List<TransformLayer> source) {
+        int count = 0;
+        for (int i = 0, size = source.size(); i < size; i++) {
+            if (source.get(i) != null) count++;
+        }
+        return count;
     }
 
     public DrawCommandType type() {
@@ -241,31 +253,31 @@ public final class DrawCommand {
     }
 
     /**
-     * Возвращает прямоугольник, относительно которого считаются brush-заливки текста (градиенты).
+     * Returns the reference rectangle used to compute text brush fills (gradients).
      *
-     * <p>Если явный прямоугольник не задан, возвращаются обычные {@link #bounds()}. Явный прямоугольник
-     * нужен, когда один логический текст разбит на несколько команд (строки, run'ы, inline-chunk'и):
-     * тогда все команды обязаны считать градиент по общему прямоугольнику всего текста, иначе он
-     * перезапускается на каждой команде. Координаты задаются в том же пространстве, что и {@link #bounds()}.</p>
+     * <p>If no explicit rectangle is set, the regular {@link #bounds()} is returned. An explicit rectangle
+     * is needed when a single logical text block is split across multiple commands (lines, runs, inline chunks):
+     * all commands must evaluate the gradient against the shared rectangle of the entire text, otherwise
+     * the gradient restarts on every command. Coordinates are in the same space as {@link #bounds()}.</p>
      *
-     * @return прямоугольник brush-заливки; никогда не {@code null}
+     * @return brush-fill rectangle; never {@code null}
      */
     public RectView brushBounds() {
         return hasBrushBounds ? brushBounds : bounds;
     }
 
     /**
-     * @return {@code true}, если для команды задан явный прямоугольник brush-заливки
+     * @return {@code true} if an explicit brush-fill rectangle is set for the command
      */
     public boolean hasBrushBounds() {
         return hasBrushBounds;
     }
 
     /**
-     * Задаёт явный прямоугольник brush-заливки текста.
+     * Sets an explicit text brush-fill rectangle.
      *
-     * @param rect прямоугольник в пространстве {@link #bounds()} или {@code null}, чтобы сбросить
-     * @return эта команда
+     * @param rect rectangle in {@link #bounds()} space, or {@code null} to reset
+     * @return this command
      */
     public DrawCommand brushBounds(RectView rect) {
         if (rect == null) {
@@ -278,20 +290,19 @@ public final class DrawCommand {
     }
 
     /**
-     * Задаёт явный прямоугольник brush-заливки текста по компонентам.
+     * Sets an explicit text brush-fill rectangle by components.
      *
-     * @param x левая граница
-     * @param y верхняя граница
-     * @param width ширина
-     * @param height высота
-     * @return эта команда
+     * @param x      left edge
+     * @param y      top edge
+     * @param width  width
+     * @param height height
+     * @return this command
      */
     public DrawCommand brushBounds(float x, float y, float width, float height) {
         brushBounds.set(x, y, width, height);
         hasBrushBounds = true;
         return this;
     }
-
 
     public MutableRect uv() {
         return uv;
@@ -399,13 +410,6 @@ public final class DrawCommand {
         trimTransformStack(0);
     }
 
-    private static int countNonNullLayers(List<TransformLayer> source) {
-        int count = 0;
-        for (int i = 0, size = source.size(); i < size; i++) {
-            if (source.get(i) != null) count++;
-        }
-        return count;
-    }
     public Paint paint() {
         return paint;
     }
@@ -415,13 +419,17 @@ public final class DrawCommand {
         return this;
     }
 
-    /** Записывает paint во внутренний объект команды без создания копии paint. */
+    /**
+     * Copies paint into the command's internal object without allocating a copy.
+     */
     DrawCommand paintOwned(Paint paint) {
         this.paint.copyFrom(paint);
         return this;
     }
 
-    /** Записывает обычный цвет заливки без временного создания {@link Paint}. */
+    /**
+     * Writes a solid fill color without allocating a temporary {@link Paint}.
+     */
     DrawCommand paintColorOwned(ColorView color, float opacity) {
         if (color == null) {
             paint.reset();
@@ -442,7 +450,9 @@ public final class DrawCommand {
         return this;
     }
 
-    /** Передаёт path во внутреннее владение команды без копирования. */
+    /**
+     * Transfers ownership of the path to the command without copying.
+     */
     DrawCommand pathOwned(VectorPath path) {
         this.path = path;
         return this;
@@ -461,7 +471,9 @@ public final class DrawCommand {
         return this;
     }
 
-    /** Передаёт mesh во внутреннее владение команды без копирования. */
+    /**
+     * Transfers ownership of the mesh to the command without copying.
+     */
     DrawCommand meshOwned(DrawMesh mesh) {
         this.mesh = mesh;
         return this;
@@ -567,18 +579,24 @@ public final class DrawCommand {
         return this;
     }
 
-    /** @return количество сегментов для геометрии окружности; {@code 0} означает значение backend по умолчанию */
+    /**
+     * @return number of segments for circle geometry; {@code 0} means backend default
+     */
     public int segments() {
         return segments;
     }
 
-    /** Задаёт количество сегментов для окружности или эллипса. */
+    /**
+     * Sets the segment count for a circle or ellipse.
+     */
     public DrawCommand segments(int segments) {
         this.segments = Math.max(0, segments);
         return this;
     }
 
-    /** Записывает текстурированный quad без создания объектов позиций и вершин. */
+    /**
+     * Records a textured quad without allocating position or vertex objects.
+     */
     public DrawCommand texturedQuad(float x1, float y1, float x2, float y2,
                                     float x3, float y3, float x4, float y4,
                                     float u1, float v1, float u2, float v2,
@@ -602,26 +620,73 @@ public final class DrawCommand {
         return this;
     }
 
-    public float quadX1() { return quadX1; }
-    public float quadY1() { return quadY1; }
-    public float quadX2() { return quadX2; }
-    public float quadY2() { return quadY2; }
-    public float quadX3() { return quadX3; }
-    public float quadY3() { return quadY3; }
-    public float quadX4() { return quadX4; }
-    public float quadY4() { return quadY4; }
-    public float quadU1() { return quadU1; }
-    public float quadV1() { return quadV1; }
-    public float quadU2() { return quadU2; }
-    public float quadV2() { return quadV2; }
-    public float quadU3() { return quadU3; }
-    public float quadV3() { return quadV3; }
-    public float quadU4() { return quadU4; }
-    public float quadV4() { return quadV4; }
+    public float quadX1() {
+        return quadX1;
+    }
+
+    public float quadY1() {
+        return quadY1;
+    }
+
+    public float quadX2() {
+        return quadX2;
+    }
+
+    public float quadY2() {
+        return quadY2;
+    }
+
+    public float quadX3() {
+        return quadX3;
+    }
+
+    public float quadY3() {
+        return quadY3;
+    }
+
+    public float quadX4() {
+        return quadX4;
+    }
+
+    public float quadY4() {
+        return quadY4;
+    }
+
+    public float quadU1() {
+        return quadU1;
+    }
+
+    public float quadV1() {
+        return quadV1;
+    }
+
+    public float quadU2() {
+        return quadU2;
+    }
+
+    public float quadV2() {
+        return quadV2;
+    }
+
+    public float quadU3() {
+        return quadU3;
+    }
+
+    public float quadV3() {
+        return quadV3;
+    }
+
+    public float quadU4() {
+        return quadU4;
+    }
+
+    public float quadV4() {
+        return quadV4;
+    }
 
     /**
-     * Подготавливает команду, полученную из retained-пула, к новой записи.
-     * Метод предназначен для внутреннего кадрового пути DrawList.
+     * Prepares a command obtained from the retained pool for a new recording.
+     * Intended for the internal DrawList frame path.
      */
     DrawCommand resetForReuse(DrawCommandType type) {
         this.type = type;
@@ -652,7 +717,9 @@ public final class DrawCommand {
         return this;
     }
 
-    /** Освобождает внешние ссылки перед помещением команды в retained-пул. */
+    /**
+     * Releases external references before returning the command to the retained pool.
+     */
     void releaseForPool() {
         path = null;
         mesh = null;
@@ -669,9 +736,9 @@ public final class DrawCommand {
     }
 
     /**
-     * Создаёт глубокую копию команды для безопасного хранения в draw list.
+     * Creates a deep copy of the command for safe retention in a draw list.
      *
-     * @return независимая копия команды
+     * @return independent copy of the command
      */
     public DrawCommand copy() {
         DrawCommand copy = new DrawCommand(type);
@@ -701,11 +768,10 @@ public final class DrawCommand {
     }
 
     /**
-     * Копирует сохранённую команду в объект из кадрового пула.
+     * Copies a retained command into an instance borrowed from the frame pool.
      *
-     * <p>Метод используется для воспроизведения retained render-фрагментов без
-     * создания нового {@code DrawCommand}. Снимки path и mesh безопасно
-     * переиспользуются, потому что команда уже владеет их копиями.</p>
+     * <p>Used to replay retained render fragments without allocating a new {@code DrawCommand}.
+     * Snapshots of path and mesh are safely reused because the command already owns their copies.</p>
      */
     void copyForReplayTo(DrawCommand target) {
         if (target == null) return;

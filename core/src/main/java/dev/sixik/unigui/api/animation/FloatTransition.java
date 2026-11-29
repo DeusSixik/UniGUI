@@ -1,15 +1,15 @@
 package dev.sixik.unigui.api.animation;
 
 /**
- * Детерминированный transition одного float-значения.
+ * Deterministic transition of a single {@code float} value.
  *
- * <p>{@code FloatTransition} хранит runtime-состояние анимации: начальное значение, конечное
- * значение, {@link TransitionSpec} и прошедшее время. Виджеты используют его для opacity,
- * позиции, scale, rotation и любых кастомных числовых параметров.</p>
+ * <p>{@code FloatTransition} holds runtime animation state: start value, end value,
+ * {@link TransitionSpec}, and elapsed time. Widgets use it for opacity, position, scale,
+ * rotation, and custom numeric parameters.</p>
  *
- * <p>Класс не знает, куда применять результат. Он только возвращает текущее значение через
- * {@link #value()} или {@link #tick(float)}. Привязка к конкретному свойству делается снаружи:
- * встроенные свойства идут через {@link AnimatedProperty}, а кастомные — через
+ * <p>This class does not know where to apply its output; it simply returns the current value via
+ * {@link #value()} or {@link #tick(float)}. Binding to a specific property happens externally:
+ * built-in properties use {@link AnimatedProperty}, while custom ones use
  * {@link FloatValueReader}/{@link FloatValueWriter}.</p>
  *
  * <pre>{@code
@@ -19,34 +19,35 @@ package dev.sixik.unigui.api.animation;
  * float opacity = transition.tick(frame.deltaSeconds());
  * }</pre>
  *
- * <p>Для бесконечных transition'ов накопленное время периодически compact'ится, чтобы long-running
- * UI не терял точность float-вычислений.</p>
+ * <p>For infinite transitions, accumulated time is periodically compacted so long-running UI
+ * sessions do not lose floating-point precision.</p>
  *
  * @see TransitionSpec
  * @see ColorTransition
  */
 public final class FloatTransition implements PlayableAnimation {
     private static final int INFINITE_COMPACT_CYCLES = 4096;
-
-    private float start;
-    private float end;
     private final TransitionSpec spec;
     private final FloatInterpolator interpolator;
+    private float start;
+    private float end;
     private float elapsedSeconds;
     private boolean cancelled;
 
     /**
-     * Создаёт transition между двумя float-значениями.
+     * Creates a transition between two float values.
      *
-     * @param start начальное значение; невалидные числа заменяются на 0
-     * @param end конечное значение; невалидные числа заменяются на 0
-     * @param spec тайминг transition'а; {@code null} заменяется на {@link TransitionSpec#DEFAULT}
+     * @param start initial value; non-finite numbers are replaced with 0
+     * @param end   target value; non-finite numbers are replaced with 0
+     * @param spec  transition timing; {@code null} defaults to {@link TransitionSpec#DEFAULT}
      */
     public FloatTransition(float start, float end, TransitionSpec spec) {
         this(start, end, spec, FloatInterpolator.LINEAR);
     }
 
-    /** Создаёт transition с primitive-интерполятором. */
+    /**
+     * Creates a transition with a primitive interpolator.
+     */
     public FloatTransition(float start, float end, TransitionSpec spec, FloatInterpolator interpolator) {
         this.start = sanitize(start);
         this.end = sanitize(end);
@@ -54,32 +55,44 @@ public final class FloatTransition implements PlayableAnimation {
         this.interpolator = interpolator == null ? FloatInterpolator.LINEAR : interpolator;
     }
 
-    /** @return начальное значение transition'а */
+    private static float sanitize(float value) {
+        return Float.isFinite(value) ? value : 0.0f;
+    }
+
+    /**
+     * @return starting value of the transition
+     */
     public float start() {
         return start;
     }
 
-    /** @return конечное значение transition'а */
+    /**
+     * @return target value of the transition
+     */
     public float end() {
         return end;
     }
 
-    /** @return прошедшее время в секундах */
+    /**
+     * @return elapsed time in seconds
+     */
     public float elapsedSeconds() {
         return elapsedSeconds;
     }
 
-    /** @return длительность одного прохода в секундах */
+    /**
+     * @return duration of a single pass in seconds
+     */
     public float durationSeconds() {
         return spec.durationSeconds();
     }
 
     /**
-     * Проверяет, можно ли переиспользовать transition с указанными настройками.
+     * Checks whether this transition can be reused with the requested configuration.
      *
-     * @param requestedSpec требуемый spec
-     * @param requestedInterpolator требуемый интерполятор
-     * @return {@code true}, если transition можно retarget'ить без создания объекта
+     * @param requestedSpec         requested timing spec
+     * @param requestedInterpolator requested interpolator
+     * @return {@code true} if the transition can be retargeted without allocating a new instance
      */
     public boolean matches(TransitionSpec requestedSpec, FloatInterpolator requestedInterpolator) {
         TransitionSpec normalizedSpec = requestedSpec == null ? TransitionSpec.DEFAULT : requestedSpec;
@@ -89,11 +102,11 @@ public final class FloatTransition implements PlayableAnimation {
     }
 
     /**
-     * Проверяет, завершился ли transition.
+     * Checks whether the transition has finished.
      *
-     * <p>Бесконечный transition никогда не считается завершённым, пока его явно не остановит владелец.</p>
+     * <p>An infinite transition is never considered finished until explicitly cancelled by its owner.</p>
      *
-     * @return {@code true}, если transition дошёл до конца всех циклов
+     * @return {@code true} if the transition has completed all cycles
      */
     public boolean finished() {
         return spec.durationSeconds() <= 0.0f
@@ -101,20 +114,24 @@ public final class FloatTransition implements PlayableAnimation {
     }
 
     /**
-     * Возвращает текущее значение без продвижения времени.
+     * Returns the current value without advancing time.
      *
-     * @return значение на текущем {@link #elapsedSeconds()}
+     * @return value at the current {@link #elapsedSeconds()}
      */
     public float value() {
         return valueAt(elapsedSeconds);
     }
 
-    /** Синоним {@link #value()} для унифицированного API transition'ов. */
+    /**
+     * Alias for {@link #value()} providing a unified transition API.
+     */
     public float currentValue() {
         return value();
     }
 
-    /** Перестраивает transition от текущего значения без скачка. */
+    /**
+     * Retargets the transition from its current value without a visual jump.
+     */
     public FloatTransition retarget(float newEnd) {
         this.start = value();
         this.end = sanitize(newEnd);
@@ -124,12 +141,12 @@ public final class FloatTransition implements PlayableAnimation {
     }
 
     /**
-     * Возвращает значение, на котором transition должен остановиться.
+     * Returns the value at which the transition will settle.
      *
-     * <p>Для yoyo-transition'а финальное значение зависит от количества циклов: если последний
-     * цикл вернулся назад, финалом будет {@link #start()}.</p>
+     * <p>For a yoyo transition, the final value depends on the cycle count: if the last cycle
+     * reverses back, the final value is {@link #start()}.</p>
      *
-     * @return конечное runtime-значение
+     * @return final runtime value
      */
     public float finalValue() {
         if (spec.durationSeconds() <= 0.0f || spec.infinite()) return end;
@@ -138,10 +155,10 @@ public final class FloatTransition implements PlayableAnimation {
     }
 
     /**
-     * Продвигает transition и возвращает новое значение.
+     * Advances the transition and returns the updated value.
      *
-     * @param deltaSeconds время кадра в секундах; отрицательные и невалидные значения игнорируются
-     * @return значение после продвижения времени
+     * @param deltaSeconds frame delta time in seconds; negative and non-finite values are ignored
+     * @return value after advancing time
      */
     public float tick(float deltaSeconds) {
         if (cancelled) return value();
@@ -158,14 +175,22 @@ public final class FloatTransition implements PlayableAnimation {
     }
 
     @Override
-    public void update(float deltaSeconds) { tick(deltaSeconds); }
+    public void update(float deltaSeconds) {
+        tick(deltaSeconds);
+    }
 
     @Override
-    public boolean isFinished() { return cancelled || finished(); }
+    public boolean isFinished() {
+        return cancelled || finished();
+    }
 
-    /** Отменяет transition. */
+    /**
+     * Cancels the transition.
+     */
     @Override
-    public void cancel() { cancelled = true; }
+    public void cancel() {
+        cancelled = true;
+    }
 
     private float valueAt(float elapsed) {
         float duration = spec.durationSeconds();
@@ -199,10 +224,6 @@ public final class FloatTransition implements PlayableAnimation {
 
     private int cycleCount() {
         return spec.repeatCount() + 1;
-    }
-
-    private static float sanitize(float value) {
-        return Float.isFinite(value) ? value : 0.0f;
     }
 
 }

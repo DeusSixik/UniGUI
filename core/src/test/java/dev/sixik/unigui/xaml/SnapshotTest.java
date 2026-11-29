@@ -7,13 +7,14 @@ import dev.sixik.unigui.xaml.format.XamlFormat;
 import dev.sixik.unigui.xaml.snapshot.Snapshotter;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 final class SnapshotTest {
     private static final Snapshotter SNAPSHOTTER = new Snapshotter(Xaml.defaultSchema());
 
-    /** Загрузить, записать, загрузить заново и сравнить два живых дерева. */
+    /**
+     * Загрузить, записать, загрузить заново и сравнить два живых дерева.
+     */
     private static void assertRoundTrips(String name, Widget original, boolean expectClean) {
         Snapshotter.Result result = SNAPSHOTTER.snapshot(original);
         String text = XamlFormat.INSTANCE.write(result.document());
@@ -75,7 +76,25 @@ final class SnapshotTest {
         assertRoundTrips("scale", skewed, true);
     }
 
-    /** Виджет, которого нет в схеме: у него есть только базовый WidgetBase, который сам не зарегистрирован. */
+    @Test
+    void unregisteredWidgetsAreReportedNotSilentlyDropped() {
+        VBox root = new VBox();
+        root.addChild(new Label().text("kept"));
+        root.addChild(new Unregistered());
+        root.applyQueuedMutations();
+
+        Snapshotter.Result result = SNAPSHOTTER.snapshot(root);
+        assertEquals(1, result.document().root().children().size(), "the unknown widget is skipped");
+        assertEquals(1, result.diagnostics().size());
+        assertTrue(result.diagnostics().get(0).contains("Unregistered"), result.diagnostics().get(0));
+        assertFalse(result.clean());
+        assertTrue(org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> SNAPSHOTTER.snapshot(new Unregistered())).getMessage().contains("No XAML type"));
+    }
+
+    /**
+     * Виджет, которого нет в схеме: у него есть только базовый WidgetBase, который сам не зарегистрирован.
+     */
     private static final class Unregistered extends dev.sixik.unigui.impl.widget.WidgetBase {
         @Override
         public void measure(dev.sixik.unigui.api.layout.LayoutContext context) {
@@ -89,21 +108,5 @@ final class SnapshotTest {
         @Override
         public void handle(dev.sixik.unigui.api.event.Event event) {
         }
-    }
-
-    @Test
-    void unregisteredWidgetsAreReportedNotSilentlyDropped() {
-        VBox root = new VBox();
-        root.addChild(new Label().text("kept"));
-        root.addChild(new Unregistered());
-        root.applyQueuedMutations();
-
-        Snapshotter.Result result = SNAPSHOTTER.snapshot(root);
-        assertEquals(1, result.document().root().children().size(), "the unknown widget is skipped");
-        assertEquals(1, result.diagnostics().size());
-        assertTrue(result.diagnostics().get(0).contains("Unregistered"), result.diagnostics().get(0));
-        assertTrue(!result.clean());
-        assertTrue(org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
-                () -> SNAPSHOTTER.snapshot(new Unregistered())).getMessage().contains("No XAML type"));
     }
 }

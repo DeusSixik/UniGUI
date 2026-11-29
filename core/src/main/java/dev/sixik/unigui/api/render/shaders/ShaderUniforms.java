@@ -1,12 +1,6 @@
 package dev.sixik.unigui.api.render.shaders;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.math.ColorView;
 
 import java.util.Collections;
@@ -15,11 +9,10 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Изменяемый набор shader uniforms для одной draw-команды.
+ * Mutable set of shader uniforms for a single draw command.
  *
- * <p>Имена uniforms сохраняются в порядке добавления, что полезно для diagnostics и стабильного
- * backend upload. Значения копируются при записи, поэтому внешний код может переиспользовать
- * временные uniform objects.</p>
+ * <p>Uniform names preserve insertion order, which is helpful for diagnostics and stable
+ * backend upload. Values are copied on write so external callers can reuse temporary uniform objects.</p>
  */
 @AiDoc(
         summary = "Mutable collection of named shader parameters (floats, ints, vectors, colors) passed to GPU programs.",
@@ -66,7 +59,7 @@ public final class ShaderUniforms {
     private final LinkedHashMap<String, ShaderUniform> values = new LinkedHashMap<>();
 
     /**
-     * @return пустой набор uniforms
+     * @return empty uniform set
      */
     @WikiMethod(
             title = "<key:shader.uniforms.method.empty.title>",
@@ -80,7 +73,7 @@ public final class ShaderUniforms {
     }
 
     /**
-     * @return новый изменяемый набор uniforms
+     * @return new mutable uniform set
      */
     @WikiMethod(
             title = "<key:shader.uniforms.method.create.title>",
@@ -93,8 +86,16 @@ public final class ShaderUniforms {
         return new ShaderUniforms();
     }
 
+    private static String normalizeName(String name) {
+        String normalized = name == null ? "" : name.trim();
+        if (normalized.isEmpty()) {
+            throw new IllegalArgumentException("Uniform name must not be empty");
+        }
+        return normalized;
+    }
+
     /**
-     * Очищает uniforms без создания нового контейнера.
+     * Clears uniforms without allocating a new container.
      */
     @WikiMethod(
             title = "<key:shader.uniforms.method.clear.title>",
@@ -109,11 +110,11 @@ public final class ShaderUniforms {
     }
 
     /**
-     * Записывает uniform по имени.
+     * Sets a uniform by name.
      *
-     * @param name имя uniform в shader source
-     * @param uniform значение uniform
-     * @return этот набор для fluent-настройки
+     * @param name    uniform name in shader source
+     * @param uniform uniform value
+     * @return this set for fluent configuration
      */
     @WikiMethod(
             title = "<key:shader.uniforms.method.set_uniform.title>",
@@ -128,7 +129,7 @@ public final class ShaderUniforms {
     }
 
     /**
-     * @return этот набор после записи float uniform
+     * @return this set after storing a float uniform
      */
     @WikiMethod(
             title = "<key:shader.uniforms.method.set_float.title>",
@@ -142,7 +143,7 @@ public final class ShaderUniforms {
     }
 
     /**
-     * @return этот набор после записи int uniform
+     * @return this set after storing an int uniform
      */
     @WikiMethod(
             title = "<key:shader.uniforms.method.set_int.title>",
@@ -156,7 +157,7 @@ public final class ShaderUniforms {
     }
 
     /**
-     * @return этот набор после записи vec2 uniform
+     * @return this set after storing a vec2 uniform
      */
     @WikiMethod(
             title = "<key:shader.uniforms.method.set_vec2.title>",
@@ -170,7 +171,7 @@ public final class ShaderUniforms {
     }
 
     /**
-     * @return этот набор после записи vec3 uniform
+     * @return this set after storing a vec3 uniform
      */
     @WikiMethod(
             title = "<key:shader.uniforms.method.set_vec3.title>",
@@ -184,7 +185,7 @@ public final class ShaderUniforms {
     }
 
     /**
-     * @return этот набор после записи vec4 uniform
+     * @return this set after storing a vec4 uniform
      */
     @WikiMethod(
             title = "<key:shader.uniforms.method.set_vec4.title>",
@@ -198,11 +199,11 @@ public final class ShaderUniforms {
     }
 
     /**
-     * Записывает цвет как vec4 uniform.
+     * Stores a color as a vec4 uniform.
      *
-     * @param name имя uniform
-     * @param color цвет или {@code null} для белого цвета
-     * @return этот набор для fluent-настройки
+     * @param name  uniform name
+     * @param color color or {@code null} for white
+     * @return this set for fluent configuration
      */
     @WikiMethod(
             title = "<key:shader.uniforms.method.set_color.title>",
@@ -219,11 +220,11 @@ public final class ShaderUniforms {
     }
 
     /**
-     * Записывает ARGB integer как vec4 uniform.
+     * Stores an ARGB integer as a vec4 uniform.
      *
-     * @param name имя uniform
-     * @param argb цвет в формате ARGB
-     * @return этот набор для fluent-настройки
+     * @param name uniform name
+     * @param argb color in ARGB format
+     * @return this set for fluent configuration
      */
     @WikiMethod(
             title = "<key:shader.uniforms.method.set_color_argb.title>",
@@ -241,11 +242,11 @@ public final class ShaderUniforms {
     }
 
     /**
-     * Записывает mat4 uniform.
+     * Stores a mat4 uniform.
      *
-     * @param name имя uniform
-     * @param values ровно 16 float-значений
-     * @return этот набор для fluent-настройки
+     * @param name   uniform name
+     * @param values exactly 16 float values
+     * @return this set for fluent configuration
      */
     @WikiMethod(
             title = "<key:shader.uniforms.method.set_mat4.title>",
@@ -259,7 +260,7 @@ public final class ShaderUniforms {
     }
 
     /**
-     * @return read-only view uniforms по имени
+     * @return unmodifiable view of uniforms by name
      */
     @WikiMethod(
             title = "<key:shader.uniforms.method.values.title>",
@@ -273,7 +274,7 @@ public final class ShaderUniforms {
     }
 
     /**
-     * @return {@code true}, если uniforms отсутствуют
+     * @return {@code true} if no uniforms are present
      */
     @WikiMethod(
             title = "<key:shader.uniforms.method.is_empty.title>",
@@ -287,7 +288,7 @@ public final class ShaderUniforms {
     }
 
     /**
-     * @return независимая копия uniforms
+     * @return independent copy of uniforms
      */
     @WikiMethod(
             title = "<key:shader.uniforms.method.copy.title>",
@@ -305,12 +306,11 @@ public final class ShaderUniforms {
     }
 
     /**
-     * Копирует значения в уже существующий набор без создания новых
-     * {@link ShaderUniform}. Uniform является неизменяемым, поэтому его
-     * экземпляры можно безопасно переиспользовать во время replay.
+     * Copies values into an existing set without allocating new {@link ShaderUniform} instances.
+     * Because uniforms are immutable, their instances can be safely reused during replay.
      *
-     * @param source источник значений; {@code null} очищает этот набор
-     * @return этот набор uniforms
+     * @param source value source; {@code null} clears this set
+     * @return this uniform set
      */
     @WikiMethod(
             title = "<key:shader.uniforms.method.copy_from.title>",
@@ -326,13 +326,5 @@ public final class ShaderUniforms {
             values.putAll(source.values);
         }
         return this;
-    }
-
-    private static String normalizeName(String name) {
-        String normalized = name == null ? "" : name.trim();
-        if (normalized.isEmpty()) {
-            throw new IllegalArgumentException("Uniform name must not be empty");
-        }
-        return normalized;
     }
 }

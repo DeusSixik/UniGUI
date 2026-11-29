@@ -1,17 +1,12 @@
 package dev.sixik.unigui.api.layout;
 
-public final class LayoutContext {
+/**
+ * @param availableWidth  Available parent width for layout; infinity means unbounded.
+ * @param availableHeight Available parent height for layout; infinity means unbounded.
+ */
+public record LayoutContext(float availableWidth, float availableHeight) {
     /**
-     * Доступная ширина родителя для раскладки; бесконечность означает отсутствие предела.
-     */
-    private final float availableWidth;
-    /**
-     * Доступная высота родителя для раскладки; бесконечность означает отсутствие предела.
-     */
-    private final float availableHeight;
-
-    /**
-     * Создаёт контекст с доступными шириной и высотой родителя.
+     * Creates a context with the parent's available width and height.
      */
     public LayoutContext(float availableWidth, float availableHeight) {
         this.availableWidth = sanitizeAvailable(availableWidth);
@@ -19,24 +14,26 @@ public final class LayoutContext {
     }
 
     /**
-     * Возвращает доступную ширину.
+     * Normalizes an available size: negative values become zero, infinity means unbounded.
      */
+    private static float sanitizeAvailable(float value) {
+        if (Float.isNaN(value)) return 0.0f;
+        return Float.isFinite(value) ? Math.max(0.0f, value) : Float.POSITIVE_INFINITY;
+    }
+
+    /**
+     * Returns the available width.
+     */
+    @Override
     public float availableWidth() {
         return availableWidth;
     }
 
     /**
-     * Возвращает доступную высоту.
+     * Returns the available height.
      */
+    @Override
     public float availableHeight() {
         return availableHeight;
-    }
-
-    /**
-     * Нормализует доступный размер: отрицательные в ноль, бесконечность означает отсутствие предела.
-     */
-    private static float sanitizeAvailable(float value) {
-        if (Float.isNaN(value)) return 0.0f;
-        return Float.isFinite(value) ? Math.max(0.0f, value) : Float.POSITIVE_INFINITY;
     }
 }

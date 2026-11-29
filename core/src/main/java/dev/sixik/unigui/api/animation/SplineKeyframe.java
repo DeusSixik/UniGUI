@@ -1,15 +1,15 @@
 package dev.sixik.unigui.api.animation;
 
 /**
- * Интерполируемая временная точка.
+ * Interpolated keyframe.
  *
- * <p>{@link #easing()} применяется к сегменту от предыдущего keyframe до текущего.
- * Для cubic-bezier используй {@link #cubicBezier(float, Object, float, float, float, float)}.</p>
+ * <p>{@link #easing()} is applied to the segment from the previous keyframe to this one.
+ * For cubic-bezier curves, use {@link #cubicBezier(float, Object, float, float, float, float)}.</p>
  *
- * @param timeSeconds время от начала storyboard в секундах
- * @param value значение свойства
- * @param easing easing-функция входящего сегмента
- * @param <T> тип значения
+ * @param timeSeconds time offset from the start of the storyboard in seconds
+ * @param value       property value
+ * @param easing      easing function for the incoming segment
+ * @param <T>         value type
  */
 public record SplineKeyframe<T>(float timeSeconds, T value, Easing easing) implements Keyframe<T> {
     public SplineKeyframe {
@@ -19,12 +19,16 @@ public record SplineKeyframe<T>(float timeSeconds, T value, Easing easing) imple
         easing = easing == null ? AnimationEasing.LINEAR : easing;
     }
 
-    /** Создаёт линейно интерполируемую временную точку. */
+    /**
+     * Creates a linearly interpolated keyframe.
+     */
     public static <T> SplineKeyframe<T> linear(float timeSeconds, T value) {
         return new SplineKeyframe<>(timeSeconds, value, AnimationEasing.LINEAR);
     }
 
-    /** Создаёт временную точку с cubic-bezier easing входящего сегмента. */
+    /**
+     * Creates a keyframe with a cubic-bezier easing for the incoming segment.
+     */
     public static <T> SplineKeyframe<T> cubicBezier(float timeSeconds,
                                                     T value,
                                                     float x1,

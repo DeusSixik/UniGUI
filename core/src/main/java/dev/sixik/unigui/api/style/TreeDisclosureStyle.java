@@ -1,15 +1,15 @@
 package dev.sixik.unigui.api.style;
 
 /**
- * Форма маркера раскрытия ветки {@code TreeView}.
+ * Shape of the branch expansion marker in {@code TreeView}.
  */
 public enum TreeDisclosureStyle {
     /**
-     * Контурный шеврон.
+     * Outlined chevron.
      */
     CHEVRON,
     /**
-     * Заполненный треугольник.
+     * Filled triangle.
      */
     TRIANGLE
 }

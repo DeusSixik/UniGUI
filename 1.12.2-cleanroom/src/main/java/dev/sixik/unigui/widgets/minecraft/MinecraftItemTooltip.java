@@ -3,9 +3,9 @@ package dev.sixik.unigui.widgets.minecraft;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.style.Style;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.widgets.WidgetStyles;
 import dev.sixik.unigui.widgets.feedback.Tooltip;
+import dev.sixik.unigui.xaml.XamlWidget;
 import net.minecraft.item.ItemStack;
 
 import java.util.Objects;
@@ -25,6 +25,21 @@ public final class MinecraftItemTooltip extends Tooltip {
 
     private Supplier<ItemStack> stackSupplier = () -> ItemStack.EMPTY;
 
+    public MinecraftItemTooltip() {
+        super();
+        configureVanillaItemTooltip();
+    }
+
+    public MinecraftItemTooltip(Widget anchor, ItemStack stack) {
+        this(anchor, () -> stack);
+    }
+
+    public MinecraftItemTooltip(Widget anchor, Supplier<ItemStack> stackSupplier) {
+        this();
+        anchor(anchor);
+        stack(stackSupplier);
+    }
+
     /**
      * @return a transparent surface: the vanilla renderer draws the box itself
      */
@@ -39,21 +54,6 @@ public final class MinecraftItemTooltip extends Tooltip {
     @Override
     protected String styleType() {
         return STYLE_TYPE;
-    }
-
-    public MinecraftItemTooltip() {
-        super();
-        configureVanillaItemTooltip();
-    }
-
-    public MinecraftItemTooltip(Widget anchor, ItemStack stack) {
-        this(anchor, () -> stack);
-    }
-
-    public MinecraftItemTooltip(Widget anchor, Supplier<ItemStack> stackSupplier) {
-        this();
-        anchor(anchor);
-        stack(stackSupplier);
     }
 
     public ItemStack stack() {

@@ -26,6 +26,26 @@ public final class LegacySceneQuads {
     private final IntArrayList colors = new IntArrayList();
 
     /**
+     * Applies the game's fixed face shading, the way blocks look in the world: top 1.0, north and south 0.8,
+     * east and west 0.6, bottom 0.5. For a unit normal n the factor is
+     * {@code min(1, 0.6 nx² + 0.8 nz² + ny² (3 + ny) / 4)}, which gives exactly those values on the axes and blends
+     * them for slanted faces.
+     *
+     * @param argb packed ARGB color; alpha is kept.
+     * @param nx   X component of the unit face normal.
+     * @param ny   Y component of the unit face normal.
+     * @param nz   Z component of the unit face normal.
+     * @return the shaded color.
+     */
+    public static int shade(int argb, float nx, float ny, float nz) {
+        float factor = Math.min(1, nx * nx * 0.6f + nz * nz * 0.8f + ny * ny * (3 + ny) / 4);
+        int r = Math.round(((argb >>> 16) & 0xFF) * factor);
+        int g = Math.round(((argb >>> 8) & 0xFF) * factor);
+        int b = Math.round((argb & 0xFF) * factor);
+        return (argb & 0xFF000000) | r << 16 | g << 8 | b;
+    }
+
+    /**
      * Appends a vertex. The four vertices of each quad use the original model's winding.
      *
      * @param x     block-local X coordinate.
@@ -48,26 +68,6 @@ public final class LegacySceneQuads {
         uv.add(u);
         uv.add(v);
         colors.add(color);
-    }
-
-    /**
-     * Applies the game's fixed face shading, the way blocks look in the world: top 1.0, north and south 0.8,
-     * east and west 0.6, bottom 0.5. For a unit normal n the factor is
-     * {@code min(1, 0.6 nx² + 0.8 nz² + ny² (3 + ny) / 4)}, which gives exactly those values on the axes and blends
-     * them for slanted faces.
-     *
-     * @param argb packed ARGB color; alpha is kept.
-     * @param nx   X component of the unit face normal.
-     * @param ny   Y component of the unit face normal.
-     * @param nz   Z component of the unit face normal.
-     * @return the shaded color.
-     */
-    public static int shade(int argb, float nx, float ny, float nz) {
-        float factor = Math.min(1, nx * nx * 0.6f + nz * nz * 0.8f + ny * ny * (3 + ny) / 4);
-        int r = Math.round(((argb >>> 16) & 0xFF) * factor);
-        int g = Math.round(((argb >>> 8) & 0xFF) * factor);
-        int b = Math.round((argb & 0xFF) * factor);
-        return (argb & 0xFF000000) | r << 16 | g << 8 | b;
     }
 
     /**

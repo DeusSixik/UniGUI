@@ -26,26 +26,36 @@ public interface UiDebugCounters {
     default void recordBatches(int count) {
     }
 
-    /** Записывает одну команду для анализа распределения draw list. */
+    /**
+     * Records a single command for draw-list distribution analysis.
+     */
     default void recordDrawCommand(DrawCommandType type) {
     }
 
-    /** Записывает batch и оценку работы, которую backend выполнит для него. */
+    /**
+     * Records a batch and the estimated work the backend will perform for it.
+     */
     default void recordBatch(DrawCommandType type, int commandCount, boolean barrier,
                              int estimatedDrawCalls, int estimatedVertices, int estimatedIndices) {
     }
 
-    /** Записывает дополнительные свойства команд, полезные для будущих оптимизаций. */
+    /**
+     * Records additional command properties useful for future optimizations.
+     */
     default void recordRenderFeatures(int textGlyphs, int textCommands, int textureCommands,
                                       int textureSwitches, int meshVertices, int pathElements,
                                       int transformCommands, int clipCommands) {
     }
 
-    /** Записывает объём данных, которые shader-команды передают в backend. */
+    /**
+     * Records the volume of data passed to the backend by shader commands.
+     */
     default void recordShaderFeatures(int uniformCount, int textureCount) {
     }
 
-    /** Записывает фактическую работу SDF-рендера за завершённый backend-кадр. */
+    /**
+     * Records actual SDF renderer work for a completed backend frame.
+     */
     default void recordSdfRuntime(long passes, long commands, long drawCalls,
                                   long uniformUploads, long flushes, long nanos) {
     }

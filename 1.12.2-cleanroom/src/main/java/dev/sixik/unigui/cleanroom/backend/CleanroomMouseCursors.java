@@ -54,6 +54,25 @@ final class CleanroomMouseCursors {
     }
 
     /**
+     * Maps a UniGUI cursor to an SDL 3 system cursor id.
+     *
+     * @param cursor UniGUI cursor
+     * @return {@code SDL_SYSTEM_CURSOR_*} value
+     */
+    static int shape(MouseCursor cursor) {
+        return switch (cursor) {
+            case DEFAULT -> SDLMouse.SDL_SYSTEM_CURSOR_DEFAULT;
+            case POINTER -> SDLMouse.SDL_SYSTEM_CURSOR_POINTER;
+            case TEXT -> SDLMouse.SDL_SYSTEM_CURSOR_TEXT;
+            case CROSSHAIR -> SDLMouse.SDL_SYSTEM_CURSOR_CROSSHAIR;
+            case RESIZE_HORIZONTAL -> SDLMouse.SDL_SYSTEM_CURSOR_EW_RESIZE;
+            case RESIZE_VERTICAL -> SDLMouse.SDL_SYSTEM_CURSOR_NS_RESIZE;
+            case RESIZE_NWSE -> SDLMouse.SDL_SYSTEM_CURSOR_NWSE_RESIZE;
+            case RESIZE_NESW -> SDLMouse.SDL_SYSTEM_CURSOR_NESW_RESIZE;
+        };
+    }
+
+    /**
      * Makes {@code cursor} the active OS cursor.
      *
      * @param cursor requested shape; {@code null} means {@link MouseCursor#DEFAULT}
@@ -83,24 +102,5 @@ final class CleanroomMouseCursors {
         int index = cursor.ordinal();
         if (handles[index] == 0L) handles[index] = SDLMouse.SDL_CreateSystemCursor(shape(cursor));
         return handles[index];
-    }
-
-    /**
-     * Maps a UniGUI cursor to an SDL 3 system cursor id.
-     *
-     * @param cursor UniGUI cursor
-     * @return {@code SDL_SYSTEM_CURSOR_*} value
-     */
-    static int shape(MouseCursor cursor) {
-        return switch (cursor) {
-            case DEFAULT -> SDLMouse.SDL_SYSTEM_CURSOR_DEFAULT;
-            case POINTER -> SDLMouse.SDL_SYSTEM_CURSOR_POINTER;
-            case TEXT -> SDLMouse.SDL_SYSTEM_CURSOR_TEXT;
-            case CROSSHAIR -> SDLMouse.SDL_SYSTEM_CURSOR_CROSSHAIR;
-            case RESIZE_HORIZONTAL -> SDLMouse.SDL_SYSTEM_CURSOR_EW_RESIZE;
-            case RESIZE_VERTICAL -> SDLMouse.SDL_SYSTEM_CURSOR_NS_RESIZE;
-            case RESIZE_NWSE -> SDLMouse.SDL_SYSTEM_CURSOR_NWSE_RESIZE;
-            case RESIZE_NESW -> SDLMouse.SDL_SYSTEM_CURSOR_NESW_RESIZE;
-        };
     }
 }

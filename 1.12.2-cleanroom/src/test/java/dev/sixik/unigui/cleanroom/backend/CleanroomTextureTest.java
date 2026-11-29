@@ -1,27 +1,15 @@
 package dev.sixik.unigui.cleanroom.backend;
 
-import dev.sixik.unigui.backend.shared.PixelFormats;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.MutableRect;
-import dev.sixik.unigui.api.render.DrawCommand;
-import dev.sixik.unigui.api.render.DrawCommandType;
-import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.TextureFilter;
-import dev.sixik.unigui.api.render.TextureHandle;
-import dev.sixik.unigui.api.render.TextureOptions;
-import dev.sixik.unigui.api.render.TextureWrap;
+import dev.sixik.unigui.api.render.*;
+import dev.sixik.unigui.backend.shared.PixelFormats;
 import net.minecraft.util.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 import java.nio.ByteBuffer;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotSame;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class CleanroomTextureTest {
     private static final float EPS = 1.0e-4f;
@@ -36,17 +24,24 @@ class CleanroomTextureTest {
     private final CleanroomShapeTessellator tessellator = new CleanroomShapeTessellator();
     private final CleanroomVertexList out = new CleanroomVertexList();
 
+    private static TextureHandle handle() {
+        return new CleanroomTextureHandle(new ResourceLocation("unigui", "textures/test.png"), 16, 16);
+    }
+
+    private static DrawCommand image(float x, float y, float w, float h) {
+        DrawCommand command = DrawCommand.texture(handle(), new MutableRect(x, y, w, h),
+                Paint.fill(new MutableColor(1, 1, 1, 1)));
+        command.uv(new MutableRect(0.25f, 0.5f, 0.5f, 0.25f));
+        return command;
+    }
+
+    // ---- pixels -------------------------------------------------------------------------------------------
+
     private int append(DrawCommand command) {
         out.clear();
         tessellator.begin(out, 1.0f);
         return tessellator.append(command, 1.0f);
     }
-
-    private static TextureHandle handle() {
-        return new CleanroomTextureHandle(new ResourceLocation("unigui", "textures/test.png"), 16, 16);
-    }
-
-    // ---- pixels -------------------------------------------------------------------------------------------
 
     @Test
     void rgbaToArgb_reordersChannels() {
@@ -64,14 +59,14 @@ class CleanroomTextureTest {
         assertEquals(4, rgba.position(), "position must not change");
     }
 
+    // ---- sampler options ------------------------------------------------------------------------------------
+
     @Test
     void rgbaToArgb_rejectsBadInput() {
         assertThrows(IllegalArgumentException.class, () -> PixelFormats.rgbaToArgb(0, 1, ByteBuffer.allocate(4)));
         assertThrows(IllegalArgumentException.class, () -> PixelFormats.rgbaToArgb(2, 2, ByteBuffer.allocate(15)));
         assertThrows(NullPointerException.class, () -> PixelFormats.rgbaToArgb(1, 1, null));
     }
-
-    // ---- sampler options ------------------------------------------------------------------------------------
 
     @Test
     void minFilter_withoutMipmaps_neverUsesAMipmapFilter() {
@@ -117,6 +112,8 @@ class CleanroomTextureTest {
         }
     }
 
+    // ---- handle ---------------------------------------------------------------------------------------------
+
     @Test
     void premultipliedSource_usesOneAsSourceFactorExceptWhenAdditive() {
         int one = 1;
@@ -125,8 +122,6 @@ class CleanroomTextureTest {
         assertEquals(srcAlpha, CleanroomRenderMath.blendSrcRgb(dev.sixik.unigui.api.render.BlendMode.NORMAL, false));
         assertEquals(srcAlpha, CleanroomRenderMath.blendSrcRgb(dev.sixik.unigui.api.render.BlendMode.ADDITIVE, true));
     }
-
-    // ---- handle ---------------------------------------------------------------------------------------------
 
     @Test
     void handle_exposesLocationSizeAndOptions() {
@@ -150,6 +145,8 @@ class CleanroomTextureTest {
         assertEquals(TextureOptions.linear(), smooth.options());
     }
 
+    // ---- tessellation of images ---------------------------------------------------------------------------------
+
     @Test
     void location_ofACleanroomHandleIsItsOwn_andForeignIdsAreParsedOnce() {
         CleanroomTextureHandle own = new CleanroomTextureHandle(new ResourceLocation("unigui", "a"), 1, 1);
@@ -157,15 +154,6 @@ class CleanroomTextureTest {
         assertSame(CleanroomTextures.location("unigui:textures/b.png"), CleanroomTextures.location("unigui:textures/b.png"));
         assertEquals("minecraft:missingno", CleanroomTextures.location((TextureHandle) null).toString());
         assertEquals("minecraft:missingno", CleanroomTextures.location(" ").toString());
-    }
-
-    // ---- tessellation of images ---------------------------------------------------------------------------------
-
-    private static DrawCommand image(float x, float y, float w, float h) {
-        DrawCommand command = DrawCommand.texture(handle(), new MutableRect(x, y, w, h),
-                Paint.fill(new MutableColor(1, 1, 1, 1)));
-        command.uv(new MutableRect(0.25f, 0.5f, 0.5f, 0.25f));
-        return command;
     }
 
     @Test

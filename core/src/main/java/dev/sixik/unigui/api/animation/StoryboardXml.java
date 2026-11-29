@@ -10,10 +10,10 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.Locale;
 
 /**
- * Парсер компактного XAML-like формата storyboard.
+ * Parser for the compact XAML-like storyboard format.
  *
- * <p>Формат намеренно использует существующую безопасную XML-модель UniGUI и её source locations.
- * Lottie/bodymovin можно добавить отдельным импортёром, не усложняя runtime player.</p>
+ * <p>The format intentionally reuses UniGUI's existing safe XML model and source locations.
+ * Lottie/bodymovin support can be layered via a separate importer without complicating the runtime player.</p>
  *
  * <pre>{@code
  * <Storyboard>
@@ -29,7 +29,9 @@ public final class StoryboardXml {
     private StoryboardXml() {
     }
 
-    /** Парсит storyboard из XML-строки. */
+    /**
+     * Parses a storyboard from an XML string.
+     */
     public static Storyboard parse(String xml) {
         try {
             return parse(XamlFormat.INSTANCE.read(xml));
@@ -38,7 +40,9 @@ public final class StoryboardXml {
         }
     }
 
-    /** Парсит storyboard из готовой document-модели. */
+    /**
+     * Parses a storyboard from a pre-parsed document model.
+     */
     public static Storyboard parse(UiDocument document) {
         if (document == null) throw new IllegalArgumentException("XML storyboard document не должен быть null.");
         UiNode root = document.root();

@@ -3,68 +3,76 @@ package dev.sixik.unigui.api.style;
 import dev.sixik.unigui.api.animation.AnimationEasing;
 import dev.sixik.unigui.api.animation.Easing;
 import dev.sixik.unigui.api.animation.TransitionSpec;
+import dev.sixik.unigui.api.docs.AiDoc;
 import dev.sixik.unigui.xaml.UiDiagnostic;
 import dev.sixik.unigui.xaml.UiNode;
 import dev.sixik.unigui.xaml.UiParseException;
 import dev.sixik.unigui.xaml.format.XamlFormat;
 import dev.sixik.unigui.xaml.load.XamlLoadException;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.EnumMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
+import java.util.*;
 
 /**
- * XML codec для декларативных ресурсов {@link StylePack}.
+ * XML codec for declarative {@link StylePack} resources.
  *
- * <p>Codec поддерживает strict parse для runtime и tolerant parse для редактора. Strict-методы
- * бросают ошибку при diagnostics, а editor-методы возвращают {@link StylePackResult}, чтобы UI мог
- * показать частично загруженный pack и список ошибок без потери данных.</p>
+ * <p>Supports strict parsing for runtime and tolerant parsing for the editor. Strict methods
+ * throw on diagnostics, whereas editor methods return a {@link StylePackResult} so the UI can
+ * display a partially loaded pack together with the diagnostic list without losing data.</p>
  */
+@AiDoc(
+        summary = "XML parser and serializer for `StylePack` documents and standalone `<Style>` elements.",
+        purpose = "Loads declarative style sheets, widget bindings, state overrides, and animation presets from XML and serializes `StylePack` back to XML.",
+        useWhen = {
+                "Parse a `<StylePack>` strictly for runtime via `parse` or tolerantly for editor tooling via `parseEditor`.",
+                "Parse a standalone `<Style>` element via `parseStyle` or serialize a `StylePack` via `toXmlString`."
+        },
+        criticalRules = {
+                "Use `parseEditor` when partial recovery and diagnostics are needed; `parse` throws `XamlLoadException` on any diagnostic.",
+                "`parseStyle` only parses `<Setter>` and `<State>` properties and ignores `StyleDefinition`-level attributes and `<Event>` bindings.",
+                "Only built-in `AnimationEasing` values are supported when serializing animations to XML."
+        },
+        related = {"StylePack", "StylePackResult", "StyleKeyRegistry", "Style"})
 public final class StylePackXml {
     private StylePackXml() {
     }
 
     /**
-     * Парсит XML через стандартный registry свойств.
+     * Parses XML using the built-in property registry.
      *
-     * @param xml XML-документ StylePack
-     * @return загруженный pack
+     * @param xml StylePack XML document
+     * @return loaded style pack
      */
     public static StylePack parse(String xml) {
         return parse(xml, StyleKeyRegistry.builtIns());
     }
 
     /**
-     * Strict-парсинг XML через указанный registry свойств.
+     * Strictly parses XML using the specified property registry.
      *
-     * @param xml XML-документ StylePack
-     * @param registry registry известных style-свойств
-     * @return загруженный pack
+     * @param xml      StylePack XML document
+     * @param registry registry of known style properties
+     * @return loaded style pack
      */
     public static StylePack parse(String xml, StyleKeyRegistry registry) {
         return parseEditor(xml, registry).throwIfDiagnostics().pack();
     }
 
     /**
-     * Tolerant-парсинг XML для editor/hot-reload сценариев.
+     * Tolerantly parses XML for editor and hot-reload scenarios.
      *
-     * @param xml XML-документ StylePack
-     * @return pack и diagnostics
+     * @param xml StylePack XML document
+     * @return loaded pack and collected diagnostics
      */
     public static StylePackResult parseEditor(String xml) {
         return parseEditor(xml, StyleKeyRegistry.builtIns());
     }
 
     /**
-     * Tolerant-парсинг XML через указанный registry свойств.
+     * Tolerantly parses XML using the specified property registry.
      *
-     * @param xml XML-документ StylePack
-     * @param registry registry известных style-свойств
-     * @return pack и diagnostics
+     * @param xml      StylePack XML document
+     * @param registry registry of known style properties
+     * @return loaded pack and collected diagnostics
      */
     public static StylePackResult parseEditor(String xml, StyleKeyRegistry registry) {
         StyleKeyRegistry effectiveRegistry = registry == null ? StyleKeyRegistry.builtIns() : registry;
@@ -87,33 +95,34 @@ public final class StylePackXml {
                 case "Style" -> parseStyle(pack, child, effectiveRegistry, diagnostics);
                 case "Binding" -> parseBinding(pack, child, diagnostics);
                 case "Animation" -> parseAnimation(pack, child, diagnostics);
-                default -> diagnostics.add(diagnostic(child, "Unknown StylePack child <" + child.type().local() + ">."));
+                default ->
+                        diagnostics.add(diagnostic(child, "Unknown StylePack child <" + child.type().local() + ">."));
             }
         }
         return new StylePackResult(pack, diagnostics);
     }
 
     /**
-     * Парсит одиночный XML-элемент {@code <Style>} через стандартный registry свойств.
+     * Parses a single XML {@code <Style>} element using the built-in property registry.
      *
-     * <p>Метод возвращает только декларативные значения {@link Style}: {@code <Setter>} и
-     * {@code <State>}. Атрибуты {@code id}, {@code target}, {@code class}, {@code widgetId},
-     * {@code renderer} и дочерние {@code <Event>} относятся к {@link StyleDefinition} и при таком
-     * разборе не сохраняются. Для полного формата используй {@link StylePack#from(String)}.</p>
+     * <p>Returns only declarative {@link Style} values: {@code <Setter>} and {@code <State>}.
+     * Attributes such as {@code id}, {@code target}, {@code class}, {@code widgetId},
+     * {@code renderer}, and child {@code <Event>} elements belong to {@link StyleDefinition} and are
+     * not retained here. For the full pack format, use {@link StylePack#from(String)}.</p>
      *
-     * @param xml XML с корневым элементом {@code <Style>}
-     * @return загруженный стиль
+     * @param xml XML with a {@code <Style>} root element
+     * @return loaded style
      */
     public static Style parseStyle(String xml) {
         return parseStyle(xml, StyleKeyRegistry.builtIns());
     }
 
     /**
-     * Парсит одиночный XML-элемент {@code <Style>} через указанный registry свойств.
+     * Parses a single XML {@code <Style>} element using the specified property registry.
      *
-     * @param xml XML с корневым элементом {@code <Style>}
-     * @param registry registry известных style-свойств
-     * @return загруженный стиль
+     * @param xml      XML with a {@code <Style>} root element
+     * @param registry registry of known style properties
+     * @return loaded style
      */
     public static Style parseStyle(String xml, StyleKeyRegistry registry) {
         StyleKeyRegistry effectiveRegistry = registry == null ? StyleKeyRegistry.builtIns() : registry;
@@ -132,10 +141,10 @@ public final class StylePackXml {
     }
 
     /**
-     * Сериализует style pack обратно в XML.
+     * Serializes a style pack back to XML.
      *
-     * @param pack pack для сохранения; {@code null} сериализуется как пустой pack
-     * @return XML-строка
+     * @param pack pack to serialize; {@code null} serializes as an empty pack
+     * @return XML string
      */
     public static String toXmlString(StylePack pack) {
         StylePack source = pack == null ? StylePack.create("style-pack") : pack;
@@ -493,7 +502,9 @@ public final class StylePackXml {
         return text.endsWith(".0") ? text.substring(0, text.length() - 2) : text;
     }
 
-    /** Разбирает текст в дерево разметки; синтаксическая ошибка превращается в {@link XamlLoadException}. */
+    /**
+     * Parses XML text into a markup node tree; syntax errors are converted to {@link XamlLoadException}.
+     */
     private static UiNode parseDocument(String xml) {
         if (xml == null || xml.isBlank()) throw new XamlLoadException("Style XML must not be blank.");
         try {

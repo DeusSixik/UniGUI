@@ -1,11 +1,11 @@
 package dev.sixik.unigui.api.text;
 
 /**
- * Scope активного {@link InlineContentResolver}.
+ * Scope of the active {@link InlineContentResolver}.
  *
- * <p>Объект возвращается из {@link InlineContentResolvers#push(InlineContentResolver)} и должен
- * закрываться через try-with-resources. При закрытии восстанавливается предыдущий resolver,
- * поэтому вложенные XML-load или demo-блоки не протекают в соседние виджеты.</p>
+ * <p>Returned by {@link InlineContentResolvers#push(InlineContentResolver)} and intended to be
+ * closed via try-with-resources. Closing restores the previous resolver so nested XML loads
+ * or demo blocks do not leak into neighboring widgets.</p>
  *
  * <pre>{@code
  * try (InlineContentResolverScope ignored = InlineContentResolvers.push(myResolver)) {
@@ -22,7 +22,7 @@ public final class InlineContentResolverScope implements AutoCloseable {
     }
 
     /**
-     * Закрывает scope и восстанавливает resolver, который был активен до {@code push(...)}.
+     * Closes the scope and restores the resolver that was active prior to {@code push(...)}.
      */
     @Override
     public void close() {

@@ -1,57 +1,87 @@
 package dev.sixik.unigui.api.style;
 
+import dev.sixik.unigui.api.docs.AiDoc;
+import dev.sixik.unigui.api.docs.WikiLink;
+import dev.sixik.unigui.api.docs.WikiPage;
+import dev.sixik.unigui.api.docs.WikiSection;
+
 /**
- * Источник стилей для дерева виджетов.
+ * Style source for a widget tree.
  *
- * <p>{@code Theme} отвечает на вопрос: какой {@link Style} использовать для конкретного
- * типа виджета. Простой {@link MutableTheme} работает как карта {@code widgetType -> Style},
- * а {@link StylePack} добавляет selector'ы, style id, class'ы, renderer id и animation preset'ы.</p>
+ * <p>{@code Theme} answers which {@link Style} should be used for a given widget type.
+ * A simple {@link MutableTheme} acts as a {@code widgetType -> Style} map, while
+ * {@link StylePack} adds selectors, style ids, classes, renderer ids, and animation presets.</p>
  *
  * @see StyleIds.Widget
  * @see MutableTheme
  * @see StylePack
  */
+@AiDoc(
+        summary = "Root interface providing styles and design tokens for a widget tree.",
+        purpose = "Supplies a `Style` for each widget type and optional `ThemeTokens` as a fallback baseline.",
+        useWhen = {
+                "Install a `MutableTheme` or `StylePack` on `UIContext.theme(...)`.",
+                "Create a token-only theme via `Theme.fromTokens(ThemeTokens)`."
+        },
+        criticalRules = {
+                "Return `Style.EMPTY` or a fallback style rather than null from `styleFor(String)`.",
+                "`version()` must change whenever underlying styles or tokens change so widget caches invalidate."
+        },
+        related = {"MutableTheme", "StylePack", "ThemeTokens", "Style"})
+@WikiPage(
+        title = "Theme",
+        slug = "theme",
+        category = "<key:core.styling.category>",
+        summary = "<key:theme.summary>",
+        order = 5)
+@WikiSection(title = "<key:theme.section.overview.title>", markdown = "<key:theme.section.overview.body>", order = 10)
+@WikiLink(label = "StylePack", target = "page:style-pack")
+@WikiLink(label = "ThemeTokens", target = "page:theme-tokens")
+@WikiLink(label = "Style", target = "page:style")
 public interface Theme {
-    /** Wildcard-ключ для fallback-стиля, применимого к любому типу виджета. */
+    /**
+     * Wildcard key for a fallback style applicable to any widget type.
+     */
     String WILDCARD = "*";
 
-    /** Пустая тема: любой тип виджета получает {@link Style#EMPTY}. */
+    /**
+     * Empty theme: every widget type receives {@link Style#EMPTY}.
+     */
     Theme EMPTY = widgetType -> Style.EMPTY;
 
     /**
-     * Возвращает неизменяемый снимок токенов темы.
+     * Creates a token-only theme. Type rules remain empty, so all values come from token fallback.
      *
-     * @return токены или {@link ThemeTokens#EMPTY}, если тема их не предоставляет
-     */
-    default ThemeTokens tokens() {
-        return ThemeTokens.EMPTY;
-    }
-
-    /**
-     * Создаёт тему только из токенов. Правила типов при этом остаются пустыми,
-     * поэтому все значения берутся из token fallback.
-     *
-     * @param tokens снимок токенов
-     * @return тема с указанными токенами
+     * @param tokens design token snapshot
+     * @return theme backed by the specified tokens
      */
     static Theme fromTokens(ThemeTokens tokens) {
         return new MutableTheme().tokens(tokens);
     }
 
     /**
-     * Возвращает версию темы для кэширования style lookup.
+     * Returns the immutable snapshot of theme design tokens.
      *
-     * @return версия темы и вложенных стилей
+     * @return tokens or {@link ThemeTokens#EMPTY} if the theme provides none
+     */
+    default ThemeTokens tokens() {
+        return ThemeTokens.EMPTY;
+    }
+
+    /**
+     * Returns the theme version for style lookup caching.
+     *
+     * @return version of the theme and its contained styles
      */
     default long version() {
         return 0L;
     }
 
     /**
-     * Возвращает стиль для типа виджета.
+     * Returns the style for a widget type.
      *
-     * @param widgetType id типа виджета, обычно из {@link StyleIds.Widget}
-     * @return стиль для типа или fallback-стиль
+     * @param widgetType widget type id, usually from {@link StyleIds.Widget}
+     * @return style for the widget type or the fallback style
      */
     Style styleFor(String widgetType);
 }

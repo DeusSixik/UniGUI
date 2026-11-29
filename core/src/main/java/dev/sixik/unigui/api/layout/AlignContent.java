@@ -1,38 +1,38 @@
 package dev.sixik.unigui.api.layout;
 
 /**
- * Распределяет flex-линии вдоль поперечной оси переносимого контейнера.
+ * Distributes flex lines along the cross axis of a wrapping container.
  *
- * <p>Аналог CSS {@code align-content}. Применяется, когда контейнер переносит детей на
- * несколько линий; одна линия сохраняет поведение {@code align-items}.</p>
+ * <p>Equivalent to CSS {@code align-content}. Applies when a container wraps children onto
+ * multiple lines; a single line retains {@code align-items} behavior.</p>
  */
 public enum AlignContent {
     /**
-     * Растягивает линии на всё доступное место поперечной оси.
+     * Stretches lines to fill all available space along the cross axis.
      */
     STRETCH,
     /**
-     * Упаковывает линии в начале поперечной оси.
+     * Packs lines at the start of the cross axis.
      */
     START,
     /**
-     * Упаковывает линии по центру поперечной оси.
+     * Packs lines at the center of the cross axis.
      */
     CENTER,
     /**
-     * Упаковывает линии в конце поперечной оси.
+     * Packs lines at the end of the cross axis.
      */
     END,
     /**
-     * Распределяет свободное место между линиями, без отступов по краям.
+     * Distributes free space between lines with no outer edge spacing.
      */
     SPACE_BETWEEN,
     /**
-     * Распределяет свободное место вокруг линий, по половине отступа по краям.
+     * Distributes free space around lines with half-size spacing on the outer edges.
      */
     SPACE_AROUND,
     /**
-     * Распределяет свободное место равномерно вокруг линий, с полными отступами по краям.
+     * Distributes free space evenly around lines with equal spacing on the outer edges.
      */
     SPACE_EVENLY
 }

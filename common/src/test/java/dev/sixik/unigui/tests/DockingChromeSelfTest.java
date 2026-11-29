@@ -3,8 +3,8 @@ package dev.sixik.unigui.tests;
 import dev.sixik.unigui.api.event.PointerMovedEvent;
 import dev.sixik.unigui.api.event.PointerPressedEvent;
 import dev.sixik.unigui.api.event.PointerReleasedEvent;
-import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.input.MouseCursor;
+import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableRect;
@@ -19,13 +19,7 @@ import dev.sixik.unigui.impl.input.CursorResolver;
 import dev.sixik.unigui.impl.render.DefaultRenderContext;
 import dev.sixik.unigui.widgets.containers.StackPanel;
 import dev.sixik.unigui.widgets.display.Label;
-import dev.sixik.unigui.widgets.docking.DockArea;
-import dev.sixik.unigui.widgets.docking.DockColor;
-import dev.sixik.unigui.widgets.docking.DockPane;
-import dev.sixik.unigui.widgets.docking.DockPolicy;
-import dev.sixik.unigui.widgets.docking.DockTheme;
-import dev.sixik.unigui.widgets.docking.DockingRoot;
-import dev.sixik.unigui.widgets.docking.ResizeGripStyle;
+import dev.sixik.unigui.widgets.docking.*;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.feedback.WindowWidget;
 
@@ -40,6 +34,75 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class DockingChromeSelfTest {
     public static void main(String[] args) {
         new DockingChromeSelfTest().run();
+    }
+
+    private static MouseCursor cursorAt(Widget hit, float rootX, float rootY) {
+        return CursorResolver.resolve(hit, rootX - hit.layoutBounds().x(), rootY - hit.layoutBounds().y(),
+                rootX, rootY);
+    }
+
+    private static boolean same(ColorView actual, ColorView expected) {
+        return Math.abs(actual.r() - expected.r()) < 0.01f && Math.abs(actual.g() - expected.g()) < 0.01f
+                && Math.abs(actual.b() - expected.b()) < 0.01f && Math.abs(actual.a() - expected.a()) < 0.01f;
+    }
+
+    private static void renderWindow(WindowWidget window) {
+        window.render(new DefaultRenderContext(new DrawList()));
+    }
+
+    private static Label label(String text) {
+        Label label = new Label(text);
+        label.layout(style -> style.size(90.0f, 18.0f).flexGrow(1).flexShrink(1.0f));
+        return label;
+    }
+
+    private static void layout(Widget widget, float width, float height) {
+        widget.measure(new LayoutContext(width, height));
+        widget.arrange(new MutableRect(0.0f, 0.0f, width, height));
+    }
+
+    private static DrawList render(DockingRoot root) {
+        DrawList drawList = new DrawList();
+        root.render(new DefaultRenderContext(drawList));
+        return drawList;
+    }
+
+    private static float[] center(RectView rect) {
+        return new float[]{rect.x() + rect.width() * 0.5f, rect.y() + rect.height() * 0.5f};
+    }
+
+    private static int countFill(DrawList drawList, ColorView color) {
+        int count = 0;
+        List<DrawCommand> commands = new ArrayList<>(drawList.commands());
+        for (DrawCommand command : commands) {
+            if (command.paint() == null || command.paint().isStroke()) continue;
+            ColorView c = command.paint().color();
+            if (Math.abs(c.r() - color.r()) < 0.01f && Math.abs(c.g() - color.g()) < 0.01f
+                    && Math.abs(c.b() - color.b()) < 0.01f && Math.abs(c.a() - color.a()) < 0.01f) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static void press(DefaultUIContext context, Widget target, float x, float y, int pointerId) {
+        context.routedEvents().dispatch(new PointerPressedEvent(
+                target, x, y, x, y, pointerId, PointerButton.PRIMARY));
+    }
+
+    private static void move(DefaultUIContext context, Widget target, float x, float y, int pointerId) {
+        context.routedEvents().dispatch(new PointerMovedEvent(target, x, y, x, y, pointerId));
+    }
+
+    private static void release(DefaultUIContext context, Widget target, float x, float y, int pointerId) {
+        context.routedEvents().dispatch(new PointerReleasedEvent(
+                target, x, y, x, y, pointerId, PointerButton.PRIMARY));
+    }
+
+    private static void expect(boolean condition, String message) {
+        if (!condition) {
+            throw new AssertionError(message);
+        }
     }
 
     private void run() {
@@ -170,6 +233,8 @@ public final class DockingChromeSelfTest {
         expect(countFill(render(root), dirty) == 0,
                 "Hovering a dirty tab should swap the dot for the close button");
     }
+
+    // -- helpers -----------------------------------------------------------------------------
 
     private void testDefaultWindowBecomesHostOnHoverAndRollsBack() {
         DefaultUIContext context = new DefaultUIContext();
@@ -363,11 +428,6 @@ public final class DockingChromeSelfTest {
         return host;
     }
 
-    private static MouseCursor cursorAt(Widget hit, float rootX, float rootY) {
-        return CursorResolver.resolve(hit, rootX - hit.layoutBounds().x(), rootY - hit.layoutBounds().y(),
-                rootX, rootY);
-    }
-
     private void testResizeEdgesCursorAndGripOnHostWindow() {
         DefaultUIContext context = new DefaultUIContext();
         OverlayLayer layer = new OverlayLayer(new StackPanel());
@@ -473,71 +533,5 @@ public final class DockingChromeSelfTest {
         host.resizeGrip((draw, right, bottom, size, radius, color) -> calls.add(new float[]{size}));
         renderWindow(host);
         expect(calls.isEmpty(), "A non-resizable window should not show a grip");
-    }
-
-    private static boolean same(ColorView actual, ColorView expected) {
-        return Math.abs(actual.r() - expected.r()) < 0.01f && Math.abs(actual.g() - expected.g()) < 0.01f
-                && Math.abs(actual.b() - expected.b()) < 0.01f && Math.abs(actual.a() - expected.a()) < 0.01f;
-    }
-
-    private static void renderWindow(WindowWidget window) {
-        window.render(new DefaultRenderContext(new DrawList()));
-    }
-
-    // -- helpers -----------------------------------------------------------------------------
-
-    private static Label label(String text) {
-        Label label = new Label(text);
-        label.layout(style -> style.size(90.0f, 18.0f).flexGrow(1).flexShrink(1.0f));
-        return label;
-    }
-
-    private static void layout(Widget widget, float width, float height) {
-        widget.measure(new LayoutContext(width, height));
-        widget.arrange(new MutableRect(0.0f, 0.0f, width, height));
-    }
-
-    private static DrawList render(DockingRoot root) {
-        DrawList drawList = new DrawList();
-        root.render(new DefaultRenderContext(drawList));
-        return drawList;
-    }
-
-    private static float[] center(RectView rect) {
-        return new float[]{rect.x() + rect.width() * 0.5f, rect.y() + rect.height() * 0.5f};
-    }
-
-    private static int countFill(DrawList drawList, ColorView color) {
-        int count = 0;
-        List<DrawCommand> commands = new ArrayList<>(drawList.commands());
-        for (DrawCommand command : commands) {
-            if (command.paint() == null || command.paint().isStroke()) continue;
-            ColorView c = command.paint().color();
-            if (Math.abs(c.r() - color.r()) < 0.01f && Math.abs(c.g() - color.g()) < 0.01f
-                    && Math.abs(c.b() - color.b()) < 0.01f && Math.abs(c.a() - color.a()) < 0.01f) {
-                count++;
-            }
-        }
-        return count;
-    }
-
-    private static void press(DefaultUIContext context, Widget target, float x, float y, int pointerId) {
-        context.routedEvents().dispatch(new PointerPressedEvent(
-                target, x, y, x, y, pointerId, PointerButton.PRIMARY));
-    }
-
-    private static void move(DefaultUIContext context, Widget target, float x, float y, int pointerId) {
-        context.routedEvents().dispatch(new PointerMovedEvent(target, x, y, x, y, pointerId));
-    }
-
-    private static void release(DefaultUIContext context, Widget target, float x, float y, int pointerId) {
-        context.routedEvents().dispatch(new PointerReleasedEvent(
-                target, x, y, x, y, pointerId, PointerButton.PRIMARY));
-    }
-
-    private static void expect(boolean condition, String message) {
-        if (!condition) {
-            throw new AssertionError(message);
-        }
     }
 }

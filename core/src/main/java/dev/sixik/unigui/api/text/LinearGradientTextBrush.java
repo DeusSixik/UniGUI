@@ -1,21 +1,20 @@
 package dev.sixik.unigui.api.text;
 
 import dev.sixik.unigui.api.docs.AiDoc;
-
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.RectView;
 
 /**
- * Линейный градиент для SDF-текста.
+ * Linear gradient brush for SDF text.
  *
- * <p>Градиент считается в координатах bounds текстовой команды, а не отдельно внутри каждого glyph'а.
- * Поэтому строка получает цельную заливку: при угле {@code 0} цвет идёт слева направо по всему тексту,
- * при {@code 90} — сверху вниз. В Minecraft SDF backend цвет интерполируется через vertex colors,
- * поэтому не ломает SDF anti-aliasing.</p>
+ * <p>The gradient is evaluated in the coordinate space of the text command's bounds rather than
+ * per glyph. This gives the string a cohesive fill: at {@code 0} degrees the color progresses
+ * left-to-right across the entire text, and at {@code 90} degrees top-to-bottom. In the Minecraft
+ * SDF backend, color is interpolated via vertex colors so SDF anti-aliasing remains intact.</p>
  *
- * @param startColor цвет в начале направления
- * @param endColor цвет в конце направления
- * @param angleDegrees угол направления в градусах; {@code 0} слева направо, {@code 90} сверху вниз
+ * @param startColor   color at the start of the gradient direction
+ * @param endColor     color at the end of the gradient direction
+ * @param angleDegrees direction angle in degrees; {@code 0} is left-to-right, {@code 90} is top-to-bottom
  */
 @AiDoc(
         summary = "Linear multi-stop or two-color gradient implementation of TextBrush.",
@@ -23,11 +22,21 @@ import dev.sixik.unigui.api.math.RectView;
         useWhen = {"Rendering gradient text headers, titles, or badges."},
         related = {"TextBrush", "RichText"}
 )
-public record LinearGradientTextBrush(ColorView startColor, ColorView endColor, float angleDegrees) implements TextBrush {
+public record LinearGradientTextBrush(ColorView startColor, ColorView endColor,
+                                      float angleDegrees) implements TextBrush {
     public LinearGradientTextBrush {
         startColor = TextBrush.snapshotOrWhite(startColor);
         endColor = TextBrush.snapshotOrWhite(endColor);
         angleDegrees = Float.isFinite(angleDegrees) ? angleDegrees : 0.0f;
+    }
+
+    private static float lerp(float from, float to, float t) {
+        return from + (to - from) * t;
+    }
+
+    private static float clamp01(float value) {
+        if (!Float.isFinite(value)) return 0.0f;
+        return Math.max(0.0f, Math.min(1.0f, value));
     }
 
     @Override
@@ -36,12 +45,12 @@ public record LinearGradientTextBrush(ColorView startColor, ColorView endColor, 
     }
 
     /**
-     * Возвращает позицию точки на градиентной оси.
+     * Returns the normalized position of a point along the gradient axis.
      *
-     * @param x x-координата точки в UI space
-     * @param y y-координата точки в UI space
-     * @param bounds bounds текстовой команды
-     * @return значение от {@code 0} до {@code 1}
+     * @param x      x-coordinate of the point in UI space
+     * @param y      y-coordinate of the point in UI space
+     * @param bounds bounds of the text command
+     * @return value between {@code 0} and {@code 1}
      */
     public float factor(float x, float y, RectView bounds) {
         if (bounds == null) return 0.5f;
@@ -59,8 +68,8 @@ public record LinearGradientTextBrush(ColorView startColor, ColorView endColor, 
     }
 
     /**
-     * Вычисляет цвет точки градиента. Метод удобен для custom backend'ов; hot path может считать
-     * компоненты напрямую, чтобы не создавать объекты на каждую вершину.
+     * Computes the gradient color at a given point. Convenient for custom backends; hot paths may
+     * compute components directly to avoid per-vertex object allocations.
      */
     public ColorView colorAt(float x, float y, RectView bounds) {
         float t = factor(x, y, bounds);
@@ -69,14 +78,5 @@ public record LinearGradientTextBrush(ColorView startColor, ColorView endColor, 
                 lerp(startColor.g(), endColor.g(), t),
                 lerp(startColor.b(), endColor.b(), t),
                 lerp(startColor.a(), endColor.a(), t));
-    }
-
-    private static float lerp(float from, float to, float t) {
-        return from + (to - from) * t;
-    }
-
-    private static float clamp01(float value) {
-        if (!Float.isFinite(value)) return 0.0f;
-        return Math.max(0.0f, Math.min(1.0f, value));
     }
 }

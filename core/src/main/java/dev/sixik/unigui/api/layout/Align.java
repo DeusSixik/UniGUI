@@ -1,31 +1,37 @@
 package dev.sixik.unigui.api.layout;
 
+import dev.sixik.unigui.api.docs.AiDoc;
+
 /**
- * Выравнивание гибкой компоновки v2, используемое свойствами {@code alignItems} и {@code alignSelf}.
+ * V2 flex layout alignment used by {@code alignItems} and {@code alignSelf}.
  */
+@AiDoc(
+        summary = "Cross-axis alignment for flex and grid containers (`alignItems`) and individual children (`alignSelf`).",
+        purpose = "Controls how items are aligned perpendicular to the main axis or within their grid cell.",
+        related = {"LayoutStyle", "AlignContent", "Justify"})
 public enum Align {
     /**
-     * Наследует выравнивание родителя там, где это поддерживается.
+     * Inherits the parent's alignment where supported.
      */
     AUTO,
     /**
-     * Выравнивает или размещает значение в начале доступной области.
+     * Aligns or places the item at the start of the available area.
      */
     START,
     /**
-     * Выравнивает или размещает значение по центру доступной области.
+     * Aligns or places the item at the center of the available area.
      */
     CENTER,
     /**
-     * Выравнивает или размещает значение в конце доступной области.
+     * Aligns or places the item at the end of the available area.
      */
     END,
     /**
-     * Выравнивает значение по baseline первой строки.
+     * Aligns the item along the first-line baseline.
      */
     BASELINE,
     /**
-     * Растягивает элемент на всё доступное место поперечной оси.
+     * Stretches the item to fill all available space along the cross axis.
      */
     STRETCH
 }

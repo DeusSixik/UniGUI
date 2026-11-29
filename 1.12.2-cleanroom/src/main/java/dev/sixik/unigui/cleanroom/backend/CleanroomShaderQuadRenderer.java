@@ -5,12 +5,7 @@ import dev.sixik.unigui.api.render.BlendMode;
 import dev.sixik.unigui.api.render.DrawCommand;
 import dev.sixik.unigui.api.render.TextureHandle;
 import dev.sixik.unigui.api.render.TextureOptions;
-import dev.sixik.unigui.api.render.shaders.ShaderDrawOptions;
-import dev.sixik.unigui.api.render.shaders.ShaderHandle;
-import dev.sixik.unigui.api.render.shaders.ShaderProviders;
-import dev.sixik.unigui.api.render.shaders.ShaderSource;
-import dev.sixik.unigui.api.render.shaders.ShaderUniform;
-import dev.sixik.unigui.api.render.shaders.ShaderUniforms;
+import dev.sixik.unigui.api.render.shaders.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.texture.ITextureObject;
@@ -18,11 +13,7 @@ import net.minecraft.util.ResourceLocation;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.lwjgl.BufferUtils;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL13;
-import org.lwjgl.opengl.GL15;
-import org.lwjgl.opengl.GL20;
-import org.lwjgl.opengl.GL30;
+import org.lwjgl.opengl.*;
 
 import java.nio.FloatBuffer;
 import java.util.HashMap;
@@ -44,10 +35,6 @@ import java.util.Set;
  * samplers, blend) is put back. Render thread only.</p>
  */
 final class CleanroomShaderQuadRenderer implements AutoCloseable {
-    private static final Logger LOGGER = LogManager.getLogger("unigui");
-    private static final long START_NANOS = System.nanoTime();
-    private static final String[] ATTRIBUTES = {"Position"};
-
     /**
      * The 1.20 default vertex shader: one quad over the whole framebuffer, {@code uv} in -1..1.
      */
@@ -69,7 +56,9 @@ final class CleanroomShaderQuadRenderer implements AutoCloseable {
                 guiPos = screenPos;
             }
             """;
-
+    private static final Logger LOGGER = LogManager.getLogger("unigui");
+    private static final long START_NANOS = System.nanoTime();
+    private static final String[] ATTRIBUTES = {"Position"};
     private final CleanroomResourceShaderProvider provider = new CleanroomResourceShaderProvider();
     private final Map<ShaderHandle, CleanroomShaderProgram> programs = new HashMap<>();
     private final Set<ShaderHandle> failed = new HashSet<>();
@@ -89,6 +78,13 @@ final class CleanroomShaderQuadRenderer implements AutoCloseable {
         CleanroomGlCapabilities.ShaderTier tier = CleanroomGlCapabilities.get().tier();
         return tier == CleanroomGlCapabilities.ShaderTier.INSTANCED
                 || tier == CleanroomGlCapabilities.ShaderTier.BASIC;
+    }
+
+    /**
+     * @return {@code values[index]}, or {@code 0} if the array is shorter
+     */
+    static float component(float[] values, int index) {
+        return values != null && index < values.length ? values[index] : 0.0f;
     }
 
     /**
@@ -179,6 +175,8 @@ final class CleanroomShaderQuadRenderer implements AutoCloseable {
         return program;
     }
 
+    // ---- textures -----------------------------------------------------------------------------------------------
+
     private boolean prepareQuad() {
         if (quadReady) return true;
         vao = GL30.glGenVertexArrays();
@@ -196,8 +194,6 @@ final class CleanroomShaderQuadRenderer implements AutoCloseable {
         quadReady = true;
         return true;
     }
-
-    // ---- textures -----------------------------------------------------------------------------------------------
 
     private void bindSource(CleanroomShaderProgram program, Minecraft minecraft, TextureHandle texture) {
         if (texture == null) return;
@@ -222,6 +218,8 @@ final class CleanroomShaderQuadRenderer implements AutoCloseable {
         }
         return unit - 1;
     }
+
+    // ---- uniforms -----------------------------------------------------------------------------------------------
 
     /**
      * Binds a texture on a unit and applies its sampling options.
@@ -253,8 +251,6 @@ final class CleanroomShaderQuadRenderer implements AutoCloseable {
         sampler.apply(unit, options);
         return flip;
     }
-
-    // ---- uniforms -----------------------------------------------------------------------------------------------
 
     private void uploadBuiltins(CleanroomShaderProgram program, DrawCommand command,
                                 float screenWidth, float screenHeight, float guiScale) {
@@ -296,13 +292,6 @@ final class CleanroomShaderQuadRenderer implements AutoCloseable {
                 }
             }
         }
-    }
-
-    /**
-     * @return {@code values[index]}, or {@code 0} if the array is shorter
-     */
-    static float component(float[] values, int index) {
-        return values != null && index < values.length ? values[index] : 0.0f;
     }
 
     private void releasePrograms() {

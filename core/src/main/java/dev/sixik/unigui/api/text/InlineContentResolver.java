@@ -3,12 +3,12 @@ package dev.sixik.unigui.api.text;
 import dev.sixik.unigui.api.docs.AiDoc;
 
 /**
- * Преобразует строку в {@link RichText}, опционально заменяя marker'ы на inline-content.
+ * Converts a string into {@link RichText}, optionally replacing markers with inline content.
  *
- * <p>Виджеты не знают конкретный синтаксис marker'ов. Они вызывают {@link RichText#resolve(String)},
- * а активный resolver задаётся внешним кодом через {@link InlineContentResolvers#push(InlineContentResolver)}.
- * Благодаря этому мод или экран может зарегистрировать свой формат, например {@code {item:...}}
- * или {@code {icon:...}}, без хардкода в базовых widgets.</p>
+ * <p>Widgets have no knowledge of concrete marker syntax. They call {@link RichText#resolve(String)},
+ * while the active resolver is supplied externally via {@link InlineContentResolvers#push(InlineContentResolver)}.
+ * This allows a mod or screen to register its own format, such as {@code {item:...}} or
+ * {@code {icon:...}}, without hardcoding it into base widgets.</p>
  *
  * @see InlineContentResolvers
  * @see InlineContentSpan
@@ -21,14 +21,16 @@ import dev.sixik.unigui.api.docs.AiDoc;
 )
 @FunctionalInterface
 public interface InlineContentResolver {
-    /** Resolver по умолчанию: строка остаётся обычным plain {@link RichText}. */
+    /**
+     * Default resolver: leaves the string as plain {@link RichText}.
+     */
     InlineContentResolver PLAIN = RichText::plain;
 
     /**
-     * Разбирает строку в rich text.
+     * Parses a string into rich text.
      *
-     * @param text исходная строка; {@code null} трактуется реализацией resolver'а
-     * @return rich text с обычными text-run'ами и, при необходимости, inline-span'ами
+     * @param text source string; {@code null} is handled by the resolver implementation
+     * @return rich text containing plain text runs and, where applicable, inline spans
      */
     RichText resolve(String text);
 }

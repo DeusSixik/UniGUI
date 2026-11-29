@@ -1,5 +1,6 @@
 package dev.sixik.unigui.api.widget.visual;
 
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.render.ImageFit;
@@ -10,14 +11,34 @@ import dev.sixik.unigui.api.render.shaders.ShaderHandle;
 import dev.sixik.unigui.api.render.shaders.ShaderUniforms;
 
 /**
- * Изменяемая поверхность виджета: фон (цвет / текстура / шейдер) + рамка + радиус.
+ * Mutable widget surface: background (color / texture / shader) + border + corner radius.
  *
- * <p>Композируемый блок, заменяющий наследование визуала от {@code Box}.
- * {@code Box}, {@code Button}, {@code TextWidget} и остальные контролы содержат
- * {@code Surface}, а не наследуют и не копируют его поля. Стиль может переключать
- * {@link BackgroundKind} без смены рендера — один и тот же {@link dev.sixik.unigui.api.widget.render.WidgetRender}
- * рисует любой kind.</p>
+ * <p>A composable building block replacing visual inheritance from {@code Box}. {@code Box},
+ * {@code Button}, {@code TextWidget}, and other controls own a {@code Surface} rather than
+ * inheriting or duplicating its fields. A style can switch {@link BackgroundKind} without changing
+ * the renderer — the same {@link dev.sixik.unigui.api.widget.render.WidgetRender} draws any kind.</p>
  */
+@AiDoc(
+        summary = "Composable mutable visual surface holding background (color, texture, shader), border, and corner radius properties.",
+        purpose = "Replaces visual inheritance from Box by providing a uniform surface model with explicit-override tracking against theme updates.",
+        useWhen = {"Configuring or reading a SurfaceWidget's background, texture, shader, border, or corner radius."},
+        criticalRules = {
+                "Properties mutated outside themeUpdating(true) are marked explicit and protected from subsequent theme overrides.",
+                "effectiveKind() resolves explicit backgroundKind first, otherwise infers NONE/SHADER/TEXTURE/COLOR from populated fields."
+        },
+        related = {"BackgroundKind", "WidgetRender"}
+)
+@WikiPage(
+        title = "Surface",
+        slug = "surface",
+        category = "<key:widget.base.category>",
+        summary = "<key:surface.summary>",
+        order = 20)
+@WikiSection(title = "<key:surface.section.overview.title>", markdown = "<key:surface.section.overview.body>", order = 10)
+@WikiExample(title = "<key:surface.example.basic.title>", code = "<key:surface.example.basic.code>", order = 10)
+@WikiLink(label = "BackgroundKind", target = "page:background-kind")
+@WikiLink(label = "WidgetRender", target = "page:widget-render")
+@WikiLink(label = "SurfaceWidget", target = "page:surface-widget")
 public final class Surface {
     private final Runnable onChanged;
     private final MutableColor background = new MutableColor(0.0f, 0.0f, 0.0f, 0.0f);
@@ -36,43 +57,43 @@ public final class Surface {
     private float borderWidth = 1.0f;
     private float radius;
     /**
-     * Фон задан кодом или XML и не должен затираться темой.
+     * Background was set by code or XML and must not be overwritten by the theme.
      */
     private boolean explicitBackground;
     /**
-     * Текстура фона задана кодом пользователя и защищена от обновлений темы.
+     * Background texture was set by user code and is protected from theme updates.
      */
     private boolean explicitBackgroundTexture;
     /**
-     * Tint текстуры фона задан кодом пользователя и защищён от обновлений темы.
+     * Background texture tint was set by user code and is protected from theme updates.
      */
     private boolean explicitBackgroundTextureTint;
     /**
-     * Режим размещения текстуры задан кодом пользователя и защищён от обновлений темы.
+     * Texture fit mode was set by user code and is protected from theme updates.
      */
     private boolean explicitBackgroundTextureFit;
     /**
-     * Шейдер фона задан кодом пользователя и защищён от обновлений темы.
+     * Background shader was set by user code and is protected from theme updates.
      */
     private boolean explicitBackgroundShader;
     /**
-     * Тип фона задан кодом пользователя и защищён от обновлений темы.
+     * Background kind was set by user code and is protected from theme updates.
      */
     private boolean explicitBackgroundKind;
     /**
-     * Рамка задана кодом или XML и не должна затираться темой.
+     * Border was set by code or XML and must not be overwritten by the theme.
      */
     private boolean explicitBorder;
     /**
-     * Радиус задан кодом или XML и не должен затираться темой.
+     * Corner radius was set by code or XML and must not be overwritten by the theme.
      */
     private boolean explicitRadius;
     private boolean updatingTheme;
 
     /**
-     * Создаёт поверхность с callback инвалидации.
+     * Creates a surface with an invalidation callback.
      *
-     * @param onChanged вызывается при любом изменении визуала
+     * @param onChanged invoked whenever any visual property changes
      */
     public Surface(Runnable onChanged) {
         this.onChanged = onChanged == null ? () -> {
@@ -97,18 +118,18 @@ public final class Surface {
     }
 
     /**
-     * @return live-цвет фона
+     * @return live background color
      */
     public MutableColor background() {
         return background;
     }
 
     /**
-     * Помечает фон как заданный явно.
+     * Marks the background as explicitly set.
      *
-     * <p>Явный фон тема больше не перезаписывает.</p>
+     * <p>An explicit background is no longer overwritten by the theme.</p>
      *
-     * @return эта поверхность
+     * @return this surface
      */
     public Surface explicitBackground() {
         explicitBackground = true;
@@ -116,72 +137,72 @@ public final class Surface {
     }
 
     /**
-     * @return {@code true}, если фон задан явно и закрыт от темы
+     * @return {@code true} if the background is explicitly set and protected from theme updates
      */
     public boolean hasExplicitBackground() {
         return explicitBackground;
     }
 
     /**
-     * @return {@code true}, если пользовательская текстура защищена от обновлений темы
+     * @return {@code true} if the user-provided texture is protected from theme updates
      */
     public boolean hasExplicitBackgroundTexture() {
         return explicitBackgroundTexture;
     }
 
     /**
-     * @return {@code true}, если tint пользовательской текстуры защищён от обновлений темы
+     * @return {@code true} if the user-provided texture tint is protected from theme updates
      */
     public boolean hasExplicitBackgroundTextureTint() {
         return explicitBackgroundTextureTint;
     }
 
     /**
-     * @return {@code true}, если режим пользовательской текстуры защищён от обновлений темы
+     * @return {@code true} if the user-provided texture fit mode is protected from theme updates
      */
     public boolean hasExplicitBackgroundTextureFit() {
         return explicitBackgroundTextureFit;
     }
 
     /**
-     * @return {@code true}, если пользовательский шейдер защищён от обновлений темы
+     * @return {@code true} if the user-provided shader is protected from theme updates
      */
     public boolean hasExplicitBackgroundShader() {
         return explicitBackgroundShader;
     }
 
     /**
-     * @return {@code true}, если пользовательский тип фона защищён от обновлений темы
+     * @return {@code true} if the user-provided background kind is protected from theme updates
      */
     public boolean hasExplicitBackgroundKind() {
         return explicitBackgroundKind;
     }
 
     /**
-     * @return live tint-цвет текстуры
+     * @return live texture tint color
      */
     public MutableColor backgroundTextureTint() {
         return backgroundTextureTint;
     }
 
     /**
-     * @return live UV source-rect текстуры
+     * @return live UV source rectangle of the texture
      */
     public MutableRect backgroundTextureSource() {
         return backgroundTextureSource;
     }
 
     /**
-     * @return live-цвет рамки
+     * @return live border color
      */
     public MutableColor borderColor() {
         return borderColor;
     }
 
     /**
-     * Помечает рамку как заданную явно.
+     * Marks the border as explicitly set.
      *
-     * @return эта поверхность
+     * @return this surface
      */
     public Surface explicitBorder() {
         explicitBorder = true;
@@ -189,16 +210,16 @@ public final class Surface {
     }
 
     /**
-     * @return {@code true}, если рамка задана явно и закрыта от темы
+     * @return {@code true} if the border is explicitly set and protected from theme updates
      */
     public boolean hasExplicitBorder() {
         return explicitBorder;
     }
 
     /**
-     * Помечает радиус как заданный явно.
+     * Marks the corner radius as explicitly set.
      *
-     * @return эта поверхность
+     * @return this surface
      */
     public Surface explicitRadius() {
         explicitRadius = true;
@@ -206,21 +227,21 @@ public final class Surface {
     }
 
     /**
-     * @return {@code true}, если радиус задан явно и закрыт от темы
+     * @return {@code true} if the corner radius is explicitly set and protected from theme updates
      */
     public boolean hasExplicitRadius() {
         return explicitRadius;
     }
 
     /**
-     * @return текстура фона или {@code null}
+     * @return background texture, or {@code null}
      */
     public TextureHandle backgroundTexture() {
         return backgroundTexture;
     }
 
     /**
-     * Задаёт текстуру фона.
+     * Sets the background texture.
      */
     public Surface backgroundTexture(TextureHandle texture) {
         if (this.backgroundTexture == texture) return this;
@@ -231,14 +252,14 @@ public final class Surface {
     }
 
     /**
-     * @return fit-режим текстуры
+     * @return texture fit mode
      */
     public ImageFit backgroundTextureFit() {
         return backgroundTextureFit;
     }
 
     /**
-     * Задаёт fit-режим текстуры.
+     * Sets the texture fit mode.
      */
     public Surface backgroundTextureFit(ImageFit fit) {
         ImageFit effective = fit == null ? ImageFit.STRETCH : fit;
@@ -250,14 +271,14 @@ public final class Surface {
     }
 
     /**
-     * @return рамки nine-slice в пикселях текстуры
+     * @return nine-slice borders in texture pixels
      */
     public SliceBorders sliceBorders() {
         return sliceBorders;
     }
 
     /**
-     * Задаёт рамки nine-slice; {@code null} сбрасывает к {@link SliceBorders#ZERO}.
+     * Sets nine-slice borders; {@code null} resets to {@link SliceBorders#ZERO}.
      */
     public Surface sliceBorders(SliceBorders borders) {
         SliceBorders effective = borders == null ? SliceBorders.ZERO : borders;
@@ -268,14 +289,14 @@ public final class Surface {
     }
 
     /**
-     * @return шейдер фона или {@code null}
+     * @return background shader, or {@code null}
      */
     public ShaderHandle backgroundShader() {
         return backgroundShader;
     }
 
     /**
-     * Задаёт шейдер фона.
+     * Sets the background shader.
      */
     public Surface backgroundShader(ShaderHandle shader) {
         if (this.backgroundShader == shader) return this;
@@ -286,14 +307,14 @@ public final class Surface {
     }
 
     /**
-     * @return uniforms шейдера
+     * @return shader uniforms
      */
     public ShaderUniforms shaderUniforms() {
         return shaderUniforms;
     }
 
     /**
-     * Задаёт uniforms шейдера.
+     * Sets shader uniforms.
      */
     public Surface shaderUniforms(ShaderUniforms uniforms) {
         this.shaderUniforms = uniforms;
@@ -302,14 +323,14 @@ public final class Surface {
     }
 
     /**
-     * @return опции отрисовки шейдера
+     * @return shader draw options
      */
     public ShaderDrawOptions shaderOptions() {
         return shaderOptions;
     }
 
     /**
-     * Задаёт опции отрисовки шейдера.
+     * Sets shader draw options.
      */
     public Surface shaderOptions(ShaderDrawOptions options) {
         this.shaderOptions = options;
@@ -318,14 +339,14 @@ public final class Surface {
     }
 
     /**
-     * @return явный kind фона или {@code null}, если kind выводится автоматически
+     * @return explicit background kind, or {@code null} when inferred automatically
      */
     public BackgroundKind backgroundKind() {
         return backgroundKind;
     }
 
     /**
-     * Задаёт явный kind фона; {@code null} включает автовывод.
+     * Sets an explicit background kind; {@code null} enables automatic inference.
      */
     public Surface backgroundKind(BackgroundKind kind) {
         if (this.backgroundKind == kind) return this;
@@ -336,14 +357,14 @@ public final class Surface {
     }
 
     /**
-     * @return рисуется ли фон
+     * @return whether the background is drawn
      */
     public boolean backgroundVisible() {
         return backgroundVisible;
     }
 
     /**
-     * Включает или выключает фон.
+     * Enables or disables background drawing.
      */
     public Surface backgroundVisible(boolean visible) {
         if (this.backgroundVisible == visible) return this;
@@ -353,14 +374,14 @@ public final class Surface {
     }
 
     /**
-     * @return рисуется ли рамка
+     * @return whether the border is drawn
      */
     public boolean borderVisible() {
         return borderVisible;
     }
 
     /**
-     * Включает или выключает рамку.
+     * Enables or disables border drawing.
      */
     public Surface borderVisible(boolean visible) {
         if (this.borderVisible == visible) return this;
@@ -370,14 +391,14 @@ public final class Surface {
     }
 
     /**
-     * @return толщина рамки
+     * @return border width
      */
     public float borderWidth() {
         return borderWidth;
     }
 
     /**
-     * Задаёт толщину рамки.
+     * Sets the border width.
      */
     public Surface borderWidth(float width) {
         if (this.borderWidth == width) return this;
@@ -388,14 +409,14 @@ public final class Surface {
     }
 
     /**
-     * @return радиус скругления
+     * @return corner radius
      */
     public float radius() {
         return radius;
     }
 
     /**
-     * Задаёт радиус скругления.
+     * Sets the corner radius.
      */
     public Surface radius(float radius) {
         if (this.radius == radius) return this;
@@ -406,7 +427,7 @@ public final class Surface {
     }
 
     /**
-     * Помечает последующие изменения поверхности как изменения темы до отключения режима.
+     * Marks subsequent surface mutations as theme updates until disabled.
      */
     public Surface themeUpdating(boolean updatingTheme) {
         this.updatingTheme = updatingTheme;
@@ -414,9 +435,9 @@ public final class Surface {
     }
 
     /**
-     * Вычисляет эффективный kind: явный, либо автовывод по заполненности полей.
+     * Resolves the effective kind: explicit if set, otherwise inferred from populated fields.
      *
-     * @return эффективный kind
+     * @return effective background kind
      */
     public BackgroundKind effectiveKind() {
         if (backgroundKind != null) return backgroundKind;

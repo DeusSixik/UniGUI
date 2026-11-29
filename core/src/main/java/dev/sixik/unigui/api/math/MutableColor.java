@@ -57,6 +57,14 @@ public final class MutableColor implements ColorView {
         return fromRgbaInts(r, g, b, a);
     }
 
+    private static MutableColor fromRgbaInts(int r, int g, int b, int a) {
+        return new MutableColor(r / 255f, g / 255f, b / 255f, a / 255f);
+    }
+
+    private static int to255(float v) {
+        return Math.round(Math.max(0f, Math.min(1f, v)) * 255f);
+    }
+
     public String toHexString() {
         return toHexString(true);
     }
@@ -140,13 +148,5 @@ public final class MutableColor implements ColorView {
     public int toRgbaInt() {
         int r = to255(this.r), g = to255(this.g), b = to255(this.b), a = to255(this.a);
         return (r << 24) | (g << 16) | (b << 8) | a;
-    }
-
-    private static MutableColor fromRgbaInts(int r, int g, int b, int a) {
-        return new MutableColor(r / 255f, g / 255f, b / 255f, a / 255f);
-    }
-
-    private static int to255(float v) {
-        return Math.round(Math.max(0f, Math.min(1f, v)) * 255f);
     }
 }

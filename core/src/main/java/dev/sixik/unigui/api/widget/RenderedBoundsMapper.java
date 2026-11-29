@@ -3,24 +3,24 @@ package dev.sixik.unigui.api.widget;
 import dev.sixik.unigui.api.math.RectView;
 
 /**
- * Hook для контейнеров, у которых фактические экранные bounds потомка отличаются от layout-bounds.
+ * Hook for containers whose children's actual screen bounds differ from their layout bounds.
  *
- * <p>Layout engine размещает виджет в одном прямоугольнике, но render pipeline может дополнительно
- * применять scroll offset, zoom, canvas transform или clipping. Для editor overlay, selection box,
- * hierarchy preview и hit diagnostics иногда нужны именно визуальные bounds, а не исходные bounds
- * после arrange. Контейнер может реализовать этот интерфейс и вернуть скорректированный прямоугольник
- * для своего потомка.</p>
+ * <p>The layout engine places a widget into one rectangle, but the render pipeline may additionally
+ * apply a scroll offset, zoom, canvas transform, or clipping. Editor overlays, selection boxes,
+ * hierarchy previews, and hit diagnostics sometimes require these visual bounds rather than the
+ * raw post-arrange bounds. A container can implement this interface and return an adjusted
+ * rectangle for its descendant.</p>
  *
- * <p>Если метод возвращает {@code null}, вызывающий код должен использовать переданные bounds без
- * изменений. Это позволяет подключать mapper точечно и не ломать обычные контейнеры.</p>
+ * <p>If the method returns {@code null}, the caller must keep the passed bounds unchanged. This
+ * allows attaching the mapper selectively without affecting ordinary containers.</p>
  */
 public interface RenderedBoundsMapper {
     /**
-     * Преобразует arranged bounds потомка в bounds, которые реально видны на экране.
+     * Transforms a child's arranged bounds into the bounds actually visible on screen.
      *
-     * @param child прямой или вложенный потомок, для которого запрошены визуальные bounds
-     * @param bounds arranged bounds потомка в координатах root/screen
-     * @return визуальные bounds или {@code null}, если преобразование не требуется
+     * @param child  direct or nested descendant whose visual bounds are requested
+     * @param bounds arranged bounds of the child in root/screen coordinates
+     * @return visual bounds, or {@code null} if no transformation is needed
      */
     RectView renderedBoundsForChild(Widget child, RectView bounds);
 }

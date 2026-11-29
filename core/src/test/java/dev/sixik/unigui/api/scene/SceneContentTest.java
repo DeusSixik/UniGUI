@@ -9,6 +9,10 @@ class SceneContentTest {
     private static final float[] TRIANGLE = {-2, 1, 2, 0, 3, -1, 4, 0, 0};
     private static final float EPS = 1e-6f;
 
+    private static Mesh3D triangle() {
+        return new Mesh3D(TRIANGLE, null, null, null, new int[]{0, 1, 2});
+    }
+
     @Test
     void mesh_copiesVertexAndIndexAttributes_andComputesBounds() {
         float[] positions = TRIANGLE.clone();
@@ -112,9 +116,5 @@ class SceneContentTest {
         assertThrows(IllegalArgumentException.class, () -> new DirectionalLight(1, 0, 0, 0, Float.NaN));
         assertThrows(IllegalArgumentException.class, () -> new Material(0, null, Material.Shading.UNLIT,
                 Material.AlphaMode.CUTOUT, Float.NaN, Material.Culling.NONE));
-    }
-
-    private static Mesh3D triangle() {
-        return new Mesh3D(TRIANGLE, null, null, null, new int[]{0, 1, 2});
     }
 }

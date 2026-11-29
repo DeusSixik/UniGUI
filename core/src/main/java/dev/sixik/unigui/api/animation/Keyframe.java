@@ -1,22 +1,28 @@
 package dev.sixik.unigui.api.animation;
 
 /**
- * Одна временная точка property-track'а.
+ * A single time point of a property track.
  *
- * <p>Тип keyframe определяет поведение сегмента, который заканчивается в этой точке:
- * {@link DiscreteKeyframe} удерживает предыдущее значение до своего времени, а
- * {@link SplineKeyframe} интерполирует значение от предыдущей точки.</p>
+ * <p>The keyframe type defines the behavior of the segment ending at this point:
+ * {@link DiscreteKeyframe} holds the previous value until its timestamp, whereas
+ * {@link SplineKeyframe} interpolates the value from the preceding keyframe.</p>
  *
- * @param <T> тип анимируемого значения
+ * @param <T> animated value type
  */
 public sealed interface Keyframe<T> permits DiscreteKeyframe, SplineKeyframe {
-    /** @return время точки от начала storyboard в секундах */
+    /**
+     * @return keyframe time offset from the start of the storyboard in seconds
+     */
     float timeSeconds();
 
-    /** @return значение свойства в этой временной точке */
+    /**
+     * @return property value at this time point
+     */
     T value();
 
-    /** @return {@code true}, если переход к этой точке должен быть мгновенным */
+    /**
+     * @return {@code true} if the transition to this keyframe should be instantaneous
+     */
     default boolean discrete() {
         return this instanceof DiscreteKeyframe<?>;
     }

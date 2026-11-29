@@ -1,20 +1,14 @@
 package dev.sixik.unigui.api.render;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 
 /**
- * Immutable параметры генерации ribbon-ленты.
+ * Immutable parameters for ribbon mesh generation.
  *
- * <p>Схлопывает растущий список перегрузок {@code addRibbon}: вместо новых
- * сигнатур под каждый флаг — один options-объект. Методы-модификаторы
- * возвращают новый объект или текущий instance, если значение не изменилось.
- * Стиль повторяет {@link TextureOptions}.</p>
+ * <p>Collapses the growing list of {@code addRibbon} overloads: instead of adding new
+ * signatures for every flag, a single options object is used. Modifier methods return
+ * a new instance or the current instance if the value did not change.
+ * Matches the style of {@link TextureOptions}.</p>
  *
  * <pre>{@code
  * RibbonOptions cables = RibbonOptions.defaults()
@@ -84,7 +78,9 @@ import dev.sixik.unigui.api.docs.WikiSection;
         code = "<key:ribbon.options.example.cable.code>",
         order = 20)
 public final class RibbonOptions {
-    /** Дефолтные параметры: butt caps, без стыков, обычный UV. */
+    /**
+     * Default options: butt caps, no joint dots, standard UVs.
+     */
     private static final RibbonOptions DEFAULTS = new RibbonOptions(
             false,
             RibbonMesh.DEFAULT_MITER_LIMIT,
@@ -94,21 +90,37 @@ public final class RibbonOptions {
             false,
             0);
 
-    /** Замкнуть контур: последний сегмент соединяет конец с началом. */
+    /**
+     * Close contour: the last segment connects the end back to the start.
+     */
     private final boolean closed;
-    /** Лимит miter на стыках в половинах ширины ленты; минимум {@code 1}. */
+    /**
+     * Miter limit at joints in half-widths of the ribbon; minimum {@code 1}.
+     */
     private final float miterLimit;
-    /** Повернуть текстуру на 90°: {@code u} вдоль пути, {@code v} поперёк. */
+    /**
+     * Rotate texture by 90°: {@code u} along the path, {@code v} across.
+     */
     private final boolean swapUv;
-    /** Отразить финальную U-координату ({@code f(c) = -c}). */
+    /**
+     * Flip final U coordinate ({@code f(c) = -c}).
+     */
     private final boolean flipU;
-    /** Отразить финальную V-координату ({@code f(c) = -c}). */
+    /**
+     * Flip final V coordinate ({@code f(c) = -c}).
+     */
     private final boolean flipV;
-    /** Добавить круглые стыки на внутренних углах. */
+    /**
+     * Add round joint dots at inner corners.
+     */
     private final boolean jointDots;
-    /** Число сегментов круглого стыка; {@code 0} означает авто-подбор. */
+    /**
+     * Number of segments for round joint dots; {@code 0} means auto-select.
+     */
     private final int jointSegments;
-    /** Компактный ключ boolean-флагов и лимита для кэшей. */
+    /**
+     * Compact cache key combining boolean flags, miter limit, and joint segments.
+     */
     private final int packed;
 
     private RibbonOptions(boolean closed,
@@ -129,9 +141,9 @@ public final class RibbonOptions {
     }
 
     /**
-     * Возвращает дефолтные параметры ленты.
+     * Returns default ribbon options.
      *
-     * @return shared instance с butt caps, без стыков и UV-трансформаций
+     * @return shared instance with butt caps, no joint dots, and no UV transforms
      */
     @WikiMethod(
             title = "<key:ribbon.options.method.defaults.title>",
@@ -142,7 +154,27 @@ public final class RibbonOptions {
         return DEFAULTS;
     }
 
-    /** @return {@code true}, если контур замкнут */
+    private static int pack(boolean closed,
+                            float miterLimit,
+                            boolean swapUv,
+                            boolean flipU,
+                            boolean flipV,
+                            boolean jointDots,
+                            int jointSegments) {
+        int flags = (closed ? 1 : 0)
+                | (swapUv ? 1 << 1 : 0)
+                | (flipU ? 1 << 2 : 0)
+                | (flipV ? 1 << 3 : 0)
+                | (jointDots ? 1 << 4 : 0);
+        // Quantize miter limit to hundredths so floating-point noise does not break cache keys.
+        int quantizedMiter = Math.round(miterLimit * 100.0f);
+        int segments = Math.min(jointSegments, 255);
+        return flags | (quantizedMiter << 5) | (segments << 21);
+    }
+
+    /**
+     * @return {@code true} if the contour is closed
+     */
     @WikiMethod(
             title = "<key:ribbon.options.method.closed.get.title>",
             summary = "<key:ribbon.options.method.closed.get.summary>",
@@ -152,7 +184,9 @@ public final class RibbonOptions {
         return closed;
     }
 
-    /** @return лимит miter в половинах ширины ленты, минимум {@code 1} */
+    /**
+     * @return miter limit in half-widths of the ribbon, minimum {@code 1}
+     */
     @WikiMethod(
             title = "<key:ribbon.options.method.miter_limit.get.title>",
             summary = "<key:ribbon.options.method.miter_limit.get.summary>",
@@ -162,7 +196,9 @@ public final class RibbonOptions {
         return miterLimit;
     }
 
-    /** @return {@code true}, если U и V меняются местами */
+    /**
+     * @return {@code true} if U and V are swapped
+     */
     @WikiMethod(
             title = "<key:ribbon.options.method.swap_uv.get.title>",
             summary = "<key:ribbon.options.method.swap_uv.get.summary>",
@@ -172,7 +208,9 @@ public final class RibbonOptions {
         return swapUv;
     }
 
-    /** @return {@code true}, если финальная U отражается */
+    /**
+     * @return {@code true} if final U is flipped
+     */
     @WikiMethod(
             title = "<key:ribbon.options.method.flip_u.get.title>",
             summary = "<key:ribbon.options.method.flip_u.get.summary>",
@@ -182,7 +220,9 @@ public final class RibbonOptions {
         return flipU;
     }
 
-    /** @return {@code true}, если финальная V отражается */
+    /**
+     * @return {@code true} if final V is flipped
+     */
     @WikiMethod(
             title = "<key:ribbon.options.method.flip_v.get.title>",
             summary = "<key:ribbon.options.method.flip_v.get.summary>",
@@ -192,7 +232,9 @@ public final class RibbonOptions {
         return flipV;
     }
 
-    /** @return {@code true}, если на внутренних стыках рисуются круглые точки */
+    /**
+     * @return {@code true} if round dots are drawn at inner joints
+     */
     @WikiMethod(
             title = "<key:ribbon.options.method.joint_dots.get.title>",
             summary = "<key:ribbon.options.method.joint_dots.get.summary>",
@@ -203,9 +245,9 @@ public final class RibbonOptions {
     }
 
     /**
-     * Возвращает число сегментов круглого стыка.
+     * Returns the number of segments for round joint dots.
      *
-     * @return число сегментов; {@code 0} означает авто-подбор по радиусу
+     * @return segment count; {@code 0} means auto-select based on radius
      */
     @WikiMethod(
             title = "<key:ribbon.options.method.joint_segments.get.title>",
@@ -217,12 +259,12 @@ public final class RibbonOptions {
     }
 
     /**
-     * Возвращает компактный ключ параметров для инвалидации кэшей.
+     * Returns a compact key of parameters for cache invalidation.
      *
-     * <p>Младшие 5 бит — boolean-флаги, дальше квантованный miter-лимит
-     * и число сегментов стыка. Два равных options дают равный ключ.</p>
+     * <p>The lower 5 bits store boolean flags, followed by the quantized miter limit
+     * and joint segment count. Equal options always yield equal keys.</p>
      *
-     * @return стабильное целочисленное представление options
+     * @return stable integer representation of options
      */
     @WikiMethod(
             title = "<key:ribbon.options.method.packed.title>",
@@ -234,10 +276,10 @@ public final class RibbonOptions {
     }
 
     /**
-     * Возвращает копию с новым флагом замыкания контура.
+     * Returns a copy with an updated closed-contour flag.
      *
-     * @param closed {@code true} для замкнутого контура
-     * @return текущий или новый options object
+     * @param closed {@code true} for a closed contour
+     * @return current or new options object
      */
     @WikiMethod(
             title = "<key:ribbon.options.method.closed.set.title>",
@@ -252,10 +294,10 @@ public final class RibbonOptions {
     }
 
     /**
-     * Возвращает копию с новым лимитом miter.
+     * Returns a copy with an updated miter limit.
      *
-     * @param miterLimit лимит в половинах ширины; значения меньше {@code 1} нормализуются к {@code 1}
-     * @return текущий или новый options object
+     * @param miterLimit limit in half-widths; values less than {@code 1} are clamped to {@code 1}
+     * @return current or new options object
      */
     @WikiMethod(
             title = "<key:ribbon.options.method.miter_limit.set.title>",
@@ -271,10 +313,10 @@ public final class RibbonOptions {
     }
 
     /**
-     * Возвращает копию с новым флагом поворота текстуры.
+     * Returns a copy with an updated texture rotation flag.
      *
-     * @param swapUv {@code true}: {@code u} вдоль пути, {@code v} поперёк
-     * @return текущий или новый options object
+     * @param swapUv {@code true}: {@code u} along path, {@code v} across
+     * @return current or new options object
      */
     @WikiMethod(
             title = "<key:ribbon.options.method.swap_uv.set.title>",
@@ -289,10 +331,10 @@ public final class RibbonOptions {
     }
 
     /**
-     * Возвращает копию с новым флагом отражения U.
+     * Returns a copy with an updated U-flip flag.
      *
-     * @param flipU {@code true}, чтобы отразить финальную U
-     * @return текущий или новый options object
+     * @param flipU {@code true} to flip final U
+     * @return current or new options object
      */
     @WikiMethod(
             title = "<key:ribbon.options.method.flip_u.set.title>",
@@ -307,10 +349,10 @@ public final class RibbonOptions {
     }
 
     /**
-     * Возвращает копию с новым флагом отражения V.
+     * Returns a copy with an updated V-flip flag.
      *
-     * @param flipV {@code true}, чтобы отразить финальную V
-     * @return текущий или новый options object
+     * @param flipV {@code true} to flip final V
+     * @return current or new options object
      */
     @WikiMethod(
             title = "<key:ribbon.options.method.flip_v.set.title>",
@@ -325,10 +367,10 @@ public final class RibbonOptions {
     }
 
     /**
-     * Возвращает копию с новым флагом круглых стыков.
+     * Returns a copy with an updated round-joint-dots flag.
      *
-     * @param jointDots {@code true}, чтобы закрывать внутренние углы дисками
-     * @return текущий или новый options object
+     * @param jointDots {@code true} to fill inner corners with discs
+     * @return current or new options object
      */
     @WikiMethod(
             title = "<key:ribbon.options.method.joint_dots.set.title>",
@@ -343,10 +385,10 @@ public final class RibbonOptions {
     }
 
     /**
-     * Возвращает копию с новым числом сегментов стыка.
+     * Returns a copy with an updated joint segment count.
      *
-     * @param jointSegments число сегментов диска; {@code 0} — авто-подбор по радиусу
-     * @return текущий или новый options object
+     * @param jointSegments disc segment count; {@code 0} means auto-select by radius
+     * @return current or new options object
      */
     @WikiMethod(
             title = "<key:ribbon.options.method.joint_segments.set.title>",
@@ -361,7 +403,9 @@ public final class RibbonOptions {
         return new RibbonOptions(closed, miterLimit, swapUv, flipU, flipV, jointDots, normalized);
     }
 
-    /** @return {@code true}, если options равны {@link #defaults()} */
+    /**
+     * @return {@code true} if options equal {@link #defaults()}
+     */
     @WikiMethod(
             title = "<key:ribbon.options.method.is_default.title>",
             summary = "<key:ribbon.options.method.is_default.summary>",
@@ -400,23 +444,5 @@ public final class RibbonOptions {
                 + ", jointDots=" + jointDots
                 + ", jointSegments=" + jointSegments
                 + '}';
-    }
-
-    private static int pack(boolean closed,
-                            float miterLimit,
-                            boolean swapUv,
-                            boolean flipU,
-                            boolean flipV,
-                            boolean jointDots,
-                            int jointSegments) {
-        int flags = (closed ? 1 : 0)
-                | (swapUv ? 1 << 1 : 0)
-                | (flipU ? 1 << 2 : 0)
-                | (flipV ? 1 << 3 : 0)
-                | (jointDots ? 1 << 4 : 0);
-        // miter-лимит квантуем до сотых: дробный шум не должен ломать кэш-ключи.
-        int quantizedMiter = Math.round(miterLimit * 100.0f);
-        int segments = Math.min(jointSegments, 255);
-        return flags | (quantizedMiter << 5) | (segments << 21);
     }
 }

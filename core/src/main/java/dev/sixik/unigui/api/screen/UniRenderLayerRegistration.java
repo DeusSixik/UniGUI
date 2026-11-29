@@ -1,13 +1,7 @@
 package dev.sixik.unigui.api.screen;
 
 import dev.sixik.unigui.api.backend.UniGuiBackend;
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 
 import java.util.Objects;
 import java.util.function.Predicate;

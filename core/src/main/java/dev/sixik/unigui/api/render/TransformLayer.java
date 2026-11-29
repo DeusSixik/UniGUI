@@ -1,35 +1,45 @@
 package dev.sixik.unigui.api.render;
 
+import dev.sixik.unigui.api.docs.AiDoc;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.math.Transform;
 
 /**
- * Снимок transform'а родительского виджета для команд, созданных потомками.
+ * Snapshot of a parent widget's transform for draw commands emitted by descendants.
  *
- * <p>RenderContext хранит стек таких слоёв, чтобы draw-команды потомков могли быть записаны в
- * root-space, но backend всё ещё знал, какие parent transforms нужно применить к визуалу.</p>
+ * <p>RenderContext maintains a stack of such layers so child draw commands can be recorded in
+ * root-space while the backend still knows which parent transforms must be applied visually.</p>
  */
+@AiDoc(
+        summary = "Pooled snapshot pairing widget layout bounds with a 2D Transform for hierarchical command transforms.",
+        purpose = "Preserves ancestor transform stacks on recorded DrawCommands without allocating per-frame objects.",
+        useWhen = {
+                "Inspecting hierarchical transforms attached to a DrawCommand in a RenderBackend.",
+                "Copying or mutating transform stack entries inside RenderContext."
+        },
+        related = {"DrawCommand", "RenderContext", "Transform", "RectView"}
+)
 public final class TransformLayer {
     private final MutableRect bounds = new MutableRect();
     private final Transform transform = new Transform();
 
     /**
-     * Создаёт слой transform'а.
+     * Creates a transform layer.
      *
-     * @param bounds bounds виджета, к которому привязан transform
-     * @param transform transform слоя
+     * @param bounds    bounds of the widget to which the transform is bound
+     * @param transform layer transform
      */
     public TransformLayer(RectView bounds, Transform transform) {
         set(bounds, transform);
     }
 
     /**
-     * Записывает состояние слоя в уже существующий объект без создания временных значений.
+     * Writes layer state into an existing instance without allocating temporary objects.
      *
-     * @param bounds bounds виджета; {@code null} означает пустые bounds
-     * @param transform transform; {@code null} означает transform по умолчанию
-     * @return этот слой
+     * @param bounds    widget bounds; {@code null} means empty bounds
+     * @param transform transform; {@code null} means default identity transform
+     * @return this layer
      */
     public TransformLayer set(RectView bounds, Transform transform) {
         if (bounds == null) {
@@ -46,10 +56,10 @@ public final class TransformLayer {
     }
 
     /**
-     * Копирует состояние в уже существующий слой без создания новых объектов.
+     * Copies state into an existing layer without allocating new objects.
      *
-     * @param source источник состояния; {@code null} очищает слой
-     * @return этот слой
+     * @param source state source; {@code null} clears the layer
+     * @return this layer
      */
     public TransformLayer copyFrom(TransformLayer source) {
         if (source == null) {
@@ -69,17 +79,23 @@ public final class TransformLayer {
         transform.setRotationDegrees(0.0f);
     }
 
-    /** @return bounds слоя */
+    /**
+     * @return layer bounds
+     */
     public RectView bounds() {
         return bounds;
     }
 
-    /** @return transform слоя */
+    /**
+     * @return layer transform
+     */
     public Transform transform() {
         return transform;
     }
 
-    /** @return независимая копия слоя */
+    /**
+     * @return independent copy of the layer
+     */
     public TransformLayer copy() {
         return new TransformLayer(bounds, transform);
     }

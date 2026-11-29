@@ -14,7 +14,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.Optional;
 import java.util.function.Consumer;
 
-/** Сохраняет оригинальные параметры LoadingOverlay Minecraft 1.20.1. */
+/**
+ * Сохраняет оригинальные параметры LoadingOverlay Minecraft 1.20.1.
+ */
 @Mixin(LoadingOverlay.class)
 public abstract class MixinLoadingOverlay {
     @Redirect(
@@ -36,8 +38,8 @@ public abstract class MixinLoadingOverlay {
             at = @At("TAIL")
     )
     private void unigui$captureLoadingContext(Minecraft minecraft, ReloadInstance reloadInstance,
-                                               Consumer<Optional<Throwable>> consumer,
-                                               boolean fadeIn, CallbackInfo callback) {
+                                              Consumer<Optional<Throwable>> consumer,
+                                              boolean fadeIn, CallbackInfo callback) {
         LoadingScreenRender.onLoadingOverlayCreated(
                 (LoadingOverlay) (Object) this,
                 minecraft,

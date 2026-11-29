@@ -14,17 +14,19 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class GraphExecutorTest {
+    private final List<String> log = new ArrayList<>();
     private NodeGraph graph;
     private GraphExecutor executor;
-    private final List<String> log = new ArrayList<>();
     private int counter;
+
+    private static GraphModel.Node flowNode(String id) {
+        return new GraphModel.Node(id, "flow", Map.of(), List.of(
+                new GraphModel.Port("exec", NodeGraphPortKind.INPUT, "flow", true, false),
+                new GraphModel.Port("then", NodeGraphPortKind.OUTPUT, "flow", true, false)));
+    }
 
     @BeforeEach
     void setUp() {
@@ -104,11 +106,11 @@ class GraphExecutorTest {
         graph.addConnection("", fromNode, fromPort, toNode, toPort);
     }
 
+    // ---- поток выполнения ----
+
     private GraphResult fire(String startId) {
         return executor.fire(graph.model(), startId);
     }
-
-    // ---- поток выполнения ----
 
     @Test
     void linearFlow_runsNodesInWireOrder() {
@@ -175,6 +177,8 @@ class GraphExecutorTest {
         assertEquals(List.of("no", "yes"), log);
     }
 
+    // ---- данные ----
+
     @Test
     void branch_conditionRejectsANumberWire() {
         node("branch", "br");
@@ -183,8 +187,6 @@ class GraphExecutorTest {
         // Число не может питать bool-вход: тип проверяется при соединении, а не при исполнении.
         assertThrows(IllegalArgumentException.class, () -> wire("calc", "sum", "br", "cond"));
     }
-
-    // ---- данные ----
 
     @Test
     void wiredInputBeatsTheEditorDefault() {
@@ -234,6 +236,8 @@ class GraphExecutorTest {
         assertNull(result.output("nobody", "value"));
     }
 
+    // ---- циклы ----
+
     @Test
     void readingAnExecOutputBeforeItRanGivesNull() {
         node("start", "s");
@@ -246,8 +250,6 @@ class GraphExecutorTest {
 
         assertEquals(List.of(""), log);
     }
-
-    // ---- циклы ----
 
     @Test
     void forEach_runsTheBodyPerIterationWithFreshPureValues() {
@@ -314,12 +316,6 @@ class GraphExecutorTest {
         assertEquals(length, result.steps());
     }
 
-    private static GraphModel.Node flowNode(String id) {
-        return new GraphModel.Node(id, "flow", Map.of(), List.of(
-                new GraphModel.Port("exec", NodeGraphPortKind.INPUT, "flow", true, false),
-                new GraphModel.Port("then", NodeGraphPortKind.OUTPUT, "flow", true, false)));
-    }
-
     @Test
     void dataCycle_failsInsteadOfOverflowing() {
         node("start", "s");
@@ -358,7 +354,7 @@ class GraphExecutorTest {
         GraphExecutionException failure = assertThrows(GraphExecutionException.class, () -> fire("s"));
 
         assertTrue(failure.getMessage().contains("'b'") && failure.getMessage().contains("kaboom"), failure.getMessage());
-        assertTrue(failure.getCause() instanceof IllegalStateException);
+        assertInstanceOf(IllegalStateException.class, failure.getCause());
     }
 
     @Test
@@ -456,7 +452,7 @@ class GraphExecutorTest {
         String wireId = graph.connections().stream()
                 .filter(c -> c.fromItemId().equals("sum")).findFirst().orElseThrow().id();
 
-        assertTrue(graph.insertReroute(wireId, 100.0f, 0.0f) != null);
+        assertNotNull(graph.insertReroute(wireId, 100.0f, 0.0f));
         fire("s");
 
         assertEquals(List.of("9.0"), log);
@@ -469,7 +465,7 @@ class GraphExecutorTest {
         wire("s", "then", "out", "exec");
         String wireId = graph.connections().get(0).id();
 
-        assertTrue(graph.insertReroute(wireId, 100.0f, 0.0f) != null);
+        assertNotNull(graph.insertReroute(wireId, 100.0f, 0.0f));
         fire("s");
 
         assertEquals(List.of("through"), log);
@@ -521,7 +517,8 @@ class GraphExecutorTest {
         node("need", "n");
         node("add", "sum");
 
-        executor.register("need", NodeBehavior.pure(c -> { }));
+        executor.register("need", NodeBehavior.pure(c -> {
+        }));
         List<GraphIssue> unsatisfied = executor.validate(graph.model());
         wire("sum", "sum", "n", "x");
         List<GraphIssue> wired = executor.validate(graph.model());

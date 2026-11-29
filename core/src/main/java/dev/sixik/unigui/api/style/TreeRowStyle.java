@@ -1,15 +1,15 @@
 package dev.sixik.unigui.api.style;
 
 /**
- * Геометрическое оформление строки {@code TreeView}.
+ * Geometric row highlight styling for {@code TreeView}.
  */
 public enum TreeRowStyle {
     /**
-     * Фон строки с отступами и скруглением.
+     * Row background with insets and rounded corners.
      */
     PILL,
     /**
-     * Фон занимает всю ширину строки.
+     * Row background spans the full width of the row.
      */
     FULL_WIDTH
 }

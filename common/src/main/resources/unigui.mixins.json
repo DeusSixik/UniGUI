@@ -6,15 +6,15 @@
   "mixins": [],
   "client": [
     "MixinCommands",
-    "MixinHudRender",
     "MixinGameRendererLoading",
-    "MixinLoadingOverlay",
     "MixinGuiGraphicsTooltipOrder",
-    "MixinScreenOverlay",
-    "MixinScreenOverlayHover",
-    "MixinGuiRendererEntityPool",
     "MixinGuiItemAlpha",
-    "MixinGuiItemAlphaCapture"
+    "MixinGuiItemAlphaCapture",
+    "MixinGuiRendererEntityPool",
+    "MixinHudRender",
+    "MixinLoadingOverlay",
+    "MixinScreenOverlay",
+    "MixinScreenOverlayHover"
   ],
   "injectors": {
     "defaultRequire": 1

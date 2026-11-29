@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Разбирает компактный синтаксис встроенных стилей из {@code Widget.style(String)}.
+ * Parses the compact inline style syntax used by {@code Widget.style(String)}.
  */
 public final class StyleTextParser {
     private static final StyleKeyRegistry BUILT_INS = StyleKeyRegistry.builtIns();
@@ -16,10 +16,10 @@ public final class StyleTextParser {
     }
 
     /**
-     * Разбирает объявления и сохраняет корректные свойства, даже если другое объявление ошибочно.
+     * Parses declarations and preserves valid properties even when another declaration is invalid.
      *
-     * @param text объявления, разделённые точками с запятой
-     * @return разобранный стиль и диагностика для редактора
+     * @param text semicolon-separated style declarations
+     * @return parsed style and diagnostics for editor feedback
      */
     public static StyleTextParseResult parseEditor(String text) {
         MutableStyle style = new MutableStyle();
@@ -32,21 +32,21 @@ public final class StyleTextParser {
             if (declaration.isEmpty()) continue;
             int separator = declaration.indexOf(':');
             if (separator <= 0) {
-                diagnostics.add(new UiDiagnostic("Объявление встроенного стиля " + (i + 1)
-                        + " должно иметь формат 'property: value'."));
+                diagnostics.add(new UiDiagnostic("Inline style declaration " + (i + 1)
+                        + " must have format 'property: value'."));
                 continue;
             }
             String property = normalizeProperty(declaration.substring(0, separator));
             String value = declaration.substring(separator + 1).trim();
             StylePropertyDescriptor<?> descriptor = BUILT_INS.descriptor(property).orElse(null);
             if (descriptor == null) {
-                diagnostics.add(new UiDiagnostic("Неизвестное свойство встроенного стиля '" + property + "'."));
+                diagnostics.add(new UiDiagnostic("Unknown inline style property '" + property + "'."));
                 continue;
             }
             try {
                 put(style, descriptor, value);
             } catch (RuntimeException exception) {
-                diagnostics.add(new UiDiagnostic("Недопустимое значение встроенного стиля для '" + property
+                diagnostics.add(new UiDiagnostic("Invalid inline style value for '" + property
                         + "': " + exception.getMessage()));
             }
         }
@@ -54,7 +54,7 @@ public final class StyleTextParser {
     }
 
     /**
-     * Разбирает объявления, пропуская ошибочные и сохраняя их в результате диагностики.
+     * Parses declarations, skipping invalid entries while preserving valid ones.
      */
     public static MutableStyle parse(String text) {
         return parseEditor(text).style();

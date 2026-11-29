@@ -14,23 +14,18 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 final class ProjectTest {
     private final Project project = Project.create(new PackManifest("shop", "1.0", "Shop", "A shop"));
 
+    private static List<String> paths(List<Project.Entry> entries) {
+        return entries.stream().map(Project.Entry::path).toList();
+    }
+
     @AfterEach
     void cleanUp() {
         project.uninstall();
-    }
-
-    private static List<String> paths(List<Project.Entry> entries) {
-        return entries.stream().map(Project.Entry::path).toList();
     }
 
     @Test
@@ -79,7 +74,7 @@ final class ProjectTest {
 
         Project fromPack = Project.of(project.toPack());
         assertEquals(project.entries(), fromPack.entries());
-        assertTrue(Arrays.equals(new byte[]{1, 2, 3}, fromPack.bytes("textures/icons/sword.png").orElseThrow()));
+        assertArrayEquals(new byte[]{1, 2, 3}, fromPack.bytes("textures/icons/sword.png").orElseThrow());
     }
 
     @Test

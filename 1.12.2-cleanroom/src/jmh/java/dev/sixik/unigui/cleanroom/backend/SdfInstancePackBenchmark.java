@@ -6,16 +6,7 @@ import dev.sixik.unigui.api.render.DrawCommand;
 import dev.sixik.unigui.api.render.DrawCommandType;
 import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.impl.render.shaders.SdfShapeShaderSources;
-import org.openjdk.jmh.annotations.Benchmark;
-import org.openjdk.jmh.annotations.BenchmarkMode;
-import org.openjdk.jmh.annotations.Fork;
-import org.openjdk.jmh.annotations.Measurement;
-import org.openjdk.jmh.annotations.Mode;
-import org.openjdk.jmh.annotations.OutputTimeUnit;
-import org.openjdk.jmh.annotations.Scope;
-import org.openjdk.jmh.annotations.Setup;
-import org.openjdk.jmh.annotations.State;
-import org.openjdk.jmh.annotations.Warmup;
+import org.openjdk.jmh.annotations.*;
 
 import java.nio.FloatBuffer;
 import java.util.concurrent.TimeUnit;
@@ -42,10 +33,12 @@ public class SdfInstancePackBenchmark {
         for (int i = 0; i < COUNT; i++) {
             MutableRect bounds = new MutableRect(i * 3.0f, i * 2.0f, 40.0f, 20.0f);
             commands[i] = switch (i % 4) {
-                case 0 -> new DrawCommand(DrawCommandType.ROUNDED_RECT).bounds(bounds).paint(Paint.fill(color)).radius(6.0f);
+                case 0 ->
+                        new DrawCommand(DrawCommandType.ROUNDED_RECT).bounds(bounds).paint(Paint.fill(color)).radius(6.0f);
                 case 1 -> DrawCommand.circle(bounds, Paint.fill(color));
                 case 2 -> DrawCommand.line(bounds, Paint.stroke(color, 2.0f));
-                default -> new DrawCommand(DrawCommandType.ROUNDED_RECT).bounds(bounds).paint(Paint.stroke(color, 1.5f)).radius(4.0f);
+                default ->
+                        new DrawCommand(DrawCommandType.ROUNDED_RECT).bounds(bounds).paint(Paint.stroke(color, 1.5f)).radius(4.0f);
             };
         }
         buffer = FloatBuffer.allocate(COUNT * SdfShapeShaderSources.INSTANCE_FLOATS);

@@ -1,5 +1,6 @@
 package dev.sixik.unigui.xaml.schema.builtin;
 
+import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.render.ImageFit;
 import dev.sixik.unigui.api.render.RenderTargetOptions;
 import dev.sixik.unigui.api.render.TextureFilter;
@@ -178,10 +179,18 @@ final class DisplayTypes {
         };
         return type("Scene3D", Scene3D.class, Scene3D::new)
                 .describe("3D Scene", "Display", "Renders a 3D scene with an interactive camera and an optional UI overlay.")
-                .property("camera", Converters.enumOf(SceneCamera.class),
-                        (scene, mode) -> scene.cameraControls(mode == SceneCamera.ORBIT),
-                        scene -> scene.cameraControls() ? SceneCamera.ORBIT : SceneCamera.FIXED,
-                        Meta.category("Camera").defaultValue("ORBIT").description("Orbit camera or fixed view."))
+                .property("camera", Converters.enumOf(Scene3D.CameraMode.class), Scene3D::cameraMode, Scene3D::cameraMode,
+                        Meta.category("Camera").defaultValue("ORBIT").description("Orbit, fixed view, or free flight."))
+                .property("flySpeed", Converters.FLOAT, Scene3D::flySpeed, Scene3D::flySpeed,
+                        Meta.category("Camera").defaultValue("5").description("Flight speed in scene units per second."))
+                .property("flyLookSensitivity", Converters.FLOAT, Scene3D::flyLookSensitivity, Scene3D::flyLookSensitivity,
+                        Meta.category("Camera").defaultValue("0.006").description("Flight rotation in radians per logical UI unit."))
+                .property("mouseCaptureMode", Converters.enumOf(Scene3D.MouseCaptureMode.class),
+                        Scene3D::mouseCaptureMode, Scene3D::mouseCaptureMode,
+                        Meta.category("Camera").defaultValue("NONE").description("Relative mouse capture in flight: none, hold, or toggle."))
+                .property("mouseCaptureButton", Converters.enumOf(PointerButton.class),
+                        Scene3D::mouseCaptureButton, Scene3D::mouseCaptureButton,
+                        Meta.category("Camera").defaultValue("SECONDARY").description("Mouse button that activates relative look."))
                 .property("yaw", Converters.FLOAT,
                         (scene, degrees) -> scene.orbit().setAngles(Math.toRadians(degrees), scene.orbit().pitch()),
                         scene -> (float) Math.toDegrees(scene.orbit().yaw()),
@@ -219,14 +228,6 @@ final class DisplayTypes {
                 .slot(SlotInfo.single("Content", overlay, "One UI widget drawn over the scene."))
                 .exportsChildren(Scene3D::xamlChildren)
                 .build();
-    }
-
-    /** Доступные в разметке режимы управления камерой. */
-    private enum SceneCamera {
-        /** Камера реагирует на орбитальный ввод. */
-        ORBIT,
-        /** Камера остаётся на настроенной позиции. */
-        FIXED
     }
 
     private static int[] sizePair(String value, String property) {

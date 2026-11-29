@@ -1,12 +1,6 @@
 package dev.sixik.unigui.api.posteffect;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 import java.util.Collections;
@@ -15,11 +9,11 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /**
- * Именованное описание UI PostEffect.
+ * Named specification of a UI PostEffect.
  *
- * <p>Definition является immutable-данными: стабильный id, упорядоченный список pass'ов и флаг
- * включения по умолчанию. Такой объект можно зарегистрировать в {@link UiPostEffectRegistry},
- * сослаться на него из Java/XML/StylePack и позже показать в редакторе как обычный набор свойств.</p>
+ * <p>A definition is immutable data: a stable id, an ordered list of passes, and a default-enabled flag.
+ * It can be registered in {@link UiPostEffectRegistry}, referenced from Java/XML/StylePack, and exposed
+ * in an editor as a standard property set.</p>
  */
 @WikiPage(
         title = "UiPostEffectDefinition",
@@ -62,7 +56,9 @@ public final class UiPostEffectDefinition {
         this.enabledByDefault = enabledByDefault;
     }
 
-    /** Начинает сборку definition. */
+    /**
+     * Starts building a definition.
+     */
     @WikiMethod(
             title = "<key:ui.post.effect.definition.method.create.title>",
             summary = "<key:ui.post.effect.definition.method.create.summary>"
@@ -73,7 +69,9 @@ public final class UiPostEffectDefinition {
         return new Builder(id);
     }
 
-    /** Создаёт definition из одного pass'а с тем же id, что и эффект. */
+    /**
+     * Creates a definition with a single pass sharing the effect id.
+     */
     @WikiMethod(
             title = "<key:ui.post.effect.definition.method.single_pass.title>",
             summary = "<key:ui.post.effect.definition.method.single_pass.summary>"
@@ -84,7 +82,17 @@ public final class UiPostEffectDefinition {
         return create(id).pass(id).build();
     }
 
-    /** @return id эффекта */
+    private static String normalizeId(String id) {
+        String normalized = id == null ? "" : id.trim();
+        if (normalized.isEmpty()) {
+            throw new IllegalArgumentException("PostEffect id must not be empty");
+        }
+        return normalized;
+    }
+
+    /**
+     * @return effect id
+     */
     @WikiMethod(
             title = "<key:ui.post.effect.definition.method.id.title>",
             summary = "<key:ui.post.effect.definition.method.id.summary>"
@@ -94,7 +102,9 @@ public final class UiPostEffectDefinition {
         return id;
     }
 
-    /** @return read-only список pass'ов */
+    /**
+     * @return unmodifiable list of passes
+     */
     @WikiMethod(
             title = "<key:ui.post.effect.definition.method.passes.title>",
             summary = "<key:ui.post.effect.definition.method.passes.summary>"
@@ -104,7 +114,9 @@ public final class UiPostEffectDefinition {
         return passes;
     }
 
-    /** @return {@code true}, если эффект можно включать дефолтно в UI/editor presets */
+    /**
+     * @return {@code true} if the effect may be enabled by default in UI/editor presets
+     */
     @WikiMethod(
             title = "<key:ui.post.effect.definition.method.enabled_by_default.title>",
             summary = "<key:ui.post.effect.definition.method.enabled_by_default.summary>"
@@ -114,7 +126,9 @@ public final class UiPostEffectDefinition {
         return enabledByDefault;
     }
 
-    /** @return независимая копия definition */
+    /**
+     * @return independent copy of the definition
+     */
     @WikiMethod(
             title = "<key:ui.post.effect.definition.method.copy.title>",
             summary = "<key:ui.post.effect.definition.method.copy.summary>"
@@ -124,15 +138,9 @@ public final class UiPostEffectDefinition {
         return new UiPostEffectDefinition(id, passes, enabledByDefault);
     }
 
-    private static String normalizeId(String id) {
-        String normalized = id == null ? "" : id.trim();
-        if (normalized.isEmpty()) {
-            throw new IllegalArgumentException("PostEffect id must not be empty");
-        }
-        return normalized;
-    }
-
-    /** Builder для программного создания PostEffect definition'ов. */
+    /**
+     * Builder for programmatic construction of PostEffect definitions.
+     */
     @AiDoc(
             summary = "Fluent builder for constructing UiPostEffectDefinition instances.",
             purpose = "Appends shader passes with optional uniforms configuration.",
@@ -148,31 +156,41 @@ public final class UiPostEffectDefinition {
             this.id = normalizeId(id);
         }
 
-        /** @return этот builder после добавления pass'а по shader id */
+        /**
+         * @return this builder after appending a pass by shader id
+         */
         public Builder pass(String shaderId) {
             passes.add(UiPostEffectPass.shader(shaderId));
             return this;
         }
 
-        /** @return этот builder после добавления pass'а с uniforms callback */
+        /**
+         * @return this builder after appending a pass with a uniforms callback
+         */
         public Builder pass(String shaderId, Consumer<UiPostEffectUniforms> uniforms) {
             passes.add(UiPostEffectPass.shader(shaderId).uniforms(uniforms));
             return this;
         }
 
-        /** @return этот builder после добавления готового pass'а */
+        /**
+         * @return this builder after appending a prepared pass
+         */
         public Builder pass(UiPostEffectPass pass) {
             passes.add(Objects.requireNonNull(pass, "pass").copy());
             return this;
         }
 
-        /** @return этот builder после установки флага включения по умолчанию */
+        /**
+         * @return this builder after setting the default-enabled flag
+         */
         public Builder enabledByDefault(boolean enabledByDefault) {
             this.enabledByDefault = enabledByDefault;
             return this;
         }
 
-        /** @return immutable definition */
+        /**
+         * @return immutable definition
+         */
         public UiPostEffectDefinition build() {
             return new UiPostEffectDefinition(id, passes, enabledByDefault);
         }

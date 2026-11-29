@@ -1,12 +1,6 @@
 package dev.sixik.unigui.api.posteffect;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.render.shaders.ShaderHandle;
 import dev.sixik.unigui.api.render.shaders.ShaderProvider;
 import dev.sixik.unigui.api.render.shaders.ShaderProviders;
@@ -16,11 +10,11 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Стандартные UI PostEffect id и встроенные shader sources UniGUI.
+ * Standard UI PostEffect ids and built-in UniGUI shader sources.
  *
- * <p>Встроенные эффекты нужны как базовые building blocks для HUD/overlay/editor пресетов. Пользователь
- * может зарегистрировать свои {@link UiPostEffectDefinition} и {@link ShaderProvider}, но эти id дают
- * готовый минимальный набор: passthrough, tint, vignette, barrel distortion, chromatic aberration и
+ * <p>Built-in effects serve as basic building blocks for HUD/overlay/editor presets. Users
+ * can register their own {@link UiPostEffectDefinition} and {@link ShaderProvider}, while these ids provide
+ * a ready-to-use minimal set: passthrough, tint, vignette, barrel distortion, chromatic aberration, and
  * scanline.</p>
  */
 @WikiPage(
@@ -66,9 +60,9 @@ public final class UiPostEffects {
     }
 
     /**
-     * Регистрирует стандартные effects и shader provider в global registries.
+     * Registers standard effects and the shader provider in the global registries.
      *
-     * <p>Метод idempotent: его безопасно вызывать из backend constructor'а, editor startup и тестов.</p>
+     * <p>This method is idempotent: it is safe to call from a backend constructor, editor startup, and tests.</p>
      */
     @WikiMethod(
             title = "<key:ui.post.effects.method.ensure_registered.title>",
@@ -88,7 +82,9 @@ public final class UiPostEffects {
         }
     }
 
-    /** @return definition эффекта без визуального изменения */
+    /**
+     * @return definition of a passthrough effect with no visual changes
+     */
     @WikiMethod(
             title = "<key:ui.post.effects.method.passthrough.title>",
             summary = "<key:ui.post.effects.method.passthrough.summary>"
@@ -100,7 +96,9 @@ public final class UiPostEffects {
                 .build();
     }
 
-    /** @return definition эффекта цветового tint'а */
+    /**
+     * @return definition of a color tint effect
+     */
     @WikiMethod(
             title = "<key:ui.post.effects.method.tint.title>",
             summary = "<key:ui.post.effects.method.tint.summary>"
@@ -114,7 +112,9 @@ public final class UiPostEffects {
                 .build();
     }
 
-    /** @return definition виньетки по краям слоя */
+    /**
+     * @return definition of a vignette effect along layer edges
+     */
     @WikiMethod(
             title = "<key:ui.post.effects.method.vignette.title>",
             summary = "<key:ui.post.effects.method.vignette.summary>"
@@ -130,7 +130,10 @@ public final class UiPostEffects {
                         .floatValue("amount", 0.35f)))
                 .build();
     }
-    /** @return definition barrel distortion для helmet/visor эффектов */
+
+    /**
+     * @return definition of barrel distortion for helmet/visor effects
+     */
     @WikiMethod(
             title = "<key:ui.post.effects.method.barrel_distortion.title>",
             summary = "<key:ui.post.effects.method.barrel_distortion.summary>"
@@ -145,7 +148,9 @@ public final class UiPostEffects {
                 .build();
     }
 
-    /** @return definition chromatic aberration */
+    /**
+     * @return definition of chromatic aberration
+     */
     @WikiMethod(
             title = "<key:ui.post.effects.method.chromatic_aberration.title>",
             summary = "<key:ui.post.effects.method.chromatic_aberration.summary>"
@@ -159,7 +164,9 @@ public final class UiPostEffects {
                 .build();
     }
 
-    /** @return definition scanline эффекта */
+    /**
+     * @return definition of a scanline effect
+     */
     @WikiMethod(
             title = "<key:ui.post.effects.method.scanline.title>",
             summary = "<key:ui.post.effects.method.scanline.summary>"
@@ -174,7 +181,9 @@ public final class UiPostEffects {
                 .build();
     }
 
-    /** @return chain на зарегистрированный standard effect */
+    /**
+     * @return chain referencing a registered standard effect
+     */
     @WikiMethod(
             title = "<key:ui.post.effects.method.chain.title>",
             summary = "<key:ui.post.effects.method.chain.summary>"
@@ -186,7 +195,9 @@ public final class UiPostEffects {
         return UiPostEffectChain.of(effectId);
     }
 
-    /** @return shader handle на встроенный PostEffect shader */
+    /**
+     * @return shader handle referencing a built-in PostEffect shader
+     */
     @WikiMethod(
             title = "<key:ui.post.effects.method.shader.title>",
             summary = "<key:ui.post.effects.method.shader.summary>"
@@ -214,7 +225,7 @@ public final class UiPostEffects {
                 TINT, source("""
                         uniform vec4 color;
                         uniform float amount;
-
+                        
                         vec4 applyEffect(vec2 sourceUv, vec4 base) {
                             float overlayAlpha = clamp(amount * color.a, 0.0, 1.0);
                             vec3 rgb = base.rgb * (1.0 - overlayAlpha) + color.rgb * overlayAlpha;
@@ -228,7 +239,7 @@ public final class UiPostEffects {
                         uniform float softness;
                         uniform vec4 color;
                         uniform float amount;
-
+                        
                         vec4 applyEffect(vec2 sourceUv, vec4 base) {
                             float dist = distance(sourceUv, center);
                             float edge = smoothstep(max(0.0, radius - softness), max(0.001, radius), dist);
@@ -237,11 +248,11 @@ public final class UiPostEffects {
                             float alpha = base.a + (1.0 - base.a) * effectAlpha;
                             return vec4(rgb, alpha);
                         }
-                        """),                BARREL_DISTORTION, source("""
+                        """), BARREL_DISTORTION, source("""
                         uniform vec2 center;
                         uniform float strength;
                         uniform float zoom;
-
+                        
                         vec4 applyEffect(vec2 sourceUv, vec4 base) {
                             vec2 p = sourceUv - center;
                             float r2 = dot(p, p);
@@ -256,7 +267,7 @@ public final class UiPostEffects {
                 CHROMATIC_ABERRATION, source("""
                         uniform float amount;
                         uniform vec2 direction;
-
+                        
                         vec4 applyEffect(vec2 sourceUv, vec4 base) {
                             vec2 dir = direction;
                             float len = length(dir);
@@ -276,7 +287,7 @@ public final class UiPostEffects {
                         uniform float density;
                         uniform float amount;
                         uniform float phase;
-
+                        
                         vec4 applyEffect(vec2 sourceUv, vec4 base) {
                             float wave = sin((sourceUv.y + phase * 0.08) * max(1.0, density));
                             float line = 0.5 + 0.5 * wave;
@@ -288,6 +299,47 @@ public final class UiPostEffects {
                         }
                         """));
 
+        private static String source(String body) {
+            return """
+                    #version 150
+                    
+                    in vec2 uv;
+                    out vec4 FragColor;
+                    
+                    uniform sampler2D SourceTexture;
+                    uniform vec2 SourceSize;
+                    uniform float SourceFlipY;
+                    
+                    vec2 normalizedSourceUv() {
+                        vec2 sourceUv = uv * 0.5 + 0.5;
+                        if (SourceFlipY > 0.5) {
+                            sourceUv.y = 1.0 - sourceUv.y;
+                        }
+                        return clamp(sourceUv, vec2(0.0), vec2(1.0));
+                    }
+                    
+                    vec2 textureUv(vec2 sourceUv) {
+                        vec2 uvValue = clamp(sourceUv, vec2(0.0), vec2(1.0));
+                        if (SourceFlipY > 0.5) {
+                            uvValue.y = 1.0 - uvValue.y;
+                        }
+                        return uvValue;
+                    }
+                    
+                    vec4 sampleSource(vec2 sourceUv) {
+                        return texture(SourceTexture, textureUv(sourceUv));
+                    }
+                    
+                    %s
+                    
+                    void main() {
+                        vec2 sourceUv = normalizedSourceUv();
+                        vec4 base = sampleSource(sourceUv);
+                        FragColor = applyEffect(sourceUv, base);
+                    }
+                    """.formatted(body);
+        }
+
         @Override
         public Optional<ShaderSource> load(ShaderHandle handle) {
             return Optional.ofNullable(loadOrNull(handle));
@@ -298,47 +350,6 @@ public final class UiPostEffects {
             if (handle == null) return null;
             String fragment = SOURCES.get(handle.id());
             return fragment == null ? null : ShaderSource.fragment(handle.id(), fragment);
-        }
-
-        private static String source(String body) {
-            return """
-                    #version 150
-
-                    in vec2 uv;
-                    out vec4 FragColor;
-
-                    uniform sampler2D SourceTexture;
-                    uniform vec2 SourceSize;
-                    uniform float SourceFlipY;
-
-                    vec2 normalizedSourceUv() {
-                        vec2 sourceUv = uv * 0.5 + 0.5;
-                        if (SourceFlipY > 0.5) {
-                            sourceUv.y = 1.0 - sourceUv.y;
-                        }
-                        return clamp(sourceUv, vec2(0.0), vec2(1.0));
-                    }
-
-                    vec2 textureUv(vec2 sourceUv) {
-                        vec2 uvValue = clamp(sourceUv, vec2(0.0), vec2(1.0));
-                        if (SourceFlipY > 0.5) {
-                            uvValue.y = 1.0 - uvValue.y;
-                        }
-                        return uvValue;
-                    }
-
-                    vec4 sampleSource(vec2 sourceUv) {
-                        return texture(SourceTexture, textureUv(sourceUv));
-                    }
-
-                    %s
-
-                    void main() {
-                        vec2 sourceUv = normalizedSourceUv();
-                        vec4 base = sampleSource(sourceUv);
-                        FragColor = applyEffect(sourceUv, base);
-                    }
-                    """.formatted(body);
         }
     }
 }

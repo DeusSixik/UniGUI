@@ -1,11 +1,21 @@
 package dev.sixik.unigui.api.animation;
 
-/** Общий контракт управляемой анимации. */
+/**
+ * Common contract for a controllable animation.
+ */
 public interface PlayableAnimation {
-    /** Продвигает анимацию на один шаг. */
+    /**
+     * Advances the animation by one step.
+     */
     void update(float deltaSeconds);
-    /** @return завершена ли анимация или отменена */
+
+    /**
+     * @return whether the animation is finished or cancelled
+     */
     boolean isFinished();
-    /** Отменяет анимацию. */
+
+    /**
+     * Cancels the animation.
+     */
     void cancel();
 }

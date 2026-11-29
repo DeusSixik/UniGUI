@@ -3,27 +3,20 @@ package dev.sixik.unigui.cleanroom.demo;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.layout.Alignment;
-import dev.sixik.unigui.api.layout.LayoutContext;
-import dev.sixik.unigui.api.render.DrawList;
-import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderContext;
-import dev.sixik.unigui.api.render.RenderTargetOptions;
-import dev.sixik.unigui.api.widget.Visibility;
-import dev.sixik.unigui.impl.render.DefaultRenderContext;
-import dev.sixik.unigui.impl.render.WidgetTextureRenderer;
-import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.api.layout.LayoutConstraints;
+import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableColor;
-import dev.sixik.unigui.api.render.TextureFilter;
-import dev.sixik.unigui.api.render.TextureHandle;
-import dev.sixik.unigui.api.render.TextureOptions;
-import dev.sixik.unigui.api.render.TextureWrap;
+import dev.sixik.unigui.api.render.*;
 import dev.sixik.unigui.api.screen.UniScreen;
+import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.cleanroom.backend.CleanroomDynamicTextures;
 import dev.sixik.unigui.cleanroom.backend.CleanroomTextureHandle;
 import dev.sixik.unigui.impl.core.DefaultUIContext;
 import dev.sixik.unigui.impl.input.MemoryClipboardService;
+import dev.sixik.unigui.impl.render.DefaultRenderContext;
+import dev.sixik.unigui.impl.render.WidgetTextureRenderer;
+import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.StackPanel;
 import dev.sixik.unigui.widgets.containers.VBox;
@@ -46,7 +39,9 @@ public final class TextureLab {
     private TextureLab() {
     }
 
-    /** Queues the screen on the client thread. */
+    /**
+     * Queues the screen on the client thread.
+     */
     public static void open() {
         Minecraft.getMinecraft().addScheduledTask(TextureLab::openClient);
     }
@@ -99,6 +94,58 @@ public final class TextureLab {
 
         root.addChild(content);
         return root;
+    }
+
+    private static HBox row() {
+        HBox row = new HBox();
+        row.spacing(10.0f);
+        return row;
+    }
+
+    private static Widget tile(WidgetBase image, String text) {
+        image.layout(style -> style.size(TILE, TILE).flexGrow(0.0f).flexShrink(0.0f));
+        VBox tile = new VBox();
+        tile.spacing(4.0f);
+        tile.layout(style -> style.size(LayoutConstraints.AUTO, LayoutConstraints.AUTO));
+        tile.addChild(image);
+        tile.addChild(caption(text));
+        return tile;
+    }
+
+    private static Label caption(String text) {
+        Label label = new Label(text);
+        label.color(MutableColor.rgba(0.85f, 0.9f, 0.95f, 1.0f));
+        return label;
+    }
+
+    /**
+     * Red and blue squares, fully opaque.
+     */
+    private static ByteBuffer checkerPixels(int size) {
+        ByteBuffer rgba = ByteBuffer.allocate(size * size * 4);
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < size; x++) {
+                boolean red = ((x + y) & 1) == 0;
+                rgba.put((byte) (red ? 230 : 40)).put((byte) 60).put((byte) (red ? 40 : 230)).put((byte) 255);
+            }
+        }
+        rgba.flip();
+        return rgba;
+    }
+
+    /**
+     * Deterministic grey noise: enough high-frequency detail that a missing mipmap chain is visible.
+     */
+    private static ByteBuffer noisePixels(int size) {
+        ByteBuffer rgba = ByteBuffer.allocate(size * size * 4);
+        int seed = 12345;
+        for (int i = 0; i < size * size; i++) {
+            seed = seed * 1103515245 + 12345;
+            int value = (seed >>> 16) & 0xFF;
+            rgba.put((byte) value).put((byte) value).put((byte) value).put((byte) 255);
+        }
+        rgba.flip();
+        return rgba;
     }
 
     /**
@@ -197,53 +244,5 @@ public final class TextureLab {
             context.shader(SHADER, bounds.x(), bounds.y(), bounds.width(), bounds.height(),
                     dev.sixik.unigui.api.render.shaders.ShaderUniforms.create());
         }
-    }
-
-    private static HBox row() {
-        HBox row = new HBox();
-        row.spacing(10.0f);
-        return row;
-    }
-
-    private static Widget tile(WidgetBase image, String text) {
-        image.layout(style -> style.size(TILE, TILE).flexGrow(0.0f).flexShrink(0.0f));
-        VBox tile = new VBox();
-        tile.spacing(4.0f);
-        tile.layout(style -> style.size(LayoutConstraints.AUTO, LayoutConstraints.AUTO));
-        tile.addChild(image);
-        tile.addChild(caption(text));
-        return tile;
-    }
-
-    private static Label caption(String text) {
-        Label label = new Label(text);
-        label.color(MutableColor.rgba(0.85f, 0.9f, 0.95f, 1.0f));
-        return label;
-    }
-
-    /** Red and blue squares, fully opaque. */
-    private static ByteBuffer checkerPixels(int size) {
-        ByteBuffer rgba = ByteBuffer.allocate(size * size * 4);
-        for (int y = 0; y < size; y++) {
-            for (int x = 0; x < size; x++) {
-                boolean red = ((x + y) & 1) == 0;
-                rgba.put((byte) (red ? 230 : 40)).put((byte) 60).put((byte) (red ? 40 : 230)).put((byte) 255);
-            }
-        }
-        rgba.flip();
-        return rgba;
-    }
-
-    /** Deterministic grey noise: enough high-frequency detail that a missing mipmap chain is visible. */
-    private static ByteBuffer noisePixels(int size) {
-        ByteBuffer rgba = ByteBuffer.allocate(size * size * 4);
-        int seed = 12345;
-        for (int i = 0; i < size * size; i++) {
-            seed = seed * 1103515245 + 12345;
-            int value = (seed >>> 16) & 0xFF;
-            rgba.put((byte) value).put((byte) value).put((byte) value).put((byte) 255);
-        }
-        rgba.flip();
-        return rgba;
     }
 }

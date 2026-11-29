@@ -5,11 +5,7 @@ import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.Transform;
 import dev.sixik.unigui.api.render.DrawCommand;
 import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.text.FontFace;
-import dev.sixik.unigui.api.text.FontMetrics;
-import dev.sixik.unigui.api.text.RichText;
-import dev.sixik.unigui.api.text.TextBrush;
-import dev.sixik.unigui.api.text.TextRun;
+import dev.sixik.unigui.api.text.*;
 import dev.sixik.unigui.impl.text.SdfGlyph;
 import dev.sixik.unigui.impl.text.SdfGlyphProvider;
 import org.junit.jupiter.api.Test;
@@ -17,98 +13,22 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class CleanroomTextLayoutTest {
     private static final float EPS = 1.0e-4f;
     private static final float[] IDENTITY = {1, 0, 0, 1, 0, 0};
-
-    /** Vanilla-like face: every glyph is 6 wide at size 10, ascent 8, line height 10 at size 10. */
-    private static final class FixedFace implements FontFace {
-        private final String id;
-        private final float ascentRatio;
-
-        private FixedFace(String id, float ascentRatio) {
-            this.id = id;
-            this.ascentRatio = ascentRatio;
-        }
-
-        @Override
-        public String id() {
-            return id;
-        }
-
-        @Override
-        public FontMetrics metrics(float pixelSize) {
-            return new FontMetrics(pixelSize * ascentRatio, pixelSize * (1.0f - ascentRatio), 0.0f, pixelSize);
-        }
-
-        @Override
-        public float advance(int codePoint, float pixelSize) {
-            return pixelSize * 0.6f;
-        }
-    }
-
-    /** Face whose glyphs come from the test atlas: advance 48 / bearing at base size. */
-    private static final class SdfFace implements SdfGlyphProvider {
-        @Override
-        public String id() {
-            return "sdf";
-        }
-
-        @Override
-        public FontMetrics metrics(float pixelSize) {
-            return new FontMetrics(pixelSize * 0.8f, pixelSize * 0.2f, 0.0f, pixelSize);
-        }
-
-        @Override
-        public float advance(int codePoint, float pixelSize) {
-            return pixelSize * 0.5f;
-        }
-
-        @Override
-        public SdfGlyph sdfGlyph(int codePoint, int pixelSize, int spread) {
-            return null;
-        }
-    }
-
-    private record Vanilla(String text, FontFace face, float x, float top, boolean perGlyph) {
-    }
-
-    private record Quad(Object page, float x, float y, float w, float h, float u0, float v0, float u1, float v1) {
-    }
-
-    private static final class Recorder implements CleanroomTextLayout.Sink {
-        private final List<Vanilla> vanilla = new ArrayList<>();
-        private final List<Quad> quads = new ArrayList<>();
-        private final List<Object> order = new ArrayList<>();
-
-        @Override
-        public void sdfGlyph(Object page, float x, float y, float width, float height,
-                             float u0, float v0, float u1, float v1, TextRun run) {
-            Quad quad = new Quad(page, x, y, width, height, u0, v0, u1, v1);
-            quads.add(quad);
-            order.add(quad);
-        }
-
-        @Override
-        public void vanilla(String text, FontFace face, TextRun run, float x, float top, boolean perGlyph) {
-            Vanilla segment = new Vanilla(text, face, x, top, perGlyph);
-            vanilla.add(segment);
-            order.add(segment);
-        }
-    }
-
     private final CleanroomTextLayout layout = new CleanroomTextLayout();
     private final FixedFace vanillaFace = new FixedFace("vanilla", 0.8f);
     private final FixedFace fallbackFace = new FixedFace("fallback", 0.8f);
     private final Object page = new Object();
-
     private final CleanroomTextLayout.Atlas atlas = (face, codePoint) -> codePoint == '?'
             ? null
             : new CleanroomTextLayout.Glyph(page, 24, 40, 30.0f, 2.0f, -36.0f, 0.1f, 0.2f, 0.3f, 0.4f);
+
+    private static DrawCommand command(String text, float x, float y) {
+        return DrawCommand.text(text, new MutableRect(x, y, 100, 20), Paint.fill(new MutableColor(1, 1, 1, 1)));
+    }
 
     @Test
     void legacyCodes_takeNoSpaceAndStayInsideTheSegment() {
@@ -188,6 +108,7 @@ class CleanroomTextLayoutTest {
         assertTrue(runs.get(2).brush() instanceof dev.sixik.unigui.api.text.SolidTextBrush, "styles keep the colour");
         assertEquals(null, runs.get(3).brush(), "reset returns to the run colour");
     }
+
     @Test
     void vanillaRun_sitsAtBoundsAndAdvancesByFaceMetrics() {
         Recorder recorder = new Recorder();
@@ -386,7 +307,83 @@ class CleanroomTextLayoutTest {
         layout.layout(command, text, vanillaFace, fallbackFace, atlas, IDENTITY, 1.0f, 1.0f, sink);
     }
 
-    private static DrawCommand command(String text, float x, float y) {
-        return DrawCommand.text(text, new MutableRect(x, y, 100, 20), Paint.fill(new MutableColor(1, 1, 1, 1)));
+    /**
+     * Vanilla-like face: every glyph is 6 wide at size 10, ascent 8, line height 10 at size 10.
+     */
+    private static final class FixedFace implements FontFace {
+        private final String id;
+        private final float ascentRatio;
+
+        private FixedFace(String id, float ascentRatio) {
+            this.id = id;
+            this.ascentRatio = ascentRatio;
+        }
+
+        @Override
+        public String id() {
+            return id;
+        }
+
+        @Override
+        public FontMetrics metrics(float pixelSize) {
+            return new FontMetrics(pixelSize * ascentRatio, pixelSize * (1.0f - ascentRatio), 0.0f, pixelSize);
+        }
+
+        @Override
+        public float advance(int codePoint, float pixelSize) {
+            return pixelSize * 0.6f;
+        }
+    }
+
+    /**
+     * Face whose glyphs come from the test atlas: advance 48 / bearing at base size.
+     */
+    private static final class SdfFace implements SdfGlyphProvider {
+        @Override
+        public String id() {
+            return "sdf";
+        }
+
+        @Override
+        public FontMetrics metrics(float pixelSize) {
+            return new FontMetrics(pixelSize * 0.8f, pixelSize * 0.2f, 0.0f, pixelSize);
+        }
+
+        @Override
+        public float advance(int codePoint, float pixelSize) {
+            return pixelSize * 0.5f;
+        }
+
+        @Override
+        public SdfGlyph sdfGlyph(int codePoint, int pixelSize, int spread) {
+            return null;
+        }
+    }
+
+    private record Vanilla(String text, FontFace face, float x, float top, boolean perGlyph) {
+    }
+
+    private record Quad(Object page, float x, float y, float w, float h, float u0, float v0, float u1, float v1) {
+    }
+
+    private static final class Recorder implements CleanroomTextLayout.Sink {
+        private final List<Vanilla> vanilla = new ArrayList<>();
+        private final List<Quad> quads = new ArrayList<>();
+        private final List<Object> order = new ArrayList<>();
+
+        @Override
+        public void sdfGlyph(Object page, float x, float y, float width, float height,
+                             float u0, float v0, float u1, float v1, TextRun run) {
+            Quad quad = new Quad(page, x, y, width, height, u0, v0, u1, v1);
+            quads.add(quad);
+            order.add(quad);
+        }
+
+        @Override
+        public void vanilla(String text, FontFace face, TextRun run, float x, float top, boolean perGlyph) {
+            Vanilla segment = new Vanilla(text, face, x, top, perGlyph);
+            vanilla.add(segment);
+            order.add(segment);
+        }
     }
 }

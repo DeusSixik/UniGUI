@@ -6,12 +6,11 @@ import dev.sixik.unigui.api.render.DrawCommandType;
 import java.util.Arrays;
 
 /**
- * Снимок структуры draw list за последний кадр.
+ * Snapshot of the draw list structure for the latest frame.
  *
- * <p>Счётчики описывают объём работы, который backend должен выполнить: они не
- * вызывают OpenGL и не меняют порядок команд. Это позволяет использовать их
- * для поиска мест, где имеет смысл добавлять batching, кэширование или
- * instancing.</p>
+ * <p>The counters describe the amount of work the backend must perform: they do not
+ * invoke OpenGL and do not alter command order. This makes them useful for identifying
+ * places where batching, caching, or instancing would help.</p>
  */
 @AiDoc(
         summary = "Detailed read-only breakdown of draw-list structure and estimated backend work for one frame.",
@@ -94,6 +93,21 @@ public final class UiRenderSnapshot {
         this.barrierBatches = Math.max(0, barrierBatches);
         this.singletonBatches = Math.max(0, singletonBatches);
         this.maxBatchSize = Math.max(0, maxBatchSize);
+    }
+
+    private static int[] copy(int[] values) {
+        return values == null ? new int[DrawCommandType.values().length] : Arrays.copyOf(values, values.length);
+    }
+
+    private static int value(int[] values, DrawCommandType type) {
+        if (type == null || type.ordinal() >= values.length) return 0;
+        return values[type.ordinal()];
+    }
+
+    private static int sum(int[] values) {
+        int result = 0;
+        for (int value : values) result += value;
+        return result;
     }
 
     public int commandCount(DrawCommandType type) {
@@ -206,20 +220,5 @@ public final class UiRenderSnapshot {
 
     public int totalEstimatedIndices() {
         return sum(estimatedIndices);
-    }
-
-    private static int[] copy(int[] values) {
-        return values == null ? new int[DrawCommandType.values().length] : Arrays.copyOf(values, values.length);
-    }
-
-    private static int value(int[] values, DrawCommandType type) {
-        if (type == null || type.ordinal() >= values.length) return 0;
-        return values[type.ordinal()];
-    }
-
-    private static int sum(int[] values) {
-        int result = 0;
-        for (int value : values) result += value;
-        return result;
     }
 }

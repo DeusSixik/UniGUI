@@ -1,18 +1,18 @@
 package dev.sixik.unigui.api.text;
 
 import dev.sixik.unigui.api.docs.AiDoc;
-
 import dev.sixik.unigui.api.math.ColorView;
 
 /**
- * Описывает заливку текста, которую backend применяет к glyph'ам вместо обычного RGB-цвета.
+ * Describes a text fill that the backend applies to glyphs instead of a plain RGB color.
  *
- * <p>Когда brush задан, его RGB считается основным цветом текста: {@link TextRun#color()} и paint color
- * больше не перемножают цвет заливки, а участвуют только своей alpha-компонентой. Это позволяет делать
- * чистые градиенты и будущие shader/text effects без случайного смешивания с цветом виджета.</p>
+ * <p>When a brush is set, its RGB serves as the primary text color: {@link TextRun#color()} and
+ * the paint color no longer multiply the fill color, contributing only their alpha components.
+ * This allows clean gradients and future shader/text effects without unintended tinting from the
+ * widget color.</p>
  *
- * <p>На backend'ах без поддержки brush значение деградирует до обычного цвета paint/run.
- * Minecraft backend поддерживает {@link LinearGradientTextBrush} для SDF и vanilla font path.</p>
+ * <p>On backends without brush support, the value falls back to the regular paint/run color.
+ * The Minecraft backend supports {@link LinearGradientTextBrush} for both SDF and vanilla font paths.</p>
  */
 @AiDoc(
         summary = "Procedural fill brush for styling text glyphs with solid colors, multi-color linear gradients, or custom shaders.",
@@ -22,27 +22,20 @@ import dev.sixik.unigui.api.math.ColorView;
 )
 public interface TextBrush {
     /**
-     * Создаёт независимую копию brush'а для immutable rich-text snapshot'ов.
-     *
-     * @return копия brush'а
-     */
-    TextBrush copy();
-
-    /**
-     * Создаёт solid brush. Обычно достаточно {@link TextRun#color()}, но этот вариант удобен
-     * для API, где все варианты заливки представлены одним типом.
+     * Creates a solid brush. Usually {@link TextRun#color()} is sufficient, but this variant is
+     * convenient for APIs where all fill options share a single type.
      */
     static TextBrush solid(ColorView color) {
         return new SolidTextBrush(color);
     }
 
     /**
-     * Создаёт линейный градиент, растянутый по bounds текстовой команды.
+     * Creates a linear gradient stretched across the text command's bounds.
      *
-     * @param startColor цвет в начале направления
-     * @param endColor цвет в конце направления
-     * @param angleDegrees угол направления в градусах; {@code 0} идёт слева направо,
-     *                     {@code 90} — сверху вниз
+     * @param startColor   color at the start of the direction
+     * @param endColor     color at the end of the direction
+     * @param angleDegrees direction angle in degrees; {@code 0} runs left-to-right,
+     *                     {@code 90} runs top-to-bottom
      * @return gradient brush
      */
     static TextBrush linearGradient(ColorView startColor, ColorView endColor, float angleDegrees) {
@@ -50,34 +43,43 @@ public interface TextBrush {
     }
 
     /**
-     * Разбирает XML/XAML-строку brush'а.
+     * Parses an XML/XAML brush string.
      *
-     * <p>Поддерживаются {@code solid(#RRGGBB)}, bare {@code #RRGGBB} и
-     * {@code linear-gradient(#RRGGBB, #RRGGBB, angle)}. Пустая строка и {@code none}
-     * возвращают {@code null}, что сбрасывает brush.</p>
+     * <p>Supports {@code solid(#RRGGBB)}, bare {@code #RRGGBB}, and
+     * {@code linear-gradient(#RRGGBB, #RRGGBB, angle)}. An empty string or {@code none}
+     * returns {@code null}, clearing the brush.</p>
      *
-     * @param value строковое описание brush'а
-     * @return brush или {@code null}
+     * @param value string representation of the brush
+     * @return parsed brush, or {@code null}
      */
     static TextBrush parse(String value) {
         return TextBrushParser.parse(value);
     }
 
     /**
-     * Делает immutable snapshot цвета, чтобы rich-text не зависел от дальнейших изменений MutableColor.
+     * Creates an immutable snapshot of a color so rich text is unaffected by subsequent MutableColor mutations.
      */
     static ColorView snapshot(ColorView color) {
         return color == null ? null : new ColorSnapshot(color.r(), color.g(), color.b(), color.a());
     }
 
     /**
-     * Делает snapshot цвета или возвращает opaque white как нейтральный цвет заливки.
+     * Creates a color snapshot or returns opaque white as a neutral fill color.
      */
     static ColorView snapshotOrWhite(ColorView color) {
         return color == null ? new ColorSnapshot(1.0f, 1.0f, 1.0f, 1.0f) : snapshot(color);
     }
 
-    /** Immutable snapshot цвета brush'а. */
+    /**
+     * Creates an independent copy of the brush for immutable rich-text snapshots.
+     *
+     * @return copy of the brush
+     */
+    TextBrush copy();
+
+    /**
+     * Immutable snapshot of a brush color.
+     */
     record ColorSnapshot(float r, float g, float b, float a) implements ColorView {
     }
 }

@@ -1,18 +1,19 @@
 package dev.sixik.unigui.api.render;
 
-import dev.sixik.unigui.api.docs.AiDoc;
+import dev.sixik.unigui.api.docs.*;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
 /**
- * Изменяемый builder векторного path'а для {@link DrawCommandType#PATH}.
+ * Mutable vector path builder for {@link DrawCommandType#PATH}.
  *
- * <p>Path хранит последовательность {@link Element}: move, line, quadratic, cubic и close. Он не
- * выполняет tessellation сам; backend или {@link RenderContext} решает, как превратить path в draw
- * commands. {@link DrawList} держит один shared path builder для ImGui-like API, а виджеты могут
- * создавать отдельные {@code VectorPath} объекты для повторного использования.</p>
+ * <p>The path stores a sequence of {@link Element}s: move, line, quadratic, cubic, and close. It does not
+ * perform tessellation itself; the backend or {@link RenderContext} decides how to convert the path into
+ * draw commands. {@link DrawList} holds one shared path builder for an ImGui-style API, while widgets may
+ * allocate standalone {@code VectorPath} instances for reuse.</p>
  */
 @AiDoc(
         summary = "Mutable 2D vector path builder supporting lines, quadratic/cubic beziers, arcs, rects, and subpath closing.",
@@ -27,17 +28,28 @@ import java.util.Objects;
         },
         related = {"DrawList", "DrawCommand", "DrawScope"}
 )
+@WikiPage(
+        title = "VectorPath",
+        slug = "vector-path",
+        category = "<key:core.render.category>",
+        summary = "<key:vector.path.summary>",
+        order = 60)
+@WikiSection(title = "<key:vector.path.section.overview.title>", markdown = "<key:vector.path.section.overview.body>", order = 10)
+@WikiExample(title = "<key:vector.path.example.basic.title>", code = "<key:vector.path.example.basic.code>", order = 10)
+@WikiLink(label = "DrawScope", target = "page:draw-scope")
+@WikiLink(label = "DrawList", target = "page:draw-list")
+@WikiLink(label = "Paint", target = "page:paint")
 public final class VectorPath {
     private final ObjectArrayList<Element> elements = new ObjectArrayList<>();
     private final List<Element> elementsView = Collections.unmodifiableList(elements);
     private Runnable onChanged;
 
     /**
-     * Добавляет move-to элемент.
+     * Appends a move-to element.
      *
-     * @param x X-координата
-     * @param y Y-координата
-     * @return этот path для fluent-настройки
+     * @param x X coordinate
+     * @param y Y coordinate
+     * @return this path for fluent configuration
      */
     public VectorPath moveTo(float x, float y) {
         elements.add(Element.moveTo(x, y));
@@ -46,11 +58,11 @@ public final class VectorPath {
     }
 
     /**
-     * Добавляет line-to элемент.
+     * Appends a line-to element.
      *
-     * @param x X-координата конца линии
-     * @param y Y-координата конца линии
-     * @return этот path для fluent-настройки
+     * @param x X coordinate of the line end
+     * @param y Y coordinate of the line end
+     * @return this path for fluent configuration
      */
     public VectorPath lineTo(float x, float y) {
         elements.add(Element.lineTo(x, y));
@@ -59,13 +71,13 @@ public final class VectorPath {
     }
 
     /**
-     * Добавляет quadratic bezier элемент.
+     * Appends a quadratic Bezier element.
      *
-     * @param controlX X-координата управляющей точки
-     * @param controlY Y-координата управляющей точки
-     * @param x X конечной точки
-     * @param y Y конечной точки
-     * @return этот path для fluent-настройки
+     * @param controlX control point X coordinate
+     * @param controlY control point Y coordinate
+     * @param x        end point X coordinate
+     * @param y        end point Y coordinate
+     * @return this path for fluent configuration
      */
     public VectorPath quadraticTo(float controlX, float controlY, float x, float y) {
         elements.add(Element.quadraticTo(controlX, controlY, x, y));
@@ -74,15 +86,15 @@ public final class VectorPath {
     }
 
     /**
-     * Добавляет cubic bezier элемент.
+     * Appends a cubic Bezier element.
      *
-     * @param controlX1 X первого control point
-     * @param controlY1 Y первого control point
-     * @param controlX2 X второго control point
-     * @param controlY2 Y второго control point
-     * @param x X конечной точки
-     * @param y Y конечной точки
-     * @return этот path для fluent-настройки
+     * @param controlX1 first control point X
+     * @param controlY1 first control point Y
+     * @param controlX2 second control point X
+     * @param controlY2 second control point Y
+     * @param x         end point X
+     * @param y         end point Y
+     * @return this path for fluent configuration
      */
     public VectorPath cubicTo(float controlX1, float controlY1, float controlX2, float controlY2, float x, float y) {
         elements.add(Element.cubicTo(controlX1, controlY1, controlX2, controlY2, x, y));
@@ -91,9 +103,9 @@ public final class VectorPath {
     }
 
     /**
-     * Закрывает текущий contour.
+     * Closes the current contour.
      *
-     * @return этот path для fluent-настройки
+     * @return this path for fluent configuration
      */
     public VectorPath close() {
         elements.add(Element.close());
@@ -102,9 +114,9 @@ public final class VectorPath {
     }
 
     /**
-     * Очищает path.
+     * Clears the path.
      *
-     * @return этот path для fluent-настройки
+     * @return this path for fluent configuration
      */
     public VectorPath clear() {
         if (elements.isEmpty()) return this;
@@ -114,10 +126,10 @@ public final class VectorPath {
     }
 
     /**
-     * Заменяет содержимое path'а элементами другого path'а.
+     * Replaces the path contents with elements from another path.
      *
-     * @param other источник элементов
-     * @return этот path для fluent-настройки
+     * @param other source of elements
+     * @return this path for fluent configuration
      */
     public VectorPath set(VectorPath other) {
         Objects.requireNonNull(other, "other");
@@ -127,42 +139,50 @@ public final class VectorPath {
         return this;
     }
 
-    /** @return read-only view элементов path'а */
+    /**
+     * @return unmodifiable view of path elements
+     */
     public List<Element> elements() {
         return elementsView;
     }
 
     /**
-     * Возвращает raw array fastutil-списка для горячих backend loops.
+     * Returns the raw backing array of the fastutil list for hot backend loops.
      *
-     * @return внутренний массив; читать только первые {@link #size()} элементов
+     * @return backing array; read only the first {@link #size()} elements
      */
     public Object[] elementElements() {
         return elements.elements();
     }
 
-    /** @return {@code true}, если path не содержит элементов */
+    /**
+     * @return {@code true} if the path contains no elements
+     */
     public boolean isEmpty() {
         return elements.isEmpty();
     }
 
-    /** @return количество элементов path'а */
+    /**
+     * @return number of path elements
+     */
     public int size() {
         return elements.size();
     }
 
     /**
-     * Назначает callback изменения path'а.
+     * Assigns a change callback for the path.
      *
-     * @param onChanged callback или {@code null}
-     * @return этот path для fluent-настройки
+     * @param onChanged callback or {@code null}
+     * @return this path for fluent configuration
      */
     public VectorPath onChanged(Runnable onChanged) {
         this.onChanged = onChanged;
         return this;
     }
 
-    /** @return независимая копия path'а без callback'а */
+    /**
+     * @return independent copy of the path without the callback
+     */
     public VectorPath copy() {
         VectorPath copy = new VectorPath();
         copy.elements.addAll(elements);
@@ -173,26 +193,38 @@ public final class VectorPath {
         if (onChanged != null) onChanged.run();
     }
 
-    /** Тип path-элемента. */
+    /**
+     * Path element verb type.
+     */
     public enum Verb {
-        /** Перенести cursor без линии. */
+        /**
+         * Move the cursor without drawing a line.
+         */
         MOVE_TO,
-        /** Добавить прямой сегмент. */
+        /**
+         * Append a straight line segment.
+         */
         LINE_TO,
-        /** Добавить quadratic bezier. */
+        /**
+         * Append a quadratic Bezier curve.
+         */
         QUADRATIC_TO,
-        /** Добавить cubic bezier. */
+        /**
+         * Append a cubic Bezier curve.
+         */
         CUBIC_TO,
-        /** Закрыть текущий contour. */
+        /**
+         * Close the current contour.
+         */
         CLOSE
     }
 
     /**
-     * Один элемент векторного path'а.
+     * Single element of a vector path.
      *
-     * <p>Поля {@code x1/y1}, {@code x2/y2}, {@code x3/y3} имеют разный смысл в зависимости от
-     * {@link #verb()}: для line/move используется первая пара, для quadratic - control и end,
-     * для cubic - две control пары и end.</p>
+     * <p>Fields {@code x1/y1}, {@code x2/y2}, and {@code x3/y3} carry different meanings depending on
+     * {@link #verb()}: for line/move the first pair is used, for quadratic the control and end points,
+     * and for cubic two control pairs and the end point.</p>
      */
     public static final class Element {
         private final Verb verb;
@@ -214,83 +246,99 @@ public final class VectorPath {
         }
 
         /**
-         * @param x X-позиция cursor
-         * @param y Y-позиция cursor
-         * @return move-to элемент
+         * @param x cursor X position
+         * @param y cursor Y position
+         * @return move-to element
          */
         public static Element moveTo(float x, float y) {
             return new Element(Verb.MOVE_TO, x, y, 0.0f, 0.0f, 0.0f, 0.0f);
         }
 
         /**
-         * @param x X конечной точки
-         * @param y Y конечной точки
-         * @return line-to элемент
+         * @param x end point X
+         * @param y end point Y
+         * @return line-to element
          */
         public static Element lineTo(float x, float y) {
             return new Element(Verb.LINE_TO, x, y, 0.0f, 0.0f, 0.0f, 0.0f);
         }
 
         /**
-         * @param controlX X-координата управляющей точки
-         * @param controlY Y-координата управляющей точки
-         * @param x X конечной точки
-         * @param y Y конечной точки
-         * @return quadratic элемент
+         * @param controlX control point X coordinate
+         * @param controlY control point Y coordinate
+         * @param x        end point X
+         * @param y        end point Y
+         * @return quadratic element
          */
         public static Element quadraticTo(float controlX, float controlY, float x, float y) {
             return new Element(Verb.QUADRATIC_TO, controlX, controlY, x, y, 0.0f, 0.0f);
         }
 
         /**
-         * @param controlX1 X первого control point
-         * @param controlY1 Y первого control point
-         * @param controlX2 X второго control point
-         * @param controlY2 Y второго control point
-         * @param x X конечной точки
-         * @param y Y конечной точки
-         * @return cubic элемент
+         * @param controlX1 first control point X
+         * @param controlY1 first control point Y
+         * @param controlX2 second control point X
+         * @param controlY2 second control point Y
+         * @param x         end point X
+         * @param y         end point Y
+         * @return cubic element
          */
         public static Element cubicTo(float controlX1, float controlY1, float controlX2, float controlY2, float x, float y) {
             return new Element(Verb.CUBIC_TO, controlX1, controlY1, controlX2, controlY2, x, y);
         }
 
-        /** @return close элемент */
+        /**
+         * @return close element
+         */
         public static Element close() {
             return new Element(Verb.CLOSE, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
         }
 
-        /** @return тип элемента */
+        /**
+         * @return element verb type
+         */
         public Verb verb() {
             return verb;
         }
 
-        /** @return первая X-координата элемента */
+        /**
+         * @return first X coordinate of the element
+         */
         public float x1() {
             return x1;
         }
 
-        /** @return первая Y-координата элемента */
+        /**
+         * @return first Y coordinate of the element
+         */
         public float y1() {
             return y1;
         }
 
-        /** @return вторая X-координата элемента */
+        /**
+         * @return second X coordinate of the element
+         */
         public float x2() {
             return x2;
         }
 
-        /** @return вторая Y-координата элемента */
+        /**
+         * @return second Y coordinate of the element
+         */
         public float y2() {
             return y2;
         }
 
-        /** @return третья X-координата элемента */
+        /**
+         * @return third X coordinate of the element
+         */
         public float x3() {
             return x3;
         }
 
-        /** @return третья Y-координата элемента */
+        /**
+         * @return third Y coordinate of the element
+         */
         public float y3() {
             return y3;
         }

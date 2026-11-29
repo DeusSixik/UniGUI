@@ -1,26 +1,28 @@
 package dev.sixik.unigui.api.render;
 
 /**
- * Render target, жизненным циклом которого владеет UniGUI/runtime.
+ * Render target whose lifecycle is managed by UniGUI/runtime.
  *
- * <p>Managed target можно resize'ить и закрывать. Он используется для offscreen render, cached subtree,
- * blur/composite passes и других сценариев, где backend создаёт временный framebuffer.</p>
+ * <p>A managed target can be resized and closed. It is used for offscreen rendering, cached subtrees,
+ * blur/composite passes, and other scenarios where the backend allocates a temporary framebuffer.</p>
  */
 public interface ManagedRenderTarget extends RenderTarget, AutoCloseable {
     /**
-     * Меняет размер target'а.
+     * Resizes the target.
      *
-     * @param width новая ширина в backend pixels
-     * @param height новая высота в backend pixels
+     * @param width  new width in backend pixels
+     * @param height new height in backend pixels
      */
     void resize(int width, int height);
 
     /**
-     * @return {@code true}, если target уже освобождён
+     * @return {@code true} if the target has already been disposed
      */
     boolean isDisposed();
 
-    /** Освобождает backend resources target'а. */
+    /**
+     * Releases backend resources of the target.
+     */
     @Override
     void close();
 }

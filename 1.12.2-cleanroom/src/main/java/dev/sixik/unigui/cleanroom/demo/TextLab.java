@@ -39,7 +39,9 @@ public final class TextLab {
     private TextLab() {
     }
 
-    /** Queues the screen on the client thread. */
+    /**
+     * Queues the screen on the client thread.
+     */
     public static void open() {
         Minecraft.getMinecraft().addScheduledTask(TextLab::openClient);
     }
@@ -51,16 +53,6 @@ public final class TextLab {
         board.layout(style -> style.sizePercent(100.0f, 100.0f).align(Alignment.START, Alignment.START));
         root.addChild(board);
         new UniScreen("", root, new DefaultUIContext(new MemoryClipboardService())).openGui();
-    }
-
-    /** One labelled sample. */
-    private record Row(String caption, float height, Sample sample) {
-    }
-
-    /** Draws a sample at the given top-left corner. */
-    @FunctionalInterface
-    private interface Sample {
-        void draw(RenderContext context, float x, float y);
     }
 
     private static List<Row> rows() {
@@ -133,7 +125,23 @@ public final class TextLab {
                 context.text(text.get(), x, y, COLUMN_WIDTH - 8.0f, height, Paint.fill(WHITE)));
     }
 
-    /** Lays the rows out in columns and draws them; a row that throws shows the error instead. */
+    /**
+     * Draws a sample at the given top-left corner.
+     */
+    @FunctionalInterface
+    private interface Sample {
+        void draw(RenderContext context, float x, float y);
+    }
+
+    /**
+     * One labelled sample.
+     */
+    private record Row(String caption, float height, Sample sample) {
+    }
+
+    /**
+     * Lays the rows out in columns and draws them; a row that throws shows the error instead.
+     */
     private static final class Board extends WidgetBase {
         private final List<Row> rows;
 

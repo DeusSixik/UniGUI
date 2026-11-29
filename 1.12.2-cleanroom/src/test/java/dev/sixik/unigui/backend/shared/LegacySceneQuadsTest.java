@@ -2,15 +2,7 @@ package dev.sixik.unigui.backend.shared;
 
 import dev.sixik.unigui.api.math.Aabb;
 import dev.sixik.unigui.api.math.MutableVec3;
-import dev.sixik.unigui.api.scene.BlockNode;
-import dev.sixik.unigui.api.scene.Camera3D;
-import dev.sixik.unigui.api.scene.Material;
-import dev.sixik.unigui.api.scene.Mesh3D;
-import dev.sixik.unigui.api.scene.Scene;
-import dev.sixik.unigui.api.scene.ScenePicker;
-import dev.sixik.unigui.api.scene.BlockSpec;
-import dev.sixik.unigui.api.scene.ScenePlatform;
-import dev.sixik.unigui.api.scene.StructureNode;
+import dev.sixik.unigui.api.scene.*;
 import org.junit.jupiter.api.Test;
 
 import java.util.stream.IntStream;
@@ -18,6 +10,27 @@ import java.util.stream.IntStream;
 import static org.junit.jupiter.api.Assertions.*;
 
 class LegacySceneQuadsTest {
+    /**
+     * @param z plane depth in block units.
+     * @return accumulator containing one quad.
+     */
+    private static LegacySceneQuads quad(float z) {
+        LegacySceneQuads quads = new LegacySceneQuads();
+        appendQuad(quads, z);
+        return quads;
+    }
+
+    /**
+     * @param quads destination for the four vertices.
+     * @param z     plane depth in block units.
+     */
+    private static void appendQuad(LegacySceneQuads quads, float z) {
+        quads.vertex(0, 0, z, 0.25f, 0.5f, 0, 0, 1, 0xFFAABBCC);
+        quads.vertex(1, 0, z, 0.5f, 0.5f, 0, 0, 1, 0xFFAABBCC);
+        quads.vertex(1, 1, z, 0.5f, 0.25f, 0, 0, 1, 0xFFAABBCC);
+        quads.vertex(0, 1, z, 0.25f, 0.25f, 0, 0, 1, 0xFFAABBCC);
+    }
+
     @Test
     void build_twoQuads_preservesWindingAtlasCoordinatesAndBounds() {
         LegacySceneQuads quads = quad(1);
@@ -108,57 +121,58 @@ class LegacySceneQuadsTest {
         assertTrue(models.section(structure, section).isEmpty());
     }
 
-    /** @param z plane depth in block units.
-     * @return accumulator containing one quad.
+    /**
+     * Model source independent of Minecraft's resource manager.
      */
-    private static LegacySceneQuads quad(float z) {
-        LegacySceneQuads quads = new LegacySceneQuads();
-        appendQuad(quads, z);
-        return quads;
-    }
-
-    /** @param quads destination for the four vertices.
-     * @param z plane depth in block units.
-     */
-    private static void appendQuad(LegacySceneQuads quads, float z) {
-        quads.vertex(0, 0, z, 0.25f, 0.5f, 0, 0, 1, 0xFFAABBCC);
-        quads.vertex(1, 0, z, 0.5f, 0.5f, 0, 0, 1, 0xFFAABBCC);
-        quads.vertex(1, 1, z, 0.5f, 0.25f, 0, 0, 1, 0xFFAABBCC);
-        quads.vertex(0, 1, z, 0.25f, 0.25f, 0, 0, 1, 0xFFAABBCC);
-    }
-
-    /** Model source independent of Minecraft's resource manager. */
     private static final class TestBaker implements LegacyBlockModels.Baker {
-        /** Reload counter driven by the test. */
+        /**
+         * Reload counter driven by the test.
+         */
         private int generation;
-        /** Number of bake calls. */
+        /**
+         * Number of bake calls.
+         */
         private int bakes;
-        /** Whether the next bake reports a block without geometry. */
+        /**
+         * Whether the next bake reports a block without geometry.
+         */
         private boolean empty;
-        /** Whether bakes produce the -X and +X faces of a unit cube instead of one quad. */
+        /**
+         * Whether bakes produce the -X and +X faces of a unit cube instead of one quad.
+         */
         private boolean sides;
-        /** Whether every block is an opaque cube. */
+        /**
+         * Whether every block is an opaque cube.
+         */
         private boolean opaque = true;
 
-        /** {@inheritDoc} */
+        /**
+         * {@inheritDoc}
+         */
         @Override
         public boolean isOpaqueCube(Object state) {
             return opaque;
         }
 
-        /** {@inheritDoc} */
+        /**
+         * {@inheritDoc}
+         */
         @Override
         public ScenePlatform platform() {
             return null;
         }
 
-        /** {@inheritDoc} */
+        /**
+         * {@inheritDoc}
+         */
         @Override
         public int resourceGeneration() {
             return generation;
         }
 
-        /** {@inheritDoc} */
+        /**
+         * {@inheritDoc}
+         */
         @Override
         public LegacyBlockModels.Surface bake(Object state) {
             bakes++;

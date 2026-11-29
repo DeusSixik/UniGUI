@@ -1,12 +1,8 @@
 package dev.sixik.unigui.tests;
 
-import dev.sixik.unigui.api.scene.BlockNode;
-import dev.sixik.unigui.api.scene.EntityNode;
-import dev.sixik.unigui.api.scene.ItemNode;
-import dev.sixik.unigui.api.scene.ScenePlatform;
-import dev.sixik.unigui.api.scene.StructureNode;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.FramePhase;
+import dev.sixik.unigui.api.scene.*;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftScene;
 import dev.sixik.unigui.demo.ui.scene.SceneShowcase;
 import dev.sixik.unigui.widgets.rendering.Scene3D;
@@ -17,11 +13,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Проверяет, что общая демонстрация 3D-сцены собирается из строк текущей версии без ошибок.

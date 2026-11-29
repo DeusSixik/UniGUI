@@ -1,18 +1,13 @@
 package dev.sixik.unigui.api.render;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.math.MutableRect;
 
 /**
- * Backend-neutral handle текстуры.
+ * Backend-neutral texture handle.
  *
- * <p>UniGUI хранит в draw-командах только этот контракт. Реальный OpenGL/Minecraft/native объект
- * может быть доступен через {@link #nativeHandle()}, но виджеты не должны зависеть от его типа.</p>
+ * <p>UniGUI stores only this contract in draw commands. The underlying OpenGL/Minecraft/native object
+ * may be exposed via {@link #nativeHandle()}, but widgets must not depend on its concrete type.</p>
  */
 @AiDoc(
         summary = "Backend-neutral texture handle representing 2D image assets for UI drawing, batching, and sampling.",
@@ -68,7 +63,7 @@ import dev.sixik.unigui.api.math.MutableRect;
         order = 10)
 public interface TextureHandle {
     /**
-     * @return стабильный id текстуры
+     * @return stable texture id
      */
     @WikiMethod(
             title = "<key:texture.handle.method.id.title>",
@@ -80,7 +75,7 @@ public interface TextureHandle {
     String id();
 
     /**
-     * @return ширина текстуры в пикселях
+     * @return texture width in pixels
      */
     @WikiMethod(
             title = "<key:texture.handle.method.width.title>",
@@ -92,7 +87,7 @@ public interface TextureHandle {
     int width();
 
     /**
-     * @return высота текстуры в пикселях
+     * @return texture height in pixels
      */
     @WikiMethod(
             title = "<key:texture.handle.method.height.title>",
@@ -104,7 +99,7 @@ public interface TextureHandle {
     int height();
 
     /**
-     * @return sampling/wrap параметры текстуры
+     * @return texture sampling/wrap parameters
      */
     @WikiMethod(
             title = "<key:texture.handle.method.options.title>",
@@ -118,9 +113,9 @@ public interface TextureHandle {
     }
 
     /**
-     * Возвращает backend-specific handle.
+     * Returns the backend-specific handle.
      *
-     * @return native texture object или {@code null}
+     * @return native texture object or {@code null}
      */
     @WikiMethod(
             title = "<key:texture.handle.method.native_handle.title>",
@@ -134,26 +129,26 @@ public interface TextureHandle {
     }
 
     /**
-     * Возвращает физическую текстуру, которую backend должен привязать.
+     * Returns the physical texture that the backend must bind.
      *
-     * <p>Обычный handle возвращает себя. Виды ({@link TextureRegion}, {@link AnimatedTexture}) возвращают
-     * текстуру-источник (атлас или sprite sheet), а их UV-область даёт {@link #resolveUv(MutableRect)}.
-     * {@link DrawList} подменяет вид на {@code base()} до того, как команда попадёт в backend.</p>
+     * <p>A regular handle returns itself. Views ({@link TextureRegion}, {@link AnimatedTexture}) return
+     * the source texture (atlas or sprite sheet), while their UV region is provided by {@link #resolveUv(MutableRect)}.
+     * {@link DrawList} substitutes the view with {@code base()} before the command reaches the backend.</p>
      *
-     * @return физическая текстура; для обычного handle — {@code this}
+     * @return physical texture; for a regular handle, {@code this}
      */
     default TextureHandle base() {
         return this;
     }
 
     /**
-     * Записывает UV-область этого handle внутри {@link #base()}.
+     * Writes the UV region of this handle within {@link #base()}.
      *
-     * <p>Для анимированных текстур результат зависит от текущего тика {@link TextureClock}.
-     * Обычный handle занимает всю текстуру, поэтому ничего не записывает.</p>
+     * <p>For animated textures the result depends on the current {@link TextureClock} tick.
+     * A regular handle spans the entire texture and therefore writes nothing.</p>
      *
-     * @param out прямоугольник {@code u, v, uWidth, vHeight} в нормализованных координатах {@code 0..1}
-     * @return {@code true}, если handle — вид и {@code out} заполнен; {@code false} для полной текстуры
+     * @param out rectangle {@code u, v, uWidth, vHeight} in normalized {@code 0..1} coordinates
+     * @return {@code true} if the handle is a view and {@code out} was populated; {@code false} for a full texture
      */
     default boolean resolveUv(MutableRect out) {
         return false;

@@ -9,19 +9,6 @@ import java.util.Objects;
  */
 public final class NodeGraphRegionChangedEvent extends BaseEvent implements RoutableWidgetEvent {
     public static final EventType<NodeGraphRegionChangedEvent> TYPE = EventType.create("node_graph.region_changed");
-
-    /**
-     * Что произошло с регионом.
-     */
-    public enum Kind {
-        ADDED,
-        REMOVED,
-        MOVED,
-        RESIZED,
-        /** Изменился заголовок или комментарий. */
-        EDITED
-    }
-
     private final Widget target;
     private final Widget currentTarget;
     private final EventPhase phase;
@@ -112,5 +99,19 @@ public final class NodeGraphRegionChangedEvent extends BaseEvent implements Rout
                 regionId, kind, x, y, width, height);
         if (isCancelled()) event.cancel();
         return event;
+    }
+
+    /**
+     * Что произошло с регионом.
+     */
+    public enum Kind {
+        ADDED,
+        REMOVED,
+        MOVED,
+        RESIZED,
+        /**
+         * Изменился заголовок или комментарий.
+         */
+        EDITED
     }
 }

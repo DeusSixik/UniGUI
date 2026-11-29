@@ -1,8 +1,19 @@
 package dev.sixik.unigui.api.style;
 
+import dev.sixik.unigui.api.docs.AiDoc;
+
 /**
- * Неизменяемая группа типографических визуальных токенов темы.
+ * Immutable group of typography visual tokens for a theme.
  */
+@AiDoc(
+        summary = "Immutable group of font size and weight design tokens.",
+        purpose = "Provides standardized typography tokens (`bodySize`, `smallSize`, `titleSize`, `bodyWeight`) inside `ThemeTokens`.",
+        useWhen = "Configure or read shared text sizes and body font weight for a `ThemeTokens` snapshot.",
+        criticalRules = {
+                "Font sizes must be finite and strictly positive; `bodyWeight` must be between 100 and 900.",
+                "Use `toBuilder()` to derive a modified copy without mutating existing snapshots."
+        },
+        related = {"ThemeTokens", "ThemeColors", "ThemeShapes", "ThemeSpacing"})
 public final class ThemeTypography {
     private final float bodySize;
     private final float smallSize;
@@ -20,49 +31,56 @@ public final class ThemeTypography {
     }
 
     /**
-     * @return builder с базовыми значениями типографики
+     * @return builder initialized with default typography values
      */
     public static Builder builder() {
         return new Builder();
     }
 
+    private static float positive(float value, String name) {
+        if (!Float.isFinite(value) || value <= 0.0f) {
+            throw new IllegalArgumentException(name + " must be finite and positive");
+        }
+        return value;
+    }
+
     /**
-     * @return размер основного текста
+     * @return primary body text size
      */
     public float bodySize() {
         return bodySize;
     }
 
     /**
-     * @return размер вторичного текста
+     * @return secondary/small text size
      */
     public float smallSize() {
         return smallSize;
     }
 
     /**
-     * @return размер заголовка
+     * @return title text size
      */
     public float titleSize() {
         return titleSize;
     }
 
     /**
-     * @return насыщенность основного текста
+     * @return primary body font weight
      */
     public int bodyWeight() {
         return bodyWeight;
     }
 
     /**
-     * @return builder, инициализированный значениями группы
+     * @return builder initialized with this group's values
      */
     public Builder toBuilder() {
         return new Builder().bodySize(bodySize).smallSize(smallSize).titleSize(titleSize).bodyWeight(bodyWeight);
     }
 
     /**
-     * Изменяемый сборщик типографических токенов до публикации снимка.
+     * Mutable builder for typography tokens prior to publishing an immutable snapshot.
      */
     public static final class Builder {
         private float bodySize = 14.0f;
@@ -71,7 +89,7 @@ public final class ThemeTypography {
         private int bodyWeight = 400;
 
         /**
-         * Задаёт размер основного текста.
+         * Sets the primary body text size.
          */
         public Builder bodySize(float value) {
             bodySize = value;
@@ -79,7 +97,7 @@ public final class ThemeTypography {
         }
 
         /**
-         * Задаёт размер вторичного текста.
+         * Sets the secondary/small text size.
          */
         public Builder smallSize(float value) {
             smallSize = value;
@@ -87,7 +105,7 @@ public final class ThemeTypography {
         }
 
         /**
-         * Задаёт размер заголовка.
+         * Sets the title text size.
          */
         public Builder titleSize(float value) {
             titleSize = value;
@@ -95,7 +113,7 @@ public final class ThemeTypography {
         }
 
         /**
-         * Задаёт насыщенность основного текста.
+         * Sets the primary body font weight.
          */
         public Builder bodyWeight(int value) {
             bodyWeight = value;
@@ -103,17 +121,10 @@ public final class ThemeTypography {
         }
 
         /**
-         * @return неизменяемая группа типографики
+         * @return immutable typography token group
          */
         public ThemeTypography build() {
             return new ThemeTypography(this);
         }
-    }
-
-    private static float positive(float value, String name) {
-        if (!Float.isFinite(value) || value <= 0.0f) {
-            throw new IllegalArgumentException(name + " must be finite and positive");
-        }
-        return value;
     }
 }

@@ -14,10 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Живой виджет, загруженный из документа, сохраняется обратно без потери смысла: привязки и команды остаются
@@ -37,8 +34,10 @@ final class FidelityTest {
         data.mutable("user.name", String.class, "Steve");
         data.mutable("volume", Float.class, 0.5f);
         XamlCommandRegistry commands = XamlCommandRegistry.empty()
-                .register("shop.buy", (source, event) -> { })
-                .register("save", (source, event) -> { });
+                .register("shop.buy", (source, event) -> {
+                })
+                .register("save", (source, event) -> {
+                });
         return LoadOptions.DEFAULT.bindingContext(data).commands(commands);
     }
 

@@ -30,7 +30,9 @@ public final class PostEffectLab {
     private PostEffectLab() {
     }
 
-    /** Advances to the next effect on the client thread; returns a short description for chat. */
+    /**
+     * Advances to the next effect on the client thread; returns a short description for chat.
+     */
     public static String next() {
         Minecraft.getMinecraft().addScheduledTask(PostEffectLab::advance);
         int upcoming = step + 1;
@@ -51,7 +53,9 @@ public final class PostEffectLab {
         registration = UniScreenOverlayRender.register(layer);
     }
 
-    /** A window-sized panel: vertical gradient, thin frame, a diagonal and a label. */
+    /**
+     * A window-sized panel: vertical gradient, thin frame, a diagonal and a label.
+     */
     private static final class Panel extends WidgetBase {
         private float phase;
 

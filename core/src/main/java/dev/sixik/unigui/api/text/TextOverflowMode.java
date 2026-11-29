@@ -6,11 +6,11 @@ import dev.sixik.unigui.api.docs.WikiPage;
 import dev.sixik.unigui.api.docs.WikiSection;
 
 /**
- * Поведение text widget'а, когда текст не помещается в доступные bounds.
+ * Behavior of a text widget when text does not fit within the available bounds.
  *
- * <p>Enum описывает именно visual overflow. Измерение текста и fallback plain text остаются теми же,
- * но renderer выбирает, оставить ли выход за пределы, обрезать, уменьшить размер или включить
- * динамическое движение при hover.</p>
+ * <p>This enum describes visual overflow only. Text measurement and fallback plain text remain
+ * unchanged, while the renderer chooses whether to allow overflow, clip, shrink, or enable
+ * dynamic scrolling on hover.</p>
  */
 @AiDoc(
         summary = "Enumeration configuring visual clipping, truncation, shrinking, or marquee scrolling when text exceeds available bounds.",
@@ -48,24 +48,32 @@ import dev.sixik.unigui.api.docs.WikiSection;
         code = "<key:text.overflow.mode.example.marquee.code>",
         order = 20)
 public enum TextOverflowMode {
-    /** Текст рисуется полностью и может выходить за bounds виджета. */
+    /**
+     * Text is drawn in full and may extend beyond the widget bounds.
+     */
     VISIBLE,
 
-    /** Текст обрезается clip/scissor областью виджета. */
+    /**
+     * Text is clipped to the widget's clip/scissor region.
+     */
     CLIP,
 
     /**
-     * Однострочный текст обрезается и заканчивается многоточием {@code ...}, как в редакторе Unity.
+     * Single-line text is truncated and ends with an ellipsis {@code ...}, as in the Unity editor.
      *
-     * <p>Убирается на один символ больше, чем потребовалось бы для простого обрезания, а освободившееся
-     * место занимает {@code ...}; итоговая строка всегда помещается в доступную ширину. Для текста с
-     * переносом строк режим ведёт себя как {@link #CLIP}.</p>
+     * <p>One more character is removed than strictly needed for plain clipping, and the freed space
+     * is occupied by {@code ...}; the resulting string always fits within the available width. For
+     * line-wrapped text this mode behaves like {@link #CLIP}.</p>
      */
     ELLIPSIS,
 
-    /** Renderer пытается уменьшить текст, чтобы он поместился в доступную ширину. */
+    /**
+     * The renderer attempts to shrink the text so it fits within the available width.
+     */
     SHRINK_TO_FIT,
 
-    /** Текст обрезается в покое и прокручивается/двигается при наведении. */
+    /**
+     * Text is clipped at rest and scrolls horizontally while hovered.
+     */
     MARQUEE_ON_HOVER
 }

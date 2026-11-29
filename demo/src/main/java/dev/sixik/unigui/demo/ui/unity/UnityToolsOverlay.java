@@ -27,15 +27,17 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Плавающая панель инструментов Scene View с докингом внутри видового экрана, как оверлеи Unity.
+ * Floating Scene View toolbar with in-viewport docking, like Unity overlays.
  *
- * <p>Панель можно взять за «ручку» (две черты) и перетащить. Пока она в руке, поверх Scene подсвечиваются
- * зоны докинга: четыре угла, левый и правый края (панель становится вертикальной) и верхний и нижний края
- * (панель становится горизонтальной). Отпущенная над зоной панель встаёт в неё, отпущенная в другом месте
- * остаётся там, где её оставили. Выйти за границы Scene панель не может.</p>
+ * <p>The toolbar can be grabbed by its grip handle (two bars) and dragged. While dragged, docking zones
+ * highlight over the Scene: the four corners, left and right edges (making it vertical), and top and
+ * bottom edges (making it horizontal). Dropping over a zone snaps it into that slot; dropping elsewhere
+ * leaves it in place. The toolbar cannot leave the Scene bounds.</p>
  */
 final class UnityToolsOverlay {
-    /** Зоны докинга панели внутри Scene View. */
+    /**
+     * Docking zones inside the Scene View.
+     */
     enum Zone {
         TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT, LEFT, RIGHT, TOP, BOTTOM
     }
@@ -54,6 +56,10 @@ final class UnityToolsOverlay {
     private final CanvasWidget zonesCanvas = new CanvasWidget();
     private final Button modeButton = new Button();
     private final List<Button> toolButtons = new ArrayList<>();
+    /**
+     * Receives tool changes from both pointer and keyboard input.
+     */
+    private final Consumer<Tool> onChanged;
 
     private Tool selected;
     private boolean dragging;
@@ -62,17 +68,18 @@ final class UnityToolsOverlay {
     private Zone hotZone;
 
     /**
-     * Создаёт панель и добавляет её вместе со слоем зон докинга в {@code host}.
+     * Creates the toolbar and adds it along with the docking zone overlay to {@code host}.
      *
-     * @param host      контейнер видового экрана; панель ограничена его областью
-     * @param initial   выбранный сначала инструмент
-     * @param onChanged вызывается при выборе другого инструмента
+     * @param host      viewport container; the toolbar is constrained to its bounds
+     * @param initial   initially selected tool
+     * @param onChanged invoked when another tool is selected
      */
     UnityToolsOverlay(StackPanel host, Tool initial, Consumer<Tool> onChanged) {
         this.host = host;
         this.selected = initial;
+        this.onChanged = onChanged;
 
-        buildPanel(onChanged);
+        buildPanel();
         buildZonesCanvas();
         applyOrientation(Orientation.VERTICAL);
         applyZone(Zone.TOP_LEFT);
@@ -81,12 +88,30 @@ final class UnityToolsOverlay {
         host.addChild(panel);
     }
 
-    /** @return текущий выбранный инструмент */
+    /**
+     * @return currently selected tool
+     */
     Tool selectedTool() {
         return selected;
     }
 
-    private void buildPanel(Consumer<Tool> onChanged) {
+    /**
+     * Activates a tool and updates its toolbar highlight.
+     *
+     * @param tool tool selected by a button or shortcut
+     */
+    void selectTool(Tool tool) {
+        if (selected == tool) return;
+        selected = tool;
+        for (Button button : toolButtons) button.invalidate(InvalidationFlags.VISUAL);
+        panel.invalidate(InvalidationFlags.VISUAL);
+        if (onChanged != null) onChanged.accept(tool);
+    }
+
+    /**
+     * Builds the draggable toolbar and attaches its tool buttons.
+     */
+    private void buildPanel() {
         panel.themeEnabled(false);
         panel.spacing(0.0f);
         panel.background(UnityStyles.BG_TOOLBAR);
@@ -130,7 +155,7 @@ final class UnityToolsOverlay {
         for (int i = 0; i < tools.length; i++) {
             Tool tool = tools[i];
             UiIcon icon = icons[i];
-            Button button = new Button();
+            Button button = new Button(tool.name());
             button.themeEnabled(false);
             button.boxVisualEnabled(false);
             button.focusRingVisible(false);
@@ -146,17 +171,7 @@ final class UnityToolsOverlay {
                 ColorView tint = on || btn.hovered() ? UnityStyles.TEXT_BOLD : UnityStyles.TEXT_LABEL;
                 icon.draw(draw, b.x() + (b.width() - 16.0f) * 0.5f, b.y() + (b.height() - 16.0f) * 0.5f, 16.0f, tint);
             }));
-            button.onClick(e -> {
-                if (selected == tool) return;
-                selected = tool;
-                // Каждая кнопка читает selected при отрисовке, поэтому перерисовать нужно все, а не только нажатую:
-                // иначе прежний инструмент остаётся подсвеченным, пока на него не наведут мышь.
-                for (Button other : toolButtons) {
-                    other.invalidate(InvalidationFlags.VISUAL);
-                }
-                panel.invalidate(InvalidationFlags.VISUAL);
-                if (onChanged != null) onChanged.accept(tool);
-            });
+            button.onClick(e -> selectTool(tool));
             toolButtons.add(button);
             panel.addChild(button);
         }
@@ -214,7 +229,9 @@ final class UnityToolsOverlay {
         });
     }
 
-    /** Панель следует за указателем внутри Scene, а зона под указателем подсвечивается. */
+    /**
+     * Moves the toolbar with the pointer inside Scene and highlights the zone underneath.
+     */
     private void followPointer(float rootX, float rootY) {
         RectView h = host.layoutBounds();
         RectView p = panel.layoutBounds();
@@ -234,7 +251,9 @@ final class UnityToolsOverlay {
         return null;
     }
 
-    /** Прямоугольник зоны в координатах хоста: {@code {x, y, width, height}}. */
+    /**
+     * Zone rectangle in host coordinates: {@code {x, y, width, height}}.
+     */
     private static float[] zoneRect(Zone zone, float width, float height) {
         float corner = Math.min(CORNER_ZONE, Math.min(width, height) / 3.0f);
         float strip = Math.min(STRIP_ZONE, corner);
@@ -250,7 +269,9 @@ final class UnityToolsOverlay {
         };
     }
 
-    /** Ставит панель в зону: боковые края делают её вертикальной, верхний и нижний - горизонтальной. */
+    /**
+     * Docks the toolbar into a zone: side edges make it vertical, top and bottom make it horizontal.
+     */
     private void applyZone(Zone zone) {
         switch (zone) {
             case LEFT, RIGHT -> applyOrientation(Orientation.VERTICAL);
@@ -274,7 +295,9 @@ final class UnityToolsOverlay {
         panel.invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
     }
 
-    /** Размеры панели и её элементов под вертикальную или горизонтальную раскладку. */
+    /**
+     * Sizes the toolbar and its buttons for vertical or horizontal layout.
+     */
     private void applyOrientation(Orientation orientation) {
         boolean vertical = orientation == Orientation.VERTICAL;
         panel.orientation(orientation);

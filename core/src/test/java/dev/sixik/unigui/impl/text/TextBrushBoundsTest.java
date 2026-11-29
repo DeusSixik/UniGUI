@@ -2,11 +2,7 @@ package dev.sixik.unigui.impl.text;
 
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.RectView;
-import dev.sixik.unigui.api.render.DrawCommand;
-import dev.sixik.unigui.api.render.DrawCommandType;
-import dev.sixik.unigui.api.render.DrawList;
-import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.render.Paint;
+import dev.sixik.unigui.api.render.*;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.impl.render.DefaultRenderContext;
 import org.junit.jupiter.api.Test;
@@ -14,11 +10,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Гарантирует, что градиент текста считается по общему extent'у всего текста, а не по bounds
@@ -66,7 +58,8 @@ class TextBrushBoundsTest {
         RichText text = RichText.builder()
                 .linearGradient(RED, BLUE, 0.0f)
                 .append("ab")
-                .inline("icon", 8.0f, 8.0f, (draw, ctx) -> { })
+                .inline("icon", 8.0f, 8.0f, (draw, ctx) -> {
+                })
                 .append("cd")
                 .build();
 
@@ -133,7 +126,7 @@ class TextBrushBoundsTest {
         assertTrue(copy.hasBrushBounds());
         assertEquals(3.0f, copy.brushBounds().width(), EPS);
 
-        command.brushBounds((RectView) null);
+        command.brushBounds(null);
         assertFalse(command.hasBrushBounds());
         assertTrue(copy.hasBrushBounds(), "copy is independent");
     }

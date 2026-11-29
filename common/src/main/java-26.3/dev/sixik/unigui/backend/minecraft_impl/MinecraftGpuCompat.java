@@ -1,30 +1,24 @@
 package dev.sixik.unigui.backend.minecraft_impl;
 
-import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.api.pipeline.IndexType;
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.buffers.GpuBuffer;
-import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
-import com.mojang.renderpearl.backend.opengl.GlConst;
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
-import com.mojang.renderpearl.api.pipeline.BlendFunction;
-import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.renderpearl.api.pipeline.BlendFactor;
-import com.mojang.renderpearl.api.commands.CommandEncoder;
-import com.mojang.renderpearl.api.commands.GpuQueryPool;
-import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.textures.GpuTexture;
-import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.MeshData;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.commands.GpuQueryPool;
+import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.pipeline.*;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.mojang.renderpearl.api.vertex.VertexFormat;
 import com.mojang.renderpearl.api.vertex.VertexFormatElement;
+import com.mojang.renderpearl.backend.opengl.GlConst;
+import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.resources.Identifier;
@@ -32,11 +26,7 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Vector4f;
 
 import java.nio.ByteBuffer;
-import java.util.ArrayDeque;
-import java.util.List;
-import java.util.Optional;
-import java.util.OptionalDouble;
-import java.util.OptionalLong;
+import java.util.*;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -61,7 +51,6 @@ final class MinecraftGpuCompat {
      * Аддитивное смешивание: {@code rgb += src.rgb*a}, alpha насыщается.
      */
     static final BlendFunction ADDITIVE = new BlendFunction(BlendFactor.SRC_ALPHA, BlendFactor.ONE, BlendFactor.ONE, BlendFactor.ONE);
-
     /**
      * Прозрачный цвет очистки.
      */
@@ -74,11 +63,22 @@ final class MinecraftGpuCompat {
      * Пулы timestamp-запросов на два значения (начало и конец замера), готовые к повторному использованию.
      */
     private static final ArrayDeque<GpuQueryPool> FREE_TIMER_POOLS = new ArrayDeque<>();
+    /**
+     * Кэш {@link #openGl()}: бэкенд выбирается при запуске и не меняется до перезапуска.
+     */
+    private static Boolean openGl;
 
     private MinecraftGpuCompat() {
     }
 
     // --- Сборка вершин ---------------------------------------------------------------------------------------
+
+    /**
+     * @return the GPU terrain path on a supporting device, or null for the section renderer
+     */
+    static SceneTerrainGpu terrainOcclusion() {
+        return GpuTerrainOcclusion.create();
+    }
 
     /**
      * Начинает сборку вершин в общем буфере. Как и {@code Tesselator} в 26.1, предыдущий меш должен быть
@@ -102,11 +102,11 @@ final class MinecraftGpuCompat {
         return mesh.drawState().primitiveTopology() == PrimitiveTopology.QUADS ? UiPrimitive.QUADS : UiPrimitive.TRIANGLES;
     }
 
+    // --- Пайплайны и проходы -----------------------------------------------------------------------------------
+
     private static PrimitiveTopology topology(UiPrimitive primitive) {
         return primitive == UiPrimitive.QUADS ? PrimitiveTopology.QUADS : PrimitiveTopology.TRIANGLES;
     }
-
-    // --- Пайплайны и проходы -----------------------------------------------------------------------------------
 
     /**
      * Пайплайн UniGUI на ванильном шейдере: группы униформ {@code Globals}, {@code DynamicTransforms} и
@@ -188,11 +188,13 @@ final class MinecraftGpuCompat {
      * @param indices    буфер 32-битных индексов.
      * @param indexCount число индексов.
      * @param instances  число экземпляров с разными матрицами.
+     * @param firstIndex offset of the mesh in 32-bit index elements
      */
-    static void drawSceneMesh(RenderPass pass, GpuBufferSlice vertices, GpuBuffer indices, int indexCount, int instances) {
+    static void drawSceneMesh(RenderPass pass, GpuBufferSlice vertices, GpuBuffer indices,
+                              int firstIndex, int indexCount, int instances) {
         pass.setVertexBuffer(0, vertices);
         pass.setIndexBuffer(indices, IndexType.INT);
-        pass.drawIndexed(indexCount, instances, 0, 0, 0);
+        pass.drawIndexed(indexCount, instances, firstIndex, 0, 0);
     }
 
     /**
@@ -219,6 +221,8 @@ final class MinecraftGpuCompat {
         GpuBuffer globals = RenderSystem.getGlobalSettingsUniform();
         if (globals != null) pass.setUniform("Globals", globals);
     }
+
+    // --- Текстуры и цели -----------------------------------------------------------------------------------------
 
     /**
      * Рисует меш, вершины которого уже загружены в буфер.
@@ -247,8 +251,6 @@ final class MinecraftGpuCompat {
         pass.setIndexBuffer(indexBuffer, indexType);
         pass.drawIndexed(drawState.indexCount(), 1, 0, (int) (vertices.offset() / vertexSize), 0);
     }
-
-    // --- Текстуры и цели -----------------------------------------------------------------------------------------
 
     /**
      * Создаёт RGBA8-текстуру.
@@ -287,6 +289,8 @@ final class MinecraftGpuCompat {
         return Minecraft.getInstance().gameRenderer.mainRenderTarget();
     }
 
+    // --- GPU-таймер --------------------------------------------------------------------------------------------
+
     /**
      * Читает буфер после завершения копирования в него (вызывается из колбэка {@code copyTextureToBuffer}).
      */
@@ -295,8 +299,6 @@ final class MinecraftGpuCompat {
             reader.accept(view.data());
         }
     }
-
-    // --- GPU-таймер --------------------------------------------------------------------------------------------
 
     /**
      * Начинает замер времени GPU: пишет timestamp начала в пул из двух запросов.
@@ -327,6 +329,8 @@ final class MinecraftGpuCompat {
         return OptionalLong.of((long) (ticks * RenderSystem.getDevice().getDeviceInfo().timestampPeriod()));
     }
 
+    // --- Прямой OpenGL (UiGl) ------------------------------------------------------------------------------------
+
     /**
      * Возвращает пул замера для повторного использования.
      */
@@ -338,13 +342,6 @@ final class MinecraftGpuCompat {
             pool.close();
         }
     }
-
-    // --- Прямой OpenGL (UiGl) ------------------------------------------------------------------------------------
-
-    /**
-     * Кэш {@link #openGl()}: бэкенд выбирается при запуске и не меняется до перезапуска.
-     */
-    private static Boolean openGl;
 
     /**
      * @return {@code true}, если бэкенд — OpenGL (прямой GL-путь {@link UiGl} доступен). В 26.2 бэкенд может

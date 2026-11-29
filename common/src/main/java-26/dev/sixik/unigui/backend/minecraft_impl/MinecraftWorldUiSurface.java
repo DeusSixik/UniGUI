@@ -1,5 +1,8 @@
 package dev.sixik.unigui.backend.minecraft_impl;
 
+import com.mojang.blaze3d.opengl.GlTexture;
+import com.mojang.blaze3d.textures.GpuTexture;
+import com.mojang.blaze3d.textures.GpuTextureView;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.FramePhase;
 import dev.sixik.unigui.api.core.UIContext;
@@ -17,9 +20,6 @@ import dev.sixik.unigui.impl.core.DefaultUIContext;
 import dev.sixik.unigui.impl.render.DefaultRenderContext;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import net.minecraft.client.Minecraft;
-import com.mojang.blaze3d.opengl.GlTexture;
-import com.mojang.blaze3d.textures.GpuTexture;
-import com.mojang.blaze3d.textures.GpuTextureView;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.client.renderer.texture.AbstractTexture;
@@ -71,9 +71,9 @@ public final class MinecraftWorldUiSurface implements AutoCloseable {
     /**
      * Создаёт surface, где размер layout совпадает с размером texture.
      *
-     * @param root корневой виджет UI-дерева
-     * @param uiContext runtime-контекст; если {@code null}, будет создан {@link DefaultUIContext}
-     * @param textureWidth ширина texture в texel'ах
+     * @param root          корневой виджет UI-дерева
+     * @param uiContext     runtime-контекст; если {@code null}, будет создан {@link DefaultUIContext}
+     * @param textureWidth  ширина texture в texel'ах
      * @param textureHeight высота texture в texel'ах
      */
     public MinecraftWorldUiSurface(Widget root, UIContext uiContext, int textureWidth, int textureHeight) {
@@ -83,11 +83,11 @@ public final class MinecraftWorldUiSurface implements AutoCloseable {
     /**
      * Создаёт surface с отдельным logical-размером и texture scale.
      *
-     * @param root корневой виджет UI-дерева
-     * @param uiContext runtime-контекст; если {@code null}, будет создан {@link DefaultUIContext}
-     * @param logicalWidth ширина UI layout в логических единицах
+     * @param root          корневой виджет UI-дерева
+     * @param uiContext     runtime-контекст; если {@code null}, будет создан {@link DefaultUIContext}
+     * @param logicalWidth  ширина UI layout в логических единицах
      * @param logicalHeight высота UI layout в логических единицах
-     * @param textureScale сколько texel'ов приходится на одну логическую UI-единицу
+     * @param textureScale  сколько texel'ов приходится на одну логическую UI-единицу
      */
     public MinecraftWorldUiSurface(Widget root, UIContext uiContext,
                                    float logicalWidth, float logicalHeight, float textureScale) {
@@ -102,38 +102,82 @@ public final class MinecraftWorldUiSurface implements AutoCloseable {
         attachContext(this.root, this.uiContext);
     }
 
-    /** Удобная фабрика для texture-size surface. */
+    /**
+     * Удобная фабрика для texture-size surface.
+     */
     public static MinecraftWorldUiSurface create(Widget root, UIContext uiContext, int textureWidth, int textureHeight) {
         return new MinecraftWorldUiSurface(root, uiContext, textureWidth, textureHeight);
     }
 
-    /** Удобная фабрика для logical-size surface. */
+    /**
+     * Удобная фабрика для logical-size surface.
+     */
     public static MinecraftWorldUiSurface create(Widget root, UIContext uiContext,
                                                  float logicalWidth, float logicalHeight, float textureScale) {
         return new MinecraftWorldUiSurface(root, uiContext, logicalWidth, logicalHeight, textureScale);
     }
 
-    /** @return корневой виджет, который рендерится в texture */
+    private static Identifier createTextureLocation() {
+        int id = SURFACE_IDS.incrementAndGet();
+        Identifier location = Identifier.tryBuild("unigui", "dynamic/world_ui_surface_" + id);
+        if (location == null) {
+            throw new IllegalStateException("Failed to create UniGUI world UI texture location");
+        }
+        return location;
+    }
+
+    private static void attachContext(Widget widget, UIContext uiContext) {
+        if (widget == null) return;
+        if (widget instanceof WidgetBase base) {
+            base.setUiContextInternal(uiContext);
+        }
+        List<Widget> children = widget.children();
+        if (children == null || children.isEmpty()) return;
+        for (Widget child : children) {
+            attachContext(child, uiContext);
+        }
+    }
+
+    private static float sanitizeSize(float value, float fallback) {
+        if (!Float.isFinite(value) || value <= 0.0f) return Math.max(1.0f, fallback);
+        return value;
+    }
+
+    private static float sanitizeScale(float value) {
+        return Float.isFinite(value) && value > 0.0f ? value : 1.0f;
+    }
+
+    /**
+     * @return корневой виджет, который рендерится в texture
+     */
     public Widget root() {
         return root;
     }
 
-    /** @return UIContext surface'а */
+    /**
+     * @return UIContext surface'а
+     */
     public UIContext uiContext() {
         return uiContext;
     }
 
-    /** @return logical width UI layout */
+    /**
+     * @return logical width UI layout
+     */
     public float logicalWidth() {
         return logicalWidth;
     }
 
-    /** @return logical height UI layout */
+    /**
+     * @return logical height UI layout
+     */
     public float logicalHeight() {
         return logicalHeight;
     }
 
-    /** @return texel scale offscreen target'а */
+    /**
+     * @return texel scale offscreen target'а
+     */
     public float textureScale() {
         return textureScale;
     }
@@ -155,7 +199,9 @@ public final class MinecraftWorldUiSurface implements AutoCloseable {
         return this;
     }
 
-    /** @return текущая цепочка PostEffect pass'ов */
+    /**
+     * @return текущая цепочка PostEffect pass'ов
+     */
     public UiPostEffectChain postEffect() {
         return postEffect.copy();
     }
@@ -168,7 +214,9 @@ public final class MinecraftWorldUiSurface implements AutoCloseable {
         return this;
     }
 
-    /** @return options финального render target'а */
+    /**
+     * @return options финального render target'а
+     */
     public RenderTargetOptions targetOptions() {
         return targetOptions;
     }
@@ -285,12 +333,16 @@ public final class MinecraftWorldUiSurface implements AutoCloseable {
         return textureLocation;
     }
 
-    /** @return текущий final render target или {@code null}, если render ещё не вызывался */
+    /**
+     * @return текущий final render target или {@code null}, если render ещё не вызывался
+     */
     public MinecraftRenderTarget target() {
         return target;
     }
 
-    /** @return backend surface'а или {@code null}, если render ещё не вызывался */
+    /**
+     * @return backend surface'а или {@code null}, если render ещё не вызывался
+     */
     public MinecraftGuiRenderBackend backend() {
         return backend;
     }
@@ -352,36 +404,6 @@ public final class MinecraftWorldUiSurface implements AutoCloseable {
             target.close();
             target = null;
         }
-    }
-
-    private static Identifier createTextureLocation() {
-        int id = SURFACE_IDS.incrementAndGet();
-        Identifier location = Identifier.tryBuild("unigui", "dynamic/world_ui_surface_" + id);
-        if (location == null) {
-            throw new IllegalStateException("Failed to create UniGUI world UI texture location");
-        }
-        return location;
-    }
-
-    private static void attachContext(Widget widget, UIContext uiContext) {
-        if (widget == null) return;
-        if (widget instanceof WidgetBase base) {
-            base.setUiContextInternal(uiContext);
-        }
-        List<Widget> children = widget.children();
-        if (children == null || children.isEmpty()) return;
-        for (Widget child : children) {
-            attachContext(child, uiContext);
-        }
-    }
-
-    private static float sanitizeSize(float value, float fallback) {
-        if (!Float.isFinite(value) || value <= 0.0f) return Math.max(1.0f, fallback);
-        return value;
-    }
-
-    private static float sanitizeScale(float value) {
-        return Float.isFinite(value) && value > 0.0f ? value : 1.0f;
     }
 
     @Override

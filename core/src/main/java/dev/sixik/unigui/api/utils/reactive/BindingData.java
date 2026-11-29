@@ -20,15 +20,9 @@ import java.util.Objects;
                 code = "static final BindingData<BooleanSignal> MY_CHECKBOX_VALUE =\n"
                         + "        new BindingData<>(BooleanSignal.class);"),
         related = {"BindingKeys", "SignalSubscription", "WidgetBase"})
-public final class BindingData<T> {
-    private final Class<T> type;
-
+public record BindingData<T>(Class<T> type) {
     public BindingData(Class<T> type) {
         this.type = Objects.requireNonNull(type, "type");
-    }
-
-    public Class<T> type() {
-        return type;
     }
 
     public T cast(Object value) {

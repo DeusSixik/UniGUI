@@ -32,11 +32,7 @@ import net.minecraft.world.level.chunk.LightChunkGetter;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 import net.minecraft.world.level.material.FluidState;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.WeakHashMap;
+import java.util.*;
 
 /**
  * Запекает блоки и жидкости ванильным тесселятором с соседями из структуры.
@@ -61,7 +57,7 @@ final class LegacySceneBlockMeshes {
     /**
      * Кэш одиночных моделей Minecraft.
      */
-    private final LinkedHashMap<BlockState, List<Surface>> singles = new LinkedHashMap<>(32, 0.75f, true);
+    private final LinkedHashMap<BlockState, List<GlScenePlatform.Surface>> singles = new LinkedHashMap<>(32, 0.75f, true);
     /**
      * Кэш секций. После удаления секции её геометрия доступна сборщику мусора.
      */
@@ -69,7 +65,11 @@ final class LegacySceneBlockMeshes {
     /**
      * Общий источник блоков для тесселятора.
      */
-    private final BlockView view = new BlockView();
+    private final BlockView view;
+    /**
+     * Shading selected for this cache's atlas materials.
+     */
+    private final Material.Shading shading;
     /**
      * Временная поза блока при запекании.
      */
@@ -79,13 +79,23 @@ final class LegacySceneBlockMeshes {
      */
     private final RandomSource random = RandomSource.create();
     /**
-     * Маркер последней загрузки моделей.
-     */
-    private BakedModel missingModel;
-    /**
      * Атласные материалы по режиму альфы.
      */
     private final Material[] materials = new Material[Material.AlphaMode.values().length];
+    /**
+     * Маркер последней загрузки моделей.
+     */
+    private BakedModel missingModel;
+
+    /**
+     * Creates a block cache using vanilla face shading or scene lights.
+     *
+     * @param relight whether to retain biome tint and AO while removing vanilla directional shading
+     */
+    LegacySceneBlockMeshes(boolean relight) {
+        view = new BlockView(relight);
+        shading = relight ? Material.Shading.LIT : Material.Shading.UNLIT;
+    }
 
     /**
      * Получает слои одной модели в начале координат.
@@ -93,10 +103,10 @@ final class LegacySceneBlockMeshes {
      * @param state ванильное состояние блока.
      * @return слои с готовыми мешами.
      */
-    List<Surface> single(BlockState state) {
+    List<GlScenePlatform.Surface> single(BlockState state) {
         var client = Minecraft.getInstance();
         refresh(client);
-        List<Surface> cached = singles.get(state);
+        List<GlScenePlatform.Surface> cached = singles.get(state);
         if (cached != null) return cached;
         view.single = state;
         try {
@@ -118,7 +128,7 @@ final class LegacySceneBlockMeshes {
      * @param section   запекаемая секция.
      * @return слои с готовыми мешами.
      */
-    List<Surface> section(StructureNode structure, StructureNode.Section section) {
+    List<GlScenePlatform.Surface> section(StructureNode structure, StructureNode.Section section) {
         var client = Minecraft.getInstance();
         refresh(client);
         BakedSection cached = sections.get(section);
@@ -160,17 +170,8 @@ final class LegacySceneBlockMeshes {
                 .withOptions(TextureOptions.nearest());
         for (Material.AlphaMode alpha : Material.AlphaMode.values()) {
             materials[alpha.ordinal()] = new Material(0xFFFFFFFF, texture,
-                    Material.Shading.UNLIT, alpha, 0.1f, Material.Culling.BACK);
+                    shading, alpha, 0.1f, Material.Culling.BACK);
         }
-    }
-
-    /**
-     * Готовая геометрия слоя.
-     *
-     * @param mesh     индексированный меш.
-     * @param material ванильная текстура и настройки прозрачности.
-     */
-    record Surface(Mesh3D mesh, Material material) {
     }
 
     /**
@@ -179,107 +180,17 @@ final class LegacySceneBlockMeshes {
      * @param revision версия структуры.
      * @param surfaces слои секции.
      */
-    private record BakedSection(long revision, List<Surface> surfaces) {
-    }
-
-    /**
-     * Накопитель одной порции геометрии.
-     */
-    private final class Bake {
-        /**
-         * Ванильный тесселятор блоков и жидкостей.
-         */
-        private final BlockRenderDispatcher dispatcher;
-        /**
-         * Накопители непрозрачных и вырезаемых квадов.
-         */
-        private final SceneBlockVertexConsumer solid = new SceneBlockVertexConsumer();
-        /**
-         * Накопитель квадов с alpha cutoff.
-         */
-        private final SceneBlockVertexConsumer cutout = new SceneBlockVertexConsumer();
-        /**
-         * Полупрозрачные меши сгруппированы по блоку для сортировки.
-         */
-        private final List<Surface> surfaces = new ArrayList<>();
-        /**
-         * Накопитель прозрачных квадов текущего блока.
-         */
-        private SceneBlockVertexConsumer translucent;
-
-        /**
-         * Создаёт сборщик слоёв.
-         *
-         * @param dispatcher клиентский тесселятор.
-         */
-        Bake(BlockRenderDispatcher dispatcher) {
-            this.dispatcher = dispatcher;
-        }
-
-        /**
-         * Передаёт ванильному тесселятору блок и его жидкость.
-         *
-         * @param pos   позиция блока в структуре.
-         * @param state состояние блока.
-         */
-        void add(BlockPos pos, BlockState state) {
-            translucent = null;
-            if (state.getRenderShape() == RenderShape.MODEL) {
-                var out = layer(ItemBlockRenderTypes.getChunkRenderType(state));
-                out.offset(0, 0, 0);
-                pose.setIdentity();
-                pose.translate(pos.getX(), pos.getY(), pos.getZ());
-                dispatcher.renderBatched(state, pos, view, pose, out, true, random);
-            }
-            var fluid = state.getFluidState();
-            if (!fluid.isEmpty()) {
-                var out = layer(ItemBlockRenderTypes.getRenderLayer(fluid));
-                out.offset(pos.getX() & ~15, pos.getY() & ~15, pos.getZ() & ~15);
-                dispatcher.renderLiquid(pos, view, out, state, fluid);
-            }
-            if (translucent != null) finishLayer(translucent, Material.AlphaMode.TRANSLUCENT);
-        }
-
-        /**
-         * Выбирает накопитель по ванильному слою чанка.
-         *
-         * @param layer слой блочной геометрии.
-         * @return накопитель квадов.
-         */
-        private SceneBlockVertexConsumer layer(RenderType layer) {
-            if (layer == RenderType.solid()) return solid;
-            if (layer != RenderType.translucent() && layer != RenderType.tripwire()) return cutout;
-            if (translucent == null) translucent = new SceneBlockVertexConsumer();
-            return translucent;
-        }
-
-        /**
-         * Запекает непрозрачные слои и добавляет их к прозрачным.
-         *
-         * @return индексированные слои блока или секции.
-         */
-        List<Surface> finish() {
-            finishLayer(solid, Material.AlphaMode.OPAQUE);
-            finishLayer(cutout, Material.AlphaMode.CUTOUT);
-            return surfaces;
-        }
-
-        /**
-         * Упаковывает слой при наличии вершин.
-         *
-         * @param vertices вершины квадов.
-         * @param alpha    способ обработки альфа-канала.
-         */
-        private void finishLayer(SceneBlockVertexConsumer vertices, Material.AlphaMode alpha) {
-            Mesh3D mesh = vertices.build();
-            if (mesh != null) surfaces.add(new Surface(mesh, materials[alpha.ordinal()]));
-        }
+    private record BakedSection(long revision, List<GlScenePlatform.Surface> surfaces) {
     }
 
     /**
      * Ванильный интерфейс локального мира для моделей сцены.
      */
     private static final class BlockView implements BlockAndTintGetter, LightChunkGetter {
+        /**
+         * Suppresses vanilla directional face shading for scene-lit blocks.
+         */
+        private final boolean relight;
         /**
          * Движок без освещаемых чанков. Фиксированный свет задаёт этот BlockView.
          */
@@ -292,6 +203,12 @@ final class LegacySceneBlockMeshes {
          * Состояние блока в начале координат для одиночной модели.
          */
         BlockState single;
+        /**
+         * @param relight whether to defer directional lighting to the scene
+         */
+        BlockView(boolean relight) {
+            this.relight = relight;
+        }
 
         /**
          * {@inheritDoc}
@@ -388,13 +305,108 @@ final class LegacySceneBlockMeshes {
          */
         @Override
         public float getShade(Direction direction, boolean shade) {
-            if (!shade) return 1.0f;
+            if (!shade || relight) return 1.0f;
             return switch (direction) {
                 case DOWN -> 0.5f;
                 case UP -> 1.0f;
                 case NORTH, SOUTH -> 0.8f;
                 case EAST, WEST -> 0.6f;
             };
+        }
+    }
+
+    /**
+     * Накопитель одной порции геометрии.
+     */
+    private final class Bake {
+        /**
+         * Ванильный тесселятор блоков и жидкостей.
+         */
+        private final BlockRenderDispatcher dispatcher;
+        /**
+         * Накопители непрозрачных и вырезаемых квадов.
+         */
+        private final SceneBlockVertexConsumer solid = new SceneBlockVertexConsumer();
+        /**
+         * Накопитель квадов с alpha cutoff.
+         */
+        private final SceneBlockVertexConsumer cutout = new SceneBlockVertexConsumer();
+        /**
+         * Полупрозрачные меши сгруппированы по блоку для сортировки.
+         */
+        private final List<GlScenePlatform.Surface> surfaces = new ArrayList<>();
+        /**
+         * Накопитель прозрачных квадов текущего блока.
+         */
+        private SceneBlockVertexConsumer translucent;
+
+        /**
+         * Создаёт сборщик слоёв.
+         *
+         * @param dispatcher клиентский тесселятор.
+         */
+        Bake(BlockRenderDispatcher dispatcher) {
+            this.dispatcher = dispatcher;
+        }
+
+        /**
+         * Передаёт ванильному тесселятору блок и его жидкость.
+         *
+         * @param pos   позиция блока в структуре.
+         * @param state состояние блока.
+         */
+        void add(BlockPos pos, BlockState state) {
+            translucent = null;
+            if (state.getRenderShape() == RenderShape.MODEL) {
+                var out = layer(ItemBlockRenderTypes.getChunkRenderType(state));
+                out.offset(0, 0, 0);
+                pose.setIdentity();
+                pose.translate(pos.getX(), pos.getY(), pos.getZ());
+                dispatcher.renderBatched(state, pos, view, pose, out, true, random);
+            }
+            var fluid = state.getFluidState();
+            if (!fluid.isEmpty()) {
+                var out = layer(ItemBlockRenderTypes.getRenderLayer(fluid));
+                out.offset(pos.getX() & ~15, pos.getY() & ~15, pos.getZ() & ~15);
+                dispatcher.renderLiquid(pos, view, out, state, fluid);
+            }
+            if (translucent != null) finishLayer(translucent, Material.AlphaMode.TRANSLUCENT);
+        }
+
+        /**
+         * Выбирает накопитель по ванильному слою чанка.
+         *
+         * @param layer слой блочной геометрии.
+         * @return накопитель квадов.
+         */
+        private SceneBlockVertexConsumer layer(RenderType layer) {
+            if (layer == RenderType.solid()) return solid;
+            if (layer != RenderType.translucent() && layer != RenderType.tripwire()) return cutout;
+            if (translucent == null) translucent = new SceneBlockVertexConsumer();
+            return translucent;
+        }
+
+        /**
+         * Запекает непрозрачные слои и добавляет их к прозрачным.
+         *
+         * @return индексированные слои блока или секции.
+         */
+        List<GlScenePlatform.Surface> finish() {
+            finishLayer(solid, Material.AlphaMode.OPAQUE);
+            finishLayer(cutout, Material.AlphaMode.CUTOUT);
+            return surfaces;
+        }
+
+        /**
+         * Упаковывает слой при наличии вершин.
+         *
+         * @param vertices вершины квадов.
+         * @param alpha    способ обработки альфа-канала.
+         */
+        private void finishLayer(SceneBlockVertexConsumer vertices, Material.AlphaMode alpha) {
+            Mesh3D mesh = vertices.build();
+            if (mesh != null)
+                surfaces.add(new GlScenePlatform.Surface(mesh, materials[alpha.ordinal()], null, false, false));
         }
     }
 }

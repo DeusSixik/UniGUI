@@ -28,6 +28,22 @@ public final class ColorChangedEvent extends BaseEvent implements RoutableWidget
         this.newColor = copy(newColor);
     }
 
+    private static MutableColor copy(ColorView color) {
+        if (color == null) return new MutableColor(0.0f, 0.0f, 0.0f, 0.0f);
+        return new MutableColor(color.r(), color.g(), color.b(), color.a());
+    }
+
+    private static int argb(ColorView color) {
+        return (channel(color.a()) << 24)
+                | (channel(color.r()) << 16)
+                | (channel(color.g()) << 8)
+                | channel(color.b());
+    }
+
+    private static int channel(float value) {
+        return Math.max(0, Math.min(255, Math.round(value * 255.0f)));
+    }
+
     @Override
     public EventType<ColorChangedEvent> type() {
         return TYPE;
@@ -71,22 +87,6 @@ public final class ColorChangedEvent extends BaseEvent implements RoutableWidget
             event.cancel();
         }
         return event;
-    }
-
-    private static MutableColor copy(ColorView color) {
-        if (color == null) return new MutableColor(0.0f, 0.0f, 0.0f, 0.0f);
-        return new MutableColor(color.r(), color.g(), color.b(), color.a());
-    }
-
-    private static int argb(ColorView color) {
-        return (channel(color.a()) << 24)
-                | (channel(color.r()) << 16)
-                | (channel(color.g()) << 8)
-                | channel(color.b());
-    }
-
-    private static int channel(float value) {
-        return Math.max(0, Math.min(255, Math.round(value * 255.0f)));
     }
 }
 

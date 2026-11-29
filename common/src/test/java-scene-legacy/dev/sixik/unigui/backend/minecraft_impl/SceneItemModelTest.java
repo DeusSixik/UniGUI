@@ -14,9 +14,7 @@ import org.junit.jupiter.api.Test;
 import java.util.EnumMap;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Проверяет чтение запечённых квадов модели предмета в Minecraft 1.20.1 и 1.21.1.
@@ -26,34 +24,6 @@ final class SceneItemModelTest {
      * Допуск учитывает погрешность float при повороте на 90 градусов через кватернион.
      */
     private static final float EPS = 1e-6f;
-
-    /**
-     * Проверяет центровку, масштаб, поворот и перенос FIXED для обеих групп квадов.
-     */
-    @Test
-    void bounds_thinModel_rotatesThicknessAndIncludesDirectionalQuads() {
-        var fixed = new ItemTransform(new Vector3f(0, 90, 0), new Vector3f(0.25f, 0, -0.125f),
-                new Vector3f(1, 2, 0.5f));
-        var model = model(fixed, List.of(face(0.53125f)), List.of(face(0.46875f)));
-
-        Aabb bounds = SceneItemModel.bounds(model, ItemDisplayContext.FIXED);
-
-        assertNotNull(bounds);
-        assertEquals(0.234375f, bounds.minX(), EPS);
-        assertEquals(0.265625f, bounds.maxX(), EPS);
-        assertEquals(-0.5f, bounds.minY(), EPS);
-        assertEquals(0.5f, bounds.maxY(), EPS);
-        assertEquals(-0.5f, bounds.minZ(), EPS);
-        assertEquals(0.25f, bounds.maxZ(), EPS);
-    }
-
-    /**
-     * Проверяет отсутствие границ у модели без квадов.
-     */
-    @Test
-    void bounds_noQuads_returnsNull() {
-        assertNull(SceneItemModel.bounds(model(ItemTransform.NO_TRANSFORM, List.of(), List.of()), ItemDisplayContext.FIXED));
-    }
 
     /**
      * Создаёт запечённую модель с отдельными общими и направленными квадами.
@@ -86,5 +56,33 @@ final class SceneItemModelTest {
             vertices[start + 2] = Float.floatToRawIntBits(z);
         }
         return new BakedQuad(vertices, -1, Direction.NORTH, null, false);
+    }
+
+    /**
+     * Проверяет центровку, масштаб, поворот и перенос FIXED для обеих групп квадов.
+     */
+    @Test
+    void bounds_thinModel_rotatesThicknessAndIncludesDirectionalQuads() {
+        var fixed = new ItemTransform(new Vector3f(0, 90, 0), new Vector3f(0.25f, 0, -0.125f),
+                new Vector3f(1, 2, 0.5f));
+        var model = model(fixed, List.of(face(0.53125f)), List.of(face(0.46875f)));
+
+        Aabb bounds = SceneItemModel.bounds(model, ItemDisplayContext.FIXED);
+
+        assertNotNull(bounds);
+        assertEquals(0.234375f, bounds.minX(), EPS);
+        assertEquals(0.265625f, bounds.maxX(), EPS);
+        assertEquals(-0.5f, bounds.minY(), EPS);
+        assertEquals(0.5f, bounds.maxY(), EPS);
+        assertEquals(-0.5f, bounds.minZ(), EPS);
+        assertEquals(0.25f, bounds.maxZ(), EPS);
+    }
+
+    /**
+     * Проверяет отсутствие границ у модели без квадов.
+     */
+    @Test
+    void bounds_noQuads_returnsNull() {
+        assertNull(SceneItemModel.bounds(model(ItemTransform.NO_TRANSFORM, List.of(), List.of()), ItemDisplayContext.FIXED));
     }
 }

@@ -1,14 +1,6 @@
 package dev.sixik.unigui.api.scene;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.docs.WikiThrows;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.math.Aabb;
 import dev.sixik.unigui.api.math.MutableVec3;
 import dev.sixik.unigui.api.math.Ray;
@@ -68,7 +60,10 @@ public final class BlockNode extends SceneNode {
      * Bounds of a full block in scene units.
      */
     private static final Aabb BLOCK_BOUNDS = new Aabb(0, 0, 0, 1, 1, 1);
-
+    /**
+     * Cache of the resolved state.
+     */
+    private final ResolvedContent state = new ResolvedContent();
     /**
      * Parsed specification, or null for native input.
      */
@@ -81,10 +76,6 @@ public final class BlockNode extends SceneNode {
      * Explicit legacy metadata, or -1.
      */
     private int nativeMeta = -1;
-    /**
-     * Cache of the resolved state.
-     */
-    private final ResolvedContent state = new ResolvedContent();
     /**
      * Block entity for the last resolved state, or null.
      */
@@ -115,6 +106,15 @@ public final class BlockNode extends SceneNode {
     }
 
     /**
+     * Creates a node from an already parsed specification.
+     *
+     * @param spec parsed specification, or null for native input.
+     */
+    private BlockNode(BlockSpec spec) {
+        this.spec = spec;
+    }
+
+    /**
      * Creates a node from a version-specific object.
      *
      * @param state native block state, native block or block specification string.
@@ -137,7 +137,7 @@ public final class BlockNode extends SceneNode {
      * Creates a node from a native block and legacy metadata.
      *
      * @param block native block.
-     * @param meta metadata, or -1 for the default.
+     * @param meta  metadata, or -1 for the default.
      * @return a new node.
      * @throws NullPointerException if block is null.
      */
@@ -154,15 +154,6 @@ public final class BlockNode extends SceneNode {
         node.nativeSource = Objects.requireNonNull(block, "block");
         node.nativeMeta = Math.max(-1, meta);
         return node;
-    }
-
-    /**
-     * Creates a node from an already parsed specification.
-     *
-     * @param spec parsed specification, or null for native input.
-     */
-    private BlockNode(BlockSpec spec) {
-        this.spec = spec;
     }
 
     /**
@@ -238,7 +229,7 @@ public final class BlockNode extends SceneNode {
      * Replaces the block using legacy metadata.
      *
      * @param block native block.
-     * @param meta metadata, or -1 for the default.
+     * @param meta  metadata, or -1 for the default.
      * @return this node.
      */
     @WikiMethod(section = "Sources", sectionOrder = 10, order = 50,
@@ -280,7 +271,7 @@ public final class BlockNode extends SceneNode {
      *
      * @param platform platform adapter.
      * @return the native state, or null if temporarily unavailable.
-     * @throws IllegalArgumentException if the block is unknown.
+     * @throws IllegalArgumentException      if the block is unknown.
      * @throws UnsupportedOperationException if the platform does not support the specification.
      */
     @WikiMethod(section = "Resolution", sectionOrder = 20, order = 20,

@@ -6,14 +6,10 @@ import java.util.Objects;
 
 public class LongSignal {
 
-    public interface Subscriber {
-        void onValueChanged(long signal);
-    }
-
+    protected final ObjectArrayList<Subscriber> subscribers = new ObjectArrayList<>();
     protected long value;
     protected boolean notifying;
     protected boolean notificationPending;
-    protected final ObjectArrayList<Subscriber> subscribers = new ObjectArrayList<>();
     private Object[] subscriberSnapshot = new Object[0];
 
     public LongSignal() {
@@ -76,5 +72,9 @@ public class LongSignal {
 
     private void refreshSubscriberSnapshot() {
         subscriberSnapshot = subscribers.toArray();
+    }
+
+    public interface Subscriber {
+        void onValueChanged(long signal);
     }
 }

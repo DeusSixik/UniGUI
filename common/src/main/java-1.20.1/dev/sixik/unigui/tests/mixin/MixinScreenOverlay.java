@@ -11,12 +11,14 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Рисует UniGUI-слой поверх экрана, но под vanilla tooltip. */
+/**
+ * Рисует UniGUI-слой поверх экрана, но под vanilla tooltip.
+ */
 @Mixin(Screen.class)
 public abstract class MixinScreenOverlay {
     @Inject(method = "renderWithTooltip(Lnet/minecraft/client/gui/GuiGraphics;IIF)V", at = @At("HEAD"))
     private void unigui$beginVanillaTooltipDeferral(GuiGraphics graphics, int mouseX, int mouseY,
-                                                     float partialTick, CallbackInfo callback) {
+                                                    float partialTick, CallbackInfo callback) {
         if (ScreenOverlayRender.hasVisibleLayer((Screen) (Object) this)
                 && graphics instanceof DeferredMinecraftTooltips deferred) {
             deferred.unigui$beginTooltipDeferral();

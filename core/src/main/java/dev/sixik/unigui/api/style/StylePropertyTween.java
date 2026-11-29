@@ -4,17 +4,17 @@ import dev.sixik.unigui.api.animation.TransitionSpec;
 import dev.sixik.unigui.api.docs.AiDoc;
 
 /**
- * Декларативный шаг анимации одного свойства стиля или виджета.
+ * Declarative animation step for a single style or widget property.
  *
- * <p>Описывает, какое свойство нужно изменить, от какого значения идти, к какому значению прийти
- * и каким переходом пользоваться. Значения хранятся строками, потому что свойства стиля имеют разные
- * типы: число, цвет, enum, id текстуры или будущий пользовательский формат. Runtime-слой выбирает
- * подходящий адаптер свойства и уже там преобразует строку в нужный тип.</p>
+ * <p>Describes which property to animate, its starting value, its target value, and the
+ * transition settings to use. Values are stored as strings because style properties span
+ * different types (numbers, colors, enums, texture ids, or future custom formats). The runtime
+ * layer selects the matching property adapter and parses the string into the required type.</p>
  *
- * @param propertyName id свойства, например {@link StyleAnimationIds.Property#SCALE}
- * @param fromValue стартовое значение или {@link #CURRENT}, если нужно взять текущее runtime-значение
- * @param toValue конечное значение; пустая строка допустима для адаптеров, где это имеет смысл
- * @param transition настройки длительности, easing и повторов
+ * @param propertyName property id, e.g. {@link StyleAnimationIds.Property#SCALE}
+ * @param fromValue    starting value or {@link #CURRENT} to read the current runtime value
+ * @param toValue      target value; an empty string is allowed for adapters where applicable
+ * @param transition   duration, easing, and repeat settings
  */
 @AiDoc(
         summary = "Declarative transition of one named widget or style property between string-encoded values.",
@@ -31,21 +31,25 @@ public record StylePropertyTween(String propertyName,
                                  String fromValue,
                                  String toValue,
                                  TransitionSpec transition) {
-    /** Маркер значения, которое берётся из текущего runtime-состояния свойства. */
+    /**
+     * Marker value indicating that the starting value should be read from the current runtime property state.
+     */
     public static final String CURRENT = "current";
 
     /**
-     * Создаёт tween от текущего runtime-значения к указанному значению.
+     * Creates a tween from the current runtime value to the target value.
      *
-     * @param propertyName id свойства
-     * @param toValue конечное значение
-     * @param transition настройки перехода
+     * @param propertyName property id
+     * @param toValue      target value
+     * @param transition   transition settings
      */
     public StylePropertyTween(String propertyName, String toValue, TransitionSpec transition) {
         this(propertyName, CURRENT, toValue, transition);
     }
 
-    /** Нормализует имена и подставляет безопасные значения по умолчанию. */
+    /**
+     * Normalizes names and substitutes safe defaults.
+     */
     public StylePropertyTween {
         propertyName = normalizeRequired(propertyName, "propertyName");
         fromValue = normalizeOptional(fromValue, CURRENT);
@@ -54,12 +58,12 @@ public record StylePropertyTween(String propertyName,
     }
 
     /**
-     * Создаёт tween от текущего runtime-значения к указанному значению.
+     * Creates a tween from the current runtime value to the target value.
      *
-     * @param propertyName id свойства
-     * @param toValue конечное значение
-     * @param transition настройки перехода
-     * @return новый tween с {@link #CURRENT} в качестве стартовой точки
+     * @param propertyName property id
+     * @param toValue      target value
+     * @param transition   transition settings
+     * @return new tween starting from {@link #CURRENT}
      */
     @AiDoc(section = "Creation", sectionOrder = 10, order = 10,
             summary = "Creates a tween whose starting value is read from the current runtime property value.")

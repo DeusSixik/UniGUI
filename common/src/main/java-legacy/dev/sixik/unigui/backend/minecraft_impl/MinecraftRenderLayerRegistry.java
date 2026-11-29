@@ -11,7 +11,9 @@ import java.util.Comparator;
 import java.util.Objects;
 import java.util.function.Predicate;
 
-/** Внутренний registry со snapshot без аллокаций на render-проходе. */
+/**
+ * Внутренний registry со snapshot без аллокаций на render-проходе.
+ */
 final class MinecraftRenderLayerRegistry<C> {
     private final ObjectArrayList<MinecraftRenderLayerRegistration<C>> entries = new ObjectArrayList<>();
     private volatile Object[] snapshot = new Object[0];

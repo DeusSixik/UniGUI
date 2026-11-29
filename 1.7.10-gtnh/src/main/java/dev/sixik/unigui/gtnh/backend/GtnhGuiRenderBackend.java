@@ -1,5 +1,7 @@
 package dev.sixik.unigui.gtnh.backend;
 
+import dev.sixik.unigui.api.debug.ProfileScope;
+import dev.sixik.unigui.api.debug.UiProfiler;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.MutableRect;
@@ -24,6 +26,7 @@ import dev.sixik.unigui.api.text.FontFace;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.text.TextRun;
 import dev.sixik.unigui.backend.shared.LegacyGlSceneRenderer;
+import dev.sixik.unigui.backend.minecraft_impl.GlSceneRenderer;
 import dev.sixik.unigui.impl.render.DrawBatch;
 import dev.sixik.unigui.impl.render.DrawBatcher;
 import dev.sixik.unigui.impl.render.RenderTargetCache;
@@ -35,6 +38,7 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.item.ItemStack;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11;
 
 import java.util.List;
@@ -67,6 +71,8 @@ public final class GtnhGuiRenderBackend implements RenderBackend, UiPostEffectBa
     private final Pass pass = new Pass();
     private final GtnhGlState glState = new GtnhGlState();
     private final DrawBatcher batcher = SimpleDrawBatcher.INSTANCE;
+    /** Profiler for the screen work currently using this backend. */
+    private UiProfiler profiler = UiProfiler.NOOP;
     private final ScissorStack scissorStack = new ScissorStack();
     private final MutableRect clipUi = new MutableRect();
     private final MutableRect clipWindow = new MutableRect();
@@ -81,6 +87,10 @@ public final class GtnhGuiRenderBackend implements RenderBackend, UiPostEffectBa
     private final LegacyGlSceneRenderer sceneRenderer =
         new LegacyGlSceneRenderer(GtnhGuiRenderBackend::sceneFramebuffer, GtnhTextures::sceneTexture,
             GtnhScene.PLATFORM);
+    /**
+     * Shader scene renderer, initialized when a scene first uses it.
+     */
+    private GlSceneRenderer advancedSceneRenderer;
     private final RenderTargetCache postEffectLayerTargets = new RenderTargetCache(this);
     private final RenderTargetCache postEffectPingTargets = new RenderTargetCache(this);
     private final DrawList postEffectPassList = new DrawList();
@@ -116,17 +126,10 @@ public final class GtnhGuiRenderBackend implements RenderBackend, UiPostEffectBa
      * drawn: the codes take no space.
      */
     private RichText withDefaultFont(RichText text) {
-        RichText.Builder builder = RichText.builder();
-        for (TextRun run : text.runs()) {
-            builder.font(run.font() == null ? defaultFont : run.font())
-                .size(run.pixelSize())
-                .color(run.color())
-                .brush(run.brush())
-                .tracking(run.tracking())
-                .transform(run.transform())
-                .append(GtnhLegacyFormatting.strip(run.text()));
-        }
-        return builder.build();
+        // mapTextRuns сохраняет inline-span'ы: пересборка через runs() теряла ширину иконок.
+        return text.mapTextRuns(run -> run
+            .withFont(run.font() == null ? defaultFont : run.font())
+            .withText(GtnhLegacyFormatting.strip(run.text())));
     }
 
     @Override
@@ -138,6 +141,15 @@ public final class GtnhGuiRenderBackend implements RenderBackend, UiPostEffectBa
         defaultFont = font == null ? MinecraftFonts.defaultFace() : font;
         textRenderer.defaultFace(defaultFont);
         return this;
+    }
+
+    /**
+     * Sets the profiler for synchronous 2D work on this backend.
+     *
+     * @param profiler active screen profiler or the no-op profiler
+     */
+    void profiler(UiProfiler profiler) {
+        this.profiler = profiler;
     }
 
     @Override
@@ -161,7 +173,9 @@ public final class GtnhGuiRenderBackend implements RenderBackend, UiPostEffectBa
      */
     @Override
     public Scene3DRenderer scene3D() {
-        return sceneRenderer;
+        if (!GL.getCapabilities().OpenGL32) return sceneRenderer;
+        if (advancedSceneRenderer == null) advancedSceneRenderer = new GlSceneRenderer(new GtnhGlScenePlatform());
+        return advancedSceneRenderer;
     }
 
     /**
@@ -501,14 +515,28 @@ public final class GtnhGuiRenderBackend implements RenderBackend, UiPostEffectBa
         postEffectPingTargets.close();
         shaderRenderer.close();
         sceneRenderer.close();
+        if (advancedSceneRenderer != null) {
+            advancedSceneRenderer.close();
+            advancedSceneRenderer = null;
+        }
     }
 
     // ---- drawing ------------------------------------------------------------------------------------------------
 
+    /**
+     * Builds and submits batches for the current target.
+     *
+     * @param drawList commands in UI paint order
+     */
     private void renderBatches(DrawList drawList) {
-        List<DrawBatch> batches = batcher.batch(drawList);
-        for (int i = 0, size = batches.size(); i < size; i++) {
-            renderBatch(batches.get(i));
+        List<DrawBatch> batches;
+        try (ProfileScope ignored = profiler.scope("UI2D.batchCommands")) {
+            batches = batcher.batch(drawList);
+        }
+        try (ProfileScope ignored = profiler.scope("UI2D.submitBatches")) {
+            for (int i = 0, size = batches.size(); i < size; i++) {
+                renderBatch(batches.get(i));
+            }
         }
     }
 

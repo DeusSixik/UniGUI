@@ -1,16 +1,6 @@
 package dev.sixik.unigui.tests;
 
-import dev.sixik.unigui.api.animation.DiscreteKeyframe;
-import dev.sixik.unigui.api.animation.FloatPropertyAccessor;
-import dev.sixik.unigui.api.animation.NamedWidgetRegistry;
-import dev.sixik.unigui.api.animation.Interpolators;
-import dev.sixik.unigui.api.animation.PropertyAccessor;
-import dev.sixik.unigui.api.animation.PropertyPathResolver;
-import dev.sixik.unigui.api.animation.PropertyTrack;
-import dev.sixik.unigui.api.animation.SplineKeyframe;
-import dev.sixik.unigui.api.animation.Storyboard;
-import dev.sixik.unigui.api.animation.StoryboardPlayer;
-import dev.sixik.unigui.api.animation.StoryboardXml;
+import dev.sixik.unigui.api.animation.*;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.FramePhase;
 import dev.sixik.unigui.api.widget.Widget;
@@ -32,6 +22,30 @@ public final class StoryboardSelfTest {
         test.widgetRootTicksAttachedStoryboard();
         test.duplicateKeyframeTimesAreRejected();
         System.out.println("StoryboardSelfTest passed");
+    }
+
+    private static Fixture fixture() {
+        PanelWidget root = new PanelWidget();
+        root.id("root");
+        Box panel = new Box();
+        panel.id("panel");
+        root.addChild(panel);
+        return new Fixture(root, panel);
+    }
+
+    private static void expectClose(float actual, float expected, String message) {
+        if (Math.abs(actual - expected) > EPSILON) {
+            throw new AssertionError(message + ": " + actual + " != " + expected);
+        }
+    }
+
+    private static void expectThrows(Runnable action, String message) {
+        try {
+            action.run();
+        } catch (IllegalArgumentException expected) {
+            return;
+        }
+        throw new AssertionError(message);
     }
 
     private void playerUsesNamedWidgetsAndBinarySegments() {
@@ -77,10 +91,14 @@ public final class StoryboardSelfTest {
         PropertyPathResolver resolver = PropertyPathResolver.builtIns()
                 .registerFloat("Box.Radius", new FloatPropertyAccessor() {
                     @Override
-                    public float getFloat(Widget widget) { return ((Box) widget).radius(); }
+                    public float getFloat(Widget widget) {
+                        return ((Box) widget).radius();
+                    }
 
                     @Override
-                    public void setFloat(Widget widget, float value) { ((Box) widget).radius(value); }
+                    public void setFloat(Widget widget, float value) {
+                        ((Box) widget).radius(value);
+                    }
                 });
         PropertyTrack<Float> radius = PropertyTrack.floats("panel", "Box.Radius", List.of(
                 SplineKeyframe.linear(0.0f, 0.0f),
@@ -125,13 +143,19 @@ public final class StoryboardSelfTest {
                 "Marker",
                 new PropertyAccessor<String>() {
                     @Override
-                    public Class<String> valueType() { return String.class; }
+                    public Class<String> valueType() {
+                        return String.class;
+                    }
 
                     @Override
-                    public String get(Widget widget) { return ((MarkerBox) widget).marker; }
+                    public String get(Widget widget) {
+                        return ((MarkerBox) widget).marker;
+                    }
 
                     @Override
-                    public void set(Widget widget, String value) { ((MarkerBox) widget).marker = value; }
+                    public void set(Widget widget, String value) {
+                        ((MarkerBox) widget).marker = value;
+                    }
                 });
         PropertyTrack<String> track = new PropertyTrack<>("panel", "Marker", List.of(
                 new DiscreteKeyframe<>(0.0f, "idle"),
@@ -162,30 +186,6 @@ public final class StoryboardSelfTest {
         fixture.root.tick(new FrameContext(0, 0.25f, 0.0f, FramePhase.ANIMATION));
         expectClose(fixture.panel.transform().position().x(), 5.0f,
                 "WidgetBase should tick an attached storyboard through its animation controller");
-    }
-
-    private static Fixture fixture() {
-        PanelWidget root = new PanelWidget();
-        root.id("root");
-        Box panel = new Box();
-        panel.id("panel");
-        root.addChild(panel);
-        return new Fixture(root, panel);
-    }
-
-    private static void expectClose(float actual, float expected, String message) {
-        if (Math.abs(actual - expected) > EPSILON) {
-            throw new AssertionError(message + ": " + actual + " != " + expected);
-        }
-    }
-
-    private static void expectThrows(Runnable action, String message) {
-        try {
-            action.run();
-        } catch (IllegalArgumentException expected) {
-            return;
-        }
-        throw new AssertionError(message);
     }
 
     private record Fixture(PanelWidget root, Box panel) {

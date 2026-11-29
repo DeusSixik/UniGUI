@@ -1,17 +1,18 @@
 package dev.sixik.unigui.api.animation;
 
+import dev.sixik.unigui.api.docs.*;
+
 /**
- * Преобразует линейный прогресс анимации в прогресс с заданным характером движения.
+ * Maps linear animation progress into a curve with a desired motion profile.
  *
- * <p>Easing отвечает только за распределение времени и не зависит от типа анимируемого значения.
- * Один easing можно использовать с {@link FloatTransition}, {@link IntTransition} и любым
- * {@link Tween}. Интерполяцию самих значений выполняют {@link FloatInterpolator},
- * {@link IntInterpolator} или {@link Interpolator}.</p>
+ * <p>An easing controls only time progression and is independent of the animated value type.
+ * The same easing can be shared across {@link FloatTransition}, {@link IntTransition}, and any
+ * {@link Tween}. Value interpolation itself is performed by {@link FloatInterpolator},
+ * {@link IntInterpolator}, or {@link Interpolator}.</p>
  *
- * <p>Стандартный именованный набор кривых находится в {@link AnimationEasing}. Для кривой,
- * заданной контрольными точками, используйте {@link #cubicBezier(float, float, float, float)}.
- * Результат намеренно не ограничивается: elastic, back и другие пользовательские функции могут
- * выходить за диапазон 0..1 для создания overshoot-эффекта.</p>
+ * <p>Standard named curves live in {@link AnimationEasing}. For a curve defined by control
+ * points, use {@link #cubicBezier(float, float, float, float)}. The output is intentionally not
+ * clamped: elastic, back, and custom functions may overshoot outside 0..1.</p>
  *
  * <pre>{@code
  * Easing cubicIn = progress -> progress * progress * progress;
@@ -19,41 +20,60 @@ package dev.sixik.unigui.api.animation;
  * TransitionSpec transition = TransitionSpec.of(0.35f, material);
  * }</pre>
  */
+@AiDoc(
+        summary = "Functional time-warping curve mapping linear 0..1 progress to eased progress.",
+        purpose = "Decouples timing curves (named presets, cubic-bezier, or custom lambdas) from value interpolation.",
+        useWhen = {
+                "Supply a timing curve to TransitionSpec or SplineKeyframe.",
+                "Create CSS-compatible cubic-bezier curves via Easing.cubicBezier(x1, y1, x2, y2)."
+        },
+        criticalRules = {
+                "cubicBezier x1 and x2 must be finite and within 0..1; y1 and y2 may overshoot outside 0..1.",
+                "apply(float) output is intentionally unclamped to allow overshoot effects."
+        },
+        related = {"AnimationEasing", "TransitionSpec", "SplineKeyframe"})
+@WikiPage(
+        title = "Easing",
+        slug = "easing",
+        category = "<key:core.animation.category>",
+        summary = "<key:easing.summary>",
+        order = 40)
+@WikiSection(title = "<key:easing.section.overview.title>", markdown = "<key:easing.section.overview.body>", order = 10)
+@WikiExample(title = "<key:easing.example.basic.title>", code = "<key:easing.example.basic.code>", order = 10)
+@WikiLink(label = "TransitionSpec", target = "page:transition-spec")
+@WikiLink(label = "Tween", target = "page:tween")
 @FunctionalInterface
 public interface Easing {
-    /** Число итераций Newton-Raphson при поиске параметра cubic-bezier. */
+    /**
+     * Number of Newton-Raphson iterations when solving for the cubic-bezier parameter.
+     */
     int BEZIER_NEWTON_ITERATIONS = 8;
-    /** Число итераций bisection fallback для устойчивого решения cubic-bezier. */
+    /**
+     * Number of bisection fallback iterations for a stable cubic-bezier solution.
+     */
     int BEZIER_BISECTION_ITERATIONS = 12;
-    /** Порог, при котором производная считается слишком малой для Newton-Raphson. */
+    /**
+     * Threshold below which the derivative is considered too small for Newton-Raphson.
+     */
     float BEZIER_DERIVATIVE_EPSILON = 0.000001f;
 
     /**
-     * Преобразует линейный прогресс.
+     * Creates a cubic-bezier easing from two inner control points.
      *
-     * @param progress линейный прогресс в диапазоне 0..1
-     * @return преобразованный прогресс; может выходить за диапазон 0..1
-     */
-    float apply(float progress);
-
-    /**
-     * Создаёт cubic-bezier easing по двум внутренним контрольным точкам.
+     * <p>The start and end points are fixed at {@code (0, 0)} and {@code (1, 1)}. Coordinates
+     * {@code x1}/{@code x2} are constrained to 0..1 so the X coordinate of the curve is monotonic
+     * and yields a unique parameter for every progress value. Solving uses Newton-Raphson first,
+     * falling back to bisection for stability.</p>
      *
-     * <p>Начальная и конечная точки всегда равны {@code (0, 0)} и {@code (1, 1)}. Координаты
-     * {@code x1}/{@code x2} ограничены диапазоном 0..1, поэтому X-координата кривой монотонна и
-     * для каждого progress существует однозначный параметр. Поиск параметра выполняется сначала
-     * методом Newton-Raphson, затем устойчивым bisection fallback.</p>
+     * <p>Y coordinates may lie outside 0..1 to express overshoot curves. Invalid coordinates throw
+     * {@link IllegalArgumentException} at creation time rather than during rendering.</p>
      *
-     * <p>Y-координаты могут выходить за диапазон 0..1: это позволяет описывать overshoot-кривые.
-     * Невалидные значения приводят к {@link IllegalArgumentException} при создании easing, а не во
-     * время рендеринга.</p>
-     *
-     * @param x1 X первой внутренней контрольной точки в диапазоне 0..1
-     * @param y1 Y первой внутренней контрольной точки
-     * @param x2 X второй внутренней контрольной точки в диапазоне 0..1
-     * @param y2 Y второй внутренней контрольной точки
-     * @return неизменяемая easing-функция
-     * @throws IllegalArgumentException если координаты не являются конечными или X вне диапазона
+     * @param x1 X coordinate of the first inner control point in 0..1
+     * @param y1 Y coordinate of the first inner control point
+     * @param x2 X coordinate of the second inner control point in 0..1
+     * @param y2 Y coordinate of the second inner control point
+     * @return immutable easing function
+     * @throws IllegalArgumentException if any coordinate is non-finite or X is outside 0..1
      */
     static Easing cubicBezier(float x1, float y1, float x2, float y2) {
         validateBezierCoordinate("x1", x1, true);
@@ -64,10 +84,10 @@ public interface Easing {
     }
 
     /**
-     * Ограничивает значение диапазоном 0..1.
+     * Clamps a value to the range 0..1.
      *
-     * @param value исходное значение
-     * @return конечный прогресс; невалидные значения превращаются в 0
+     * @param value input value
+     * @return finite progress in 0..1; non-finite values become 0
      */
     static float clamp01(float value) {
         if (!Float.isFinite(value)) return 0.0f;
@@ -83,7 +103,17 @@ public interface Easing {
         }
     }
 
-    /** Реализация cubic-bezier, которая не создаёт временные объекты при {@link #apply(float)}. */
+    /**
+     * Evaluates the eased progress for a linear progress input.
+     *
+     * @param progress linear progress in 0..1
+     * @return transformed progress; may extend outside 0..1
+     */
+    float apply(float progress);
+
+    /**
+     * Allocation-free cubic-bezier implementation during {@link #apply(float)}.
+     */
     final class CubicBezierEasing implements Easing {
         private final float ax;
         private final float bx;
@@ -138,8 +168,16 @@ public interface Easing {
             return (lower + upper) * 0.5f;
         }
 
-        private float sampleX(float t) { return ((ax * t + bx) * t + cx) * t; }
-        private float sampleY(float t) { return ((ay * t + by) * t + cy) * t; }
-        private float sampleXDerivative(float t) { return (3.0f * ax * t + 2.0f * bx) * t + cx; }
+        private float sampleX(float t) {
+            return ((ax * t + bx) * t + cx) * t;
+        }
+
+        private float sampleY(float t) {
+            return ((ay * t + by) * t + cy) * t;
+        }
+
+        private float sampleXDerivative(float t) {
+            return (3.0f * ax * t + 2.0f * bx) * t + cx;
+        }
     }
 }

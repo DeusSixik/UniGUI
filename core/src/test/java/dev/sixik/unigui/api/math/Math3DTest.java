@@ -12,6 +12,20 @@ class Math3DTest {
     // Запас на операции с double в произведении и инверсии матриц размера 4×4.
     private static final double MATRIX_EPS = 1e-12;
 
+    private static void assertIdentity(Mat4View matrix) {
+        for (int row = 0; row < 4; row++) {
+            for (int column = 0; column < 4; column++) {
+                assertEquals(row == column ? 1 : 0, matrix.get(row, column), MATRIX_EPS);
+            }
+        }
+    }
+
+    private static void assertVector(Vec3View vector, float x, float y, float z) {
+        assertEquals(x, vector.x(), VECTOR_EPS);
+        assertEquals(y, vector.y(), VECTOR_EPS);
+        assertEquals(z, vector.z(), VECTOR_EPS);
+    }
+
     @ParameterizedTest
     @ValueSource(floats = {Float.MIN_VALUE, Float.MAX_VALUE, -2.0f})
     void normalize_extremeFiniteVector_preservesDirection(float scale) {
@@ -144,19 +158,5 @@ class Math3DTest {
         MutableVec3 out = new MutableVec3(1, 2, 3);
         assertFalse(matrix.transformPoint(new MutableVec3(), out));
         assertVector(out, 1, 2, 3);
-    }
-
-    private static void assertIdentity(Mat4View matrix) {
-        for (int row = 0; row < 4; row++) {
-            for (int column = 0; column < 4; column++) {
-                assertEquals(row == column ? 1 : 0, matrix.get(row, column), MATRIX_EPS);
-            }
-        }
-    }
-
-    private static void assertVector(Vec3View vector, float x, float y, float z) {
-        assertEquals(x, vector.x(), VECTOR_EPS);
-        assertEquals(y, vector.y(), VECTOR_EPS);
-        assertEquals(z, vector.z(), VECTOR_EPS);
     }
 }

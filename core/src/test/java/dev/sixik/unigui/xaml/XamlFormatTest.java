@@ -11,11 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 final class XamlFormatTest {
     private static final XamlFormat XAML = XamlFormat.INSTANCE;
@@ -25,6 +21,34 @@ final class XamlFormatTest {
     }
 
     // ------------------------------------------------------------------ reading
+
+    private static void assertRoundTrip(String source) {
+        UiDocument first = XAML.read(source);
+        String written = XAML.write(first);
+        UiDocument second = XAML.read(written);
+        assertTrue(first.sameStructure(second), "structure changed by write/read:\n" + written);
+        assertEquals(written, XAML.write(second), "writer output must be a fixed point");
+    }
+
+    private static String resource(String name) {
+        try (InputStream stream = XamlFormatTest.class.getClassLoader().getResourceAsStream("assets/unigui/xml/" + name)) {
+            if (stream == null) throw new AssertionError("Missing test resource " + name);
+            return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException failure) {
+            throw new AssertionError(failure);
+        }
+    }
+
+    private static int countNodes(UiNode node) {
+        int count = 1;
+        for (UiNode child : node.children()) count += countNodes(child);
+        return count;
+    }
+
+    private static long goldenLines(String file) throws IOException {
+        return Files.readAllLines(Path.of("src", "test", "resources", "golden", file)).stream()
+                .filter(line -> !line.isBlank()).count();
+    }
 
     @Test
     void readsNodesPropertiesAndLocations() {
@@ -114,6 +138,8 @@ final class XamlFormatTest {
         assertEquals("urn:x", extension.name().namespace());
     }
 
+    // ------------------------------------------------------------------ errors
+
     @Test
     void parsesMarkupExtensionsInAttributes() {
         UiNode label = XAML.read("<Label text=\"{Binding Path=Health, Mode=OneWay}\"/>").root();
@@ -149,7 +175,7 @@ final class XamlFormatTest {
         assertEquals(new SourceLocation(3, 1), root.location());
     }
 
-    // ------------------------------------------------------------------ errors
+    // ------------------------------------------------------------------ writing and round trips
 
     @Test
     void reportsErrorsWithPositions() {
@@ -202,16 +228,6 @@ final class XamlFormatTest {
         assertTrue(badValue.getMessage().contains("text"));
     }
 
-    // ------------------------------------------------------------------ writing and round trips
-
-    private static void assertRoundTrip(String source) {
-        UiDocument first = XAML.read(source);
-        String written = XAML.write(first);
-        UiDocument second = XAML.read(written);
-        assertTrue(first.sameStructure(second), "structure changed by write/read:\n" + written);
-        assertEquals(written, XAML.write(second), "writer output must be a fixed point");
-    }
-
     @Test
     void roundTripsFeatureSamples() {
         assertRoundTrip("<A/>");
@@ -233,6 +249,8 @@ final class XamlFormatTest {
         assertTrue(written.contains("\n    width="), written);
         assertFalse(XAML.write(XAML.read("<A x=\"1\" y=\"2\"/>")).contains("\n    "), "short tags stay on one line");
     }
+
+    // ------------------------------------------------------------------ real documents
 
     @Test
     void writesDeclarationWhenRequested() {
@@ -259,28 +277,6 @@ final class XamlFormatTest {
         assertEquals(new UiValue.Literal("1"), original.root().property("x").orElseThrow().value());
         assertTrue(original.root().children().get(0).properties().isEmpty());
         assertFalse(original.sameStructure(copy));
-    }
-
-    // ------------------------------------------------------------------ real documents
-
-    private static String resource(String name) {
-        try (InputStream stream = XamlFormatTest.class.getClassLoader().getResourceAsStream("assets/unigui/xml/" + name)) {
-            if (stream == null) throw new AssertionError("Missing test resource " + name);
-            return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
-        } catch (IOException failure) {
-            throw new AssertionError(failure);
-        }
-    }
-
-    private static int countNodes(UiNode node) {
-        int count = 1;
-        for (UiNode child : node.children()) count += countNodes(child);
-        return count;
-    }
-
-    private static long goldenLines(String file) throws IOException {
-        return Files.readAllLines(Path.of("src", "test", "resources", "golden", file)).stream()
-                .filter(line -> !line.isBlank()).count();
     }
 
     @Test

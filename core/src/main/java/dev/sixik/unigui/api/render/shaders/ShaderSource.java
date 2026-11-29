@@ -5,10 +5,10 @@ import dev.sixik.unigui.api.docs.AiDoc;
 import java.util.Objects;
 
 /**
- * Исходный код shader'а, разрешённый для {@link ShaderHandle}.
+ * Shader source code resolved for a {@link ShaderHandle}.
  *
- * <p>Fragment source обязателен, vertex source опционален. Если vertex source отсутствует,
- * backend может использовать свой стандартный UI quad vertex shader.</p>
+ * <p>The fragment source is required, while the vertex source is optional. If the vertex source is omitted,
+ * the backend can use its standard UI quad vertex shader.</p>
  */
 @AiDoc(
         summary = "Resolved GLSL source code container for a ShaderHandle, bundling optional vertex and mandatory fragment shaders.",
@@ -39,63 +39,25 @@ public final class ShaderSource {
     }
 
     /**
-     * Создаёт source только с fragment shader'ом.
+     * Creates a source with only a fragment shader.
      *
-     * @param id id shader'а
-     * @param fragmentSource GLSL-код fragment shader
-     * @return новый source
+     * @param id             shader id
+     * @param fragmentSource GLSL fragment shader code
+     * @return new source
      */
     public static ShaderSource fragment(String id, String fragmentSource) {
         return new ShaderSource(id, null, fragmentSource);
     }
 
     /**
-     * Создаёт source с vertex и fragment shader'ами.
+     * Creates a source with both vertex and fragment shaders.
      *
-     * @param id id shader'а
-     * @param vertexSource GLSL vertex source или {@code null}
-     * @param fragmentSource GLSL-код fragment shader
-     * @return новый source
+     * @param id             shader id
+     * @param vertexSource   GLSL vertex source or {@code null}
+     * @param fragmentSource GLSL fragment shader code
+     * @return new source
      */
     public static ShaderSource source(String id, String vertexSource, String fragmentSource) {
-        return new ShaderSource(id, vertexSource, fragmentSource);
-    }
-
-    /** @return id источника shader source */
-    public String id() {
-        return id;
-    }
-
-    /** @return GLSL vertex source или {@code null} */
-    public String vertexSource() {
-        return vertexSource;
-    }
-
-    /** @return GLSL-код fragment shader */
-    public String fragmentSource() {
-        return fragmentSource;
-    }
-
-    /**
-     * Возвращает компактный ключ исходного кода shader'а.
-     *
-     * <p>Ключ вычисляется один раз при создании source и включает его id,
-     * vertex source и fragment source. Это позволяет backend'ам использовать
-     * primitive cache без конкатенации строк во время рендера.</p>
-     *
-     * @return стабильный 32-битный ключ исходного кода
-     */
-    public int intId() {
-        return intId;
-    }
-
-    /** @return {@code true}, если source содержит явный vertex shader */
-    public boolean hasVertexSource() {
-        return vertexSource != null && !vertexSource.isBlank();
-    }
-
-    /** @return независимая копия source */
-    public ShaderSource copy() {
         return new ShaderSource(id, vertexSource, fragmentSource);
     }
 
@@ -134,5 +96,53 @@ public final class ShaderSource {
             hash = hash * 16777619 ^ value.charAt(i);
         }
         return hash;
+    }
+
+    /**
+     * @return shader source identifier
+     */
+    public String id() {
+        return id;
+    }
+
+    /**
+     * @return GLSL vertex source or {@code null}
+     */
+    public String vertexSource() {
+        return vertexSource;
+    }
+
+    /**
+     * @return GLSL fragment shader code
+     */
+    public String fragmentSource() {
+        return fragmentSource;
+    }
+
+    /**
+     * Returns a compact key for the shader source code.
+     *
+     * <p>The key is computed once when the source is created and covers its id,
+     * vertex source, and fragment source. This allows backends to use a
+     * primitive cache without string concatenation during rendering.</p>
+     *
+     * @return stable 32-bit source code key
+     */
+    public int intId() {
+        return intId;
+    }
+
+    /**
+     * @return {@code true} if the source includes an explicit vertex shader
+     */
+    public boolean hasVertexSource() {
+        return vertexSource != null && !vertexSource.isBlank();
+    }
+
+    /**
+     * @return independent copy of the source
+     */
+    public ShaderSource copy() {
+        return new ShaderSource(id, vertexSource, fragmentSource);
     }
 }

@@ -1,20 +1,34 @@
 package dev.sixik.unigui.api.style;
 
+import dev.sixik.unigui.api.docs.AiDoc;
+
 import java.util.Objects;
 
 /**
- * Типизированный ключ одного style-свойства.
+ * Typed key for a single style property.
  *
- * <p>Ключ состоит из строкового id, который используется в XML/редакторе, и Java-типа,
- * который защищает runtime от записи значения неподходящего класса. Два ключа считаются
- * одинаковыми только если совпадают и id, и тип.</p>
+ * <p>A key consists of a string id used in XML and the editor, and a Java type that guards
+ * the runtime against storing values of an incompatible class. Two keys are equal only if both
+ * their id and type match.</p>
  *
  * <pre>{@code
  * StyleKey<Float> radius = StyleKey.of("radius", Float.class);
  * }</pre>
  *
- * @param <T> Java-тип значения свойства
+ * @param <T> Java type of the property value
  */
+@AiDoc(
+        summary = "Typed identifier pairing a string property id with its Java value `Class<T>`.",
+        purpose = "Provides type-safe reads and writes in `Style` and `MutableStyle` without casting untyped maps.",
+        useWhen = {
+                "Read or write a built-in property from `StyleKeys`.",
+                "Define a custom typed style property via `StyleKey.of(id, type)`."
+        },
+        criticalRules = {
+                "Two `StyleKey` instances are equal only when both `id` and `type` match.",
+                "Prefer built-in constants in `StyleKeys` over creating duplicate keys for standard properties."
+        },
+        related = {"StyleKeys", "StyleKeyRegistry", "StylePropertyDescriptor", "Style"})
 public final class StyleKey<T> {
     private final String id;
     private final Class<T> type;
@@ -25,23 +39,27 @@ public final class StyleKey<T> {
     }
 
     /**
-     * Создаёт новый ключ свойства.
+     * Creates a new property key.
      *
-     * @param id стабильный строковый id свойства
-     * @param type Java-тип значения
-     * @return типизированный ключ
-     * @param <T> Java-тип значения
+     * @param id   stable string property id
+     * @param type Java type of the property value
+     * @param <T>  Java type of the property value
+     * @return typed key
      */
     public static <T> StyleKey<T> of(String id, Class<T> type) {
         return new StyleKey<>(id, type);
     }
 
-    /** @return строковый id свойства для XML, StylePack и инспектора */
+    /**
+     * @return string property id for XML, StylePack, and the inspector
+     */
     public String id() {
         return id;
     }
 
-    /** @return Java-тип значения свойства */
+    /**
+     * @return Java type of the property value
+     */
     public Class<T> type() {
         return type;
     }

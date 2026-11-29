@@ -1,5 +1,6 @@
 package dev.sixik.unigui.api.render;
 
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.math.Transform;
@@ -10,24 +11,17 @@ import dev.sixik.unigui.api.text.RichText;
 
 import java.util.List;
 import java.util.Objects;
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
 
 /**
- * Безопасный draw-list facade для renderer'ов виджетов.
+ * Safe draw-list facade for widget renderers.
  *
- * <p>{@code DrawScope} намеренно отдаёт backend-neutral primitives вместо активного
- * {@link RenderBackend}. Custom renderer может использовать его как компактный immediate-mode API,
- * но UniGUI всё равно записывает обычные {@link DrawCommand} в {@link DrawList}.</p>
+ * <p>{@code DrawScope} intentionally exposes backend-neutral primitives instead of the active
+ * {@link RenderBackend}. Custom renderers can use it as a compact immediate-mode API,
+ * while UniGUI still records standard {@link DrawCommand}s into {@link DrawList}.</p>
  *
- * <p>Scope также применяет transform виджета к создаваемым командам. Если transform привязан к
- * исходным bounds виджета, {@code DrawScope} корректирует pivot для каждой команды, чтобы текст,
- * texture и shape-команды двигались как единый визуальный блок.</p>
+ * <p>The scope also applies the widget's transform to emitted commands. When the transform is anchored to
+ * the widget's original bounds, {@code DrawScope} adjusts the pivot for each command so text,
+ * textures, and shapes move together as a single visual unit.</p>
  */
 @AiDoc(
         summary = "Safe draw-list facade for widget renderers that translates high-level drawing calls into backend-neutral commands, manages transform pivot adjustments, and provides zero-allocation immediate primitives.",
@@ -116,10 +110,10 @@ public final class DrawScope {
     private final float transformBoundsY;
 
     /**
-     * Создаёт scope без anchor bounds для transform pivot.
+     * Creates a scope without anchor bounds for the transform pivot.
      *
-     * @param context   render context, куда будут попадать команды
-     * @param transform transform виджета или {@code null}
+     * @param context   render context that receives the commands
+     * @param transform widget transform or {@code null}
      */
     @WikiMethod(
             title = "<key:draw.scope.method.constructor_simple.title>",
@@ -132,11 +126,11 @@ public final class DrawScope {
     }
 
     /**
-     * Создаёт scope с bounds, относительно которых нужно удерживать transform pivot.
+     * Creates a scope with bounds relative to which the transform pivot is anchored.
      *
-     * @param context         render context, куда будут попадать команды
-     * @param transform       transform виджета или {@code null}
-     * @param transformBounds исходные bounds виджета для привязки pivot
+     * @param context         render context that receives the commands
+     * @param transform       widget transform or {@code null}
+     * @param transformBounds original widget bounds for pivot anchoring
      */
     @WikiMethod(
             title = "<key:draw.scope.method.constructor_anchored.title>",
@@ -153,7 +147,7 @@ public final class DrawScope {
     }
 
     /**
-     * @return render context, в который пишет scope
+     * @return render context written to by this scope
      */
     @WikiMethod(
             title = "<key:draw.scope.method.context.title>",
@@ -167,7 +161,7 @@ public final class DrawScope {
     }
 
     /**
-     * @return transform, применяемый scope'ом к командам
+     * @return transform applied by this scope to commands
      */
     @WikiMethod(
             title = "<key:draw.scope.method.transform.title>",
@@ -181,10 +175,10 @@ public final class DrawScope {
     }
 
     /**
-     * Создаёт новый scope с тем же context и другим transform.
+     * Creates a new scope with the same context and a different transform.
      *
-     * @param transform новый transform
-     * @return дочерний scope
+     * @param transform new transform
+     * @return child scope
      */
     @WikiMethod(
             title = "<key:draw.scope.method.with_transform.title>",
@@ -298,18 +292,18 @@ public final class DrawScope {
     }
 
     /**
-     * Рисует nine-slice текстуру: углы без растяжения, края вдоль одной оси, центр по обеим.
+     * Draws a nine-slice texture: corners unscaled, edges stretched along one axis, center along both.
      *
-     * <p>Рамки берутся из {@link NineSlice} в пикселях текстуры. Если сумма рамок превышает
-     * размер текстуры, они пропорционально ужимаются; если виджет уже рамок — края
-     * клампятся к половине размера. Нулевые области пропускаются, backend получает
-     * обычные texture-команды и работает везде без нового типа команд.</p>
+     * <p>Borders are read from {@link NineSlice} in texture pixels. If the sum of borders exceeds
+     * the texture size, they are scaled down proportionally; if the widget is narrower than the borders,
+     * edges are clamped to half the size. Zero-sized regions are skipped, and the backend receives standard
+     * texture commands so it works everywhere without a new command type.</p>
      *
-     * @param slice  nine-slice источник; {@code null} игнорируется
-     * @param x      X-граница назначения
-     * @param y      Y-граница назначения
-     * @param width  ширина назначения
-     * @param height высота назначения
+     * @param slice  nine-slice source; {@code null} is ignored
+     * @param x      destination X
+     * @param y      destination Y
+     * @param width  destination width
+     * @param height destination height
      * @param paint  tint paint
      */
     @WikiMethod(
@@ -323,15 +317,15 @@ public final class DrawScope {
     }
 
     /**
-     * Рисует nine-slice текстуру с выбором заливки центра.
+     * Draws a nine-slice texture with optional center fill.
      *
-     * @param slice      nine-slice источник; {@code null} игнорируется
-     * @param x          X-граница назначения
-     * @param y          Y-граница назначения
-     * @param width      ширина назначения
-     * @param height     высота назначения
+     * @param slice      nine-slice source; {@code null} is ignored
+     * @param x          destination X
+     * @param y          destination Y
+     * @param width      destination width
+     * @param height     destination height
      * @param paint      tint paint
-     * @param fillCenter {@code false}, чтобы оставить прозрачную середину (рамка)
+     * @param fillCenter {@code false} to leave the center transparent (hollow frame)
      */
     @WikiMethod(
             title = "<key:draw.scope.method.nine_slice_fill_center.title>",
@@ -404,10 +398,10 @@ public final class DrawScope {
     }
 
     /**
-     * Garbage-free примитивы: те же фигуры, но цвет напрямую без временного {@link Paint}.
+     * Garbage-free primitives: the same shapes, taking a color directly without allocating a temporary {@link Paint}.
      *
-     * <p>Зеркала {@code *Filled/*Stroke} перегрузок {@link RenderContext}: ноль аллокаций
-     * на вызов в общем случае. Transform scope применяется как обычно.</p>
+     * <p>Mirrors the {@code *Filled/*Stroke} overloads of {@link RenderContext}: zero allocations
+     * per call in the common case. Scope transform is applied as usual.</p>
      */
     @WikiMethod(
             title = "<key:draw.scope.method.rect_filled.title>",
@@ -844,7 +838,7 @@ public final class DrawScope {
     }
 
     /**
-     * Текстурированный quad с float-позициями без создания DrawPoint/DrawMesh.
+     * Textured quad with float positions without allocating DrawPoint/DrawMesh objects.
      */
     @WikiMethod(
             title = "<key:draw.scope.method.add_textured_quad.title>",
@@ -878,18 +872,18 @@ public final class DrawScope {
     }
 
     /**
-     * Рисует textured ленту вдоль полилинии одной mesh-командой.
+     * Draws a textured ribbon along a polyline in a single mesh command.
      *
-     * <p>Дороги, кабели, маршруты, связи графа. Стыки — miter с клампом, торцы —
-     * butt caps. При {@code REPEAT}-wrap текстуры и {@code textureLength},
-     * равном длине тайла, текстура повторяется вдоль ленты без растяжения.</p>
+     * <p>Roads, cables, routes, graph edges. Joints use clamped miters; ends use butt caps.
+     * With {@code REPEAT} texture wrapping and {@code textureLength} equal to one tile length,
+     * the texture repeats seamlessly along the ribbon without stretching.</p>
      *
-     * @param texture текстура ленты; {@code null} даёт сплошную цветную ленту
-     * @param points центральная полилиния в координатах scope
-     * @param width ширина ленты
-     * @param textureLength длина одного текстурного тайла вдоль пути
-     * @param tint цвет вершин
-     * @param options параметры ленты; {@code null} означает {@link RibbonOptions#defaults()}
+     * @param texture       ribbon texture; {@code null} produces a solid colored ribbon
+     * @param points        centerline polyline in scope coordinates
+     * @param width         ribbon width
+     * @param textureLength length of one texture tile along the path
+     * @param tint          vertex color
+     * @param options       ribbon options; {@code null} uses {@link RibbonOptions#defaults()}
      */
     @WikiMethod(
             title = "<key:draw.scope.method.ribbon_options.title>",
@@ -903,18 +897,18 @@ public final class DrawScope {
     }
 
     /**
-     * Рисует textured ленту вдоль полилинии одной mesh-командой.
+     * Draws a textured ribbon along a polyline in a single mesh command.
      *
-     * <p>Дороги, кабели, маршруты, связи графа. Стыки — miter с клампом, торцы —
-     * butt caps. При {@code REPEAT}-wrap текстуры и {@code textureLength},
-     * равном длине тайла, текстура повторяется вдоль ленты без растяжения.</p>
+     * <p>Roads, cables, routes, graph edges. Joints use clamped miters; ends use butt caps.
+     * With {@code REPEAT} texture wrapping and {@code textureLength} equal to one tile length,
+     * the texture repeats seamlessly along the ribbon without stretching.</p>
      *
-     * @param texture текстура ленты; {@code null} даёт сплошную цветную ленту
-     * @param points центральная полилиния в координатах scope
-     * @param width ширина ленты
-     * @param textureLength длина одного текстурного тайла вдоль пути
-     * @param tint цвет вершин
-     * @deprecated используй {@link #ribbon(TextureHandle, List, float, float, ColorView, RibbonOptions)}
+     * @param texture       ribbon texture; {@code null} produces a solid colored ribbon
+     * @param points        centerline polyline in scope coordinates
+     * @param width         ribbon width
+     * @param textureLength length of one texture tile along the path
+     * @param tint          vertex color
+     * @deprecated use {@link #ribbon(TextureHandle, List, float, float, ColorView, RibbonOptions)}
      */
     @Deprecated
     @WikiMethod(
@@ -928,15 +922,15 @@ public final class DrawScope {
     }
 
     /**
-     * Рисует textured ленту вдоль полилинии одной mesh-командой.
+     * Draws a textured ribbon along a polyline in a single mesh command.
      *
-     * @param texture текстура ленты; {@code null} даёт сплошную цветную ленту
-     * @param points центральная полилиния в координатах scope
-     * @param width ширина ленты
-     * @param textureLength длина одного текстурного тайла вдоль пути
-     * @param tint цвет вершин
-     * @param closed {@code true}, чтобы замкнуть контур
-     * @deprecated используй {@link #ribbon(TextureHandle, List, float, float, ColorView, RibbonOptions)}
+     * @param texture       ribbon texture; {@code null} produces a solid colored ribbon
+     * @param points        centerline polyline in scope coordinates
+     * @param width         ribbon width
+     * @param textureLength length of one texture tile along the path
+     * @param tint          vertex color
+     * @param closed        {@code true} to close the contour
+     * @deprecated use {@link #ribbon(TextureHandle, List, float, float, ColorView, RibbonOptions)}
      */
     @Deprecated
     @WikiMethod(
@@ -950,17 +944,17 @@ public final class DrawScope {
     }
 
     /**
-     * Рисует textured ленту с поворотом текстуры на 90 градусов.
+     * Draws a textured ribbon with the texture rotated by 90 degrees.
      *
-     * @param texture текстура ленты; {@code null} даёт сплошную цветную ленту
-     * @param points центральная полилиния в координатах scope
-     * @param width ширина ленты
-     * @param textureLength длина одного текстурного тайла вдоль пути
-     * @param tint цвет вершин
-     * @param closed {@code true}, чтобы замкнуть контур
-     * @param swapUv {@code true}: {@code u} вдоль пути, {@code v} поперёк
-     *               (для вертикальных текстур-полосок)
-     * @deprecated используй {@link #ribbon(TextureHandle, List, float, float, ColorView, RibbonOptions)}
+     * @param texture       ribbon texture; {@code null} produces a solid colored ribbon
+     * @param points        centerline polyline in scope coordinates
+     * @param width         ribbon width
+     * @param textureLength length of one texture tile along the path
+     * @param tint          vertex color
+     * @param closed        {@code true} to close the contour
+     * @param swapUv        {@code true}: {@code u} along the path, {@code v} across
+     *                      (for vertical stripe textures)
+     * @deprecated use {@link #ribbon(TextureHandle, List, float, float, ColorView, RibbonOptions)}
      */
     @Deprecated
     @WikiMethod(
@@ -975,19 +969,19 @@ public final class DrawScope {
     }
 
     /**
-     * Рисует textured ленту с поворотом и отражением текстуры.
+     * Draws a textured ribbon with texture rotation and mirroring.
      *
-     * @param texture текстура ленты; {@code null} даёт сплошную цветную ленту
-     * @param points центральная полилиния в координатах scope
-     * @param width ширина ленты
-     * @param textureLength длина одного текстурного тайла вдоль пути
-     * @param tint цвет вершин
-     * @param closed {@code true}, чтобы замкнуть контур
-     * @param swapUv {@code true}: {@code u} вдоль пути, {@code v} поперёк
-     *               (для вертикальных текстур-полосок)
-     * @param flipU {@code true}, чтобы отразить финальную U внутри тайла
-     * @param flipV {@code true}, чтобы отразить финальную V внутри тайла
-     * @deprecated используй {@link #ribbon(TextureHandle, List, float, float, ColorView, RibbonOptions)}
+     * @param texture       ribbon texture; {@code null} produces a solid colored ribbon
+     * @param points        centerline polyline in scope coordinates
+     * @param width         ribbon width
+     * @param textureLength length of one texture tile along the path
+     * @param tint          vertex color
+     * @param closed        {@code true} to close the contour
+     * @param swapUv        {@code true}: {@code u} along the path, {@code v} across
+     *                      (for vertical stripe textures)
+     * @param flipU         {@code true} to mirror final U within the tile
+     * @param flipV         {@code true} to mirror final V within the tile
+     * @deprecated use {@link #ribbon(TextureHandle, List, float, float, ColorView, RibbonOptions)}
      */
     @Deprecated
     @WikiMethod(
@@ -1187,10 +1181,10 @@ public final class DrawScope {
     }
 
     /**
-     * Открывает clip область для текста с небольшим bleed по краям glyph'ов.
+     * Opens a clip region for text with a small bleed around glyph edges.
      *
-     * <p>Обычный scissor может срезать антиалиасинг или части glyph'ов на разных UI scale. Этот метод
-     * добавляет минимальный запас, сохраняя поведение обычного clip для пустых размеров.</p>
+     * <p>A standard scissor rect can clip font antialiasing or glyph overhangs at different UI scales.
+     * This method adds a minimal margin while preserving normal clip behavior for empty dimensions.</p>
      */
     @WikiMethod(
             title = "<key:draw.scope.method.push_text_clip.title>",

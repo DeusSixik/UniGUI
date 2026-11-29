@@ -8,37 +8,21 @@ import java.util.Objects;
 import java.util.function.Function;
 
 /**
- * Преобразует декларативное style-значение между XML-текстом и типизированным Java-значением.
+ * Converts a declarative style property value between XML text and a typed Java value.
  *
- * <p>Codec подключается к {@link StylePropertyDescriptor}. Это позволяет одному editor/XML pipeline
- * одинаково работать с числами, цветами, enum'ами и будущими пользовательскими типами.</p>
+ * <p>A codec is attached to a {@link StylePropertyDescriptor}, enabling a single editor/XML
+ * pipeline to handle numbers, colors, enums, and future custom types uniformly.</p>
  *
- * @param <T> Java-тип значения свойства
+ * @param <T> Java type of the property value
  */
 public interface StyleValueCodec<T> {
     /**
-     * Парсит строку в типизированное значение.
+     * Creates a codec from parser and formatter functions.
      *
-     * @param value строка из ввод XML/editor
-     * @return типизированное значение
-     */
-    T parse(String value);
-
-    /**
-     * Форматирует значение обратно в XML/editor строку.
-     *
-     * @param value значение свойства
-     * @return строковое представление
-     */
-    String format(T value);
-
-    /**
-     * Создаёт codec из двух функций.
-     *
-     * @param parser функция парсинга
-     * @param formatter функция форматирования
-     * @return новый codec
-     * @param <T> Java-тип значения
+     * @param parser    parsing function
+     * @param formatter formatting function
+     * @param <T>       Java value type
+     * @return new codec
      */
     static <T> StyleValueCodec<T> of(Function<String, T> parser, Function<T, String> formatter) {
         Objects.requireNonNull(parser, "parser");
@@ -57,14 +41,14 @@ public interface StyleValueCodec<T> {
     }
 
     /**
-     * @return codec для обычных строк
+     * @return codec for plain strings
      */
     static StyleValueCodec<String> string() {
         return of(value -> value, value -> value);
     }
 
     /**
-     * @return codec для {@link Float} значений
+     * @return codec for {@link Float} values
      */
     static StyleValueCodec<Float> floatingPoint() {
         return of(value -> {
@@ -81,7 +65,7 @@ public interface StyleValueCodec<T> {
     }
 
     /**
-     * @return codec для RGBA/HEX цветов
+     * @return codec for RGBA/HEX colors
      */
     static StyleValueCodec<ColorView> color() {
         return of(MutableColor::fromHex, value -> {
@@ -91,11 +75,11 @@ public interface StyleValueCodec<T> {
     }
 
     /**
-     * Создаёт codec для enum-значений.
+     * Creates a codec for enum values.
      *
-     * @param type enum-класс
-     * @return codec, принимающий {@code kebab-case}, {@code dot.case} и {@code UPPER_CASE}
-     * @param <E> enum-тип
+     * @param type enum class
+     * @param <E>  enum type
+     * @return codec accepting {@code kebab-case}, {@code dot.case}, and {@code UPPER_CASE}
      */
     static <E extends Enum<E>> StyleValueCodec<E> enumCodec(Class<E> type) {
         Objects.requireNonNull(type, "type");
@@ -110,4 +94,20 @@ public interface StyleValueCodec<T> {
             return Enum.valueOf(type, normalized);
         }, value -> value == null ? "" : value.name());
     }
+
+    /**
+     * Parses a string into a typed value.
+     *
+     * @param value string from XML or editor input
+     * @return typed value
+     */
+    T parse(String value);
+
+    /**
+     * Formats a value back into an XML or editor string.
+     *
+     * @param value property value
+     * @return string representation
+     */
+    String format(T value);
 }

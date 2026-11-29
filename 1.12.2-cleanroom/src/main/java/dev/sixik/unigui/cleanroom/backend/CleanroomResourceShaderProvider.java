@@ -19,20 +19,6 @@ import java.util.Optional;
  * fragment source are left to the other providers.
  */
 final class CleanroomResourceShaderProvider implements ShaderProvider {
-    @Override
-    public Optional<ShaderSource> load(ShaderHandle handle) {
-        return Optional.ofNullable(loadOrNull(handle));
-    }
-
-    @Override
-    public ShaderSource loadOrNull(ShaderHandle handle) {
-        if (handle == null || handle.hasEmbeddedFragmentSource()) return null;
-        String fragment = readFirst(ShaderResourcePaths.namespacedFragmentCandidates(handle.id()));
-        if (fragment == null || fragment.isBlank()) return null;
-        String vertex = readFirst(ShaderResourcePaths.namespacedVertexCandidates(handle.id()));
-        return ShaderSource.source(handle.id(), vertex, fragment);
-    }
-
     private static String readFirst(Iterable<ShaderResourcePaths.NamespacedPath> candidates) {
         for (ShaderResourcePaths.NamespacedPath candidate : candidates) {
             String source = read(candidate);
@@ -66,5 +52,19 @@ final class CleanroomResourceShaderProvider implements ShaderProvider {
 
     private static byte[] readAll(InputStream stream) throws IOException {
         return stream.readAllBytes();
+    }
+
+    @Override
+    public Optional<ShaderSource> load(ShaderHandle handle) {
+        return Optional.ofNullable(loadOrNull(handle));
+    }
+
+    @Override
+    public ShaderSource loadOrNull(ShaderHandle handle) {
+        if (handle == null || handle.hasEmbeddedFragmentSource()) return null;
+        String fragment = readFirst(ShaderResourcePaths.namespacedFragmentCandidates(handle.id()));
+        if (fragment == null || fragment.isBlank()) return null;
+        String vertex = readFirst(ShaderResourcePaths.namespacedVertexCandidates(handle.id()));
+        return ShaderSource.source(handle.id(), vertex, fragment);
     }
 }

@@ -3,7 +3,9 @@ package dev.sixik.unigui.backend.shared;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Client-thread queue used to replay vanilla tooltip draws after overlay layers. */
+/**
+ * Client-thread queue used to replay vanilla tooltip draws after overlay layers.
+ */
 public final class TooltipQueue {
     private static final List<Runnable> QUEUE = new ArrayList<>();
     private static boolean deferring;

@@ -9,12 +9,7 @@ import dev.sixik.unigui.widgets.interaction.Button;
 import dev.sixik.unigui.widgets.interaction.Checkbox;
 import dev.sixik.unigui.widgets.interaction.Slider;
 import dev.sixik.unigui.widgets.interaction.TextField;
-import dev.sixik.unigui.xaml.bind.XamlBindingContext;
-import dev.sixik.unigui.xaml.bind.XamlBindingListener;
-import dev.sixik.unigui.xaml.bind.XamlCommandRegistry;
-import dev.sixik.unigui.xaml.bind.XamlMutableObservableValue;
-import dev.sixik.unigui.xaml.bind.XamlObservableValue;
-import dev.sixik.unigui.xaml.bind.XamlParameterCommand;
+import dev.sixik.unigui.xaml.bind.*;
 import dev.sixik.unigui.xaml.component.Components;
 import dev.sixik.unigui.xaml.load.LoadOptions;
 import dev.sixik.unigui.xaml.load.LoadedScreen;
@@ -24,9 +19,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 final class TwoWayAndParameterTest {
     private static LoadOptions with(XamlBindingContext data) {
@@ -34,6 +27,11 @@ final class TwoWayAndParameterTest {
     }
 
     // ------------------------------------------------------------------ TwoWay
+
+    private static void collect(Widget widget, List<Button> into) {
+        if (widget instanceof Button button) into.add(button);
+        for (Widget child : widget.children()) collect(child, into);
+    }
 
     @Test
     void textFollowsTheSourceAndWritesBackWhenTheUserTypes() {
@@ -67,7 +65,7 @@ final class TwoWayAndParameterTest {
         box.checked(true);
         assertTrue(enabled.get());
         enabled.set(false);
-        assertEquals(false, box.checked());
+        assertFalse(box.checked());
 
         slider.value(0.75f);
         assertEquals(0.75f, volume.get(), 0.0001f);
@@ -97,6 +95,8 @@ final class TwoWayAndParameterTest {
         assertEquals("a", name.get(), "without TwoWay the widget does not write back");
     }
 
+    // ------------------------------------------------------------------ параметры команд
+
     @Test
     void twoWayMistakesAreReportedClearly() {
         XamlBindingContext data = XamlBindingContext.empty();
@@ -119,7 +119,8 @@ final class TwoWayAndParameterTest {
 
             @Override
             public EventSubscription onChanged(XamlBindingListener<String> listener) {
-                return () -> { };
+                return () -> {
+                };
             }
         };
         data.value("fixed", readOnly);
@@ -135,15 +136,6 @@ final class TwoWayAndParameterTest {
         XamlLoadException missing = assertThrows(XamlLoadException.class,
                 () -> Xaml.load("<TextField text=\"{Binding nowhere, Mode=TwoWay}\"/>", with(data)));
         assertTrue(missing.getMessage().contains("'nowhere' is missing"), missing.getMessage());
-    }
-
-    // ------------------------------------------------------------------ параметры команд
-
-    private static final class Calls {
-        final List<String> log = new ArrayList<>();
-        final XamlCommandRegistry registry = XamlCommandRegistry.empty()
-                .register("shop.buy", (XamlParameterCommand) (source, event, parameter) -> log.add("buy:" + parameter))
-                .register("plain", (source, event) -> log.add("plain"));
     }
 
     @Test
@@ -187,14 +179,6 @@ final class TwoWayAndParameterTest {
         assertEquals(3, buttons.size());
         buttons.forEach(Button::click);
         assertEquals(List.of("buy:a", "buy:b", "buy:c"), calls.log);
-    }
-
-    record Row(String id) {
-    }
-
-    private static void collect(Widget widget, List<Button> into) {
-        if (widget instanceof Button button) into.add(button);
-        for (Widget child : widget.children()) collect(child, into);
     }
 
     @Test
@@ -249,5 +233,15 @@ final class TwoWayAndParameterTest {
         Button button = Xaml.load("<Button onClick=\"plain\"/>", Button.class, LoadOptions.DEFAULT.commands(calls.registry));
         button.click();
         assertEquals(List.of("plain"), calls.log);
+    }
+
+    private static final class Calls {
+        final List<String> log = new ArrayList<>();
+        final XamlCommandRegistry registry = XamlCommandRegistry.empty()
+                .register("shop.buy", (source, event, parameter) -> log.add("buy:" + parameter))
+                .register("plain", (source, event) -> log.add("plain"));
+    }
+
+    record Row(String id) {
     }
 }

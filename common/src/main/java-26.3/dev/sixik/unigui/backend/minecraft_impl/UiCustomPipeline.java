@@ -1,11 +1,11 @@
 package dev.sixik.unigui.backend.minecraft_impl;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.ShaderSource;
 import com.mojang.renderpearl.api.pipeline.ShaderType;
-import com.mojang.blaze3d.systems.RenderSystem;
 import dev.sixik.unigui.api.backend.UniGuiLogger;
 import dev.sixik.unigui.api.backend.UniGuiRuntime;
 import dev.sixik.unigui.impl.render.shaders.GlslInterfaceLocations;
@@ -38,15 +38,14 @@ import java.util.function.Function;
  */
 final class UiCustomPipeline {
     private static final UniGuiLogger LOGGER = UniGuiRuntime.logger(UiCustomPipeline.class);
-
-    private final String name;
-    private final ShaderSource source;
-    private final Function<MinecraftUiBlend, RenderPipeline> factory;
-    private final Map<MinecraftUiBlend, RenderPipeline> pipelines = new EnumMap<>(MinecraftUiBlend.class);
     /**
      * Скомпилированные пайплайны всех экземпляров по исходному пайплайну (только поток рендера).
      */
     private static final Map<RenderPipeline, CompiledRenderPipeline> COMPILED = new IdentityHashMap<>();
+    private final String name;
+    private final ShaderSource source;
+    private final Function<MinecraftUiBlend, RenderPipeline> factory;
+    private final Map<MinecraftUiBlend, RenderPipeline> pipelines = new EnumMap<>(MinecraftUiBlend.class);
     private boolean failed;
     private boolean announced;
 
@@ -89,6 +88,43 @@ final class UiCustomPipeline {
     }
 
     /**
+     * @return скомпилированный пайплайн UniGUI для {@code pipeline} или {@code null}, если это не пайплайн UniGUI
+     */
+    static @Nullable CompiledRenderPipeline compiled(RenderPipeline pipeline) {
+        return COMPILED.get(pipeline);
+    }
+
+    /**
+     * Создаёт неизменяемый вершинный буфер из float-значений.
+     */
+    static GpuBuffer staticVertices(String label, float... values) {
+        ByteBuffer data = MemoryUtil.memAlloc(values.length * Float.BYTES);
+        try {
+            for (float value : values) data.putFloat(value);
+            data.flip();
+            return RenderSystem.getDevice().createBuffer(() -> label, GpuBuffer.USAGE_VERTEX, data);
+        } finally {
+            MemoryUtil.memFree(data);
+        }
+    }
+
+    /**
+     * Переводит вершинный шейдер UniGUI под пайплайн: {@code #version 330} и матрица проекции из блока
+     * {@code Projection} (вершины UniGUI уже в координатах цели, ModelView единичная и убирается).
+     */
+    static String projectionVertex(String source, String owner) {
+        String block = "layout(std140) uniform Projection {\n    mat4 ProjMat;\n};";
+        String patched = source
+                .replace("#version 150", "#version 330")
+                .replace("uniform mat4 ModelViewMat;\nuniform mat4 ProjMat;", block)
+                .replace("ProjMat * ModelViewMat * ", "ProjMat * ");
+        if (!patched.contains(block) || patched.contains("ModelViewMat") || !patched.contains("#version 330")) {
+            throw new IllegalStateException(owner + " vertex shader changed; update its pipeline patch");
+        }
+        return patched;
+    }
+
+    /**
      * @return {@code true}, если пайплайн ещё не отказал
      */
     boolean usable() {
@@ -121,10 +157,17 @@ final class UiCustomPipeline {
     }
 
     /**
-     * @return скомпилированный пайплайн UniGUI для {@code pipeline} или {@code null}, если это не пайплайн UniGUI
+     * Releases an evicted variant after queued draws have used its compiled pipelines.
      */
-    static @Nullable CompiledRenderPipeline compiled(RenderPipeline pipeline) {
-        return COMPILED.get(pipeline);
+    void releaseAfterFrame() {
+        if (pipelines.isEmpty()) return;
+        RenderSystem.queueFencedTask(() -> {
+            for (RenderPipeline pipeline : pipelines.values()) {
+                CompiledRenderPipeline compiled = COMPILED.remove(pipeline);
+                if (compiled != null) compiled.close();
+            }
+            pipelines.clear();
+        });
     }
 
     /**
@@ -147,35 +190,5 @@ final class UiCustomPipeline {
         } else {
             LOGGER.error("UniGUI " + name + " pipeline disabled: " + reason, failure);
         }
-    }
-
-    /**
-     * Создаёт неизменяемый вершинный буфер из float-значений.
-     */
-    static GpuBuffer staticVertices(String label, float... values) {
-        ByteBuffer data = MemoryUtil.memAlloc(values.length * Float.BYTES);
-        try {
-            for (float value : values) data.putFloat(value);
-            data.flip();
-            return RenderSystem.getDevice().createBuffer(() -> label, GpuBuffer.USAGE_VERTEX, data);
-        } finally {
-            MemoryUtil.memFree(data);
-        }
-    }
-
-    /**
-     * Переводит вершинный шейдер UniGUI под пайплайн: {@code #version 330} и матрица проекции из блока
-     * {@code Projection} (вершины UniGUI уже в координатах цели, ModelView единичная и убирается).
-     */
-    static String projectionVertex(String source, String owner) {
-        String block = "layout(std140) uniform Projection {\n    mat4 ProjMat;\n};";
-        String patched = source
-                .replace("#version 150", "#version 330")
-                .replace("uniform mat4 ModelViewMat;\nuniform mat4 ProjMat;", block)
-                .replace("ProjMat * ModelViewMat * ", "ProjMat * ");
-        if (!patched.contains(block) || patched.contains("ModelViewMat") || !patched.contains("#version 330")) {
-            throw new IllegalStateException(owner + " vertex shader changed; update its pipeline patch");
-        }
-        return patched;
     }
 }

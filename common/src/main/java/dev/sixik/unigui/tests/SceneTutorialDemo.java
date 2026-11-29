@@ -6,13 +6,15 @@ import dev.sixik.unigui.api.math.MutableQuat;
 import dev.sixik.unigui.api.math.MutableVec3;
 import dev.sixik.unigui.api.scene.BlockNode;
 import dev.sixik.unigui.api.scene.ItemNode;
+import dev.sixik.unigui.api.scene.StructureNode;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftClientCompat;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftWidgetScreen;
-import dev.sixik.unigui.api.scene.StructureNode;
 import dev.sixik.unigui.demo.ui.scene.SceneTutorialPlayer;
 import dev.sixik.unigui.demo.ui.scene.SceneTutorialPlayer.Checkpoint;
 import dev.sixik.unigui.demo.ui.scene.SceneTutorialPlayer.Sequence;
 import dev.sixik.unigui.demo.ui.scene.SceneTutorialStage;
+import dev.sixik.unigui.widgets.feedback.OverlayLayer;
+import dev.sixik.unigui.widgets.minecraft.MinecraftDemoHost;
 import dev.sixik.unigui.widgets.minecraft.MinecraftItemPreviewWidget;
 import dev.sixik.unigui.widgets.rendering.Scene3D;
 import net.minecraft.client.Minecraft;
@@ -65,9 +67,10 @@ public final class SceneTutorialDemo {
      */
     public static void openFurnace() {
         Minecraft.getInstance().execute(() -> {
+            if (MinecraftClientCompat.NATIVE_SCENE_MATERIALS) MinecraftDemoHost.install();
             var sequence = SceneFurnaceTutorial.create();
             MinecraftClientCompat.setScreen(new MinecraftWidgetScreen(Component.literal(sequence.title()),
-                    new SceneTutorialPlayer(sequence)));
+                    new OverlayLayer(new SceneTutorialPlayer(sequence))));
         });
     }
 

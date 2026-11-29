@@ -1,35 +1,20 @@
 package dev.sixik.unigui.api.style;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.docs.WikiThrows;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.math.MutableColor;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
+
+import java.util.*;
 
 /**
- * Именованная коллекция переиспользуемых стилей и animation preset'ов.
+ * Named collection of reusable styles and animation presets.
  *
- * <p>{@code StylePack} одновременно является {@link Theme}: существующие виджеты могут получать
- * его через {@code UIContext.theme(...)}, а редактор может работать с именованными стилями,
- * binding'ами и связями событий с анимациями как с обычными данными.</p>
+ * <p>{@code StylePack} also implements {@link Theme}: existing widgets can receive it via
+ * {@code UIContext.theme(...)}, while editors can inspect and edit named styles, bindings,
+ * and event-to-animation mappings as plain data.</p>
  *
- * <p>Pack решает три задачи: хранит {@link StyleDefinition}, выбирает подходящие определения
- * Значения резолвятся через {@link StyleSelector}.
- * когда для типа виджета зарегистрирован декларативный render-plan builder.</p>
+ * <p>The pack stores {@link StyleDefinition} rules, selects matching definitions via
+ * {@link StyleSelector}, and resolves layered property values when a widget queries styles
+ * or builds a declarative render plan.</p>
  */
 @AiDoc(
         summary = "Named theme containing reusable style rules, widget bindings, design tokens, and animation presets.",
@@ -71,29 +56,29 @@ import java.util.Set;
 @WikiExample(title = "<key:style.pack.example.xml.title>",
         code = "<key:style.pack.example.xml.code>", language = "xml", order = 20)
 public final class StylePack implements Theme {
-    private String id;
     private final Map<String, StyleDefinition> styles = new LinkedHashMap<>();
     private final Map<String, String> widgetBindings = new LinkedHashMap<>();
     private final Map<String, StyleAnimationDefinition> animations = new LinkedHashMap<>();
+    private String id;
     private Style fallback = Style.EMPTY;
     private String fallbackStyleId = "";
     private ThemeTokens tokens = ThemeTokens.EMPTY;
     private long version;
 
     /**
-     * Создаёт style pack с указанным id.
+     * Creates a style pack with the given id.
      *
-     * @param id id pack'а; пустое значение заменяется на {@code style-pack}
+     * @param id pack id; blank values default to {@code style-pack}
      */
     public StylePack(String id) {
         this.id = normalizeOptional(id, "style-pack");
     }
 
     /**
-     * Фабрика style pack'а.
+     * Factory method creating an empty style pack.
      *
-     * @param id id pack'а
-     * @return новый {@code StylePack}
+     * @param id pack id
+     * @return new {@code StylePack}
      */
     @AiDoc(section = "Creation", sectionOrder = 10, order = 10,
             summary = "Creates an empty mutable style pack with a normalized id.")
@@ -106,13 +91,74 @@ public final class StylePack implements Theme {
     }
 
     /**
-     * Создаёт независимую копию этого pack'а.
+     * Parses a {@code <StylePack>} XML document using the built-in property registry.
      *
-     * <p>Определения и служебные коллекции копируются, а значения {@link Style} переносятся
-     * в новые {@link MutableStyle} экземпляры с сохранением overrides состояний. Токены,
-     * определения анимаций и renderer id безопасно переиспользуются, так как они неизменяемы.</p>
+     * <p>Provides a concise entry point over {@link StylePackXml#parse(String)} so callers can write
+     * {@code StylePack.from(xml)} without depending directly on the codec class.</p>
      *
-     * @return изменяемая копия этого pack'а
+     * @param xml StylePack XML document
+     * @return loaded style pack
+     */
+    @AiDoc(section = "Creation", sectionOrder = 10, order = 20,
+            summary = "Parses a complete XML style pack with the built-in property registry.")
+    @WikiMethod(title = "from(String)", summary = "<key:style.pack.method.from.summary>",
+            section = "<key:style.pack.api.section.creation>", sectionOrder = 10, order = 20)
+    @WikiReturn("<key:style.pack.method.from.return>")
+    public static StylePack from(
+            @WikiParameter(name = "xml", description = "<key:style.pack.method.from.xml>") String xml) {
+        return StylePackXml.parse(xml);
+    }
+
+    /**
+     * Parses a {@code <StylePack>} XML document using the specified property registry.
+     *
+     * @param xml      StylePack XML document
+     * @param registry registry of known style properties
+     * @return loaded style pack
+     */
+    public static StylePack from(String xml, StyleKeyRegistry registry) {
+        return StylePackXml.parse(xml, registry);
+    }
+
+    private static void addUnique(List<StyleDefinition> result, Set<String> added, StyleDefinition definition) {
+        if (definition == null) return;
+        if (added.add(definition.id())) {
+            result.add(definition);
+        }
+    }
+
+    private static Style copyStyle(Style style) {
+        MutableStyle copy = new MutableStyle();
+        for (Map.Entry<WidgetState, Map<StyleKey<?>, Object>> stateEntry : style.values().entrySet()) {
+            for (Map.Entry<StyleKey<?>, Object> valueEntry : stateEntry.getValue().entrySet()) {
+                copyStyleValue(copy, valueEntry.getKey(), stateEntry.getKey(), valueEntry.getValue());
+            }
+        }
+        return copy;
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void copyStyleValue(MutableStyle target,
+                                       StyleKey<?> key,
+                                       WidgetState state,
+                                       Object value) {
+        Object copiedValue = value instanceof MutableColor color ? color.copy() : value;
+        target.put((StyleKey) key, state, copiedValue);
+    }
+
+    private static String normalizeOptional(String value, String fallback) {
+        String normalized = value == null ? "" : value.trim();
+        return normalized.isEmpty() ? fallback : normalized;
+    }
+
+    /**
+     * Creates an independent mutable copy of this pack.
+     *
+     * <p>Definitions and internal maps are copied, and {@link Style} values are cloned into new
+     * {@link MutableStyle} instances while preserving state overrides. Tokens, animation definitions,
+     * and renderer ids are safely reused because they are immutable.</p>
+     *
+     * @return mutable copy of this pack
      */
     @AiDoc(section = "Creation", sectionOrder = 10, order = 30,
             summary = "Creates an independent mutable copy of this pack, including state-aware style values.")
@@ -141,47 +187,17 @@ public final class StylePack implements Theme {
     }
 
     /**
-     * Парсит XML-документ {@code <StylePack>} через стандартный registry свойств.
-     *
-     * <p>Это короткий entrypoint поверх {@link StylePackXml#parse(String)}, чтобы пользовательский
-     * код мог писать {@code StylePack.from(xml)} без прямой зависимости от codec-класса.</p>
-     *
-     * @param xml XML-документ StylePack
-     * @return загруженный style pack
-     */
-    @AiDoc(section = "Creation", sectionOrder = 10, order = 20,
-            summary = "Parses a complete XML style pack with the built-in property registry.")
-    @WikiMethod(title = "from(String)", summary = "<key:style.pack.method.from.summary>",
-            section = "<key:style.pack.api.section.creation>", sectionOrder = 10, order = 20)
-    @WikiReturn("<key:style.pack.method.from.return>")
-    public static StylePack from(
-            @WikiParameter(name = "xml", description = "<key:style.pack.method.from.xml>") String xml) {
-        return StylePackXml.parse(xml);
-    }
-
-    /**
-     * Парсит XML-документ {@code <StylePack>} через указанный registry свойств.
-     *
-     * @param xml      XML-документ StylePack
-     * @param registry registry известных style-свойств
-     * @return загруженный style pack
-     */
-    public static StylePack from(String xml, StyleKeyRegistry registry) {
-        return StylePackXml.parse(xml, registry);
-    }
-
-    /**
-     * @return id style pack'а
+     * @return style pack id
      */
     public String id() {
         return id;
     }
 
     /**
-     * Меняет id style pack'а.
+     * Sets the style pack id.
      *
-     * @param id новый id
-     * @return этот pack для fluent-настройки
+     * @param id new id
+     * @return this pack for fluent configuration
      */
     public StylePack id(String id) {
         String normalized = normalizeOptional(id, "style-pack");
@@ -192,9 +208,9 @@ public final class StylePack implements Theme {
     }
 
     /**
-     * Возвращает fallback-стиль pack'а.
+     * Returns the fallback style of this pack.
      *
-     * @return стиль из {@link #fallbackStyle(String)} или прямой fallback
+     * @return style resolved via {@link #fallbackStyle(String)} or direct fallback
      */
     public Style fallback() {
         Style fallbackStyle = styleById(fallbackStyleId);
@@ -202,9 +218,9 @@ public final class StylePack implements Theme {
     }
 
     /**
-     * Возвращает token fallback этого pack'а.
+     * Returns the token fallback of this pack.
      *
-     * @return неизменяемый снимок токенов
+     * @return immutable token snapshot
      */
     @Override
     public ThemeTokens tokens() {
@@ -212,10 +228,10 @@ public final class StylePack implements Theme {
     }
 
     /**
-     * Назначает token fallback, не меняя каскад StylePack rules.
+     * Assigns the token fallback without altering the {@link StylePack} rule cascade.
      *
-     * @param tokens снимок токенов или {@link ThemeTokens#EMPTY}
-     * @return этот pack для fluent-настройки
+     * @param tokens token snapshot or {@link ThemeTokens#EMPTY}
+     * @return this pack for fluent configuration
      */
     public StylePack tokens(ThemeTokens tokens) {
         this.tokens = tokens == null ? ThemeTokens.EMPTY : tokens;
@@ -224,10 +240,10 @@ public final class StylePack implements Theme {
     }
 
     /**
-     * Задаёт прямой fallback-стиль.
+     * Sets a direct fallback style.
      *
-     * @param fallback стиль для виджетов без совпавших definitions
-     * @return этот pack для fluent-настройки
+     * @param fallback style used for widgets without matching definitions
+     * @return this pack for fluent configuration
      */
     public StylePack fallback(Style fallback) {
         this.fallback = fallback == null ? Style.EMPTY : fallback;
@@ -237,10 +253,10 @@ public final class StylePack implements Theme {
     }
 
     /**
-     * Задаёт fallback через id одного из стилей pack'а.
+     * Sets the fallback via the id of a style registered in this pack.
      *
-     * @param styleId id определения стиля
-     * @return этот pack для fluent-настройки
+     * @param styleId style definition id
+     * @return this pack for fluent configuration
      */
     public StylePack fallbackStyle(String styleId) {
         this.fallbackStyleId = normalizeOptional(styleId, "");
@@ -249,41 +265,41 @@ public final class StylePack implements Theme {
     }
 
     /**
-     * Возвращает snapshot зарегистрированных стилей.
+     * Returns a snapshot of registered styles.
      *
-     * @return карта {@code styleId -> StyleDefinition}
+     * @return map of {@code styleId -> StyleDefinition}
      */
     public Map<String, StyleDefinition> styles() {
         return Collections.unmodifiableMap(new LinkedHashMap<>(styles));
     }
 
     /**
-     * Ищет style definition по id.
+     * Looks up a style definition by id.
      *
-     * @param styleId id стиля
-     * @return definition или {@link Optional#empty()}
+     * @param styleId style id
+     * @return definition or {@link Optional#empty()}
      */
     public Optional<StyleDefinition> styleDefinition(String styleId) {
         return Optional.ofNullable(styles.get(normalizeOptional(styleId, "")));
     }
 
     /**
-     * Возвращает наиболее приоритетный стиль для типа виджета без class/style-id условий.
+     * Returns the highest-priority style definition for a widget type without class or style-id filters.
      *
-     * @param widgetType тип виджета
-     * @return подходящее definition или empty
+     * @param widgetType widget type id
+     * @return matching definition or empty
      */
     public Optional<StyleDefinition> styleDefinitionFor(String widgetType) {
         return styleDefinitionFor(widgetType, "", List.of());
     }
 
     /**
-     * Возвращает наиболее приоритетный стиль для конкретного виджета.
+     * Returns the highest-priority style definition for a specific widget.
      *
-     * @param widgetType    тип виджета
-     * @param widgetStyleId явный style id виджета
-     * @param styleClasses  style classes виджета
-     * @return последнее подходящее definition в порядке добавления
+     * @param widgetType    widget type id
+     * @param widgetStyleId explicit widget style id
+     * @param styleClasses  widget style classes
+     * @return last matching definition in insertion order
      */
     public Optional<StyleDefinition> styleDefinitionFor(String widgetType, String widgetStyleId, Collection<String> styleClasses) {
         List<StyleDefinition> definitions = matchingDefinitions(widgetType, widgetStyleId, styleClasses);
@@ -291,12 +307,12 @@ public final class StylePack implements Theme {
     }
 
     /**
-     * Возвращает custom renderer id для конкретного виджета.
+     * Returns the custom renderer id for a specific widget.
      *
-     * @param widgetType    тип виджета
-     * @param widgetStyleId явный style id виджета
-     * @param styleClasses  style classes виджета
-     * @return renderer id или пустая строка
+     * @param widgetType    widget type id
+     * @param widgetStyleId explicit widget style id
+     * @param styleClasses  widget style classes
+     * @return renderer id or empty string
      */
     public String rendererIdFor(String widgetType, String widgetStyleId, Collection<String> styleClasses) {
         List<StyleDefinition> definitions = matchingDefinitions(widgetType, widgetStyleId, styleClasses);
@@ -311,21 +327,21 @@ public final class StylePack implements Theme {
     }
 
     /**
-     * Добавляет декларативный стиль по id.
+     * Adds a declarative style by id.
      *
-     * @param styleId id стиля
-     * @param style   style-свойства
-     * @return этот pack для fluent-настройки
+     * @param styleId style id
+     * @param style   style properties
+     * @return this pack for fluent configuration
      */
     public StylePack putStyle(String styleId, Style style) {
         return put(StyleDefinition.of(styleId, style));
     }
 
     /**
-     * Добавляет или заменяет style definition.
+     * Adds or replaces a style definition.
      *
-     * @param definition definition стиля
-     * @return этот pack для fluent-настройки
+     * @param definition style definition
+     * @return this pack for fluent configuration
      */
     @AiDoc(section = "Style Rules", sectionOrder = 20, order = 10,
             summary = "Adds or replaces one named immutable style definition.")
@@ -342,10 +358,10 @@ public final class StylePack implements Theme {
     }
 
     /**
-     * Удаляет style definition и связанные bindings.
+     * Removes a style definition and its associated bindings.
      *
-     * @param styleId id удаляемого стиля
-     * @return этот pack для fluent-настройки
+     * @param styleId id of the style to remove
+     * @return this pack for fluent configuration
      */
     public StylePack removeStyle(String styleId) {
         String normalized = normalizeOptional(styleId, "");
@@ -361,30 +377,30 @@ public final class StylePack implements Theme {
     }
 
     /**
-     * Возвращает snapshot bindings типа виджета к style id.
+     * Returns a snapshot of widget-type-to-style-id bindings.
      *
-     * @return карта {@code widgetType -> styleId}
+     * @return map of {@code widgetType -> styleId}
      */
     public Map<String, String> widgetBindings() {
         return Collections.unmodifiableMap(new LinkedHashMap<>(widgetBindings));
     }
 
     /**
-     * Возвращает style binding для типа виджета.
+     * Returns the style binding for a widget type.
      *
-     * @param widgetType тип виджета
-     * @return style id или пустая строка
+     * @param widgetType widget type id
+     * @return style id or empty string
      */
     public String binding(String widgetType) {
         return widgetBindings.getOrDefault(normalizeOptional(widgetType, ""), "");
     }
 
     /**
-     * Привязывает тип виджета к style id.
+     * Binds a widget type to a style id.
      *
-     * @param widgetType тип виджета
-     * @param styleId    id стиля
-     * @return этот pack для fluent-настройки
+     * @param widgetType widget type id
+     * @param styleId    style id
+     * @return this pack for fluent configuration
      */
     @AiDoc(section = "Style Rules", sectionOrder = 20, order = 20,
             summary = "Binds a widget style type to a base definition id; an empty id removes the binding.")
@@ -410,39 +426,39 @@ public final class StylePack implements Theme {
     }
 
     /**
-     * Удаляет binding для типа виджета.
+     * Removes the binding for a widget type.
      *
-     * @param widgetType тип виджета
-     * @return этот pack для fluent-настройки
+     * @param widgetType widget type id
+     * @return this pack for fluent configuration
      */
     public StylePack unbind(String widgetType) {
         return bind(widgetType, "");
     }
 
     /**
-     * Возвращает snapshot animation preset'ов.
+     * Returns a snapshot of registered animation presets.
      *
-     * @return карта {@code animationId -> definition}
+     * @return map of {@code animationId -> definition}
      */
     public Map<String, StyleAnimationDefinition> animations() {
         return Collections.unmodifiableMap(new LinkedHashMap<>(animations));
     }
 
     /**
-     * Ищет animation preset по id.
+     * Looks up an animation preset by id.
      *
-     * @param animationId id preset'а
-     * @return animation definition или empty
+     * @param animationId preset id
+     * @return animation definition or empty
      */
     public Optional<StyleAnimationDefinition> animation(String animationId) {
         return Optional.ofNullable(animations.get(normalizeOptional(animationId, "")));
     }
 
     /**
-     * Добавляет или заменяет animation preset.
+     * Adds or replaces an animation preset.
      *
-     * @param animation определение анимации
-     * @return этот pack для fluent-настройки
+     * @param animation animation definition
+     * @return this pack for fluent configuration
      */
     @AiDoc(section = "Animations", sectionOrder = 30, order = 10,
             summary = "Adds or replaces one named animation preset.")
@@ -459,10 +475,10 @@ public final class StylePack implements Theme {
     }
 
     /**
-     * Удаляет animation preset.
+     * Removes an animation preset.
      *
-     * @param animationId id preset'а
-     * @return этот pack для fluent-настройки
+     * @param animationId preset id
+     * @return this pack for fluent configuration
      */
     public StylePack removeAnimation(String animationId) {
         String normalized = normalizeOptional(animationId, "");
@@ -474,11 +490,11 @@ public final class StylePack implements Theme {
     }
 
     /**
-     * Возвращает animation id, привязанный к событию конкретного стиля.
+     * Returns the animation id bound to an event on a specific style.
      *
-     * @param styleId   id стиля
-     * @param eventName id события
-     * @return animation id или пустая строка
+     * @param styleId   style id
+     * @param eventName event id
+     * @return animation id or empty string
      */
     public String eventAnimation(String styleId, String eventName) {
         return styleDefinition(styleId)
@@ -487,12 +503,12 @@ public final class StylePack implements Theme {
     }
 
     /**
-     * Собирает итоговый стиль для конкретного виджета.
+     * Resolves the effective style for a specific widget.
      *
-     * @param widgetType    тип виджета
-     * @param widgetStyleId явный style id виджета
-     * @param styleClasses  style classes виджета
-     * @return итоговый стиль из fallback и подходящее definitions
+     * @param widgetType    widget type id
+     * @param widgetStyleId explicit widget style id
+     * @param styleClasses  widget style classes
+     * @return resolved style combining tokens, fallback, and matching definitions
      */
     @AiDoc(section = "Resolution", sectionOrder = 40, order = 10,
             summary = "Resolves tokens, fallback, bindings, explicit style id, and selector rules into one style.")
@@ -514,13 +530,13 @@ public final class StylePack implements Theme {
     }
 
     /**
-     * Возвращает все matching style definitions в порядке применения.
+     * Returns all matching style definitions in application order.
      *
-     * @param widgetType    тип виджета
-     * @param widgetStyleId явный style id виджета
-     * @param styleClasses  style classes виджета
-     * @return definitions от меньшего приоритета к большему; более позднее
-     * правило перекрывает более раннее независимо от specificity selector'а
+     * @param widgetType    widget type id
+     * @param widgetStyleId explicit widget style id
+     * @param styleClasses  widget style classes
+     * @return definitions ordered from lowest to highest priority; later rules override earlier
+     * ones regardless of selector specificity
      */
     public List<StyleDefinition> matchingDefinitions(String widgetType, String widgetStyleId, Collection<String> styleClasses) {
         String normalizedWidgetType = normalizeOptional(widgetType, "");
@@ -572,36 +588,5 @@ public final class StylePack implements Theme {
         if (normalized.isEmpty()) return null;
         StyleDefinition definition = styles.get(normalized);
         return definition == null ? null : definition.style();
-    }
-
-    private static void addUnique(List<StyleDefinition> result, Set<String> added, StyleDefinition definition) {
-        if (definition == null) return;
-        if (added.add(definition.id())) {
-            result.add(definition);
-        }
-    }
-
-    private static Style copyStyle(Style style) {
-        MutableStyle copy = new MutableStyle();
-        for (Map.Entry<WidgetState, Map<StyleKey<?>, Object>> stateEntry : style.values().entrySet()) {
-            for (Map.Entry<StyleKey<?>, Object> valueEntry : stateEntry.getValue().entrySet()) {
-                copyStyleValue(copy, valueEntry.getKey(), stateEntry.getKey(), valueEntry.getValue());
-            }
-        }
-        return copy;
-    }
-
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private static void copyStyleValue(MutableStyle target,
-                                      StyleKey<?> key,
-                                      WidgetState state,
-                                      Object value) {
-        Object copiedValue = value instanceof MutableColor color ? color.copy() : value;
-        target.put((StyleKey) key, state, copiedValue);
-    }
-
-    private static String normalizeOptional(String value, String fallback) {
-        String normalized = value == null ? "" : value.trim();
-        return normalized.isEmpty() ? fallback : normalized;
     }
 }

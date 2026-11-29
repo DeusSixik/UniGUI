@@ -3,7 +3,7 @@ package dev.sixik.unigui.api.render;
 import dev.sixik.unigui.api.docs.AiDoc;
 
 /**
- * Режим повторения texture coordinates за пределами диапазона {@code 0..1}.
+ * Wrapping mode for texture coordinates outside the {@code 0..1} range.
  */
 @AiDoc(
         summary = "UV coordinate wrapping behaviors when sampling textures beyond the normalized 0.0 to 1.0 UV boundary.",
@@ -28,17 +28,17 @@ import dev.sixik.unigui.api.docs.AiDoc;
         })
 public enum TextureWrap {
     /**
-     * Прижимает координаты к краю текстуры.
+     * Clamps coordinates to the texture edge.
      */
     CLAMP_TO_EDGE,
 
     /**
-     * Повторяет текстуру.
+     * Repeats the texture.
      */
     REPEAT,
 
     /**
-     * Повторяет текстуру с зеркальным отражением каждого второго тайла.
+     * Repeats the texture, mirroring every second tile.
      */
     MIRRORED_REPEAT
 }

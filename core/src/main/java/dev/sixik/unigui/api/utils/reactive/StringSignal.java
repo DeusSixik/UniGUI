@@ -6,14 +6,10 @@ import java.util.Objects;
 
 public class StringSignal {
 
-    public interface Subscriber {
-        void onValueChanged(String signal);
-    }
-
+    protected final ObjectArrayList<Subscriber> subscribers = new ObjectArrayList<>();
     protected String value;
     protected boolean notifying;
     protected boolean notificationPending;
-    protected final ObjectArrayList<Subscriber> subscribers = new ObjectArrayList<>();
     private Object[] subscriberSnapshot = new Object[0];
 
     public StringSignal() {
@@ -76,5 +72,9 @@ public class StringSignal {
 
     private void refreshSubscriberSnapshot() {
         subscriberSnapshot = subscribers.toArray();
+    }
+
+    public interface Subscriber {
+        void onValueChanged(String signal);
     }
 }

@@ -73,38 +73,12 @@ class CleanroomAllocationTest {
         assertNoGarbage("path stroke", DrawCommand.path(path, new MutableRect(0, 0, 40, 30), Paint.stroke(WHITE, 2.0f)));
     }
 
-    /** Fixed-width SDF face: only the glyph quads of the atlas are produced, nothing else may be allocated. */
-    private static final class SdfFace implements dev.sixik.unigui.impl.text.SdfGlyphProvider {
-        @Override
-        public String id() {
-            return "sdf";
-        }
-
-        // Real faces cache their metrics too, so the test measures the layout and not the face.
-        private final FontMetrics metrics = new FontMetrics(9.6f, 2.4f, 0.0f, 12.0f);
-
-        @Override
-        public FontMetrics metrics(float pixelSize) {
-            return metrics;
-        }
-
-        @Override
-        public float advance(int codePoint, float pixelSize) {
-            return pixelSize * 0.5f;
-        }
-
-        @Override
-        public dev.sixik.unigui.impl.text.SdfGlyph sdfGlyph(int codePoint, int pixelSize, int spread) {
-            return null;
-        }
-    }
-
     @Test
     void vanillaTextDrawnGlyphByGlyphMakesNoGarbage() {
         FontFace face = new SdfFace();
         // A tracked run is drawn one glyph at a time; the face is not an atlas face here, so the glyphs go to the
         // vanilla sink like they do for the vanilla font.
-        RichText text = new RichText(java.util.List.of(new TextRun("Hello, wor\u043c\u0438\u0440", face, 12.0f, null, 0.5f)));
+        RichText text = RichText.ofSpans(java.util.List.of(new TextRun("Hello, wor\u043c\u0438\u0440", face, 12.0f, null, 0.5f)));
         DrawCommand command = DrawCommand.text("x", new MutableRect(0, 0, 200, 20), Paint.fill(WHITE));
         float[] identity = {1, 0, 0, 1, 0, 0};
         int[] drawn = new int[1];
@@ -156,5 +130,33 @@ class CleanroomAllocationTest {
         double bytes = bytesPerCall(i -> layout.layout(command, text, face, face, atlas, identity, 1.0f, 1.0f, sink));
         assertTrue(glyphs[0] > 0);
         assertTrue(bytes <= BUDGET_BYTES_PER_CALL, "sdf text layout allocates " + bytes + " bytes per call");
+    }
+
+    /**
+     * Fixed-width SDF face: only the glyph quads of the atlas are produced, nothing else may be allocated.
+     */
+    private static final class SdfFace implements dev.sixik.unigui.impl.text.SdfGlyphProvider {
+        // Real faces cache their metrics too, so the test measures the layout and not the face.
+        private final FontMetrics metrics = new FontMetrics(9.6f, 2.4f, 0.0f, 12.0f);
+
+        @Override
+        public String id() {
+            return "sdf";
+        }
+
+        @Override
+        public FontMetrics metrics(float pixelSize) {
+            return metrics;
+        }
+
+        @Override
+        public float advance(int codePoint, float pixelSize) {
+            return pixelSize * 0.5f;
+        }
+
+        @Override
+        public dev.sixik.unigui.impl.text.SdfGlyph sdfGlyph(int codePoint, int pixelSize, int spread) {
+            return null;
+        }
     }
 }

@@ -81,6 +81,19 @@ final class CleanroomShaderProgram implements AutoCloseable {
         return new CleanroomShaderProgram(program, label);
     }
 
+    private static int compile(String label, int type, String source) {
+        int shader = GL20.glCreateShader(type);
+        GL20.glShaderSource(shader, source);
+        GL20.glCompileShader(shader);
+        if (GL20.glGetShaderi(shader, GL20.GL_COMPILE_STATUS) == GL11.GL_FALSE) {
+            LOGGER.error("Failed to compile UniGUI {} shader '{}': {}",
+                    type == GL20.GL_VERTEX_SHADER ? "vertex" : "fragment", label, GL20.glGetShaderInfoLog(shader));
+            GL20.glDeleteShader(shader);
+            return 0;
+        }
+        return shader;
+    }
+
     /**
      * @return OpenGL program object name
      */
@@ -168,18 +181,5 @@ final class CleanroomShaderProgram implements AutoCloseable {
     @Override
     public String toString() {
         return "CleanroomShaderProgram[" + label + "#" + id + "]";
-    }
-
-    private static int compile(String label, int type, String source) {
-        int shader = GL20.glCreateShader(type);
-        GL20.glShaderSource(shader, source);
-        GL20.glCompileShader(shader);
-        if (GL20.glGetShaderi(shader, GL20.GL_COMPILE_STATUS) == GL11.GL_FALSE) {
-            LOGGER.error("Failed to compile UniGUI {} shader '{}': {}",
-                    type == GL20.GL_VERTEX_SHADER ? "vertex" : "fragment", label, GL20.glGetShaderInfoLog(shader));
-            GL20.glDeleteShader(shader);
-            return 0;
-        }
-        return shader;
     }
 }

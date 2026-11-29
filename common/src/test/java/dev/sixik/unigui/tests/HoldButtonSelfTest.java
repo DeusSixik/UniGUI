@@ -21,6 +21,63 @@ public final class HoldButtonSelfTest {
         System.out.println("HoldButtonSelfTest passed");
     }
 
+    private static HoldButton fixture() {
+        HoldButton button = new HoldButton("Hold")
+                .holdDurationSeconds(0.60f);
+        button.setUiContextInternal(new DefaultUIContext());
+        button.measure(new LayoutContext(120.0f, 24.0f));
+        button.arrange(new MutableRect(0.0f, 0.0f, 120.0f, 24.0f));
+        return button;
+    }
+
+    private static void press(HoldButton button, int pointerId) {
+        button.handle(new PointerPressedEvent(
+                button,
+                6.0f,
+                6.0f,
+                6.0f,
+                6.0f,
+                pointerId,
+                PointerButton.PRIMARY).routeTo(button, EventPhase.TARGET));
+    }
+
+    private static void release(HoldButton button, int pointerId) {
+        button.handle(new PointerReleasedEvent(
+                button,
+                6.0f,
+                6.0f,
+                6.0f,
+                6.0f,
+                pointerId,
+                PointerButton.PRIMARY).routeTo(button, EventPhase.TARGET));
+    }
+
+    private static FrameContext frame(float deltaSeconds) {
+        return new FrameContext(1L, deltaSeconds, 0.0f, FramePhase.ANIMATION);
+    }
+
+    private static DrawCommand firstFillWithColor(DrawList drawList, float r, float g, float b) {
+        for (DrawCommand command : drawList.commands()) {
+            if (command.paint() != null && !command.paint().isStroke()
+                    && near(command.paint().color().r(), r)
+                    && near(command.paint().color().g(), g)
+                    && near(command.paint().color().b(), b)) {
+                return command;
+            }
+        }
+        return null;
+    }
+
+    private static boolean near(float value, float expected) {
+        return Math.abs(value - expected) < 0.01f;
+    }
+
+    private static void expect(boolean condition, String message) {
+        if (!condition) {
+            throw new AssertionError(message);
+        }
+    }
+
     private void run() {
         releaseBeforeDurationCancelsWithoutClick();
         completingHoldEmitsHoldCompleteAndClick();
@@ -112,63 +169,6 @@ public final class HoldButtonSelfTest {
                 "half progress should fill half of the inset width");
         expect(near(fill.radius(), Math.max(0.0f, settledRadius - inset)),
                 "progress fill radius should be the button radius minus the border inset");
-    }
-
-    private static HoldButton fixture() {
-        HoldButton button = new HoldButton("Hold")
-                .holdDurationSeconds(0.60f);
-        button.setUiContextInternal(new DefaultUIContext());
-        button.measure(new LayoutContext(120.0f, 24.0f));
-        button.arrange(new MutableRect(0.0f, 0.0f, 120.0f, 24.0f));
-        return button;
-    }
-
-    private static void press(HoldButton button, int pointerId) {
-        button.handle(new PointerPressedEvent(
-                button,
-                6.0f,
-                6.0f,
-                6.0f,
-                6.0f,
-                pointerId,
-                PointerButton.PRIMARY).routeTo(button, EventPhase.TARGET));
-    }
-
-    private static void release(HoldButton button, int pointerId) {
-        button.handle(new PointerReleasedEvent(
-                button,
-                6.0f,
-                6.0f,
-                6.0f,
-                6.0f,
-                pointerId,
-                PointerButton.PRIMARY).routeTo(button, EventPhase.TARGET));
-    }
-
-    private static FrameContext frame(float deltaSeconds) {
-        return new FrameContext(1L, deltaSeconds, 0.0f, FramePhase.ANIMATION);
-    }
-
-    private static DrawCommand firstFillWithColor(DrawList drawList, float r, float g, float b) {
-        for (DrawCommand command : drawList.commands()) {
-            if (command.paint() != null && !command.paint().isStroke()
-                    && near(command.paint().color().r(), r)
-                    && near(command.paint().color().g(), g)
-                    && near(command.paint().color().b(), b)) {
-                return command;
-            }
-        }
-        return null;
-    }
-
-    private static boolean near(float value, float expected) {
-        return Math.abs(value - expected) < 0.01f;
-    }
-
-    private static void expect(boolean condition, String message) {
-        if (!condition) {
-            throw new AssertionError(message);
-        }
     }
 
     private static final class Counter {

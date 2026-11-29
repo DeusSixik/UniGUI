@@ -1,25 +1,50 @@
 package dev.sixik.unigui.api.animation;
 
+import dev.sixik.unigui.api.docs.*;
+
 /**
- * Пружинная анимация одного float-значения.
+ * Spring-physics animation of a single {@code float} value.
  *
- * <p>Переход к новой цели сохраняет текущую скорость. Аналитическое решение не зависит от
- * размера шага и не создаёт временных объектов на кадре.</p>
+ * <p>Retargeting to a new target preserves the current velocity. The closed-form analytical
+ * solution is step-size independent and allocates no temporary objects per frame.</p>
  */
+@AiDoc(
+        summary = "Closed-form analytical damped spring animation for a single float value.",
+        purpose = "Produces velocity-preserving physics motion that handles retargeting smoothly without frame-rate dependence or allocations.",
+        useWhen = {
+                "Animate interactive drag, hover, or scroll properties where interruptions should preserve momentum.",
+                "Retarget an active animation mid-flight via retarget(newTarget) without snapping."
+        },
+        criticalRules = {
+                "stiffness and damping must be positive finite numbers (defaulting to 170.0 and 24.0 otherwise).",
+                "Settles and finishes when both |value - target| <= 0.001 and |velocity| <= 0.001."
+        },
+        related = {"PlayableAnimation", "FloatValueWriter", "FloatTransition", "AnimationController"})
+@WikiPage(
+        title = "SpringAnimation",
+        slug = "spring-animation",
+        category = "<key:core.animation.category>",
+        summary = "<key:spring.animation.summary>",
+        order = 70)
+@WikiSection(title = "<key:spring.animation.section.overview.title>", markdown = "<key:spring.animation.section.overview.body>", order = 10)
+@WikiExample(title = "<key:spring.animation.example.basic.title>", code = "<key:spring.animation.example.basic.code>", order = 10)
+@WikiLink(label = "AnimationController", target = "page:animation-controller")
+@WikiLink(label = "WidgetBase", target = "page:widget-base")
 public final class SpringAnimation implements PlayableAnimation {
     private static final float POSITION_EPSILON = 0.001f;
     private static final float VELOCITY_EPSILON = 0.001f;
-
-    private FloatValueWriter writer;
     private final float stiffness;
     private final float damping;
+    private FloatValueWriter writer;
     private float value;
     private float target;
     private float velocity;
     private boolean settled;
     private boolean cancelled;
 
-    /** Создаёт пружину. */
+    /**
+     * Creates a spring animation.
+     */
     public SpringAnimation(float start, float target, float stiffness, float damping,
                            FloatValueWriter writer) {
         this.value = sanitize(start);
@@ -31,28 +56,64 @@ public final class SpringAnimation implements PlayableAnimation {
         write();
     }
 
-    /** @return текущее значение */
-    public float value() { return value; }
+    private static boolean nearlyEqual(float a, float b) {
+        return Math.abs(a - b) <= POSITION_EPSILON;
+    }
 
-    /** @return текущая цель */
-    public float target() { return target; }
+    private static float sanitize(float value) {
+        return Float.isFinite(value) ? value : 0.0f;
+    }
 
-    /** @return текущая скорость */
-    public float velocity() { return velocity; }
+    private static float positive(float value, float fallback) {
+        return Float.isFinite(value) && value > 0.0f ? value : fallback;
+    }
 
-    /** @return жёсткость этой пружины */
-    public float stiffness() { return stiffness; }
+    /**
+     * @return current value
+     */
+    public float value() {
+        return value;
+    }
 
-    /** @return затухание этой пружины */
-    public float damping() { return damping; }
+    /**
+     * @return current target value
+     */
+    public float target() {
+        return target;
+    }
 
-    /** Проверяет, подходят ли параметры для переиспользования объекта. */
+    /**
+     * @return current velocity
+     */
+    public float velocity() {
+        return velocity;
+    }
+
+    /**
+     * @return spring stiffness constant
+     */
+    public float stiffness() {
+        return stiffness;
+    }
+
+    /**
+     * @return spring damping coefficient
+     */
+    public float damping() {
+        return damping;
+    }
+
+    /**
+     * Checks whether the spring parameters match for instance reuse.
+     */
     public boolean matches(float requestedStiffness, float requestedDamping) {
         return stiffness == positive(requestedStiffness, 170.0f)
                 && damping == positive(requestedDamping, 24.0f);
     }
 
-    /** Меняет цель с сохранением текущей позиции и скорости. */
+    /**
+     * Retargets the spring while preserving its current position and velocity.
+     */
     public SpringAnimation retarget(float newTarget) {
         target = sanitize(newTarget);
         cancelled = false;
@@ -60,7 +121,9 @@ public final class SpringAnimation implements PlayableAnimation {
         return this;
     }
 
-    /** Меняет цель и writer при переиспользовании spring для другого владельца значения. */
+    /**
+     * Retargets the spring and replaces its writer when reusing the instance for another value owner.
+     */
     public SpringAnimation retarget(float newTarget, FloatValueWriter newWriter) {
         writer = newWriter;
         return retarget(newTarget);
@@ -114,15 +177,16 @@ public final class SpringAnimation implements PlayableAnimation {
     }
 
     @Override
-    public boolean isFinished() { return cancelled || settled; }
+    public boolean isFinished() {
+        return cancelled || settled;
+    }
 
     @Override
-    public void cancel() { cancelled = true; }
+    public void cancel() {
+        cancelled = true;
+    }
 
-    private void write() { if (writer != null) writer.set(value); }
-    private static boolean nearlyEqual(float a, float b) { return Math.abs(a - b) <= POSITION_EPSILON; }
-    private static float sanitize(float value) { return Float.isFinite(value) ? value : 0.0f; }
-    private static float positive(float value, float fallback) {
-        return Float.isFinite(value) && value > 0.0f ? value : fallback;
+    private void write() {
+        if (writer != null) writer.set(value);
     }
 }

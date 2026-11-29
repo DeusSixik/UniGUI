@@ -1,20 +1,33 @@
 package dev.sixik.unigui.api.animation;
 
-/** Источник времени для animation engine. */
+/**
+ * Time source for the animation engine.
+ */
 @FunctionalInterface
 public interface AnimationClock {
-    /** Максимальный delta за один шаг. */
+    /**
+     * Maximum delta allowed per step.
+     */
     float DEFAULT_MAX_DELTA_SECONDS = 0.25f;
-    /** @return delta времени в секундах */
-    float deltaSeconds();
-    /** Нормализует внешний delta. */
+
+    /**
+     * Sanitizes an external delta value.
+     */
     static float sanitizeDelta(float deltaSeconds) {
         if (!Float.isFinite(deltaSeconds) || deltaSeconds <= 0.0f) return 0.0f;
         return Math.min(deltaSeconds, DEFAULT_MAX_DELTA_SECONDS);
     }
-    /** Создаёт clock с постоянным шагом. */
+
+    /**
+     * Creates a clock with a fixed step.
+     */
     static AnimationClock fixed(float deltaSeconds) {
         final float delta = sanitizeDelta(deltaSeconds);
         return () -> delta;
     }
+
+    /**
+     * @return frame time delta in seconds
+     */
+    float deltaSeconds();
 }

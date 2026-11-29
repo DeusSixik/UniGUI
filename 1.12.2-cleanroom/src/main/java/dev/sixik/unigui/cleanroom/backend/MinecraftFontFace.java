@@ -18,20 +18,22 @@ public final class MinecraftFontFace implements FontFace {
     public static final float BASE_SIZE = 9.0f;
 
     private final String id;
-
+    // The layout asks for the metrics of every run of every text command each frame: remember the last answer.
+    private float lastMetricsSize = Float.NaN;
+    private int lastMetricsFontHeight = -1;
+    private FontMetrics lastMetrics;
     MinecraftFontFace(String id) {
         this.id = id;
+    }
+
+    private static float normalizedSize(float pixelSize) {
+        return Float.isFinite(pixelSize) && pixelSize > 0.0f ? pixelSize : BASE_SIZE;
     }
 
     @Override
     public String id() {
         return id;
     }
-
-    // The layout asks for the metrics of every run of every text command each frame: remember the last answer.
-    private float lastMetricsSize = Float.NaN;
-    private int lastMetricsFontHeight = -1;
-    private FontMetrics lastMetrics;
 
     @Override
     public FontMetrics metrics(float pixelSize) {
@@ -55,9 +57,5 @@ public final class MinecraftFontFace implements FontFace {
                 ? Minecraft.getMinecraft().fontRenderer.getCharWidth((char) codePoint)
                 : Minecraft.getMinecraft().fontRenderer.getStringWidth(new String(Character.toChars(codePoint)));
         return width * normalizedSize(pixelSize) / BASE_SIZE;
-    }
-
-    private static float normalizedSize(float pixelSize) {
-        return Float.isFinite(pixelSize) && pixelSize > 0.0f ? pixelSize : BASE_SIZE;
     }
 }

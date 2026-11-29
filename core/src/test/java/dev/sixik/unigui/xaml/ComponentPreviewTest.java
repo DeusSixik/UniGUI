@@ -11,10 +11,7 @@ import dev.sixik.unigui.xaml.load.LoadOptions;
 import dev.sixik.unigui.xaml.preview.ComponentPreview;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 final class ComponentPreviewTest {
     private static final String CARD = """

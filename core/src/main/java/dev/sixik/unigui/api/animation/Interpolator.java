@@ -1,10 +1,10 @@
 package dev.sixik.unigui.api.animation;
 
 /**
- * Типизированное правило смешивания двух значений.
+ * Typed blending rule between two values.
  *
- * <p>Интерфейс позволяет {@link Tween} работать с любым пользовательским типом без знания его
- * устройства. Обычно интерполятор объявляется один раз как константа и переиспользуется:</p>
+ * <p>This interface allows {@link Tween} to operate on any user-defined type without knowing its
+ * internal structure. An interpolator is typically declared once as a constant and reused:</p>
  *
  * <pre>{@code
  * Interpolator<Point> POINTS = (start, end, progress) -> new Point(
@@ -12,16 +12,16 @@ package dev.sixik.unigui.api.animation;
  *         start.y() + (end.y() - start.y()) * progress);
  * }</pre>
  *
- * <p>Для горячих числовых путей следует использовать primitive-специализации
- * {@link FloatInterpolator} и {@link IntInterpolator}, чтобы не платить за boxing.</p>
+ * <p>For hot numeric paths, prefer primitive specializations
+ * {@link FloatInterpolator} and {@link IntInterpolator} to avoid boxing overhead.</p>
  */
 @FunctionalInterface
 public interface Interpolator<T> {
     /**
-     * Интерполирует значение по progress 0..1.
+     * Interpolates a value for progress in 0..1.
      *
-     * <p>Реализация не должна неожиданно изменять start или end: {@link Tween} хранит эти ссылки
-     * для последующих кадров и retarget.</p>
+     * <p>Implementations must not mutate {@code start} or {@code end}: {@link Tween} retains these
+     * references for subsequent frames and retargeting.</p>
      */
     T interpolate(T start, T end, float progress);
 }

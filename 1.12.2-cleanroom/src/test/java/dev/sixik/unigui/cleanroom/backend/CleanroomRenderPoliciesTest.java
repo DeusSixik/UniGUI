@@ -5,9 +5,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class CleanroomRenderPoliciesTest {
     private static CleanroomRenderPolicies.Decision decide(UiRenderPolicy.Mode mode, boolean hasTexture,
@@ -74,7 +72,7 @@ class CleanroomRenderPoliciesTest {
     void timedModeKeepsARegularCadenceWhenFramesArriveJustEarly() {
         long interval = 16_666_667L;
         long[] deltas = {8_000_000L, 8_400_000L};
-        for (long frameNanos : new long[] {0L, 8_200_000L}) {
+        for (long frameNanos : new long[]{0L, 8_200_000L}) {
             long now = 1_000_000_000L;
             long last = 0L;
             int framesSince = 0;

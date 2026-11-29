@@ -1,5 +1,7 @@
 package dev.sixik.unigui.impl.render;
 
+import dev.sixik.unigui.api.debug.ProfileScope;
+import dev.sixik.unigui.api.debug.UiProfiler;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.DrawCommand;
@@ -112,17 +114,42 @@ public final class WidgetTextureRenderer implements AutoCloseable {
      */
     public RenderTarget renderToTarget(int width, int height, RenderTargetOptions options, float coordinateScale,
                                        Consumer<RenderContext> painter, Consumer<RenderTarget> rawPass) {
+        return renderToTarget(width, height, options, coordinateScale, painter, rawPass, UiProfiler.NOOP);
+    }
+
+    /**
+     * Measures the offscreen target, 2D command generation and submission around an optional raw pass.
+     *
+     * @param width target width in physical pixels
+     * @param height target height in physical pixels
+     * @param options target configuration
+     * @param coordinateScale physical pixels per logical UI unit
+     * @param painter writes 2D commands into the offscreen context
+     * @param rawPass draws directly into the target first, or null
+     * @param profiler active UI profiler or the no-op profiler
+     * @return target owned by this renderer
+     */
+    public RenderTarget renderToTarget(int width, int height, RenderTargetOptions options, float coordinateScale,
+                                       Consumer<RenderContext> painter, Consumer<RenderTarget> rawPass,
+                                       UiProfiler profiler) {
         Objects.requireNonNull(painter, "painter");
-        RenderTarget target = targetCache.acquire(width, height, options);
-        if (rawPass != null) rawPass.accept(target);
-        drawList.clear();
-        renderContext.pixelScale(coordinateScale);
-        try {
-            painter.accept(renderContext);
-        } finally {
-            renderContext.pixelScale(1.0f);
+        RenderTarget target;
+        try (ProfileScope ignored = profiler.scope("RenderToTexture.acquireTarget")) {
+            target = targetCache.acquire(width, height, options);
         }
-        backend.render(drawList, target, coordinateScale);
+        if (rawPass != null) rawPass.accept(target);
+        try (ProfileScope ignored = profiler.scope("RenderToTexture.buildDrawList")) {
+            drawList.clear();
+            renderContext.pixelScale(coordinateScale);
+            try {
+                painter.accept(renderContext);
+            } finally {
+                renderContext.pixelScale(1.0f);
+            }
+        }
+        try (ProfileScope ignored = profiler.scope("RenderToTexture.submit2D")) {
+            backend.render(drawList, target, coordinateScale);
+        }
         return target;
     }
 

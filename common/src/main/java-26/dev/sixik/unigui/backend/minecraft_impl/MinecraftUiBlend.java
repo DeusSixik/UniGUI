@@ -15,26 +15,27 @@ import dev.sixik.unigui.api.render.BlendMode;
  * {@code alpha = src.a + dst.a*(1-src.a)}: результат остаётся premultiplied.</p>
  */
 enum MinecraftUiBlend {
-    /** Источник со straight alpha. */
+    /**
+     * Источник со straight alpha.
+     */
     STRAIGHT(BlendFunction.TRANSLUCENT),
-    /** Источник с premultiplied alpha. */
+    /**
+     * Источник с premultiplied alpha.
+     */
     PREMULTIPLIED(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA),
-    /** Аддитивное смешивание: {@code rgb += src.rgb*a}, alpha насыщается. */
+    /**
+     * Аддитивное смешивание: {@code rgb += src.rgb*a}, alpha насыщается.
+     */
     ADDITIVE(MinecraftGpuCompat.ADDITIVE),
-    /** Без смешивания: источник заменяет содержимое цели. */
+    /**
+     * Без смешивания: источник заменяет содержимое цели.
+     */
     REPLACE(null);
 
     private final BlendFunction function;
 
     MinecraftUiBlend(BlendFunction function) {
         this.function = function;
-    }
-
-    /**
-     * @return функция смешивания или {@code null}, если смешивание выключено
-     */
-    BlendFunction function() {
-        return function;
     }
 
     /**
@@ -71,5 +72,12 @@ enum MinecraftUiBlend {
     static MinecraftUiBlend texture(boolean premultipliedSource, boolean renderingToPremultipliedTarget, BlendMode blendMode) {
         if (blendMode == BlendMode.ADDITIVE) return ADDITIVE;
         return premultipliedSource ? PREMULTIPLIED : STRAIGHT;
+    }
+
+    /**
+     * @return функция смешивания или {@code null}, если смешивание выключено
+     */
+    BlendFunction function() {
+        return function;
     }
 }

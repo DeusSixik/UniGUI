@@ -7,9 +7,7 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Guards the contract between the shared GLSL sources and the instance layout constants. Backends bind attributes
@@ -17,6 +15,41 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class SdfShaderSourcesTest {
     private static final Pattern ATTRIBUTE = Pattern.compile("(?m)^\\s*in\\s+(?:vec([234])|float)\\s+(\\w+);");
+
+    private static void assertAttributesMatch(String vertex, String[] names, List<Integer> expectedWidths) {
+        assertEquals(List.of(names), declaredNames(vertex));
+        assertEquals(expectedWidths, declaredWidths(vertex));
+    }
+
+    /**
+     * Width of every attribute in declaration order: the quad position ({@code quadWidth}) then the instance parts.
+     */
+    private static List<Integer> widths(int quadWidth, int[] instanceComponents) {
+        List<Integer> result = new ArrayList<>();
+        result.add(quadWidth);
+        for (int components : instanceComponents) result.add(components);
+        return result;
+    }
+
+    private static List<String> declaredNames(String source) {
+        List<String> names = new ArrayList<>();
+        Matcher matcher = ATTRIBUTE.matcher(source);
+        while (matcher.find()) names.add(matcher.group(2));
+        return names;
+    }
+
+    private static List<Integer> declaredWidths(String source) {
+        List<Integer> widths = new ArrayList<>();
+        Matcher matcher = ATTRIBUTE.matcher(source);
+        while (matcher.find()) widths.add(matcher.group(1) == null ? 1 : Integer.parseInt(matcher.group(1)));
+        return widths;
+    }
+
+    private static int sum(int[] values) {
+        int total = 0;
+        for (int value : values) total += value;
+        return total;
+    }
 
     @Test
     void shapeInstanceFloats_matchComponentSum() {
@@ -105,38 +138,5 @@ class SdfShaderSourcesTest {
                 SdfTextShaderSources.VERTEX, SdfTextShaderSources.FRAGMENT}) {
             assertTrue(source.startsWith("#version 150"));
         }
-    }
-
-    private static void assertAttributesMatch(String vertex, String[] names, List<Integer> expectedWidths) {
-        assertEquals(List.of(names), declaredNames(vertex));
-        assertEquals(expectedWidths, declaredWidths(vertex));
-    }
-
-    /** Width of every attribute in declaration order: the quad position ({@code quadWidth}) then the instance parts. */
-    private static List<Integer> widths(int quadWidth, int[] instanceComponents) {
-        List<Integer> result = new ArrayList<>();
-        result.add(quadWidth);
-        for (int components : instanceComponents) result.add(components);
-        return result;
-    }
-
-    private static List<String> declaredNames(String source) {
-        List<String> names = new ArrayList<>();
-        Matcher matcher = ATTRIBUTE.matcher(source);
-        while (matcher.find()) names.add(matcher.group(2));
-        return names;
-    }
-
-    private static List<Integer> declaredWidths(String source) {
-        List<Integer> widths = new ArrayList<>();
-        Matcher matcher = ATTRIBUTE.matcher(source);
-        while (matcher.find()) widths.add(matcher.group(1) == null ? 1 : Integer.parseInt(matcher.group(1)));
-        return widths;
-    }
-
-    private static int sum(int[] values) {
-        int total = 0;
-        for (int value : values) total += value;
-        return total;
     }
 }

@@ -3,7 +3,9 @@ package dev.sixik.unigui.backend.minecraft_impl;
 import java.util.Objects;
 import java.util.function.Predicate;
 
-/** Управляемая регистрация UniGUI render-layer. */
+/**
+ * Управляемая регистрация UniGUI render-layer.
+ */
 public final class MinecraftRenderLayerRegistration<C> implements AutoCloseable {
     private final MinecraftRenderLayerRegistry<C> owner;
     private final MinecraftWidgetRenderLayer layer;

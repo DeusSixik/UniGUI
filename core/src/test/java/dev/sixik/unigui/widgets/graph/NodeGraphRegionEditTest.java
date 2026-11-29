@@ -20,11 +20,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Переименование региона и правка его комментария: F2, меню региона, редактор и история.
@@ -33,6 +29,18 @@ class NodeGraphRegionEditTest {
     private OverlayLayer layer;
     private NodeGraph graph;
     private NodeGraphRegion region;
+
+    private static boolean press(RegionEditor editor, int code, int modifiers) {
+        KeyPressedEvent event = new KeyPressedEvent(editor, code, 0, modifiers);
+        editor.handle(event);
+        return event.isCancelled();
+    }
+
+    private static List<String> texts(ContextMenu menu) {
+        List<String> texts = new ArrayList<>();
+        for (int i = 0; i < menu.itemCount(); i++) texts.add(menu.itemButton(i).text());
+        return texts;
+    }
 
     @BeforeEach
     void setUp() {
@@ -56,6 +64,8 @@ class NodeGraphRegionEditTest {
         return event.isCancelled();
     }
 
+    // ---- модель ----
+
     private RegionEditor openEditor() {
         layer.applyQueuedMutations();
         for (var child : layer.children()) {
@@ -63,14 +73,6 @@ class NodeGraphRegionEditTest {
         }
         return null;
     }
-
-    private static boolean press(RegionEditor editor, int code, int modifiers) {
-        KeyPressedEvent event = new KeyPressedEvent(editor, code, 0, modifiers);
-        editor.handle(event);
-        return event.isCancelled();
-    }
-
-    // ---- модель ----
 
     @Test
     void renameRegion_isOneUndoStepAndAnnouncesTheEdit() {
@@ -110,6 +112,8 @@ class NodeGraphRegionEditTest {
         assertEquals("", region.comment());
     }
 
+    // ---- F2 и редактор названия ----
+
     @Test
     void editingAForeignRegion_isRejected() {
         NodeGraphRegion foreign = new NodeGraphRegion("x", "X", 0, 0, 100, 100);
@@ -118,8 +122,6 @@ class NodeGraphRegionEditTest {
         assertFalse(graph.commentRegion(foreign, "Y"));
         assertFalse(graph.openRegionEditor(foreign, RegionEditor.Mode.TITLE));
     }
-
-    // ---- F2 и редактор названия ----
 
     @Test
     void f2_opensTheTitleEditorForTheSelectedRegionWithItsTitle() {
@@ -138,7 +140,7 @@ class NodeGraphRegionEditTest {
     void f2_withoutASelectedRegionDoesNothing() {
         assertFalse(key(KeyCodes.F2, 0));
 
-        assertEquals(null, openEditor());
+        assertNull(openEditor());
     }
 
     @Test
@@ -162,7 +164,7 @@ class NodeGraphRegionEditTest {
 
         assertEquals("Boot sequence", region.title());
         assertFalse(editor.opened());
-        assertEquals(null, openEditor());
+        assertNull(openEditor());
         assertEquals("Rename region", graph.history().undoName());
     }
 
@@ -207,6 +209,8 @@ class NodeGraphRegionEditTest {
         assertEquals("Via layer", region.title());
     }
 
+    // ---- редактор комментария ----
+
     @Test
     void emptyTitle_isAllowed() {
         graph.selectRegion(region);
@@ -218,8 +222,6 @@ class NodeGraphRegionEditTest {
 
         assertEquals("", region.title());
     }
-
-    // ---- редактор комментария ----
 
     @Test
     void commentEditor_enterAddsALineAndCtrlEnterApplies() {
@@ -242,6 +244,8 @@ class NodeGraphRegionEditTest {
         assertEquals("Edit region comment", graph.history().undoName());
     }
 
+    // ---- меню региона ----
+
     @Test
     void commentEditor_escapeCancels() {
         graph.openRegionEditor(region, RegionEditor.Mode.COMMENT);
@@ -253,20 +257,12 @@ class NodeGraphRegionEditTest {
         assertEquals("", region.comment());
     }
 
-    // ---- меню региона ----
-
     private ContextMenu openMenu() {
         layer.applyQueuedMutations();
         for (var child : layer.children()) {
             if (child instanceof ContextMenu menu && menu.opened()) return menu;
         }
         throw new AssertionError("no menu is open");
-    }
-
-    private static List<String> texts(ContextMenu menu) {
-        List<String> texts = new ArrayList<>();
-        for (int i = 0; i < menu.itemCount(); i++) texts.add(menu.itemButton(i).text());
-        return texts;
     }
 
     private void rightClickRegionTitle() {

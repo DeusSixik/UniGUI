@@ -20,10 +20,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Привязка по Ctrl, выделение по Shift, перетаскивание группы, двойной клик по проводу и меню по ПКМ на ноде.
@@ -33,14 +30,40 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class NodeGraphInteractionTest {
     private static final float EPS = 1.0e-3f;
-
+    private final long[] now = {1_000L};
     private OverlayLayer layer;
     private NodeGraph graph;
     private DefaultUIContext context;
     private NodeGraphItem a;
     private NodeGraphItem b;
     private NodeGraphItem c;
-    private final long[] now = {1_000L};
+
+    /**
+     * Точка на заголовке ноды, не на стрелке сворачивания.
+     */
+    private static float[] grab(NodeGraphItem node) {
+        return new float[]{node.x() + 30.0f, node.y() + 12.0f};
+    }
+
+    private static List<String> selectedIds(NodeGraph graph) {
+        return graph.selectedItemIds().stream().sorted().toList();
+    }
+
+    private static List<String> texts(ContextMenu menu) {
+        List<String> texts = new ArrayList<>();
+        for (int i = 0; i < menu.itemCount(); i++) texts.add(menu.itemButton(i).text());
+        return texts;
+    }
+
+    private static List<Boolean> enabled(ContextMenu menu) {
+        List<Boolean> states = new ArrayList<>();
+        for (int i = 0; i < menu.itemCount(); i++) states.add(menu.itemButton(i).enabled());
+        return states;
+    }
+
+    private static void assertNull(Object value) {
+        org.junit.jupiter.api.Assertions.assertNull(value);
+    }
 
     @BeforeEach
     void setUp() {
@@ -99,10 +122,7 @@ class NodeGraphInteractionTest {
         release(toX, toY);
     }
 
-    /** Точка на заголовке ноды, не на стрелке сворачивания. */
-    private static float[] grab(NodeGraphItem node) {
-        return new float[]{node.x() + 30.0f, node.y() + 12.0f};
-    }
+    // ---- привязка к сетке при зажатом Ctrl ----
 
     private void clickNode(NodeGraphItem node) {
         float[] p = grab(node);
@@ -118,12 +138,6 @@ class NodeGraphInteractionTest {
         if (held) context.keyboard().press(KeyCodes.LEFT_SHIFT);
         else context.keyboard().release(KeyCodes.LEFT_SHIFT);
     }
-
-    private static List<String> selectedIds(NodeGraph graph) {
-        return graph.selectedItemIds().stream().sorted().toList();
-    }
-
-    // ---- привязка к сетке при зажатом Ctrl ----
 
     @Test
     void withoutCtrl_dragIsFree() {
@@ -145,6 +159,8 @@ class NodeGraphInteractionTest {
         assertEquals(120.0f, a.x(), EPS);
         assertEquals(120.0f, a.y(), EPS);
     }
+
+    // ---- выделение по Shift ----
 
     @Test
     void releasingCtrlMidDrag_stopsSnappingImmediately() {
@@ -189,8 +205,6 @@ class NodeGraphInteractionTest {
         assertEquals(0.0f, region.y() % 24.0f, EPS);
         assertEquals(a.x() - region.x(), 100.0f - 80.0f, EPS, "the carried node keeps its offset to the region");
     }
-
-    // ---- выделение по Shift ----
 
     @Test
     void plainClick_selectsOnlyThatNode() {
@@ -250,6 +264,8 @@ class NodeGraphInteractionTest {
         assertEquals(List.of("a"), selectedIds(graph));
     }
 
+    // ---- перетаскивание группы ----
+
     @Test
     void shiftLasso_addsToTheSelectionButAPlainLassoReplacesIt() {
         clickNode(a);
@@ -285,8 +301,6 @@ class NodeGraphInteractionTest {
 
         assertTrue(selectedIds(graph).isEmpty());
     }
-
-    // ---- перетаскивание группы ----
 
     @Test
     void draggingASelectedNode_carriesTheWholeSelection() {
@@ -355,6 +369,8 @@ class NodeGraphInteractionTest {
         assertEquals(List.of("b"), selectedIds(graph));
     }
 
+    // ---- двойной клик по проводу ----
+
     @Test
     void pressInsideAGroup_doesNotCollapseItBeforeTheDrag() {
         clickNode(a);
@@ -397,8 +413,6 @@ class NodeGraphInteractionTest {
         assertEquals(320.0f, b.x(), EPS, "b moved by the same snapped shift as a");
         assertEquals(120.0f, b.y(), EPS);
     }
-
-    // ---- двойной клик по проводу ----
 
     @Test
     void doubleClickOnAWire_insertsARerouteUnderTheCursor() {
@@ -448,6 +462,8 @@ class NodeGraphInteractionTest {
         assertNotNull(graph.connection("wire"));
     }
 
+    // ---- меню по ПКМ на ноде ----
+
     @Test
     void clicksOnDifferentWires_doNotCombine() {
         graph.spawn("src", "s2", 0.0f, 550.0f);
@@ -493,8 +509,6 @@ class NodeGraphInteractionTest {
         assertTrue(graph.items().stream().anyMatch(item -> item.typeId().equals(RerouteModule.FLOW_TYPE_ID)));
     }
 
-    // ---- меню по ПКМ на ноде ----
-
     private List<ContextMenu> openMenus() {
         layer.applyQueuedMutations();
         List<ContextMenu> menus = new ArrayList<>();
@@ -508,18 +522,6 @@ class NodeGraphInteractionTest {
         List<ContextMenu> menus = openMenus();
         assertFalse(menus.isEmpty(), "a context menu should be open");
         return menus.get(0);
-    }
-
-    private static List<String> texts(ContextMenu menu) {
-        List<String> texts = new ArrayList<>();
-        for (int i = 0; i < menu.itemCount(); i++) texts.add(menu.itemButton(i).text());
-        return texts;
-    }
-
-    private static List<Boolean> enabled(ContextMenu menu) {
-        List<Boolean> states = new ArrayList<>();
-        for (int i = 0; i < menu.itemCount(); i++) states.add(menu.itemButton(i).enabled());
-        return states;
     }
 
     @Test
@@ -724,9 +726,5 @@ class NodeGraphInteractionTest {
         NodeGraph standalone = new NodeGraph();
 
         assertFalse(standalone.openNodeMenu(10.0f, 10.0f));
-    }
-
-    private static void assertNull(Object value) {
-        org.junit.jupiter.api.Assertions.assertNull(value);
     }
 }

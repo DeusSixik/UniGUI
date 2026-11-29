@@ -1,6 +1,5 @@
 package dev.sixik.unigui.tests;
 
-import dev.sixik.unigui.backend.minecraft_impl.MinecraftClientCompat;
 import com.mojang.brigadier.CommandDispatcher;
 import dev.sixik.unigui.api.animation.AnimationEasing;
 import dev.sixik.unigui.api.animation.TransformOrigin;
@@ -21,7 +20,7 @@ import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.text.TextOverflowMode;
 import dev.sixik.unigui.api.widget.CheckboxState;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.xaml.Xaml;
+import dev.sixik.unigui.backend.minecraft_impl.MinecraftClientCompat;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftClipboardService;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftFonts;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftWidgetScreen;
@@ -40,17 +39,14 @@ import dev.sixik.unigui.widgets.graph.node.NodeBuilder;
 import dev.sixik.unigui.widgets.graph.node.NodeType;
 import dev.sixik.unigui.widgets.graph.node.PortType;
 import dev.sixik.unigui.widgets.graph.node.ValueEditors;
-import dev.sixik.unigui.widgets.graph.runtime.GraphExecutionException;
-import dev.sixik.unigui.widgets.graph.runtime.GraphExecutor;
-import dev.sixik.unigui.widgets.graph.runtime.GraphIssue;
-import dev.sixik.unigui.widgets.graph.runtime.GraphResult;
-import dev.sixik.unigui.widgets.graph.runtime.NodeBehavior;
+import dev.sixik.unigui.widgets.graph.runtime.*;
 import dev.sixik.unigui.widgets.interaction.*;
 import dev.sixik.unigui.widgets.map.MapCanvas;
 import dev.sixik.unigui.widgets.map.MapProjection;
 import dev.sixik.unigui.widgets.minecraft.*;
 import dev.sixik.unigui.widgets.navigation.*;
 import dev.sixik.unigui.widgets.world.WorldCanvas;
+import dev.sixik.unigui.xaml.Xaml;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -74,8 +70,6 @@ public final class UniGuiDemo {
     private static final String XML_DEMO_RESOURCE = "assets/unigui/xml/xml_demo.xml";
     private static final String XML_DEMO_CLOUD_TEXTURE_ID = "unigui:dynamic/xml_demo_uniformclouds";
     private static final String XML_DEMO_CLOUD_TEXTURE_RESOURCE = "assets/unigui_testmod/textures/gui/uniformclouds-1.png";
-    private static boolean xmlDemoCloudTextureLoadFailed;
-
     private static final ShaderHandle MAP_AURORA_BACKGROUND_SHADER = ShaderHandle.source(
             "unigui:demo_map_aurora_background",
             """
@@ -268,7 +262,6 @@ public final class UniGuiDemo {
     private static final ShaderDrawOptions MAP_AURORA_BACKGROUND_OPTIONS = ShaderDrawOptions.defaults()
             .blend(true)
             .squareVertexOffset(0.0f);
-
     private static final ShaderHandle MAP_DESTINY_BACKGROUND_SHADER = ShaderHandle.source(
             "unigui:demo_map_destiny_background",
             """
@@ -429,6 +422,7 @@ public final class UniGuiDemo {
                         FragColor = vec4(max(col, vec3(0.0)), 1.0);
                     }
                     """);
+    private static boolean xmlDemoCloudTextureLoadFailed;
 
 
     private UniGuiDemo() {
@@ -1110,7 +1104,11 @@ public final class UniGuiDemo {
         for (int r = 0; r < 6; r++) {
             List<String> row = new ArrayList<>();
             row.add("Item " + r);
-            row.add(switch (rng.nextInt(3)) { case 0 -> "Active"; case 1 -> "Idle"; default -> "Error"; });
+            row.add(switch (rng.nextInt(3)) {
+                case 0 -> "Active";
+                case 1 -> "Idle";
+                default -> "Error";
+            });
             row.add(String.valueOf(rng.nextInt(100)));
             rows.add(row);
         }
@@ -1166,7 +1164,11 @@ public final class UniGuiDemo {
             int idx = rows.size();
             List<String> newRow = new ArrayList<>();
             newRow.add("Item " + idx);
-            newRow.add(switch (rng.nextInt(3)) { case 0 -> "Active"; case 1 -> "Idle"; default -> "Error"; });
+            newRow.add(switch (rng.nextInt(3)) {
+                case 0 -> "Active";
+                case 1 -> "Idle";
+                default -> "Error";
+            });
             newRow.add(String.valueOf(rng.nextInt(100)));
             rows.add(newRow);
             tbl.addRow();
@@ -1174,13 +1176,19 @@ public final class UniGuiDemo {
             status.text("Added row " + idx);
         });
         removeRowBtn.onClick(e -> {
-            if (rows.isEmpty()) { status.text("No rows to remove"); return; }
+            if (rows.isEmpty()) {
+                status.text("No rows to remove");
+                return;
+            }
             java.util.List<Integer> sel = tbl.selectedRows();
             if (!sel.isEmpty()) {
                 // remove in descending order
                 sel = new ArrayList<>(sel);
                 java.util.Collections.sort(sel, java.util.Collections.reverseOrder());
-                for (int r : sel) { rows.remove(r); tbl.removeRow(r); }
+                for (int r : sel) {
+                    rows.remove(r);
+                    tbl.removeRow(r);
+                }
                 status.text("Removed " + sel.size() + " selected row(s)");
             } else {
                 int last = rows.size() - 1;
@@ -1209,7 +1217,10 @@ public final class UniGuiDemo {
         removeColBtn.layout(style -> style.size(90.0f, 22.0f).flexGrow(0).flexShrink(0.0f));
         removeColBtn.onClick(e -> {
             int cols = tbl.columns().size();
-            if (cols <= 1) { status.text("Cannot remove last column"); return; }
+            if (cols <= 1) {
+                status.text("Cannot remove last column");
+                return;
+            }
             int last = cols - 1;
             for (List<String> r : rows) {
                 if (r.size() > last) r.remove(last);

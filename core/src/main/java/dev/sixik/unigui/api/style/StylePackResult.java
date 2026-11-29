@@ -7,54 +7,56 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Результат tolerant-загрузки {@link StylePack} из XML для редактора и hot-reload сценариев.
+ * Result of tolerant {@link StylePack} XML loading for editor and hot-reload scenarios.
  *
- * <p>В отличие от strict {@link StylePackXml#parse(String)}, editor path должен вернуть частично
- * загруженный pack даже при ошибках, чтобы пользователь видел максимум доступных данных и список
- * diagnostics. Метод {@link #throwIfDiagnostics()} превращает результат обратно в strict-поведение.</p>
+ * <p>Unlike strict {@link StylePackXml#parse(String)}, the editor path must return a partially
+ * loaded pack even when errors occur so the user can see as much valid data as possible alongside
+ * the diagnostics list. {@link #throwIfDiagnostics()} converts the result back to strict behavior.</p>
  *
- * @param pack загруженный или частично загруженный style pack
- * @param diagnostics diagnostics, найденные при загрузке
+ * @param pack        loaded or partially loaded style pack
+ * @param diagnostics diagnostics collected during loading
  */
 public record StylePackResult(StylePack pack, List<UiDiagnostic> diagnostics) {
-    /** Нормализует отсутствующий pack и diagnostics. */
+    /**
+     * Normalizes missing pack and diagnostics values.
+     */
     public StylePackResult {
         pack = pack == null ? StylePack.create("style-pack") : pack;
         diagnostics = List.copyOf(diagnostics == null ? List.of() : diagnostics);
     }
 
     /**
-     * @return {@code true}, если загрузка вернула хотя бы один diagnostic
+     * @return {@code true} if loading produced at least one diagnostic
      */
     public boolean hasDiagnostics() {
         return !diagnostics.isEmpty();
     }
 
     /**
-     * @return {@code true}, если diagnostics отсутствуют
+     * @return {@code true} if no diagnostics were produced
      */
     public boolean valid() {
         return diagnostics.isEmpty();
     }
 
     /**
-     * @return первый diagnostic или {@link Optional#empty()}
+     * @return the first diagnostic or {@link Optional#empty()}
      */
     public Optional<UiDiagnostic> firstDiagnostic() {
         return diagnostics.isEmpty() ? Optional.empty() : Optional.of(diagnostics.get(0));
     }
 
     /**
-     * @return только текстовые сообщения diagnostics
+     * @return diagnostic message strings only
      */
     public List<String> diagnosticMessages() {
         return diagnostics.stream().map(UiDiagnostic::message).toList();
     }
 
     /**
-     * Бросает {@link XamlLoadException}, если результат содержит diagnostics.
+     * Throws {@link XamlLoadException} if this result contains any diagnostics.
      *
-     * @return этот результат, если diagnostics отсутствуют
+     * @return this result if no diagnostics are present
      */
     public StylePackResult throwIfDiagnostics() {
         if (hasDiagnostics()) {

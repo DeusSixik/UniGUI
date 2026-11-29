@@ -1,6 +1,7 @@
 package dev.sixik.unigui.demo.ui.data;
 
-public record SolarNavigationStationInfo(String name, String code, float x, float y, float radius, boolean quest, long seed, int color, float distance) {
+public record SolarNavigationStationInfo(String name, String code, float x, float y, float radius, boolean quest,
+                                         long seed, int color, float distance) {
 
     public SolarNavigationStationInfo {
         name = name == null || name.isBlank() ? "Unknown Station" : name;

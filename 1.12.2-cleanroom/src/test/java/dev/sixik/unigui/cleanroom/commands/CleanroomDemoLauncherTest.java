@@ -4,9 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class CleanroomDemoLauncherTest {
     @Test
@@ -22,7 +20,9 @@ class CleanroomDemoLauncherTest {
         assertFalse(CleanroomDemoLauncher.supported(null));
     }
 
-    /** Checks partial names for both 3D screens via the client command's tab completion. */
+    /**
+     * Checks partial names for both 3D screens via the client command's tab completion.
+     */
     @Test
     void demoTabCompletion_partialNames_findBothSceneDemos() {
         var command = new CommandUniGUI();

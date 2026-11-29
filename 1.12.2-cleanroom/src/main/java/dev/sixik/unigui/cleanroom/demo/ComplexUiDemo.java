@@ -54,12 +54,16 @@ public final class ComplexUiDemo {
     private ComplexUiDemo() {
     }
 
-    /** Ставит demo-экран в очередь рендера Minecraft. */
+    /**
+     * Ставит demo-экран в очередь рендера Minecraft.
+     */
     public static void openDemo() {
         Minecraft.getMinecraft().addScheduledTask(ComplexUiDemo::openDemoClient);
     }
 
-    /** Открывает demo-экран; метод вызывается на render thread. */
+    /**
+     * Открывает demo-экран; метод вызывается на render thread.
+     */
     public static void openDemoClient() {
         DefaultUIContext context = new DefaultUIContext(new MemoryClipboardService())
                 .scaleProvider(SCALE);
@@ -341,29 +345,6 @@ public final class ComplexUiDemo {
         return new PanelColumn(width);
     }
 
-    private static final class PanelColumn {
-        private final Box shell;
-        private final VBox column;
-
-        private PanelColumn(float width) {
-            shell = panelBox(PANEL);
-            shell.layout(style -> style.size(width, LayoutConstraints.AUTO)
-                    .flexGrow(0.0f).flexShrink(1.0f));
-            column = new VBox();
-            column.spacing(7.0f);
-            column.layout(style -> style.margin(9.0f).flexGrow(1.0f).flexShrink(1.0f));
-            shell.addChild(column);
-        }
-
-        private void addChild(Widget child) {
-            column.addChild(child);
-        }
-
-        private Widget widget() {
-            return shell;
-        }
-    }
-
     private static Box panelBox(MutableColor background) {
         Box box = new Box();
         box.themeEnabled(false);
@@ -408,7 +389,32 @@ public final class ComplexUiDemo {
         return MutableColor.rgba(r, g, b, a);
     }
 
-    /** Canvas с сеткой и множеством примитивов для проверки shape batching. */
+    private static final class PanelColumn {
+        private final Box shell;
+        private final VBox column;
+
+        private PanelColumn(float width) {
+            shell = panelBox(PANEL);
+            shell.layout(style -> style.size(width, LayoutConstraints.AUTO)
+                    .flexGrow(0.0f).flexShrink(1.0f));
+            column = new VBox();
+            column.spacing(7.0f);
+            column.layout(style -> style.margin(9.0f).flexGrow(1.0f).flexShrink(1.0f));
+            shell.addChild(column);
+        }
+
+        private void addChild(Widget child) {
+            column.addChild(child);
+        }
+
+        private Widget widget() {
+            return shell;
+        }
+    }
+
+    /**
+     * Canvas с сеткой и множеством примитивов для проверки shape batching.
+     */
     private static final class LoadGrid extends WidgetBase {
         private float phase;
 

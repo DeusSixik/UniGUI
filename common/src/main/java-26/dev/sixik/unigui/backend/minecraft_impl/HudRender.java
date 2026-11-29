@@ -45,12 +45,16 @@ public final class HudRender {
         return REGISTRY.add(layer, visibility, priority);
     }
 
-    /** Удаляет все HUD-слои и освобождает принадлежащие им ресурсы. */
+    /**
+     * Удаляет все HUD-слои и освобождает принадлежащие им ресурсы.
+     */
     public static void clear() {
         REGISTRY.clear();
     }
 
-    /** Внутренняя точка вызова из Minecraft HUD hook. */
+    /**
+     * Внутренняя точка вызова из Minecraft HUD hook.
+     */
     public static void render(GuiGraphicsExtractor graphics, float partialTick) {
         Minecraft client = Minecraft.getInstance();
         int width = client.getWindow().getGuiScaledWidth();

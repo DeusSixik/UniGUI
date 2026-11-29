@@ -18,10 +18,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.atomic.AtomicReference;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Граф: добавление и удаление, раскладка, наведение, события, рёбра и стили GraphView.
@@ -31,7 +28,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code y in [11.5, 88.5]}.</p>
  */
 class GraphViewTest {
-    /** Допуск координат: float-вычисления с несколькими сложениями. */
+    /**
+     * Допуск координат: float-вычисления с несколькими сложениями.
+     */
     private static final float EPSILON = 1.0e-3f;
     private static final MutableColor RED = MutableColor.rgba(1.0f, 0.0f, 0.0f, 1.0f);
 
@@ -204,7 +203,7 @@ class GraphViewTest {
 
         graph.handle(press);
 
-        assertEquals(null, received.get());
+        assertNull(received.get());
         assertFalse(press.isCancelled());
     }
 

@@ -1,16 +1,30 @@
 package dev.sixik.unigui.api.style;
 
+import dev.sixik.unigui.api.docs.AiDoc;
+
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Простая изменяемая тема вида {@code widgetType -> Style}.
+ * Simple mutable theme mapping {@code widgetType -> Style}.
  *
- * <p>{@code MutableTheme} подходит для Java-настройки без selector'ов и StylePack XML: один стиль
- * назначается на один тип виджета, а отдельный fallback применяется ко всем неизвестным типам.
- * Для более сложного выбора по id/class/state нужно использовать {@link StylePack}.</p>
+ * <p>{@code MutableTheme} is suitable for Java-only configuration without selectors or StylePack XML:
+ * one style is assigned per widget type, and a separate fallback applies to all unknown types.
+ * For richer matching by id, class, or state, use {@link StylePack}.</p>
  */
+@AiDoc(
+        summary = "Simple mutable `Theme` mapping widget type ids to `Style` instances.",
+        purpose = "Configures per-widget-type styles, a fallback style, and optional `ThemeTokens` in Java without XML or selectors.",
+        useWhen = {
+                "Configure a straightforward widget-type theme in Java code.",
+                "Use `StylePack` instead when you need style classes, explicit style ids, custom renderers, or animations."
+        },
+        criticalRules = {
+                "`put(null or empty, style)` updates the fallback style.",
+                "Active `ThemeTokens` are layered beneath the resolved widget style via `ResolvedStyle`."
+        },
+        related = {"Theme", "Style", "ThemeTokens", "StylePack"})
 public final class MutableTheme implements Theme {
     private final Map<String, Style> styles = new HashMap<>();
     private Style fallback = Style.EMPTY;
@@ -18,9 +32,9 @@ public final class MutableTheme implements Theme {
     private long version;
 
     /**
-     * Возвращает токены, которые используются после style-правил как fallback.
+     * Returns tokens used after style rules as a fallback layer.
      *
-     * @return неизменяемый снимок токенов
+     * @return immutable token snapshot
      */
     @Override
     public ThemeTokens tokens() {
@@ -28,10 +42,10 @@ public final class MutableTheme implements Theme {
     }
 
     /**
-     * Назначает снимок токенов темы.
+     * Sets the theme token snapshot.
      *
-     * @param tokens новый снимок или {@link ThemeTokens#EMPTY}
-     * @return эта тема для fluent-настройки
+     * @param tokens new snapshot or {@link ThemeTokens#EMPTY}
+     * @return this theme for fluent configuration
      */
     public MutableTheme tokens(ThemeTokens tokens) {
         this.tokens = tokens == null ? ThemeTokens.EMPTY : tokens;
@@ -40,10 +54,10 @@ public final class MutableTheme implements Theme {
     }
 
     /**
-     * Задаёт fallback-стиль темы.
+     * Sets the fallback style of the theme.
      *
-     * @param fallback стиль для неизвестных или пустых типов виджетов
-     * @return эта тема для fluent-настройки
+     * @param fallback style for unknown or empty widget types
+     * @return this theme for fluent configuration
      */
     public MutableTheme fallback(Style fallback) {
         this.fallback = fallback == null ? Style.EMPTY : fallback;
@@ -52,11 +66,11 @@ public final class MutableTheme implements Theme {
     }
 
     /**
-     * Назначает стиль на тип виджета.
+     * Assigns a style to a widget type.
      *
-     * @param widgetType id типа виджета; пустой id обновляет fallback
-     * @param style      стиль для типа или {@link Style#EMPTY}
-     * @return эта тема для fluent-настройки
+     * @param widgetType widget type id; empty or null id updates the fallback
+     * @param style      style for the type or {@link Style#EMPTY}
+     * @return this theme for fluent configuration
      */
     public MutableTheme put(String widgetType, Style style) {
         if (widgetType == null || widgetType.isEmpty()) {

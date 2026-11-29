@@ -1,26 +1,12 @@
 package dev.sixik.unigui.api.layout.v3;
 
-import dev.sixik.unigui.api.layout.Align;
-import dev.sixik.unigui.api.layout.AlignContent;
-import dev.sixik.unigui.api.layout.AutoMargins;
-import dev.sixik.unigui.api.layout.EdgeInsets;
-import dev.sixik.unigui.api.layout.FlexDirection;
-import dev.sixik.unigui.api.layout.FlexWrap;
-import dev.sixik.unigui.api.layout.GridAutoFlow;
-import dev.sixik.unigui.api.layout.GridTrack;
-import dev.sixik.unigui.api.layout.Justify;
-import dev.sixik.unigui.api.layout.LayoutConstraints;
-import dev.sixik.unigui.api.layout.LayoutStyle;
-import dev.sixik.unigui.api.layout.LayoutStyleLegacyAdapter;
-import dev.sixik.unigui.api.layout.Overflow;
-import dev.sixik.unigui.api.layout.PositionType;
-import dev.sixik.unigui.api.layout.SizeValue;
+import dev.sixik.unigui.api.layout.*;
 
 /**
- * Неизменяемый снимок стиля компоновки V3.
+ * Immutable V3 layout style snapshot.
  *
- * <p>{@code LayoutStyle} остаётся изменяемым пользовательским API. Проходы вычисления V3 работают
- * со снимками, чтобы дерево компоновки не могло измениться под бэкендом в середине прохода.</p>
+ * <p>{@code LayoutStyle} remains the mutable user-facing API. V3 computation passes operate
+ * on snapshots so the layout tree cannot mutate underneath the backend mid-pass.</p>
  */
 public record LayoutStyleSnapshot(
         PositionType position,

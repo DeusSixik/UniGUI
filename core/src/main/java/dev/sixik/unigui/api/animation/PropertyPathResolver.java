@@ -8,10 +8,10 @@ import java.util.Locale;
 import java.util.Objects;
 
 /**
- * Реестр скомпилированных property path accessor'ов для storyboard.
+ * Registry of compiled property path accessors for storyboards.
  *
- * <p>Встроенные пути не используют reflection. Пользовательские виджеты могут зарегистрировать
- * собственный типизированный accessor через {@link #register(String, PropertyAccessor)}.</p>
+ * <p>Built-in paths do not use reflection. Custom widgets can register their own typed accessors
+ * via {@link #register(String, PropertyAccessor)}.</p>
  */
 public final class PropertyPathResolver {
     private final Object2ObjectOpenHashMap<String, PropertyAccessor<?>> accessors =
@@ -21,29 +21,69 @@ public final class PropertyPathResolver {
         registerBuiltIns();
     }
 
-    /** Создаёт resolver со стандартными путями UniGUI. */
+    /**
+     * Creates a resolver pre-populated with standard UniGUI property paths.
+     */
     public static PropertyPathResolver builtIns() {
         return new PropertyPathResolver();
     }
 
-    /** Регистрирует или заменяет accessor пути. */
+    private static FloatPropertyAccessor floatAccessor(FloatGetter getter, FloatSetter setter) {
+        return new FloatPropertyAccessor() {
+            @Override
+            public float getFloat(Widget widget) {
+                return getter.get(widget);
+            }
+
+            @Override
+            public void setFloat(Widget widget, float value) {
+                setter.set(widget, value);
+            }
+        };
+    }
+
+    private static WidgetBase requireWidgetBase(Widget widget, String propertyPath) {
+        if (widget instanceof WidgetBase base) return base;
+        throw new IllegalArgumentException("Property path '" + propertyPath
+                + "' поддерживается только WidgetBase: " + widget.getClass().getName());
+    }
+
+    private static String normalizeRequired(String value) {
+        String normalized = normalize(value);
+        if (normalized.isEmpty()) throw new IllegalArgumentException("propertyPath не должен быть пустым.");
+        return normalized;
+    }
+
+    private static String normalize(String value) {
+        return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * Registers or replaces an accessor for the given property path.
+     */
     public <T> PropertyPathResolver register(String propertyPath, PropertyAccessor<T> accessor) {
         accessors.put(normalizeRequired(propertyPath), Objects.requireNonNull(accessor, "accessor"));
         return this;
     }
 
-    /** Регистрирует primitive float-accessor. */
+    /**
+     * Registers a primitive float accessor.
+     */
     public PropertyPathResolver registerFloat(String propertyPath, FloatPropertyAccessor accessor) {
         return register(propertyPath, accessor);
     }
 
-    /** Возвращает accessor или {@code null}, если путь не зарегистрирован. */
+    /**
+     * Returns the accessor for {@code propertyPath}, or {@code null} if not registered.
+     */
     public PropertyAccessor<?> resolve(String propertyPath) {
         if (propertyPath == null || propertyPath.isBlank()) return null;
         return accessors.get(normalize(propertyPath));
     }
 
-    /** Возвращает обязательный accessor с проверкой типа. */
+    /**
+     * Returns the required accessor after validating its value type.
+     */
     public <T> PropertyAccessor<T> require(String propertyPath, Class<T> valueType) {
         Objects.requireNonNull(valueType, "valueType");
         PropertyAccessor<?> accessor = resolve(propertyPath);
@@ -59,7 +99,9 @@ public final class PropertyPathResolver {
         return typed;
     }
 
-    /** Возвращает обязательный primitive float-accessor. */
+    /**
+     * Returns the required primitive float accessor.
+     */
     public FloatPropertyAccessor requireFloat(String propertyPath) {
         PropertyAccessor<?> accessor = resolve(propertyPath);
         if (accessor instanceof FloatPropertyAccessor floatAccessor) return floatAccessor;
@@ -108,32 +150,6 @@ public final class PropertyPathResolver {
 
     private void registerAliases(FloatPropertyAccessor accessor, String... aliases) {
         for (String alias : aliases) registerFloat(alias, accessor);
-    }
-
-    private static FloatPropertyAccessor floatAccessor(FloatGetter getter, FloatSetter setter) {
-        return new FloatPropertyAccessor() {
-            @Override
-            public float getFloat(Widget widget) { return getter.get(widget); }
-
-            @Override
-            public void setFloat(Widget widget, float value) { setter.set(widget, value); }
-        };
-    }
-
-    private static WidgetBase requireWidgetBase(Widget widget, String propertyPath) {
-        if (widget instanceof WidgetBase base) return base;
-        throw new IllegalArgumentException("Property path '" + propertyPath
-                + "' поддерживается только WidgetBase: " + widget.getClass().getName());
-    }
-
-    private static String normalizeRequired(String value) {
-        String normalized = normalize(value);
-        if (normalized.isEmpty()) throw new IllegalArgumentException("propertyPath не должен быть пустым.");
-        return normalized;
-    }
-
-    private static String normalize(String value) {
-        return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
     }
 
     @FunctionalInterface

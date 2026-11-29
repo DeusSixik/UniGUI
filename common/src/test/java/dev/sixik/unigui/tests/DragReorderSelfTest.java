@@ -16,12 +16,7 @@ import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.containers.ScrollView;
 import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.core.Orientation;
-import dev.sixik.unigui.widgets.dnd.DragController;
-import dev.sixik.unigui.widgets.dnd.DragOutcome;
-import dev.sixik.unigui.widgets.dnd.DragSession;
-import dev.sixik.unigui.widgets.dnd.DropController;
-import dev.sixik.unigui.widgets.dnd.ReorderController;
-import dev.sixik.unigui.widgets.dnd.DragPayload;
+import dev.sixik.unigui.widgets.dnd.*;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 
 import java.util.ArrayList;
@@ -256,7 +251,9 @@ public final class DragReorderSelfTest {
         }
     }
 
-    /** Тестовая сцена: список из N элементов высотой 20 в OverlayLayer и пустая колонка справа. */
+    /**
+     * Тестовая сцена: список из N элементов высотой 20 в OverlayLayer и пустая колонка справа.
+     */
     private static final class Scene {
         private final DefaultUIContext context = new DefaultUIContext();
         private final VBox list = new VBox();
@@ -297,6 +294,36 @@ public final class DragReorderSelfTest {
                     .orientation(Orientation.VERTICAL)
                     .indicator(null, 2.0f, 0.0f)
                     .onReorder((from, to) -> reorders.add(new int[]{from, to}));
+        }
+
+        static void dispatchPress(DefaultUIContext context, Widget root, float x, float y) {
+            HitTestResult hit = context.hitTester().hitTest(root, x, y).orElseThrow();
+            context.routedEvents().dispatch(new PointerPressedEvent(
+                    hit.widget(), x, y, hit.localX(), hit.localY(), 0, PointerButton.PRIMARY));
+        }
+
+        static boolean dispatchMove(DefaultUIContext context, Widget root, float x, float y) {
+            Widget captured = context.capturedPointer(0);
+            if (captured != null) {
+                return context.routedEvents().dispatch(new PointerMovedEvent(captured, x, y, 0.0f, 0.0f, 0));
+            }
+            HitTestResult hit = context.hitTester().hitTest(root, x, y).orElse(null);
+            return hit != null && context.routedEvents().dispatch(
+                    new PointerMovedEvent(hit.widget(), x, y, hit.localX(), hit.localY(), 0));
+        }
+
+        static boolean dispatchRelease(DefaultUIContext context, Widget root, float x, float y) {
+            Widget captured = context.capturedPointer(0);
+            boolean consumed;
+            if (captured != null) {
+                consumed = context.routedEvents().dispatch(new PointerReleasedEvent(
+                        captured, x, y, 0.0f, 0.0f, 0, PointerButton.PRIMARY));
+                context.clearPointerCapture(0);
+                return consumed;
+            }
+            HitTestResult hit = context.hitTester().hitTest(root, x, y).orElse(null);
+            return hit != null && context.routedEvents().dispatch(new PointerReleasedEvent(
+                    hit.widget(), x, y, hit.localX(), hit.localY(), 0, PointerButton.PRIMARY));
         }
 
         void relayout() {
@@ -351,36 +378,6 @@ public final class DragReorderSelfTest {
 
         boolean release(float x, float y) {
             return dispatchRelease(context, root, x, y);
-        }
-
-        static void dispatchPress(DefaultUIContext context, Widget root, float x, float y) {
-            HitTestResult hit = context.hitTester().hitTest(root, x, y).orElseThrow();
-            context.routedEvents().dispatch(new PointerPressedEvent(
-                    hit.widget(), x, y, hit.localX(), hit.localY(), 0, PointerButton.PRIMARY));
-        }
-
-        static boolean dispatchMove(DefaultUIContext context, Widget root, float x, float y) {
-            Widget captured = context.capturedPointer(0);
-            if (captured != null) {
-                return context.routedEvents().dispatch(new PointerMovedEvent(captured, x, y, 0.0f, 0.0f, 0));
-            }
-            HitTestResult hit = context.hitTester().hitTest(root, x, y).orElse(null);
-            return hit != null && context.routedEvents().dispatch(
-                    new PointerMovedEvent(hit.widget(), x, y, hit.localX(), hit.localY(), 0));
-        }
-
-        static boolean dispatchRelease(DefaultUIContext context, Widget root, float x, float y) {
-            Widget captured = context.capturedPointer(0);
-            boolean consumed;
-            if (captured != null) {
-                consumed = context.routedEvents().dispatch(new PointerReleasedEvent(
-                        captured, x, y, 0.0f, 0.0f, 0, PointerButton.PRIMARY));
-                context.clearPointerCapture(0);
-                return consumed;
-            }
-            HitTestResult hit = context.hitTester().hitTest(root, x, y).orElse(null);
-            return hit != null && context.routedEvents().dispatch(new PointerReleasedEvent(
-                    hit.widget(), x, y, hit.localX(), hit.localY(), 0, PointerButton.PRIMARY));
         }
     }
 }

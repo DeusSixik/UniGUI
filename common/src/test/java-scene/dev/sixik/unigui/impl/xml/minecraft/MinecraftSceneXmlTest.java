@@ -1,15 +1,11 @@
 package dev.sixik.unigui.impl.xml.minecraft;
 
-import dev.sixik.unigui.backend.minecraft_impl.MinecraftScene;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.FramePhase;
 import dev.sixik.unigui.api.math.MutableVec3;
+import dev.sixik.unigui.api.scene.*;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.api.scene.BlockNode;
-import dev.sixik.unigui.api.scene.EntityNode;
-import dev.sixik.unigui.api.scene.ItemNode;
-import dev.sixik.unigui.api.scene.ScenePlatform;
-import dev.sixik.unigui.api.scene.StructureNode;
+import dev.sixik.unigui.backend.minecraft_impl.MinecraftScene;
 import dev.sixik.unigui.editor.XamlEditorDocument;
 import dev.sixik.unigui.editor.ui.UiEditor;
 import dev.sixik.unigui.widgets.containers.PanelWidget;
@@ -30,17 +26,15 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
-/** Проверяет декларации сцены на настоящих реестрах Minecraft. */
+/**
+ * Проверяет декларации сцены на настоящих реестрах Minecraft.
+ */
 final class MinecraftSceneXmlTest {
-    /** Запускает статические реестры для тестов без клиента. */
+    /**
+     * Запускает статические реестры для тестов без клиента.
+     */
     @BeforeAll
     static void bootstrap() {
         SharedConstants.tryDetectVersion();
@@ -48,7 +42,25 @@ final class MinecraftSceneXmlTest {
         ScenePlatform.install(MinecraftScene.PLATFORM);
     }
 
-    /** Проверяет преобразование тегов в 3D-узлы и сохранение деклараций в снимке. */
+    /**
+     * Ищет виджет в дереве панели после применения отложенных вставок.
+     *
+     * @param widget корень обхода.
+     * @return виджет сцены или null, если в дереве сцены нет.
+     */
+    private static Scene3D findScene(Widget widget) {
+        if (widget instanceof Scene3D scene) return scene;
+        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        for (Widget child : widget.children()) {
+            Scene3D scene = findScene(child);
+            if (scene != null) return scene;
+        }
+        return null;
+    }
+
+    /**
+     * Проверяет преобразование тегов в 3D-узлы и сохранение деклараций в снимке.
+     */
     @Test
     void load_withVanillaDeclarations_createsSceneRootsAndExportsTags() {
         Schema schema = Schema.builtIns();
@@ -80,7 +92,9 @@ final class MinecraftSceneXmlTest {
                 snapshot.root().children().stream().map(child -> child.type().local()).toList());
     }
 
-    /** Проверяет диагностику некорректного состояния блока при загрузке. */
+    /**
+     * Проверяет диагностику некорректного состояния блока при загрузке.
+     */
     @Test
     void load_withUnknownBlockProperty_reportsTheDeclarationError() {
         Schema schema = Schema.builtIns();
@@ -90,7 +104,9 @@ final class MinecraftSceneXmlTest {
         assertTrue(failure.getMessage().contains("Invalid block state"), failure::getMessage);
     }
 
-    /** Проверяет, что неизвестные предмет и сущность сообщаются при загрузке. */
+    /**
+     * Проверяет, что неизвестные предмет и сущность сообщаются при загрузке.
+     */
     @Test
     void load_withUnknownItemOrEntity_reportsTheDeclarationError() {
         Schema schema = Schema.builtIns();
@@ -102,7 +118,9 @@ final class MinecraftSceneXmlTest {
                 """, schema, LoadOptions.DEFAULT));
     }
 
-    /** Проверяет загрузку NBT по идентификатору ресурса и начальную высоту среза. */
+    /**
+     * Проверяет загрузку NBT по идентификатору ресурса и начальную высоту среза.
+     */
     @Test
     void load_withStructureResource_resolvesNbtAndAppliesLayerLimit() {
         Schema schema = Schema.builtIns();
@@ -116,7 +134,9 @@ final class MinecraftSceneXmlTest {
         assertTrue(structure.bounds().maxY() > 1);
     }
 
-    /** Проверяет, что реальный редактор помещает декларации в живой виджет сцены. */
+    /**
+     * Проверяет, что реальный редактор помещает декларации в живой виджет сцены.
+     */
     @Test
     void editorViewport_withVanillaScene_displaysNodesAndStartsAssembly() {
         Schema schema = Schema.builtIns();
@@ -137,20 +157,5 @@ final class MinecraftSceneXmlTest {
         widget.tick(new FrameContext(2, 0.25f, 0, FramePhase.ANIMATION));
         assertEquals(Integer.MAX_VALUE, structure.topVisibleY());
         assertNotNull(structure.bounds());
-    }
-
-    /**
-     * Ищет виджет в дереве панели после применения отложенных вставок.
-     * @param widget корень обхода.
-     * @return виджет сцены или null, если в дереве сцены нет.
-     */
-    private static Scene3D findScene(Widget widget) {
-        if (widget instanceof Scene3D scene) return scene;
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
-        for (Widget child : widget.children()) {
-            Scene3D scene = findScene(child);
-            if (scene != null) return scene;
-        }
-        return null;
     }
 }

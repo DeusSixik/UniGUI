@@ -1,5 +1,6 @@
 package dev.sixik.unigui.backend.minecraft_impl;
 
+import dev.sixik.unigui.api.input.MouseCapture;
 import dev.sixik.unigui.api.input.MouseCursor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -32,6 +33,13 @@ public final class MinecraftInputCompat {
     private static final Map<MouseCursor, Long> NATIVE_CURSORS = new EnumMap<>(MouseCursor.class);
 
     private MinecraftInputCompat() {
+    }
+
+    /**
+     * @return native relative mouse device for the current Minecraft window
+     */
+    static MouseCapture.Device mouseCaptureDevice() {
+        return new GlfwMouseCaptureDevice(() -> Minecraft.getInstance().getWindow().handle());
     }
 
     /**

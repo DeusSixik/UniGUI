@@ -6,15 +6,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Именованный animation preset, который хранится внутри {@link StylePack} как данные.
+ * Named animation preset stored inside a {@link StylePack} as data.
  *
- * <p>{@code StyleAnimationDefinition} не запускает анимацию сам. Он описывает, какие свойства
- * нужно анимировать, а стиль через {@link StyleDefinition#eventAnimation(String, String)} говорит,
- * на какое событие этот preset должен реагировать. Runtime/editor слой может прочитать definition,
- * найти нужный {@link StylePropertyTween} и применить его к виджету.</p>
+ * <p>{@code StyleAnimationDefinition} does not start an animation on its own. It declares which
+ * properties to animate, while a style uses {@link StyleDefinition#eventAnimation(String, String)}
+ * to specify which event triggers the preset. The runtime/editor layer can inspect the definition,
+ * read each {@link StylePropertyTween}, and apply it to the widget.</p>
  *
- * <p>Важная идея: preset редактируемый. Его можно сохранить в XML, показать в визуальном редакторе,
- * переиспользовать между стилями и привязать к разным событиям без Java callback'ов.</p>
+ * <p>Crucially, the preset is editable data: it can be serialized to XML, shown in a visual editor,
+ * reused across styles, and bound to different events without Java callbacks.</p>
  *
  * <pre>{@code
  * StyleAnimationDefinition press = StyleAnimationDefinition.of("button.press",
@@ -32,8 +32,8 @@ import java.util.List;
  *         .eventAnimation(Button.AnimationEvents.ON_CLICK, press.id());
  * }</pre>
  *
- * @param id стабильный id preset'а внутри {@link StylePack}
- * @param tweens список property tween'ов, выполняемых этим preset'ом
+ * @param id     stable preset id within the {@link StylePack}
+ * @param tweens list of property tweens executed by this preset
  * @see StylePropertyTween
  * @see StyleAnimationIds
  * @see StyleDefinition#eventAnimation(String, String)
@@ -58,28 +58,30 @@ import java.util.List;
                                         Button.AnimationProperties.SCALE,
                                         "0.96",
                                         TransitionSpec.of(0.12f, AnimationEasing.EASE_OUT).yoyo()));
-
+                        
                         pack.putAnimation(press)
                                 .put(buttonDefinition.eventAnimation(
                                         Button.AnimationEvents.ON_CLICK,
                                         press.id()));
                         """))
 public record StyleAnimationDefinition(String id, List<StylePropertyTween> tweens) {
-    /** Нормализует id и удаляет null-элементы из списка tween'ов. */
+    /**
+     * Normalizes the id and strips null elements from the tween list.
+     */
     public StyleAnimationDefinition {
         id = normalizeRequired(id, "id");
         tweens = normalizeTweens(tweens);
     }
 
     /**
-     * Создаёт animation preset из varargs-списка tween'ов.
+     * Creates an animation preset from a varargs list of tweens.
      *
-     * <p>{@code null} tween'ы игнорируются. Это удобно для сборки preset'а из опциональных
-     * частей в редакторе или demo-коде.</p>
+     * <p>{@code null} tweens are ignored, which is convenient when assembling presets from
+     * optional entries in an editor or demo code.</p>
      *
-     * @param id id preset'а
-     * @param tweens шаги анимации
-     * @return новый {@code StyleAnimationDefinition}
+     * @param id     preset id
+     * @param tweens animation steps
+     * @return new {@code StyleAnimationDefinition}
      */
     @AiDoc(section = "Creation", sectionOrder = 10, order = 10,
             summary = "Creates an immutable named preset from zero or more non-null property tweens.")
@@ -92,21 +94,6 @@ public record StyleAnimationDefinition(String id, List<StylePropertyTween> tween
             if (tween != null) normalized.add(tween);
         }
         return new StyleAnimationDefinition(id, normalized);
-    }
-
-    /**
-     * Возвращает копию preset'а с добавленным tween'ом.
-     *
-     * @param tween новый шаг анимации; {@code null} игнорируется
-     * @return новый preset или текущий объект, если tween пустой
-     */
-    @AiDoc(section = "Composition", sectionOrder = 20, order = 10,
-            summary = "Returns a new preset with one additional tween; null leaves the preset unchanged.")
-    public StyleAnimationDefinition withTween(StylePropertyTween tween) {
-        if (tween == null) return this;
-        List<StylePropertyTween> next = new ArrayList<>(tweens);
-        next.add(tween);
-        return new StyleAnimationDefinition(id, next);
     }
 
     private static List<StylePropertyTween> normalizeTweens(List<StylePropertyTween> source) {
@@ -124,5 +111,20 @@ public record StyleAnimationDefinition(String id, List<StylePropertyTween> tween
             throw new IllegalArgumentException(name + " cannot be empty");
         }
         return normalized;
+    }
+
+    /**
+     * Returns a copy of this preset with an additional tween appended.
+     *
+     * @param tween new animation step; {@code null} is ignored
+     * @return new preset or the current instance if {@code tween} is null
+     */
+    @AiDoc(section = "Composition", sectionOrder = 20, order = 10,
+            summary = "Returns a new preset with one additional tween; null leaves the preset unchanged.")
+    public StyleAnimationDefinition withTween(StylePropertyTween tween) {
+        if (tween == null) return this;
+        List<StylePropertyTween> next = new ArrayList<>(tweens);
+        next.add(tween);
+        return new StyleAnimationDefinition(id, next);
     }
 }

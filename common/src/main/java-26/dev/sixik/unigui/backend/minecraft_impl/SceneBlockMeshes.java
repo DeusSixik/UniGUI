@@ -2,6 +2,7 @@ package dev.sixik.unigui.backend.minecraft_impl;
 
 import com.mojang.blaze3d.vertex.QuadInstance;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.sixik.unigui.api.math.Aabb;
 import dev.sixik.unigui.api.render.SimpleTextureHandle;
 import dev.sixik.unigui.api.scene.Material;
 import dev.sixik.unigui.api.scene.Mesh3D;
@@ -10,11 +11,7 @@ import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.builders.UVPair;
-import net.minecraft.client.renderer.block.BlockAndTintGetter;
-import net.minecraft.client.renderer.block.BlockStateModelSet;
-import net.minecraft.client.renderer.block.FluidRenderer;
-import net.minecraft.client.renderer.block.FluidStateModelSet;
-import net.minecraft.client.renderer.block.ModelBlockRenderer;
+import net.minecraft.client.renderer.block.*;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
@@ -36,16 +33,16 @@ import net.minecraft.world.level.lighting.LevelLightEngine;
 import net.minecraft.world.level.material.FluidState;
 import org.joml.Vector3fc;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.WeakHashMap;
+import java.util.*;
 
 /**
  * Запекает геометрию ванильных блоков и жидкостей в общий формат сцены Minecraft 26.x.
  */
 final class SceneBlockMeshes {
+    /**
+     * Neutral cardinal shade retains vertex tint and AO for scene-lit surfaces.
+     */
+    private static final CardinalLighting NEUTRAL_CARDINAL = new CardinalLighting(1, 1, 1, 1, 1, 1);
     /**
      * Предел числа переиспользуемых состояний одиночных блоков.
      */
@@ -57,7 +54,10 @@ final class SceneBlockMeshes {
             .temperature(0.8f).downfall(0.4f).generationSettings(BiomeGenerationSettings.EMPTY)
             .mobSpawnSettings(MobSpawnSettings.EMPTY)
             .specialEffects(new BiomeSpecialEffects.Builder().waterColor(0x3F76E4).build()).build();
-
+    /**
+     * Surface mode of this bake cache.
+     */
+    private final Material.Shading shading;
     /**
      * Кэш одиночных блоков по состоянию и давности использования.
      */
@@ -73,7 +73,7 @@ final class SceneBlockMeshes {
     /**
      * Рабочий источник блоков для отсечения, AO, tint и жидкостей.
      */
-    private final BlockView view = new BlockView();
+    private final BlockView view;
     /**
      * Текущие модели блоков Minecraft. Идентичность меняется при перезагрузке ресурсов.
      */
@@ -90,11 +90,53 @@ final class SceneBlockMeshes {
      * Ванильный тесселятор жидкостей.
      */
     private FluidRenderer fluids;
+    /**
+     * Counter of changes to the block and fluid model sets.
+     */
+    private long resourceRevision;
 
     /**
      * Создаёт пустые кэши для одного рендер-бэкенда.
      */
     SceneBlockMeshes() {
+        this(false);
+    }
+
+    /**
+     * Creates a separate bake cache for vanilla lighting or real-time scene lighting.
+     *
+     * @param relight whether to bake tint and AO with neutral directional shading
+     */
+    SceneBlockMeshes(boolean relight) {
+        shading = relight ? Material.Shading.LIT : Material.Shading.UNLIT;
+        view = new BlockView(relight ? NEUTRAL_CARDINAL : CardinalLighting.DEFAULT);
+    }
+
+    /**
+     * Computes a common local AABB for an effect across all of a node's meshes and layers.
+     * The component-wise union extends each minimum downward and each maximum upward.
+     *
+     * @param surfaces   baked model layers regardless of their visibility in a particular pass
+     * @param meshBounds optional bounds of an additional custom mesh on the same node
+     * @return shared bounds in node-local coordinates, or null if there is no geometry
+     */
+    static Aabb surfaceBounds(List<Surface> surfaces, Aabb meshBounds) {
+        if (surfaces.isEmpty()) return meshBounds;
+        Aabb first = meshBounds == null ? surfaces.getFirst().mesh().bounds() : meshBounds;
+        float minX = first.minX(), minY = first.minY(), minZ = first.minZ();
+        float maxX = first.maxX(), maxY = first.maxY(), maxZ = first.maxZ();
+        for (int i = meshBounds == null ? 1 : 0; i < surfaces.size(); i++) {
+            Aabb next = surfaces.get(i).mesh().bounds();
+            minX = Math.min(minX, next.minX());
+            minY = Math.min(minY, next.minY());
+            minZ = Math.min(minZ, next.minZ());
+            maxX = Math.max(maxX, next.maxX());
+            maxY = Math.max(maxY, next.maxY());
+            maxZ = Math.max(maxZ, next.maxZ());
+        }
+        if (minX == first.minX() && minY == first.minY() && minZ == first.minZ()
+                && maxX == first.maxX() && maxY == first.maxY() && maxZ == first.maxZ()) return first;
+        return new Aabb(minX, minY, minZ, maxX, maxY, maxZ);
     }
 
     /**
@@ -107,7 +149,7 @@ final class SceneBlockMeshes {
         refreshModels();
         List<Surface> cached = singles.get(state);
         if (cached != null) return cached;
-        Bake bake = new Bake(0, 0, 0);
+        Bake bake = new Bake(0, 0, 0, false);
         view.single = state;
         try {
             bake.addBlock(BlockPos.ZERO, state);
@@ -132,7 +174,7 @@ final class SceneBlockMeshes {
         BakedSection cached = sections.get(section);
         if (cached != null && cached.revision == section.revision()) return cached.surfaces;
         int west = section.minBlockX(), bottom = section.minBlockY(), north = section.minBlockZ();
-        Bake bake = new Bake(west, bottom, north);
+        Bake bake = new Bake(west, bottom, north, structure.terrainRendering());
         view.structure = structure;
         try {
             int topY = structure.topVisibleY();
@@ -163,11 +205,22 @@ final class SceneBlockMeshes {
         if (next == models && nextFluid == fluidModels && blocks != null) return;
         models = next;
         fluidModels = nextFluid;
+        resourceRevision++;
         singles.clear();
         sections.clear();
         materials.clear();
         blocks = new ModelBlockRenderer(true, true, minecraft.getBlockColors());
         fluids = new FluidRenderer(fluidModels);
+    }
+
+    /**
+     * Refreshes the source models and reads their revision for dependent GPU caches.
+     *
+     * @return count of observed resource changes, including initial loading
+     */
+    long resourceRevision() {
+        refreshModels();
+        return resourceRevision;
     }
 
     /**
@@ -185,16 +238,38 @@ final class SceneBlockMeshes {
             case CUTOUT -> Material.AlphaMode.CUTOUT;
             case TRANSLUCENT -> Material.AlphaMode.TRANSLUCENT;
         };
-        return new Material(0xFFFFFFFF, handle, Material.Shading.UNLIT, alpha, 0.5f, Material.Culling.BACK);
+        return new Material(0xFFFFFFFF, handle, shading, alpha, 0.5f, Material.Culling.BACK);
     }
 
     /**
      * Подготовленный меш.
      *
-     * @param mesh     геометрия в координатах узла.
-     * @param material атлас и режим прозрачности.
+     * @param mesh        геометрия в координатах узла.
+     * @param material    атлас и режим прозрачности.
+     * @param nativeLayer texture bindings and render state for native geometry, or null for blocks
+     * @param sortQuads   whether the fluid batch needs back-to-front quad ordering
      */
-    record Surface(Mesh3D mesh, Material material) {
+    record Surface(Mesh3D mesh, Material material, SceneNativeLayer nativeLayer, boolean sortQuads) {
+        /**
+         * Wraps baked block geometry using a texture handle provided by the material.
+         *
+         * @param mesh     geometry in node-local units
+         * @param material block layer material
+         */
+        Surface(Mesh3D mesh, Material material) {
+            this(mesh, material, null);
+        }
+
+        /**
+         * Wraps a mesh using draw-level ordering.
+         *
+         * @param mesh        local geometry
+         * @param material    surface material
+         * @param nativeLayer native render state or null for blocks
+         */
+        Surface(Mesh3D mesh, Material material, SceneNativeLayer nativeLayer) {
+            this(mesh, material, nativeLayer, false);
+        }
     }
 
     /**
@@ -220,124 +295,19 @@ final class SceneBlockMeshes {
      *
      * @param material       ключ материала группы.
      * @param translucentPos позиция блока для отдельной сортировки прозрачности или null для общей пачки.
+     * @param sortQuads      whether this is a transparent fluid batch
      */
-    private record MeshKey(SurfaceKey material, BlockPos translucentPos) {
-    }
-
-    /**
-     * Собирает меши одного блока или одной секции.
-     */
-    private final class Bake {
-        /**
-         * Начало секции по X в координатах узла.
-         */
-        private final int x;
-        /**
-         * Начало секции по Y в координатах узла.
-         */
-        private final int y;
-        /**
-         * Начало секции по Z в координатах узла.
-         */
-        private final int z;
-        /**
-         * Выходы по атласам и слоям.
-         */
-        private final Map<MeshKey, MeshBuilder> builders = new LinkedHashMap<>();
-        /**
-         * Позиция блока для группировки прозрачных граней.
-         */
-        private BlockPos pos;
-        /**
-         * Атлас текущей жидкости.
-         */
-        private Identifier fluidAtlas;
-
-        /**
-         * Задаёт начало секции для перевода координат жидкости.
-         *
-         * @param x координата X в блоках.
-         * @param y координата Y в блоках.
-         * @param z координата Z в блоках.
-         */
-        private Bake(int x, int y, int z) {
-            this.x = x;
-            this.y = y;
-            this.z = z;
-        }
-
-        /**
-         * Добавляет ванильную модель и жидкость в позиции.
-         *
-         * @param pos   позиция в координатах узла.
-         * @param state состояние блока.
-         */
-        private void addBlock(BlockPos pos, BlockState state) {
-            this.pos = pos;
-            if (state.getRenderShape() == RenderShape.MODEL) {
-                blocks.tesselateBlock(this::putQuad, pos.getX(), pos.getY(), pos.getZ(), view, pos, state,
-                        models.get(state), state.getSeed(pos));
-            }
-            FluidState fluid = state.getFluidState();
-            if (!fluid.isEmpty()) {
-                fluidAtlas = fluidModels.get(fluid).stillMaterial().sprite().atlasLocation();
-                fluids.tesselate(view, pos, layer -> builder(fluidAtlas, layer), state, fluid);
-            }
-        }
-
-        /**
-         * Сохраняет вершины квада в порядке модели с tint и AO из ванильного тесселятора.
-         *
-         * @param x        смещение модели по X в единицах сцены.
-         * @param y        смещение модели по Y в единицах сцены.
-         * @param z        смещение модели по Z в единицах сцены.
-         * @param quad     исходная геометрия с UV атласа.
-         * @param instance цвета и свет вершин конкретного блока.
-         */
-        private void putQuad(float x, float y, float z, BakedQuad quad, QuadInstance instance) {
-            var info = quad.materialInfo();
-            MeshBuilder out = builder(info.sprite().atlasLocation(), info.layer());
-            Direction normal = quad.direction();
-            for (int i = 0; i < BakedQuad.VERTEX_COUNT; i++) {
-                Vector3fc vertex = quad.position(i);
-                long uv = quad.packedUV(i);
-                out.vertex(vertex.x() + x, vertex.y() + y, vertex.z() + z, instance.getColor(i),
-                        UVPair.unpackU(uv), UVPair.unpackV(uv), normal.getStepX(), normal.getStepY(), normal.getStepZ());
-            }
-        }
-
-        /**
-         * Возвращает буфер слоя. Прозрачные поверхности группируются по одному блоку для сортировки.
-         *
-         * @param atlas атлас UV.
-         * @param layer слой геометрии Minecraft.
-         * @return накопитель вершин.
-         */
-        private MeshBuilder builder(Identifier atlas, ChunkSectionLayer layer) {
-            MeshKey key = new MeshKey(new SurfaceKey(atlas, layer), layer.translucent() ? pos : null);
-            return builders.computeIfAbsent(key, ignored -> new MeshBuilder(x, y, z));
-        }
-
-        /**
-         * Собирает неизменяемые меши и их материалы.
-         *
-         * @return готовые непустые поверхности.
-         */
-        private List<Surface> finish() {
-            List<Surface> result = new ArrayList<>(builders.size());
-            builders.forEach((key, builder) -> {
-                if (!builder.positions.isEmpty()) {
-                    result.add(new Surface(builder.build(), materials.computeIfAbsent(key.material, SceneBlockMeshes.this::material)));
-                }
-            });
-            return result;
-        }
+    private record MeshKey(SurfaceKey material, BlockPos translucentPos, boolean sortQuads) {
     }
 
     /**
      * Локальный мир с постоянным светом и биомом, доступный тесселяторам Minecraft.
      */
     private static final class BlockView implements BlockAndTintGetter {
+        /**
+         * Per-face brightness supplied to the block and fluid bakers.
+         */
+        private final CardinalLighting cardinal;
         /**
          * Текущая структура или null для одиночного блока.
          */
@@ -346,6 +316,13 @@ final class SceneBlockMeshes {
          * Состояние одиночного блока в начале координат.
          */
         private BlockState single;
+
+        /**
+         * @param cardinal directional shade to use in the vertex colors
+         */
+        private BlockView(CardinalLighting cardinal) {
+            this.cardinal = cardinal;
+        }
 
         /**
          * {@inheritDoc}
@@ -378,7 +355,7 @@ final class SceneBlockMeshes {
          */
         @Override
         public CardinalLighting cardinalLighting() {
-            return CardinalLighting.DEFAULT;
+            return cardinal;
         }
 
         /**
@@ -433,7 +410,7 @@ final class SceneBlockMeshes {
     /**
      * Накопитель квадов. Жидкости Minecraft передают вершины в координатах секции.
      */
-    private static final class MeshBuilder implements VertexConsumer {
+    static final class MeshBuilder implements VertexConsumer {
         /**
          * XYZ вершин в единицах узла.
          */
@@ -470,7 +447,7 @@ final class SceneBlockMeshes {
          * @param y координата начала секции по Y.
          * @param z координата начала секции по Z.
          */
-        private MeshBuilder(int x, int y, int z) {
+        MeshBuilder(int x, int y, int z) {
             this.x = x;
             this.y = y;
             this.z = z;
@@ -585,11 +562,18 @@ final class SceneBlockMeshes {
         }
 
         /**
+         * @return whether the layer emitted any vertices
+         */
+        boolean isEmpty() {
+            return colors.isEmpty();
+        }
+
+        /**
          * Разбивает квады на два треугольника по диагонали 0–2.
          *
          * @return индексированная геометрия.
          */
-        private Mesh3D build() {
+        Mesh3D build() {
             int count = colors.size();
             if (count % 4 != 0) throw new IllegalStateException("Minecraft emitted an incomplete block quad");
             int[] indices = new int[count / 4 * 6];
@@ -603,6 +587,125 @@ final class SceneBlockMeshes {
             }
             return new Mesh3D(positions.toFloatArray(), normals.toFloatArray(), uvs.toFloatArray(),
                     colors.toIntArray(), indices);
+        }
+    }
+
+    /**
+     * Собирает меши одного блока или одной секции.
+     */
+    private final class Bake {
+        /**
+         * Начало секции по X в координатах узла.
+         */
+        private final int x;
+        /**
+         * Начало секции по Y в координатах узла.
+         */
+        private final int y;
+        /**
+         * Начало секции по Z в координатах узла.
+         */
+        private final int z;
+        /**
+         * Whether to batch translucent fluid geometry across the whole section.
+         */
+        private final boolean batchFluids;
+        /**
+         * Выходы по атласам и слоям.
+         */
+        private final Map<MeshKey, MeshBuilder> builders = new LinkedHashMap<>();
+        /**
+         * Позиция блока для группировки прозрачных граней.
+         */
+        private BlockPos pos;
+        /**
+         * Атлас текущей жидкости.
+         */
+        private Identifier fluidAtlas;
+
+        /**
+         * Задаёт начало секции для перевода координат жидкости.
+         *
+         * @param x           координата X в блоках.
+         * @param y           координата Y в блоках.
+         * @param z           координата Z в блоках.
+         * @param batchFluids whether this is a terrain section with fluid batching enabled
+         */
+        private Bake(int x, int y, int z, boolean batchFluids) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.batchFluids = batchFluids;
+        }
+
+        /**
+         * Добавляет ванильную модель и жидкость в позиции.
+         *
+         * @param pos   позиция в координатах узла.
+         * @param state состояние блока.
+         */
+        private void addBlock(BlockPos pos, BlockState state) {
+            this.pos = pos;
+            if (state.getRenderShape() == RenderShape.MODEL) {
+                blocks.tesselateBlock(this::putQuad, pos.getX(), pos.getY(), pos.getZ(), view, pos, state,
+                        models.get(state), state.getSeed(pos));
+            }
+            FluidState fluid = state.getFluidState();
+            if (!fluid.isEmpty()) {
+                fluidAtlas = fluidModels.get(fluid).stillMaterial().sprite().atlasLocation();
+                fluids.tesselate(view, pos, layer -> builder(fluidAtlas, layer, batchFluids), state, fluid);
+            }
+        }
+
+        /**
+         * Сохраняет вершины квада в порядке модели с tint и AO из ванильного тесселятора.
+         *
+         * @param x        смещение модели по X в единицах сцены.
+         * @param y        смещение модели по Y в единицах сцены.
+         * @param z        смещение модели по Z в единицах сцены.
+         * @param quad     исходная геометрия с UV атласа.
+         * @param instance цвета и свет вершин конкретного блока.
+         */
+        private void putQuad(float x, float y, float z, BakedQuad quad, QuadInstance instance) {
+            var info = quad.materialInfo();
+            MeshBuilder out = builder(info.sprite().atlasLocation(), info.layer(), false);
+            Direction normal = quad.direction();
+            for (int i = 0; i < BakedQuad.VERTEX_COUNT; i++) {
+                Vector3fc vertex = quad.position(i);
+                long uv = quad.packedUV(i);
+                out.vertex(vertex.x() + x, vertex.y() + y, vertex.z() + z, instance.getColor(i),
+                        UVPair.unpackU(uv), UVPair.unpackV(uv), normal.getStepX(), normal.getStepY(), normal.getStepZ());
+            }
+        }
+
+        /**
+         * Selects the section layer, a sorted fluid batch, or one transparent block.
+         *
+         * @param atlas атлас UV.
+         * @param layer слой геометрии Minecraft.
+         * @param batch whether this fluid can join the section batch
+         * @return накопитель вершин.
+         */
+        private MeshBuilder builder(Identifier atlas, ChunkSectionLayer layer, boolean batch) {
+            boolean sorted = batch && layer.translucent();
+            MeshKey key = new MeshKey(new SurfaceKey(atlas, layer), layer.translucent() && !sorted ? pos : null, sorted);
+            return builders.computeIfAbsent(key, ignored -> new MeshBuilder(x, y, z));
+        }
+
+        /**
+         * Собирает неизменяемые меши и их материалы.
+         *
+         * @return готовые непустые поверхности.
+         */
+        private List<Surface> finish() {
+            List<Surface> result = new ArrayList<>(builders.size());
+            builders.forEach((key, builder) -> {
+                if (!builder.positions.isEmpty()) {
+                    result.add(new Surface(builder.build(), materials.computeIfAbsent(key.material, SceneBlockMeshes.this::material),
+                            null, key.sortQuads));
+                }
+            });
+            return result;
         }
     }
 }

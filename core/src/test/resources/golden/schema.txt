@@ -3119,6 +3119,8 @@ Scene3D category=Display children=true
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @flyLookSensitivity:NUMBER default=0.006 category=Camera
+  @flySpeed:NUMBER default=5 category=Camera
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -3143,6 +3145,8 @@ Scene3D category=Display children=true
   @maxZoomDistance:NUMBER default=0 category=Camera
   @minHeight:SIZE_VALUE default=0 category=Layout
   @minWidth:SIZE_VALUE default=0 category=Layout
+  @mouseCaptureButton:ENUM default=SECONDARY category=Camera
+  @mouseCaptureMode:ENUM default=NONE category=Camera
   @opacity:NUMBER default=1 category=Appearance
   @order:NUMBER default=0 category=Layout
   @overflow:ENUM default=visible category=Layout

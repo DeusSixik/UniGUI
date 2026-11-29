@@ -1,14 +1,6 @@
 package dev.sixik.unigui.api.scene;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.docs.WikiThrows;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.math.MutableQuat;
 import dev.sixik.unigui.api.math.MutableVec3;
 import dev.sixik.unigui.api.math.Vec3View;
@@ -78,8 +70,8 @@ public final class OrbitCameraController {
     /**
      * Places the camera on the +Z side of the target.
      *
-     * @param camera controlled camera.
-     * @param target initial point of interest in scene units.
+     * @param camera   controlled camera.
+     * @param target   initial point of interest in scene units.
      * @param distance finite positive distance to the target in scene units.
      * @throws IllegalArgumentException if the resulting pose or target is nonfinite or the distance is nonpositive.
      */
@@ -100,10 +92,10 @@ public final class OrbitCameraController {
      * Sets the camera position to {@code target + R*(0, 0, distance)}, where R is
      * {@code qY(yaw) * qX(-pitch)}. Camera-local -Z points at the target. Positive pitch raises the camera.
      *
-     * @param target finite world-space point of interest.
+     * @param target   finite world-space point of interest.
      * @param distance finite positive distance in scene units.
-     * @param yaw finite angle about world Y in radians.
-     * @param pitch finite elevation in radians, clamped to ±π/2.
+     * @param yaw      finite angle about world Y in radians.
+     * @param pitch    finite elevation in radians, clamped to ±π/2.
      * @throws IllegalArgumentException if an argument or the pose is nonfinite or distance is nonpositive.
      */
     @WikiMethod(section = "Orbit", sectionOrder = 10, order = 20,
@@ -122,7 +114,7 @@ public final class OrbitCameraController {
     /**
      * Adds angular deltas to the current orbit.
      *
-     * @param yawDelta rotation about world Y in radians.
+     * @param yawDelta   rotation about world Y in radians.
      * @param pitchDelta elevation change in radians.
      * @throws IllegalArgumentException if an angle or the resulting pose is nonfinite.
      */
@@ -141,7 +133,7 @@ public final class OrbitCameraController {
      * Moves the target and camera by {@code R*(right, up, 0)}, where R is the camera orientation.
      *
      * @param right offset along camera +X in scene units.
-     * @param up offset along camera +Y in scene units.
+     * @param up    offset along camera +Y in scene units.
      * @throws IllegalArgumentException if an offset or the resulting pose is nonfinite.
      */
     @WikiMethod(section = "Gestures", sectionOrder = 20, order = 20,
@@ -240,7 +232,7 @@ public final class OrbitCameraController {
     /**
      * Sets the absolute orbit angles.
      *
-     * @param yaw rotation about world Y in radians.
+     * @param yaw   rotation about world Y in radians.
      * @param pitch elevation in radians.
      */
     @WikiMethod(section = "Orbit", sectionOrder = 10, order = 70,
@@ -270,12 +262,12 @@ public final class OrbitCameraController {
     /**
      * Recomputes the camera pose from the target and orbit parameters.
      *
-     * @param x target world X in scene units.
-     * @param y target world Y in scene units.
-     * @param z target world Z in scene units.
+     * @param x        target world X in scene units.
+     * @param y        target world Y in scene units.
+     * @param z        target world Z in scene units.
      * @param distance finite positive distance in scene units.
-     * @param yaw finite angle about world Y in radians.
-     * @param pitch finite elevation in radians.
+     * @param yaw      finite angle about world Y in radians.
+     * @param pitch    finite elevation in radians.
      * @throws IllegalArgumentException if an argument or the pose is nonfinite or distance is nonpositive.
      */
     private void setOrbit(float x, float y, float z, float distance, double yaw, double pitch) {

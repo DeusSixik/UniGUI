@@ -1,17 +1,6 @@
 package dev.sixik.unigui.tests;
 
-import dev.sixik.unigui.backend.minecraft_impl.MinecraftClientCompat;
-import dev.sixik.unigui.api.animation.AnimationEasing;
-import dev.sixik.unigui.api.animation.AnimatedProperty;
-import dev.sixik.unigui.api.animation.FloatTransition;
-import dev.sixik.unigui.api.animation.FloatValueWriter;
-import dev.sixik.unigui.api.animation.PlayableAnimation;
-import dev.sixik.unigui.api.animation.PropertyTrack;
-import dev.sixik.unigui.api.animation.SplineKeyframe;
-import dev.sixik.unigui.api.animation.Storyboard;
-import dev.sixik.unigui.api.animation.Timeline;
-import dev.sixik.unigui.api.animation.TransitionSpec;
-import dev.sixik.unigui.api.animation.TransformOrigin;
+import dev.sixik.unigui.api.animation.*;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.MutableUIScaleProvider;
 import dev.sixik.unigui.api.layout.Alignment;
@@ -20,14 +9,9 @@ import dev.sixik.unigui.api.layout.Overflow;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.SimpleTextureHandle;
 import dev.sixik.unigui.api.render.UiRenderPolicy;
-import dev.sixik.unigui.api.style.MutableStyle;
-import dev.sixik.unigui.api.style.StyleAnimationDefinition;
-import dev.sixik.unigui.api.style.StyleDefinition;
-import dev.sixik.unigui.api.style.StyleKeys;
-import dev.sixik.unigui.api.style.StylePack;
-import dev.sixik.unigui.api.style.StylePropertyTween;
-import dev.sixik.unigui.api.style.WidgetState;
+import dev.sixik.unigui.api.style.*;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.backend.minecraft_impl.MinecraftClientCompat;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftClipboardService;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftWidgetScreen;
 import dev.sixik.unigui.impl.core.DefaultUIContext;
@@ -39,7 +23,6 @@ import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.display.TextureWidget;
 import dev.sixik.unigui.widgets.feedback.ProgressBar;
 import dev.sixik.unigui.widgets.interaction.Button;
-import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
 import java.util.List;
@@ -262,6 +245,7 @@ public final class AnimationsSampler {
         row.addChild(toggleClass);
         return section("StylePack styles", row);
     }
+
     private static Widget parameterTweenSample() {
         HBox row = row();
         ProgressBar progress = new ProgressBar();
@@ -581,6 +565,10 @@ public final class AnimationsSampler {
         return label;
     }
 
+    private static MutableColor color(float r, float g, float b, float a) {
+        return MutableColor.rgba(r, g, b, a);
+    }
+
     /**
      * Небольшой widget-host для примера низкоуровневого {@link PlayableAnimation}.
      *
@@ -623,7 +611,9 @@ public final class AnimationsSampler {
         }
     }
 
-    /** Связывает float-transition с произвольным свойством виджета. */
+    /**
+     * Связывает float-transition с произвольным свойством виджета.
+     */
     private static final class FloatAnimation implements PlayableAnimation {
         private final FloatTransition transition;
         private final FloatValueWriter writer;
@@ -648,9 +638,5 @@ public final class AnimationsSampler {
         public void cancel() {
             transition.cancel();
         }
-    }
-
-    private static MutableColor color(float r, float g, float b, float a) {
-        return MutableColor.rgba(r, g, b, a);
     }
 }

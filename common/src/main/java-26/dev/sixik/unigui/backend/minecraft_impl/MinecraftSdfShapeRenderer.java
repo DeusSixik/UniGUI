@@ -1,7 +1,8 @@
 package dev.sixik.unigui.backend.minecraft_impl;
 
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import dev.sixik.unigui.api.backend.UniGuiLogger;
+import dev.sixik.unigui.api.backend.UniGuiRuntime;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.math.Transform;
@@ -14,19 +15,8 @@ import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 import org.lwjgl.BufferUtils;
-import org.lwjgl.opengl.ARBInstancedArrays;
-import org.lwjgl.opengl.GL;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL13;
-import org.lwjgl.opengl.GL14;
-import org.lwjgl.opengl.GL15;
-import org.lwjgl.opengl.GL20;
-import org.lwjgl.opengl.GL30;
-import org.lwjgl.opengl.GL31;
-import org.lwjgl.opengl.GL33;
+import org.lwjgl.opengl.*;
 import org.lwjgl.system.MemoryStack;
-import dev.sixik.unigui.api.backend.UniGuiLogger;
-import dev.sixik.unigui.api.backend.UniGuiRuntime;
 
 import java.nio.FloatBuffer;
 
@@ -56,7 +46,10 @@ final class MinecraftSdfShapeRenderer implements AutoCloseable {
     private static final int INSTANCE_FLOATS = SdfShapeShaderSources.INSTANCE_FLOATS;
     private static final int INSTANCE_STRIDE_BYTES = INSTANCE_FLOATS * Float.BYTES;
     private static final int INITIAL_INSTANCE_CAPACITY = 256;
-
+    private static final Matrix4f IDENTITY = new Matrix4f();
+    private final Vector3f transformedPosition = new Vector3f();
+    private final UiGpu.Bounds dirtyBounds = new UiGpu.Bounds();
+    private final MinecraftUniformLocationCache uniformLocations = new MinecraftUniformLocationCache();
     private int program;
     private int instancedProgram;
     private int instanceVertexArray;
@@ -66,9 +59,6 @@ final class MinecraftSdfShapeRenderer implements AutoCloseable {
     private boolean instancedUnavailable;
     private FloatBuffer instanceData = BufferUtils.createFloatBuffer(
             INITIAL_INSTANCE_CAPACITY * INSTANCE_FLOATS);
-    private final Vector3f transformedPosition = new Vector3f();
-    private final UiGpu.Bounds dirtyBounds = new UiGpu.Bounds();
-    private static final Matrix4f IDENTITY = new Matrix4f();
     private boolean runtimeStatsEnabled;
     private long runtimePasses;
     private long runtimeCommands;
@@ -76,7 +66,80 @@ final class MinecraftSdfShapeRenderer implements AutoCloseable {
     private long runtimeUniformUploads;
     private long runtimeFlushes;
     private long runtimeNanos;
-    private final MinecraftUniformLocationCache uniformLocations = new MinecraftUniformLocationCache();
+
+    private static void vertex(Object buffer, Matrix4f matrix, float x, float y, float u, float v) {
+        MinecraftBufferCompat.textureVertex(buffer, matrix, x, y, u, v);
+    }
+
+    private static void bindAttributes(int program, String[] names) {
+        for (int location = 0; location < names.length; location++) {
+            GL20.glBindAttribLocation(program, location, names[location]);
+        }
+    }
+
+    private static void setupInstanceAttribute(int index, int components, long offset) {
+        GL20.glEnableVertexAttribArray(index);
+        GL20.glVertexAttribPointer(index, components, GL11.GL_FLOAT, false, INSTANCE_STRIDE_BYTES, offset);
+        if (GL.getCapabilities().OpenGL33) {
+            GL33.glVertexAttribDivisor(index, 1);
+        } else {
+            ARBInstancedArrays.glVertexAttribDivisorARB(index, 1);
+        }
+    }
+
+    private static boolean supportsInstancing() {
+        if (GL.getCapabilities() == null) return false;
+        return GL.getCapabilities().OpenGL31
+                && (GL.getCapabilities().OpenGL33 || GL.getCapabilities().GL_ARB_instanced_arrays);
+    }
+
+    private static boolean supports(DrawCommandType type) {
+        return type == DrawCommandType.RECT
+                || type == DrawCommandType.ROUNDED_RECT
+                || type == DrawCommandType.LINE
+                || type == DrawCommandType.CIRCLE;
+    }
+
+    private static boolean needsSdf(DrawCommand command) {
+        return switch (command.type()) {
+            case ROUNDED_RECT -> Math.abs(command.radius()) > 0.5f || command.paint().isStroke();
+            case CIRCLE, LINE -> true;
+            case RECT -> command.paint().isStroke()
+                    || isFractional(command.bounds().x())
+                    || isFractional(command.bounds().y())
+                    || isFractional(command.bounds().width())
+                    || isFractional(command.bounds().height());
+            default -> false;
+        };
+    }
+
+    private static boolean isFractional(float value) {
+        return Math.abs(value - Math.round(value)) > 0.001f;
+    }
+
+    private static Matrix4f commandMatrix(Matrix4f basePose, RectView bounds, Transform transform) {
+        Matrix4f matrix = new Matrix4f(basePose);
+        if (transform == null) return matrix;
+
+        float pivotX = bounds.x() + transform.pivot().x();
+        float pivotY = bounds.y() + transform.pivot().y();
+        matrix.translate(transform.position().x(), transform.position().y(), 0.0f);
+        matrix.translate(pivotX, pivotY, 0.0f);
+        if (transform.rotationDegrees() != 0.0f) {
+            matrix.rotateZ((float) Math.toRadians(transform.rotationDegrees()));
+        }
+        matrix.scale(transform.scale().x(), transform.scale().y(), 1.0f);
+        matrix.translate(-pivotX, -pivotY, 0.0f);
+        return matrix;
+    }
+
+    private static float positiveThickness(float value) {
+        return Float.isFinite(value) ? Math.max(MIN_STROKE_WIDTH, value) : 1.0f;
+    }
+
+    private static float clamp(float value, float min, float max) {
+        return Math.max(min, Math.min(max, value));
+    }
 
     void runtimeStatsEnabled(boolean enabled) {
         runtimeStatsEnabled = enabled;
@@ -265,10 +328,6 @@ final class MinecraftSdfShapeRenderer implements AutoCloseable {
         recordDrawCall();
     }
 
-    private static void vertex(Object buffer, Matrix4f matrix, float x, float y, float u, float v) {
-        MinecraftBufferCompat.textureVertex(buffer, matrix, x, y, u, v);
-    }
-
     private int program() {
         if (program != 0 || unavailable) return program;
 
@@ -363,28 +422,6 @@ final class MinecraftSdfShapeRenderer implements AutoCloseable {
         return true;
     }
 
-    private static void bindAttributes(int program, String[] names) {
-        for (int location = 0; location < names.length; location++) {
-            GL20.glBindAttribLocation(program, location, names[location]);
-        }
-    }
-
-    private static void setupInstanceAttribute(int index, int components, long offset) {
-        GL20.glEnableVertexAttribArray(index);
-        GL20.glVertexAttribPointer(index, components, GL11.GL_FLOAT, false, INSTANCE_STRIDE_BYTES, offset);
-        if (GL.getCapabilities().OpenGL33) {
-            GL33.glVertexAttribDivisor(index, 1);
-        } else {
-            ARBInstancedArrays.glVertexAttribDivisorARB(index, 1);
-        }
-    }
-
-    private static boolean supportsInstancing() {
-        if (GL.getCapabilities() == null) return false;
-        return GL.getCapabilities().OpenGL31
-                && (GL.getCapabilities().OpenGL33 || GL.getCapabilities().GL_ARB_instanced_arrays);
-    }
-
     private int compileShader(int type, String source) {
         int shader = GL20.glCreateShader(type);
         GL20.glShaderSource(shader, source);
@@ -401,54 +438,6 @@ final class MinecraftSdfShapeRenderer implements AutoCloseable {
 
     private int uniformLocation(int activeProgram, String name) {
         return uniformLocations.get(activeProgram, name);
-    }
-
-    private static boolean supports(DrawCommandType type) {
-        return type == DrawCommandType.RECT
-                || type == DrawCommandType.ROUNDED_RECT
-                || type == DrawCommandType.LINE
-                || type == DrawCommandType.CIRCLE;
-    }
-
-    private static boolean needsSdf(DrawCommand command) {
-        return switch (command.type()) {
-            case ROUNDED_RECT -> Math.abs(command.radius()) > 0.5f || command.paint().isStroke();
-            case CIRCLE, LINE -> true;
-            case RECT -> command.paint().isStroke()
-                    || isFractional(command.bounds().x())
-                    || isFractional(command.bounds().y())
-                    || isFractional(command.bounds().width())
-                    || isFractional(command.bounds().height());
-            default -> false;
-        };
-    }
-
-    private static boolean isFractional(float value) {
-        return Math.abs(value - Math.round(value)) > 0.001f;
-    }
-
-    private static Matrix4f commandMatrix(Matrix4f basePose, RectView bounds, Transform transform) {
-        Matrix4f matrix = new Matrix4f(basePose);
-        if (transform == null) return matrix;
-
-        float pivotX = bounds.x() + transform.pivot().x();
-        float pivotY = bounds.y() + transform.pivot().y();
-        matrix.translate(transform.position().x(), transform.position().y(), 0.0f);
-        matrix.translate(pivotX, pivotY, 0.0f);
-        if (transform.rotationDegrees() != 0.0f) {
-            matrix.rotateZ((float) Math.toRadians(transform.rotationDegrees()));
-        }
-        matrix.scale(transform.scale().x(), transform.scale().y(), 1.0f);
-        matrix.translate(-pivotX, -pivotY, 0.0f);
-        return matrix;
-    }
-
-    private static float positiveThickness(float value) {
-        return Float.isFinite(value) ? Math.max(MIN_STROKE_WIDTH, value) : 1.0f;
-    }
-
-    private static float clamp(float value, float min, float max) {
-        return Math.max(min, Math.min(max, value));
     }
 
     private void uploadFloat(int activeProgram, String name, float value) {

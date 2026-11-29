@@ -13,6 +13,7 @@ plugins {
     id 'java'
     id 'maven-publish'
     id 'net.minecraftforge.gradle'
+    id 'com.gradleup.shadow' apply false
 }
 
 def mcVersion = versionProject.minecraft_version
@@ -40,14 +41,18 @@ def versionDirs = { File base ->
 sourceSets {
     main {
         java.srcDirs = [
-                // У Forge 26.x своя шина событий (EventBus 7): исходники платформы отдельные.
+                // Forge 26.x uses its own event bus (EventBus 7), so platform sources are separate.
                 *versionDirs(file('src/main')),
+                rootProject.file('.minecraft-scene-gl/src/main/java'),
                 rootProject.file('common/src/main/java'),
                 *versionDirs(rootProject.file('common/src/main')),
                 rootProject.file('core/src/main/java'),
                 rootProject.file('editor/src/main/java'),
                 rootProject.file('demo/src/main/java'),
         ]
+        if (mcVersion != '26.3') {
+            java.srcDir rootProject.file('common/src/main/java-glfw')
+        }
         resources.srcDirs = [
                 "src/main/resources-${sourceLine}",
                 rootProject.file('common/src/main/resources'),
@@ -78,8 +83,26 @@ repositories {
     mavenCentral()
 }
 
+configurations {
+    bundledTracy {
+        canBeResolved = true
+        canBeConsumed = false
+        transitive = false
+    }
+}
+
+// Forge compiles UniGUI directly from source, so supply the relocated Tracy binary on its classpath.
+def relocateTracy = tasks.register('relocateTracy', com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar) {
+    configurations = [project.configurations.bundledTracy]
+    archiveFileName = 'tracy-relocated.jar'
+    destinationDirectory = layout.buildDirectory.dir('generated/libraries')
+    relocate 'dev.sixik.tracy', 'dev.sixik.unigui.shadow.tracy'
+}
+
 dependencies {
     implementation minecraft.dependency(versionProject.forge_dependency)
+    bundledTracy rootProject.property('tracy_java_dependency')
+    implementation files(relocateTracy)
 
     // Только аннотации для компиляции: в рантайме они не нужны.
     compileOnly "net.fabricmc:fabric-loader:${versionProject.fabric_loader_version}"
@@ -113,6 +136,9 @@ tasks.named('sourcesJar') {
 
 jar {
     manifest.attributes('MixinConfigs': mixinConfig)
+    from(relocateTracy.flatMap { it.archiveFile }.map { zipTree(it) }) {
+        exclude 'META-INF/MANIFEST.MF'
+    }
 }
 
 publishing {

@@ -1,19 +1,13 @@
 package dev.sixik.unigui.api.render.shaders;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 
 /**
- * Backend-facing параметры shader draw-команды.
+ * Backend-facing parameters for a shader draw command.
  *
- * <p>Options управляют тем, должен ли backend добавить стандартные uniforms, включить blending и
- * как сместить автоматически передаваемый {@code SquareVertex}. Это отдельный объект, чтобы
- * {@link dev.sixik.unigui.api.render.DrawCommand} оставался backend-neutral.</p>
+ * <p>Options control whether the backend should inject standard uniforms, enable blending, and
+ * offset the automatically supplied {@code SquareVertex}. Separated into its own object so
+ * {@link dev.sixik.unigui.api.render.DrawCommand} remains backend-neutral.</p>
  */
 @AiDoc(
         summary = "Backend-facing configuration for shader draw commands governing blending, built-in uniforms, and vertex offsets.",
@@ -61,7 +55,7 @@ public final class ShaderDrawOptions {
     private float squareVertexOffset = -0.25f;
 
     /**
-     * @return новый options object со стандартными значениями
+     * @return new options object with default values
      */
     @WikiMethod(
             title = "<key:shader.draw.options.method.defaults.title>",
@@ -75,7 +69,7 @@ public final class ShaderDrawOptions {
     }
 
     /**
-     * @return {@code true}, если backend должен добавить стандартные uniforms
+     * @return {@code true} if the backend should inject standard uniforms
      */
     @WikiMethod(
             title = "<key:shader.draw.options.method.builtin_uniforms_get.title>",
@@ -89,10 +83,10 @@ public final class ShaderDrawOptions {
     }
 
     /**
-     * Включает или выключает стандартные uniforms.
+     * Enables or disables standard uniforms.
      *
-     * @param builtinUniforms новое значение
-     * @return этот options object
+     * @param builtinUniforms new value
+     * @return this options object
      */
     @WikiMethod(
             title = "<key:shader.draw.options.method.builtin_uniforms_set.title>",
@@ -107,7 +101,7 @@ public final class ShaderDrawOptions {
     }
 
     /**
-     * @return {@code true}, если shader-команда должна использовать blending
+     * @return {@code true} if the shader command should use blending
      */
     @WikiMethod(
             title = "<key:shader.draw.options.method.blend_get.title>",
@@ -121,10 +115,10 @@ public final class ShaderDrawOptions {
     }
 
     /**
-     * Включает или выключает blending.
+     * Enables or disables blending.
      *
-     * @param blend новое значение
-     * @return этот options object
+     * @param blend new value
+     * @return this options object
      */
     @WikiMethod(
             title = "<key:shader.draw.options.method.blend_set.title>",
@@ -139,11 +133,11 @@ public final class ShaderDrawOptions {
     }
 
     /**
-     * Возвращает смещение для автоматически передаваемого {@code SquareVertex} uniform.
+     * Returns the offset for the automatically supplied {@code SquareVertex} uniform.
      *
-     * <p>Дефолт сохраняет совместимость с существующими full-screen quad shaders из SDMShop2.</p>
+     * <p>The default preserves compatibility with existing full-screen quad shaders from SDMShop2.</p>
      *
-     * @return uniform со смещением вершин квадрата
+     * @return uniform offset for the square vertices
      */
     @WikiMethod(
             title = "<key:shader.draw.options.method.square_vertex_offset_get.title>",
@@ -157,10 +151,10 @@ public final class ShaderDrawOptions {
     }
 
     /**
-     * Задаёт смещение для {@code SquareVertex} uniform.
+     * Sets the offset for the {@code SquareVertex} uniform.
      *
-     * @param squareVertexOffset новое смещение
-     * @return этот options object
+     * @param squareVertexOffset new offset
+     * @return this options object
      */
     @WikiMethod(
             title = "<key:shader.draw.options.method.square_vertex_offset_set.title>",
@@ -175,7 +169,7 @@ public final class ShaderDrawOptions {
     }
 
     /**
-     * @return независимая копия options
+     * @return independent copy of options
      */
     @WikiMethod(
             title = "<key:shader.draw.options.method.copy.title>",
@@ -192,11 +186,11 @@ public final class ShaderDrawOptions {
     }
 
     /**
-     * Копирует параметры в уже существующий объект без создания нового options object.
-     * Используется кадровым replay-путём, где объект команды берётся из пула.
+     * Copies parameters into an existing instance without allocating a new options object.
+     * Used by the per-frame replay path where the command object is borrowed from a pool.
      *
-     * @param source источник параметров; {@code null} восстанавливает значения по умолчанию
-     * @return этот options object
+     * @param source parameter source; {@code null} restores default values
+     * @return this options object
      */
     @WikiMethod(
             title = "<key:shader.draw.options.method.copy_from.title>",

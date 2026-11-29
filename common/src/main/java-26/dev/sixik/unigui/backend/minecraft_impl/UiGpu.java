@@ -41,11 +41,17 @@ import java.util.List;
 final class UiGpu {
     private static final UniGuiLogger LOGGER = UniGuiRuntime.logger(UiGpu.class);
 
-    /** Минимальная полуглубина ортопроекции: вершины UI лежат около {@code z = 0}. */
+    /**
+     * Минимальная полуглубина ортопроекции: вершины UI лежат около {@code z = 0}.
+     */
     private static final float MIN_PROJECTION_DEPTH = 1000.0f;
-    /** Начальный размер кольцевого буфера вершин. */
+    /**
+     * Начальный размер кольцевого буфера вершин.
+     */
     private static final int INITIAL_VERTEX_STREAM_BYTES = 4 * 1024 * 1024;
-    /** Начальный размер кольцевого буфера униформ. */
+    /**
+     * Начальный размер кольцевого буфера униформ.
+     */
     private static final int INITIAL_UNIFORM_STREAM_BYTES = 1024 * 1024;
     private static final Matrix4f IDENTITY = new Matrix4f();
     private static final Vector3f ZERO_OFFSET = new Vector3f();
@@ -62,134 +68,6 @@ final class UiGpu {
     private static int depth;
 
     private UiGpu() {
-    }
-
-    /**
-     * Цель отрисовки: цветовая текстура, необязательная глубина и размер в пикселях.
-     *
-     * <p>Если цель создана с {@code trackDirty = true}, она накапливает ограничивающий прямоугольник всех
-     * отрисовок (в пикселях цели, начало в левом верхнем углу).</p>
-     */
-    static final class Target {
-        private final GpuTextureView color;
-        private final GpuTextureView depth;
-        private final int width;
-        private final int height;
-        private final boolean trackDirty;
-        private int dirtyMinX;
-        private int dirtyMinY;
-        private int dirtyMaxX;
-        private int dirtyMaxY;
-
-        /**
-         * @param color      цветовой attachment
-         * @param depth      attachment глубины или {@code null}
-         * @param width      ширина в пикселях
-         * @param height     высота в пикселях
-         * @param trackDirty накапливать ли изменённую область
-         */
-        Target(GpuTextureView color, GpuTextureView depth, int width, int height, boolean trackDirty) {
-            this.color = color;
-            this.depth = depth;
-            this.width = width;
-            this.height = height;
-            this.trackDirty = trackDirty;
-            resetDirty();
-        }
-
-        GpuTextureView color() {
-            return color;
-        }
-
-        GpuTextureView depth() {
-            return depth;
-        }
-
-        int width() {
-            return width;
-        }
-
-        int height() {
-            return height;
-        }
-
-        /**
-         * @return {@code true}, если с последнего сброса в цель что-то рисовали
-         */
-        boolean dirty() {
-            return dirtyMaxX > dirtyMinX && dirtyMaxY > dirtyMinY;
-        }
-
-        int dirtyMinX() {
-            return dirtyMinX;
-        }
-
-        int dirtyMinY() {
-            return dirtyMinY;
-        }
-
-        int dirtyMaxX() {
-            return dirtyMaxX;
-        }
-
-        int dirtyMaxY() {
-            return dirtyMaxY;
-        }
-
-        /**
-         * Сбрасывает изменённую область.
-         */
-        void resetDirty() {
-            dirtyMinX = Integer.MAX_VALUE;
-            dirtyMinY = Integer.MAX_VALUE;
-            dirtyMaxX = Integer.MIN_VALUE;
-            dirtyMaxY = Integer.MIN_VALUE;
-        }
-
-        private void include(int minX, int minY, int maxX, int maxY) {
-            if (!trackDirty) return;
-            minX = Math.max(0, minX);
-            minY = Math.max(0, minY);
-            maxX = Math.min(width, maxX);
-            maxY = Math.min(height, maxY);
-            if (maxX <= minX || maxY <= minY) return;
-            dirtyMinX = Math.min(dirtyMinX, minX);
-            dirtyMinY = Math.min(dirtyMinY, minY);
-            dirtyMaxX = Math.max(dirtyMaxX, maxX);
-            dirtyMaxY = Math.max(dirtyMaxY, maxY);
-        }
-    }
-
-    /**
-     * Привязка текстуры к сэмплеру шейдера.
-     *
-     * @param name    имя сэмплера в шейдере ({@code Sampler0} и т.п.)
-     * @param view    вид текстуры
-     * @param sampler сэмплер
-     */
-    record TextureBind(String name, GpuTextureView view, GpuSampler sampler) {
-    }
-
-    /**
-     * Дополнительный uniform-блок отрисовки.
-     *
-     * @param name  имя блока в шейдере
-     * @param slice данные блока
-     */
-    record UniformBind(String name, GpuBufferSlice slice) {
-    }
-
-    private static final class State {
-        private Target target;
-        private float coordinateWidth;
-        private float coordinateHeight;
-        private final Matrix4f projectionMatrix = new Matrix4f();
-        private GpuBufferSlice projection;
-        private boolean scissor;
-        private int scissorX;
-        private int scissorY;
-        private int scissorWidth;
-        private int scissorHeight;
     }
 
     /**
@@ -385,40 +263,6 @@ final class UiGpu {
     }
 
     /**
-     * Накопитель ограничивающего прямоугольника для пакетных отрисовок: точки добавляются по одной, затем
-     * область отмечается одним вызовом {@link #commit()}.
-     */
-    static final class Bounds {
-        private float minX;
-        private float minY;
-        private float maxX;
-        private float maxY;
-
-        Bounds() {
-            reset();
-        }
-
-        void reset() {
-            minX = Float.POSITIVE_INFINITY;
-            minY = Float.POSITIVE_INFINITY;
-            maxX = Float.NEGATIVE_INFINITY;
-            maxY = Float.NEGATIVE_INFINITY;
-        }
-
-        void add(float x, float y) {
-            if (x < minX) minX = x;
-            if (x > maxX) maxX = x;
-            if (y < minY) minY = y;
-            if (y > maxY) maxY = y;
-        }
-
-        void commit() {
-            if (minX <= maxX && minY <= maxY) markDirty(minX, minY, maxX, maxY);
-            reset();
-        }
-    }
-
-    /**
      * Отмечает всю текущую цель (с учётом scissor) как изменённую.
      */
     static void markDirtyAll() {
@@ -589,6 +433,168 @@ final class UiGpu {
     }
 
     /**
+     * Цель отрисовки: цветовая текстура, необязательная глубина и размер в пикселях.
+     *
+     * <p>Если цель создана с {@code trackDirty = true}, она накапливает ограничивающий прямоугольник всех
+     * отрисовок (в пикселях цели, начало в левом верхнем углу).</p>
+     */
+    static final class Target {
+        private final GpuTextureView color;
+        private final GpuTextureView depth;
+        private final int width;
+        private final int height;
+        private final boolean trackDirty;
+        private int dirtyMinX;
+        private int dirtyMinY;
+        private int dirtyMaxX;
+        private int dirtyMaxY;
+
+        /**
+         * @param color      цветовой attachment
+         * @param depth      attachment глубины или {@code null}
+         * @param width      ширина в пикселях
+         * @param height     высота в пикселях
+         * @param trackDirty накапливать ли изменённую область
+         */
+        Target(GpuTextureView color, GpuTextureView depth, int width, int height, boolean trackDirty) {
+            this.color = color;
+            this.depth = depth;
+            this.width = width;
+            this.height = height;
+            this.trackDirty = trackDirty;
+            resetDirty();
+        }
+
+        GpuTextureView color() {
+            return color;
+        }
+
+        GpuTextureView depth() {
+            return depth;
+        }
+
+        int width() {
+            return width;
+        }
+
+        int height() {
+            return height;
+        }
+
+        /**
+         * @return {@code true}, если с последнего сброса в цель что-то рисовали
+         */
+        boolean dirty() {
+            return dirtyMaxX > dirtyMinX && dirtyMaxY > dirtyMinY;
+        }
+
+        int dirtyMinX() {
+            return dirtyMinX;
+        }
+
+        int dirtyMinY() {
+            return dirtyMinY;
+        }
+
+        int dirtyMaxX() {
+            return dirtyMaxX;
+        }
+
+        int dirtyMaxY() {
+            return dirtyMaxY;
+        }
+
+        /**
+         * Сбрасывает изменённую область.
+         */
+        void resetDirty() {
+            dirtyMinX = Integer.MAX_VALUE;
+            dirtyMinY = Integer.MAX_VALUE;
+            dirtyMaxX = Integer.MIN_VALUE;
+            dirtyMaxY = Integer.MIN_VALUE;
+        }
+
+        private void include(int minX, int minY, int maxX, int maxY) {
+            if (!trackDirty) return;
+            minX = Math.max(0, minX);
+            minY = Math.max(0, minY);
+            maxX = Math.min(width, maxX);
+            maxY = Math.min(height, maxY);
+            if (maxX <= minX || maxY <= minY) return;
+            dirtyMinX = Math.min(dirtyMinX, minX);
+            dirtyMinY = Math.min(dirtyMinY, minY);
+            dirtyMaxX = Math.max(dirtyMaxX, maxX);
+            dirtyMaxY = Math.max(dirtyMaxY, maxY);
+        }
+    }
+
+    /**
+     * Привязка текстуры к сэмплеру шейдера.
+     *
+     * @param name    имя сэмплера в шейдере ({@code Sampler0} и т.п.)
+     * @param view    вид текстуры
+     * @param sampler сэмплер
+     */
+    record TextureBind(String name, GpuTextureView view, GpuSampler sampler) {
+    }
+
+    /**
+     * Дополнительный uniform-блок отрисовки.
+     *
+     * @param name  имя блока в шейдере
+     * @param slice данные блока
+     */
+    record UniformBind(String name, GpuBufferSlice slice) {
+    }
+
+    private static final class State {
+        private final Matrix4f projectionMatrix = new Matrix4f();
+        private Target target;
+        private float coordinateWidth;
+        private float coordinateHeight;
+        private GpuBufferSlice projection;
+        private boolean scissor;
+        private int scissorX;
+        private int scissorY;
+        private int scissorWidth;
+        private int scissorHeight;
+    }
+
+    /**
+     * Накопитель ограничивающего прямоугольника для пакетных отрисовок: точки добавляются по одной, затем
+     * область отмечается одним вызовом {@link #commit()}.
+     */
+    static final class Bounds {
+        private float minX;
+        private float minY;
+        private float maxX;
+        private float maxY;
+
+        Bounds() {
+            reset();
+        }
+
+        void reset() {
+            minX = Float.POSITIVE_INFINITY;
+            minY = Float.POSITIVE_INFINITY;
+            maxX = Float.NEGATIVE_INFINITY;
+            maxY = Float.NEGATIVE_INFINITY;
+        }
+
+        void add(float x, float y) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+        }
+
+        void commit() {
+            if (minX <= maxX && minY <= maxY) markDirty(minX, minY, maxX, maxY);
+            reset();
+        }
+    }
+
+    /**
      * Кольцевой GPU-буфер с выравниванием записей. При переполнении запись идёт с начала, при слишком
      * большой записи буфер пересоздаётся.
      */
@@ -603,6 +609,11 @@ final class UiGpu {
             this.label = label;
             this.usage = usage;
             this.capacity = capacity;
+        }
+
+        private static long align(long value, int alignment) {
+            long remainder = value % alignment;
+            return remainder == 0 ? value : value + alignment - remainder;
         }
 
         private GpuBufferSlice write(ByteBuffer data, int alignment) {
@@ -620,11 +631,6 @@ final class UiGpu {
             RenderSystem.getDevice().createCommandEncoder().writeToBuffer(slice, data);
             offset = start + length;
             return slice;
-        }
-
-        private static long align(long value, int alignment) {
-            long remainder = value % alignment;
-            return remainder == 0 ? value : value + alignment - remainder;
         }
     }
 }

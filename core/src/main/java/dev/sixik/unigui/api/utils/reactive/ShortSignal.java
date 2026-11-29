@@ -6,14 +6,10 @@ import java.util.Objects;
 
 public class ShortSignal {
 
-    public interface Subscriber {
-        void onValueChanged(short signal);
-    }
-
+    protected final ObjectArrayList<Subscriber> subscribers = new ObjectArrayList<>();
     protected short value;
     protected boolean notifying;
     protected boolean notificationPending;
-    protected final ObjectArrayList<Subscriber> subscribers = new ObjectArrayList<>();
     private Object[] subscriberSnapshot = new Object[0];
 
     public ShortSignal() {
@@ -76,5 +72,9 @@ public class ShortSignal {
 
     private void refreshSubscriberSnapshot() {
         subscriberSnapshot = subscribers.toArray();
+    }
+
+    public interface Subscriber {
+        void onValueChanged(short signal);
     }
 }

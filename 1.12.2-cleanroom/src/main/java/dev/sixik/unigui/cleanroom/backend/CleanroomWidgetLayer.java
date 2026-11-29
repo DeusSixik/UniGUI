@@ -1,10 +1,10 @@
 package dev.sixik.unigui.cleanroom.backend;
 
+import dev.sixik.unigui.api.backend.UniGuiBackend;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.FramePhase;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.UIContext;
-import dev.sixik.unigui.api.backend.UniGuiBackend;
 import dev.sixik.unigui.api.input.InputHandle;
 import dev.sixik.unigui.api.input.KeyModifiers;
 import dev.sixik.unigui.api.input.MouseCursor;
@@ -57,6 +57,36 @@ final class CleanroomWidgetLayer implements CleanroomLayerRegistry.LayerRenderer
         this.renderCache = new CleanroomRenderCache(renderBackend);
         this.renderContext.backend(renderBackend);
         attachContext(root);
+    }
+
+    private static void clearLayoutInvalidation(Widget widget) {
+        widget.clearInvalidation(InvalidationFlags.LAYOUT);
+        for (Widget child : widget.children()) clearLayoutInvalidation(child);
+    }
+
+    private static PointerButton pointerButton(int button) {
+        return switch (button) {
+            case 0 -> PointerButton.PRIMARY;
+            case 1 -> PointerButton.SECONDARY;
+            case 2 -> PointerButton.MIDDLE;
+            case 3 -> PointerButton.BACK;
+            case 4 -> PointerButton.FORWARD;
+            default -> PointerButton.UNKNOWN;
+        };
+    }
+
+    private static int currentModifiers() {
+        int modifiers = 0;
+        if (org.lwjgl.input.Keyboard.isKeyDown(org.lwjgl.input.Keyboard.KEY_LSHIFT)
+                || org.lwjgl.input.Keyboard.isKeyDown(org.lwjgl.input.Keyboard.KEY_RSHIFT))
+            modifiers |= KeyModifiers.SHIFT;
+        if (org.lwjgl.input.Keyboard.isKeyDown(org.lwjgl.input.Keyboard.KEY_LCONTROL)
+                || org.lwjgl.input.Keyboard.isKeyDown(org.lwjgl.input.Keyboard.KEY_RCONTROL))
+            modifiers |= KeyModifiers.CONTROL;
+        if (org.lwjgl.input.Keyboard.isKeyDown(org.lwjgl.input.Keyboard.KEY_LMENU)
+                || org.lwjgl.input.Keyboard.isKeyDown(org.lwjgl.input.Keyboard.KEY_RMENU))
+            modifiers |= KeyModifiers.ALT;
+        return modifiers;
     }
 
     @Override
@@ -141,11 +171,6 @@ final class CleanroomWidgetLayer implements CleanroomLayerRegistry.LayerRenderer
         lastLayoutHeight = logicalHeight;
         layoutInitialized = true;
         return true;
-    }
-
-    private static void clearLayoutInvalidation(Widget widget) {
-        widget.clearInvalidation(InvalidationFlags.LAYOUT);
-        for (Widget child : widget.children()) clearLayoutInvalidation(child);
     }
 
     @Override
@@ -236,30 +261,5 @@ final class CleanroomWidgetLayer implements CleanroomLayerRegistry.LayerRenderer
     private void attachContext(Widget widget) {
         if (widget instanceof WidgetBase base) base.setUiContextInternal(context);
         for (Widget child : widget.children()) attachContext(child);
-    }
-
-    private static PointerButton pointerButton(int button) {
-        return switch (button) {
-            case 0 -> PointerButton.PRIMARY;
-            case 1 -> PointerButton.SECONDARY;
-            case 2 -> PointerButton.MIDDLE;
-            case 3 -> PointerButton.BACK;
-            case 4 -> PointerButton.FORWARD;
-            default -> PointerButton.UNKNOWN;
-        };
-    }
-
-    private static int currentModifiers() {
-        int modifiers = 0;
-        if (org.lwjgl.input.Keyboard.isKeyDown(org.lwjgl.input.Keyboard.KEY_LSHIFT)
-                || org.lwjgl.input.Keyboard.isKeyDown(org.lwjgl.input.Keyboard.KEY_RSHIFT))
-            modifiers |= KeyModifiers.SHIFT;
-        if (org.lwjgl.input.Keyboard.isKeyDown(org.lwjgl.input.Keyboard.KEY_LCONTROL)
-                || org.lwjgl.input.Keyboard.isKeyDown(org.lwjgl.input.Keyboard.KEY_RCONTROL))
-            modifiers |= KeyModifiers.CONTROL;
-        if (org.lwjgl.input.Keyboard.isKeyDown(org.lwjgl.input.Keyboard.KEY_LMENU)
-                || org.lwjgl.input.Keyboard.isKeyDown(org.lwjgl.input.Keyboard.KEY_RMENU))
-            modifiers |= KeyModifiers.ALT;
-        return modifiers;
     }
 }

@@ -10,6 +10,23 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AiMarkdownGeneratorTest {
+    private static boolean containsCyrillic(String value) {
+        return value.codePoints().anyMatch(codePoint ->
+                (codePoint >= 0x0400 && codePoint <= 0x052F)
+                        || (codePoint >= 0x2DE0 && codePoint <= 0x2DFF)
+                        || (codePoint >= 0xA640 && codePoint <= 0xA69F));
+    }
+
+    private static int countOccurrences(String value, String needle) {
+        int count = 0;
+        int offset = 0;
+        while ((offset = value.indexOf(needle, offset)) >= 0) {
+            count++;
+            offset += needle.length();
+        }
+        return count;
+    }
+
     @Test
     void renderType_aiAnnotations_createsIndependentCompactCollectionPage() {
         String markdown = AiMarkdownGenerator.renderType(AiOnlyType.class);
@@ -71,23 +88,6 @@ class AiMarkdownGeneratorTest {
         assertTrue(markdown.contains("### INVALIDATION & LIFECYCLE"));
         assertTrue(markdown.contains("#### Configure a widget"));
         assertFalse(containsCyrillic(markdown));
-    }
-
-    private static boolean containsCyrillic(String value) {
-        return value.codePoints().anyMatch(codePoint ->
-                (codePoint >= 0x0400 && codePoint <= 0x052F)
-                        || (codePoint >= 0x2DE0 && codePoint <= 0x2DFF)
-                        || (codePoint >= 0xA640 && codePoint <= 0xA69F));
-    }
-
-    private static int countOccurrences(String value, String needle) {
-        int count = 0;
-        int offset = 0;
-        while ((offset = value.indexOf(needle, offset)) >= 0) {
-            count++;
-            offset += needle.length();
-        }
-        return count;
     }
 
     @AiDoc(summary = "Type guidance.", useWhen = "An agent needs this API.")

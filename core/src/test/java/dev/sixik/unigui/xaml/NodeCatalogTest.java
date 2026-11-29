@@ -4,20 +4,13 @@ import dev.sixik.unigui.xaml.component.ComponentDefinition;
 import dev.sixik.unigui.xaml.component.ParamType;
 import dev.sixik.unigui.xaml.edit.EditorSession;
 import dev.sixik.unigui.xaml.load.XamlLoadException;
-import dev.sixik.unigui.xaml.logic.GraphCompiler;
-import dev.sixik.unigui.xaml.logic.GraphDefinition;
-import dev.sixik.unigui.xaml.logic.GraphEdits;
-import dev.sixik.unigui.xaml.logic.GraphFunction;
-import dev.sixik.unigui.xaml.logic.GraphFunctions;
-import dev.sixik.unigui.xaml.logic.NodeCatalog;
+import dev.sixik.unigui.xaml.logic.*;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 final class NodeCatalogTest {
     private static final String COMPONENT = """
@@ -60,7 +53,7 @@ final class NodeCatalogTest {
             for (NodeCatalog.Entry entry : NodeCatalog.entries(definition.contract())) {
                 String id = GraphEdits.freshId(session.document().root(), entry.type());
                 assertTrue(session.apply(GraphEdits.addNode(session.document().root(), id, entry.type(),
-                        entry.attributes(), added * 10, 0)),
+                                entry.attributes(), added * 10, 0)),
                         entry.type() + " " + entry.attributes() + ": "
                                 + session.diagnostics(EditorSession.Channel.EDIT));
                 added++;

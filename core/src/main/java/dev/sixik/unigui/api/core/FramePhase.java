@@ -1,39 +1,57 @@
 package dev.sixik.unigui.api.core;
 
 /**
- * Фазы одного UI-кадра.
+ * Phases of a single UI frame.
  *
- * <p>Фазы описывают порядок, в котором runtime обычно применяет отложенные изменения, input,
- * layout, animation и render. Они полезны для профайлера, debug overlay и систем, которым важно
- * понимать, в какой момент кадра выполняется код.</p>
+ * <p>The phases describe the order in which the runtime normally applies deferred mutations,
+ * input, layout, animation, and rendering. They are useful for the profiler, debug overlay,
+ * and systems that need to know at which point in the frame code is executing.</p>
  *
  * @see FrameContext#phase()
  */
 public enum FramePhase {
-    /** Начало кадра, подготовка счетчиков и временных snapshot'ов. */
+    /**
+     * Start of the frame; prepares counters and temporary snapshots.
+     */
     BEGIN_FRAME,
 
-    /** Применение отложенных изменений дерева или состояния UI. */
+    /**
+     * Applies deferred mutations to the UI tree or state.
+     */
     APPLY_MUTATIONS,
 
-    /** Обработка mouse/keyboard/gamepad событий. */
+    /**
+     * Processes mouse, keyboard, and gamepad events.
+     */
     INPUT,
 
-    /** Измерение и размещение виджетов. */
+    /**
+     * Measures and arranges widgets.
+     */
     LAYOUT,
 
-    /** Обновление transition'ов, tweens и style-анимаций. */
+    /**
+     * Updates transitions, tweens, and style animations.
+     */
     ANIMATION,
 
-    /** Сбор draw-команд из дерева виджетов. */
+    /**
+     * Collects draw commands from the widget tree.
+     */
     BUILD_DRAW_LIST,
 
-    /** Группировка draw-команд для backend renderer'а. */
+    /**
+     * Groups draw commands for the backend renderer.
+     */
     BATCH,
 
-    /** Передача подготовленных команд в render backend. */
+    /**
+     * Submits prepared commands to the render backend.
+     */
     RENDER,
 
-    /** Завершение кадра и сброс временного состояния. */
+    /**
+     * Completes the frame and resets transient state.
+     */
     END_FRAME
 }

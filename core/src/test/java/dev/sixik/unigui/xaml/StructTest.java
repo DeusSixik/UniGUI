@@ -4,11 +4,7 @@ import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.widgets.data.VirtualListView;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.xaml.bind.XamlBindingContext;
-import dev.sixik.unigui.xaml.component.Args;
-import dev.sixik.unigui.xaml.component.ComponentDefinition;
-import dev.sixik.unigui.xaml.component.ComponentInstance;
-import dev.sixik.unigui.xaml.component.Components;
-import dev.sixik.unigui.xaml.component.ParamType;
+import dev.sixik.unigui.xaml.component.*;
 import dev.sixik.unigui.xaml.load.LoadOptions;
 import dev.sixik.unigui.xaml.load.XamlLoadException;
 import dev.sixik.unigui.xaml.struct.StructType;
@@ -20,20 +16,9 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 final class StructTest {
-    record Product(String id, String name, int price, boolean sale) {
-    }
-
-    record Line(Product product, int quantity) {
-    }
-
     private final List<String> structs = new ArrayList<>();
     private final List<String> components = new ArrayList<>();
 
@@ -53,8 +38,6 @@ final class StructTest {
         Components.register(id, source);
         components.add(id);
     }
-
-    // ------------------------------------------------------------------ записи Java
 
     @Test
     void aJavaRecordBecomesAStructWithTypedFields() {
@@ -82,6 +65,8 @@ final class StructTest {
         assertEquals(new Product("p1", "Sword", 50, false), made, "the original is untouched");
     }
 
+    // ------------------------------------------------------------------ записи Java
+
     @Test
     void nestedRecordsReferToTheirStructs() {
         product();
@@ -106,8 +91,6 @@ final class StructTest {
         assertTrue(unknown.getMessage().contains("Unknown struct 'Nope'"), unknown.getMessage());
     }
 
-    // ------------------------------------------------------------------ структуры из документа
-
     @Test
     void aStructCanBeDeclaredInADocument() {
         StructType type = Structs.register("""
@@ -119,7 +102,7 @@ final class StructTest {
         assertEquals(StructValue.class, type.valueClass());
 
         Object made = type.create(Args.of("nick", "Steve", "level", 7));
-        assertTrue(made instanceof StructValue);
+        assertInstanceOf(StructValue.class, made);
         assertEquals("Steve", type.read(made, "nick"));
         Object promoted = type.with(made, "level", 8);
         assertNotEquals(made, promoted);
@@ -143,7 +126,7 @@ final class StructTest {
         }
     }
 
-    // ------------------------------------------------------------------ в компонентах и списках
+    // ------------------------------------------------------------------ структуры из документа
 
     @Test
     void aStructCanBeAParameterAndAListRowReadsItsFields() {
@@ -169,8 +152,6 @@ final class StructTest {
         list.arrange(new MutableRect(0, 0, 200, 60));
         assertEquals("From a struct document", ((Label) Xaml.get(list, "row")).text());
     }
-
-    // ------------------------------------------------------------------ в графах
 
     @Test
     void graphsMakeBreakAndCopyStructs() {
@@ -207,6 +188,8 @@ final class StructTest {
         assertEquals(List.of(new Product("p1", "Sword", 1, false)), discounted, "Struct.With produced a copy");
     }
 
+    // ------------------------------------------------------------------ в компонентах и списках
+
     @Test
     void structMakeBuildsAValueFromPins() {
         product();
@@ -233,6 +216,8 @@ final class StructTest {
         made.flush();
         assertEquals(List.of(new Product("fixed", "Axe", 12, true)), seen);
     }
+
+    // ------------------------------------------------------------------ в графах
 
     private void assertRejected(String graph, String fragment) {
         ComponentDefinition definition = ComponentDefinition.parse("s:probe", """
@@ -280,5 +265,11 @@ final class StructTest {
         Structs.register("<Struct x:Name=\"Later\" xmlns:x=\"https://unigui.dev/xaml\"><Field Name=\"a\" Type=\"int\"/></Struct>");
         structs.add("Later");
         assertNotNull(Xaml.component("s:late").create(), "the graph compiles once the struct exists");
+    }
+
+    record Product(String id, String name, int price, boolean sale) {
+    }
+
+    record Line(Product product, int quantity) {
     }
 }
