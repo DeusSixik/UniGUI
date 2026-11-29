@@ -266,6 +266,7 @@ public final class RetroTerminalScreen {
         protected void configureOutputScroll(ScrollView outputScroll) {
             outputScroll.scrollStep(lineHeight());
             outputScroll.scrollbarGap(3.0f);
+            outputScroll.overlayScrollBars(false);
             outputScroll.scrollbarTrackColor().set(0.0f, 0.0f, 0.0f, 0.42f);
             outputScroll.scrollbarThumbColor().set(DIM_GREEN);
             outputScroll.layout(style -> style.size(LayoutConstraints.AUTO, LayoutConstraints.AUTO)
@@ -334,9 +335,11 @@ public final class RetroTerminalScreen {
         @Override
         protected void configureOutputLabel(Label label, ConsoleLine line) {
             super.configureOutputLabel(label, line);
-            label.font(font, fontSize);
             label.color(colorFor(line.kind()));
-            label.marqueeSpeed(30.0f);
+            label.wrapText();
+            label.layout(style -> style.widthPercent(100.0f)
+                    .height(LayoutConstraints.AUTO)
+                    .minHeight(lineHeight()));
         }
 
         @Override
