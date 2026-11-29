@@ -6,14 +6,10 @@ import java.util.Objects;
 
 public class ByteSignal {
 
-    public interface Subscriber {
-        void onValueChanged(byte signal);
-    }
-
+    protected final ObjectArrayList<Subscriber> subscribers = new ObjectArrayList<>();
     protected byte value;
     protected boolean notifying;
     protected boolean notificationPending;
-    protected final ObjectArrayList<Subscriber> subscribers = new ObjectArrayList<>();
     private Object[] subscriberSnapshot = new Object[0];
 
     public ByteSignal() {
@@ -76,5 +72,9 @@ public class ByteSignal {
 
     private void refreshSubscriberSnapshot() {
         subscriberSnapshot = subscribers.toArray();
+    }
+
+    public interface Subscriber {
+        void onValueChanged(byte signal);
     }
 }

@@ -16,6 +16,8 @@ import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import dev.sixik.unigui.api.backend.UniGuiLogger;
 import dev.sixik.unigui.api.backend.UniGuiRuntime;
+import dev.sixik.unigui.api.debug.ProfileScope;
+import dev.sixik.unigui.api.debug.UiProfiler;
 import dev.sixik.unigui.api.math.Aabb;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.Frustum3D;
@@ -26,6 +28,7 @@ import dev.sixik.unigui.api.render.RenderTarget;
 import dev.sixik.unigui.api.render.RenderTargetOptions;
 import dev.sixik.unigui.api.render.Scene3DRenderer;
 import dev.sixik.unigui.api.scene.Camera3D;
+import dev.sixik.unigui.api.scene.DirectionalLight;
 import dev.sixik.unigui.api.scene.DirectionalShadows;
 import dev.sixik.unigui.api.scene.FogVolume;
 import dev.sixik.unigui.api.scene.Material;
@@ -36,12 +39,14 @@ import dev.sixik.unigui.api.scene.SceneNode;
 import dev.sixik.unigui.api.scene.SceneWireframe;
 import dev.sixik.unigui.impl.render.SceneMeshData;
 import dev.sixik.unigui.impl.render.SceneShadowProjection;
+import dev.sixik.unigui.impl.debug.TracyProfiler;
 import it.unimi.dsi.fastutil.objects.ObjectArrays;
 import net.minecraft.core.BlockPos;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.lwjgl.system.MemoryUtil;
 
+import java.lang.ref.WeakReference;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -49,8 +54,11 @@ import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+
+import static dev.sixik.unigui.backend.minecraft_impl.SceneTracyMetrics.PreparationMetric.*;
 
 /**
  * Рендер индексированных мешей в цвет и глубину offscreen-цели Minecraft.
@@ -77,14 +85,6 @@ final class MinecraftScene3DRenderer implements Scene3DRenderer, AutoCloseable {
      */
     private static final Vector4f SHADOW_CLEAR = new Vector4f();
     /**
-     * Мягкий предел памяти буферов вне активной сцены, в байтах.
-     */
-    private static final long CACHE_BYTES = 64L * 1024 * 1024;
-    /**
-     * Мягкий предел числа закэшированных мешей.
-     */
-    private static final int CACHE_MESHES = 1024;
-    /**
      * Слои идут в порядке solid, cutout, translucent. Прозрачные меши идут от дальних к ближним.
      */
     private static final Comparator<Draw> DRAW_ORDER = Comparator
@@ -108,6 +108,10 @@ final class MinecraftScene3DRenderer implements Scene3DRenderer, AutoCloseable {
      * Буферы неизменяемых мешей, ключом служит идентичность экземпляра Mesh3D.
      */
     private final LinkedHashMap<Mesh3D, GpuMesh> meshes = new LinkedHashMap<>(32, 0.75f, true);
+    /** Shared vertex and index storage for direct terrain draws. */
+    private final SceneTerrainBufferPool terrainBuffers = new SceneTerrainBufferPool();
+    /** Native staging memory reused across mesh uploads. */
+    private ByteBuffer meshUploadBytes;
     /**
      * Local native model poses shared between the light and color passes of one frame.
      */
@@ -140,6 +144,12 @@ final class MinecraftScene3DRenderer implements Scene3DRenderer, AutoCloseable {
      * Cached GPU attachments owned by this renderer.
      */
     private MinecraftRenderTarget shadowTarget;
+    /** Identity and revisions of the terrain currently stored in the directional target. */
+    private TerrainShadowKey terrainShadow;
+    /** Reusable staging buffer for sorted fluid indices, with size measured in bytes. */
+    private ByteBuffer fluidIndexBytes;
+    /** Color-pass geometry uniforms leased through the last draw of the scene. */
+    private final SceneUniformStream uniformStream = new SceneUniformStream();
     /**
      * Shadow map settings for the current scene, or null without a populated map.
      */
@@ -156,6 +166,18 @@ final class MinecraftScene3DRenderer implements Scene3DRenderer, AutoCloseable {
      * Объём видимости в мировых координатах.
      */
     private final Frustum3D frustum = new Frustum3D();
+    /** Perspective color-pass visibility cache for large structures that opt in. */
+    private final SceneTerrainOcclusion terrainOcclusion = new SceneTerrainOcclusion();
+    /** Backend GPU terrain renderer, or null if its capabilities are unavailable. */
+    private SceneTerrainGpu terrainGpu;
+    /** GPU timers and counters allocated on demand for the first Tracy connection. */
+    private SceneTracyMetrics tracyMetrics;
+    /** Whether the backend has checked GPU terrain support. */
+    private boolean checkedTerrainGpu;
+    /** Number of packed opaque draws at the start of the current color pass. */
+    private int terrainDrawCount;
+    /** Local-to-clip transform shared by the visible terrain batches. */
+    private final MutableMat4 terrainClip = new MutableMat4();
     /**
      * Матрица вида, используемая для сортировки прозрачных мешей.
      */
@@ -308,6 +330,13 @@ final class MinecraftScene3DRenderer implements Scene3DRenderer, AutoCloseable {
     @Override
     public void render(RenderTarget target, Scene scene, Camera3D camera, float viewportWidth, float viewportHeight,
                        ColorView clearColor, float partialTick, Highlight highlight) {
+        render(target, scene, camera, viewportWidth, viewportHeight, clearColor, partialTick, highlight, UiProfiler.NOOP);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void render(RenderTarget target, Scene scene, Camera3D camera, float viewportWidth, float viewportHeight,
+                       ColorView clearColor, float partialTick, Highlight highlight, UiProfiler profiler) {
         if (!(target instanceof MinecraftRenderTarget destination) || !destination.options().useDepth()
                 || destination.options().clearBeforeRender()) {
             throw new IllegalArgumentException("UniGUI scene requires a Minecraft depth target with no 2D auto-clear");
@@ -332,67 +361,69 @@ final class MinecraftScene3DRenderer implements Scene3DRenderer, AutoCloseable {
         float alpha = clampColor(clearColor.a());
         clear.set(clampColor(clearColor.r()) * alpha, clampColor(clearColor.g()) * alpha,
                 clampColor(clearColor.b()) * alpha, alpha);
+        int tracySession = profiler instanceof TracyProfiler tracy ? tracy.connectedSession() : 0;
+        if (tracySession != 0 && tracyMetrics == null) tracyMetrics = new SceneTracyMetrics();
+        Object gpuTimer = tracyMetrics == null ? null : tracyMetrics.begin(tracySession);
+        long previousUploads = uploads;
+        int previousMeshCount = meshes.size();
+        boolean packedTerrain;
         try {
             if (localLights != null) {
-                localLights.begin(scene, output);
-                renderDirectionalShadows(scene);
-                for (int i = 0; i < localLights.count(); i++) {
-                    var settings = localLights.shadowSettings(i);
-                    if (settings != null && renderShadowMap(scene, localLights.shadowClip(i), settings.resolution(), true)) {
-                        localLights.markShadowRendered(i);
+                try (ProfileScope ignored = profiler.scope("Scene3D.shadows")) {
+                    localLights.begin(scene, output);
+                    renderDirectionalShadows(scene);
+                    for (int i = 0; i < localLights.count(); i++) {
+                        var settings = localLights.shadowSettings(i);
+                        if (settings != null && renderShadowMap(scene, localLights.shadowClip(i), settings.resolution(), true)) {
+                            localLights.markShadowRendered(i);
+                        }
                     }
+                    localLights.upload();
                 }
-                localLights.upload();
             }
-            frustum.set(camera.viewProjection(viewProjection));
-            scene.visitVisible(frustum, collect);
-            if (highlight != null)
-                collectMesh(highlight.mesh(), highlight.material(), nodeWorld.set(highlight.world()), null);
-            if (needsSort) ObjectArrays.quickSort(draws, 0, drawCount, DRAW_ORDER);
+            try (ProfileScope ignored = profiler.scope("Scene3D.collectGeometry")) {
+                frustum.set(camera.viewProjection(viewProjection));
+                scene.visitVisible(frustum, collect);
+                if (highlight != null)
+                    collectMesh(highlight.mesh(), highlight.material(), nodeWorld.set(highlight.world()), null);
+            }
+            if (needsSort) {
+                try (ProfileScope ignored = profiler.scope("Scene3D.sortDraws")) {
+                    ObjectArrays.quickSort(draws, 0, drawCount, DRAW_ORDER);
+                }
+            }
             int wireStart = wire == null ? drawCount : appendWireDraws();
             int alignment = Math.max(16, MinecraftGpuCompat.uniformAlignment());
-            GpuBufferSlice uniforms = drawCount == 0 ? null
-                    : prepare(scene, output, viewportWidth / output.width(), viewportHeight / output.height(), alignment);
-            int pixelsWide = Math.clamp((int) Math.ceil(viewportWidth), 1, output.width());
-            int pixelsHigh = Math.clamp((int) Math.ceil(viewportHeight), 1, output.height());
-            boolean nativeModels = vanillaBegun && vanilla.hasSubmissions();
-            int opaqueEnd = wireStart;
-            if (nativeModels) {
-                while (opaqueEnd > 0 && draws[opaqueEnd - 1].translucent) opaqueEnd--;
-            }
-            try (RenderPass pass = MinecraftGpuCompat.openScenePass(PASS_NAME, output, clear)) {
-                clipToViewport(pass, output, pixelsWide, pixelsHigh);
-                if (opaqueEnd > 0) draw(pass, uniforms, 0, opaqueEnd);
-            }
-            if (nativeModels) {
-                vanilla.render(output, viewportWidth, viewportHeight, camera.orthographic());
-                if (opaqueEnd < wireStart) {
-                    try (RenderPass pass = MinecraftGpuCompat.openPass(PASS_NAME, output.color(), output.depth())) {
-                        clipToViewport(pass, output, pixelsWide, pixelsHigh);
-                        draw(pass, uniforms, opaqueEnd, wireStart);
+            GpuBufferSlice uniforms = null;
+            if (drawCount != 0) {
+                try (ProfileScope ignored = profiler.scope("Scene3D.prepareBuffers")) {
+                    SceneTracyMetrics.Preparation profile = tracySession == 0 ? null : tracyMetrics.startPreparation();
+                    long start = profile == null ? 0 : System.nanoTime();
+                    uniforms = prepare(scene, output, viewportWidth / output.width(), viewportHeight / output.height(),
+                            alignment, profile);
+                    if (profile != null) {
+                        profile.add(TOTAL, System.nanoTime() - start);
+                        profile.publish(tracySession);
                     }
                 }
             }
-            if (MinecraftClientCompat.NATIVE_SCENE_PARTICLES && vanillaBegun) {
-                vanilla.renderSoftParticles(output, camera, viewportWidth, viewportHeight);
+            try (ProfileScope ignored = profiler.scope("Scene3D.submit")) {
+                submitScene(scene, camera, output, uniforms, viewportWidth, viewportHeight, wireStart, profiler);
             }
-            if (fog != null && !edgesOnly()) fog.render(output, viewProjection, camera, scene.materialTime(),
-                    localLights, viewportWidth, viewportHeight);
-            if (wireStart < drawCount) {
-                try (RenderPass pass = MinecraftGpuCompat.openPass(PASS_NAME, output.color(), output.depth())) {
-                    clipToViewport(pass, output, pixelsWide, pixelsHigh);
-                    draw(pass, uniforms, wireStart, drawCount);
-                }
-            }
+            packedTerrain = terrainDrawCount != 0;
             if (!announced && drawCount > 0) {
                 LOGGER.info("UniGUI scene mesh RenderPipeline drew {} meshes", drawCount);
                 announced = true;
             }
             UiDebugCapture.onSceneRendered(drawCount, drawCalls, uploads, meshes.size());
+            if (tracySession != 0) tracyMetrics.counters(tracySession, drawCalls, uploads - previousUploads);
         } finally {
+            uniformStream.finishPass();
+            if (tracyMetrics != null) tracyMetrics.end(gpuTimer, tracySession);
             clearDraws();
             nativeSurfaces.clear();
             drawCalls = 0;
+            terrainDrawCount = 0;
             if (vanillaBegun) vanilla.reset();
             vanillaBegun = false;
             activeCamera = null;
@@ -404,7 +435,71 @@ final class MinecraftScene3DRenderer implements Scene3DRenderer, AutoCloseable {
             Arrays.fill(pipelines, null);
             if (UiMesh3DPipeline.SUPPORTS_SURFACE_EFFECTS) UiMesh3DPipeline.trimSurfaces();
         }
-        trimMeshes();
+        SceneMeshCacheBudget cacheBudget = packedTerrain ? SceneMeshCacheBudget.PACKED_TERRAIN
+                : hasStaticTerrainCaster(scene) ? SceneMeshCacheBudget.TERRAIN : SceneMeshCacheBudget.DEFAULT;
+        trimMeshes(cacheBudget);
+        terrainBuffers.finishFrame();
+        if (tracySession != 0) {
+            long evictions = previousMeshCount + (uploads - previousUploads) - meshes.size();
+            tracyMetrics.cacheCounters(tracySession, meshBytes, evictions);
+        }
+    }
+
+    /**
+     * Submits the prepared scene passes in depth and transparency order.
+     *
+     * @param scene current scene with its material clock
+     * @param camera camera used to render and resolve depth effects
+     * @param output scene color and depth attachments
+     * @param uniforms prepared GPU uniform ranges, or null if there are no indexed draws
+     * @param viewportWidth active viewport width in pixels
+     * @param viewportHeight active viewport height in pixels
+     * @param wireStart index where wireframe overlays begin
+     * @param profiler active viewport CPU profiler
+     */
+    private void submitScene(Scene scene, Camera3D camera, UiGpu.Target output, GpuBufferSlice uniforms,
+                             float viewportWidth, float viewportHeight, int wireStart, UiProfiler profiler) {
+        int pixelsWide = Math.clamp((int) Math.ceil(viewportWidth), 1, output.width());
+        int pixelsHigh = Math.clamp((int) Math.ceil(viewportHeight), 1, output.height());
+        boolean nativeModels = vanillaBegun && vanilla.hasSubmissions();
+        int opaqueEnd = wireStart;
+        if (nativeModels) {
+            while (opaqueEnd > 0 && draws[opaqueEnd - 1].translucent) opaqueEnd--;
+        }
+        if (terrainDrawCount != 0) {
+            try (RenderPass pass = MinecraftGpuCompat.openScenePass(PASS_NAME, output, clear)) {
+                clipToViewport(pass, output, pixelsWide, pixelsHigh);
+                draw(pass, uniforms, 0, terrainDrawCount, true);
+            }
+            try (ProfileScope ignored = profiler.scope("Scene3D.terrainHiZ")) {
+                terrainGpu.cull(output, terrainClip, viewportWidth, viewportHeight);
+            }
+        }
+        try (RenderPass pass = terrainDrawCount == 0 ? MinecraftGpuCompat.openScenePass(PASS_NAME, output, clear)
+                : MinecraftGpuCompat.openPass(PASS_NAME, output.color(), output.depth())) {
+            clipToViewport(pass, output, pixelsWide, pixelsHigh);
+            if (opaqueEnd > 0) draw(pass, uniforms, 0, opaqueEnd);
+        }
+        if (nativeModels) {
+            vanilla.render(output, viewportWidth, viewportHeight, camera.orthographic());
+            if (opaqueEnd < wireStart) {
+                try (RenderPass pass = MinecraftGpuCompat.openPass(PASS_NAME, output.color(), output.depth())) {
+                    clipToViewport(pass, output, pixelsWide, pixelsHigh);
+                    draw(pass, uniforms, opaqueEnd, wireStart);
+                }
+            }
+        }
+        if (MinecraftClientCompat.NATIVE_SCENE_PARTICLES && vanillaBegun) {
+            vanilla.renderSoftParticles(output, camera, viewportWidth, viewportHeight);
+        }
+        if (fog != null && !edgesOnly()) fog.render(output, viewProjection, camera, scene.materialTime(),
+                localLights, viewportWidth, viewportHeight);
+        if (wireStart < drawCount) {
+            try (RenderPass pass = MinecraftGpuCompat.openPass(PASS_NAME, output.color(), output.depth())) {
+                clipToViewport(pass, output, pixelsWide, pixelsHigh);
+                draw(pass, uniforms, wireStart, drawCount);
+            }
+        }
     }
 
     /**
@@ -416,8 +511,93 @@ final class MinecraftScene3DRenderer implements Scene3DRenderer, AutoCloseable {
         DirectionalShadows settings = scene.directionalShadows();
         var light = scene.directionalLight();
         if (settings == null || settings.strength() == 0 || light == null || light.intensity() == 0) return;
+        StructureNode terrain = hasStaticTerrainCaster(scene) ? (StructureNode) scene.roots().getFirst() : null;
+        long resources = terrain == null ? 0 : activeBlocks.resourceRevision();
+        if (terrain != null && terrainShadow != null
+                && terrainShadow.matches(terrain, activeBlocks, resources, light, settings, nodeWorld)) {
+            frameShadows = settings;
+            return;
+        }
+        terrainShadow = null;
         shadowProjection.update(light, settings, shadowClip);
-        if (renderShadowMap(scene, shadowClip, settings.resolution(), false)) frameShadows = settings;
+        if (renderShadowMap(scene, shadowClip, settings.resolution(), false)) {
+            frameShadows = settings;
+            if (terrain != null) terrainShadow = TerrainShadowKey.capture(terrain, activeBlocks, resources, light, settings);
+        }
+    }
+
+    /**
+     * Checks for a terrain-only scene whose directional depth can be reused as the camera moves.
+     * The terrain setting opts into static shadow textures. Effects and custom geometry may animate independently.
+     *
+     * @param scene scene rendered by the current viewport
+     * @return true if the scene consists of one terrain structure without dynamic shadow geometry
+     */
+    static boolean hasStaticTerrainCaster(Scene scene) {
+        return scene.roots().size() == 1 && scene.roots().getFirst() instanceof StructureNode structure
+                && structure.terrainRendering() && structure.mesh() == null && structure.materialEffect() == null
+                && structure.children().isEmpty();
+    }
+
+    /**
+     * Identifies the contents of the persistent directional depth target for a static terrain caster.
+     *
+     * @param caster weak identity of the terrain that populated the target
+     * @param geometry revision of the caster's block geometry
+     * @param transform caster's local-to-world transform when depth was written
+     * @param bounds caster bounds used for shadow-pass frustum culling, or null
+     * @param source active block mesh cache, including its lighting mode
+     * @param resources revision of the current block and fluid model sets
+     * @param light direction used to project the depth map
+     * @param settings shadow map volume and resolution
+     */
+    record TerrainShadowKey(WeakReference<StructureNode> caster, long geometry, MutableMat4 transform,
+                            Aabb bounds, SceneBlockMeshes source, long resources, DirectionalLight light,
+                            DirectionalShadows settings) {
+        /**
+         * Captures a key after the renderer writes the depth map.
+         *
+         * @param terrain current terrain caster
+         * @param source current block mesh cache
+         * @param resources generation of the scene's model resources
+         * @param light enabled directional light
+         * @param settings enabled shadow volume
+         * @return key for the populated depth map
+         */
+        static TerrainShadowKey capture(StructureNode terrain, SceneBlockMeshes source, long resources,
+                                        DirectionalLight light, DirectionalShadows settings) {
+            return new TerrainShadowKey(new WeakReference<>(terrain), terrain.blockGeometryRevision(),
+                    terrain.worldMatrix(new MutableMat4()), terrain.bounds(), source, resources, light, settings);
+        }
+
+        /**
+         * Checks actual depth-map inputs. Bias, strength and light color are applied when shading receivers.
+         *
+         * @param terrain current terrain caster
+         * @param source current block mesh cache
+         * @param resources generation of the scene's model resources
+         * @param light current enabled directional light
+         * @param settings current enabled shadow volume
+         * @param scratch reusable matrix for the current caster transform
+         * @return true if the directional depth map still applies
+         */
+        boolean matches(StructureNode terrain, SceneBlockMeshes source, long resources, DirectionalLight light,
+                        DirectionalShadows settings, MutableMat4 scratch) {
+            if (!caster.refersTo(terrain) || !terrain.visible() || !terrain.castsShadow()
+                    || geometry != terrain.blockGeometryRevision() || this.source != source || this.resources != resources
+                    || Float.compare(this.light.x(), light.x()) != 0 || Float.compare(this.light.y(), light.y()) != 0
+                    || Float.compare(this.light.z(), light.z()) != 0 || this.settings.resolution() != settings.resolution()
+                    || this.settings.centerX() != settings.centerX() || this.settings.centerY() != settings.centerY()
+                    || this.settings.centerZ() != settings.centerZ() || this.settings.size() != settings.size()
+                    || !Objects.equals(bounds, terrain.bounds())) return false;
+            terrain.worldMatrix(scratch);
+            for (int row = 0; row < 3; row++) {
+                for (int column = 0; column < 4; column++) {
+                    if (Double.compare(transform.get(row, column), scratch.get(row, column)) != 0) return false;
+                }
+            }
+            return true;
+        }
     }
 
     /**
@@ -438,7 +618,7 @@ final class MinecraftScene3DRenderer implements Scene3DRenderer, AutoCloseable {
             if (drawCount == 0) return false;
             UiGpu.Target target = (spot ? localLights.shadowTarget(resolution) : directionalTarget(resolution)).gpuTarget();
             int alignment = Math.max(16, MinecraftGpuCompat.uniformAlignment());
-            GpuBufferSlice uniforms = prepare(scene, target, 1, 1, alignment);
+            GpuBufferSlice uniforms = prepare(scene, target, 1, 1, alignment, null);
             try (RenderPass pass = MinecraftGpuCompat.openScenePass(SHADOW_PASS_NAME, target, SHADOW_CLEAR)) {
                 draw(pass, uniforms, 0, drawCount);
             }
@@ -543,10 +723,19 @@ final class MinecraftScene3DRenderer implements Scene3DRenderer, AutoCloseable {
                 return bounds;
             }
             int topY = structure.topVisibleY();
-            for (StructureNode.Section section : structure.sections()) {
+            boolean terrain = structure.terrainRendering();
+            boolean occlusionEnabled = terrain && structure.occlusionCulling() && !drawingShadows
+                    && !activeCamera.orthographic() && wire == null && !needBounds;
+            boolean packed = occlusionEnabled && collectGpuTerrain(structure);
+            var occlusion = occlusionEnabled ? terrainOcclusion.visible(structure, nodeWorld, viewProjection, eye) : null;
+            for (StructureNode.Section section : packed ? terrainGpu.unbatchedSections() : structure.sections()) {
                 int bottom = section.minBlockY();
                 if (bottom > topY) continue;
-                collectSurfaces(activeBlocks.section(structure, section), nodeWorld, node);
+                if (terrain && section.blockEntityCount() == 0
+                        && (occlusion != null && !occlusion.keeps(section)
+                        || !frustum.intersects(section.terrainBounds(), nodeWorld))) continue;
+                collectSurfaces(activeBlocks.section(structure, section), nodeWorld, node,
+                        packed && terrainGpu.packsOpaque(section));
                 if (drawingShadows || section.blockEntityCount() == 0) continue;
                 for (int index = 0; index < StructureNode.Section.VOLUME; index++) {
                     if (section.blockEntity(index) instanceof BlockEntity blockEntity
@@ -559,6 +748,34 @@ final class MinecraftScene3DRenderer implements Scene3DRenderer, AutoCloseable {
             return collectNative(node, bounds, needBounds);
         }
         return bounds;
+    }
+
+    /**
+     * Collects the persistent opaque batches of a single-terrain viewport.
+     * A single root shares the same world transform and color-pass inputs across all batches.
+     *
+     * @param structure terrain node whose world transform is in nodeWorld
+     * @return true if opaque draws were moved to the GPU path
+     */
+    private boolean collectGpuTerrain(StructureNode structure) {
+        if (!hasStaticTerrainCaster(structure.scene())) return false;
+        if (!checkedTerrainGpu) {
+            terrainGpu = MinecraftGpuCompat.terrainOcclusion();
+            checkedTerrainGpu = true;
+        }
+        if (terrainGpu == null) return false;
+        var batches = terrainGpu.prepare(structure, activeBlocks);
+        if (batches.isEmpty()) return false;
+        terrainClip.setProduct(viewProjection, nodeWorld);
+        for (int i = 0; i < batches.size(); i++) {
+            var batch = batches.get(i);
+            collectMesh(null, batch.material(), nodeWorld, structure);
+            Draw draw = draws[drawCount - 1];
+            draw.terrainBatch = batch;
+            draw.effectBounds = structure.bounds();
+        }
+        terrainDrawCount = batches.size();
+        return true;
     }
 
     /**
@@ -602,7 +819,7 @@ final class MinecraftScene3DRenderer implements Scene3DRenderer, AutoCloseable {
         GpuMesh gpu = meshes.remove(mesh);
         if (gpu == null) return;
         meshBytes -= gpu.bytes;
-        RenderSystem.queueFencedTask(gpu::close);
+        retireGpuMesh(gpu);
     }
 
     /**
@@ -641,8 +858,23 @@ final class MinecraftScene3DRenderer implements Scene3DRenderer, AutoCloseable {
      * @param node     owner of the block surfaces and their scene effect settings
      */
     private void collectSurfaces(List<SceneBlockMeshes.Surface> surfaces, MutableMat4 world, SceneNode node) {
+        collectSurfaces(surfaces, world, node, false);
+    }
+
+    /**
+     * Collects visible surfaces not handled by the packed opaque pass.
+     *
+     * @param surfaces baked surfaces in node-local units
+     * @param world local-to-world transform
+     * @param node owner of surface effects and lights
+     * @param skipOpaque whether opaque surfaces are already in GPU batches
+     */
+    private void collectSurfaces(List<SceneBlockMeshes.Surface> surfaces, MutableMat4 world, SceneNode node,
+                                 boolean skipOpaque) {
+        boolean terrain = node instanceof StructureNode structure && structure.terrainRendering();
         for (int i = 0; i < surfaces.size(); i++) {
             SceneBlockMeshes.Surface surface = surfaces.get(i);
+            if (skipOpaque && surface.material().alphaMode() == Material.AlphaMode.OPAQUE) continue;
             SceneNativeLayer layer = surface.nativeLayer();
             if ((!drawingShadows || (surface.material().alphaMode() != Material.AlphaMode.TRANSLUCENT
                     && (layer == null || !layer.style().depthEqual)))
@@ -650,6 +882,8 @@ final class MinecraftScene3DRenderer implements Scene3DRenderer, AutoCloseable {
                 collectMesh(surface.mesh(), surface.material(), world, node);
                 Draw draw = draws[drawCount - 1];
                 draw.nativeLayer = layer;
+                draw.sortQuads = surface.sortQuads();
+                draw.sharedTerrainMesh = terrain && !draw.sortQuads;
                 if (layer != null && !layer.style().lit) draw.shadowReceiver = false;
             }
         }
@@ -658,7 +892,7 @@ final class MinecraftScene3DRenderer implements Scene3DRenderer, AutoCloseable {
     /**
      * Записывает параметры видимого меша для отрисовки.
      *
-     * @param mesh     локальная геометрия.
+     * @param mesh     local geometry, or null when the draw delegates to an opaque terrain batch
      * @param material поверхность меша.
      * @param world    мировое преобразование меша.
      * @param node     source of surface settings, or null for the editor highlight
@@ -723,6 +957,8 @@ final class MinecraftScene3DRenderer implements Scene3DRenderer, AutoCloseable {
             edge.node = source.node;
             edge.wire = true;
             edge.mesh = source.mesh;
+            edge.sortQuads = source.sortQuads;
+            edge.sharedTerrainMesh = source.sharedTerrainMesh;
             edge.world.set(source.world);
             edge.material = wireMaterials.computeIfAbsent(wire.colorFor(source.node), argb -> new Material(argb,
                     null, Material.Shading.UNLIT, Material.AlphaMode.OPAQUE, 0, Material.Culling.NONE));
@@ -792,9 +1028,11 @@ final class MinecraftScene3DRenderer implements Scene3DRenderer, AutoCloseable {
      * @param viewportX доля ширины, занимаемая viewport.
      * @param viewportY доля высоты, занимаемая viewport.
      * @param alignment требуемое выравнивание uniform-срезов в байтах.
+     * @param profile optional color-pass timing accumulator
      * @return срез со всеми uniform-блоками сцены.
      */
-    private GpuBufferSlice prepare(Scene scene, UiGpu.Target output, float viewportX, float viewportY, int alignment) {
+    private GpuBufferSlice prepare(Scene scene, UiGpu.Target output, float viewportX, float viewportY, int alignment,
+                                   SceneTracyMetrics.Preparation profile) {
         int size = layoutUniforms(alignment);
         if (uniformBytes == null || uniformBytes.capacity() < size) {
             int capacity = uniformBytes == null ? 4096 : uniformBytes.capacity();
@@ -810,7 +1048,8 @@ final class MinecraftScene3DRenderer implements Scene3DRenderer, AutoCloseable {
             if (draw.texture != null && draw.texture.view().texture() == output.color().texture()) draw.texture = null;
             boolean instanced = draw.instances > 1;
             draw.pipeline = preparePipeline(draw);
-            draw.gpu = mesh(draw.mesh);
+            if (draw.terrainBatch == null) draw.gpu = mesh(draw, profile);
+            if (draw.sortQuads && !draw.wire) updateFluidIndices(draw, profile);
 
             clip.setProduct(projectionFor(draw), draw.world);
             uniformBytes.position(draw.uniformOffset);
@@ -831,7 +1070,44 @@ final class MinecraftScene3DRenderer implements Scene3DRenderer, AutoCloseable {
             }
         }
         uniformBytes.position(0);
-        return UiGpu.uploadUniform(uniformBytes);
+        long start = profile == null ? 0 : System.nanoTime();
+        GpuBufferSlice uniforms = drawingShadows ? UiGpu.uploadUniform(uniformBytes) : uniformStream.upload(uniformBytes);
+        if (profile != null) profile.add(UNIFORM_UPLOAD, System.nanoTime() - start);
+        return uniforms;
+    }
+
+    /**
+     * Uploads a terrain fluid batch's sorted index order when its camera-space depth coefficients change.
+     *
+     * @param draw fluid batch with GPU buffers resolved before the color pass opens
+     * @param profile optional color-pass timing accumulator
+     */
+    private void updateFluidIndices(Draw draw, SceneTracyMetrics.Preparation profile) {
+        long start = profile == null ? 0 : System.nanoTime();
+        GpuMesh gpu = draw.gpu;
+        clip.setProduct(view, draw.world);
+        gpu.fluidIndicesDirty |= gpu.quadOrder.update(clip.get(2, 0), clip.get(2, 1), clip.get(2, 2));
+        if (profile != null) profile.add(FLUID_SORT, System.nanoTime() - start);
+        if (!gpu.fluidIndicesDirty) return;
+        if (profile != null) start = System.nanoTime();
+        int size = Math.multiplyExact(Integer.BYTES, draw.mesh.indexCount());
+        if (fluidIndexBytes == null) fluidIndexBytes = MemoryUtil.memAlloc(size);
+        else if (fluidIndexBytes.capacity() < size) fluidIndexBytes = MemoryUtil.memRealloc(fluidIndexBytes, size);
+        fluidIndexBytes.clear();
+        gpu.quadOrder.writeIndices(fluidIndexBytes);
+        fluidIndexBytes.flip();
+        if (profile != null) {
+            long packed = System.nanoTime();
+            profile.add(FLUID_PACK, packed - start);
+            start = packed;
+        }
+        RenderSystem.getDevice().createCommandEncoder().writeToBuffer(gpu.indices.slice(), fluidIndexBytes);
+        if (profile != null) {
+            profile.add(FLUID_UPLOAD, System.nanoTime() - start);
+            profile.add(FLUID_WRITES, 1);
+            profile.add(FLUID_BYTES, size);
+        }
+        gpu.fluidIndicesDirty = false;
     }
 
     /**
@@ -938,11 +1214,12 @@ final class MinecraftScene3DRenderer implements Scene3DRenderer, AutoCloseable {
             boolean surface = draw.localLighting || draw.shadowReceiver || draw.effect != null
                     || (!drawingShadows && draw.nativeLayer != null);
             int instances = 1;
-            if (!surface && !draw.wire && !draw.translucent && draw.material.shading() == Material.Shading.UNLIT) {
+            if (!surface && draw.terrainBatch == null && !draw.wire && !draw.translucent
+                    && draw.material.shading() == Material.Shading.UNLIT) {
                 int limit = Math.min(drawCount - i, UiMesh3DShaders.MAX_INSTANCES);
                 while (instances < limit) {
                     Draw next = draws[i + instances];
-                    if (next.mesh != draw.mesh || next.material != draw.material || next.wire
+                    if (next.terrainBatch != null || next.mesh != draw.mesh || next.material != draw.material || next.wire
                             || next.effect != null || next.shadowReceiver || next.localLighting
                             || (!drawingShadows && next.nativeLayer != null)) break;
                     instances++;
@@ -988,6 +1265,19 @@ final class MinecraftScene3DRenderer implements Scene3DRenderer, AutoCloseable {
      * @param end      индекс за последней командой слоя.
      */
     private void draw(RenderPass pass, GpuBufferSlice uniforms, int start, int end) {
+        draw(pass, uniforms, start, end, false);
+    }
+
+    /**
+     * Binds the shared draw uniforms and issues direct and indirect commands.
+     *
+     * @param pass active GPU pass
+     * @param uniforms packed uniform storage
+     * @param start first draw index, inclusive
+     * @param end last draw index, exclusive
+     * @param seed whether the batched draws use the prior visibility list
+     */
+    private void draw(RenderPass pass, GpuBufferSlice uniforms, int start, int end, boolean seed) {
         RenderPipeline pipeline = null;
         UiTextureBinding texture = null;
         UiTextureBinding foilTexture = null;
@@ -1024,21 +1314,32 @@ final class MinecraftScene3DRenderer implements Scene3DRenderer, AutoCloseable {
                 pass.setUniform("SceneInstances", uniforms.buffer().slice(uniforms.offset() + draw.instanceOffset,
                         UiMesh3DShaders.INSTANCE_BYTES));
             }
-            MinecraftGpuCompat.drawSceneMesh(pass, draw.gpu.vertexSlice, draw.gpu.indices, draw.mesh.indexCount(),
-                    draw.instances);
+            if (draw.terrainBatch != null) {
+                terrainGpu.draw(pass, draw.terrainBatch, seed);
+            } else {
+                MinecraftGpuCompat.drawSceneMesh(pass, draw.gpu.vertexSlice, draw.gpu.indices, draw.gpu.firstIndex,
+                        draw.mesh.indexCount(), draw.instances);
+            }
         }
     }
 
     /**
      * Получает буферы по идентичности неизменяемого меша или загружает его.
      *
-     * @param mesh геометрия, разделяемая между узлами сцены.
+     * @param draw geometry and its upload requirements
+     * @param profile optional color-pass timing accumulator
      * @return живая пара GPU-буферов.
      */
-    private GpuMesh mesh(Mesh3D mesh) {
+    private GpuMesh mesh(Draw draw, SceneTracyMetrics.Preparation profile) {
+        Mesh3D mesh = draw.mesh;
         GpuMesh gpu = meshes.get(mesh);
         if (gpu == null) {
-            gpu = upload(mesh);
+            long start = profile == null ? 0 : System.nanoTime();
+            gpu = upload(mesh, draw.sharedTerrainMesh, draw.sortQuads, profile);
+            if (profile != null) {
+                profile.add(MESH_UPLOAD, System.nanoTime() - start);
+                profile.add(MESH_BYTES, gpu.bytes);
+            }
             meshes.put(mesh, gpu);
             meshBytes += gpu.bytes;
             uploads++;
@@ -1048,50 +1349,116 @@ final class MinecraftScene3DRenderer implements Scene3DRenderer, AutoCloseable {
     }
 
     /**
-     * Выделяет статические буферы и записывает данные один раз.
+     * Uploads the mesh and makes its index buffer writable for batched fluids.
      *
      * @param mesh исходные вершины и индексы.
+     * @param sharedTerrainMesh whether geometry can occupy a range in a shared terrain page
+     * @param sortQuads whether the index buffer will be updated in camera-depth order
+     * @param profile optional color-pass timing accumulator
      * @return буферы, освобождаемые вместе с кэшем.
      */
-    private static GpuMesh upload(Mesh3D mesh) {
+    private GpuMesh upload(Mesh3D mesh, boolean sharedTerrainMesh, boolean sortQuads,
+                           SceneTracyMetrics.Preparation profile) {
         if (DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL.getVertexSize() != SceneMeshData.VERTEX_BYTES) {
             throw new IllegalStateException("Minecraft scene vertex format does not match UniGUI packing");
         }
         int vertexSize = Math.multiplyExact(SceneMeshData.VERTEX_BYTES, mesh.vertexCount());
         int indexSize = Math.multiplyExact(Integer.BYTES, mesh.indexCount());
-        ByteBuffer bytes = MemoryUtil.memAlloc(Math.max(vertexSize, indexSize));
+        long bytes = (long) vertexSize + indexSize;
+        if (sharedTerrainMesh && bytes <= Integer.MAX_VALUE) {
+            SceneTerrainBufferPool.Allocation allocation = terrainBuffers.allocate((int) bytes, profile);
+            if (allocation != null) return uploadTerrain(mesh, allocation, vertexSize, (int) bytes);
+        }
+        ByteBuffer staging = meshStaging(Math.max(vertexSize, indexSize));
         GpuBuffer vertices = null;
         GpuBuffer indices = null;
         try {
-            SceneMeshData.writeVertices(mesh, bytes);
-            bytes.flip();
-            vertices = RenderSystem.getDevice().createBuffer(() -> "UniGUI scene vertices", GpuBuffer.USAGE_VERTEX, bytes);
-            bytes.clear();
-            SceneMeshData.writeIndices(mesh, bytes);
-            bytes.flip();
-            indices = RenderSystem.getDevice().createBuffer(() -> "UniGUI scene indices", GpuBuffer.USAGE_INDEX, bytes);
-            return new GpuMesh(vertices, indices, (long) vertexSize + indexSize);
+            SceneMeshData.writeVertices(mesh, staging);
+            staging.flip();
+            long start = profile == null ? 0 : System.nanoTime();
+            vertices = RenderSystem.getDevice().createBuffer(() -> "UniGUI scene vertices", GpuBuffer.USAGE_VERTEX, staging);
+            if (profile != null) profile.add(BUFFER_CREATE, System.nanoTime() - start);
+            staging.clear();
+            SceneMeshData.writeIndices(mesh, staging);
+            staging.flip();
+            int indexUsage = sortQuads ? GpuBuffer.USAGE_INDEX | GpuBuffer.USAGE_COPY_DST : GpuBuffer.USAGE_INDEX;
+            if (profile != null) start = System.nanoTime();
+            indices = RenderSystem.getDevice().createBuffer(() -> "UniGUI scene indices", indexUsage, staging);
+            if (profile != null) profile.add(BUFFER_CREATE, System.nanoTime() - start);
+            return new GpuMesh(vertices, indices, bytes, sortQuads ? new SceneQuadOrder(mesh) : null);
         } catch (RuntimeException | Error failure) {
             if (vertices != null) vertices.close();
             if (indices != null) indices.close();
             throw failure;
-        } finally {
-            MemoryUtil.memFree(bytes);
         }
     }
 
     /**
-     * Убирает старые буферы при превышении бюджета. Меши текущего прохода остаются в кэше.
+     * Packs vertices followed by indices in one write into an unused page range.
+     *
+     * @param mesh geometry to upload
+     * @param allocation reserved range aligned to the vertex stride
+     * @param vertexSize length of the vertex array in bytes
+     * @param bytes combined vertex and index lengths in bytes
+     * @return drawable GPU ranges backed by the shared page
      */
-    private void trimMeshes() {
-        if (meshBytes <= CACHE_BYTES && meshes.size() <= CACHE_MESHES) return;
+    private GpuMesh uploadTerrain(Mesh3D mesh, SceneTerrainBufferPool.Allocation allocation, int vertexSize, int bytes) {
+        try {
+            ByteBuffer staging = meshStaging(bytes);
+            SceneMeshData.writeVertices(mesh, staging);
+            SceneMeshData.writeIndices(mesh, staging);
+            staging.flip();
+            GpuBuffer buffer = allocation.buffer();
+            int offset = allocation.offset();
+            RenderSystem.getDevice().createCommandEncoder().writeToBuffer(buffer.slice(offset, bytes), staging);
+            int firstIndex = (offset + vertexSize) / Integer.BYTES;
+            return new GpuMesh(buffer.slice(offset, vertexSize), buffer, firstIndex, bytes, null, allocation);
+        } catch (RuntimeException | Error failure) {
+            terrainBuffers.retire(allocation);
+            terrainBuffers.finishFrame();
+            throw failure;
+        }
+    }
+
+    /**
+     * Clears the reusable CPU buffer, growing it geometrically when a mesh needs more space.
+     *
+     * @param required minimum capacity in bytes
+     * @return native-order staging buffer positioned at its beginning
+     */
+    private ByteBuffer meshStaging(int required) {
+        if (meshUploadBytes == null) meshUploadBytes = MemoryUtil.memAlloc(Math.max(4096, required));
+        else if (meshUploadBytes.capacity() < required) {
+            int capacity = (int) Math.min(Integer.MAX_VALUE, Math.max(required, 2L * meshUploadBytes.capacity()));
+            meshUploadBytes = MemoryUtil.memRealloc(meshUploadBytes, capacity);
+        }
+        return meshUploadBytes.clear();
+    }
+
+    /**
+     * Retires either owned buffers or a shared allocation after its last draw.
+     *
+     * @param gpu evicted mesh
+     */
+    private void retireGpuMesh(GpuMesh gpu) {
+        if (gpu.allocation == null) RenderSystem.queueFencedTask(gpu::close);
+        else terrainBuffers.retire(gpu.allocation);
+    }
+
+    /**
+     * Retires least recently used buffers according to the scene's current budget.
+     *
+     * @param budget cache limits for the completed scene render
+     */
+    private void trimMeshes(SceneMeshCacheBudget budget) {
+        if (!budget.needsTrimming(meshBytes, meshes.size())) return;
         var entries = meshes.values().iterator();
-        while (entries.hasNext() && (meshBytes > CACHE_BYTES || meshes.size() > CACHE_MESHES)) {
+        while (entries.hasNext()) {
             GpuMesh oldest = entries.next();
-            if (oldest.lastUse == passSequence) break;
+            if (!budget.evictsOldest(meshBytes, meshes.size(), passSequence - oldest.lastUse)) break;
             entries.remove();
             meshBytes -= oldest.bytes;
-            RenderSystem.queueFencedTask(oldest::close);
+            retireGpuMesh(oldest);
         }
     }
 
@@ -1100,6 +1467,13 @@ final class MinecraftScene3DRenderer implements Scene3DRenderer, AutoCloseable {
      */
     @Override
     public void close() {
+        uniformStream.close();
+        if (tracyMetrics != null) tracyMetrics.close();
+        if (terrainGpu != null) terrainGpu.close();
+        if (fluidIndexBytes != null) {
+            MemoryUtil.memFree(fluidIndexBytes);
+            fluidIndexBytes = null;
+        }
         if (fog != null) fog.close();
         if (localLights != null) localLights.close();
         if (shadowTarget != null) {
@@ -1110,9 +1484,16 @@ final class MinecraftScene3DRenderer implements Scene3DRenderer, AutoCloseable {
             vanilla.close();
             vanilla = null;
         }
-        for (GpuMesh mesh : meshes.values()) mesh.close();
+        for (GpuMesh mesh : meshes.values()) {
+            if (mesh.allocation == null) mesh.close();
+        }
+        terrainBuffers.close();
         meshes.clear();
         meshBytes = 0;
+        if (meshUploadBytes != null) {
+            MemoryUtil.memFree(meshUploadBytes);
+            meshUploadBytes = null;
+        }
         if (uniformBytes != null) {
             MemoryUtil.memFree(uniformBytes);
             uniformBytes = null;
@@ -1141,6 +1522,12 @@ final class MinecraftScene3DRenderer implements Scene3DRenderer, AutoCloseable {
          * Геометрия текущего узла.
          */
         private Mesh3D mesh;
+        /** Packed opaque terrain geometry, or null for a direct draw. */
+        private SceneTerrainGpu.Batch terrainBatch;
+        /** Whether this draw uses a fluid batch with per-quad transparency ordering. */
+        private boolean sortQuads;
+        /** Whether this section mesh can occupy a range in a shared terrain buffer. */
+        private boolean sharedTerrainMesh;
         /**
          * Материал текущего узла.
          */
@@ -1231,6 +1618,9 @@ final class MinecraftScene3DRenderer implements Scene3DRenderer, AutoCloseable {
          */
         private void releaseReferences() {
             mesh = null;
+            terrainBatch = null;
+            sortQuads = false;
+            sharedTerrainMesh = false;
             material = null;
             effect = null;
             effectNode = null;
@@ -1244,13 +1634,9 @@ final class MinecraftScene3DRenderer implements Scene3DRenderer, AutoCloseable {
     }
 
     /**
-     * Владеет двумя неизменяемыми GPU-буферами меша.
+     * Owns a mesh's vertices and indices. The indices of fluid batches can be reordered.
      */
     private static final class GpuMesh {
-        /**
-         * Буфер вершин.
-         */
-        private final GpuBuffer vertices;
         /**
          * Срез с полным набором вершин.
          */
@@ -1259,6 +1645,14 @@ final class MinecraftScene3DRenderer implements Scene3DRenderer, AutoCloseable {
          * Буфер индексов.
          */
         private final GpuBuffer indices;
+        /** Offset of the index range, measured in 32-bit index elements. */
+        private final int firstIndex;
+        /** Shared terrain range, or null when the mesh owns both buffers. */
+        private final SceneTerrainBufferPool.Allocation allocation;
+        /** Cached index ordering for batched fluids, or null for static indices. */
+        private final SceneQuadOrder quadOrder;
+        /** Whether the latest fluid order still needs to be copied to the GPU. */
+        private boolean fluidIndicesDirty;
         /**
          * Суммарный размер данных в байтах.
          */
@@ -1274,19 +1668,37 @@ final class MinecraftScene3DRenderer implements Scene3DRenderer, AutoCloseable {
          * @param vertices буфер вершин.
          * @param indices  буфер индексов.
          * @param bytes    суммарный размер в байтах.
+         * @param quadOrder fluid sort state or null for a static mesh
          */
-        private GpuMesh(GpuBuffer vertices, GpuBuffer indices, long bytes) {
-            this.vertices = vertices;
-            this.vertexSlice = vertices.slice();
+        private GpuMesh(GpuBuffer vertices, GpuBuffer indices, long bytes, SceneQuadOrder quadOrder) {
+            this(vertices.slice(), indices, 0, bytes, quadOrder, null);
+        }
+
+        /**
+         * Describes the vertex and index ranges to bind for this mesh.
+         *
+         * @param vertexSlice vertex bytes needed for the draw
+         * @param indices buffer holding the index range
+         * @param firstIndex offset of the first index in 32-bit elements
+         * @param bytes total geometry bytes used by the mesh
+         * @param quadOrder fluid ordering state, or null for static indices
+         * @param allocation shared range that owns both slices, or null for dedicated buffers
+         */
+        private GpuMesh(GpuBufferSlice vertexSlice, GpuBuffer indices, int firstIndex, long bytes,
+                        SceneQuadOrder quadOrder, SceneTerrainBufferPool.Allocation allocation) {
+            this.vertexSlice = vertexSlice;
             this.indices = indices;
+            this.firstIndex = firstIndex;
+            this.allocation = allocation;
             this.bytes = bytes;
+            this.quadOrder = quadOrder;
         }
 
         /**
          * Освобождает выделенные GPU-ресурсы.
          */
         private void close() {
-            vertices.close();
+            vertexSlice.buffer().close();
             indices.close();
         }
     }

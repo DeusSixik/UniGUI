@@ -1,33 +1,44 @@
 package dev.sixik.unigui.api.render;
 
+import dev.sixik.unigui.api.docs.AiDoc;
 import dev.sixik.unigui.api.math.MutableRect;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 import java.util.List;
 
 /**
- * Внутренние helper'ы «текстур-видов»: композиция UV и раскрытие вида в команде рисования.
+ * Internal helpers for texture views: UV composition and view expansion in draw commands.
  *
- * <p>Вид ({@link TextureRegion}, {@link AnimatedTexture}) не доходит до backend'а: backend'ы привязывают
- * только свои handle'ы или разбирают {@link TextureHandle#id()}. Поэтому {@link DrawList} подменяет вид на
- * физическую текстуру ({@link TextureHandle#base()}) и пересчитывает UV команды в область вида.</p>
+ * <p>A view ({@link TextureRegion}, {@link AnimatedTexture}) never reaches the backend directly:
+ * backends bind only physical handles or resolve {@link TextureHandle#id()}. Therefore {@link DrawList}
+ * replaces the view with its physical texture ({@link TextureHandle#base()}) and remaps the command's
+ * UVs into the view's sub-region.</p>
  */
+@AiDoc(
+        summary = "Package-private helper utilities resolving texture view hierarchies (TextureRegion, AnimatedTexture) to base textures and remapped UVs.",
+        purpose = "Flattens nested texture views during DrawList recording so render backends only bind physical textures.",
+        useWhen = {
+                "Composing nested UV regions relative to a physical base texture.",
+                "Expanding DrawCommand texture references in DrawList before backend submission."
+        },
+        related = {"TextureHandle", "TextureRegion", "AnimatedTexture", "DrawList"}
+)
 final class TextureViews {
     private TextureViews() {
     }
 
     /**
-     * Вычисляет UV-область, которую вид занимает в физической текстуре.
+     * Computes the UV region occupied by a view within the physical texture.
      *
-     * <p>Если родитель сам является видом, область вкладывается в его текущую область, так что регион
-     * внутри анимации или регион региона дают корректный результат.</p>
+     * <p>If the parent is itself a view, the region is nested into its current region so a region
+     * inside an animation or a region of a region yields the correct result.</p>
      *
-     * @param parent  родитель вида
-     * @param u       начало области внутри родителя, нормализовано
-     * @param v       начало области внутри родителя, нормализовано
-     * @param uWidth  ширина области внутри родителя
-     * @param vHeight высота области внутри родителя
-     * @param out     куда записать результат относительно {@code parent.base()}
+     * @param parent  parent view or texture
+     * @param u       normalized region start U within parent
+     * @param v       normalized region start V within parent
+     * @param uWidth  normalized region width within parent
+     * @param vHeight normalized region height within parent
+     * @param out     destination for the result relative to {@code parent.base()}
      */
     static void compose(TextureHandle parent, float u, float v, float uWidth, float vHeight, MutableRect out) {
         if (parent.resolveUv(out)) {
@@ -43,13 +54,13 @@ final class TextureViews {
     }
 
     /**
-     * Если текстура команды является видом, подменяет её на физическую и пересчитывает UV.
+     * If the command's texture is a view, replaces it with the physical texture and remaps UVs.
      *
-     * <p>Обычные handle'ы проходят без аллокаций: стоимость — один виртуальный вызов.
-     * Для {@link DrawCommandType#MESH} создаётся новый mesh, потому что исходный может принадлежать вызывающему.</p>
+     * <p>Regular handles pass through without allocations (cost: one virtual call).
+     * For {@link DrawCommandType#MESH}, a new mesh is created because the original may belong to the caller.</p>
      *
-     * @param command команда, уже принадлежащая draw list
-     * @param scratch временный прямоугольник, переиспользуемый между вызовами
+     * @param command command already owned by the draw list
+     * @param scratch temporary rectangle reused across calls
      */
     static void resolve(DrawCommand command, MutableRect scratch) {
         TextureHandle texture = command.texture();
@@ -76,7 +87,7 @@ final class TextureViews {
                 if (mesh != null) command.meshOwned(remap(mesh, ru, rv, rw, rh));
             }
             default -> {
-                // Другие типы не используют UV текстуры команды.
+                // Other command types do not use the command's texture UVs.
             }
         }
         command.texture(texture.base());

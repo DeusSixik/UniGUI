@@ -143,4 +143,32 @@ public final class MinecraftClientCompat {
                                net.minecraft.resources.@Nullable Identifier style) {
         extractor.tooltip(font, components, x, y, positioner, style);
     }
+
+    /**
+     * Opens the 3D chunk preview screen (vanilla chunk generation is implemented on Minecraft 26.3).
+     */
+    public static void openChunkDemo() {
+        dev.sixik.unigui.tests.SceneChunkDemo.open();
+    }
+
+    public static boolean hasChunkPreviewWorld() {
+        return false;
+    }
+
+    public static long currentChunkWorldSeed() {
+        return 0L;
+    }
+
+    public static int currentPlayerChunkX() {
+        return 0;
+    }
+
+    public static int currentPlayerChunkZ() {
+        return 0;
+    }
+
+    public static java.util.concurrent.CompletableFuture<ChunkPreviewData> generatePreviewChunk(
+            long seed, int chunkX, int chunkZ, int chunksX, int chunksZ) {
+        return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException("Need open in world"));
+    }
 }

@@ -21,6 +21,7 @@ import dev.sixik.unigui.api.text.TextRun;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.xaml.load.LoadedScreen;
 import dev.sixik.unigui.impl.core.DefaultUIContext;
+import dev.sixik.unigui.impl.debug.DebugHotkeys;
 import dev.sixik.unigui.impl.input.CursorResolver;
 import dev.sixik.unigui.impl.debug.DebugOverlayRenderer;
 import dev.sixik.unigui.impl.render.DefaultRenderContext;
@@ -701,10 +702,7 @@ public class MinecraftWidgetScreen extends Screen {
      * клавиши поглощаются, но действие не повторяется.</p>
      */
     private boolean handleDebugHotkey(int keyCode, int modifiers) {
-        if (!MinecraftDebugHotkeys.matches(keyCode, modifiers)) return false;
-        boolean firstPress = !uiContext.keyboard().isDown(keyCode);
-        uiContext.keyboard().press(keyCode);
-        return MinecraftDebugHotkeys.handle(uiContext, keyCode, modifiers, firstPress);
+        return DebugHotkeys.handle(uiContext, keyCode, modifiers);
     }
 
     @Override

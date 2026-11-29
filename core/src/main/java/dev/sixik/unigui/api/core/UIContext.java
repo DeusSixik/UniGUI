@@ -1,177 +1,229 @@
 package dev.sixik.unigui.api.core;
 
-import dev.sixik.unigui.api.debug.UiProfiler;
-import dev.sixik.unigui.api.debug.UiDebugCounters;
 import dev.sixik.unigui.api.debug.DebugOverlaySettings;
+import dev.sixik.unigui.api.debug.UiDebugCounters;
+import dev.sixik.unigui.api.debug.UiProfiler;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.event.EventEmitter;
 import dev.sixik.unigui.api.event.RoutedEventDispatcher;
-import dev.sixik.unigui.api.input.ClipboardService;
-import dev.sixik.unigui.api.input.FocusManager;
-import dev.sixik.unigui.api.input.HitTester;
-import dev.sixik.unigui.api.input.HoverManager;
-import dev.sixik.unigui.api.input.KeyboardState;
+import dev.sixik.unigui.api.input.*;
 import dev.sixik.unigui.api.style.Theme;
 import dev.sixik.unigui.api.widget.Widget;
 
 /**
- * Runtime-контекст одного UI дерева.
+ * Runtime context of a single UI tree.
  *
- * <p>{@code UIContext} собирает сервисы, которые нужны виджетам, но не должны храниться внутри
- * каждого виджета напрямую: dispatcher, scale provider, routed events, hit testing, focus,
- * clipboard, theme и debug/profiling инфраструктура. Благодаря этому виджеты остаются переносимыми
- * между Minecraft runtime, editor preview и тестовым окружением.</p>
+ * <p>{@code UIContext} aggregates services required by widgets that should not be stored on each
+ * widget directly: dispatcher, scale provider, routed events, hit testing, focus, clipboard, theme,
+ * and debug/profiling infrastructure. This keeps widgets portable across the Minecraft runtime,
+ * editor preview, and test environments.</p>
  *
- * <p>Большинство методов имеют безопасные default-реализации. Минимальный backend обязан предоставить
- * только {@link #dispatcher()}, {@link #scaleProvider()} и {@link #events()}. Остальные сервисы можно
- * подключать постепенно по мере возможностей runtime.</p>
+ * <p>Most methods provide safe default implementations. A minimal backend only needs to implement
+ * {@link #dispatcher()}, {@link #scaleProvider()}, and {@link #events()}. Other services can be
+ * wired in incrementally as the runtime supports them.</p>
  *
  * @see Widget#uiContext()
  */
+@AiDoc(
+        summary = "Per-tree runtime service locator providing threading, scaling, input, styling, and debug services.",
+        purpose = "Decouples widgets from host runtime details (Minecraft, editor preview, tests) via uniform service interfaces.",
+        useWhen = {"Accessing UI thread dispatching, scale conversion, focus/hover/pointer capture, theme, or debug metrics from widgets or hosts."},
+        criticalRules = {
+                "Minimal implementations must supply `dispatcher()`, `scaleProvider()`, and `events()`; other services default to safe no-ops.",
+                "Mutate UI tree state on the thread reported by `dispatcher().isUiThread()`."
+        },
+        related = {"UiDispatcher", "UIScaleProvider", "FrameContext", "Widget"}
+)
+@WikiPage(
+        title = "UIContext",
+        slug = "ui-context",
+        category = "<key:core.runtime.category>",
+        summary = "<key:ui.context.summary>",
+        order = 10)
+@WikiSection(title = "<key:ui.context.section.overview.title>", markdown = "<key:ui.context.section.overview.body>", order = 10)
+@WikiSection(title = "<key:ui.context.section.services.title>", markdown = "<key:ui.context.section.services.body>", order = 20)
+@WikiExample(title = "<key:ui.context.example.basic.title>", code = "<key:ui.context.example.basic.code>", order = 10)
+@WikiLink(label = "WidgetBase", target = "page:widget-base")
+@WikiLink(label = "UIScaleProvider", target = "page:ui-scale-provider")
+@WikiLink(label = "FocusManager", target = "page:focus-manager")
+@WikiLink(label = "DebugOverlaySettings", target = "page:debug-overlay-settings")
 public interface UIContext {
     /**
-     * Возвращает состояние клавиатуры этого UI context'а.
+     * Returns the keyboard state for this UI context.
      *
-     * <p>Виджеты, которым нужно игровое управление или polling удерживаемых клавиш, читают этот сервис
-     * в {@code tick(...)} через {@link KeyboardState#isDown(int)} и edge-методы
+     * <p>Widgets needing game-style controls or polling of held keys read this service inside
+     * {@code tick(...)} via {@link KeyboardState#isDown(int)} and the edge methods
      * {@link KeyboardState#wasPressed(int)} / {@link KeyboardState#wasReleased(int)}.</p>
      *
-     * @return keyboard state или {@link KeyboardState#NONE}, если runtime не поддерживает клавиатуру
+     * @return keyboard state, or {@link KeyboardState#NONE} if the runtime does not support keyboard input
      */
+    @AiDoc(section = "Input", sectionOrder = 20, order = 10,
+            summary = "Returns the per-context keyboard state for polling held keys and frame edges.")
     default KeyboardState keyboard() {
         return KeyboardState.NONE;
     }
 
     /**
-     * Возвращает dispatcher UI thread'а.
+     * Returns the UI thread dispatcher.
      *
-     * @return очередь выполнения задач UI runtime
+     * @return task execution queue for the UI runtime
      */
+    @AiDoc(section = "Core Services", sectionOrder = 10, order = 10,
+            summary = "Returns the UI thread dispatcher used to schedule or defer UI mutations.")
     UiDispatcher dispatcher();
 
     /**
-     * Возвращает provider масштаба между logical UI pixels и backend pixels.
+     * Returns the scale provider converting between logical UI pixels and backend pixels.
      *
-     * @return активный scale provider
+     * @return active scale provider
      */
+    @AiDoc(section = "Core Services", sectionOrder = 10, order = 20,
+            summary = "Returns the active scale provider mapping logical UI coordinates to backend pixels.")
     UIScaleProvider scaleProvider();
 
     /**
-     * Возвращает глобальный event emitter этого UI context.
+     * Returns the global event emitter for this UI context.
      *
-     * @return emitter для runtime/editor событий
+     * @return emitter for runtime and editor events
      */
+    @AiDoc(section = "Core Services", sectionOrder = 10, order = 30,
+            summary = "Returns the global event emitter for this UI context.")
     EventEmitter events();
 
     /**
-     * Возвращает dispatcher routed events.
+     * Returns the routed event dispatcher.
      *
-     * @return routed dispatcher или {@link RoutedEventDispatcher#DIRECT} для прямой доставки
+     * @return routed dispatcher, or {@link RoutedEventDispatcher#DIRECT} for direct delivery
      */
+    @AiDoc(section = "Input", sectionOrder = 20, order = 20,
+            summary = "Returns the routed event dispatcher for bubbling/tunneling widget events.")
     default RoutedEventDispatcher routedEvents() {
         return RoutedEventDispatcher.DIRECT;
     }
 
     /**
-     * Возвращает сервис hit testing.
+     * Returns the hit testing service.
      *
-     * @return hit tester или {@link HitTester#NONE}, если runtime не поддерживает hit path
+     * @return hit tester, or {@link HitTester#NONE} if the runtime does not support hit testing
      */
+    @AiDoc(section = "Input", sectionOrder = 20, order = 30,
+            summary = "Returns the hit testing service for resolving widgets at root coordinates.")
     default HitTester hitTester() {
         return HitTester.NONE;
     }
 
     /**
-     * Возвращает менеджер клавиатурного фокуса.
+     * Returns the keyboard focus manager.
      *
-     * @return focus manager или {@link FocusManager#NONE}
+     * @return focus manager, or {@link FocusManager#NONE}
      */
+    @AiDoc(section = "Input", sectionOrder = 20, order = 40,
+            summary = "Returns the keyboard focus manager.")
     default FocusManager focusManager() {
         return FocusManager.NONE;
     }
 
     /**
-     * Возвращает менеджер hover-состояния.
+     * Returns the hover state manager.
      *
-     * @return hover manager или {@link HoverManager#NONE}
+     * @return hover manager, or {@link HoverManager#NONE}
      */
+    @AiDoc(section = "Input", sectionOrder = 20, order = 50,
+            summary = "Returns the pointer hover state manager.")
     default HoverManager hoverManager() {
         return HoverManager.NONE;
     }
 
     /**
-     * Возвращает виджет, который захватил указатель.
+     * Returns the widget currently capturing the given pointer.
      *
-     * <p>Pointer capture нужен для drag/resize/slider сценариев: после нажатия события движения
-     * должны приходить исходному виджету даже тогда, когда курсор вышел за его bounds.</p>
+     * <p>Pointer capture is used for drag, resize, and slider interactions: after press, move events
+     * continue routing to the capturing widget even when the cursor leaves its bounds.</p>
      *
-     * @param pointerId id указателя или мыши
-     * @return виджет-владелец capture или {@code null}
+     * @param pointerId pointer or mouse identifier
+     * @return capturing widget, or {@code null}
      */
+    @AiDoc(section = "Pointer Capture", sectionOrder = 30, order = 10,
+            summary = "Returns the widget that currently holds capture for the given pointer ID, or null.")
     default Widget capturedPointer(int pointerId) {
         return null;
     }
 
     /**
-     * Захватывает указатель за виджетом.
+     * Captures a pointer for the specified widget.
      *
-     * @param pointerId id указателя или мыши
-     * @param widget виджет, который должен получать дальнейшие события этого указателя
+     * @param pointerId pointer or mouse identifier
+     * @param widget    widget that should receive subsequent events for this pointer
      */
+    @AiDoc(section = "Pointer Capture", sectionOrder = 30, order = 20,
+            summary = "Assigns pointer capture to the specified widget.")
     default void capturePointer(int pointerId, Widget widget) {
     }
 
     /**
-     * Освобождает указатель, если он всё ещё принадлежит указанному виджету.
+     * Releases pointer capture if it is still held by the specified widget.
      *
-     * @param pointerId id указателя или мыши
-     * @param widget виджет, который отпускает capture
+     * @param pointerId pointer or mouse identifier
+     * @param widget    widget releasing capture
      */
+    @AiDoc(section = "Pointer Capture", sectionOrder = 30, order = 30,
+            summary = "Releases pointer capture only if it is still owned by the given widget.")
     default void releasePointer(int pointerId, Widget widget) {
     }
 
     /**
-     * Принудительно очищает capture указателя.
+     * Forcibly clears pointer capture.
      *
-     * @param pointerId id указателя или мыши
+     * @param pointerId pointer or mouse identifier
      */
+    @AiDoc(section = "Pointer Capture", sectionOrder = 30, order = 40,
+            summary = "Unconditionally clears capture for the given pointer ID.")
     default void clearPointerCapture(int pointerId) {
     }
 
     /**
-     * Возвращает clipboard service.
+     * Returns the clipboard service.
      *
-     * @return clipboard runtime'а или {@link ClipboardService#EMPTY}
+     * @return runtime clipboard, or {@link ClipboardService#EMPTY}
      */
+    @AiDoc(section = "Core Services", sectionOrder = 10, order = 40,
+            summary = "Returns the clipboard service for copy/paste operations.")
     default ClipboardService clipboard() {
         return ClipboardService.EMPTY;
     }
 
     /**
-     * Возвращает активную тему UI.
+     * Returns the active UI theme.
      *
-     * @return theme или {@link Theme#EMPTY}, если style system не подключена
+     * @return theme, or {@link Theme#EMPTY} if the style system is not attached
      */
+    @AiDoc(section = "Styling", sectionOrder = 40, order = 10,
+            summary = "Returns the active UI theme.")
     default Theme theme() {
         return Theme.EMPTY;
     }
 
     /**
-     * Возвращает версию style/theme данных.
+     * Returns the version of the style/theme data.
      *
-     * <p>Виджеты могут кешировать resolved styles и сравнивать version, чтобы не резолвить стили
-     * каждый кадр. При изменении Theme версия должна увеличиваться.</p>
+     * <p>Widgets can cache resolved styles and compare versions to avoid resolving styles every frame.
+     * Changing the {@link Theme} should increment this version.</p>
      *
-     * @return монотонная версия style-состояния
+     * @return monotonic version of the style state
      */
+    @AiDoc(section = "Styling", sectionOrder = 40, order = 20,
+            summary = "Returns a monotonic version number for style caching and invalidation.")
     default long styleVersion() {
         return theme().version();
     }
 
     /**
-     * Инвалидирует визуальное состояние всего subtree после изменения стилей.
+     * Invalidates visual state across an entire subtree after style changes.
      *
-     * @param root корень subtree, который должен перечитать style/theme данные
+     * @param root subtree root that should re-read style/theme data
      */
+    @AiDoc(section = "Styling", sectionOrder = 40, order = 30,
+            summary = "Recursively marks a widget subtree with `InvalidationFlags.VISUAL` after theme changes.")
     default void invalidateStyles(Widget root) {
         if (root == null) return;
         root.invalidate(InvalidationFlags.VISUAL);
@@ -181,36 +233,40 @@ public interface UIContext {
     }
 
     /**
-     * Возвращает profiler UI pipeline.
+     * Returns the UI pipeline profiler.
      *
-     * @return profiler или {@link UiProfiler#NOOP}
+     * @return profiler, or {@link UiProfiler#NOOP}
      */
+    @AiDoc(section = "Debug & Profiling", sectionOrder = 50, order = 10,
+            summary = "Returns the frame profiler sink.")
     default UiProfiler profiler() {
         return UiProfiler.NOOP;
     }
 
     /**
-     * Возвращает debug counters текущего UI runtime.
+     * Returns the debug counters for the current UI runtime.
      *
-     * @return counters или {@link UiDebugCounters#NOOP}
+     * @return counters, or {@link UiDebugCounters#NOOP}
      */
+    @AiDoc(section = "Debug & Profiling", sectionOrder = 50, order = 20,
+            summary = "Returns the per-frame debug metrics sink.")
     default UiDebugCounters debugCounters() {
         return UiDebugCounters.NOOP;
     }
 
     /**
-     * Возвращает настройки debug overlay.
+     * Returns the debug overlay settings.
      *
-     * @return mutable или snapshot settings debug overlay
+     * @return mutable or snapshot debug overlay settings
      */
     default DebugOverlaySettings debugOverlaySettings() {
         return new DebugOverlaySettings();
     }
 
     /**
-     * Возвращает backend-specific debug flags.
+     * Returns backend-specific debug flags.
      *
-     * @return bitmask debug флагов; {@code 0}, если debug режим выключен
+     * @return bitmask of debug flags; {@code 0} when debug mode is disabled
      */
     default int debugFlags() {
         return 0;

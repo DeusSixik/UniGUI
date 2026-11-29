@@ -56,10 +56,10 @@ public final class KeyCodes {
     public static final int RIGHT_ALT = 346;
     public static final int RIGHT_SUPER = 347;
 
-    public static boolean isFunctionKey(int keyCode) {
-        return keyCode >= 290 && keyCode <= 314;
+    private KeyCodes() {
     }
 
-    private KeyCodes() {
+    public static boolean isFunctionKey(int keyCode) {
+        return keyCode >= 290 && keyCode <= 314;
     }
 }

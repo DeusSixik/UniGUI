@@ -100,6 +100,8 @@ final class SceneBlockMeshes {
      * Ванильный тесселятор жидкостей.
      */
     private FluidRenderer fluids;
+    /** Counter of changes to the block and fluid model sets. */
+    private long resourceRevision;
 
     /**
      * Создаёт пустые кэши для одного рендер-бэкенда.
@@ -128,7 +130,7 @@ final class SceneBlockMeshes {
         refreshModels();
         List<Surface> cached = singles.get(state);
         if (cached != null) return cached;
-        Bake bake = new Bake(0, 0, 0);
+        Bake bake = new Bake(0, 0, 0, false);
         view.single = state;
         try {
             bake.addBlock(BlockPos.ZERO, state);
@@ -153,7 +155,7 @@ final class SceneBlockMeshes {
         BakedSection cached = sections.get(section);
         if (cached != null && cached.revision == section.revision()) return cached.surfaces;
         int west = section.minBlockX(), bottom = section.minBlockY(), north = section.minBlockZ();
-        Bake bake = new Bake(west, bottom, north);
+        Bake bake = new Bake(west, bottom, north, structure.terrainRendering());
         view.structure = structure;
         try {
             int topY = structure.topVisibleY();
@@ -184,11 +186,22 @@ final class SceneBlockMeshes {
         if (next == models && nextFluid == fluidModels && blocks != null) return;
         models = next;
         fluidModels = nextFluid;
+        resourceRevision++;
         singles.clear();
         sections.clear();
         materials.clear();
         blocks = new ModelBlockRenderer(true, true, minecraft.getBlockColors());
         fluids = new FluidRenderer(fluidModels);
+    }
+
+    /**
+     * Refreshes the source models and reads their revision for dependent GPU caches.
+     *
+     * @return count of observed resource changes, including initial loading
+     */
+    long resourceRevision() {
+        refreshModels();
+        return resourceRevision;
     }
 
     /**
@@ -215,8 +228,9 @@ final class SceneBlockMeshes {
      * @param mesh        геометрия в координатах узла.
      * @param material    атлас и режим прозрачности.
      * @param nativeLayer texture bindings and render state for native geometry, or null for blocks
+     * @param sortQuads whether the fluid batch needs back-to-front quad ordering
      */
-    record Surface(Mesh3D mesh, Material material, SceneNativeLayer nativeLayer) {
+    record Surface(Mesh3D mesh, Material material, SceneNativeLayer nativeLayer, boolean sortQuads) {
         /**
          * Wraps baked block geometry using a texture handle provided by the material.
          *
@@ -225,6 +239,17 @@ final class SceneBlockMeshes {
          */
         Surface(Mesh3D mesh, Material material) {
             this(mesh, material, null);
+        }
+
+        /**
+         * Wraps a mesh using draw-level ordering.
+         *
+         * @param mesh local geometry
+         * @param material surface material
+         * @param nativeLayer native render state or null for blocks
+         */
+        Surface(Mesh3D mesh, Material material, SceneNativeLayer nativeLayer) {
+            this(mesh, material, nativeLayer, false);
         }
     }
 
@@ -278,8 +303,9 @@ final class SceneBlockMeshes {
      *
      * @param material       ключ материала группы.
      * @param translucentPos позиция блока для отдельной сортировки прозрачности или null для общей пачки.
+     * @param sortQuads whether this is a transparent fluid batch
      */
-    private record MeshKey(SurfaceKey material, BlockPos translucentPos) {
+    private record MeshKey(SurfaceKey material, BlockPos translucentPos, boolean sortQuads) {
     }
 
     /**
@@ -298,6 +324,8 @@ final class SceneBlockMeshes {
          * Начало секции по Z в координатах узла.
          */
         private final int z;
+        /** Whether to batch translucent fluid geometry across the whole section. */
+        private final boolean batchFluids;
         /**
          * Выходы по атласам и слоям.
          */
@@ -317,11 +345,13 @@ final class SceneBlockMeshes {
          * @param x координата X в блоках.
          * @param y координата Y в блоках.
          * @param z координата Z в блоках.
+         * @param batchFluids whether this is a terrain section with fluid batching enabled
          */
-        private Bake(int x, int y, int z) {
+        private Bake(int x, int y, int z, boolean batchFluids) {
             this.x = x;
             this.y = y;
             this.z = z;
+            this.batchFluids = batchFluids;
         }
 
         /**
@@ -339,7 +369,7 @@ final class SceneBlockMeshes {
             FluidState fluid = state.getFluidState();
             if (!fluid.isEmpty()) {
                 fluidAtlas = fluidModels.get(fluid).stillMaterial().sprite().atlasLocation();
-                fluids.tesselate(view, pos, layer -> builder(fluidAtlas, layer), state, fluid);
+                fluids.tesselate(view, pos, layer -> builder(fluidAtlas, layer, batchFluids), state, fluid);
             }
         }
 
@@ -354,7 +384,7 @@ final class SceneBlockMeshes {
          */
         private void putQuad(float x, float y, float z, BakedQuad quad, QuadInstance instance) {
             var info = quad.materialInfo();
-            MeshBuilder out = builder(info.sprite().atlasLocation(), info.layer());
+            MeshBuilder out = builder(info.sprite().atlasLocation(), info.layer(), false);
             Direction normal = quad.direction();
             for (int i = 0; i < BakedQuad.VERTEX_COUNT; i++) {
                 Vector3fc vertex = quad.position(i);
@@ -365,14 +395,16 @@ final class SceneBlockMeshes {
         }
 
         /**
-         * Возвращает буфер слоя. Прозрачные поверхности группируются по одному блоку для сортировки.
+         * Selects the section layer, a sorted fluid batch, or one transparent block.
          *
          * @param atlas атлас UV.
          * @param layer слой геометрии Minecraft.
+         * @param batch whether this fluid can join the section batch
          * @return накопитель вершин.
          */
-        private MeshBuilder builder(Identifier atlas, ChunkSectionLayer layer) {
-            MeshKey key = new MeshKey(new SurfaceKey(atlas, layer), layer.translucent() ? pos : null);
+        private MeshBuilder builder(Identifier atlas, ChunkSectionLayer layer, boolean batch) {
+            boolean sorted = batch && layer.translucent();
+            MeshKey key = new MeshKey(new SurfaceKey(atlas, layer), layer.translucent() && !sorted ? pos : null, sorted);
             return builders.computeIfAbsent(key, ignored -> new MeshBuilder(x, y, z));
         }
 
@@ -385,7 +417,8 @@ final class SceneBlockMeshes {
             List<Surface> result = new ArrayList<>(builders.size());
             builders.forEach((key, builder) -> {
                 if (!builder.positions.isEmpty()) {
-                    result.add(new Surface(builder.build(), materials.computeIfAbsent(key.material, SceneBlockMeshes.this::material)));
+                    result.add(new Surface(builder.build(), materials.computeIfAbsent(key.material, SceneBlockMeshes.this::material),
+                            null, key.sortQuads));
                 }
             });
             return result;

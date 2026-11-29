@@ -1,8 +1,7 @@
 /**
- * Публичная модель компоновки V3.
+ * Public V3 layout model.
  *
- * <p>Этот пакет намеренно не зависит от конкретной внутренней реализации. Реализации
- * могут быть внутренними Java-реализациями, реализациями на Yoga или Taffy либо заменяться позже без
- * раскрытия этого выбора виджетам.</p>
+ * <p>This package is intentionally backend-agnostic. Implementations may be internal Java
+ * solvers, Yoga or Taffy bindings, or swapped later without exposing that choice to widgets.</p>
  */
 package dev.sixik.unigui.api.layout.v3;

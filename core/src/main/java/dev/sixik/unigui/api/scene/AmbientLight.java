@@ -1,18 +1,11 @@
 package dev.sixik.unigui.api.scene;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.docs.WikiThrows;
+import dev.sixik.unigui.api.docs.*;
 
 /**
  * Ambient light that contributes equally to every surface orientation.
  *
- * @param colorRgb color in the low 24 bits, in RGB order.
+ * @param colorRgb  color in the low 24 bits, in RGB order.
  * @param intensity finite nonnegative brightness multiplier. Zero disables the contribution.
  */
 @WikiPage(
@@ -50,7 +43,7 @@ public record AmbientLight(
     /**
      * Stores the color and intensity.
      *
-     * @param colorRgb RGB color. The high byte is ignored.
+     * @param colorRgb  RGB color. The high byte is ignored.
      * @param intensity finite nonnegative brightness multiplier.
      * @throws IllegalArgumentException if intensity is negative or nonfinite.
      */

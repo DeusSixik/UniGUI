@@ -1,7 +1,6 @@
 package dev.sixik.unigui.api.event;
 
 import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.widget.Widget;
 
 /**
  * Диспетчер маршрутизируемых событий в иерархии виджетов.

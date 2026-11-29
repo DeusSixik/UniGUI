@@ -1,64 +1,76 @@
 package dev.sixik.unigui.api.style;
 
 /**
- * Описывает, каким способом должен рендериться именованный стиль.
+ * Describes how a named style should be rendered.
  *
- * <p>Декларативный backend хранит только {@link Style}-свойства и может быть полностью отредактирован
- * как данные. Custom backend хранит те же свойства, но дополнительно ссылается на Java renderer по id.
- * Такой escape hatch нужен для эффектов, которые нельзя выразить style-свойствами.</p>
+ * <p>A declarative backend holds only {@link Style} properties and can be fully edited as data.
+ * A custom backend retains those same properties while additionally referencing a Java renderer by id.
+ * This escape hatch supports custom visual effects that cannot be expressed with style properties alone.</p>
  */
 public sealed interface StyleBackend permits StyleBackend.Declarative, StyleBackend.Custom {
     /**
-     * @return набор style-свойств, доступный и декларативному, и custom renderer path
-     */
-    Style style();
-
-    /**
-     * Создаёт декларативный backend.
+     * Creates a declarative backend.
      *
-     * @param style свойства стиля
-     * @return backend без custom renderer'а
+     * @param style style properties
+     * @return backend without a custom renderer
      */
     static StyleBackend declarative(Style style) {
         return new Declarative(style);
     }
 
     /**
-     * Создаёт backend со ссылкой на custom renderer.
+     * Creates a backend referencing a custom renderer.
      *
-     * @param rendererId id renderer'а в WidgetRenderRegistry
-     * @param style свойства стиля
-     * @return backend с custom renderer path
+     * @param rendererId renderer id in {@code WidgetRenderRegistry}
+     * @param style      style properties
+     * @return backend using a custom renderer path
      */
     static StyleBackend custom(String rendererId, Style style) {
         return new Custom(rendererId, style);
     }
 
+    private static String normalize(String value) {
+        return value == null ? "" : value.trim();
+    }
+
     /**
-     * @return {@code true}, если backend должен использовать custom renderer id
+     * @return style properties available to both declarative and custom renderer paths
+     */
+    Style style();
+
+    /**
+     * @return {@code true} if the backend uses a custom renderer id
      */
     default boolean customRenderer() {
         return false;
     }
 
     /**
-     * @return id custom renderer'а или пустая строка
+     * @return custom renderer id or empty string
      */
     default String rendererId() {
         return "";
     }
 
-    /** Декларативный backend, который строится только из style-свойств. */
+    /**
+     * Declarative backend built solely from style properties.
+     */
     record Declarative(Style style) implements StyleBackend {
-        /** Нормализует отсутствующий стиль в {@link Style#EMPTY}. */
+        /**
+         * Normalizes a missing style to {@link Style#EMPTY}.
+         */
         public Declarative {
             style = style == null ? Style.EMPTY : style;
         }
     }
 
-    /** Backend, который добавляет к style-свойствам ссылку на Java renderer. */
+    /**
+     * Backend that pairs style properties with a Java renderer reference.
+     */
     record Custom(String rendererId, Style style) implements StyleBackend {
-        /** Нормализует renderer id и отсутствующий стиль. */
+        /**
+         * Normalizes the renderer id and missing style.
+         */
         public Custom {
             rendererId = normalize(rendererId);
             style = style == null ? Style.EMPTY : style;
@@ -68,9 +80,5 @@ public sealed interface StyleBackend permits StyleBackend.Declarative, StyleBack
         public boolean customRenderer() {
             return !rendererId.isEmpty();
         }
-    }
-
-    private static String normalize(String value) {
-        return value == null ? "" : value.trim();
     }
 }

@@ -4,7 +4,9 @@ import dev.sixik.unigui.api.widget.Widget;
 
 import java.util.Objects;
 
-/** Значение редактора входа ноды графа изменилось. */
+/**
+ * Значение редактора входа ноды графа изменилось.
+ */
 public final class NodeGraphValueChangedEvent extends BaseEvent implements RoutableWidgetEvent {
     public static final EventType<NodeGraphValueChangedEvent> TYPE = EventType.create("node_graph.value_changed");
 
@@ -59,12 +61,16 @@ public final class NodeGraphValueChangedEvent extends BaseEvent implements Routa
         return portId;
     }
 
-    /** @return новое типизированное значение: String, Double, Integer, Boolean, double[] и т. п. */
+    /**
+     * @return новое типизированное значение: String, Double, Integer, Boolean, double[] и т. п.
+     */
     public Object value() {
         return value;
     }
 
-    /** @return текстовая форма нового значения, та же, что сохраняется в snapshot */
+    /**
+     * @return текстовая форма нового значения, та же, что сохраняется в snapshot
+     */
     public String serialized() {
         return serialized;
     }

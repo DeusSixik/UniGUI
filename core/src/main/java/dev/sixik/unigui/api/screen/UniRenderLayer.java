@@ -1,13 +1,7 @@
 package dev.sixik.unigui.api.screen;
 
 import dev.sixik.unigui.api.core.UIContext;
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.posteffect.UiPostEffectChain;
 import dev.sixik.unigui.api.posteffect.UiPostEffects;
 import dev.sixik.unigui.api.render.UiRenderPolicy;
@@ -294,6 +288,10 @@ public final class UniRenderLayer implements AutoCloseable {
         runtimeAttached = true;
     }
 
+    private void ensureOpen() {
+        if (closed) throw new IllegalStateException("Render layer is already closed");
+    }
+
     @AiDoc(
             summary = "Internal runtime control callback for invalidating cached rendering on the attached layer.",
             purpose = "Enables bidirectional control between UniRenderLayer and the underlying engine runtime.",
@@ -302,9 +300,5 @@ public final class UniRenderLayer implements AutoCloseable {
     )
     public interface RuntimeLayerControl extends Runnable {
         void invalidate();
-    }
-
-    private void ensureOpen() {
-        if (closed) throw new IllegalStateException("Render layer is already closed");
     }
 }

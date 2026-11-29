@@ -1,6 +1,16 @@
 package dev.sixik.unigui.api.input;
 
-/** Standard mouse cursor shapes supported by UI backends. */
+import dev.sixik.unigui.api.docs.AiDoc;
+
+/**
+ * Standard mouse cursor shapes supported by UI backends.
+ */
+@AiDoc(
+        summary = "Standard mouse cursor shapes exposed by UniGUI backends.",
+        purpose = "Lets widgets request a consistent cursor shape (pointer, text, resize handles) independent of the windowing library.",
+        useWhen = {"Returning a cursor shape from Widget.cursor() or applying a cursor in a host backend."},
+        related = {"InputHandle", "HoverManager"}
+)
 public enum MouseCursor {
     DEFAULT,
     POINTER,
@@ -8,8 +18,12 @@ public enum MouseCursor {
     CROSSHAIR,
     RESIZE_HORIZONTAL,
     RESIZE_VERTICAL,
-    /** Диагональное изменение размера «северо-запад — юго-восток» (углы верх-лево и низ-право). */
+    /**
+     * Diagonal resize along the northwest-southeast axis (top-left and bottom-right corners).
+     */
     RESIZE_NWSE,
-    /** Диагональное изменение размера «северо-восток — юго-запад» (углы верх-право и низ-лево). */
+    /**
+     * Diagonal resize along the northeast-southwest axis (top-right and bottom-left corners).
+     */
     RESIZE_NESW
 }

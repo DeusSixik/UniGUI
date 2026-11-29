@@ -1,13 +1,6 @@
 package dev.sixik.unigui.api.math;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.docs.WikiThrows;
+import dev.sixik.unigui.api.docs.*;
 
 /**
  * Read-only access to a 4-by-4 matrix that acts on column vectors from the left.
@@ -34,7 +27,7 @@ public interface Mat4View {
     /**
      * Reads a matrix element.
      *
-     * @param row row index from 0 to 3.
+     * @param row    row index from 0 to 3.
      * @param column column index from 0 to 3.
      * @return the element value.
      * @throws IndexOutOfBoundsException if either index is outside its range.

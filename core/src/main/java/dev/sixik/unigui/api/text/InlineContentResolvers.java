@@ -5,18 +5,18 @@ import dev.sixik.unigui.api.docs.AiDoc;
 import java.util.Map;
 
 /**
- * Фасад для подключения string-to-rich-text resolver'ов.
+ * Facade for plugging in string-to-rich-text resolvers.
  *
- * <p>Базовые виджеты не должны знать синтаксис marker'ов. Вместо этого {@link RichText#resolve(String)}
- * обращается к resolver'у, активному в текущем thread-local scope. Экран, XML loader или мод может
- * временно установить resolver через {@link #push(InlineContentResolver)}, создать нужные виджеты и
- * затем автоматически восстановить предыдущий resolver.</p>
+ * <p>Base widgets do not need to know marker syntax. Instead, {@link RichText#resolve(String)}
+ * delegates to the resolver active in the current thread-local scope. A screen, XML loader, or
+ * mod can temporarily install a resolver via {@link #push(InlineContentResolver)}, construct the
+ * desired widgets, and automatically restore the previous resolver afterward.</p>
  *
- * <p>Вне scope используется глобальный реестр {@link InlineMarkers}: маркеры зарегистрированных типов
- * разбираются везде. Чтобы временно отключить разбор, используйте {@code push(plain())}.</p>
+ * <p>Outside of a scope, the global {@link InlineMarkers} registry is used: markers of registered
+ * types are parsed everywhere. To temporarily disable parsing, use {@code push(plain())}.</p>
  *
- * <p>Встроенный helper {@link #textureMarkers(InlineTextureResolver)} поддерживает простой demo/runtime
- * формат:</p>
+ * <p>The built-in {@link #textureMarkers(InlineTextureResolver)} helper supports a simple
+ * demo/runtime format:</p>
  *
  * <ul>
  *     <li>{@code {icon:path/to/texture.png}}</li>
@@ -24,8 +24,8 @@ import java.util.Map;
  *     <li>{@code {icon:path/to/texture.png@12x8}}</li>
  * </ul>
  *
- * <p>Свои типы marker'ов (item icons, клавиши, SDM shop assets) регистрируются в {@link InlineMarkers};
- * texture-resolver'ы отсюда отдают неизвестные им типы глобальному реестру.</p>
+ * <p>Custom marker types (item icons, key bindings, SDM shop assets) are registered in
+ * {@link InlineMarkers}; texture resolvers created here forward unknown types to the global registry.</p>
  */
 @AiDoc(
         summary = "Global registry and scope management for active InlineContentResolver instances.",
@@ -40,17 +40,17 @@ public final class InlineContentResolvers {
     }
 
     /**
-     * @return resolver без inline-разбора
+     * @return resolver without inline parsing
      */
     public static InlineContentResolver plain() {
         return InlineContentResolver.PLAIN;
     }
 
     /**
-     * Возвращает resolver, активный в текущем scope.
+     * Returns the resolver active in the current scope.
      *
-     * @return resolver текущего scope, иначе глобальный {@link InlineMarkers#resolver()}, если в нём есть типы,
-     * иначе {@link InlineContentResolver#PLAIN}
+     * @return the current scope's resolver, otherwise the global {@link InlineMarkers#resolver()}
+     * if any types are registered, otherwise {@link InlineContentResolver#PLAIN}
      */
     public static InlineContentResolver current() {
         InlineContentResolver resolver = CURRENT.get();
@@ -59,20 +59,20 @@ public final class InlineContentResolvers {
     }
 
     /**
-     * Разбирает строку через текущий resolver.
+     * Parses a string using the current resolver.
      *
-     * @param text исходная строка
-     * @return rich-text после текущего resolver'а
+     * @param text source string
+     * @return rich text produced by the current resolver
      */
     public static RichText resolve(String text) {
         return current().resolve(text);
     }
 
     /**
-     * Делает resolver активным до закрытия возвращённого scope.
+     * Activates a resolver until the returned scope is closed.
      *
-     * @param resolver новый resolver или {@code null}, чтобы временно отключить разбор (включая глобальный реестр)
-     * @return scope, который восстанавливает предыдущий resolver при закрытии
+     * @param resolver new resolver, or {@code null} to temporarily disable parsing (including the global registry)
+     * @return scope that restores the previous resolver on close
      */
     public static InlineContentResolverScope push(InlineContentResolver resolver) {
         InlineContentResolver previous = CURRENT.get();
@@ -89,28 +89,28 @@ public final class InlineContentResolvers {
     }
 
     /**
-     * Создаёт resolver для marker'ов {@code {icon:id}} и {@code {texture:id}}.
+     * Creates a resolver for {@code {icon:id}} and {@code {texture:id}} markers.
      *
-     * <p>Иконка без {@code @size} получает 1em и масштабируется вместе с текстом. Иконки не окрашиваются
-     * цветом текста. Маркеры других типов разбираются глобальным {@link InlineMarkers}.</p>
+     * <p>An icon without {@code @size} defaults to 1em and scales with the text. Icons are not
+     * tinted by the text color. Markers of other types are delegated to the global {@link InlineMarkers}.</p>
      *
-     * @param textureResolver поставщик texture-handle'ов
-     * @return resolver с размером иконки по умолчанию
+     * @param textureResolver texture handle provider
+     * @return resolver with default icon sizing
      */
     public static InlineContentResolver textureMarkers(InlineTextureResolver textureResolver) {
         return textureMarkers(textureResolver, InlineSize.DEFAULT, false);
     }
 
     /**
-     * Создаёт resolver для texture marker'ов с заданным размером по умолчанию.
+     * Creates a resolver for texture markers with the specified default size.
      *
-     * <p>Размер можно переопределить прямо в marker'е через {@code @N} или {@code @WxH}. Если texture
-     * resolver вернул {@code null}, marker остаётся обычным текстом, чтобы ошибка ассета не ломала
-     * весь label.</p>
+     * <p>The size can be overridden directly in a marker via {@code @N} or {@code @WxH}. If the
+     * texture resolver returns {@code null}, the marker remains literal text so a missing asset
+     * does not break the entire label.</p>
      *
-     * @param textureResolver поставщик texture-handle'ов
-     * @param defaultSize размер иконки по умолчанию в UI-пикселях (абсолютный, не следует за текстом)
-     * @return resolver для строковых marker'ов
+     * @param textureResolver texture handle provider
+     * @param defaultSize     default icon size in UI pixels (absolute, does not follow text size)
+     * @return resolver for string markers
      */
     public static InlineContentResolver textureMarkers(InlineTextureResolver textureResolver, float defaultSize) {
         InlineSize size = Float.isFinite(defaultSize) && defaultSize > 0.0f
@@ -120,12 +120,12 @@ public final class InlineContentResolvers {
     }
 
     /**
-     * Создаёт resolver для {@code {icon:id}} и {@code {texture:id}} с полным контролем.
+     * Creates a resolver for {@code {icon:id}} and {@code {texture:id}} with full configuration.
      *
-     * @param textureResolver поставщик texture-handle'ов
-     * @param defaultSize размер маркера без {@code @size}; {@code null} — 1em
-     * @param tint {@code true}, чтобы окрашивать иконки цветом текста
-     * @return resolver для строковых marker'ов
+     * @param textureResolver texture handle provider
+     * @param defaultSize     marker size when {@code @size} is omitted; {@code null} means 1em
+     * @param tint            {@code true} to tint icons with the text color
+     * @return resolver for string markers
      */
     public static InlineContentResolver textureMarkers(InlineTextureResolver textureResolver, InlineSize defaultSize,
                                                        boolean tint) {

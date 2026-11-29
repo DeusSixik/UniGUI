@@ -5,16 +5,16 @@ import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 
 /**
- * Вершина произвольного {@link DrawMesh}.
+ * Vertex of an arbitrary {@link DrawMesh}.
  *
- * <p>Цвет snapshot'ится в конструкторе, чтобы последующие изменения mutable color-объекта не меняли
- * уже записанную draw-команду.</p>
+ * <p>The color is snapshotted in the constructor so subsequent mutations to a mutable color object do not
+ * alter an already recorded draw command.</p>
  *
- * @param x X-координата вершины
- * @param y Y-координата вершины
- * @param u U-координата текстуры
- * @param v V-координата текстуры
- * @param color цвет вершины
+ * @param x     vertex X coordinate
+ * @param y     vertex Y coordinate
+ * @param u     texture U coordinate
+ * @param v     texture V coordinate
+ * @param color vertex color
  */
 @AiDoc(
         summary = "Individual vertex descriptor combining position (x, y), texture coordinates (u, v), and vertex tint color.",
@@ -30,26 +30,28 @@ import dev.sixik.unigui.api.math.MutableColor;
         related = {"DrawMesh", "DrawPoint", "RibbonMesh"}
 )
 public record DrawVertex(float x, float y, float u, float v, ColorView color) {
-    /** Нормализует цвет вершины в immutable snapshot. */
+    /**
+     * Normalizes vertex color into an immutable snapshot.
+     */
     public DrawVertex {
         color = color == null ? new MutableColor() : new MutableColor(color.r(), color.g(), color.b(), color.a());
     }
 
     /**
-     * Создаёт вершину без явных texture coordinates.
+     * Creates a vertex without explicit texture coordinates.
      *
-     * @param x X-координата
-     * @param y Y-координата
-     * @param color цвет вершины
+     * @param x     X coordinate
+     * @param y     Y coordinate
+     * @param color vertex color
      */
     public DrawVertex(float x, float y, ColorView color) {
         this(x, y, 0.0f, 0.0f, color);
     }
 
     /**
-     * Создаёт независимую копию вершины.
+     * Creates an independent copy of the vertex.
      *
-     * @return новая вершина с теми же значениями
+     * @return new vertex with the same values
      */
     public DrawVertex copy() {
         return new DrawVertex(x, y, u, v, color);

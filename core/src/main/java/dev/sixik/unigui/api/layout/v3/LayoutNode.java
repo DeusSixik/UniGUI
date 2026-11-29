@@ -3,51 +3,51 @@ package dev.sixik.unigui.api.layout.v3;
 import dev.sixik.unigui.api.layout.LayoutConstraints;
 import dev.sixik.unigui.api.layout.LayoutSize;
 import dev.sixik.unigui.api.layout.LayoutStyle;
-
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 
 /**
- * Неизменяемый узел дерева компоновки V3.
+ * Immutable V3 layout tree node.
  */
 public final class LayoutNode {
     /**
-     * Идентификатор узла в дереве компоновки.
+     * Node identifier in the layout tree.
      */
     private final LayoutNodeId id;
     /**
-     * Отладочное имя узла для логов и дампов дерева.
+     * Debug node name for logs and tree dumps.
      */
     private final String debugName;
     /**
-     * Снимок стиля узла, неизменяемый на время прохода компоновки.
+     * Node style snapshot, immutable for the duration of a layout pass.
      */
     private final LayoutStyleSnapshot style;
     /**
-     * Функция измерения содержимого листа; NONE, если измерение не нужно.
+     * Leaf content measurement function; NONE if measurement is not needed.
      */
     private final LayoutMeasureFunc measureFunc;
     /**
-     * Baseline контента от cross-start края border box или {@code NaN}.
+     * Content baseline measured from the cross-start edge of the border box, or {@code NaN}.
      */
     private final float baseline;
     /**
-     * Минимальный контентный размер для intrinsic-раскладки или {@code null}.
+     * Minimum content size for intrinsic layout, or {@code null}.
      */
     private final LayoutSize minContentSize;
     /**
-     * Максимальный контентный размер для intrinsic-раскладки или {@code null}.
+     * Maximum content size for intrinsic layout, or {@code null}.
      */
     private final LayoutSize maxContentSize;
     /**
-     * Дочерние узлы дерева компоновки.
+     * Child nodes in the layout tree.
      */
     private final List<LayoutNode> children;
 
     /**
-     * Создаёт узел из накопленного строителем состояния.
+     * Creates a node from the accumulated builder state.
      */
     private LayoutNode(Builder builder) {
         this.id = Objects.requireNonNull(builder.id, "id");
@@ -63,77 +63,77 @@ public final class LayoutNode {
     }
 
     /**
-     * Создаёт строитель узла с заданным строковым идентификатором.
+     * Creates a node builder with the given string identifier.
      */
     public static Builder builder(String id) {
         return builder(LayoutNodeId.of(id));
     }
 
     /**
-     * Создаёт строитель узла с заданным идентификатором.
+     * Creates a node builder with the given identifier.
      */
     public static Builder builder(LayoutNodeId id) {
         return new Builder(id);
     }
 
     /**
-     * Возвращает идентификатор узла.
+     * Returns the node identifier.
      */
     public LayoutNodeId id() {
         return id;
     }
 
     /**
-     * Возвращает отладочное имя узла.
+     * Returns the debug name of the node.
      */
     public String debugName() {
         return debugName;
     }
 
     /**
-     * Возвращает снимок стиля узла.
+     * Returns the node style snapshot.
      */
     public LayoutStyleSnapshot style() {
         return style;
     }
 
     /**
-     * Возвращает функцию измерения содержимого листа.
+     * Returns the leaf content measurement function.
      */
     public LayoutMeasureFunc measureFunc() {
         return measureFunc;
     }
 
     /**
-     * Возвращает baseline контента от cross-start края border box или {@code NaN}.
+     * Returns the content baseline from the cross-start edge of the border box, or {@code NaN}.
      */
     public float baseline() {
         return baseline;
     }
 
     /**
-     * Возвращает минимальный контентный размер или {@code null}.
+     * Returns the minimum content size, or {@code null}.
      */
     public LayoutSize minContentSize() {
         return minContentSize;
     }
 
     /**
-     * Возвращает максимальный контентный размер или {@code null}.
+     * Returns the maximum content size, or {@code null}.
      */
     public LayoutSize maxContentSize() {
         return maxContentSize;
     }
 
     /**
-     * Возвращает дочерние элементы, связанные с этим объектом.
+     * Returns the child nodes associated with this node.
      */
     public List<LayoutNode> children() {
         return children;
     }
 
     /**
-     * Проверяет, является ли узел листом (без детей).
+     * Checks whether this node is a leaf (has no children).
      */
     public boolean leaf() {
         return children.isEmpty();
@@ -141,47 +141,47 @@ public final class LayoutNode {
 
     public static final class Builder {
         /**
-         * Идентификатор строящегося узла.
+         * Identifier of the node being built.
          */
         private final LayoutNodeId id;
         /**
-         * Отладочное имя; по умолчанию совпадает с идентификатором.
+         * Accumulated child nodes.
+         */
+        private final List<LayoutNode> children = new ObjectArrayList<>();
+        /**
+         * Debug name; defaults to the node identifier.
          */
         private String debugName;
         /**
-         * Снимок стиля; по умолчанию стиль по умолчанию.
+         * Style snapshot; defaults to the default style.
          */
         private LayoutStyleSnapshot style;
         /**
-         * Функция измерения листа; по умолчанию {@code NONE}.
+         * Leaf measurement function; defaults to {@code NONE}.
          */
         private LayoutMeasureFunc measureFunc;
         /**
-         * Baseline контента от cross-start края border box или {@code NaN}.
+         * Content baseline from the cross-start edge of the border box, or {@code NaN}.
          */
         private float baseline = Float.NaN;
         /**
-         * Минимальный контентный размер для intrinsic-раскладки или {@code null}.
+         * Minimum content size for intrinsic layout, or {@code null}.
          */
         private LayoutSize minContentSize;
         /**
-         * Максимальный контентный размер для intrinsic-раскладки или {@code null}.
+         * Maximum content size for intrinsic layout, or {@code null}.
          */
         private LayoutSize maxContentSize;
-        /**
-         * Накапливаемые дочерние узлы.
-         */
-        private final List<LayoutNode> children = new ObjectArrayList<>();
 
         /**
-         * Создаёт строитель для узла с заданным идентификатором.
+         * Creates a builder for a node with the given identifier.
          */
         private Builder(LayoutNodeId id) {
             this.id = Objects.requireNonNull(id, "id");
         }
 
         /**
-         * Задаёт отладочное имя узла.
+         * Sets the debug name of the node.
          */
         public Builder debugName(String debugName) {
             this.debugName = debugName;
@@ -189,7 +189,7 @@ public final class LayoutNode {
         }
 
         /**
-         * Задаёт снимок стиля узла.
+         * Sets the node style snapshot.
          */
         public Builder style(LayoutStyleSnapshot style) {
             this.style = style == null ? LayoutStyleSnapshot.defaults() : style;
@@ -197,21 +197,21 @@ public final class LayoutNode {
         }
 
         /**
-         * Задаёт стиль узла из изменяемого {@code LayoutStyle}.
+         * Sets the node style from a mutable {@code LayoutStyle}.
          */
         public Builder style(LayoutStyle style) {
             return style(LayoutStyleMapper.from(style));
         }
 
         /**
-         * Задаёт стиль узла из ограничений старого формата.
+         * Sets the node style from legacy constraints.
          */
         public Builder legacyConstraints(LayoutConstraints constraints) {
             return style(LayoutStyleMapper.from(constraints));
         }
 
         /**
-         * Измеряет размер элемента или текста в заданном контексте.
+         * Measures element or text size in a given layout context.
          */
         public Builder measure(LayoutMeasureFunc measureFunc) {
             this.measureFunc = measureFunc == null ? LayoutMeasureFunc.NONE : measureFunc;
@@ -219,7 +219,7 @@ public final class LayoutNode {
         }
 
         /**
-         * Задаёт baseline контента от cross-start края border box.
+         * Sets the content baseline from the cross-start edge of the border box.
          */
         public Builder baseline(float baseline) {
             this.baseline = baseline;
@@ -227,7 +227,7 @@ public final class LayoutNode {
         }
 
         /**
-         * Задаёт минимальный контентный размер для intrinsic-раскладки.
+         * Sets the minimum content size for intrinsic layout.
          */
         public Builder minContentSize(LayoutSize minContentSize) {
             this.minContentSize = minContentSize;
@@ -235,7 +235,7 @@ public final class LayoutNode {
         }
 
         /**
-         * Задаёт максимальный контентный размер для intrinsic-раскладки.
+         * Sets the maximum content size for intrinsic layout.
          */
         public Builder maxContentSize(LayoutSize maxContentSize) {
             this.maxContentSize = maxContentSize;
@@ -243,7 +243,7 @@ public final class LayoutNode {
         }
 
         /**
-         * Добавляет дочерний узел; {@code null} игнорируется.
+         * Adds a child node; {@code null} is ignored.
          */
         public Builder child(LayoutNode child) {
             if (child != null) {
@@ -253,12 +253,12 @@ public final class LayoutNode {
         }
 
         /**
-         * Добавляет несколько дочерних узлов; {@code null}-коллекция игнорируется.
+         * Adds multiple child nodes; a {@code null} collection is ignored.
          */
         public Builder children(Collection<LayoutNode> children) {
             if (children != null) {
                 for (LayoutNode child : children) {
-                    /** Добавляет очередной дочерний узел. */
+                    /** Adds the next child node. */
                     child(child);
                 }
             }
@@ -266,7 +266,7 @@ public final class LayoutNode {
         }
 
         /**
-         * Строит неизменяемый узел из накопленного состояния.
+         * Builds an immutable node from the accumulated state.
          */
         public LayoutNode build() {
             return new LayoutNode(this);

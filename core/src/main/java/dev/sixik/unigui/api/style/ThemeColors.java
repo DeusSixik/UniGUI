@@ -1,15 +1,25 @@
 package dev.sixik.unigui.api.style;
 
+import dev.sixik.unigui.api.docs.AiDoc;
 import dev.sixik.unigui.api.math.ColorView;
 
 import java.util.Objects;
 
 /**
- * Неизменяемая группа цветовых токенов темы.
+ * Immutable group of color design tokens for a theme.
  *
- * <p>Цвета хранятся как снимки компонентов {@link ColorView}; переданный
- * изменяемый цвет не может поменять уже созданную группу.</p>
+ * <p>Colors are stored as component snapshots of {@link ColorView}; mutating a passed-in
+ * color instance after building cannot alter an existing group.</p>
  */
+@AiDoc(
+        summary = "Immutable palette of semantic surface, border, text, accent, and status color tokens.",
+        purpose = "Stores snapshotted `ColorView` tokens used by `ThemeTokens` to populate default widget state colors.",
+        useWhen = "Customize or inspect theme palette colors inside `ThemeTokens`.",
+        criticalRules = {
+                "All color tokens are defensively copied as immutable RGBA snapshots on `build()`.",
+                "None of the color tokens may be null; use `toBuilder()` to derive a modified palette."
+        },
+        related = {"ThemeTokens", "ThemeShapes", "ThemeSpacing", "ThemeTypography", "ColorView"})
 public final class ThemeColors {
     private final ColorView surface;
     private final ColorView surfaceHover;
@@ -48,129 +58,10 @@ public final class ThemeColors {
     }
 
     /**
-     * @return builder с нейтральными тёмными значениями по умолчанию
+     * @return builder initialized with neutral dark default colors
      */
     public static Builder builder() {
         return new Builder();
-    }
-
-    /**
-     * @return builder, инициализированный значениями группы
-     */
-    public Builder toBuilder() {
-        return new Builder(this);
-    }
-
-    /**
-     * @return цвет базовой поверхности
-     */
-    public ColorView surface() {
-        return surface;
-    }
-
-    /**
-     * @return цвет поверхности при наведении
-     */
-    public ColorView surfaceHover() {
-        return surfaceHover;
-    }
-
-    /**
-     * @return цвет поверхности в нажатом состоянии
-     */
-    public ColorView surfacePressed() {
-        return surfacePressed;
-    }
-
-    /**
-     * @return цвет выбранной поверхности
-     */
-    public ColorView surfaceSelected() {
-        return surfaceSelected;
-    }
-
-    /**
-     * @return цвет отключённой поверхности
-     */
-    public ColorView surfaceDisabled() {
-        return surfaceDisabled;
-    }
-
-    /**
-     * @return обычный цвет границы
-     */
-    public ColorView border() {
-        return border;
-    }
-
-    /**
-     * @return усиленный цвет границы
-     */
-    public ColorView borderStrong() {
-        return borderStrong;
-    }
-
-    /**
-     * @return цвет границы отключённого элемента
-     */
-    public ColorView borderDisabled() {
-        return borderDisabled;
-    }
-
-    /**
-     * @return основной цвет текста
-     */
-    public ColorView textPrimary() {
-        return textPrimary;
-    }
-
-    /**
-     * @return вторичный цвет текста
-     */
-    public ColorView textSecondary() {
-        return textSecondary;
-    }
-
-    /**
-     * @return приглушённый цвет текста
-     */
-    public ColorView textMuted() {
-        return textMuted;
-    }
-
-    /**
-     * @return цвет текста на акцентной поверхности
-     */
-    public ColorView textOnAccent() {
-        return textOnAccent;
-    }
-
-    /**
-     * @return основной акцентный цвет
-     */
-    public ColorView accent() {
-        return accent;
-    }
-
-    /**
-     * @return акцентный цвет при наведении
-     */
-    public ColorView accentHover() {
-        return accentHover;
-    }
-
-    /**
-     * @return приглушённый акцентный цвет
-     */
-    public ColorView accentDim() {
-        return accentDim;
-    }
-
-    /**
-     * @return цвет успешного состояния
-     */
-    public ColorView success() {
-        return success;
     }
 
     private static ColorView copy(ColorView value) {
@@ -179,7 +70,126 @@ public final class ThemeColors {
     }
 
     /**
-     * Изменяемый сборщик цветовых токенов до публикации снимка.
+     * @return builder initialized with this group's values
+     */
+    public Builder toBuilder() {
+        return new Builder(this);
+    }
+
+    /**
+     * @return base surface color
+     */
+    public ColorView surface() {
+        return surface;
+    }
+
+    /**
+     * @return hovered surface color
+     */
+    public ColorView surfaceHover() {
+        return surfaceHover;
+    }
+
+    /**
+     * @return pressed surface color
+     */
+    public ColorView surfacePressed() {
+        return surfacePressed;
+    }
+
+    /**
+     * @return selected surface color
+     */
+    public ColorView surfaceSelected() {
+        return surfaceSelected;
+    }
+
+    /**
+     * @return disabled surface color
+     */
+    public ColorView surfaceDisabled() {
+        return surfaceDisabled;
+    }
+
+    /**
+     * @return default border color
+     */
+    public ColorView border() {
+        return border;
+    }
+
+    /**
+     * @return emphasized border color
+     */
+    public ColorView borderStrong() {
+        return borderStrong;
+    }
+
+    /**
+     * @return disabled border color
+     */
+    public ColorView borderDisabled() {
+        return borderDisabled;
+    }
+
+    /**
+     * @return primary text color
+     */
+    public ColorView textPrimary() {
+        return textPrimary;
+    }
+
+    /**
+     * @return secondary text color
+     */
+    public ColorView textSecondary() {
+        return textSecondary;
+    }
+
+    /**
+     * @return muted text color
+     */
+    public ColorView textMuted() {
+        return textMuted;
+    }
+
+    /**
+     * @return text color placed on top of the accent surface
+     */
+    public ColorView textOnAccent() {
+        return textOnAccent;
+    }
+
+    /**
+     * @return primary accent color
+     */
+    public ColorView accent() {
+        return accent;
+    }
+
+    /**
+     * @return hovered accent color
+     */
+    public ColorView accentHover() {
+        return accentHover;
+    }
+
+    /**
+     * @return dimmed accent color
+     */
+    public ColorView accentDim() {
+        return accentDim;
+    }
+
+    /**
+     * @return success state color
+     */
+    public ColorView success() {
+        return success;
+    }
+
+    /**
+     * Mutable builder for color tokens prior to publishing an immutable snapshot.
      */
     public static final class Builder {
         private ColorView surface = color(0x1B, 0x1F, 0x26, 235);
@@ -221,8 +231,16 @@ public final class ThemeColors {
             success = source.success;
         }
 
+        private static ColorView require(ColorView value) {
+            return Objects.requireNonNull(value, "color token");
+        }
+
+        private static ColorView color(int r, int g, int b, int a) {
+            return new ImmutableColor(r / 255.0f, g / 255.0f, b / 255.0f, a / 255.0f);
+        }
+
         /**
-         * Задаёт базовый цвет поверхности.
+         * Sets the base surface color.
          */
         public Builder surface(ColorView value) {
             surface = require(value);
@@ -230,7 +248,7 @@ public final class ThemeColors {
         }
 
         /**
-         * Задаёт цвет поверхности при наведении.
+         * Sets the hovered surface color.
          */
         public Builder surfaceHover(ColorView value) {
             surfaceHover = require(value);
@@ -238,7 +256,7 @@ public final class ThemeColors {
         }
 
         /**
-         * Задаёт цвет поверхности в нажатом состоянии.
+         * Sets the pressed surface color.
          */
         public Builder surfacePressed(ColorView value) {
             surfacePressed = require(value);
@@ -246,7 +264,7 @@ public final class ThemeColors {
         }
 
         /**
-         * Задаёт цвет выбранной поверхности.
+         * Sets the selected surface color.
          */
         public Builder surfaceSelected(ColorView value) {
             surfaceSelected = require(value);
@@ -254,7 +272,7 @@ public final class ThemeColors {
         }
 
         /**
-         * Задаёт цвет отключённой поверхности.
+         * Sets the disabled surface color.
          */
         public Builder surfaceDisabled(ColorView value) {
             surfaceDisabled = require(value);
@@ -262,7 +280,7 @@ public final class ThemeColors {
         }
 
         /**
-         * Задаёт обычный цвет границы.
+         * Sets the default border color.
          */
         public Builder border(ColorView value) {
             border = require(value);
@@ -270,7 +288,7 @@ public final class ThemeColors {
         }
 
         /**
-         * Задаёт усиленный цвет границы.
+         * Sets the emphasized border color.
          */
         public Builder borderStrong(ColorView value) {
             borderStrong = require(value);
@@ -278,7 +296,7 @@ public final class ThemeColors {
         }
 
         /**
-         * Задаёт цвет отключённой границы.
+         * Sets the disabled border color.
          */
         public Builder borderDisabled(ColorView value) {
             borderDisabled = require(value);
@@ -286,7 +304,7 @@ public final class ThemeColors {
         }
 
         /**
-         * Задаёт основной цвет текста.
+         * Sets the primary text color.
          */
         public Builder textPrimary(ColorView value) {
             textPrimary = require(value);
@@ -294,7 +312,7 @@ public final class ThemeColors {
         }
 
         /**
-         * Задаёт вторичный цвет текста.
+         * Sets the secondary text color.
          */
         public Builder textSecondary(ColorView value) {
             textSecondary = require(value);
@@ -302,7 +320,7 @@ public final class ThemeColors {
         }
 
         /**
-         * Задаёт приглушённый цвет текста.
+         * Sets the muted text color.
          */
         public Builder textMuted(ColorView value) {
             textMuted = require(value);
@@ -310,7 +328,7 @@ public final class ThemeColors {
         }
 
         /**
-         * Задаёт цвет текста на акцентной поверхности.
+         * Sets the text color placed on top of the accent surface.
          */
         public Builder textOnAccent(ColorView value) {
             textOnAccent = require(value);
@@ -318,7 +336,7 @@ public final class ThemeColors {
         }
 
         /**
-         * Задаёт основной акцентный цвет.
+         * Sets the primary accent color.
          */
         public Builder accent(ColorView value) {
             accent = require(value);
@@ -326,7 +344,7 @@ public final class ThemeColors {
         }
 
         /**
-         * Задаёт акцентный цвет при наведении.
+         * Sets the hovered accent color.
          */
         public Builder accentHover(ColorView value) {
             accentHover = require(value);
@@ -334,7 +352,7 @@ public final class ThemeColors {
         }
 
         /**
-         * Задаёт приглушённый акцентный цвет.
+         * Sets the dimmed accent color.
          */
         public Builder accentDim(ColorView value) {
             accentDim = require(value);
@@ -342,7 +360,7 @@ public final class ThemeColors {
         }
 
         /**
-         * Задаёт цвет успешного состояния.
+         * Sets the success state color.
          */
         public Builder success(ColorView value) {
             success = require(value);
@@ -350,18 +368,10 @@ public final class ThemeColors {
         }
 
         /**
-         * @return неизменяемая группа цветов
+         * @return immutable color token group
          */
         public ThemeColors build() {
             return new ThemeColors(this);
-        }
-
-        private static ColorView require(ColorView value) {
-            return Objects.requireNonNull(value, "color token");
-        }
-
-        private static ColorView color(int r, int g, int b, int a) {
-            return new ImmutableColor(r / 255.0f, g / 255.0f, b / 255.0f, a / 255.0f);
         }
     }
 

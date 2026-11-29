@@ -3,11 +3,11 @@ package dev.sixik.unigui.api.text;
 import dev.sixik.unigui.api.docs.AiDoc;
 
 /**
- * Вертикальное выравнивание атомарного inline-контента внутри строки текста.
+ * Vertical alignment of atomic inline content within a line of text.
  *
- * <p>Inline-span не является дочерним виджетом: он участвует в измерении строки как один
- * неделимый символ и получает финальные bounds только на этапе рендера. Это выравнивание
- * определяет, куда поставить эти bounds относительно высоты текущей строки.</p>
+ * <p>An inline span is not a child widget: it participates in line measurement as an indivisible
+ * character and receives its final bounds only at render time. This alignment determines where
+ * those bounds are placed relative to the current line height.</p>
  *
  * @see InlineContentSpan
  * @see InlineContentContext
@@ -20,23 +20,23 @@ import dev.sixik.unigui.api.docs.AiDoc;
 )
 public enum InlineContentAlignment {
     /**
-     * Центрирует inline-контент по высоте строки.
+     * Centers inline content vertically within the line height.
      */
     CENTER,
 
     /**
-     * Прижимает inline-контент к верхней границе строки.
+     * Aligns inline content to the top edge of the line.
      */
     TEXT_TOP,
 
     /**
-     * Прижимает inline-контент к нижней границе строки.
+     * Aligns inline content to the bottom edge of the line.
      */
     TEXT_BOTTOM,
 
     /**
-     * Ставит нижний край inline-контента на baseline соседнего текста, как у обычной буквы.
-     * Если в строке нет текстового run'а, ведёт себя как {@link #CENTER}.
+     * Places the bottom edge of the inline content on the baseline of adjacent text, like a regular glyph.
+     * If the line contains no text runs, behaves like {@link #CENTER}.
      */
     BASELINE
 }

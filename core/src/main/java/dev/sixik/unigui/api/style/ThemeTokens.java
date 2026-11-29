@@ -1,21 +1,16 @@
 package dev.sixik.unigui.api.style;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 
 /**
- * Неизменяемый снимок визуальных токенов темы.
+ * Immutable snapshot of theme visual design tokens.
  *
- * <p>Токены являются последним style-fallback: правило {@link StylePack} и локальный стиль
- * имеют приоритет. Снимок безопасно переиспользовать в нескольких UI-деревьях.</p>
+ * <p>Tokens act as the lowest-priority style fallback: {@link StylePack} rules and local widget
+ * styles take precedence. Snapshots are safe to share across multiple UI trees.</p>
  */
 @AiDoc(
         summary = "Immutable design-token snapshot for colors, shapes, typography, and spacing.",
@@ -53,10 +48,8 @@ import java.util.function.Consumer;
 @WikiExample(title = "<key:theme.tokens.example.custom.title>",
         code = "<key:theme.tokens.example.custom.code>", order = 10)
 public final class ThemeTokens {
-    private static final AtomicLong NEXT_VERSION = new AtomicLong();
-
     /**
-     * Пустой снимок, который не подставляет значения поверх переданного fallback.
+     * Empty snapshot that supplies no values over the caller-provided fallback.
      */
     public static final ThemeTokens EMPTY = new ThemeTokens(
             ThemeColors.builder().build(),
@@ -65,7 +58,7 @@ public final class ThemeTokens {
             ThemeSpacing.builder().build(),
             0L,
             false);
-
+    private static final AtomicLong NEXT_VERSION = new AtomicLong();
     private final ThemeColors colors;
     private final ThemeShapes shapes;
     private final ThemeTypography typography;
@@ -90,7 +83,7 @@ public final class ThemeTokens {
     }
 
     /**
-     * @return builder нового активного снимка токенов
+     * @return builder for a new active token snapshot
      */
     @AiDoc(section = "Creation", sectionOrder = 10, order = 10,
             summary = "Starts a builder for an active immutable token snapshot.")
@@ -102,7 +95,7 @@ public final class ThemeTokens {
     }
 
     /**
-     * @return стандартный активный снимок с нейтральной тёмной палитрой
+     * @return standard active snapshot with a neutral dark palette
      */
     @AiDoc(section = "Creation", sectionOrder = 10, order = 20,
             summary = "Creates the active neutral dark default token set.")
@@ -114,44 +107,44 @@ public final class ThemeTokens {
     }
 
     /**
-     * @return группа цветовых токенов
+     * @return color token group
      */
     public ThemeColors colors() {
         return colors;
     }
 
     /**
-     * @return группа токенов форм
+     * @return shape token group
      */
     public ThemeShapes shapes() {
         return shapes;
     }
 
     /**
-     * @return группа типографических токенов
+     * @return typography token group
      */
     public ThemeTypography typography() {
         return typography;
     }
 
     /**
-     * @return группа токенов отступов
+     * @return spacing token group
      */
     public ThemeSpacing spacing() {
         return spacing;
     }
 
     /**
-     * @return версия снимка для invalidation и кэшей
+     * @return snapshot version for invalidation and caching
      */
     public long version() {
         return version;
     }
 
     /**
-     * Возвращает token-слой в формате {@link Style} для объединения с существующим каскадом.
+     * Exposes the token layer as a {@link Style} for composition with the existing cascade.
      *
-     * @return неизменяемый стиль токенов или {@link Style#EMPTY} для пустого снимка
+     * @return immutable token style or {@link Style#EMPTY} for the empty snapshot
      */
     @AiDoc(section = "Integration", sectionOrder = 20, order = 10,
             summary = "Exposes mapped tokens as a read-only style layer for cascade composition.")
@@ -163,13 +156,13 @@ public final class ThemeTokens {
     }
 
     /**
-     * Возвращает токен как значение style-свойства.
+     * Looks up a token as a style property value.
      *
-     * @param key      ключ свойства
-     * @param state    состояние виджета
-     * @param fallback значение предыдущего слоя
-     * @param <T>      тип свойства
-     * @return токен или переданный fallback
+     * @param key      property key
+     * @param state    widget state
+     * @param fallback value from the previous layer or caller fallback
+     * @param <T>      property value type
+     * @return token value or the provided fallback
      */
     @SuppressWarnings("unchecked")
     public <T> T get(StyleKey<T> key, WidgetState state, T fallback) {
@@ -177,7 +170,7 @@ public final class ThemeTokens {
         if (!active) return fallback;
         WidgetState normalized = state == null ? WidgetState.NORMAL : state;
         Object value = valueFor(key, normalized);
-        if (value == null || !key.type().isInstance(value)) return fallback;
+        if (!key.type().isInstance(value)) return fallback;
         return (T) value;
     }
 
@@ -228,7 +221,7 @@ public final class ThemeTokens {
     }
 
     /**
-     * Сборщик групп токенов до публикации неизменяемого снимка.
+     * Builder for token groups prior to publishing an immutable snapshot.
      */
     public static final class Builder {
         private ThemeColors colors = ThemeColors.builder().build();
@@ -240,7 +233,7 @@ public final class ThemeTokens {
         }
 
         /**
-         * Настраивает цвета через builder-группу.
+         * Configures colors through the color builder group.
          */
         public Builder colors(Consumer<ThemeColors.Builder> consumer) {
             ThemeColors.Builder builder = colors.toBuilder();
@@ -250,7 +243,7 @@ public final class ThemeTokens {
         }
 
         /**
-         * Устанавливает готовую неизменяемую группу цветов.
+         * Sets a prebuilt immutable color token group.
          */
         public Builder colors(ThemeColors value) {
             colors = Objects.requireNonNull(value, "colors");
@@ -258,7 +251,7 @@ public final class ThemeTokens {
         }
 
         /**
-         * Настраивает формы через builder-группу.
+         * Configures shapes through the shape builder group.
          */
         public Builder shapes(Consumer<ThemeShapes.Builder> consumer) {
             ThemeShapes.Builder builder = shapes.toBuilder();
@@ -268,7 +261,7 @@ public final class ThemeTokens {
         }
 
         /**
-         * Устанавливает готовую неизменяемую группу форм.
+         * Sets a prebuilt immutable shape token group.
          */
         public Builder shapes(ThemeShapes value) {
             shapes = Objects.requireNonNull(value, "shapes");
@@ -276,7 +269,7 @@ public final class ThemeTokens {
         }
 
         /**
-         * Настраивает типографику через builder-группу.
+         * Configures typography through the typography builder group.
          */
         public Builder typography(Consumer<ThemeTypography.Builder> consumer) {
             ThemeTypography.Builder builder = typography.toBuilder();
@@ -286,7 +279,7 @@ public final class ThemeTokens {
         }
 
         /**
-         * Устанавливает готовую неизменяемую группу типографики.
+         * Sets a prebuilt immutable typography token group.
          */
         public Builder typography(ThemeTypography value) {
             typography = Objects.requireNonNull(value, "typography");
@@ -294,7 +287,7 @@ public final class ThemeTokens {
         }
 
         /**
-         * Настраивает отступы через builder-группу.
+         * Configures spacing through the spacing builder group.
          */
         public Builder spacing(Consumer<ThemeSpacing.Builder> consumer) {
             ThemeSpacing.Builder builder = spacing.toBuilder();
@@ -304,7 +297,7 @@ public final class ThemeTokens {
         }
 
         /**
-         * Устанавливает готовую неизменяемую группу отступов.
+         * Sets a prebuilt immutable spacing token group.
          */
         public Builder spacing(ThemeSpacing value) {
             spacing = Objects.requireNonNull(value, "spacing");
@@ -312,19 +305,14 @@ public final class ThemeTokens {
         }
 
         /**
-         * @return новый неизменяемый и активный снимок токенов
+         * @return new immutable and active token snapshot
          */
         public ThemeTokens build() {
             return new ThemeTokens(colors, shapes, typography, spacing, NEXT_VERSION.incrementAndGet(), true);
         }
     }
 
-    private static final class TokenStyle implements Style {
-        private final ThemeTokens owner;
-
-        private TokenStyle(ThemeTokens owner) {
-            this.owner = owner;
-        }
+    private record TokenStyle(ThemeTokens owner) implements Style {
 
         @Override
         public long version() {

@@ -8,10 +8,11 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 
 /**
- * Однократно построенный индекс runtime-виджетов по {@link Widget#id()}.
+ * One-time index of runtime widgets keyed by {@link Widget#id()}.
  *
- * <p>Registry использует те же id, что XML-разметка и {@code Xaml.get(...)},
- * но storyboard разрешает все цели один раз при создании player, а не обходит дерево на каждом tick.</p>
+ * <p>The registry uses the same IDs as XML markup and {@code Xaml.get(...)},
+ * allowing a storyboard to resolve all targets once when creating the player instead of traversing
+ * the widget tree on every tick.</p>
  */
 public final class NamedWidgetRegistry {
     private final Widget root;
@@ -27,23 +28,33 @@ public final class NamedWidgetRegistry {
         return new NamedWidgetRegistry(root);
     }
 
-    /** Возвращает корневой виджет registry. */
-    public Widget root() { return root; }
+    /**
+     * Returns the root widget of this registry.
+     */
+    public Widget root() {
+        return root;
+    }
 
-    /** Возвращает виджет по id или {@code null}. Пустое имя обозначает root. */
+    /**
+     * Returns the widget with the given ID or {@code null}. An empty name resolves to the root widget.
+     */
     public Widget find(String name) {
         if (name == null || name.isBlank()) return root;
         return widgets.get(name.trim());
     }
 
-    /** Возвращает обязательный виджет по id. */
+    /**
+     * Returns the required widget with the given ID.
+     */
     public Widget require(String name) {
         Widget widget = find(name);
         if (widget != null) return widget;
         throw new IllegalArgumentException("Storyboard target не найден: " + name);
     }
 
-    public int size() { return widgets.size(); }
+    public int size() {
+        return widgets.size();
+    }
 
     private void index(Widget root) {
         ObjectArrayList<Widget> stack = new ObjectArrayList<>();

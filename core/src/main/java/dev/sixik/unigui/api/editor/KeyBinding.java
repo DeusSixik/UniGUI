@@ -1,20 +1,29 @@
 package dev.sixik.unigui.api.editor;
 
+import dev.sixik.unigui.api.docs.AiDoc;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.KeyModifiers;
 
 import java.util.Objects;
 
-/** Keyboard shortcut binding for an {@link EditorCommand}. */
-public final class KeyBinding {
+/**
+ * Keyboard shortcut binding for an {@link EditorCommand}.
+ */
+@AiDoc(
+        summary = "Normalized keyboard shortcut binding pairing a key code, modifier bitmask, and display shortcut text.",
+        purpose = "Provides value-equality keys for CommandManager shortcut lookups and formatted shortcut labels for UI menus.",
+        useWhen = {"Defining keyboard shortcuts to bind to EditorCommand instances in CommandManager."},
+        criticalRules = {
+                "Lowercase ASCII letters ('a'..'z') are normalized to uppercase ('A'..'Z').",
+                "Equality and hashing consider only normalized `keyCode` and `modifiers`, ignoring `shortcutText`."
+        },
+        related = {"CommandManager", "EditorCommand", "KeyCodes", "KeyModifiers"}
+)
+public record KeyBinding(int keyCode, int modifiers, String shortcutText) {
     private static final int KNOWN_MODIFIERS = KeyModifiers.SHIFT
             | KeyModifiers.CONTROL
             | KeyModifiers.ALT
             | KeyModifiers.SUPER;
-
-    private final int keyCode;
-    private final int modifiers;
-    private final String shortcutText;
 
     public KeyBinding(int keyCode, int modifiers) {
         this(keyCode, modifiers, null);
@@ -29,33 +38,22 @@ public final class KeyBinding {
                 : normalizedText;
     }
 
+    @AiDoc(section = "Factories", sectionOrder = 10, order = 10,
+            summary = "Creates a KeyBinding with auto-generated shortcut text.")
     public static KeyBinding of(int keyCode, int modifiers) {
         return new KeyBinding(keyCode, modifiers);
     }
 
+    @AiDoc(section = "Factories", sectionOrder = 10, order = 20,
+            summary = "Creates a KeyBinding with explicit custom shortcut text.")
     public static KeyBinding of(int keyCode, int modifiers, String shortcutText) {
         return new KeyBinding(keyCode, modifiers, shortcutText);
     }
 
+    @AiDoc(section = "Factories", sectionOrder = 10, order = 30,
+            summary = "Creates a Ctrl+<keyCode> KeyBinding.")
     public static KeyBinding ctrl(int keyCode) {
         return of(keyCode, KeyModifiers.CONTROL);
-    }
-
-    public int keyCode() {
-        return keyCode;
-    }
-
-    public int modifiers() {
-        return modifiers;
-    }
-
-    public String shortcutText() {
-        return shortcutText;
-    }
-
-    public boolean matches(int keyCode, int modifiers) {
-        return this.keyCode == normalizeKeyCode(keyCode)
-                && this.modifiers == normalizeModifiers(modifiers);
     }
 
     private static int normalizeKeyCode(int keyCode) {
@@ -109,6 +107,13 @@ public final class KeyBinding {
         if (keyCode >= 'A' && keyCode <= 'Z') return Character.toString((char) keyCode);
         if (keyCode >= '0' && keyCode <= '9') return Character.toString((char) keyCode);
         return "Key " + keyCode;
+    }
+
+    @AiDoc(section = "Matching", sectionOrder = 20, order = 10,
+            summary = "Returns true if the normalized keyCode and modifiers match this binding.")
+    public boolean matches(int keyCode, int modifiers) {
+        return this.keyCode == normalizeKeyCode(keyCode)
+                && this.modifiers == normalizeModifiers(modifiers);
     }
 
     @Override

@@ -1,11 +1,6 @@
 package dev.sixik.unigui.api.debug;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 
 @AiDoc(
         summary = "Sanitized per-frame performance and texture-cache metrics captured by `UiDebugCounters`.",
@@ -34,20 +29,29 @@ import dev.sixik.unigui.api.docs.WikiSection;
         title = "<key:ui.debug.snapshot.example.read.title>",
         code = "<key:ui.debug.snapshot.example.read.code>",
         order = 10)
-public final class UiDebugSnapshot {
+public record UiDebugSnapshot(@AiDoc(section = "Frame Identity", sectionOrder = 10, order = 10,
+        summary = "Returns the monotonically supplied frame index represented by this snapshot.") @WikiMethod(title = "frameIndex()", summary = "<key:ui.debug.snapshot.method.frame_index.summary>",
+        section = "<key:ui.debug.snapshot.api.section.frame>", sectionOrder = 10, order = 10) @WikiReturn("<key:ui.debug.snapshot.method.frame_index.return>") long frameIndex,
+                              @AiDoc(section = "Frame Timing", sectionOrder = 20, order = 10,
+                                      summary = "Returns the measured frame rate, or zero when it is unavailable.") @WikiMethod(title = "framesPerSecond()", summary = "<key:ui.debug.snapshot.method.fps.summary>",
+                                      section = "<key:ui.debug.snapshot.api.section.timing>", sectionOrder = 20, order = 10) @WikiReturn("<key:ui.debug.snapshot.method.fps.return>") float framesPerSecond,
+                              @AiDoc(section = "Frame Timing", sectionOrder = 20, order = 20,
+                                      summary = "Returns total wall-clock frame time in milliseconds.") @WikiMethod(title = "frameTotalMillis()", summary = "<key:ui.debug.snapshot.method.total_ms.summary>",
+                                      section = "<key:ui.debug.snapshot.api.section.timing>", sectionOrder = 20, order = 20) @WikiReturn("<key:ui.debug.snapshot.method.millis.return>") float frameTotalMillis,
+                              float frameCpuMillis, @AiDoc(section = "Frame Timing", sectionOrder = 20, order = 30,
+        summary = "Returns GPU frame time in milliseconds, or -1 when unavailable.") @WikiMethod(title = "frameGpuMillis()", summary = "<key:ui.debug.snapshot.method.gpu_ms.summary>",
+        section = "<key:ui.debug.snapshot.api.section.timing>", sectionOrder = 20, order = 30) @WikiReturn("<key:ui.debug.snapshot.method.gpu_ms.return>") float frameGpuMillis,
+                              @AiDoc(section = "Render Work", sectionOrder = 30, order = 10,
+                                      summary = "Returns the number of draw-list commands recorded for the frame.") @WikiMethod(title = "drawCommandCount()", summary = "<key:ui.debug.snapshot.method.commands.summary>",
+                                      section = "<key:ui.debug.snapshot.api.section.render>", sectionOrder = 30, order = 10) @WikiReturn("<key:ui.debug.snapshot.method.commands.return>") int drawCommandCount,
+                              @AiDoc(section = "Render Work", sectionOrder = 30, order = 20,
+                                      summary = "Returns the number of backend batches recorded for the frame.") @WikiMethod(title = "batchCount()", summary = "<key:ui.debug.snapshot.method.batches.summary>",
+                                      section = "<key:ui.debug.snapshot.api.section.render>", sectionOrder = 30, order = 20) @WikiReturn("<key:ui.debug.snapshot.method.batches.return>") int batchCount,
+                              long textureCacheHits, long textureCacheMisses, long textureRenders,
+                              @AiDoc(section = "Texture Cache", sectionOrder = 40, order = 10,
+                                      summary = "Returns the last normalized texture-cache miss reason, or `NONE`.") @WikiMethod(title = "lastTextureCacheMissReason()", summary = "<key:ui.debug.snapshot.method.miss_reason.summary>",
+                                      section = "<key:ui.debug.snapshot.api.section.cache>", sectionOrder = 40, order = 10) @WikiReturn("<key:ui.debug.snapshot.method.miss_reason.return>") String lastTextureCacheMissReason) {
     public static final UiDebugSnapshot EMPTY = new UiDebugSnapshot(0L, 0.0f, 0.0f, 0.0f, -1.0f, 0, 0, 0L, 0L, 0L, "NONE");
-
-    private final long frameIndex;
-    private final float framesPerSecond;
-    private final float frameTotalMillis;
-    private final float frameCpuMillis;
-    private final float frameGpuMillis;
-    private final int drawCommandCount;
-    private final int batchCount;
-    private final long textureCacheHits;
-    private final long textureCacheMisses;
-    private final long textureRenders;
-    private final String lastTextureCacheMissReason;
 
     public UiDebugSnapshot(long frameIndex, int drawCommandCount, int batchCount,
                            long textureCacheHits, long textureCacheMisses, long textureRenders,
@@ -88,84 +92,5 @@ public final class UiDebugSnapshot {
         this.textureCacheMisses = Math.max(0L, textureCacheMisses);
         this.textureRenders = Math.max(0L, textureRenders);
         this.lastTextureCacheMissReason = lastTextureCacheMissReason == null || lastTextureCacheMissReason.isBlank() ? "NONE" : lastTextureCacheMissReason;
-    }
-
-    @AiDoc(section = "Frame Identity", sectionOrder = 10, order = 10,
-            summary = "Returns the monotonically supplied frame index represented by this snapshot.")
-    @WikiMethod(title = "frameIndex()", summary = "<key:ui.debug.snapshot.method.frame_index.summary>",
-            section = "<key:ui.debug.snapshot.api.section.frame>", sectionOrder = 10, order = 10)
-    @WikiReturn("<key:ui.debug.snapshot.method.frame_index.return>")
-    public long frameIndex() {
-        return frameIndex;
-    }
-
-    @AiDoc(section = "Frame Timing", sectionOrder = 20, order = 10,
-            summary = "Returns the measured frame rate, or zero when it is unavailable.")
-    @WikiMethod(title = "framesPerSecond()", summary = "<key:ui.debug.snapshot.method.fps.summary>",
-            section = "<key:ui.debug.snapshot.api.section.timing>", sectionOrder = 20, order = 10)
-    @WikiReturn("<key:ui.debug.snapshot.method.fps.return>")
-    public float framesPerSecond() {
-        return framesPerSecond;
-    }
-
-    public float frameCpuMillis() {
-        return frameCpuMillis;
-    }
-
-    @AiDoc(section = "Frame Timing", sectionOrder = 20, order = 20,
-            summary = "Returns total wall-clock frame time in milliseconds.")
-    @WikiMethod(title = "frameTotalMillis()", summary = "<key:ui.debug.snapshot.method.total_ms.summary>",
-            section = "<key:ui.debug.snapshot.api.section.timing>", sectionOrder = 20, order = 20)
-    @WikiReturn("<key:ui.debug.snapshot.method.millis.return>")
-    public float frameTotalMillis() {
-        return frameTotalMillis;
-    }
-
-    @AiDoc(section = "Frame Timing", sectionOrder = 20, order = 30,
-            summary = "Returns GPU frame time in milliseconds, or -1 when unavailable.")
-    @WikiMethod(title = "frameGpuMillis()", summary = "<key:ui.debug.snapshot.method.gpu_ms.summary>",
-            section = "<key:ui.debug.snapshot.api.section.timing>", sectionOrder = 20, order = 30)
-    @WikiReturn("<key:ui.debug.snapshot.method.gpu_ms.return>")
-    public float frameGpuMillis() {
-        return frameGpuMillis;
-    }
-
-    @AiDoc(section = "Render Work", sectionOrder = 30, order = 10,
-            summary = "Returns the number of draw-list commands recorded for the frame.")
-    @WikiMethod(title = "drawCommandCount()", summary = "<key:ui.debug.snapshot.method.commands.summary>",
-            section = "<key:ui.debug.snapshot.api.section.render>", sectionOrder = 30, order = 10)
-    @WikiReturn("<key:ui.debug.snapshot.method.commands.return>")
-    public int drawCommandCount() {
-        return drawCommandCount;
-    }
-
-    @AiDoc(section = "Render Work", sectionOrder = 30, order = 20,
-            summary = "Returns the number of backend batches recorded for the frame.")
-    @WikiMethod(title = "batchCount()", summary = "<key:ui.debug.snapshot.method.batches.summary>",
-            section = "<key:ui.debug.snapshot.api.section.render>", sectionOrder = 30, order = 20)
-    @WikiReturn("<key:ui.debug.snapshot.method.batches.return>")
-    public int batchCount() {
-        return batchCount;
-    }
-
-    public long textureCacheHits() {
-        return textureCacheHits;
-    }
-
-    public long textureCacheMisses() {
-        return textureCacheMisses;
-    }
-
-    public long textureRenders() {
-        return textureRenders;
-    }
-
-    @AiDoc(section = "Texture Cache", sectionOrder = 40, order = 10,
-            summary = "Returns the last normalized texture-cache miss reason, or `NONE`.")
-    @WikiMethod(title = "lastTextureCacheMissReason()", summary = "<key:ui.debug.snapshot.method.miss_reason.summary>",
-            section = "<key:ui.debug.snapshot.api.section.cache>", sectionOrder = 40, order = 10)
-    @WikiReturn("<key:ui.debug.snapshot.method.miss_reason.return>")
-    public String lastTextureCacheMissReason() {
-        return lastTextureCacheMissReason;
     }
 }

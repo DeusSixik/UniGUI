@@ -2,7 +2,9 @@ package dev.sixik.unigui.api.layout.v3;
 
 import dev.sixik.unigui.api.layout.LayoutContext;
 
-/** Корневые ограничения для одного прохода вычисления компоновки V3. */
+/**
+ * Root constraints for a single V3 layout computation pass.
+ */
 public record LayoutInput(float availableWidth, float availableHeight, float scale) {
     public LayoutInput {
         availableWidth = sanitizeAvailable(availableWidth);
@@ -14,12 +16,12 @@ public record LayoutInput(float availableWidth, float availableHeight, float sca
         return new LayoutInput(availableWidth, availableHeight, 1.0f);
     }
 
-    public LayoutContext toContext() {
-        return new LayoutContext(availableWidth, availableHeight);
-    }
-
     private static float sanitizeAvailable(float value) {
         if (Float.isNaN(value)) return 0.0f;
         return Float.isFinite(value) ? Math.max(0.0f, value) : Float.POSITIVE_INFINITY;
+    }
+
+    public LayoutContext toContext() {
+        return new LayoutContext(availableWidth, availableHeight);
     }
 }

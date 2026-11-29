@@ -2,16 +2,17 @@ package dev.sixik.unigui.api.render.shaders;
 
 import dev.sixik.unigui.api.docs.AiDoc;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
 /**
- * Общая нормализация путей для shader resource handles.
+ * Shared path normalization for shader resource handles.
  *
- * <p>Класс строит candidates для classpath и namespaced resource lookup. Он принимает как простые id,
- * так и {@code namespace:path}, добавляет стандартные {@code shaders/} и extension варианты и убирает
- * дубликаты с сохранением порядка.</p>
+ * <p>Builds candidate paths for classpath and namespaced resource lookup. Accepts both simple ids
+ * and {@code namespace:path}, adds standard {@code shaders/} and extension variants, and removes
+ * duplicates while preserving order.</p>
  */
 @AiDoc(
         summary = "Resource path normalizer and candidate generator for resolving shader assets across classpath and mod namespaces.",
@@ -29,10 +30,10 @@ public final class ShaderResourcePaths {
     }
 
     /**
-     * Парсит shader id в namespace/path пару.
+     * Parses a shader id into a namespace/path pair.
      *
-     * @param id id шейдера
-     * @return id ресурса
+     * @param id shader id
+     * @return parsed resource id
      */
     public static ResourceId parse(String id) {
         String normalized = normalize(id);
@@ -47,22 +48,26 @@ public final class ShaderResourcePaths {
         return new ResourceId(null, normalizePath(normalized));
     }
 
-    /** @return classpath candidates для fragment shader source */
+    /**
+     * @return classpath candidates for fragment shader source
+     */
     public static List<String> classpathFragmentCandidates(String id) {
         return classpathCandidates(id, "fsh");
     }
 
-    /** @return classpath candidates для vertex shader source */
+    /**
+     * @return classpath candidates for vertex shader source
+     */
     public static List<String> classpathVertexCandidates(String id) {
         return classpathCandidates(id, "vsh");
     }
 
     /**
-     * Строит classpath candidates для shader resource.
+     * Builds classpath candidates for a shader resource.
      *
-     * @param id id шейдера
-     * @param extension расширение без точки
-     * @return candidates в порядке lookup
+     * @param id        shader id
+     * @param extension extension without leading dot
+     * @return candidates in lookup order
      */
     public static List<String> classpathCandidates(String id, String extension) {
         ResourceId parsed = parse(id);
@@ -79,22 +84,26 @@ public final class ShaderResourcePaths {
         return new ObjectArrayList<>(candidates);
     }
 
-    /** @return namespaced candidates для fragment shader source */
+    /**
+     * @return namespaced candidates for fragment shader source
+     */
     public static List<NamespacedPath> namespacedFragmentCandidates(String id) {
         return namespacedCandidates(id, "fsh");
     }
 
-    /** @return namespaced candidates для vertex shader source */
+    /**
+     * @return namespaced candidates for vertex shader source
+     */
     public static List<NamespacedPath> namespacedVertexCandidates(String id) {
         return namespacedCandidates(id, "vsh");
     }
 
     /**
-     * Строит namespaced resource candidates.
+     * Builds namespaced resource candidates.
      *
-     * @param id id шейдера с namespace
-     * @param extension расширение без точки
-     * @return candidates в порядке lookup
+     * @param id        shader id with namespace
+     * @param extension extension without leading dot
+     * @return candidates in lookup order
      */
     public static List<NamespacedPath> namespacedCandidates(String id, String extension) {
         ResourceId parsed = parse(id);
@@ -177,23 +186,25 @@ public final class ShaderResourcePaths {
     }
 
     /**
-     * Разобранный resource id.
+     * Parsed resource id.
      *
-     * @param namespace namespace или {@code null}
-     * @param path нормализованный путь
+     * @param namespace namespace or {@code null}
+     * @param path      normalized path
      */
     public record ResourceId(String namespace, String path) {
-        /** @return {@code true}, если id содержит namespace */
+        /**
+         * @return {@code true} if the id contains a namespace
+         */
         public boolean hasNamespace() {
             return namespace != null && !namespace.isBlank();
         }
     }
 
     /**
-     * Namespaced путь для backend resource lookup.
+     * Namespaced path for backend resource lookup.
      *
-     * @param namespace namespace ресурса
-     * @param path путь внутри namespace
+     * @param namespace resource namespace
+     * @param path      path within namespace
      */
     public record NamespacedPath(String namespace, String path) {
     }

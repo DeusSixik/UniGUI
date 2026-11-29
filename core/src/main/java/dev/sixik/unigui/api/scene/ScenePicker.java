@@ -1,13 +1,6 @@
 package dev.sixik.unigui.api.scene;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.math.Aabb;
 import dev.sixik.unigui.api.math.MutableMat4;
 import dev.sixik.unigui.api.math.MutableVec3;
@@ -56,10 +49,6 @@ import java.util.function.Consumer;
                 }
                 """))
 public final class ScenePicker {
-    /**
-     * Reusable candidate visitor.
-     */
-    private final Consumer<SceneNode> visit = this::testNode;
     /**
      * World-space ray starting on the near plane.
      */
@@ -116,6 +105,10 @@ public final class ScenePicker {
      * Closest node found so far, or null.
      */
     private SceneNode hit;
+    /**
+     * Reusable candidate visitor.
+     */
+    private final Consumer<SceneNode> visit = this::testNode;
 
     /**
      * Allocates the workspace for repeated picks.
@@ -128,13 +121,24 @@ public final class ScenePicker {
     }
 
     /**
+     * Reads a vertex position into reusable storage.
+     *
+     * @param mesh  source mesh.
+     * @param index vertex index.
+     * @param out   output vector in mesh-local units.
+     */
+    private static void vertex(Mesh3D mesh, int index, MutableVec3 out) {
+        out.set(mesh.position(index, 0), mesh.position(index, 1), mesh.position(index, 2));
+    }
+
+    /**
      * Finds the nearest hit between the clip planes. For a mesh it checks both sides of the triangles after
      * a bounds test. For a node without a mesh it checks local content bounds or cells when the transform is invertible.
      *
-     * @param scene node hierarchy and visibility.
+     * @param scene  node hierarchy and visibility.
      * @param camera camera sized to the logical canvas.
-     * @param x horizontal canvas coordinate in logical UI units.
-     * @param y vertical canvas coordinate in logical UI units.
+     * @param x      horizontal canvas coordinate in logical UI units.
+     * @param y      vertical canvas coordinate in logical UI units.
      * @return closest node, or null for a miss.
      */
     @WikiMethod(section = "Picking", sectionOrder = 10, order = 20,
@@ -153,11 +157,11 @@ public final class ScenePicker {
     /**
      * Picks a node and, for a unit-cell hit, copies the cell's lower corner.
      *
-     * @param scene scene graph.
+     * @param scene  scene graph.
      * @param camera camera sized to the logical canvas.
-     * @param x horizontal canvas coordinate in logical UI units.
-     * @param y vertical canvas coordinate in logical UI units.
-     * @param cell optional output for the local cell origin. Receives NaN when no cell is hit.
+     * @param x      horizontal canvas coordinate in logical UI units.
+     * @param y      vertical canvas coordinate in logical UI units.
+     * @param cell   optional output for the local cell origin. Receives NaN when no cell is hit.
      * @return closest node, or null for a miss.
      */
     @WikiMethod(section = "Picking", sectionOrder = 10, order = 20,
@@ -233,8 +237,8 @@ public final class ScenePicker {
     /**
      * Finds the nearest triangle in an indexed mesh.
      *
-     * @param mesh geometry in local coordinates.
-     * @param ray ray in the coordinate space used to test the vertices.
+     * @param mesh      geometry in local coordinates.
+     * @param ray       ray in the coordinate space used to test the vertices.
      * @param transform optional local-to-world transform used when the node transform is singular.
      * @return closest distance along ray, or positive infinity for a miss.
      */
@@ -256,7 +260,7 @@ public final class ScenePicker {
     /**
      * Keeps the nearest hit and breaks ties by traversal order.
      *
-     * @param node candidate node.
+     * @param node     candidate node.
      * @param distance distance in world scene units.
      */
     private void accept(SceneNode node, double distance) {
@@ -265,16 +269,5 @@ public final class ScenePicker {
             hit = node;
             hitCell.set(candidateCell);
         }
-    }
-
-    /**
-     * Reads a vertex position into reusable storage.
-     *
-     * @param mesh source mesh.
-     * @param index vertex index.
-     * @param out output vector in mesh-local units.
-     */
-    private static void vertex(Mesh3D mesh, int index, MutableVec3 out) {
-        out.set(mesh.position(index, 0), mesh.position(index, 1), mesh.position(index, 2));
     }
 }

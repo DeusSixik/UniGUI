@@ -1,11 +1,10 @@
 /**
- * Публичные контракты компоновки v2.
+ * Public V2 layout contracts.
  *
- * <p>Новый код должен настраивать виджет через
- * {@code widget.layout(style -> ...)}. Устаревшие методы {@code preferredSize},
- * {@code minSize}, {@code maxSize}, {@code margin}, {@code align} и
- * {@code grow} остаются поддерживаемыми узконаправленными вспомогательными методами и
- * не заменяют остальные свойства компоновки v2.</p>
+ * <p>New code should configure widgets via {@code widget.layout(style -> ...)}.
+ * Legacy helpers {@code preferredSize}, {@code minSize}, {@code maxSize},
+ * {@code margin}, {@code align}, and {@code grow} remain supported as narrow
+ * convenience methods and do not replace the remaining V2 layout properties.</p>
  *
  * <pre>{@code
  * VBox content = new VBox();

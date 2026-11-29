@@ -1,16 +1,14 @@
 package dev.sixik.unigui.api.text;
 
 import dev.sixik.unigui.api.docs.AiDoc;
-
 import dev.sixik.unigui.impl.text.DefaultFontRegistry;
 
 /**
- * Точка доступа к process-wide registry шрифтов.
+ * Entry point to the process-wide font registry.
  *
- * <p>Для большинства runtime-сценариев достаточно глобального registry: загрузить шрифт один раз,
- * назначить его default или передать конкретный {@link FontFace} в {@link TextRun}. Отдельные
- * registry могут использоваться реализациями text backend'а, но публичный код обычно начинает
- * отсюда.</p>
+ * <p>For most runtime scenarios the global registry is sufficient: load a font once, set it as
+ * the default, or pass a specific {@link FontFace} into {@link TextRun}. Separate registries can be
+ * used by text backend implementations, while public code typically starts here.</p>
  */
 @AiDoc(
         summary = "Well-known standard font identifier constants and registry lookup shortcuts.",
@@ -23,18 +21,18 @@ public final class Fonts {
     }
 
     /**
-     * Возвращает глобальный registry шрифтов.
+     * Returns the global font registry.
      *
-     * @return process-wide {@link FontRegistry}
+     * @return the process-wide {@link FontRegistry}
      */
     public static FontRegistry global() {
         return DefaultFontRegistry.global();
     }
 
     /**
-     * Быстрый доступ к default face глобального registry.
+     * Convenience shortcut for the default face of the global registry.
      *
-     * @return текущий default font face
+     * @return the current default font face
      */
     public static FontFace defaultFace() {
         return global().defaultFace();

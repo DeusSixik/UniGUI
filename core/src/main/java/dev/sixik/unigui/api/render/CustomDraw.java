@@ -1,18 +1,18 @@
 package dev.sixik.unigui.api.render;
 
 /**
- * Callback для backend-specific draw-кода внутри draw list.
+ * Callback for backend-specific draw code inside a draw list.
  *
- * <p>Это escape hatch для случаев, когда стандартных {@link DrawCommand} недостаточно. Такой callback
- * хуже инспектируется и сериализуется, поэтому обычные виджеты должны предпочитать декларативные
- * команды, RenderPlan или {@link DrawScope}.</p>
+ * <p>This is an escape hatch for cases where standard {@link DrawCommand}s are insufficient. Because such
+ * callbacks are harder to inspect and serialize, regular widgets should prefer declarative commands,
+ * RenderPlan, or {@link DrawScope}.</p>
  */
 @FunctionalInterface
 public interface CustomDraw {
     /**
-     * Выполняет custom draw через активный backend.
+     * Executes custom drawing via the active backend.
      *
-     * @param backend render backend текущего кадра
+     * @param backend render backend for the current frame
      */
     void draw(RenderBackend backend);
 }

@@ -6,14 +6,10 @@ import java.util.Objects;
 
 public class BooleanSignal {
 
-    public interface Subscriber {
-        void onValueChanged(boolean signal);
-    }
-
+    protected final ObjectArrayList<Subscriber> subscribers = new ObjectArrayList<>();
     protected boolean value;
     protected boolean notifying;
     protected boolean notificationPending;
-    protected final ObjectArrayList<Subscriber> subscribers = new ObjectArrayList<>();
     private Object[] subscriberSnapshot = new Object[0];
 
     public BooleanSignal() {
@@ -76,5 +72,9 @@ public class BooleanSignal {
 
     private void refreshSubscriberSnapshot() {
         subscriberSnapshot = subscribers.toArray();
+    }
+
+    public interface Subscriber {
+        void onValueChanged(boolean signal);
     }
 }

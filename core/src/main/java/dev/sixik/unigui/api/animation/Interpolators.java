@@ -1,20 +1,22 @@
 package dev.sixik.unigui.api.animation;
 
-/** Стандартные объектные интерполяторы для {@link Tween}. */
+/**
+ * Standard object interpolators for {@link Tween}.
+ */
 public final class Interpolators {
     /**
-     * Линейный интерполятор {@link Float}.
+     * Linear {@link Float} interpolator.
      *
-     * <p>Для горячего UI-пути предпочтителен {@link FloatInterpolator#LINEAR}, потому что этот
-     * вариант создаёт boxed-результат.</p>
+     * <p>For hot UI paths, prefer {@link FloatInterpolator#LINEAR}, because this variant produces
+     * a boxed result.</p>
      */
     public static final Interpolator<Float> FLOAT = FloatInterpolator.LINEAR::interpolate;
 
     /**
-     * Линейный интерполятор {@link Integer} с округлением до ближайшего целого.
+     * Linear {@link Integer} interpolator rounded to the nearest integer.
      *
-     * <p>Для часто обновляемого значения предпочтителен {@link IntInterpolator#LINEAR} вместе с
-     * {@link IntTransition}, чтобы не создавать {@link Integer} на каждом кадре.</p>
+     * <p>For frequently updated values, prefer {@link IntInterpolator#LINEAR} together with
+     * {@link IntTransition} to avoid allocating an {@link Integer} on every frame.</p>
      */
     public static final Interpolator<Integer> INTEGER = IntInterpolator.LINEAR::interpolate;
 
@@ -25,8 +27,8 @@ public final class Interpolators {
     }
 
     /**
-     * Возвращает дискретный интерполятор: start сохраняется до конца перехода, затем выбирается end.
-     * Подходит для enum, строк, текстур и других неплавных состояний.
+     * Returns a discrete interpolator: {@code start} is kept until the end of the transition, then {@code end} is selected.
+     * Suitable for enums, strings, textures, and other non-interpolated states.
      */
     @SuppressWarnings("unchecked")
     public static <T> Interpolator<T> discrete() {
@@ -34,9 +36,9 @@ public final class Interpolators {
     }
 
     /**
-     * Создаёт ступенчатый интерполятор с заданным порогом переключения.
+     * Creates a step interpolator with the given switching threshold.
      *
-     * @param threshold прогресс переключения; ограничивается диапазоном 0..1
+     * @param threshold switching progress, clamped to 0..1
      */
     public static <T> Interpolator<T> step(float threshold) {
         float normalized = Easing.clamp01(threshold);

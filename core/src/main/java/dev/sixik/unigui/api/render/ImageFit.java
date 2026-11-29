@@ -1,9 +1,9 @@
 package dev.sixik.unigui.api.render;
 
-import dev.sixik.unigui.api.docs.AiDoc;
+import dev.sixik.unigui.api.docs.*;
 
 /**
- * Способ размещения текстуры внутри целевого прямоугольника.
+ * Strategy for fitting a texture inside a target rectangle.
  *
  * @see TexturePlacement#fit(TextureHandle, dev.sixik.unigui.api.math.RectView, ImageFit)
  */
@@ -30,28 +30,39 @@ import dev.sixik.unigui.api.docs.AiDoc;
                                 scope.texture(icon, p.x(), p.y(), p.width(), p.height(), Paint.NONE);
                                 """)
         })
+@WikiPage(
+        title = "ImageFit",
+        slug = "image-fit",
+        category = "<key:core.textures.category>",
+        summary = "<key:image.fit.summary>",
+        order = 70)
+@WikiSection(title = "<key:image.fit.section.overview.title>", markdown = "<key:image.fit.section.overview.body>", order = 10)
+@WikiExample(title = "<key:image.fit.example.basic.title>", code = "<key:image.fit.example.basic.code>", order = 10)
+@WikiLink(label = "TextureHandle", target = "page:texture-handle")
+@WikiLink(label = "NineSlice", target = "page:nine-slice")
+@WikiLink(label = "Surface", target = "page:surface")
 public enum ImageFit {
     /**
-     * Растянуть source на весь destination без сохранения пропорций.
+     * Stretch the source to fill the entire destination without preserving aspect ratio.
      */
     STRETCH,
 
     /**
-     * Сохранить пропорции и полностью уместить source внутри destination.
+     * Preserve aspect ratio and fit the entire source inside the destination.
      */
     CONTAIN,
 
     /**
-     * Сохранить пропорции и полностью заполнить destination с возможным crop source.
+     * Preserve aspect ratio and completely fill the destination, cropping overflow if needed.
      */
     COVER,
 
     /**
-     * Nine-slice растяжение: углы без деформации, края вдоль одной оси, центр по обеим.
+     * Nine-slice stretching: corners remain unscaled, edges stretch along one axis, center stretches along both.
      *
-     * <p>Рамки берутся из slice-настроек виджета в пикселях текстуры
-     * (см. {@link dev.sixik.unigui.api.widget.visual.Surface#sliceBorders()}).
-     * Работает через {@link DrawScope#nineSlice(NineSlice, float, float, float, float, Paint)}.</p>
+     * <p>Borders are read from the widget's slice settings in texture pixels
+     * (see {@link dev.sixik.unigui.api.widget.visual.Surface#sliceBorders()}).
+     * Rendered via {@link DrawScope#nineSlice(NineSlice, float, float, float, float, Paint)}.</p>
      */
     NINE_SLICE
 }

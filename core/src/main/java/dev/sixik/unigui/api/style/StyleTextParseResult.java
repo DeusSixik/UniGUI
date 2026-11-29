@@ -5,11 +5,11 @@ import dev.sixik.unigui.xaml.UiDiagnostic;
 import java.util.List;
 
 /**
- * Результат разбора встроенного объявления стиля виджета.
+ * Result of parsing an inline widget style declaration.
  */
 public record StyleTextParseResult(MutableStyle style, List<UiDiagnostic> diagnostics) {
     /**
-     * Нормализует результат парсера: значения не бывают null и не изменяются извне.
+     * Normalizes the parser result so values are non-null and externally unmodifiable.
      */
     public StyleTextParseResult {
         style = style == null ? new MutableStyle() : style;
@@ -17,7 +17,7 @@ public record StyleTextParseResult(MutableStyle style, List<UiDiagnostic> diagno
     }
 
     /**
-     * @return {@code true}, если все объявления приняты
+     * @return {@code true} if all declarations were accepted without diagnostics
      */
     public boolean valid() {
         return diagnostics.isEmpty();

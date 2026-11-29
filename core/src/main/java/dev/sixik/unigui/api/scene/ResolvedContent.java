@@ -34,10 +34,10 @@ final class ResolvedContent {
     /**
      * Returns the cached native object or attempts to resolve it for the given platform.
      *
-     * @param target platform to use, or null.
+     * @param target   platform to use, or null.
      * @param resolver platform resolution callback.
-     * @param what description of the content for diagnostics.
-     * @param rethrow true to throw a cached failure.
+     * @param what     description of the content for diagnostics.
+     * @param rethrow  true to throw a cached failure.
      * @return the native object, or null if unavailable or invalid.
      */
     Object get(ScenePlatform target, Function<ScenePlatform, Object> resolver, Object what, boolean rethrow) {

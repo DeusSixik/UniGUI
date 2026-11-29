@@ -6,20 +6,20 @@ import dev.sixik.unigui.api.math.RectView;
 import java.util.Objects;
 
 /**
- * Результат размещения source-текстуры в destination bounds.
+ * Result of placing a source texture inside destination bounds.
  *
- * <p>Запись хранит финальные экранные координаты и UV-область. {@link #fit(TextureHandle, RectView, ImageFit)}
- * применяет {@link ImageFit#STRETCH}, {@link ImageFit#CONTAIN} или {@link ImageFit#COVER}, чтобы виджет
- * мог передать backend'у уже готовую geometry/uv пару.</p>
+ * <p>Stores the final screen coordinates and UV region. {@link #fit(TextureHandle, RectView, ImageFit)}
+ * applies {@link ImageFit#STRETCH}, {@link ImageFit#CONTAIN}, or {@link ImageFit#COVER} so a widget
+ * can pass a ready geometry/UV pair to the backend.</p>
  *
- * @param x X-координата назначения
- * @param y Y-координата назначения
- * @param width ширина назначения
- * @param height высота назначения
- * @param u начальная U-координата source
- * @param v начальная V-координата source
- * @param uWidth ширина source UV области
- * @param vHeight высота source UV области
+ * @param x       destination X coordinate
+ * @param y       destination Y coordinate
+ * @param width   destination width
+ * @param height  destination height
+ * @param u       starting source U coordinate
+ * @param v       starting source V coordinate
+ * @param uWidth  width of the source UV region
+ * @param vHeight height of the source UV region
  */
 @AiDoc(
         summary = "Immutable computed destination coordinates and normalized source UV boundaries resulting from an ImageFit calculation.",
@@ -46,12 +46,12 @@ import java.util.Objects;
 public record TexturePlacement(float x, float y, float width, float height,
                                float u, float v, float uWidth, float vHeight) {
     /**
-     * Размещает всю текстуру внутри destination.
+     * Fits the entire texture inside the destination.
      *
-     * @param texture текстура
-     * @param destination целевые bounds
-     * @param fit режим размещения
-     * @return рассчитанное размещение
+     * @param texture     texture
+     * @param destination destination bounds
+     * @param fit         fit mode
+     * @return computed placement
      */
     public static TexturePlacement fit(TextureHandle texture, RectView destination, ImageFit fit) {
         Objects.requireNonNull(texture, "texture");
@@ -59,25 +59,26 @@ public record TexturePlacement(float x, float y, float width, float height,
     }
 
     /**
-     * Размещает всю текстуру по её физическим размерам, в том числе до её создания.
-     * @param textureWidth ширина текстуры в физических пикселях.
-     * @param textureHeight высота текстуры в физических пикселях.
-     * @param destination целевые границы виджета.
-     * @param fit режим размещения, null соответствует STRETCH.
-     * @return рассчитанное размещение.
+     * Fits the entire texture by its physical dimensions, even before the handle is created.
+     *
+     * @param textureWidth  texture width in physical pixels
+     * @param textureHeight texture height in physical pixels
+     * @param destination   target widget bounds
+     * @param fit           fit mode; null corresponds to STRETCH
+     * @return computed placement
      */
     public static TexturePlacement fit(int textureWidth, int textureHeight, RectView destination, ImageFit fit) {
         return fit(textureWidth, textureHeight, 0, 0, 1, 1, destination, fit);
     }
 
     /**
-     * Размещает часть текстуры внутри destination.
+     * Fits a sub-region of a texture inside the destination.
      *
-     * @param texture текстура
-     * @param source source UV область в диапазоне {@code 0..1}
-     * @param destination целевые bounds
-     * @param fit режим размещения
-     * @return рассчитанное размещение
+     * @param texture     texture
+     * @param source      source UV region in {@code 0..1} range
+     * @param destination destination bounds
+     * @param fit         fit mode
+     * @return computed placement
      */
     public static TexturePlacement fit(TextureHandle texture, RectView source,
                                        RectView destination, ImageFit fit) {
@@ -88,16 +89,17 @@ public record TexturePlacement(float x, float y, float width, float height,
     }
 
     /**
-     * Размещает прямоугольную UV-область с учётом отношения сторон.
-     * @param textureWidth физическая ширина текстуры.
-     * @param textureHeight физическая высота текстуры.
-     * @param u левая координата UV.
-     * @param v верхняя координата UV.
-     * @param uWidth ширина UV в долях текстуры.
-     * @param vHeight высота UV в долях текстуры.
-     * @param destination целевые границы виджета.
-     * @param fit режим размещения.
-     * @return геометрия и UV результата.
+     * Fits a rectangular UV region while respecting aspect ratio.
+     *
+     * @param textureWidth  physical texture width
+     * @param textureHeight physical texture height
+     * @param u             left UV coordinate
+     * @param v             top UV coordinate
+     * @param uWidth        UV width as a fraction of the texture
+     * @param vHeight       UV height as a fraction of the texture
+     * @param destination   target widget bounds
+     * @param fit           fit mode
+     * @return resulting geometry and UVs
      */
     private static TexturePlacement fit(int textureWidth, int textureHeight, float u, float v,
                                         float uWidth, float vHeight, RectView destination, ImageFit fit) {

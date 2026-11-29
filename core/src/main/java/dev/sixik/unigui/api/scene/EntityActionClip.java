@@ -1,13 +1,6 @@
 package dev.sixik.unigui.api.scene;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.docs.WikiThrows;
+import dev.sixik.unigui.api.docs.*;
 
 import java.util.Objects;
 
@@ -15,9 +8,9 @@ import java.util.Objects;
  * A reusable, timed pose sampler for a native entity render state.
  *
  * @param durationSeconds one cycle's duration at playback speed 1, finite and positive
- * @param stateType native render-state class accepted by the sampler
- * @param sampler writes the pose at the supplied normalized progress
- * @param <S> native render-state type
+ * @param stateType       native render-state class accepted by the sampler
+ * @param sampler         writes the pose at the supplied normalized progress
+ * @param <S>             native render-state type
  */
 @WikiPage(title = "EntityActionClip", slug = "entity-action-clip", category = "<key:scene.category>",
         summary = "<key:entity.action.clip.summary>")
@@ -49,7 +42,7 @@ public record EntityActionClip<S>(
      * Validates the clip inputs.
      *
      * @throws IllegalArgumentException if durationSeconds is nonpositive or nonfinite
-     * @throws NullPointerException if stateType or sampler is null
+     * @throws NullPointerException     if stateType or sampler is null
      */
     @WikiMethod(order = 10, summary = "Creates a typed pose sampler with a nominal duration.")
     @WikiThrows(type = IllegalArgumentException.class, description = "If the duration is nonpositive or nonfinite.")
@@ -66,7 +59,7 @@ public record EntityActionClip<S>(
     /**
      * Samples the clip when the render state is compatible with it.
      *
-     * @param state transient native entity render state
+     * @param state    transient native entity render state
      * @param progress normalized progress in [0, 1)
      */
     void apply(Object state, float progress) {
@@ -83,7 +76,7 @@ public record EntityActionClip<S>(
         /**
          * Writes the current pose.
          *
-         * @param state transient native state for this frame
+         * @param state    transient native state for this frame
          * @param progress normalized progress in [0, 1) through the current cycle
          */
         void sample(S state, float progress);

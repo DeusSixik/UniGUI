@@ -3,9 +3,10 @@ package dev.sixik.unigui.impl.core;
 import dev.sixik.unigui.api.core.UIContext;
 import dev.sixik.unigui.api.core.UIScaleProvider;
 import dev.sixik.unigui.api.core.UiDispatcher;
+import dev.sixik.unigui.api.debug.DebugFlags;
+import dev.sixik.unigui.api.debug.DebugOverlaySettings;
 import dev.sixik.unigui.api.debug.UiDebugCounters;
 import dev.sixik.unigui.api.debug.UiProfiler;
-import dev.sixik.unigui.api.debug.DebugOverlaySettings;
 import dev.sixik.unigui.api.event.EventEmitter;
 import dev.sixik.unigui.api.event.RoutedEventDispatcher;
 import dev.sixik.unigui.api.input.ClipboardService;
@@ -17,6 +18,7 @@ import dev.sixik.unigui.api.style.Theme;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.debug.FrameDebugCounters;
 import dev.sixik.unigui.impl.debug.FrameProfiler;
+import dev.sixik.unigui.impl.debug.TracyProfiler;
 import dev.sixik.unigui.impl.event.DefaultRoutedEventDispatcher;
 import dev.sixik.unigui.impl.event.FastEventEmitter;
 import dev.sixik.unigui.impl.input.DefaultFocusManager;
@@ -41,6 +43,8 @@ public final class DefaultUIContext implements UIContext {
     private Theme theme;
     private long styleVersion;
     private final UiProfiler profiler;
+    /** Optional Tracy adapter for this debug session. */
+    private TracyProfiler tracyProfiler;
     private final UiDebugCounters debugCounters;
     private final DebugOverlaySettings debugOverlaySettings = new DebugOverlaySettings();
     private final Map<Integer, Widget> pointerCaptures = new HashMap<>();
@@ -192,6 +196,10 @@ public final class DefaultUIContext implements UIContext {
 
     @Override
     public UiProfiler profiler() {
+        if (DebugFlags.has(debugFlags, DebugFlags.TRACY_PROFILER)) {
+            if (tracyProfiler == null) tracyProfiler = new TracyProfiler();
+            return tracyProfiler;
+        }
         return profiler;
     }
 
@@ -212,16 +220,15 @@ public final class DefaultUIContext implements UIContext {
 
     public DefaultUIContext debugFlags(int debugFlags) {
         this.debugFlags = debugFlags;
+        if (!DebugFlags.has(debugFlags, DebugFlags.TRACY_PROFILER)) tracyProfiler = null;
         return this;
     }
 
     public DefaultUIContext enableDebugFlags(int flags) {
-        debugFlags |= flags;
-        return this;
+        return debugFlags(debugFlags | flags);
     }
 
     public DefaultUIContext disableDebugFlags(int flags) {
-        debugFlags &= ~flags;
-        return this;
+        return debugFlags(debugFlags & ~flags);
     }
 }

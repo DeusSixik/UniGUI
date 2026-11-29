@@ -6,14 +6,10 @@ import java.util.Objects;
 
 public class CharSignal {
 
-    public interface Subscriber {
-        void onValueChanged(char signal);
-    }
-
+    protected final ObjectArrayList<Subscriber> subscribers = new ObjectArrayList<>();
     protected char value;
     protected boolean notifying;
     protected boolean notificationPending;
-    protected final ObjectArrayList<Subscriber> subscribers = new ObjectArrayList<>();
     private Object[] subscriberSnapshot = new Object[0];
 
     public CharSignal() {
@@ -76,5 +72,9 @@ public class CharSignal {
 
     private void refreshSubscriberSnapshot() {
         subscriberSnapshot = subscribers.toArray();
+    }
+
+    public interface Subscriber {
+        void onValueChanged(char signal);
     }
 }

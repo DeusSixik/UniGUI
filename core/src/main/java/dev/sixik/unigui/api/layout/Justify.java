@@ -1,28 +1,37 @@
 package dev.sixik.unigui.api.layout;
 
+import dev.sixik.unigui.api.docs.AiDoc;
+
+/**
+ * Distributes flex or grid items along the main axis.
+ */
+@AiDoc(
+        summary = "Main-axis item distribution for flex and grid containers (`justifyContent`).",
+        purpose = "Controls how children and remaining free space are arranged along the container's main axis.",
+        related = {"LayoutStyle", "Align", "AlignContent"})
 public enum Justify {
     /**
-     * Выравнивает или размещает значение в начале доступной области.
+     * Aligns or places items at the start of the available area.
      */
     START,
     /**
-     * Выравнивает или размещает значение по центру доступной области.
+     * Aligns or places items at the center of the available area.
      */
     CENTER,
     /**
-     * Выравнивает или размещает значение в конце доступной области.
+     * Aligns or places items at the end of the available area.
      */
     END,
     /**
-     * Распределяет свободное место между элементами, без отступов по краям.
+     * Distributes free space between items with no outer edge spacing.
      */
     SPACE_BETWEEN,
     /**
-     * Распределяет свободное место вокруг элементов, по половине отступа по краям.
+     * Distributes free space around items with half-size spacing on the outer edges.
      */
     SPACE_AROUND,
     /**
-     * Распределяет свободное место равномерно вокруг элементов, с полными отступами по краям.
+     * Distributes free space evenly around items with equal spacing on the outer edges.
      */
     SPACE_EVENLY
 }

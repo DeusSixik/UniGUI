@@ -5,32 +5,33 @@ import dev.sixik.unigui.api.docs.AiDoc;
 import java.util.Objects;
 
 /**
- * Атомарный non-text span внутри {@link RichText}.
+ * Atomic non-text span inside {@link RichText}.
  *
- * <p>Span занимает фиксированную ширину и высоту в строке, имеет plain fallback и рисуется
- * через {@link InlineContentRenderer}. Он не участвует в дереве widgets, не получает события
- * ввода и не хранит layout-состояние. Для text engine это один неделимый layout-атом, похожий
- * на один code point.</p>
+ * <p>A span occupies a fixed width and height in a line, carries a plain fallback, and is drawn
+ * via {@link InlineContentRenderer}. It does not participate in the widget tree, receive input
+ * events, or store layout state. To the text engine it is a single indivisible layout atom,
+ * analogous to one Unicode code point.</p>
  *
- * <p>{@code fallbackText} нужен для clipboard, search, debug text и сериализации. По умолчанию
- * используется Unicode object replacement character.</p>
+ * <p>{@code fallbackText} is used for clipboard operations, search, debug text, and serialization.
+ * By default the Unicode object replacement character is used.</p>
  *
- * <h2>Размер в em</h2>
- * <p>Span может быть привязан к размеру текста: {@link #em(String, float, float, float, InlineContentRenderer)}
- * хранит коэффициенты {@link #emWidth()}/{@link #emHeight()}, а {@link #width()}/{@link #height()} — пиксели
- * для текущего размера. {@link RichText#withTextStyle(Float, Float, TextTransform)} и
- * {@link RichText.Builder} пересчитывают такие span'ы под новый {@code pixelSize}, поэтому иконка растёт вместе
- * со шрифтом. Span с абсолютным размером не меняется.</p>
+ * <h2>Sizing in em</h2>
+ * <p>A span can be tied to the text size: {@link #em(String, float, float, float, InlineContentRenderer)}
+ * stores {@link #emWidth()}/{@link #emHeight()} ratios, while {@link #width()}/{@link #height()} hold
+ * pixels for the current size. {@link RichText#withTextStyle(Float, Float, TextTransform)} and
+ * {@link RichText.Builder} rescale such spans for the new {@code pixelSize}, so the icon grows
+ * alongside the font. Spans with absolute pixel dimensions remain unchanged.</p>
  *
- * <h2>Равенство</h2>
- * <p>Renderer обычно лямбда, поэтому два одинаковых span'а из разных вызовов {@link RichText#resolve(String)}
- * имели бы разные renderer'ы. Если {@link #id()} не пустой, он считается идентификатором содержимого:
- * span'ы с одинаковым id, размерами, отступами и выравниванием равны независимо от renderer'а. Span без id
- * сравнивает renderer по ссылке.</p>
+ * <h2>Equality</h2>
+ * <p>Because a renderer is typically a lambda, two identical spans produced by separate calls to
+ * {@link RichText#resolve(String)} would otherwise have distinct renderer references. If {@link #id()}
+ * is non-empty, it identifies the content: spans with equal id, dimensions, margins, and alignment
+ * are considered equal regardless of renderer. Spans without an id compare renderer by reference.</p>
  *
- * <h2>Отступы</h2>
- * <p>{@link #marginLeft()} и {@link #marginRight()} добавляют пустое место по бокам: ширина в строке равна
- * {@link #advance()}, а renderer получает bounds без отступов.</p>
+ * <h2>Margins</h2>
+ * <p>{@link #marginLeft()} and {@link #marginRight()} add horizontal spacing around the span: the
+ * width consumed in the line equals {@link #advance()}, while the renderer receives bounds excluding
+ * the margins.</p>
  */
 @AiDoc(
         summary = "Atomic non-text layout item (icon, texture, badge) embedded in a RichText sequence.",
@@ -45,7 +46,7 @@ import java.util.Objects;
 )
 public final class InlineContentSpan implements RichTextSpan {
     /**
-     * Стандартный fallback для atomic inline object.
+     * Standard fallback string for an atomic inline object.
      */
     public static final String DEFAULT_FALLBACK_TEXT = "￼";
 
@@ -61,17 +62,17 @@ public final class InlineContentSpan implements RichTextSpan {
     private final float emHeight;
 
     /**
-     * Создаёт span с абсолютным размером и без отступов.
+     * Creates a span with absolute dimensions and zero margins.
      *
-     * <p>Размеры приводятся к неотрицательным значениям, пустой fallback заменяется на
-     * {@link #DEFAULT_FALLBACK_TEXT}, а отсутствующий renderer превращается в безопасный NOOP.</p>
+     * <p>Dimensions are clamped to non-negative values, an empty fallback is replaced with
+     * {@link #DEFAULT_FALLBACK_TEXT}, and a missing renderer becomes a safe NOOP.</p>
      *
-     * @param id           стабильный id содержимого (см. раздел «Равенство»)
-     * @param fallbackText plain-text fallback span'а
-     * @param width        ширина в UI-пикселях
-     * @param height       высота в UI-пикселях
-     * @param alignment    вертикальное выравнивание внутри строки
-     * @param renderer     renderer, который получит финальные bounds после layout
+     * @param id           stable content identifier (see the Equality section)
+     * @param fallbackText plain-text fallback for the span
+     * @param width        width in UI pixels
+     * @param height       height in UI pixels
+     * @param alignment    vertical alignment within the line
+     * @param renderer     renderer receiving final bounds after layout
      */
     public InlineContentSpan(String id, String fallbackText, float width, float height,
                              InlineContentAlignment alignment, InlineContentRenderer renderer) {
@@ -79,12 +80,12 @@ public final class InlineContentSpan implements RichTextSpan {
     }
 
     /**
-     * Создаёт square inline-span с абсолютным размером.
+     * Creates a square inline span with absolute dimensions.
      *
-     * @param id           стабильный id span'а
+     * @param id           stable span identifier
      * @param fallbackText plain fallback
-     * @param size         ширина и высота в UI-пикселях
-     * @param renderer     renderer inline-контента
+     * @param size         width and height in UI pixels
+     * @param renderer     inline content renderer
      */
     public InlineContentSpan(String id, String fallbackText, float size, InlineContentRenderer renderer) {
         this(id, fallbackText, size, size, InlineContentAlignment.CENTER, renderer);
@@ -106,27 +107,27 @@ public final class InlineContentSpan implements RichTextSpan {
     }
 
     /**
-     * Создаёт span с абсолютным размером, center-выравниванием и стандартным fallback.
+     * Creates a span with absolute dimensions, center alignment, and the default fallback.
      *
-     * @param id       стабильный id содержимого
-     * @param width    ширина в UI-пикселях
-     * @param height   высота в UI-пикселях
-     * @param renderer renderer inline-контента
-     * @return новый span
+     * @param id       stable content identifier
+     * @param width    width in UI pixels
+     * @param height   height in UI pixels
+     * @param renderer inline content renderer
+     * @return new span
      */
     public static InlineContentSpan of(String id, float width, float height, InlineContentRenderer renderer) {
         return new InlineContentSpan(id, DEFAULT_FALLBACK_TEXT, width, height, InlineContentAlignment.CENTER, renderer);
     }
 
     /**
-     * Создаёт span, размер которого задан в долях размера текста.
+     * Creates a span whose size is specified relative to the text size.
      *
-     * @param id        стабильный id содержимого
-     * @param emWidth   ширина в em (1.0 = {@code pixelSize})
-     * @param emHeight  высота в em
-     * @param pixelSize текущий размер текста, от которого считаются пиксели
-     * @param renderer  renderer inline-контента
-     * @return новый span, который будет масштабироваться вместе с текстом
+     * @param id        stable content identifier
+     * @param emWidth   width in em (1.0 = {@code pixelSize})
+     * @param emHeight  height in em
+     * @param pixelSize current text size used to compute pixel dimensions
+     * @param renderer  inline content renderer
+     * @return new span that scales with the text
      */
     public static InlineContentSpan em(String id, float emWidth, float emHeight, float pixelSize,
                                        InlineContentRenderer renderer) {
@@ -136,12 +137,12 @@ public final class InlineContentSpan implements RichTextSpan {
     }
 
     /**
-     * Создаёт span из размера, разобранного из маркера ({@code @16}, {@code @16x8}, {@code @1.2em}).
+     * Creates a span from a size parsed out of a marker ({@code @16}, {@code @16x8}, {@code @1.2em}).
      *
-     * @param id       стабильный id содержимого
-     * @param size     размер; {@code null} означает {@link InlineSize#DEFAULT} (1em)
-     * @param renderer renderer inline-контента
-     * @return новый span
+     * @param id       stable content identifier
+     * @param size     size; {@code null} defaults to {@link InlineSize#DEFAULT} (1em)
+     * @param renderer inline content renderer
+     * @return new span
      */
     public static InlineContentSpan sized(String id, InlineSize size, InlineContentRenderer renderer) {
         InlineSize normalized = size == null ? InlineSize.DEFAULT : size;
@@ -150,8 +151,20 @@ public final class InlineContentSpan implements RichTextSpan {
                 : of(id, normalized.width(), normalized.height(), renderer);
     }
 
+    private static String normalizeFallback(String fallbackText) {
+        return fallbackText == null || fallbackText.isEmpty() ? DEFAULT_FALLBACK_TEXT : fallbackText;
+    }
+
+    private static float sanitize(float value) {
+        return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
+    }
+
+    private static float textSize(float pixelSize) {
+        return Float.isFinite(pixelSize) && pixelSize > 0.0f ? pixelSize : TextRun.DEFAULT_PIXEL_SIZE;
+    }
+
     /**
-     * @return стабильный id содержимого
+     * @return stable content identifier
      */
     public String id() {
         return id;
@@ -163,80 +176,80 @@ public final class InlineContentSpan implements RichTextSpan {
     }
 
     /**
-     * @return ширина контента в UI-пикселях без отступов
+     * @return content width in UI pixels excluding margins
      */
     public float width() {
         return width;
     }
 
     /**
-     * @return высота контента в UI-пикселях
+     * @return content height in UI pixels
      */
     public float height() {
         return height;
     }
 
     /**
-     * @return вертикальное выравнивание внутри строки
+     * @return vertical alignment within the line
      */
     public InlineContentAlignment alignment() {
         return alignment;
     }
 
     /**
-     * @return renderer контента
+     * @return content renderer
      */
     public InlineContentRenderer renderer() {
         return renderer;
     }
 
     /**
-     * @return пустое место слева в UI-пикселях
+     * @return left spacing in UI pixels
      */
     public float marginLeft() {
         return marginLeft;
     }
 
     /**
-     * @return пустое место справа в UI-пикселях
+     * @return right spacing in UI pixels
      */
     public float marginRight() {
         return marginRight;
     }
 
     /**
-     * @return ширина в em или {@code 0}, если ширина абсолютная
+     * @return width in em, or {@code 0} if the width is absolute
      */
     public float emWidth() {
         return emWidth;
     }
 
     /**
-     * @return высота в em или {@code 0}, если высота абсолютная
+     * @return height in em, or {@code 0} if the height is absolute
      */
     public float emHeight() {
         return emHeight;
     }
 
     /**
-     * @return {@code true}, если размер span'а следует за размером текста
+     * @return {@code true} if the span's dimensions scale with the text size
      */
     public boolean scalesWithText() {
         return emWidth > 0.0f || emHeight > 0.0f;
     }
 
     /**
-     * @return сколько span занимает в строке: {@code marginLeft + width + marginRight}
+     * @return horizontal space occupied by the span in a line: {@code marginLeft + width + marginRight}
      */
     public float advance() {
         return marginLeft + width + marginRight;
     }
 
     /**
-     * Пересчитывает em-размер под заданный размер текста.
+     * Recomputes em-based dimensions for the specified text size.
      *
-     * @param pixelSize размер текста в UI-пикселях
-     * @return этот же span, если он абсолютный или размер не меняется, иначе новый span
+     * @param pixelSize text size in UI pixels
+     * @return {@code this} if the span is absolute or the size is unchanged, otherwise a new span
      */
     public InlineContentSpan withTextSize(float pixelSize) {
         if (!scalesWithText()) return this;
@@ -249,17 +262,17 @@ public final class InlineContentSpan implements RichTextSpan {
     }
 
     /**
-     * @param left  пустое место слева в UI-пикселях
-     * @param right пустое место справа в UI-пикселях
-     * @return копия с новыми отступами
+     * @param left  left spacing in UI pixels
+     * @param right right spacing in UI pixels
+     * @return copy with updated margins
      */
     public InlineContentSpan withMargins(float left, float right) {
         return new InlineContentSpan(id, fallbackText, width, height, alignment, renderer, left, right, emWidth, emHeight);
     }
 
     /**
-     * @param alignment новое вертикальное выравнивание
-     * @return копия с новым выравниванием
+     * @param alignment new vertical alignment
+     * @return copy with updated alignment
      */
     public InlineContentSpan withAlignment(InlineContentAlignment alignment) {
         return new InlineContentSpan(id, fallbackText, width, height, alignment, renderer,
@@ -267,8 +280,8 @@ public final class InlineContentSpan implements RichTextSpan {
     }
 
     /**
-     * @param fallbackText новый plain fallback
-     * @return копия с новым fallback
+     * @param fallbackText new plain fallback
+     * @return copy with updated fallback
      */
     public InlineContentSpan withFallbackText(String fallbackText) {
         return new InlineContentSpan(id, fallbackText, width, height, alignment, renderer,
@@ -276,7 +289,7 @@ public final class InlineContentSpan implements RichTextSpan {
     }
 
     /**
-     * @return {@code true}, если span не имеет полезной площади для layout
+     * @return {@code true} if the span has no layout area
      */
     @Override
     public boolean isEmpty() {
@@ -310,17 +323,5 @@ public final class InlineContentSpan implements RichTextSpan {
         return "InlineContentSpan[id=" + id + ", " + width + "x" + height
                 + (scalesWithText() ? " (" + emWidth + "x" + emHeight + "em)" : "")
                 + ", " + alignment + "]";
-    }
-
-    private static String normalizeFallback(String fallbackText) {
-        return fallbackText == null || fallbackText.isEmpty() ? DEFAULT_FALLBACK_TEXT : fallbackText;
-    }
-
-    private static float sanitize(float value) {
-        return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
-    }
-
-    private static float textSize(float pixelSize) {
-        return Float.isFinite(pixelSize) && pixelSize > 0.0f ? pixelSize : TextRun.DEFAULT_PIXEL_SIZE;
     }
 }

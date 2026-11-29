@@ -1,65 +1,97 @@
 package dev.sixik.unigui.api.animation;
 
 import dev.sixik.unigui.api.core.UiDispatcher;
-import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import dev.sixik.unigui.api.docs.*;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectCollection;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
 
 /**
- * Компактный реестр активных анимаций одного владельца.
+ * Compact registry of active animations belonging to a single owner.
  *
- * <p>Реестр принадлежит UI-потоку. Если контроллер создан с {@link UiDispatcher}, операции,
- * изменяющие реестр, вызванные из другого потока, автоматически передаются в dispatcher. На UI-потоке
- * дополнительная задача не создаётся: операция выполняется сразу.</p>
+ * <p>The registry belongs to the UI thread. When the controller is configured with a
+ * {@link UiDispatcher}, mutating operations invoked from another thread are automatically posted
+ * to the dispatcher. On the UI thread, no extra task is created and the operation executes immediately.</p>
  *
- * <p>Это поведение распространяется на {@link #play(Object, PlayableAnimation)}, остановку,
- * очистку и обновление анимаций. Методы чтения предназначены для вызова из UI-потока, чтобы не
- * читать внутреннюю FastUtil-коллекцию одновременно с её изменением.</p>
+ * <p>This applies to {@link #play(Object, PlayableAnimation)}, stopping, clearing, and updating
+ * animations. Read methods are intended to be called from the UI thread so the underlying FastUtil
+ * map is not read concurrently while being modified.</p>
  */
+@AiDoc(
+        summary = "Keyed registry managing active PlayableAnimation instances for a widget or screen.",
+        purpose = "Tracks active animations by key or scoped key, replaces and cancels previous entries on conflict, and advances/prunes them each tick.",
+        useWhen = {
+                "Drive multiple concurrent or keyed animations on a single widget or UI root.",
+                "Isolate independent animation channels (e.g., built-in properties vs. storyboards) using playScoped/stopScope."
+        },
+        criticalRules = {
+                "Mutating methods marshal onto UiDispatcher when called off the UI thread; read methods (get, values, hasActiveAnimations, size) must be called on the UI thread.",
+                "Playing an animation under an existing key cancels the previous animation for that key."
+        },
+        related = {"PlayableAnimation", "UiDispatcher", "AnimationClock", "StoryboardPlayer"})
+@WikiPage(
+        title = "AnimationController",
+        slug = "animation-controller",
+        category = "<key:core.animation.category>",
+        summary = "<key:animation.controller.summary>",
+        order = 10)
+@WikiSection(title = "<key:animation.controller.section.overview.title>", markdown = "<key:animation.controller.section.overview.body>", order = 10)
+@WikiExample(title = "<key:animation.controller.example.basic.title>", code = "<key:animation.controller.example.basic.code>", order = 10)
+@WikiLink(label = "Tween", target = "page:tween")
+@WikiLink(label = "StoryboardPlayer", target = "page:storyboard-player")
+@WikiLink(label = "WidgetBase", target = "page:widget-base")
 public final class AnimationController {
     private final Object2ObjectOpenHashMap<Object, PlayableAnimation> animations = new Object2ObjectOpenHashMap<>();
     private volatile UiDispatcher dispatcher;
 
-    /** Создаёт контроллер, работающий непосредственно в потоке вызывающего кода. */
+    /**
+     * Creates a controller that executes directly on the caller's thread.
+     */
     public AnimationController() {
     }
 
     /**
-     * Создаёт контроллер, привязанный к dispatcher UI-потока.
+     * Creates a controller bound to a UI-thread dispatcher.
      *
-     * @param dispatcher dispatcher; {@code null} оставляет непосредственное выполнение
+     * @param dispatcher UI-thread dispatcher; {@code null} leaves direct execution enabled
      */
     public AnimationController(UiDispatcher dispatcher) {
         this.dispatcher = dispatcher;
     }
 
     /**
-     * Привязывает контроллер к dispatcher UI-потока.
+     * Binds the controller to a UI-thread dispatcher.
      *
-     * <p>Метод следует вызывать при создании или привязке владельца к UI-контексту. Само изменение
-     * dispatcher должно выполняться из UI-потока, до начала конкурентного использования контроллера.</p>
+     * <p>Should be called when creating or attaching the owner to a UI context. Changing the
+     * dispatcher itself must occur on the UI thread before concurrent use of the controller.</p>
      *
-     * @param dispatcher dispatcher; {@code null} отключает автоматическую передачу
-     * @return этот контроллер
+     * @param dispatcher UI-thread dispatcher; {@code null} disables automatic marshaling
+     * @return this controller
      */
     public AnimationController dispatcher(UiDispatcher dispatcher) {
         this.dispatcher = dispatcher;
         return this;
     }
 
-    /** @return текущий dispatcher или {@code null}, если используется непосредственное выполнение */
+    /**
+     * @return current dispatcher, or {@code null} when direct execution is used
+     */
     public UiDispatcher dispatcher() {
         return dispatcher;
     }
 
-    /** @return {@code true}, если контроллер выполняет код в UI-потоке */
+    /**
+     * @return {@code true} if the controller is executing on the UI thread
+     */
     public boolean isUiThread() {
         UiDispatcher current = dispatcher;
         return current == null || current.isUiThread();
     }
 
-    /** Добавляет или заменяет анимацию по ключу. */
+    /**
+     * Registers or replaces an animation under the given key.
+     */
     public void play(Object key, PlayableAnimation animation) {
         if (key == null || animation == null) return;
         UiDispatcher current = dispatcher;
@@ -70,13 +102,17 @@ public final class AnimationController {
         playNow(key, animation);
     }
 
-    /** Добавляет анимацию в отдельное пространство ключей. */
+    /**
+     * Registers an animation in an isolated key scope.
+     */
     public void playScoped(int scope, Object key, boolean identity, PlayableAnimation animation) {
         if (key == null || animation == null) return;
         play(new ScopedKey(scope, key, identity), animation);
     }
 
-    /** Останавливает анимацию по ключу. */
+    /**
+     * Stops and removes the animation for the given key.
+     */
     public void stop(Object key) {
         if (key == null) return;
         UiDispatcher current = dispatcher;
@@ -87,13 +123,17 @@ public final class AnimationController {
         stopNow(key);
     }
 
-    /** Останавливает анимацию из отдельного пространства ключей. */
+    /**
+     * Stops an animation in an isolated key scope.
+     */
     public void stopScoped(int scope, Object key, boolean identity) {
         if (key == null) return;
         stop(new ScopedKey(scope, key, identity));
     }
 
-    /** Останавливает все анимации заданного пространства ключей. */
+    /**
+     * Stops all animations belonging to the given key scope.
+     */
     public void stopScope(int scope) {
         UiDispatcher current = dispatcher;
         if (current != null && !current.isUiThread()) {
@@ -103,7 +143,9 @@ public final class AnimationController {
         stopScopeNow(scope);
     }
 
-    /** Останавливает все анимации. */
+    /**
+     * Stops and clears all active animations.
+     */
     public void clear() {
         UiDispatcher current = dispatcher;
         if (current != null && !current.isUiThread()) {
@@ -113,22 +155,30 @@ public final class AnimationController {
         clearNow();
     }
 
-    /** Возвращает активную анимацию по ключу без её удаления. Вызывается из UI-потока. */
+    /**
+     * Returns the active animation for a key without removing it. Must be called on the UI thread.
+     */
     public PlayableAnimation get(Object key) {
         return key == null ? null : animations.get(key);
     }
 
-    /** Возвращает анимацию из отдельного пространства ключей. Вызывается из UI-потока. */
+    /**
+     * Returns the active animation from an isolated key scope. Must be called on the UI thread.
+     */
     public PlayableAnimation getScoped(int scope, Object key, boolean identity) {
         return key == null ? null : get(new ScopedKey(scope, key, identity));
     }
 
-    /** Возвращает view активных анимаций без копирования. Используется из UI-потока. */
+    /**
+     * Returns a live collection view of active animations without copying. Must be used on the UI thread.
+     */
     public ObjectCollection<PlayableAnimation> values() {
         return animations.values();
     }
 
-    /** Останавливает все анимации указанного типа. */
+    /**
+     * Stops all animations that are instances of the given type.
+     */
     public void stopAllOf(Class<?> type) {
         if (type == null) return;
         UiDispatcher current = dispatcher;
@@ -139,7 +189,9 @@ public final class AnimationController {
         stopAllOfNow(type);
     }
 
-    /** Обновляет все анимации одним delta. */
+    /**
+     * Advances all active animations by a single frame delta.
+     */
     public void update(float deltaSeconds) {
         float delta = AnimationClock.sanitizeDelta(deltaSeconds);
         UiDispatcher current = dispatcher;
@@ -150,16 +202,26 @@ public final class AnimationController {
         updateNow(delta);
     }
 
-    /** Обновляет все анимации из источника времени. */
+    /**
+     * Advances all active animations using the given clock source.
+     */
     public void update(AnimationClock clock) {
         update(clock == null ? 0.0f : clock.deltaSeconds());
     }
 
-    /** @return есть ли активные анимации; вызывается из UI-потока */
-    public boolean hasActiveAnimations() { return !animations.isEmpty(); }
+    /**
+     * @return whether any animations are currently active; must be called on the UI thread
+     */
+    public boolean hasActiveAnimations() {
+        return !animations.isEmpty();
+    }
 
-    /** @return число активных анимаций; вызывается из UI-потока */
-    public int size() { return animations.size(); }
+    /**
+     * @return number of active animations; must be called on the UI thread
+     */
+    public int size() {
+        return animations.size();
+    }
 
     private void playNow(Object key, PlayableAnimation animation) {
         PlayableAnimation previous = animations.put(key, animation);
@@ -207,16 +269,7 @@ public final class AnimationController {
         }
     }
 
-    private static final class ScopedKey {
-        private final int scope;
-        private final Object key;
-        private final boolean identity;
-
-        private ScopedKey(int scope, Object key, boolean identity) {
-            this.scope = scope;
-            this.key = key;
-            this.identity = identity;
-        }
+    private record ScopedKey(int scope, Object key, boolean identity) {
 
         @Override
         public int hashCode() {
@@ -226,7 +279,8 @@ public final class AnimationController {
 
         @Override
         public boolean equals(Object object) {
-            if (!(object instanceof ScopedKey other) || scope != other.scope || identity != other.identity) return false;
+            if (!(object instanceof ScopedKey other) || scope != other.scope || identity != other.identity)
+                return false;
             return identity ? key == other.key : key.equals(other.key);
         }
     }

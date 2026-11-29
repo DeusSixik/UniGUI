@@ -1,29 +1,15 @@
 package dev.sixik.unigui.api.scene;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.docs.WikiThrows;
 import dev.sixik.unigui.api.animation.AnimationEasing;
 import dev.sixik.unigui.api.animation.Easing;
 import dev.sixik.unigui.api.animation.TransitionSpec;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.math.MutableQuat;
 import dev.sixik.unigui.api.math.MutableVec3;
 import dev.sixik.unigui.widgets.rendering.Scene3D;
 import dev.sixik.unigui.widgets.rendering.SceneAnchor3D;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 
 /**
  * Seekable keyframe animation for scene nodes.
@@ -113,11 +99,13 @@ import java.util.Objects;
                 """))
 public final class SceneTimeline {
     /**
+     * Step easing that holds the preceding value until the destination key.
+     */
+    private static final Easing STEP = progress -> progress >= 1 ? 1 : 0;
+    /**
      * Tracks indexed by node.
      */
     private final Map<SceneNode, Track> tracks = new IdentityHashMap<>();
-    /** UI anchor tracks indexed by their target, or null before the first track is added. */
-    private Map<SceneAnchor3D, AnchorTrack> anchorTracks;
     /**
      * Order in which tracks are applied.
      */
@@ -126,6 +114,10 @@ public final class SceneTimeline {
      * Custom samplers and stages invoked after the node tracks on each frame.
      */
     private final List<Sampler> samplers = new ArrayList<>();
+    /**
+     * UI anchor tracks indexed by their target, or null before the first track is added.
+     */
+    private Map<SceneAnchor3D, AnchorTrack> anchorTracks;
     /**
      * Explicit duration in seconds, or a negative value to infer it.
      */
@@ -136,16 +128,49 @@ public final class SceneTimeline {
     private float lastKey;
 
     /**
-     * Receives absolute time or normalized progress.
+     * Validates a time.
+     *
+     * @param seconds time in seconds.
+     * @throws IllegalArgumentException if time is negative or nonfinite.
      */
-    @FunctionalInterface
-    public interface Sampler {
-        /**
-         * Samples the current value.
-         *
-         * @param value time in seconds or progress in [0, 1].
-         */
-        void sample(float value);
+    static void requireTime(float seconds) {
+        if (!Float.isFinite(seconds) || seconds < 0) {
+            throw new IllegalArgumentException("Time must be finite and non-negative: " + seconds);
+        }
+    }
+
+    /**
+     * Finds the first key strictly after the given time.
+     *
+     * @param times sorted key times in seconds.
+     * @param count number of valid keys.
+     * @param value time to find in seconds.
+     * @return insertion index from zero through count.
+     */
+    private static int insertionPoint(float[] times, int count, float value) {
+        int low = 0, high = count;
+        while (low < high) {
+            int middle = (low + high) >>> 1;
+            if (times[middle] <= value) low = middle + 1;
+            else high = middle;
+        }
+        return low;
+    }
+
+    /**
+     * Inserts a value into an array copy.
+     *
+     * @param array original array.
+     * @param at    insertion index.
+     * @param value value to insert.
+     * @return the new array.
+     */
+    private static float[] insert(float[] array, int at, float value) {
+        float[] grown = new float[array.length + 1];
+        System.arraycopy(array, 0, grown, 0, at);
+        grown[at] = value;
+        System.arraycopy(array, at, grown, at + 1, array.length - at);
+        return grown;
     }
 
     /**
@@ -436,15 +461,34 @@ public final class SceneTimeline {
     }
 
     /**
-     * Validates a time.
-     *
-     * @param seconds time in seconds.
-     * @throws IllegalArgumentException if time is negative or nonfinite.
+     * Determines what a scheduled material effect does once its interval ends.
      */
-    static void requireTime(float seconds) {
-        if (!Float.isFinite(seconds) || seconds < 0) {
-            throw new IllegalArgumentException("Time must be finite and non-negative: " + seconds);
-        }
+    public enum EffectEnd {
+        /**
+         * Releases the clip and displays the sampled base surface or another applicable clip.
+         */
+        RESTORE,
+        /**
+         * Keeps the effect with shader time frozen at the end of its interval.
+         */
+        HOLD,
+        /**
+         * Hides the node and its subtree while this clip continues to apply.
+         */
+        HIDE
+    }
+
+    /**
+     * Receives absolute time or normalized progress.
+     */
+    @FunctionalInterface
+    public interface Sampler {
+        /**
+         * Samples the current value.
+         *
+         * @param value time in seconds or progress in [0, 1].
+         */
+        void sample(float value);
     }
 
     /**
@@ -463,24 +507,6 @@ public final class SceneTimeline {
         public void sample(float seconds) {
             timeline.sample(Math.max(-Float.MAX_VALUE, seconds - start));
         }
-    }
-
-    /**
-     * Determines what a scheduled material effect does once its interval ends.
-     */
-    public enum EffectEnd {
-        /**
-         * Releases the clip and displays the sampled base surface or another applicable clip.
-         */
-        RESTORE,
-        /**
-         * Keeps the effect with shader time frozen at the end of its interval.
-         */
-        HOLD,
-        /**
-         * Hides the node and its subtree while this clip continues to apply.
-         */
-        HIDE
     }
 
     /**
@@ -531,20 +557,69 @@ public final class SceneTimeline {
         }
     }
 
-    /** Seekable keys for a projected UI anchor's position, screen offset and visibility. */
+    /**
+     * A discrete base material effect key.
+     *
+     * @param time   inclusive key time in seconds
+     * @param effect base effect, or null for the default surface
+     */
+    private record MaterialKey(float time, SceneMaterialEffect effect) {
+    }
+
+    /**
+     * Scheduled playback of one clip.
+     *
+     * @param start        inclusive scene start time in seconds
+     * @param end          exclusive scene end time in seconds
+     * @param cycleSeconds duration of a single cycle at the scheduled speed
+     * @param clip         pose sampled over each cycle
+     */
+    private record ActionKey(float start, float end, double cycleSeconds, EntityActionClip<?> clip) {
+        /**
+         * Evaluates the current cycle index as {@code floor((seconds - start) / cycleSeconds)}.
+         * Progress is {@code (seconds - cycleStart) / cycleSeconds}, where each cycle boundary rounds to
+         * the same float precision as the public timeline clock.
+         *
+         * @param seconds scene sample within the action interval, in seconds
+         * @return normalized cycle progress in [0, 1)
+         */
+        float progress(float seconds) {
+            double elapsed = (double) seconds - start;
+            double cycle = Math.floor(elapsed / cycleSeconds);
+            if (seconds >= (float) (start + (cycle + 1) * cycleSeconds)) return 0;
+            float cycleStart = (float) (start + cycle * cycleSeconds);
+            return Math.min(Math.nextDown(1f), (float) (((double) seconds - cycleStart) / cycleSeconds));
+        }
+    }
+
+    /**
+     * Seekable keys for a projected UI anchor's position, screen offset and visibility.
+     */
     public final class AnchorTrack {
-        /** Anchor receiving the sampled keys. */
+        /**
+         * Anchor receiving the sampled keys.
+         */
         private final SceneAnchor3D anchor;
-        /** Position keys in scene or node-local units. */
+        /**
+         * Position keys in scene or node-local units.
+         */
         private final Channel position = new Channel(3);
-        /** Horizontal and vertical offset keys in logical UI units. */
+        /**
+         * Horizontal and vertical offset keys in logical UI units.
+         */
         private final Channel screenOffset = new Channel(2);
-        /** Visibility keys encoded as zero or one. */
+        /**
+         * Visibility keys encoded as zero or one.
+         */
         private final Channel visible = new Channel(1);
-        /** Reused buffer for applying key values. */
+        /**
+         * Reused buffer for applying key values.
+         */
         private final float[] values = new float[3];
 
-        /** @param anchor anchor to animate */
+        /**
+         * @param anchor anchor to animate
+         */
         private AnchorTrack(SceneAnchor3D anchor) {
             this.anchor = anchor;
         }
@@ -553,9 +628,9 @@ public final class SceneTimeline {
          * Adds a position key with linear interpolation from the preceding key.
          *
          * @param seconds finite nonnegative key time in seconds
-         * @param x finite X in the anchor's coordinate space
-         * @param y finite Y in the anchor's coordinate space
-         * @param z finite Z in the anchor's coordinate space
+         * @param x       finite X in the anchor's coordinate space
+         * @param y       finite Y in the anchor's coordinate space
+         * @param z       finite Z in the anchor's coordinate space
          * @return this anchor track
          * @throws IllegalArgumentException if the time or coordinates are invalid
          */
@@ -567,10 +642,10 @@ public final class SceneTimeline {
          * Adds a position key in world or node-local coordinates, according to the anchor's binding.
          *
          * @param seconds finite nonnegative key time in seconds
-         * @param x finite X in the anchor's coordinate space
-         * @param y finite Y in the anchor's coordinate space
-         * @param z finite Z in the anchor's coordinate space
-         * @param easing interpolation into this key, or null for linear
+         * @param x       finite X in the anchor's coordinate space
+         * @param y       finite Y in the anchor's coordinate space
+         * @param z       finite Z in the anchor's coordinate space
+         * @param easing  interpolation into this key, or null for linear
          * @return this anchor track
          * @throws IllegalArgumentException if the time or coordinates are invalid
          */
@@ -583,9 +658,9 @@ public final class SceneTimeline {
          * Adds a screen-space offset key applied after the point is projected.
          *
          * @param seconds finite nonnegative key time in seconds
-         * @param x finite horizontal offset in logical UI units, positive to the right
-         * @param y finite vertical offset in logical UI units, positive down
-         * @param easing interpolation into this key, or null for linear
+         * @param x       finite horizontal offset in logical UI units, positive to the right
+         * @param y       finite vertical offset in logical UI units, positive down
+         * @param easing  interpolation into this key, or null for linear
          * @return this anchor track
          * @throws IllegalArgumentException if the time or offsets are invalid
          */
@@ -598,7 +673,7 @@ public final class SceneTimeline {
          * Adds a discrete visibility key that applies from the specified time, inclusive.
          *
          * @param seconds finite nonnegative key time in seconds
-         * @param shown true to show the widget when the point is projectable
+         * @param shown   true to show the widget when the point is projectable
          * @return this anchor track
          * @throws IllegalArgumentException if the time is invalid
          */
@@ -611,7 +686,7 @@ public final class SceneTimeline {
          * Shows the widget only during the interval {@code [from, to)}, subject to projection.
          *
          * @param from inclusive start time in seconds, finite and nonnegative
-         * @param to exclusive end time in seconds, finite and at or after the start
+         * @param to   exclusive end time in seconds, finite and at or after the start
          * @return this anchor track
          * @throws IllegalArgumentException if the interval is invalid
          */
@@ -624,6 +699,7 @@ public final class SceneTimeline {
 
         /**
          * Applies the sampled anchor properties.
+         *
          * @param seconds local timeline time in seconds
          */
         private void sample(float seconds) {
@@ -633,7 +709,9 @@ public final class SceneTimeline {
         }
     }
 
-    /** Keyframes for one node's transform, visibility, entity pose and block state. */
+    /**
+     * Keyframes for one node's transform, visibility, entity pose and block state.
+     */
     public final class Track {
         /**
          * Animated node.
@@ -659,6 +737,14 @@ public final class SceneTimeline {
          * Entity head yaw and pitch in radians.
          */
         private final Channel head = new Channel(2);
+        /**
+         * Reusable rotation quaternion.
+         */
+        private final MutableQuat quaternion = new MutableQuat();
+        /**
+         * Reusable buffer for sampled values.
+         */
+        private final float[] values = new float[3];
         /**
          * Native accumulated gait phase, allocated on the first walk key.
          */
@@ -691,14 +777,6 @@ public final class SceneTimeline {
          * Last applied state, used to avoid resetting the block cache.
          */
         private String appliedState;
-        /**
-         * Reusable rotation quaternion.
-         */
-        private final MutableQuat quaternion = new MutableQuat();
-        /**
-         * Reusable buffer for sampled values.
-         */
-        private final float[] values = new float[3];
 
         /**
          * Creates an empty track.
@@ -1241,46 +1319,6 @@ public final class SceneTimeline {
     }
 
     /**
-     * A discrete base material effect key.
-     *
-     * @param time   inclusive key time in seconds
-     * @param effect base effect, or null for the default surface
-     */
-    private record MaterialKey(float time, SceneMaterialEffect effect) {
-    }
-
-    /**
-     * Scheduled playback of one clip.
-     *
-     * @param start        inclusive scene start time in seconds
-     * @param end          exclusive scene end time in seconds
-     * @param cycleSeconds duration of a single cycle at the scheduled speed
-     * @param clip         pose sampled over each cycle
-     */
-    private record ActionKey(float start, float end, double cycleSeconds, EntityActionClip<?> clip) {
-        /**
-         * Evaluates the current cycle index as {@code floor((seconds - start) / cycleSeconds)}.
-         * Progress is {@code (seconds - cycleStart) / cycleSeconds}, where each cycle boundary rounds to
-         * the same float precision as the public timeline clock.
-         *
-         * @param seconds scene sample within the action interval, in seconds
-         * @return normalized cycle progress in [0, 1)
-         */
-        float progress(float seconds) {
-            double elapsed = (double) seconds - start;
-            double cycle = Math.floor(elapsed / cycleSeconds);
-            if (seconds >= (float) (start + (cycle + 1) * cycleSeconds)) return 0;
-            float cycleStart = (float) (start + cycle * cycleSeconds);
-            return Math.min(Math.nextDown(1f), (float) (((double) seconds - cycleStart) / cycleSeconds));
-        }
-    }
-
-    /**
-     * Step easing that holds the preceding value until the destination key.
-     */
-    private static final Easing STEP = progress -> progress >= 1 ? 1 : 0;
-
-    /**
      * Time-sorted keys for a property with one, two or three numeric components.
      */
     private final class Channel {
@@ -1366,39 +1404,5 @@ public final class SceneTimeline {
             }
             return true;
         }
-    }
-
-    /**
-     * Finds the first key strictly after the given time.
-     *
-     * @param times sorted key times in seconds.
-     * @param count number of valid keys.
-     * @param value time to find in seconds.
-     * @return insertion index from zero through count.
-     */
-    private static int insertionPoint(float[] times, int count, float value) {
-        int low = 0, high = count;
-        while (low < high) {
-            int middle = (low + high) >>> 1;
-            if (times[middle] <= value) low = middle + 1;
-            else high = middle;
-        }
-        return low;
-    }
-
-    /**
-     * Inserts a value into an array copy.
-     *
-     * @param array original array.
-     * @param at    insertion index.
-     * @param value value to insert.
-     * @return the new array.
-     */
-    private static float[] insert(float[] array, int at, float value) {
-        float[] grown = new float[array.length + 1];
-        System.arraycopy(array, 0, grown, 0, at);
-        grown[at] = value;
-        System.arraycopy(array, at, grown, at + 1, array.length - at);
-        return grown;
     }
 }

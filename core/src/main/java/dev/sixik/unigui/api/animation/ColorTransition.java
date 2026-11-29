@@ -4,15 +4,15 @@ import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 
 /**
- * Transition для RGBA-цвета.
+ * Transition for an RGBA color.
  *
- * <p>{@code ColorTransition} раскладывает цвет на четыре независимых {@link FloatTransition}:
- * red, green, blue и alpha. Это позволяет использовать тот же {@link TransitionSpec}, easing,
- * repeat и yoyo-логику, что и для обычных числовых свойств.</p>
+ * <p>{@code ColorTransition} decomposes the color into four independent {@link FloatTransition}
+ * instances: red, green, blue, and alpha. This allows it to share the same {@link TransitionSpec},
+ * easing, repeat, and yoyo behavior as scalar numeric properties.</p>
  *
- * <p>Класс пишет результат в переданный {@link MutableColor}, чтобы не создавать новый цвет на
- * каждом кадре. Это важно для UI-анимаций, которые могут тикаться сотни раз в секунду на большом
- * дереве виджетов.</p>
+ * <p>Results are written into a caller-provided {@link MutableColor} to avoid allocating a new color
+ * on every frame. This matters for UI animations that may tick hundreds of times per second across
+ * a large widget tree.</p>
  *
  * <pre>{@code
  * ColorTransition transition = new ColorTransition(oldColor, newColor,
@@ -30,11 +30,11 @@ public final class ColorTransition {
     private final FloatTransition alpha;
 
     /**
-     * Создаёт transition между двумя цветами.
+     * Creates a transition between two colors.
      *
-     * @param start начальный цвет; {@code null} заменяется прозрачным чёрным
-     * @param end конечный цвет; {@code null} заменяется начальным цветом
-     * @param spec тайминг transition'а; {@code null} заменяется на {@link TransitionSpec#DEFAULT}
+     * @param start starting color; {@code null} defaults to transparent black
+     * @param end   target color; {@code null} falls back to {@code start}
+     * @param spec  transition timing; {@code null} defaults to {@link TransitionSpec#DEFAULT}
      */
     public ColorTransition(ColorView start, ColorView end, TransitionSpec spec) {
         ColorView safeStart = start == null ? new MutableColor() : start;
@@ -47,19 +47,19 @@ public final class ColorTransition {
     }
 
     /**
-     * Проверяет, завершились ли все четыре цветовых канала.
+     * Checks whether all four color channels have finished.
      *
-     * @return {@code true}, если red/green/blue/alpha transition'ы завершены
+     * @return {@code true} if the red, green, blue, and alpha transitions have all finished
      */
     public boolean finished() {
         return red.finished() && green.finished() && blue.finished() && alpha.finished();
     }
 
     /**
-     * Продвигает transition и записывает цвет в target.
+     * Advances the transition and writes the resulting color into {@code target}.
      *
-     * @param deltaSeconds время кадра в секундах
-     * @param target изменяемый цвет, в который будет записан результат; {@code null} игнорируется
+     * @param deltaSeconds frame delta time in seconds
+     * @param target       mutable color to populate with the current value; {@code null} is ignored
      */
     public void tick(float deltaSeconds, MutableColor target) {
         if (target == null) return;
@@ -71,12 +71,12 @@ public final class ColorTransition {
     }
 
     /**
-     * Принудительно записывает финальный цвет в target.
+     * Forces the final color into {@code target}.
      *
-     * <p>Метод полезен, когда владелец останавливает transition и хочет гарантированно оставить
-     * свойство в корректном конечном состоянии.</p>
+     * <p>Useful when an owner stops a transition early and wants to guarantee the property is left
+     * in a consistent final state.</p>
      *
-     * @param target изменяемый цвет, в который будет записан финал; {@code null} игнорируется
+     * @param target mutable color to populate with the final value; {@code null} is ignored
      */
     public void finish(MutableColor target) {
         if (target == null) return;

@@ -1,20 +1,7 @@
 package dev.sixik.unigui.api.scene;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.docs.WikiThrows;
-import dev.sixik.unigui.api.math.MutableMat4;
-import dev.sixik.unigui.api.math.MutableQuat;
-import dev.sixik.unigui.api.math.MutableVec3;
-import dev.sixik.unigui.api.math.QuatView;
-import dev.sixik.unigui.api.math.Ray;
-import dev.sixik.unigui.api.math.Vec3View;
+import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.math.*;
 
 /**
  * Camera in a right-handed coordinate system. The neutral pose looks along -Z with +Y up.
@@ -129,6 +116,19 @@ public final class Camera3D {
     }
 
     /**
+     * Validates the clipping planes.
+     *
+     * @param near near-plane distance in scene units.
+     * @param far  far-plane distance in scene units.
+     * @throws IllegalArgumentException if either value is nonfinite or violates {@code 0 < near < far}.
+     */
+    private static void checkClipPlanes(float near, float far) {
+        if (!(near > 0.0f && far > near) || !Float.isFinite(far)) {
+            throw new IllegalArgumentException("Clip planes require 0 < near < far");
+        }
+    }
+
+    /**
      * Reads the camera revision for redraw decisions.
      *
      * @return change counter for pose, projection and viewport.
@@ -177,9 +177,9 @@ public final class Camera3D {
     /**
      * Sets the world position and orientation together.
      *
-     * @param x finite world X in scene units.
-     * @param y finite world Y in scene units.
-     * @param z finite world Z in scene units.
+     * @param x        finite world X in scene units.
+     * @param y        finite world Y in scene units.
+     * @param z        finite world Z in scene units.
      * @param rotation unit camera-to-world quaternion.
      * @return this camera.
      * @throws IllegalArgumentException if a coordinate is nonfinite or the quaternion is invalid.
@@ -234,7 +234,7 @@ public final class Camera3D {
     /**
      * Sets the viewport dimensions for screen transforms and projection aspect ratio.
      *
-     * @param width finite positive width in logical UI units.
+     * @param width  finite positive width in logical UI units.
      * @param height finite positive height in logical UI units.
      * @return this camera.
      * @throws IllegalArgumentException if either dimension is nonpositive or nonfinite.
@@ -263,7 +263,7 @@ public final class Camera3D {
      *
      * @param fovY vertical field of view in radians, strictly between zero and π.
      * @param near positive near-plane distance in scene units.
-     * @param far finite far-plane distance in scene units, greater than near.
+     * @param far  finite far-plane distance in scene units, greater than near.
      * @return this camera.
      * @throws IllegalArgumentException if the parameters are outside those ranges.
      */
@@ -292,8 +292,8 @@ public final class Camera3D {
      * Selects orthographic projection.
      *
      * @param viewHeight finite positive view height in scene units.
-     * @param near positive near-plane distance in scene units.
-     * @param far finite far-plane distance in scene units, greater than near.
+     * @param near       positive near-plane distance in scene units.
+     * @param far        finite far-plane distance in scene units, greater than near.
      * @return this camera.
      * @throws IllegalArgumentException if the parameters are outside those ranges.
      */
@@ -380,7 +380,7 @@ public final class Camera3D {
      * Updates the clipping planes for the current projection mode.
      *
      * @param near positive near-plane distance in scene units.
-     * @param far finite far-plane distance in scene units, greater than near.
+     * @param far  finite far-plane distance in scene units, greater than near.
      * @return this camera.
      * @throws IllegalArgumentException if distances are nonfinite or violate {@code 0 < near < far}.
      */
@@ -457,8 +457,8 @@ public final class Camera3D {
      * {@code x = (ndc.x+1)*width/2}, {@code y = (1-ndc.y)*height/2}, {@code depth = (ndc.z+1)/2}.
      *
      * @param world point in scene units. It may alias out.
-     * @param out reusable vector for logical viewport X/Y and normalized depth Z.
-     * Coordinates outside the viewport or clip range remain outside those ranges.
+     * @param out   reusable vector for logical viewport X/Y and normalized depth Z.
+     *              Coordinates outside the viewport or clip range remain outside those ranges.
      * @return true for a finite result with {@code clip.w > 0}. On failure out is unchanged.
      */
     @WikiMethod(section = "Matrices and screen conversion", sectionOrder = 30, order = 40,
@@ -489,10 +489,10 @@ public final class Camera3D {
      * or {@code (1-depth)*near + depth*far} in orthographic projection. Divide NDC X/Y by the corresponding
      * projection scales and, in perspective, multiply by the distance. The inverse view transforms the point to world space.
      *
-     * @param x viewport X in logical UI units.
-     * @param y viewport Y in logical UI units.
+     * @param x     viewport X in logical UI units.
+     * @param y     viewport Y in logical UI units.
      * @param depth dimensionless depth, zero at the near plane and one at the far plane.
-     * @param out reusable world-space vector.
+     * @param out   reusable world-space vector.
      * @return true for a finite result. On failure out is unchanged.
      */
     @WikiMethod(section = "Matrices and screen conversion", sectionOrder = 30, order = 50,
@@ -521,8 +521,8 @@ public final class Camera3D {
      * {@code (ndc.x / projection[0,0], ndc.y / projection[1,1], -1)} in perspective and
      * {@code (0, 0, -1)} in orthographic projection. The transpose of the view rotation maps it to world space.
      *
-     * @param x viewport X in logical UI units.
-     * @param y viewport Y in logical UI units.
+     * @param x   viewport X in logical UI units.
+     * @param y   viewport Y in logical UI units.
      * @param out reusable ray.
      * @return true for a finite result. On failure out is unchanged.
      */
@@ -554,9 +554,9 @@ public final class Camera3D {
      * Maps a camera-space point p to {@code eye + R^T * p}, where R is the view rotation
      * and eye is the world position of the camera.
      *
-     * @param x horizontal component of p in scene units.
-     * @param y vertical component of p in scene units.
-     * @param z depth component of p in scene units.
+     * @param x   horizontal component of p in scene units.
+     * @param y   vertical component of p in scene units.
+     * @param z   depth component of p in scene units.
      * @param out reusable vector in scene units.
      * @return true for a finite result. On failure out is unchanged.
      */
@@ -573,9 +573,9 @@ public final class Camera3D {
      * Computes one component of {@code R^T * v}, where R is the view rotation and v is a camera-space vector.
      *
      * @param axis world axis index from 0 to 2.
-     * @param x horizontal component of v.
-     * @param y vertical component of v.
-     * @param z depth component of v.
+     * @param x    horizontal component of v.
+     * @param y    vertical component of v.
+     * @param z    depth component of v.
      * @return world-space component in the units of v.
      */
     private double worldDirectionComponent(int axis, double x, double y, double z) {
@@ -604,18 +604,5 @@ public final class Camera3D {
         view.setView(position, orientation);
         viewProjection.setProduct(projection, view);
         matricesDirty = false;
-    }
-
-    /**
-     * Validates the clipping planes.
-     *
-     * @param near near-plane distance in scene units.
-     * @param far far-plane distance in scene units.
-     * @throws IllegalArgumentException if either value is nonfinite or violates {@code 0 < near < far}.
-     */
-    private static void checkClipPlanes(float near, float far) {
-        if (!(near > 0.0f && far > near) || !Float.isFinite(far)) {
-            throw new IllegalArgumentException("Clip planes require 0 < near < far");
-        }
     }
 }

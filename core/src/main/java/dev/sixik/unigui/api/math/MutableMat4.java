@@ -1,14 +1,7 @@
 package dev.sixik.unigui.api.math;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.docs.WikiThrows;
+import dev.sixik.unigui.api.docs.*;
+
 import java.util.Objects;
 
 /**
@@ -64,6 +57,34 @@ public final class MutableMat4 implements Mat4View {
     }
 
     /**
+     * Validates the ranges shared by both projections.
+     *
+     * @param aspect width divided by height.
+     * @param near   near-plane distance in scene units.
+     * @param far    far-plane distance in scene units.
+     * @throws IllegalArgumentException if a value is nonfinite or violates {@code aspect > 0, 0 < near < far}.
+     */
+    private static void checkProjection(double aspect, double near, double far) {
+        if (!(aspect > 0.0 && near > 0.0 && far > near) || !Double.isFinite(aspect) || !Double.isFinite(far)) {
+            throw new IllegalArgumentException("Projection requires a positive aspect ratio and 0 < near < far");
+        }
+    }
+
+    /**
+     * Computes an element of the matrix product.
+     *
+     * @param left   left factor.
+     * @param right  right factor.
+     * @param row    row of the left factor.
+     * @param column column of the right factor.
+     * @return dot product of the selected row and column.
+     */
+    private static double dot(Mat4View left, Mat4View right, int row, int column) {
+        return left.get(row, 0) * right.get(0, column) + left.get(row, 1) * right.get(1, column)
+                + left.get(row, 2) * right.get(2, column) + left.get(row, 3) * right.get(3, column);
+    }
+
+    /**
      * {@inheritDoc}
      */
     @Override
@@ -109,7 +130,7 @@ public final class MutableMat4 implements Mat4View {
     /**
      * Copies column-major elements as floats for the renderer.
      *
-     * @param out array with space for 16 consecutive values.
+     * @param out    array with space for 16 consecutive values.
      * @param offset index of the first output value.
      * @throws IndexOutOfBoundsException if the range exceeds the array.
      */
@@ -132,7 +153,7 @@ public final class MutableMat4 implements Mat4View {
      *
      * @param position translation in scene units.
      * @param rotation unit active rotation quaternion.
-     * @param scale dimensionless local scale factors.
+     * @param scale    dimensionless local scale factors.
      * @return this matrix.
      */
     @WikiMethod(section = "Transforms", sectionOrder = 20, order = 10,
@@ -160,7 +181,7 @@ public final class MutableMat4 implements Mat4View {
      * Sets the inverse of the camera pose, {@code R^-1 * T(-eye)}. A unit quaternion's conjugate
      * represents R^-1. The translation column is {@code -R^-1 * eye}.
      *
-     * @param eye camera position in scene units.
+     * @param eye         camera position in scene units.
      * @param orientation unit camera-to-world quaternion.
      * @return this matrix.
      */
@@ -185,10 +206,10 @@ public final class MutableMat4 implements Mat4View {
      * {@code -(far+near)/(far-near)} and {@code -2*far*near/(far-near)} map view Z at -near and -far
      * to NDC depths -1 and 1.
      *
-     * @param fovY vertical field of view in radians, strictly between zero and π.
+     * @param fovY   vertical field of view in radians, strictly between zero and π.
      * @param aspect positive width divided by height.
-     * @param near positive near-plane distance in scene units.
-     * @param far far-plane distance in scene units, greater than near.
+     * @param near   positive near-plane distance in scene units.
+     * @param far    far-plane distance in scene units, greater than near.
      * @return this matrix.
      * @throws IllegalArgumentException if an argument is outside its range or the projection is nonfinite.
      */
@@ -223,8 +244,8 @@ public final class MutableMat4 implements Mat4View {
      *
      * @param height positive visible height in scene units.
      * @param aspect positive width divided by height.
-     * @param near positive near-plane distance in scene units.
-     * @param far far-plane distance in scene units, greater than near.
+     * @param near   positive near-plane distance in scene units.
+     * @param far    far-plane distance in scene units, greater than near.
      * @return this matrix.
      * @throws IllegalArgumentException if an argument is outside its range or the projection is nonfinite.
      */
@@ -256,7 +277,7 @@ public final class MutableMat4 implements Mat4View {
     /**
      * Sets {@code left * right}. Element (r,c) sums {@code left[r,k] * right[k,c]} for k from zero through three.
      *
-     * @param left left factor, may alias this matrix.
+     * @param left  left factor, may alias this matrix.
      * @param right right factor, may alias this matrix.
      * @return this matrix.
      */
@@ -342,10 +363,10 @@ public final class MutableMat4 implements Mat4View {
      * Multiplies one row by the homogeneous vector {@code (x, y, z, w)}.
      *
      * @param row result component index from 0 to 3.
-     * @param x first input component.
-     * @param y second input component.
-     * @param z third input component.
-     * @param w fourth input component, usually one for a point or zero for a direction.
+     * @param x   first input component.
+     * @param y   second input component.
+     * @param z   third input component.
+     * @param w   fourth input component, usually one for a point or zero for a direction.
      * @return dot product of the row and input vector.
      * @throws IndexOutOfBoundsException if row is outside its range.
      */
@@ -369,7 +390,7 @@ public final class MutableMat4 implements Mat4View {
      * Transforms a point as {@code out = (M * (point, 1)).xyz / (M * (point, 1)).w}, where M is this matrix.
      *
      * @param point input point, may alias out.
-     * @param out output point in the transformed coordinate space.
+     * @param out   output point in the transformed coordinate space.
      * @return true for a finite result. Zero W or invalid output leaves out unchanged.
      */
     @WikiMethod(section = "Transforms", sectionOrder = 20, order = 70,
@@ -410,34 +431,6 @@ public final class MutableMat4 implements Mat4View {
                 xy - wz, 1 - xx - zz, yz + wx, 0,
                 xz + wy, yz - wx, 1 - xx - yy, 0,
                 0, 0, 0, 1);
-    }
-
-    /**
-     * Validates the ranges shared by both projections.
-     *
-     * @param aspect width divided by height.
-     * @param near near-plane distance in scene units.
-     * @param far far-plane distance in scene units.
-     * @throws IllegalArgumentException if a value is nonfinite or violates {@code aspect > 0, 0 < near < far}.
-     */
-    private static void checkProjection(double aspect, double near, double far) {
-        if (!(aspect > 0.0 && near > 0.0 && far > near) || !Double.isFinite(aspect) || !Double.isFinite(far)) {
-            throw new IllegalArgumentException("Projection requires a positive aspect ratio and 0 < near < far");
-        }
-    }
-
-    /**
-     * Computes an element of the matrix product.
-     *
-     * @param left left factor.
-     * @param right right factor.
-     * @param row row of the left factor.
-     * @param column column of the right factor.
-     * @return dot product of the selected row and column.
-     */
-    private static double dot(Mat4View left, Mat4View right, int row, int column) {
-        return left.get(row, 0) * right.get(0, column) + left.get(row, 1) * right.get(1, column)
-                + left.get(row, 2) * right.get(2, column) + left.get(row, 3) * right.get(3, column);
     }
 
     /**
@@ -487,7 +480,7 @@ public final class MutableMat4 implements Mat4View {
     /**
      * Replaces one translation component.
      *
-     * @param row 0, 1 or 2 for X, Y or Z.
+     * @param row   0, 1 or 2 for X, Y or Z.
      * @param value new component.
      * @return this matrix.
      * @throws IndexOutOfBoundsException if row is outside its range.

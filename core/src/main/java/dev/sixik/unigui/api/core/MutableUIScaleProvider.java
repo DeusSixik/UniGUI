@@ -1,33 +1,33 @@
 package dev.sixik.unigui.api.core;
 
 /**
- * Изменяемый поставщик UI scale для экранов с ручным управлением масштабом.
+ * Mutable UI scale provider for screens with manual scale control.
  *
- * <p>Класс удобен для настроек, editor preview и тестов, где scale должен меняться без создания
- * нового {@link UIContext}. Значение всегда проходит через {@link UIScaleProvider#sanitize(float)},
- * поэтому внешний код может безопасно передавать пользовательский ввод.</p>
+ * <p>Useful for settings menus, editor previews, and tests where the scale must change without
+ * creating a new {@link UIContext}. Values always pass through {@link UIScaleProvider#sanitize(float)},
+ * so callers can safely forward user input.</p>
  */
 public final class MutableUIScaleProvider implements UIScaleProvider {
     private float scale;
 
     /**
-     * Создаёт provider со scale {@code 1.0f}.
+     * Creates a provider with scale {@code 1.0f}.
      */
     public MutableUIScaleProvider() {
         this(1.0f);
     }
 
     /**
-     * Создаёт provider с указанным scale.
+     * Creates a provider with the given scale.
      *
-     * @param scale начальный scale; невалидные значения заменяются на {@code 1.0f}
+     * @param scale initial scale; invalid values are replaced with {@code 1.0f}
      */
     public MutableUIScaleProvider(float scale) {
         this.scale = UIScaleProvider.sanitize(scale);
     }
 
     /**
-     * @return текущий нормализованный scale
+     * @return current normalized scale
      */
     @Override
     public float scale() {
@@ -35,10 +35,10 @@ public final class MutableUIScaleProvider implements UIScaleProvider {
     }
 
     /**
-     * Изменяет scale provider'а.
+     * Updates the provider scale.
      *
-     * @param scale новый scale; невалидные значения заменяются на {@code 1.0f}
-     * @return этот provider для fluent-настройки
+     * @param scale new scale; invalid values are replaced with {@code 1.0f}
+     * @return this provider for fluent configuration
      */
     public MutableUIScaleProvider scale(float scale) {
         this.scale = UIScaleProvider.sanitize(scale);

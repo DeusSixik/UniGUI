@@ -1,8 +1,19 @@
 package dev.sixik.unigui.api.style;
 
+import dev.sixik.unigui.api.docs.AiDoc;
+
 /**
- * Неизменяемая группа визуальных отступов и размеров хрома темы.
+ * Immutable group of visual spacing and chrome dimension tokens for a theme.
  */
+@AiDoc(
+        summary = "Immutable group of control sizing, padding, and gap design tokens.",
+        purpose = "Provides standardized spacing tokens (`controlHeight`, `controlPaddingX`, `controlGap`, `popupGap`) inside `ThemeTokens`.",
+        useWhen = "Configure or read shared control dimensions and gaps for a `ThemeTokens` snapshot.",
+        criticalRules = {
+                "All spacing values must be finite and non-negative.",
+                "Use `toBuilder()` to derive a modified copy without mutating existing snapshots."
+        },
+        related = {"ThemeTokens", "ThemeColors", "ThemeShapes", "ThemeTypography"})
 public final class ThemeSpacing {
     private final float controlHeight;
     private final float controlPaddingX;
@@ -17,42 +28,49 @@ public final class ThemeSpacing {
     }
 
     /**
-     * @return builder с базовыми значениями отступов
+     * @return builder initialized with default spacing values
      */
     public static Builder builder() {
         return new Builder();
     }
 
+    private static float nonNegative(float value, String name) {
+        if (!Float.isFinite(value) || value < 0.0f) {
+            throw new IllegalArgumentException(name + " must be finite and non-negative");
+        }
+        return value;
+    }
+
     /**
-     * @return стандартная высота контрола
+     * @return standard control height
      */
     public float controlHeight() {
         return controlHeight;
     }
 
     /**
-     * @return горизонтальный внутренний отступ контрола
+     * @return horizontal inner padding of a control
      */
     public float controlPaddingX() {
         return controlPaddingX;
     }
 
     /**
-     * @return расстояние между визуальными частями контрола
+     * @return gap between visual parts inside a control
      */
     public float controlGap() {
         return controlGap;
     }
 
     /**
-     * @return расстояние между контролом и popup
+     * @return gap between a control and its popup
      */
     public float popupGap() {
         return popupGap;
     }
 
     /**
-     * @return builder, инициализированный значениями группы
+     * @return builder initialized with this group's values
      */
     public Builder toBuilder() {
         return new Builder().controlHeight(controlHeight).controlPaddingX(controlPaddingX)
@@ -60,7 +78,7 @@ public final class ThemeSpacing {
     }
 
     /**
-     * Изменяемый сборщик токенов отступов до публикации снимка.
+     * Mutable builder for spacing tokens prior to publishing an immutable snapshot.
      */
     public static final class Builder {
         private float controlHeight = 36.0f;
@@ -69,7 +87,7 @@ public final class ThemeSpacing {
         private float popupGap = 6.0f;
 
         /**
-         * Задаёт стандартную высоту контрола.
+         * Sets the standard control height.
          */
         public Builder controlHeight(float value) {
             controlHeight = value;
@@ -77,7 +95,7 @@ public final class ThemeSpacing {
         }
 
         /**
-         * Задаёт горизонтальный внутренний отступ контрола.
+         * Sets the horizontal inner padding of a control.
          */
         public Builder controlPaddingX(float value) {
             controlPaddingX = value;
@@ -85,7 +103,7 @@ public final class ThemeSpacing {
         }
 
         /**
-         * Задаёт расстояние между визуальными частями контрола.
+         * Sets the gap between visual parts inside a control.
          */
         public Builder controlGap(float value) {
             controlGap = value;
@@ -93,7 +111,7 @@ public final class ThemeSpacing {
         }
 
         /**
-         * Задаёт расстояние между контролом и popup.
+         * Sets the gap between a control and its popup.
          */
         public Builder popupGap(float value) {
             popupGap = value;
@@ -101,17 +119,10 @@ public final class ThemeSpacing {
         }
 
         /**
-         * @return неизменяемая группа отступов
+         * @return immutable spacing token group
          */
         public ThemeSpacing build() {
             return new ThemeSpacing(this);
         }
-    }
-
-    private static float nonNegative(float value, String name) {
-        if (!Float.isFinite(value) || value < 0.0f) {
-            throw new IllegalArgumentException(name + " must be finite and non-negative");
-        }
-        return value;
     }
 }

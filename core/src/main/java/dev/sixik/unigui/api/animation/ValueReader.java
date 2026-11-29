@@ -1,8 +1,12 @@
 package dev.sixik.unigui.api.animation;
 
-/** Читает текущее значение свойства перед запуском типизированной анимации. */
+/**
+ * Reads the current property value before starting a typed animation.
+ */
 @FunctionalInterface
 public interface ValueReader<T> {
-    /** Возвращает значение, которое станет началом перехода. */
+    /**
+     * Returns the value that will serve as the transition start.
+     */
     T get();
 }

@@ -1,15 +1,7 @@
 package dev.sixik.unigui.api.scene;
 
 import dev.sixik.unigui.api.animation.Easing;
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.docs.WikiThrows;
+import dev.sixik.unigui.api.docs.*;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 import java.util.ArrayList;
@@ -148,7 +140,7 @@ public final class SceneBuilder {
             @WikiParameter(description = "<key:scene.builder.when.configure>") Consumer<Step> configure) {
         requireOpen();
         SceneTimeline.requireTime(seconds);
-        var step = new Step(seconds == 0 ? 0 : seconds);
+        var step = new Step(seconds);
         Objects.requireNonNull(configure, "configure").accept(step);
         steps.add(new ScheduledStep(step.seconds, List.copyOf(step.commands)));
         return this;
@@ -256,6 +248,18 @@ public final class SceneBuilder {
          */
         private Step(float seconds) {
             this.seconds = seconds;
+        }
+
+        /**
+         * @param x parent-space X coordinate or delta in scene units
+         * @param y parent-space Y coordinate or delta in scene units
+         * @param z parent-space Z coordinate or delta in scene units
+         * @throws IllegalArgumentException if any component is nonfinite
+         */
+        private static void requireCoordinates(float x, float y, float z) {
+            if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(z)) {
+                throw new IllegalArgumentException("Scene coordinates must be finite");
+            }
         }
 
         /**
@@ -376,18 +380,6 @@ public final class SceneBuilder {
                 for (SceneNode node : targets) timeline.track(node).stepVisibility(seconds, shown);
             });
             return this;
-        }
-
-        /**
-         * @param x parent-space X coordinate or delta in scene units
-         * @param y parent-space Y coordinate or delta in scene units
-         * @param z parent-space Z coordinate or delta in scene units
-         * @throws IllegalArgumentException if any component is nonfinite
-         */
-        private static void requireCoordinates(float x, float y, float z) {
-            if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(z)) {
-                throw new IllegalArgumentException("Scene coordinates must be finite");
-            }
         }
     }
 }

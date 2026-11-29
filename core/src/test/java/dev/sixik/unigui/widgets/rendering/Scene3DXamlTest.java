@@ -5,6 +5,7 @@ import dev.sixik.unigui.xaml.Xaml;
 import dev.sixik.unigui.xaml.format.XamlFormat;
 import dev.sixik.unigui.xaml.load.LoadOptions;
 import dev.sixik.unigui.xaml.preview.Preview;
+import dev.sixik.unigui.xaml.snapshot.Snapshotter;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -41,6 +42,24 @@ final class Scene3DXamlTest {
             assertEquals(RenderToTexture.UpdateMode.EVERY_FRAME, scene.updateMode());
             assertEquals(2, scene.resolutionScale(), 0);
             assertEquals("overlay", assertInstanceOf(Label.class, scene.content()).text());
+        }
+    }
+
+    /** Round-trips built-in flight and its two input settings through the editor schema. */
+    @Test
+    void preview_withFlyCamera_roundTripsFlightSettings() {
+        var document = XamlFormat.INSTANCE.read("""
+                <Scene3D camera="fly" flySpeed="22" flyLookSensitivity="0.007"/>
+                """);
+        try (Preview preview = new Preview(Xaml.defaultSchema(), LoadOptions.DEFAULT)) {
+            assertTrue(preview.show(document).shown(), preview::error);
+            Scene3D scene = assertInstanceOf(Scene3D.class, preview.root().orElseThrow());
+            var snapshot = new Snapshotter(Xaml.defaultSchema()).snapshot(scene);
+            assertTrue(preview.show(snapshot.document()).shown(), preview::error);
+            Scene3D restored = assertInstanceOf(Scene3D.class, preview.root().orElseThrow());
+            assertEquals(Scene3D.CameraMode.FLY, restored.cameraMode());
+            assertEquals(22.0f, restored.flySpeed(), 0.0f);
+            assertEquals(0.007f, restored.flyLookSensitivity(), 0.0f);
         }
     }
 }

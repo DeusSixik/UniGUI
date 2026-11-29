@@ -3,14 +3,14 @@ package dev.sixik.unigui.api.text;
 import dev.sixik.unigui.api.docs.AiDoc;
 
 /**
- * Простая transform-операция, применяемая к {@link TextRun} до layout и render.
+ * Simple transformation operation applied to a {@link TextRun} prior to layout and rendering.
  *
- * <p>Transform хранится в run'е как данные, чтобы RichText оставался сериализуемым и пригодным
- * для inspector/editor сценариев. Более сложные эффекты должны жить в style/render layer, а не
- * внутри этого enum.</p>
+ * <p>The transform is stored in the run as data so that RichText remains serializable and suitable
+ * for inspector/editor scenarios. More complex effects belong in the style/render layer rather
+ * than inside this enum.</p>
  *
- * <p>Transform применяется сразу в конструкторе {@link TextRun}: {@link TextRun#text()} уже содержит
- * преобразованный текст, исходная строка в run'е не сохраняется.</p>
+ * <p>The transform is applied immediately in the {@link TextRun} constructor: {@link TextRun#text()}
+ * already holds the transformed text, and the original un-transformed string is not retained.</p>
  */
 @AiDoc(
         summary = "Case transformation rules applied to text runs (NONE, UPPERCASE).",
@@ -20,12 +20,12 @@ import dev.sixik.unigui.api.docs.AiDoc;
 )
 public enum TextTransform {
     /**
-     * Оставляет текст без изменений.
+     * Leaves the text unchanged.
      */
     NONE,
 
     /**
-     * Приводит текст к upper-case через locale-independent правила.
+     * Converts the text to uppercase using locale-independent rules.
      */
     UPPERCASE
 }

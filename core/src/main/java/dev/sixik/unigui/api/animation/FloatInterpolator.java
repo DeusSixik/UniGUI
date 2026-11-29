@@ -1,10 +1,17 @@
 package dev.sixik.unigui.api.animation;
 
-/** Primitive-интерполятор для float без boxing на кадре. */
+/**
+ * Primitive float interpolator without per-frame boxing.
+ */
 @FunctionalInterface
 public interface FloatInterpolator {
-    /** Линейная интерполяция. */
+    /**
+     * Linear interpolation.
+     */
     FloatInterpolator LINEAR = (start, end, progress) -> start + (end - start) * progress;
-    /** Интерполирует два числа. */
+
+    /**
+     * Interpolates between two float values.
+     */
     float interpolate(float start, float end, float progress);
 }

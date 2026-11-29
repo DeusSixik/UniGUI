@@ -3119,6 +3119,8 @@ Scene3D category=Display children=true
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @flyLookSensitivity:NUMBER default=0.006 category=Camera
+  @flySpeed:NUMBER default=5 category=Camera
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout

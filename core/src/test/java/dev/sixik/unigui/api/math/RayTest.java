@@ -72,4 +72,19 @@ class RayTest {
         MutableVec3 point = ray.pointAt(2, new MutableVec3());
         assertEquals(-2.0f, point.z(), (float) EPS);
     }
+
+    /** Checks that component access preserves the direction precision used by the intersection methods. */
+    @Test
+    void components_withSubFloatDirection_preserveDoublePrecision() {
+        Ray ray = new Ray();
+        assertTrue(ray.set(new MutableVec3(1, 2, 3), 0x1p-170, 0, -1));
+        assertEquals(1.0f, ray.originComponent(0), 0.0f);
+        assertEquals(2.0f, ray.originComponent(1), 0.0f);
+        assertEquals(3.0f, ray.originComponent(2), 0.0f);
+        assertEquals(0x1p-170, ray.directionComponent(0), 0.0);
+        assertEquals(0.0, ray.directionComponent(1), 0.0);
+        assertEquals(-1.0, ray.directionComponent(2), 0.0);
+        assertThrows(IndexOutOfBoundsException.class, () -> ray.originComponent(-1));
+        assertThrows(IndexOutOfBoundsException.class, () -> ray.directionComponent(3));
+    }
 }

@@ -3,15 +3,15 @@ package dev.sixik.unigui.api.text;
 import dev.sixik.unigui.api.docs.AiDoc;
 
 /**
- * Immutable метрики шрифта для одного requested pixel size.
+ * Immutable font metrics for a single requested pixel size.
  *
- * <p>Все значения выражены в логических UI-пикселях. Конструктор нормализует невалидные значения
- * в {@code 0.0f}, чтобы text layout не получал NaN/Infinity из backend font parser'а.</p>
+ * <p>All values are expressed in logical UI pixels. The constructor normalizes invalid values
+ * to {@code 0.0f} so that text layout never receives NaN/Infinity from a backend font parser.</p>
  *
- * @param ascent расстояние от baseline до верхней части glyph area
- * @param descent расстояние от baseline до нижней части glyph area
- * @param lineGap дополнительный интервал между строками
- * @param lineHeight итоговая высота строки
+ * @param ascent     distance from the baseline to the top of the glyph area
+ * @param descent    distance from the baseline to the bottom of the glyph area
+ * @param lineGap    additional spacing between lines
+ * @param lineHeight total line height
  */
 @AiDoc(
         summary = "Immutable typographic metrics descriptor (ascent, descent, line gap, line height) for a font face at a given size.",
@@ -20,7 +20,9 @@ import dev.sixik.unigui.api.docs.AiDoc;
         related = {"FontFace", "TextEngine"}
 )
 public record FontMetrics(float ascent, float descent, float lineGap, float lineHeight) {
-    /** Нормализует метрики в конечные неотрицательные значения. */
+    /**
+     * Normalizes metrics into finite, non-negative values.
+     */
     public FontMetrics {
         ascent = finiteNonNegative(ascent);
         descent = finiteNonNegative(descent);

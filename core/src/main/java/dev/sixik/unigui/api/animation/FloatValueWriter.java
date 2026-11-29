@@ -1,10 +1,10 @@
 package dev.sixik.unigui.api.animation;
 
 /**
- * Применяет float-значение, рассчитанное generic animation engine.
+ * Applies a float value computed by the generic animation engine.
  *
- * <p>Используется вместе с {@link FloatValueReader} для кастомных числовых свойств. Writer должен
- * быть лёгким и не создавать лишних объектов: он вызывается каждый кадр, пока transition активен.</p>
+ * <p>Used together with {@link FloatValueReader} for custom numeric properties. The writer should
+ * be lightweight and avoid allocating objects, as it is called every frame while the transition is active.</p>
  *
  * @see FloatValueReader
  * @see FloatTransition
@@ -12,9 +12,9 @@ package dev.sixik.unigui.api.animation;
 @FunctionalInterface
 public interface FloatValueWriter {
     /**
-     * Записывает новое значение свойства.
+     * Writes the new property value.
      *
-     * @param value значение, рассчитанное transition'ом на текущем кадре
+     * @param value value computed by the transition for the current frame
      */
     void set(float value);
 }

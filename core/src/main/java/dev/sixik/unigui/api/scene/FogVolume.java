@@ -1,14 +1,6 @@
 package dev.sixik.unigui.api.scene;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.docs.WikiThrows;
+import dev.sixik.unigui.api.docs.*;
 
 import java.util.Objects;
 
@@ -37,48 +29,6 @@ import java.util.Objects;
                 "Up to four visible volumes use the first active spotlight for volumetric scattering."
         }, related = {"Scene", "SceneNode", "SpotLight", "SceneTimeline"})
 public final class FogVolume extends SceneNode {
-    /**
-     * Shape of the volume in local coordinates.
-     */
-    public enum Shape {
-        /**
-         * Unit half-extents along X, Y and Z.
-         */
-        BOX,
-        /**
-         * Unit radius, transformable into an ellipsoid by the node scale.
-         */
-        SPHERE
-    }
-
-    /**
-     * Drifting local density variation. At strength a and a noise value n in [0, 1], the density
-     * multiplier is {@code 1 - a + a * n}. Noise is sampled at {@code scale * (p - v * t)} for local
-     * position p, local drift velocity v and scene material time t in seconds.
-     *
-     * @param strength  fraction of density modulated by noise, from zero through one
-     * @param scale     noise samples per local unit, positive and finite
-     * @param velocityX local X drift in units per second, finite
-     * @param velocityY local Y drift in units per second, finite
-     * @param velocityZ local Z drift in units per second, finite
-     */
-    public record Noise(float strength, float scale, float velocityX, float velocityY, float velocityZ) {
-        /**
-         * Uniform density with zero drift.
-         */
-        public static final Noise NONE = new Noise(0, 1, 0, 0, 0);
-
-        /**
-         * @throws IllegalArgumentException if any component is outside its domain
-         */
-        public Noise {
-            if (!(strength >= 0 && strength <= 1) || !(scale > 0) || !Float.isFinite(scale)
-                    || !Float.isFinite(velocityX) || !Float.isFinite(velocityY) || !Float.isFinite(velocityZ)) {
-                throw new IllegalArgumentException("Invalid fog noise");
-            }
-        }
-    }
-
     /**
      * Local shape of this fog, with unit radius or half-extents.
      */
@@ -124,6 +74,18 @@ public final class FogVolume extends SceneNode {
         this.shape = Objects.requireNonNull(shape, "shape");
         this.colorRgb = colorRgb & 0xFFFFFF;
         this.density = nonnegative(density);
+    }
+
+    /**
+     * Validates an extinction or scattering coefficient.
+     *
+     * @param value candidate coefficient
+     * @return the value
+     * @throws IllegalArgumentException if value is negative or nonfinite
+     */
+    private static float nonnegative(float value) {
+        if (!(value >= 0) || !Float.isFinite(value)) throw new IllegalArgumentException("Invalid fog coefficient");
+        return value;
     }
 
     /**
@@ -270,14 +232,44 @@ public final class FogVolume extends SceneNode {
     }
 
     /**
-     * Validates an extinction or scattering coefficient.
-     *
-     * @param value candidate coefficient
-     * @return the value
-     * @throws IllegalArgumentException if value is negative or nonfinite
+     * Shape of the volume in local coordinates.
      */
-    private static float nonnegative(float value) {
-        if (!(value >= 0) || !Float.isFinite(value)) throw new IllegalArgumentException("Invalid fog coefficient");
-        return value;
+    public enum Shape {
+        /**
+         * Unit half-extents along X, Y and Z.
+         */
+        BOX,
+        /**
+         * Unit radius, transformable into an ellipsoid by the node scale.
+         */
+        SPHERE
+    }
+
+    /**
+     * Drifting local density variation. At strength a and a noise value n in [0, 1], the density
+     * multiplier is {@code 1 - a + a * n}. Noise is sampled at {@code scale * (p - v * t)} for local
+     * position p, local drift velocity v and scene material time t in seconds.
+     *
+     * @param strength  fraction of density modulated by noise, from zero through one
+     * @param scale     noise samples per local unit, positive and finite
+     * @param velocityX local X drift in units per second, finite
+     * @param velocityY local Y drift in units per second, finite
+     * @param velocityZ local Z drift in units per second, finite
+     */
+    public record Noise(float strength, float scale, float velocityX, float velocityY, float velocityZ) {
+        /**
+         * Uniform density with zero drift.
+         */
+        public static final Noise NONE = new Noise(0, 1, 0, 0, 0);
+
+        /**
+         * @throws IllegalArgumentException if any component is outside its domain
+         */
+        public Noise {
+            if (!(strength >= 0 && strength <= 1) || !(scale > 0) || !Float.isFinite(scale)
+                    || !Float.isFinite(velocityX) || !Float.isFinite(velocityY) || !Float.isFinite(velocityZ)) {
+                throw new IllegalArgumentException("Invalid fog noise");
+            }
+        }
     }
 }

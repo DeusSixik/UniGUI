@@ -4,22 +4,26 @@ import java.util.Collection;
 import java.util.Locale;
 
 /**
- * Простой selector по типу виджета, style-class и явному style id.
+ * Simple selector matching by widget type, style class, and explicit style id.
  *
- * <p>Это минимальный resolver до полноценной CSS-подобной системы. Selector может ограничить стиль
- * типом виджета ({@link #target()}), class'ом ({@link #styleClass()}) и/или style id виджета
- * ({@link #widgetId()}). Значение {@link #specificity()} сохраняется для инспекторов и совместимости,
- * но не меняет порядок каскада.</p>
+ * <p>This is a lightweight resolver short of a full CSS-style selector engine. A selector can
+ * constrain a rule by widget type ({@link #target()}), style class ({@link #styleClass()}),
+ * and/or widget style id ({@link #widgetId()}). {@link #specificity()} is retained for inspectors
+ * and compatibility, but does not alter cascade order.</p>
  *
- * @param target id типа виджета, например {@link StyleIds.Widget#BUTTON}
- * @param styleClass class виджета без точки
- * @param widgetId явный style id виджета
+ * @param target     widget type id, e.g. {@link StyleIds.Widget#BUTTON}
+ * @param styleClass widget style class without leading dot
+ * @param widgetId   explicit widget style id
  */
 public record StyleSelector(String target, String styleClass, String widgetId) {
-    /** Пустой selector, который сам по себе не матчится. */
+    /**
+     * Empty selector that never matches on its own.
+     */
     public static final StyleSelector EMPTY = new StyleSelector("", "", "");
 
-    /** Нормализует части selector'а. */
+    /**
+     * Normalizes selector components.
+     */
     public StyleSelector {
         target = normalize(target);
         styleClass = normalizeClass(styleClass);
@@ -27,71 +31,33 @@ public record StyleSelector(String target, String styleClass, String widgetId) {
     }
 
     /**
-     * Создаёт selector только по типу виджета.
+     * Creates a selector matching only by widget type.
      *
-     * @param target id типа виджета
-     * @return selector для указанного target
+     * @param target widget type id
+     * @return selector for the given target
      */
     public static StyleSelector target(String target) {
         return new StyleSelector(target, "", "");
     }
 
     /**
-     * Создаёт selector только по style-class.
+     * Creates a selector matching only by style class.
      *
-     * @param styleClass class виджета
-     * @return selector для указанного class
+     * @param styleClass widget style class
+     * @return selector for the given class
      */
     public static StyleSelector styleClass(String styleClass) {
         return new StyleSelector("", styleClass, "");
     }
 
     /**
-     * Создаёт selector только по явному style id виджета.
+     * Creates a selector matching only by explicit widget style id.
      *
-     * @param widgetId style id виджета
-     * @return selector для указанного widget style id
+     * @param widgetId widget style id
+     * @return selector for the given widget style id
      */
     public static StyleSelector widgetId(String widgetId) {
         return new StyleSelector("", "", widgetId);
-    }
-
-    /**
-     * @return {@code true}, если selector не содержит условий
-     */
-    public boolean empty() {
-        return target.isEmpty() && styleClass.isEmpty() && widgetId.isEmpty();
-    }
-
-    /**
-     * Проверяет, подходит ли selector к виджету.
-     *
-     * @param widgetType тип виджета
-     * @param widgetStyleId явный style id виджета
-     * @param widgetClasses class'ы виджета
-     * @return {@code true}, если все непустые части selector'а совпали
-     */
-    public boolean matches(String widgetType, String widgetStyleId, Collection<String> widgetClasses) {
-        String normalizedType = normalize(widgetType);
-        String normalizedStyleId = normalize(widgetStyleId);
-        if (!target.isEmpty() && !target.equals(normalizedType)) return false;
-        if (!widgetId.isEmpty() && !widgetId.equals(normalizedStyleId)) return false;
-        if (!styleClass.isEmpty() && !hasClass(widgetClasses, styleClass)) return false;
-        return !empty();
-    }
-
-    /**
-     * Возвращает информационный вес selector'а. Каскад {@link StylePack} упорядочивает правила
-     * по порядку добавления и этот вес не использует.
-     *
-     * @return числовая специфичность; id сильнее class, class сильнее type
-     */
-    public int specificity() {
-        int value = 0;
-        if (!target.isEmpty()) value += 10;
-        if (!styleClass.isEmpty()) value += 100;
-        if (!widgetId.isEmpty()) value += 1000;
-        return value;
     }
 
     private static boolean hasClass(Collection<String> classes, String styleClass) {
@@ -108,5 +74,43 @@ public record StyleSelector(String target, String styleClass, String widgetId) {
 
     private static String normalize(String value) {
         return value == null ? "" : value.trim();
+    }
+
+    /**
+     * @return {@code true} if the selector has no conditions
+     */
+    public boolean empty() {
+        return target.isEmpty() && styleClass.isEmpty() && widgetId.isEmpty();
+    }
+
+    /**
+     * Checks whether this selector matches the given widget attributes.
+     *
+     * @param widgetType    widget type id
+     * @param widgetStyleId explicit widget style id
+     * @param widgetClasses widget style classes
+     * @return {@code true} if all non-empty selector parts match
+     */
+    public boolean matches(String widgetType, String widgetStyleId, Collection<String> widgetClasses) {
+        String normalizedType = normalize(widgetType);
+        String normalizedStyleId = normalize(widgetStyleId);
+        if (!target.isEmpty() && !target.equals(normalizedType)) return false;
+        if (!widgetId.isEmpty() && !widgetId.equals(normalizedStyleId)) return false;
+        if (!styleClass.isEmpty() && !hasClass(widgetClasses, styleClass)) return false;
+        return !empty();
+    }
+
+    /**
+     * Returns an informational selector weight. The {@link StylePack} cascade orders rules by
+     * insertion order and does not sort by this weight.
+     *
+     * @return numeric specificity; id outweighs class, class outweighs type
+     */
+    public int specificity() {
+        int value = 0;
+        if (!target.isEmpty()) value += 10;
+        if (!styleClass.isEmpty()) value += 100;
+        if (!widgetId.isEmpty()) value += 1000;
+        return value;
     }
 }

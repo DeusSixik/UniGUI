@@ -6,13 +6,16 @@ import dev.sixik.unigui.api.math.Aabb;
 import dev.sixik.unigui.api.math.MutableMat4;
 import dev.sixik.unigui.api.math.MutableQuat;
 import dev.sixik.unigui.api.math.MutableVec3;
+import dev.sixik.unigui.api.math.Ray;
 import dev.sixik.unigui.widgets.rendering.Scene3D;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -267,10 +270,304 @@ class StructureNodeTest {
         assertNull(picker.pick(scene, camera, 25, 50, cell));
     }
 
+    /** Checks tie order at a voxel corner and includes cells touched only along a face. */
+    @Test
+    void pick_onGridBoundaries_preservesClosedCellIntersectionsAndTieOrder() {
+        StructureNode structure = new StructureNode(new FakePlatform())
+                .setBlock(0, 1, 0, "minecraft:stone")
+                .setBlock(1, 0, 0, "minecraft:stone");
+        Ray ray = new Ray();
+        MutableVec3 cell = new MutableVec3();
+        ray.set(new MutableVec3(0.5f, 0.5f, 0), 1, 1, 0);
+        assertEquals(Math.sqrt(0.5), structure.intersectPickBounds(ray, 0, 1, cell), Math.ulp(1.0));
+        assertArrayEquals(new float[]{1, 0, 0}, new float[]{cell.x(), cell.y(), cell.z()}, 0.0f);
+
+        structure.setBlock(16, -1, -1, "minecraft:stone").setBlock(15, -1, -1, "minecraft:stone");
+        ray.set(new MutableVec3(16, 0, 2), 0, 0, -1);
+        assertEquals(2, structure.intersectPickBounds(ray, 0, 2, cell), 0.0);
+        assertArrayEquals(new float[]{16, -1, -1}, new float[]{cell.x(), cell.y(), cell.z()}, 0.0f);
+        assertEquals(Double.POSITIVE_INFINITY, structure.intersectPickBounds(ray, 0, Math.nextDown(2.0), cell), 0.0);
+
+        ray.set(new MutableVec3(16, 0, 0), 1, 0, 0);
+        assertEquals(0, structure.intersectPickBounds(ray, 0, 0, cell), 0.0);
+        assertArrayEquals(new float[]{16, -1, -1}, new float[]{cell.x(), cell.y(), cell.z()}, 0.0f);
+    }
+
+    /** Checks local hit coordinates and world-space clipping through the public picker. */
+    @Test
+    void pick_withMirroredNonuniformScale_respectsCameraClipPlanes() {
+        StructureNode structure = new StructureNode(new FakePlatform()).setBlock(1, 2, 3, "minecraft:stone");
+        structure.setPosition(3, 3, -4).setScale(2, 1, -3);
+        Scene scene = new Scene().addRoot(structure);
+        float fov = (float) (Math.PI / 3);
+        Camera3D camera = new Camera3D().setViewport(100, 100).setPosition(6, 5.5f, 0)
+                .setPerspective(fov, 0.1f, 12);
+        ScenePicker picker = new ScenePicker();
+        MutableVec3 cell = new MutableVec3();
+
+        assertNull(picker.pick(scene, camera, 50, 50, cell));
+        camera.setPerspective(fov, 0.1f, 20);
+        assertSame(structure, picker.pick(scene, camera, 50, 50, cell));
+        assertArrayEquals(new float[]{1, 2, 3}, new float[]{cell.x(), cell.y(), cell.z()}, 0.0f);
+        camera.setPerspective(fov, 17, 20);
+        assertNull(picker.pick(scene, camera, 50, 50, cell));
+    }
+
+    /** Compares grid traversal with exhaustive closed-box intersections at non-integral and exact grid positions. */
+    @Test
+    void pick_onRandomRays_matchesExhaustiveCellScan() {
+        var random = new Random(480729);
+        StructureNode structure = new StructureNode(new FakePlatform());
+        for (int i = 0; i < 1200; i++) {
+            structure.setBlock(random.nextInt(41) - 20, random.nextInt(33) - 16, random.nextInt(41) - 20, "minecraft:stone");
+        }
+        Ray ray = new Ray();
+        MutableVec3 origin = new MutableVec3();
+        for (int i = 0; i < 3500; i++) {
+            structure.setTopVisibleY(i % 13 == 0 ? random.nextInt(33) - 16 : Integer.MAX_VALUE);
+            origin.set((random.nextInt(101) - 50) * 0.5f, (random.nextInt(81) - 40) * 0.5f,
+                    (random.nextInt(101) - 50) * 0.5f);
+            if (ray.set(origin, random.nextInt(7) - 3, random.nextInt(7) - 3, random.nextInt(7) - 3)) {
+                assertMatchesCellScan(structure, ray, i % 3 == 0 ? random.nextInt(25) : Double.POSITIVE_INFINITY);
+            }
+            if (i % 5 == 0 && ray.set(origin, random.nextDouble() - 0.5, random.nextDouble() - 0.5, random.nextDouble() - 0.5)) {
+                assertMatchesCellScan(structure, ray, Double.POSITIVE_INFINITY);
+            }
+        }
+    }
+
+    /** Checks compatibility at the extremes of ray and block coordinate precision. */
+    @Test
+    void pick_withExtremeCoordinates_matchesExhaustiveCellScan() {
+        int x = (1 << 24) + 2;
+        StructureNode structure = new StructureNode(new FakePlatform())
+                .setBlock(x, 0, 0, "minecraft:stone")
+                .setBlock(0, 0, 0, "minecraft:stone")
+                .setBlock(16, -1, -1, "minecraft:stone");
+        Ray ray = new Ray();
+        ray.set(new MutableVec3(x, 0.5f, 4), 0, 0, -1);
+        assertMatchesCellScan(structure, ray, Double.POSITIVE_INFINITY);
+        ray.set(new MutableVec3(Float.MAX_VALUE, 0.5f, 0.5f), -1, 0, 0);
+        assertMatchesCellScan(structure, ray, Double.POSITIVE_INFINITY);
+        ray.set(new MutableVec3(16, 0, 3), -Double.MIN_VALUE, -0.0, -1);
+        assertMatchesCellScan(structure, ray, Double.POSITIVE_INFINITY);
+    }
+
+    /**
+     * Compares a grid traversal against closed AABBs using the original section and cell order.
+     *
+     * @param structure structure containing the candidate cells
+     * @param ray normalized local ray
+     * @param limit inclusive maximum hit distance in scene units
+     */
+    private static void assertMatchesCellScan(StructureNode structure, Ray ray, double limit) {
+        MutableVec3 actual = new MutableVec3(7, 8, 9);
+        MutableVec3 expected = new MutableVec3(7, 8, 9);
+        double best = Double.POSITIVE_INFINITY;
+        for (StructureNode.Section section : structure.sections()) {
+            int x = section.minBlockX(), y = section.minBlockY(), z = section.minBlockZ();
+            int upperY = (int) Math.min((long) structure.topVisibleY() + 1, y + 16);
+            double sectionEntry = ray.intersectAabb(x, y, z, x + 16, upperY, z + 16);
+            if (sectionEntry > limit || sectionEntry >= best) continue;
+            for (int index = 0; index < StructureNode.Section.VOLUME; index++) {
+                if (section.state(index) == null) continue;
+                int bx = x + StructureNode.Section.localX(index);
+                int by = y + StructureNode.Section.localY(index);
+                int bz = z + StructureNode.Section.localZ(index);
+                if (by >= upperY) continue;
+                double distance = ray.intersectAabb(bx, by, bz, bx + 1, by + 1, bz + 1);
+                if (distance <= limit && distance < best) {
+                    best = distance;
+                    expected.set(bx, by, bz);
+                }
+            }
+        }
+        var origin = ray.origin(new MutableVec3());
+        var direction = ray.direction(new MutableVec3());
+        // Both implementations derive the distance from the same cell plane and divide at double precision.
+        assertEquals(best, structure.intersectPickBounds(ray, 0, limit, actual), 0.0,
+                () -> "origin=" + origin + ", direction=" + direction + ", limit=" + limit);
+        assertArrayEquals(new float[]{expected.x(), expected.y(), expected.z()}, new float[]{actual.x(), actual.y(), actual.z()},
+                0.0f, () -> "origin=" + origin + ", direction=" + direction + ", limit=" + limit);
+    }
+
     @Test
     void sections_viewIsReadOnly() {
         StructureNode structure = new StructureNode(new FakePlatform()).setBlock(0, 0, 0, "minecraft:stone");
         assertThrows(UnsupportedOperationException.class, () -> structure.sections().clear());
+    }
+
+    /** Checks the independent cache revision, including geometry changes at a block entity boundary. */
+    @Test
+    void blockGeometryRevision_tracksBakingInputsAndIgnoresSceneProperties() {
+        StructureNode structure = new StructureNode(new FakePlatform()).setBlock(15, 0, 0, "minecraft:chest")
+                .setBlock(16, 0, 0, "minecraft:stone");
+        Scene scene = new Scene().addRoot(structure);
+        long geometry = structure.blockGeometryRevision();
+        structure.setPosition(1, 2, 3).setOcclusionCulling(true);
+        structure.setReceiveShadow(false);
+        scene.setMaterialTime(1);
+        assertEquals(geometry, structure.blockGeometryRevision());
+        var neighbor = List.copyOf(structure.sections()).get(1);
+        long neighborRevision = neighbor.revision();
+        structure.setBlockEntity(15, 0, 0, new Object());
+        assertEquals(++geometry, structure.blockGeometryRevision());
+        assertEquals(neighborRevision + 1, neighbor.revision());
+        structure.setTopVisibleY(0).setTerrainRendering(true);
+        geometry += 2;
+        assertEquals(geometry, structure.blockGeometryRevision());
+        var edit = sectionUpdate(1, 0, 0, "minecraft:dirt");
+        structure.applySections(List.of(edit));
+        structure.applySections(List.of(edit));
+        assertEquals(geometry + 1, structure.blockGeometryRevision());
+    }
+
+    /** Checks replacement, removal and mesh invalidation at a negative section boundary. */
+    @Test
+    void setSection_whenReplacingBlocks_preservesCompatibleEntitiesAndInvalidatesNeighborsOnce() {
+        StructureNode structure = new StructureNode(new FakePlatform());
+        structure.setBlock(0, -1, -1, "minecraft:stone");
+        structure.setBlock(-1, -1, -1, "minecraft:chest[facing=north]");
+        Object entity = structure.blockEntity(-1, -1, -1);
+        StructureNode.Section neighbor = structure.sections().iterator().next();
+        long revision = neighbor.revision();
+        Scene scene = new Scene().addRoot(structure);
+        long sceneRevision = scene.revision();
+        Object[] blocks = new Object[StructureNode.Section.VOLUME];
+        int cell = StructureNode.Section.index(-1, -1, -1);
+        blocks[cell] = "minecraft:chest[facing=south]";
+        blocks[0] = "minecraft:dirt";
+
+        structure.setSection(-1, -1, -1, blocks);
+        structure.setSection(-1, -1, -1, blocks);
+        blocks[0] = "minecraft:air";
+
+        assertEquals(revision + 1, neighbor.revision());
+        assertEquals(sceneRevision + 1, scene.revision());
+        assertEquals(3, structure.blockCount());
+        assertSame(entity, structure.blockEntity(-1, -1, -1));
+        assertEquals("minecraft:dirt", structure.block(-16, -16, -16));
+        assertEquals(new Aabb(-18, -18, -18, 2, 2, 2), structure.sections().stream().toList().get(1).terrainBounds());
+
+        blocks[cell] = null;
+        structure.setSection(-1, -1, -1, blocks);
+        assertEquals(1, structure.blockCount());
+        assertEquals(1, structure.sections().size());
+        assertNull(structure.blockEntity(-1, -1, -1));
+        assertThrows(IllegalArgumentException.class, () -> structure.setSection(0, Integer.MAX_VALUE, 0, blocks));
+        assertThrows(IllegalArgumentException.class, () -> structure.setSection(0, 0, 0, new Object[1]));
+    }
+
+    /** Checks that overlapping neighborhoods invalidate each affected section only once per batch. */
+    @Test
+    void applySections_invalidatesOnlyChangedSectionsAndTheirNeighbors() {
+        FakePlatform platform = new FakePlatform();
+        StructureNode structure = new StructureNode(platform)
+                .setBlock(0, 0, 0, "minecraft:chest[facing=north]")
+                .setBlock(16, 0, 0, "minecraft:stone")
+                .setBlock(16, 16, 16, "minecraft:stone")
+                .setBlock(64, 0, 0, "minecraft:stone");
+        Scene scene = new Scene().addRoot(structure);
+        long revision = scene.revision();
+        var before = List.copyOf(structure.sections());
+        long[] sectionRevisions = before.stream().mapToLong(StructureNode.Section::revision).toArray();
+        Object entity = structure.blockEntity(0, 0, 0);
+        var chest = sectionUpdate(0, 0, 0, "minecraft:chest[facing=south]");
+        var dirt = sectionUpdate(1, 0, 0, "minecraft:dirt");
+
+        structure.applySections(List.of(chest, dirt));
+
+        var after = List.copyOf(structure.sections());
+        for (int i = 0; i < 3; i++) assertEquals(sectionRevisions[i] + 1, after.get(i).revision());
+        assertSame(before.get(2), after.get(2));
+        assertSame(before.get(3), after.get(3));
+        assertEquals(sectionRevisions[3], after.get(3).revision());
+        assertSame(entity, structure.blockEntity(0, 0, 0));
+        assertEquals("minecraft:dirt", structure.block(16, 0, 0));
+        assertEquals(revision + 1, scene.revision());
+        assertEquals(4, structure.blockCount());
+
+        dirt.blocks()[1] = "minecraft:air";
+        structure.applySections(List.of(dirt, chest, StructureNode.SectionUpdate.remove(9, 0, 0)));
+        assertEquals(after, List.copyOf(structure.sections()));
+        assertEquals(sectionRevisions[2] + 1, after.get(2).revision());
+        assertEquals(revision + 1, scene.revision());
+        assertEquals(List.of("0,0,0", "0,0,0"), platform.blockEntityPositions);
+
+        structure.applySections(List.of(StructureNode.SectionUpdate.remove(1, 0, 0)));
+        assertNull(structure.block(16, 0, 0));
+        assertEquals(3, structure.blockCount());
+        assertEquals(sectionRevisions[2] + 2, after.get(2).revision());
+        assertEquals(sectionRevisions[3], after.get(3).revision());
+        assertEquals(revision + 2, scene.revision());
+    }
+
+    /** Checks explicit removals, omitted sections, the block count and the cached bounds after import. */
+    @Test
+    void replaceSections_removesOmittedSectionsAndAcceptsAnEmptySnapshot() {
+        var left = sectionUpdate(-2, 0, 0, "minecraft:stone");
+        var right = sectionUpdate(2, 0, 0, "minecraft:dirt");
+        StructureNode structure = new StructureNode(new FakePlatform()).replaceSections(List.of(left, right));
+        Scene scene = new Scene().addRoot(structure);
+        long revision = scene.revision();
+        assertEquals(new Aabb(-32, 0, 0, 33, 1, 1), structure.bounds());
+
+        structure.applySections(List.of(StructureNode.SectionUpdate.remove(-2, 0, 0)));
+        var remaining = structure.sections().iterator().next();
+        assertEquals(new Aabb(32, 0, 0, 33, 1, 1), structure.bounds());
+        assertEquals(1, structure.blockCount());
+        structure.replaceSections(List.of(right));
+        assertSame(remaining, structure.sections().iterator().next());
+        assertEquals(revision + 1, scene.revision());
+
+        structure.replaceSections(List.of(left));
+        assertNull(structure.block(32, 0, 0));
+        assertEquals(new Aabb(-32, 0, 0, -31, 1, 1), structure.bounds());
+        assertEquals(1, structure.blockCount());
+        structure.replaceSections(List.of());
+        structure.replaceSections(List.of());
+        assertNull(structure.bounds());
+        assertEquals(0, structure.blockCount());
+        assertEquals(0, structure.sections().size());
+        assertEquals(revision + 3, scene.revision());
+    }
+
+    /** Checks that invalid input is rejected before committing blocks or updating existing block entities. */
+    @Test
+    void applySections_rejectsInvalidInputBeforeApplyingAnyEdits() {
+        FakePlatform platform = new FakePlatform();
+        StructureNode structure = new StructureNode(platform).setBlock(0, 0, 0, "minecraft:chest[facing=north]");
+        Scene scene = new Scene().addRoot(structure);
+        long revision = scene.revision();
+        var section = structure.sections().iterator().next();
+        var changed = sectionUpdate(0, 0, 0, "minecraft:chest[facing=south]");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> structure.applySections(List.of(changed, StructureNode.SectionUpdate.remove(0, 0, 0))));
+        var invalid = sectionUpdate(1, 0, 0, "minecraft:invalid_native_state");
+        assertThrows(IllegalArgumentException.class, () -> structure.replaceSections(List.of(changed, invalid)));
+        assertThrows(IllegalArgumentException.class, () -> StructureNode.SectionUpdate.remove(0, Integer.MAX_VALUE, 0));
+        assertThrows(IllegalArgumentException.class, () -> new StructureNode.SectionUpdate(0, 0, 0, new Object[1]));
+
+        assertSame(section, structure.sections().iterator().next());
+        assertEquals("minecraft:chest[facing=north]", structure.block(0, 0, 0));
+        assertEquals(List.of("0,0,0"), platform.blockEntityPositions);
+        assertEquals(revision, scene.revision());
+    }
+
+    /**
+     * Creates an update with one occupied cell at the section origin.
+     *
+     * @param x section X
+     * @param y section Y
+     * @param z section Z
+     * @param state input block state for the first cell
+     * @return the replacement update
+     */
+    private static StructureNode.SectionUpdate sectionUpdate(int x, int y, int z, String state) {
+        Object[] cells = new Object[StructureNode.Section.VOLUME];
+        cells[0] = state;
+        return new StructureNode.SectionUpdate(x, y, z, cells);
     }
 
     /**
@@ -290,6 +587,8 @@ class StructureNodeTest {
 
         @Override
         public Object nativeBlock(Object block, int meta) {
+            if ("minecraft:invalid_native_state".equals(block)) throw new IllegalArgumentException("Invalid native state");
+            if (block instanceof String state && state.startsWith("minecraft:")) return state;
             return "native:" + block + (meta >= 0 ? "@" + meta : "");
         }
 

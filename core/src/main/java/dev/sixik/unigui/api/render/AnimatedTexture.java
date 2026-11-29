@@ -1,30 +1,23 @@
 package dev.sixik.unigui.api.render;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.math.MutableRect;
 
 import java.util.Objects;
 
 /**
- * Текстура-анимация: кадры берутся из равномерной сетки sprite sheet и сменяются по тикам.
+ * Animated texture: frames are sampled from a uniform sprite sheet grid and advance by ticks.
  *
- * <p>Sheet режется на ячейки {@link #setCellSize(int, int)}, кадры нумеруются слева направо, сверху вниз.
- * {@link #setAnimation(int, int)} выбирает диапазон кадров, {@link #setAnimation(int)} — длительность одного
- * кадра в тиках. Анимация зациклена; если первый кадр больше последнего, она играет в обратную сторону.
- * Текущий кадр определяется по {@link TextureClock} в момент отправки команды рисования, поэтому виджетам
- * ничего обновлять не нужно.</p>
+ * <p>The sheet is sliced into cells via {@link #setCellSize(int, int)}, with frames numbered left-to-right,
+ * top-to-bottom. {@link #setAnimation(int, int)} selects the frame range, and {@link #setAnimation(int)} sets
+ * the duration of each frame in ticks. The animation loops; if the first frame is greater than the last,
+ * it plays in reverse. The current frame is resolved via {@link TextureClock} when emitting a draw command,
+ * so widgets need no per-frame update logic.</p>
  *
- * <p>Объект изменяемый и рассчитан на render thread. {@link #width()}/{@link #height()} равны размеру ячейки.
- * Перед backend'ом {@link DrawList} подменяет текстуру на sheet и пересчитывает UV кадра.
- * Ограничения те же, что у {@link TextureRegion}; дополнительно кадр фиксируется при записи команды, поэтому
- * в retained-фрагментах анимация замирает до их перестроения.</p>
+ * <p>This object is mutable and intended for the render thread. {@link #width()}/{@link #height()} equal the
+ * cell dimensions. Before reaching the backend, {@link DrawList} swaps the texture for the underlying sheet
+ * and recomputes the frame UVs. The same limitations as {@link TextureRegion} apply; additionally, the frame
+ * is captured when recording the command, so inside retained fragments the animation pauses until rebuild.</p>
  */
 @AiDoc(
         summary = "Mutable sprite-sheet texture whose frame advances with game ticks, selected from a uniform cell grid.",
@@ -78,12 +71,12 @@ import java.util.Objects;
 @WikiExample(
         title = "<key:animated.texture.example.basic.title>",
         code = """
-AnimatedTexture particles = new AnimatedTexture(sheet)
-        .setCellSize(8)
-        .setAnimation(32, 44)
-        .setAnimation(1);
-scope.texture(particles, x, y, 32.0f, 32.0f, Paint.NONE);
-""",
+                AnimatedTexture particles = new AnimatedTexture(sheet)
+                        .setCellSize(8)
+                        .setAnimation(32, 44)
+                        .setAnimation(1);
+                scope.texture(particles, x, y, 32.0f, 32.0f, Paint.NONE);
+                """,
         order = 10
 )
 @WikiLink(
@@ -105,9 +98,9 @@ public final class AnimatedTexture implements TextureHandle {
     private int ticksPerFrame = 1;
 
     /**
-     * Создаёт анимацию поверх готового handle sheet'а. Ячейка по умолчанию — весь sheet.
+     * Creates an animation over an existing sheet handle. By default, the cell spans the entire sheet.
      *
-     * @param sheet текстура sprite sheet с известными размерами (может быть регионом атласа)
+     * @param sheet sprite sheet texture with known dimensions (may be an atlas region)
      */
     @AiDoc(summary = "Constructs an animated texture wrapping a sprite sheet texture handle.")
     @WikiMethod(summary = "<key:animated.texture.method.ctorSheet>")
@@ -118,14 +111,14 @@ public final class AnimatedTexture implements TextureHandle {
     }
 
     /**
-     * Создаёт анимацию по id ресурса, например {@code mymod:textures/gui/particles.png}.
+     * Creates an animation by resource id, e.g. {@code mymod:textures/gui/particles.png}.
      *
-     * <p>Размеры sheet'а обязательны, так как core не читает изображения. Backend привязывает текстуру
-     * по {@link TextureHandle#id()}. Если backend даёт собственный handle, используйте {@link #AnimatedTexture(TextureHandle)}.</p>
+     * <p>Sheet dimensions are required because core does not decode image files. The backend binds the texture
+     * by {@link TextureHandle#id()}. If the backend supplies its own handle, use {@link #AnimatedTexture(TextureHandle)}.</p>
      *
-     * @param id          id ресурса sheet'а
-     * @param sheetWidth  ширина sheet'а в пикселях
-     * @param sheetHeight высота sheet'а в пикселях
+     * @param id          sheet resource id
+     * @param sheetWidth  sheet width in pixels
+     * @param sheetHeight sheet height in pixels
      */
     @AiDoc(summary = "Constructs an animated texture from a resource ID and known sheet dimensions.")
     @WikiMethod(summary = "<key:animated.texture.method.ctorIdDimensions>")
@@ -138,10 +131,10 @@ public final class AnimatedTexture implements TextureHandle {
     }
 
     /**
-     * Задаёт квадратную ячейку.
+     * Sets a square cell size.
      *
-     * @param size сторона ячейки в пикселях, {@code > 0}
-     * @return эта анимация для chained-настройки
+     * @param size cell side length in pixels, {@code > 0}
+     * @return this animation for chained configuration
      */
     @AiDoc(summary = "Configures a square cell size in pixels for the grid slicing.")
     @WikiMethod(summary = "<key:animated.texture.method.setCellSizeSquare>")
@@ -151,12 +144,12 @@ public final class AnimatedTexture implements TextureHandle {
     }
 
     /**
-     * Задаёт размер ячейки сетки.
+     * Sets the grid cell dimensions.
      *
-     * @param width  ширина ячейки в пикселях, {@code > 0}
-     * @param height высота ячейки в пикселях, {@code > 0}
-     * @return эта анимация для chained-настройки
-     * @throws IllegalArgumentException если размер неположителен
+     * @param width  cell width in pixels, {@code > 0}
+     * @param height cell height in pixels, {@code > 0}
+     * @return this animation for chained configuration
+     * @throws IllegalArgumentException if either dimension is non-positive
      */
     @AiDoc(summary = "Configures width and height of each animation grid cell in pixels.")
     @WikiMethod(summary = "<key:animated.texture.method.setCellSizeDimensions>")
@@ -174,12 +167,12 @@ public final class AnimatedTexture implements TextureHandle {
     }
 
     /**
-     * Задаёт диапазон кадров включительно. {@code from > to} проигрывает диапазон в обратную сторону.
+     * Sets the inclusive frame range. {@code from > to} plays the range in reverse.
      *
-     * @param from первый кадр, {@code >= 0}
-     * @param to   последний кадр, {@code >= 0}
-     * @return эта анимация для chained-настройки
-     * @throws IllegalArgumentException если номер кадра отрицателен
+     * @param from first frame index, {@code >= 0}
+     * @param to   last frame index, {@code >= 0}
+     * @return this animation for chained configuration
+     * @throws IllegalArgumentException if any frame index is negative
      */
     @AiDoc(summary = "Sets the inclusive frame index range; playing backwards if from > to.")
     @WikiMethod(summary = "<key:animated.texture.method.setAnimationRange>")
@@ -197,11 +190,11 @@ public final class AnimatedTexture implements TextureHandle {
     }
 
     /**
-     * Задаёт длительность одного кадра.
+     * Sets the duration of a single frame.
      *
-     * @param ticksPerFrame число тиков на кадр, {@code >= 1}
-     * @return эта анимация для chained-настройки
-     * @throws IllegalArgumentException если значение меньше 1
+     * @param ticksPerFrame number of ticks per frame, {@code >= 1}
+     * @return this animation for chained configuration
+     * @throws IllegalArgumentException if the value is less than 1
      */
     @AiDoc(summary = "Sets the duration of one animation frame in game ticks.")
     @WikiMethod(summary = "<key:animated.texture.method.setAnimationTicks>")
@@ -217,7 +210,7 @@ public final class AnimatedTexture implements TextureHandle {
     }
 
     /**
-     * @return текстура sprite sheet
+     * @return sprite sheet texture
      */
     @AiDoc(summary = "Returns the underlying sprite sheet texture handle.")
     @WikiMethod(summary = "<key:animated.texture.method.sheet>")
@@ -227,7 +220,7 @@ public final class AnimatedTexture implements TextureHandle {
     }
 
     /**
-     * @return ширина ячейки в пикселях
+     * @return cell width in pixels
      */
     @AiDoc(summary = "Returns the configured cell width in pixels.")
     @WikiMethod(summary = "<key:animated.texture.method.cellWidth>")
@@ -237,7 +230,7 @@ public final class AnimatedTexture implements TextureHandle {
     }
 
     /**
-     * @return высота ячейки в пикселях
+     * @return cell height in pixels
      */
     @AiDoc(summary = "Returns the configured cell height in pixels.")
     @WikiMethod(summary = "<key:animated.texture.method.cellHeight>")
@@ -247,7 +240,7 @@ public final class AnimatedTexture implements TextureHandle {
     }
 
     /**
-     * @return первый кадр диапазона
+     * @return first frame index in the range
      */
     @AiDoc(summary = "Returns the first frame index of the animation sequence.")
     @WikiMethod(summary = "<key:animated.texture.method.firstFrame>")
@@ -257,7 +250,7 @@ public final class AnimatedTexture implements TextureHandle {
     }
 
     /**
-     * @return последний кадр диапазона
+     * @return last frame index in the range
      */
     @AiDoc(summary = "Returns the last frame index of the animation sequence.")
     @WikiMethod(summary = "<key:animated.texture.method.lastFrame>")
@@ -267,7 +260,7 @@ public final class AnimatedTexture implements TextureHandle {
     }
 
     /**
-     * @return длительность одного кадра в тиках
+     * @return frame duration in ticks
      */
     @AiDoc(summary = "Returns the number of game ticks each frame remains visible.")
     @WikiMethod(summary = "<key:animated.texture.method.ticksPerFrame>")
@@ -277,7 +270,7 @@ public final class AnimatedTexture implements TextureHandle {
     }
 
     /**
-     * @return число кадров в диапазоне анимации
+     * @return number of frames in the animation range
      */
     @AiDoc(summary = "Returns the total number of frames in the active animation range.")
     @WikiMethod(summary = "<key:animated.texture.method.frameCount>")
@@ -287,7 +280,7 @@ public final class AnimatedTexture implements TextureHandle {
     }
 
     /**
-     * @return номер кадра сетки для текущего тика {@link TextureClock}
+     * @return grid frame index for the current {@link TextureClock} tick
      */
     @AiDoc(summary = "Returns the grid frame index corresponding to the current TextureClock tick.")
     @WikiMethod(summary = "<key:animated.texture.method.currentFrame>")
@@ -297,10 +290,10 @@ public final class AnimatedTexture implements TextureHandle {
     }
 
     /**
-     * Возвращает номер кадра сетки для заданного тика.
+     * Returns the grid frame index for the specified tick.
      *
-     * @param ticks абсолютный номер тика, {@code >= 0}
-     * @return номер ячейки сетки, ограниченный размером сетки
+     * @param ticks absolute tick number, {@code >= 0}
+     * @return grid cell index clamped to the grid bounds
      */
     @AiDoc(summary = "Calculates the grid frame index for a specific absolute game tick.")
     @WikiMethod(summary = "<key:animated.texture.method.frameAt>")
@@ -312,10 +305,10 @@ public final class AnimatedTexture implements TextureHandle {
     }
 
     /**
-     * Записывает UV-область кадра внутри sheet'а (не внутри {@link #base()}).
+     * Writes the UV region of a frame within the sheet (not within {@link #base()}).
      *
-     * @param frame номер ячейки сетки
-     * @param out   куда записать {@code u, v, uWidth, vHeight}
+     * @param frame grid cell index
+     * @param out   destination for {@code u, v, uWidth, vHeight}
      */
     @AiDoc(summary = "Computes UV sub-rectangle coordinates within the sprite sheet for a given frame index.")
     @WikiMethod(summary = "<key:animated.texture.method.frameUv>")

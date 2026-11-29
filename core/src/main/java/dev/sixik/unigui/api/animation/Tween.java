@@ -1,13 +1,15 @@
 package dev.sixik.unigui.api.animation;
 
+import dev.sixik.unigui.api.docs.*;
+
 import java.util.Objects;
 
 /**
- * Типизированный детерминированный переход между двумя значениями.
+ * Typed deterministic transition between two values.
  *
- * <p>{@code Tween<T>} не знает устройство типа {@code T}: правило смешивания передаётся через
- * {@link Interpolator}. Поэтому он может анимировать векторы, цвета, прямоугольники и классы
- * приложения без изменений в ядре UniGUI.</p>
+ * <p>{@code Tween<T>} is agnostic to the internal structure of {@code T}: the blending rule is
+ * supplied via {@link Interpolator}. This allows it to animate vectors, colors, rectangles, and
+ * application-specific types without modifying UniGUI core.</p>
  *
  * <pre>{@code
  * record Point(float x, float y) {}
@@ -24,29 +26,55 @@ import java.util.Objects;
  *         model::position);
  * }</pre>
  *
- * <p>Класс хранит ссылки на start/end и не копирует пользовательские объекты. Интерполятор не
- * должен неожиданно изменять эти объекты. Для {@code float} и {@code int} в горячих путях следует
- * использовать {@link FloatTransition} и {@link IntTransition}: generic-вариант чисел требует
- * boxing результата на каждом кадре.</p>
+ * <p>The tween retains references to {@code start}/{@code end} without copying user objects, so
+ * the interpolator must not mutate them unexpectedly. For {@code float} and {@code int} on hot
+ * paths, prefer {@link FloatTransition} and {@link IntTransition} because generic numeric tweens
+ * box results on every frame.</p>
  */
+@AiDoc(
+        summary = "Generic deterministic PlayableAnimation interpolating any type T using TransitionSpec and Interpolator<T>.",
+        purpose = "Animates custom value types (vectors, colors, domain objects) with optional ValueReader/ValueWriter binding and retargeting.",
+        useWhen = {
+                "Animate custom or composite value types via an Interpolator<T> and optional ValueWriter<T>.",
+                "Drive typed transitions inside AnimationController or Timeline."
+        },
+        criticalRules = {
+                "Prefer FloatTransition or IntTransition for primitive numeric hot paths to avoid per-frame boxing.",
+                "Interpolator must not mutate the start or end references retained by Tween."
+        },
+        related = {"TransitionSpec", "Interpolator", "Interpolators", "FloatTransition", "IntTransition", "PlayableAnimation"})
+@WikiPage(
+        title = "Tween",
+        slug = "tween",
+        category = "<key:core.animation.category>",
+        summary = "<key:tween.summary>",
+        order = 20)
+@WikiSection(title = "<key:tween.section.overview.title>", markdown = "<key:tween.section.overview.body>", order = 10)
+@WikiExample(title = "<key:tween.example.basic.title>", code = "<key:tween.example.basic.code>", order = 10)
+@WikiLink(label = "TransitionSpec", target = "page:transition-spec")
+@WikiLink(label = "Easing", target = "page:easing")
+@WikiLink(label = "AnimationController", target = "page:animation-controller")
 public final class Tween<T> implements PlayableAnimation {
     private static final int INFINITE_COMPACT_CYCLES = 4096;
-
-    private T start;
-    private T end;
-    private T current;
     private final TransitionSpec spec;
     private final Interpolator<T> interpolator;
     private final ValueWriter<? super T> writer;
+    private T start;
+    private T end;
+    private T current;
     private float elapsedSeconds;
     private boolean cancelled;
 
-    /** Создаёт переход без автоматической записи результата во внешнее свойство. */
+    /**
+     * Creates a transition without automatically writing results to an external property.
+     */
     public Tween(T start, T end, TransitionSpec spec, Interpolator<T> interpolator) {
         this(start, end, spec, interpolator, null);
     }
 
-    /** Создаёт переход и writer, который будет получать значение на каждом обновлении. */
+    /**
+     * Creates a transition with a writer that receives the interpolated value on each update.
+     */
     public Tween(T start,
                  T end,
                  TransitionSpec spec,
@@ -61,10 +89,10 @@ public final class Tween<T> implements PlayableAnimation {
     }
 
     /**
-     * Создаёт переход, один раз прочитав начальное значение через reader.
+     * Creates a transition after reading the initial value once through {@code reader}.
      *
-     * <p>Именованная фабрика используется вместо перегруженного конструктора, чтобы method
-     * reference не создавал неоднозначность с параметром start типа {@code T}.</p>
+     * <p>A named factory is used instead of an overloaded constructor so method references do not
+     * collide with the {@code start} parameter of type {@code T}.</p>
      */
     public static <T> Tween<T> from(ValueReader<? extends T> reader,
                                     T end,
@@ -75,34 +103,60 @@ public final class Tween<T> implements PlayableAnimation {
         return new Tween<>(start, end, spec, interpolator, writer);
     }
 
-    /** @return начальное значение перехода */
-    public T start() { return start; }
+    /**
+     * @return starting value of the transition
+     */
+    public T start() {
+        return start;
+    }
 
-    /** @return конечное значение перехода */
-    public T end() { return end; }
+    /**
+     * @return target value of the transition
+     */
+    public T end() {
+        return end;
+    }
 
-    /** @return текущее значение без продвижения времени */
-    public T value() { return current; }
+    /**
+     * @return current value without advancing time
+     */
+    public T value() {
+        return current;
+    }
 
-    /** Синоним {@link #value()} для API анимационного контроллера. */
-    public T currentValue() { return current; }
+    /**
+     * Alias for {@link #value()} used by the animation controller API.
+     */
+    public T currentValue() {
+        return current;
+    }
 
-    /** @return прошедшее время в секундах */
-    public float elapsedSeconds() { return elapsedSeconds; }
+    /**
+     * @return elapsed time in seconds
+     */
+    public float elapsedSeconds() {
+        return elapsedSeconds;
+    }
 
-    /** Проверяет совместимость настроек для переиспользования через {@link #retarget(Object)}. */
+    /**
+     * Checks configuration compatibility for reuse via {@link #retarget(Object)}.
+     */
     public boolean matches(TransitionSpec requestedSpec, Interpolator<T> requestedInterpolator) {
         TransitionSpec normalizedSpec = requestedSpec == null ? TransitionSpec.DEFAULT : requestedSpec;
         return spec.equals(normalizedSpec) && interpolator == requestedInterpolator;
     }
 
-    /** @return {@code true}, если переход дошёл до конца всех циклов */
+    /**
+     * @return {@code true} if the transition has completed all cycles
+     */
     public boolean finished() {
         return spec.durationSeconds() <= 0.0f
                 || (!spec.infinite() && elapsedSeconds >= totalDurationSeconds());
     }
 
-    /** Перестраивает переход от текущего значения без визуального скачка. */
+    /**
+     * Retargets the transition from its current value without a visual jump.
+     */
     public Tween<T> retarget(T newEnd) {
         start = current;
         end = newEnd;
@@ -112,14 +166,18 @@ public final class Tween<T> implements PlayableAnimation {
         return this;
     }
 
-    /** @return значение, на котором закончится переход с учётом yoyo */
+    /**
+     * @return value at which the transition will settle, accounting for yoyo mode
+     */
     public T finalValue() {
         if (spec.durationSeconds() <= 0.0f || spec.infinite()) return end;
         int cycles = cycleCount();
         return spec.autoReverse() && cycles % 2 == 0 ? start : end;
     }
 
-    /** Продвигает переход и возвращает новое значение. */
+    /**
+     * Advances the transition and returns the updated value.
+     */
     public T tick(float deltaSeconds) {
         if (cancelled) return current;
 
@@ -140,14 +198,22 @@ public final class Tween<T> implements PlayableAnimation {
     }
 
     @Override
-    public void update(float deltaSeconds) { tick(deltaSeconds); }
+    public void update(float deltaSeconds) {
+        tick(deltaSeconds);
+    }
 
     @Override
-    public boolean isFinished() { return cancelled || finished(); }
+    public boolean isFinished() {
+        return cancelled || finished();
+    }
 
-    /** Отменяет переход, сохраняя последнее рассчитанное значение. */
+    /**
+     * Cancels the transition, keeping the last computed value.
+     */
     @Override
-    public void cancel() { cancelled = true; }
+    public void cancel() {
+        cancelled = true;
+    }
 
     private T valueAt(float elapsed) {
         float duration = spec.durationSeconds();
@@ -171,7 +237,11 @@ public final class Tween<T> implements PlayableAnimation {
         elapsedSeconds = preservedCycle * duration + cycleElapsed;
     }
 
-    private float totalDurationSeconds() { return spec.durationSeconds() * cycleCount(); }
+    private float totalDurationSeconds() {
+        return spec.durationSeconds() * cycleCount();
+    }
 
-    private int cycleCount() { return spec.repeatCount() + 1; }
+    private int cycleCount() {
+        return spec.repeatCount() + 1;
+    }
 }

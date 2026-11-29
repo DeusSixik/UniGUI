@@ -2,19 +2,15 @@ package dev.sixik.unigui.api.screen;
 
 import dev.sixik.unigui.api.backend.UniGuiRuntime;
 import dev.sixik.unigui.api.core.UIContext;
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.widget.Widget;
 
 import java.util.Objects;
 import java.util.function.Predicate;
 
-/** Minecraft-independent entry point for overlays rendered over the active game screen. */
+/**
+ * Minecraft-independent entry point for overlays rendered over the active game screen.
+ */
 @WikiPage(
         title = "UniScreenOverlayRender",
         slug = "uni-screen-overlay-render",

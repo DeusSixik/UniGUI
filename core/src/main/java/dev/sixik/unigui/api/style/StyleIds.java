@@ -1,16 +1,16 @@
 package dev.sixik.unigui.api.style;
 
 /**
- * Центральные строковые id, используемые style/theme системой.
+ * Central string ids used by the style and theme system.
  *
- * <p>{@link Key} содержит id style-свойств для {@link StyleKey}. {@link Widget} содержит id типов
- * виджетов, которые передаются в {@link Theme#styleFor(String)}, {@link MutableTheme#put(String, Style)}
- * и локальные style APIs виджетов. Хранение id в одном месте уменьшает количество хрупких строковых
- * литералов в темах, XML и custom skin'ах.</p>
+ * <p>{@link Key} contains style property ids for {@link StyleKey}. {@link Widget} contains widget type
+ * ids passed to {@link Theme#styleFor(String)}, {@link MutableTheme#put(String, Style)}, and local
+ * widget style APIs. Keeping ids in one place reduces fragile string literals across themes, XML,
+ * and custom skins.</p>
  */
 public final class StyleIds {
     /**
-     * Wildcard id для fallback/local стилей.
+     * Wildcard id for fallback and local styles.
      */
     public static final String WILDCARD = Theme.WILDCARD;
 
@@ -18,7 +18,7 @@ public final class StyleIds {
     }
 
     /**
-     * Id style-свойств, на основе которых создаются {@link StyleKey} constants.
+     * Style property ids backing {@link StyleKey} constants.
      */
     public static final class Key {
         public static final String RENDERER = "renderer";
@@ -137,7 +137,7 @@ public final class StyleIds {
     }
 
     /**
-     * Id типов виджетов, используемые Theme и local style lookup.
+     * Widget type ids used by {@link Theme} and local style lookup.
      */
     public static final class Widget {
         public static final String ACCORDION = "Accordion";
@@ -216,7 +216,7 @@ public final class StyleIds {
         public static final String WINDOW_WIDGET = "WindowWidget";
         public static final String WRAP_PANEL = "WrapPanel";
 
-        // Id XML/editor виджетов, которые не входят в начальный набор core controls.
+        // XML/editor widget ids outside the initial core controls set.
         public static final String CODE_EDITOR = "CodeEditor";
         public static final String HOLD_BUTTON = "HoldButton";
         public static final String ICON_BUTTON = "IconButton";

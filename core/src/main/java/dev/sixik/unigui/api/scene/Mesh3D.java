@@ -1,14 +1,6 @@
 package dev.sixik.unigui.api.scene;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.docs.WikiThrows;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.math.Aabb;
 
 import java.util.Objects;
@@ -80,13 +72,13 @@ public final class Mesh3D {
      * when viewed from the front.
      *
      * @param positions finite local XYZ triples for at least three vertices.
-     * @param normals finite normal XYZ triples or null. Directions are copied as provided.
-     * @param uv finite UV pairs or null.
-     * @param colors ARGB values or null.
-     * @param indices vertex indices in triples for at least one triangle.
-     * @throws NullPointerException if positions or indices is null.
+     * @param normals   finite normal XYZ triples or null. Directions are copied as provided.
+     * @param uv        finite UV pairs or null.
+     * @param colors    ARGB values or null.
+     * @param indices   vertex indices in triples for at least one triangle.
+     * @throws NullPointerException     if positions or indices is null.
      * @throws IllegalArgumentException if an attribute has an invalid length, a component is nonfinite,
-     * or an index refers to a nonexistent vertex.
+     *                                  or an index refers to a nonexistent vertex.
      */
     @WikiMethod(section = "Geometry", sectionOrder = 10, order = 10,
             summary = "Copies and validates mesh data. Front-facing triangles have counterclockwise winding when viewed from the front.")
@@ -122,6 +114,44 @@ public final class Mesh3D {
             if (index < 0 || index >= vertices) throw new IllegalArgumentException("Mesh index outside vertex range");
         }
         bounds = calculateBounds(this.positions);
+    }
+
+    /**
+     * Copies an optional attribute after checking that its components are finite.
+     *
+     * @param attribute source components, or null.
+     * @return a copy of the attribute, or null.
+     * @throws IllegalArgumentException if a component is nonfinite.
+     */
+    private static float[] copyFinite(float[] attribute) {
+        if (attribute == null) return null;
+        float[] copy = attribute.clone();
+        for (float value : copy) {
+            if (!Float.isFinite(value)) throw new IllegalArgumentException("Mesh attributes must be finite");
+        }
+        return copy;
+    }
+
+    /**
+     * Scans the minimum and maximum position along each axis.
+     *
+     * @param positions XYZ triples for at least one vertex.
+     * @return the local AABB.
+     * @throws IllegalArgumentException if any coordinate is nonfinite.
+     */
+    private static Aabb calculateBounds(float[] positions) {
+        float minX = positions[0], minY = positions[1], minZ = positions[2];
+        float maxX = minX, maxY = minY, maxZ = minZ;
+        for (int i = 3; i < positions.length; i += 3) {
+            float x = positions[i], y = positions[i + 1], z = positions[i + 2];
+            minX = Math.min(minX, x);
+            minY = Math.min(minY, y);
+            minZ = Math.min(minZ, z);
+            maxX = Math.max(maxX, x);
+            maxY = Math.max(maxY, y);
+            maxZ = Math.max(maxZ, z);
+        }
+        return new Aabb(minX, minY, minZ, maxX, maxY, maxZ);
     }
 
     /**
@@ -174,7 +204,7 @@ public final class Mesh3D {
      * Reads a position component.
      *
      * @param vertex vertex index.
-     * @param axis component index from 0 to 2.
+     * @param axis   component index from 0 to 2.
      * @return position component in mesh units.
      * @throws IndexOutOfBoundsException if vertex or axis is outside its range.
      */
@@ -194,7 +224,7 @@ public final class Mesh3D {
      * Reads a normal component.
      *
      * @param vertex vertex index.
-     * @param axis component index from 0 to 2.
+     * @param axis   component index from 0 to 2.
      * @return dimensionless normal component, using +Z for a missing attribute.
      * @throws IndexOutOfBoundsException if vertex or axis is outside its range.
      */
@@ -215,7 +245,7 @@ public final class Mesh3D {
      * Reads a texture coordinate component.
      *
      * @param vertex vertex index.
-     * @param axis 0 for U or 1 for V.
+     * @param axis   0 for U or 1 for V.
      * @return coordinate in texture units, which may be outside [0, 1].
      * @throws IndexOutOfBoundsException if vertex or axis is outside its range.
      */
@@ -263,43 +293,5 @@ public final class Mesh3D {
             summary = "Reads the local bounds.")
     public Aabb bounds() {
         return bounds;
-    }
-
-    /**
-     * Copies an optional attribute after checking that its components are finite.
-     *
-     * @param attribute source components, or null.
-     * @return a copy of the attribute, or null.
-     * @throws IllegalArgumentException if a component is nonfinite.
-     */
-    private static float[] copyFinite(float[] attribute) {
-        if (attribute == null) return null;
-        float[] copy = attribute.clone();
-        for (float value : copy) {
-            if (!Float.isFinite(value)) throw new IllegalArgumentException("Mesh attributes must be finite");
-        }
-        return copy;
-    }
-
-    /**
-     * Scans the minimum and maximum position along each axis.
-     *
-     * @param positions XYZ triples for at least one vertex.
-     * @return the local AABB.
-     * @throws IllegalArgumentException if any coordinate is nonfinite.
-     */
-    private static Aabb calculateBounds(float[] positions) {
-        float minX = positions[0], minY = positions[1], minZ = positions[2];
-        float maxX = minX, maxY = minY, maxZ = minZ;
-        for (int i = 3; i < positions.length; i += 3) {
-            float x = positions[i], y = positions[i + 1], z = positions[i + 2];
-            minX = Math.min(minX, x);
-            minY = Math.min(minY, y);
-            minZ = Math.min(minZ, z);
-            maxX = Math.max(maxX, x);
-            maxY = Math.max(maxY, y);
-            maxZ = Math.max(maxZ, z);
-        }
-        return new Aabb(minX, minY, minZ, maxX, maxY, maxZ);
     }
 }

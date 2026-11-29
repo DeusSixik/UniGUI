@@ -4,17 +4,17 @@ import dev.sixik.unigui.api.docs.AiDoc;
 import dev.sixik.unigui.api.render.TextureHandle;
 
 /**
- * Обработчик одного типа строкового маркера {@code {type:argument@size}}.
+ * Handler for a single string marker type {@code {type:argument@size}}.
  *
- * <p>Регистрируется в {@link InlineMarkers} под именем типа. Парсер уже отделил тип, аргумент и
- * необязательный размер; обработчик только создаёт span.</p>
+ * <p>Registered in {@link InlineMarkers} under its type name. The parser has already split the
+ * type, argument, and optional size; the handler is only responsible for creating the span.</p>
  *
  * <pre>{@code
  * InlineMarkers.register("key", (argument, size) -> {
  *     TextureHandle icon = KeyIcons.forBinding(argument);
  *     return icon == null ? null : InlineContentSpan.sized("key:" + argument, size, InlineContentRenderer.texture(icon));
  * });
- * // "Удерживайте {key:key.attack} для перемещения"
+ * // "Hold {key:key.attack} to move"
  * }</pre>
  */
 @AiDoc(
@@ -30,21 +30,12 @@ import dev.sixik.unigui.api.render.TextureHandle;
 @FunctionalInterface
 public interface InlineMarkerHandler {
     /**
-     * Создаёт span для маркера.
+     * Handler that turns an argument into a textured icon.
      *
-     * @param argument часть после {@code type:} без суффикса размера, уже обрезанная по краям
-     * @param size     размер из суффикса {@code @...} или {@link InlineSize#DEFAULT}, если суффикса нет
-     * @return span или {@code null}, если маркер нельзя разрешить
-     */
-    InlineContentSpan create(String argument, InlineSize size);
-
-    /**
-     * Обработчик, превращающий аргумент в texture-иконку.
-     *
-     * @param type     имя типа, используется как префикс id span'а
-     * @param textures resolver texture по id и пиксельному размеру
-     * @param tint     {@code true}, чтобы окрашивать иконку цветом текста
-     * @return обработчик
+     * @param type     type name, used as the span id prefix
+     * @param textures resolver returning a texture by id and pixel dimensions
+     * @param tint     {@code true} to tint the icon with the text color
+     * @return marker handler
      */
     static InlineMarkerHandler textures(String type, InlineTextureResolver textures, boolean tint) {
         String prefix = type == null || type.isBlank() ? "texture" : type;
@@ -57,4 +48,13 @@ public interface InlineMarkerHandler {
             return InlineContentSpan.sized(prefix + ":" + argument, size, InlineContentRenderer.texture(texture, tint));
         };
     }
+
+    /**
+     * Creates a span for a marker.
+     *
+     * @param argument the portion after {@code type:} without the size suffix, already trimmed
+     * @param size     the size parsed from the {@code @...} suffix, or {@link InlineSize#DEFAULT} if omitted
+     * @return the created span, or {@code null} if the marker cannot be resolved
+     */
+    InlineContentSpan create(String argument, InlineSize size);
 }

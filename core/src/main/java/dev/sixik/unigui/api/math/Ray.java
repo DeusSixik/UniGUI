@@ -1,13 +1,8 @@
 package dev.sixik.unigui.api.math;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
+
+import java.util.Objects;
 
 /**
  * Mutable ray {@code origin + t * direction} for {@code t >= 0}. The direction has unit length,
@@ -81,13 +76,24 @@ public final class Ray {
     }
 
     /**
+     * Reads a vector component by numeric axis index.
+     *
+     * @param vector source vector.
+     * @param axis   0, 1 or 2.
+     * @return X, Y or Z respectively.
+     */
+    private static float component(Vec3View vector, int axis) {
+        return axis == 0 ? vector.x() : axis == 1 ? vector.y() : vector.z();
+    }
+
+    /**
      * Sets the ray and normalizes its direction. To avoid overflow in the squared length, first divides
      * the direction components by their maximum absolute value.
      *
      * @param origin origin in scene units.
-     * @param x X direction component.
-     * @param y Y direction component.
-     * @param z Z direction component.
+     * @param x      X direction component.
+     * @param y      Y direction component.
+     * @param z      Z direction component.
      * @return true on success. A zero-length direction or nonfinite input leaves the ray unchanged.
      */
     @WikiMethod(section = "Ray", sectionOrder = 10, order = 20,
@@ -148,9 +154,45 @@ public final class Ray {
     }
 
     /**
+     * Reads one coordinate of the origin without copying to a vector.
+     *
+     * @param axis 0 for X, 1 for Y or 2 for Z
+     * @return the origin coordinate in scene units
+     * @throws IndexOutOfBoundsException if the axis is outside 0 to 2
+     */
+    @WikiMethod(section = "Ray", sectionOrder = 10, order = 41, summary = "Reads an origin coordinate.")
+    @WikiReturn("the origin coordinate in scene units")
+    @WikiThrows(type = IndexOutOfBoundsException.class, description = "if the axis is outside 0 to 2.")
+    @AiDoc(section = "Ray", sectionOrder = 10, order = 41, summary = "Reads an origin coordinate by axis index.")
+    public float originComponent(@WikiParameter(description = "0 for X, 1 for Y or 2 for Z.") int axis) {
+        return component(origin, Objects.checkIndex(axis, 3));
+    }
+
+    /**
+     * Reads one component of the unit direction at the precision used for ray intersection.
+     *
+     * @param axis 0 for X, 1 for Y or 2 for Z
+     * @return the dimensionless direction component in [-1, 1]
+     * @throws IndexOutOfBoundsException if the axis is outside 0 to 2
+     */
+    @WikiMethod(section = "Ray", sectionOrder = 10, order = 42,
+            summary = "Reads a unit direction component at full intersection precision.")
+    @WikiReturn("the dimensionless direction component in [-1, 1]")
+    @WikiThrows(type = IndexOutOfBoundsException.class, description = "if the axis is outside 0 to 2.")
+    @AiDoc(section = "Ray", sectionOrder = 10, order = 42, summary = "Reads a unit direction component as a double.")
+    public double directionComponent(@WikiParameter(description = "0 for X, 1 for Y or 2 for Z.") int axis) {
+        return switch (axis) {
+            case 0 -> dx;
+            case 1 -> dy;
+            case 2 -> dz;
+            default -> throw new IndexOutOfBoundsException(axis);
+        };
+    }
+
+    /**
      * Evaluates {@code origin + t * direction}.
      *
-     * @param t distance from the origin in scene units. A negative value extends the line backward.
+     * @param t   distance from the origin in scene units. A negative value extends the line backward.
      * @param out reusable vector in scene units.
      * @return out.
      */
@@ -282,7 +324,7 @@ public final class Ray {
      * Intersects a plane using {@code t = dot(point - origin, n) / dot(d, n)}, where n is the plane
      * normal and d is the unit ray direction.
      *
-     * @param point point on the plane in scene units.
+     * @param point  point on the plane in scene units.
      * @param normal finite nonzero normal of arbitrary length.
      * @return intersection distance, or positive infinity if behind the ray origin, parallel or undefined.
      */
@@ -300,16 +342,5 @@ public final class Ray {
         double t = ((point.x() - (double) origin.x()) * nx + (point.y() - (double) origin.y()) * ny
                 + (point.z() - (double) origin.z()) * nz) / denominator;
         return t >= 0.0 && Double.isFinite(t) ? t : Double.POSITIVE_INFINITY;
-    }
-
-    /**
-     * Reads a vector component by numeric axis index.
-     *
-     * @param vector source vector.
-     * @param axis 0, 1 or 2.
-     * @return X, Y or Z respectively.
-     */
-    private static float component(Vec3View vector, int axis) {
-        return axis == 0 ? vector.x() : axis == 1 ? vector.y() : vector.z();
     }
 }

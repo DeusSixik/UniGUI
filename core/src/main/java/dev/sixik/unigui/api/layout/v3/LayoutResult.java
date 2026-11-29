@@ -4,7 +4,9 @@ import dev.sixik.unigui.api.math.RectView;
 
 import java.util.Objects;
 
-/** Вычисленные границы одного узла компоновки V3. */
+/**
+ * Computed bounds of a single V3 layout node.
+ */
 public record LayoutResult(
         LayoutNodeId id,
         float x,

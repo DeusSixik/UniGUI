@@ -1,27 +1,30 @@
 package dev.sixik.unigui.api.animation;
 
 /**
- * Детерминированный transition одного {@code int}-значения без boxing на кадре.
+ * Deterministic transition of a single {@code int} value without per-frame boxing.
  *
- * <p>По поведению совпадает с {@link FloatTransition}: поддерживает easing, repeat, yoyo,
- * retarget и бесконечные циклы. Для произвольных объектных типов используется {@link Tween}.</p>
+ * <p>Matches {@link FloatTransition} in behavior: supports easing, repeat, yoyo, retargeting,
+ * and infinite loops. For arbitrary object types, use {@link Tween}.</p>
  */
 public final class IntTransition implements PlayableAnimation {
     private static final int INFINITE_COMPACT_CYCLES = 4096;
-
-    private int start;
-    private int end;
     private final TransitionSpec spec;
     private final IntInterpolator interpolator;
+    private int start;
+    private int end;
     private float elapsedSeconds;
     private boolean cancelled;
 
-    /** Создаёт transition с линейной интерполяцией целых значений. */
+    /**
+     * Creates a transition with linear integer interpolation.
+     */
     public IntTransition(int start, int end, TransitionSpec spec) {
         this(start, end, spec, IntInterpolator.LINEAR);
     }
 
-    /** Создаёт transition с указанным primitive-интерполятором. */
+    /**
+     * Creates a transition with the specified primitive interpolator.
+     */
     public IntTransition(int start, int end, TransitionSpec spec, IntInterpolator interpolator) {
         this.start = start;
         this.end = end;
@@ -29,19 +32,37 @@ public final class IntTransition implements PlayableAnimation {
         this.interpolator = interpolator == null ? IntInterpolator.LINEAR : interpolator;
     }
 
-    /** @return начальное значение transition'а */
-    public int start() { return start; }
+    /**
+     * @return starting value of the transition
+     */
+    public int start() {
+        return start;
+    }
 
-    /** @return конечное значение transition'а */
-    public int end() { return end; }
+    /**
+     * @return target value of the transition
+     */
+    public int end() {
+        return end;
+    }
 
-    /** @return прошедшее время в секундах */
-    public float elapsedSeconds() { return elapsedSeconds; }
+    /**
+     * @return elapsed time in seconds
+     */
+    public float elapsedSeconds() {
+        return elapsedSeconds;
+    }
 
-    /** @return длительность одного прохода в секундах */
-    public float durationSeconds() { return spec.durationSeconds(); }
+    /**
+     * @return duration of a single pass in seconds
+     */
+    public float durationSeconds() {
+        return spec.durationSeconds();
+    }
 
-    /** Проверяет совместимость настроек для переиспользования через {@link #retarget(int)}. */
+    /**
+     * Checks configuration compatibility for reuse via {@link #retarget(int)}.
+     */
     public boolean matches(TransitionSpec requestedSpec, IntInterpolator requestedInterpolator) {
         TransitionSpec normalizedSpec = requestedSpec == null ? TransitionSpec.DEFAULT : requestedSpec;
         IntInterpolator normalizedInterpolator = requestedInterpolator == null
@@ -49,19 +70,31 @@ public final class IntTransition implements PlayableAnimation {
         return spec.equals(normalizedSpec) && interpolator == normalizedInterpolator;
     }
 
-    /** @return {@code true}, если transition дошёл до конца всех циклов */
+    /**
+     * @return {@code true} if the transition has completed all cycles
+     */
     public boolean finished() {
         return spec.durationSeconds() <= 0.0f
                 || (!spec.infinite() && elapsedSeconds >= totalDurationSeconds());
     }
 
-    /** @return текущее значение без продвижения времени */
-    public int value() { return valueAt(elapsedSeconds); }
+    /**
+     * @return current value without advancing time
+     */
+    public int value() {
+        return valueAt(elapsedSeconds);
+    }
 
-    /** Синоним {@link #value()} для унифицированного API transition'ов. */
-    public int currentValue() { return value(); }
+    /**
+     * Alias for {@link #value()} providing a unified transition API.
+     */
+    public int currentValue() {
+        return value();
+    }
 
-    /** Перестраивает transition от текущего значения без скачка. */
+    /**
+     * Retargets the transition from its current value without a visual jump.
+     */
     public IntTransition retarget(int newEnd) {
         start = value();
         end = newEnd;
@@ -70,14 +103,18 @@ public final class IntTransition implements PlayableAnimation {
         return this;
     }
 
-    /** @return значение, на котором завершится transition с учётом yoyo */
+    /**
+     * @return value at which the transition will settle, accounting for yoyo mode
+     */
     public int finalValue() {
         if (spec.durationSeconds() <= 0.0f || spec.infinite()) return end;
         int cycles = cycleCount();
         return spec.autoReverse() && cycles % 2 == 0 ? start : end;
     }
 
-    /** Продвигает transition и возвращает новое значение. */
+    /**
+     * Advances the transition and returns the updated value.
+     */
     public int tick(float deltaSeconds) {
         if (cancelled) return value();
         float duration = spec.durationSeconds();
@@ -93,14 +130,22 @@ public final class IntTransition implements PlayableAnimation {
     }
 
     @Override
-    public void update(float deltaSeconds) { tick(deltaSeconds); }
+    public void update(float deltaSeconds) {
+        tick(deltaSeconds);
+    }
 
     @Override
-    public boolean isFinished() { return cancelled || finished(); }
+    public boolean isFinished() {
+        return cancelled || finished();
+    }
 
-    /** Отменяет transition. */
+    /**
+     * Cancels the transition.
+     */
     @Override
-    public void cancel() { cancelled = true; }
+    public void cancel() {
+        cancelled = true;
+    }
 
     private int valueAt(float elapsed) {
         float duration = spec.durationSeconds();
@@ -124,7 +169,11 @@ public final class IntTransition implements PlayableAnimation {
         elapsedSeconds = preservedCycle * duration + cycleElapsed;
     }
 
-    private float totalDurationSeconds() { return spec.durationSeconds() * cycleCount(); }
+    private float totalDurationSeconds() {
+        return spec.durationSeconds() * cycleCount();
+    }
 
-    private int cycleCount() { return spec.repeatCount() + 1; }
+    private int cycleCount() {
+        return spec.repeatCount() + 1;
+    }
 }

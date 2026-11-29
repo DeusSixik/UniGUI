@@ -1,5 +1,6 @@
 package dev.sixik.unigui.api.animation;
 
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.widget.Widget;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
@@ -7,12 +8,34 @@ import it.unimi.dsi.fastutil.objects.ObjectList;
 import java.util.Arrays;
 
 /**
- * Скомпилированный проигрыватель {@link Storyboard}.
+ * Compiled runtime player for a {@link Storyboard}.
  *
- * <p>При создании player разрешает target id и property path, проверяет типы значений и переносит
- * float-треки в primitive-массивы. {@link #update(float)} не разбирает строки, не обходит дерево
- * виджетов и не создаёт временные коллекции.</p>
+ * <p>On construction, the player resolves target IDs and property paths, validates value types,
+ * and lowers float tracks into primitive arrays. {@link #update(float)} performs no string parsing,
+ * widget tree traversal, or temporary collection allocations.</p>
  */
+@AiDoc(
+        summary = "Compiled PlayableAnimation that executes a Storyboard against a resolved widget tree.",
+        purpose = "Pre-resolves widget targets and property accessors once so per-frame updates and scrubbing run allocation-free.",
+        useWhen = {
+                "Play or scrub a Storyboard against a UI widget hierarchy via StoryboardPlayer.bind(storyboard, root).",
+                "Control playback rate, pause/resume, restart, or seek to arbitrary timestamps."
+        },
+        criticalRules = {
+                "Target widget IDs and property paths are validated eagerly in the constructor.",
+                "Once finished, call restart() or seek(seconds) to replay; play() only resumes paused playback."
+        },
+        related = {"Storyboard", "PropertyTrack", "NamedWidgetRegistry", "PropertyPathResolver", "PlayableAnimation"})
+@WikiPage(
+        title = "StoryboardPlayer",
+        slug = "storyboard-player",
+        category = "<key:core.animation.category>",
+        summary = "<key:storyboard.player.summary>",
+        order = 60)
+@WikiSection(title = "<key:storyboard.player.section.overview.title>", markdown = "<key:storyboard.player.section.overview.body>", order = 10)
+@WikiExample(title = "<key:storyboard.player.example.basic.title>", code = "<key:storyboard.player.example.basic.code>", order = 10)
+@WikiLink(label = "Storyboard", target = "page:storyboard")
+@WikiLink(label = "AnimationController", target = "page:animation-controller")
 public final class StoryboardPlayer implements PlayableAnimation {
     private final Storyboard storyboard;
     private final ObjectList<CompiledTrack> tracks = new ObjectArrayList<>();
@@ -40,91 +63,11 @@ public final class StoryboardPlayer implements PlayableAnimation {
         playing = !finished;
     }
 
-    /** Создаёт player для дерева виджетов со стандартными property path. */
+    /**
+     * Creates a player for a widget tree using the built-in property paths.
+     */
     public static StoryboardPlayer bind(Storyboard storyboard, Widget root) {
         return new StoryboardPlayer(storyboard, NamedWidgetRegistry.from(root), PropertyPathResolver.builtIns());
-    }
-
-    public Storyboard storyboard() { return storyboard; }
-
-    public float durationSeconds() { return durationSeconds; }
-
-    public float elapsedSeconds() { return elapsedSeconds; }
-
-    public float progress() {
-        return durationSeconds <= 0.0f ? 1.0f : Easing.clamp01(elapsedSeconds / durationSeconds);
-    }
-
-    public float playbackRate() { return playbackRate; }
-
-    /** Задаёт неотрицательный множитель скорости воспроизведения. */
-    public StoryboardPlayer playbackRate(float playbackRate) {
-        this.playbackRate = Float.isFinite(playbackRate) ? Math.max(0.0f, playbackRate) : 1.0f;
-        return this;
-    }
-
-    public boolean playing() { return playing; }
-
-    /** Продолжает приостановленное воспроизведение. Завершённый player нужно перезапустить через {@link #restart()}. */
-    public StoryboardPlayer play() {
-        if (!cancelled && !finished) playing = true;
-        return this;
-    }
-
-    public StoryboardPlayer pause() {
-        playing = false;
-        return this;
-    }
-
-    /** Возвращает player в начало и запускает заново. */
-    public StoryboardPlayer restart() {
-        cancelled = false;
-        finished = durationSeconds <= 0.0f;
-        elapsedSeconds = 0.0f;
-        applyAt(0.0f);
-        playing = !finished;
-        return this;
-    }
-
-    /**
-     * Переходит к указанному времени и сразу применяет все треки.
-     *
-     * <p>Метод пригоден для editor scrubbing и не зависит от текущего состояния play/pause.</p>
-     */
-    public StoryboardPlayer seek(float seconds) {
-        float normalized = Float.isFinite(seconds) ? Math.max(0.0f, seconds) : 0.0f;
-        elapsedSeconds = Math.min(durationSeconds, normalized);
-        applyAt(elapsedSeconds);
-        cancelled = false;
-        finished = elapsedSeconds >= durationSeconds;
-        if (finished) playing = false;
-        return this;
-    }
-
-    @Override
-    public void update(float deltaSeconds) {
-        if (!playing || finished || cancelled) return;
-        float delta = AnimationClock.sanitizeDelta(deltaSeconds) * playbackRate;
-        if (delta <= 0.0f) return;
-        elapsedSeconds = Math.min(durationSeconds, elapsedSeconds + delta);
-        applyAt(elapsedSeconds);
-        if (elapsedSeconds >= durationSeconds) {
-            finished = true;
-            playing = false;
-        }
-    }
-
-    @Override
-    public boolean isFinished() { return finished || cancelled; }
-
-    @Override
-    public void cancel() {
-        cancelled = true;
-        playing = false;
-    }
-
-    private void applyAt(float seconds) {
-        for (int i = 0; i < tracks.size(); i++) tracks.get(i).apply(seconds);
     }
 
     private static CompiledTrack compile(PropertyTrack<?> track,
@@ -192,6 +135,106 @@ public final class StoryboardPlayer implements PlayableAnimation {
 
     private static Easing easingOf(Keyframe<?> keyframe) {
         return keyframe instanceof SplineKeyframe<?> spline ? spline.easing() : AnimationEasing.LINEAR;
+    }
+
+    public Storyboard storyboard() {
+        return storyboard;
+    }
+
+    public float durationSeconds() {
+        return durationSeconds;
+    }
+
+    public float elapsedSeconds() {
+        return elapsedSeconds;
+    }
+
+    public float progress() {
+        return durationSeconds <= 0.0f ? 1.0f : Easing.clamp01(elapsedSeconds / durationSeconds);
+    }
+
+    public float playbackRate() {
+        return playbackRate;
+    }
+
+    /**
+     * Sets a non-negative playback speed multiplier.
+     */
+    public StoryboardPlayer playbackRate(float playbackRate) {
+        this.playbackRate = Float.isFinite(playbackRate) ? Math.max(0.0f, playbackRate) : 1.0f;
+        return this;
+    }
+
+    public boolean playing() {
+        return playing;
+    }
+
+    /**
+     * Resumes paused playback. A finished player must be restarted via {@link #restart()}.
+     */
+    public StoryboardPlayer play() {
+        if (!cancelled && !finished) playing = true;
+        return this;
+    }
+
+    public StoryboardPlayer pause() {
+        playing = false;
+        return this;
+    }
+
+    /**
+     * Rewinds the player to the start and plays again.
+     */
+    public StoryboardPlayer restart() {
+        cancelled = false;
+        finished = durationSeconds <= 0.0f;
+        elapsedSeconds = 0.0f;
+        applyAt(0.0f);
+        playing = !finished;
+        return this;
+    }
+
+    /**
+     * Seeks to the specified timestamp and immediately applies all tracks.
+     *
+     * <p>Suitable for editor scrubbing and independent of the current play/pause state.</p>
+     */
+    public StoryboardPlayer seek(float seconds) {
+        float normalized = Float.isFinite(seconds) ? Math.max(0.0f, seconds) : 0.0f;
+        elapsedSeconds = Math.min(durationSeconds, normalized);
+        applyAt(elapsedSeconds);
+        cancelled = false;
+        finished = elapsedSeconds >= durationSeconds;
+        if (finished) playing = false;
+        return this;
+    }
+
+    @Override
+    public void update(float deltaSeconds) {
+        if (!playing || finished || cancelled) return;
+        float delta = AnimationClock.sanitizeDelta(deltaSeconds) * playbackRate;
+        if (delta <= 0.0f) return;
+        elapsedSeconds = Math.min(durationSeconds, elapsedSeconds + delta);
+        applyAt(elapsedSeconds);
+        if (elapsedSeconds >= durationSeconds) {
+            finished = true;
+            playing = false;
+        }
+    }
+
+    @Override
+    public boolean isFinished() {
+        return finished || cancelled;
+    }
+
+    @Override
+    public void cancel() {
+        cancelled = true;
+        playing = false;
+    }
+
+    private void applyAt(float seconds) {
+        for (int i = 0; i < tracks.size(); i++) tracks.get(i).apply(seconds);
     }
 
     private interface CompiledTrack {

@@ -1,26 +1,26 @@
 package dev.sixik.unigui.api.style;
 
 /**
- * Форма метки внутри включённого {@code Checkbox}.
+ * Shape of the checkmark inside an enabled {@code Checkbox}.
  *
- * <p>Задаётся ключом {@link StyleKeys#CHECKBOX_MARK_SHAPE}; цвет метки задаёт
- * {@link StyleKeys#CHECKBOX_MARK_COLOR}. Неопределённое состояние всегда рисуется чёрточкой.</p>
+ * <p>Configured via {@link StyleKeys#CHECKBOX_MARK_SHAPE}; the mark color is set by
+ * {@link StyleKeys#CHECKBOX_MARK_COLOR}. The indeterminate state is always drawn as a dash.</p>
  */
 public enum CheckboxMarkShape {
     /**
-     * Круглая точка по центру; так флажок рисовался всегда до появления ключа.
+     * Centered circular dot; the default mark shape prior to adding this key.
      */
     DOT,
     /**
-     * Квадрат по центру.
+     * Centered square.
      */
     SQUARE,
     /**
-     * Галочка из двух отрезков.
+     * Checkmark composed of two line segments.
      */
     CHECK,
     /**
-     * Крестик из двух диагоналей.
+     * Cross composed of two diagonal lines.
      */
     CROSS
 }

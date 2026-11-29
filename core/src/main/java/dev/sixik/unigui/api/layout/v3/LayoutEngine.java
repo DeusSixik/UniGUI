@@ -1,15 +1,21 @@
 package dev.sixik.unigui.api.layout.v3;
 
+import dev.sixik.unigui.api.docs.AiDoc;
+
 /**
- * Стабильный контракт внутренней реализации компоновки V3.
+ * Stable contract for the internal V3 layout engine implementation.
  *
- * <p>Публичный интерфейс UniGUI должен зависеть от этой абстракции, а не от конкретной
- * привязки Yoga/Taffy. Это оставляет внутреннюю реализацию компоновки заменяемой, пока виджеты
- * продолжают работать с собственной моделью компоновки UniGUI.</p>
+ * <p>UniGUI's public API must depend on this abstraction rather than on a concrete
+ * Yoga/Taffy binding. This keeps the internal layout backend replaceable while widgets
+ * continue to operate against UniGUI's own layout model.</p>
  */
+@AiDoc(
+        summary = "Stable V3 layout backend contract computing node positions and sizes from a `LayoutNode` tree.",
+        purpose = "Decouples widgets and UI trees from the concrete layout solver implementation.",
+        related = {"LayoutNode", "LayoutInput", "LayoutOutput", "LayoutResult"})
 public interface LayoutEngine {
     /**
-     * Вычисляет компоновку всего дерева от корневого узла.
+     * Computes layout for the entire tree starting from the root node.
      */
     LayoutOutput compute(LayoutNode root, LayoutInput input);
 }

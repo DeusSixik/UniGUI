@@ -51,6 +51,11 @@ import java.util.function.Supplier;
  * работает только на OpenGL-бэкенде, который выбран по умолчанию.</p>
  */
 final class MinecraftGpuCompat {
+    /** @return the GPU terrain path on a supporting device, or null for the section renderer */
+    static SceneTerrainGpu terrainOcclusion() {
+        return null;
+    }
+
     /**
      * Аддитивное смешивание: {@code rgb += src.rgb*a}, alpha насыщается.
      */
@@ -180,11 +185,13 @@ final class MinecraftGpuCompat {
      * @param indices    буфер 32-битных индексов.
      * @param indexCount число индексов.
      * @param instances  число экземпляров с разными матрицами.
+     * @param firstIndex offset of the mesh in 32-bit index elements
      */
-    static void drawSceneMesh(RenderPass pass, GpuBufferSlice vertices, GpuBuffer indices, int indexCount, int instances) {
+    static void drawSceneMesh(RenderPass pass, GpuBufferSlice vertices, GpuBuffer indices,
+                              int firstIndex, int indexCount, int instances) {
         pass.setVertexBuffer(0, vertices);
         pass.setIndexBuffer(indices, IndexType.INT);
-        pass.drawIndexed(indexCount, instances, 0, 0, 0);
+        pass.drawIndexed(indexCount, instances, firstIndex, 0, 0);
     }
 
     /**

@@ -1,15 +1,39 @@
 package dev.sixik.unigui.api.animation;
 
+import dev.sixik.unigui.api.docs.*;
+
 /**
- * Аддитивный visual offset для FLIP-анимации изменения layout-позиции.
+ * Additive visual offset for FLIP layout-position animations.
  *
- * <p>Layout сразу сохраняет конечные bounds виджета, а эта анимация временно
- * возвращает его визуал в предыдущую позицию и затем сводит смещение к нулю.
- * Размеры и hit-test продолжают использовать актуальный layout.</p>
+ * <p>Layout immediately commits the widget's final bounds, while this animation temporarily shifts
+ * its visual rendering back to the previous position and eases the offset down to zero.
+ * Layout sizing and hit-testing continue to use the up-to-date layout bounds.</p>
  *
- * <p>Объект не создаёт временных значений в {@link #update(float)} и может
- * безопасно складываться с другими transform-эффектами, например shake.</p>
+ * <p>This class allocates no temporary objects during {@link #update(float)} and composes safely
+ * with other transform effects such as shake.</p>
  */
+@AiDoc(
+        summary = "Allocation-free FLIP visual offset animation that eases from a previous layout position to zero.",
+        purpose = "Smooths layout reflows visually while keeping hit-testing and layout bounds immediately up to date.",
+        useWhen = {
+                "Animate a widget from its old layout position to its new arranged bounds without altering layout state.",
+                "Layer visual position offsets additively alongside ShakeAnimation."
+        },
+        criticalRules = {
+                "Cancelling or finishing immediately snaps offsetX and offsetY to 0.",
+                "Does not mutate widget bounds directly; owners read offsetX() and offsetY()."
+        },
+        related = {"PlayableAnimation", "AnimationController", "ShakeAnimation"})
+@WikiPage(
+        title = "LayoutTransitionAnimation",
+        slug = "layout-transition-animation",
+        category = "<key:core.animation.category>",
+        summary = "<key:layout.transition.animation.summary>",
+        order = 90)
+@WikiSection(title = "<key:layout.transition.animation.section.overview.title>", markdown = "<key:layout.transition.animation.section.overview.body>", order = 10)
+@WikiExample(title = "<key:layout.transition.animation.example.basic.title>", code = "<key:layout.transition.animation.example.basic.code>", order = 10)
+@WikiLink(label = "AnimationController", target = "page:animation-controller")
+@WikiLink(label = "WidgetBase", target = "page:widget-base")
 public final class LayoutTransitionAnimation implements PlayableAnimation {
     private final float startOffsetX;
     private final float startOffsetY;
@@ -38,22 +62,34 @@ public final class LayoutTransitionAnimation implements PlayableAnimation {
         }
     }
 
-    /** @return текущее горизонтальное смещение относительно новых bounds */
+    private static float finite(float value) {
+        return Float.isFinite(value) ? value : 0.0f;
+    }
+
+    /**
+     * @return current horizontal offset relative to the new layout bounds
+     */
     public float offsetX() {
         return offsetX;
     }
 
-    /** @return текущее вертикальное смещение относительно новых bounds */
+    /**
+     * @return current vertical offset relative to the new layout bounds
+     */
     public float offsetY() {
         return offsetY;
     }
 
-    /** @return длительность перехода в секундах */
+    /**
+     * @return transition duration in seconds
+     */
     public float durationSeconds() {
         return durationSeconds;
     }
 
-    /** @return нормализованный прогресс от {@code 0} до {@code 1} */
+    /**
+     * @return normalized progress from {@code 0} to {@code 1}
+     */
     public float progress() {
         return durationSeconds <= 0.0f
                 ? 1.0f
@@ -88,9 +124,5 @@ public final class LayoutTransitionAnimation implements PlayableAnimation {
         offsetX = 0.0f;
         offsetY = 0.0f;
         finished = true;
-    }
-
-    private static float finite(float value) {
-        return Float.isFinite(value) ? value : 0.0f;
     }
 }

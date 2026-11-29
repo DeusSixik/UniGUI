@@ -1,39 +1,39 @@
 package dev.sixik.unigui.api.style;
 
 /**
- * Набор линий сетки, рисуемых {@code VirtualTableView} между ячейками.
+ * Set of grid lines drawn by {@code VirtualTableView} between cells.
  */
 public enum TableGridLines {
     /**
-     * Горизонтальные и вертикальные разделители.
+     * Both horizontal and vertical dividers.
      */
     BOTH,
     /**
-     * Только горизонтальные разделители между строками.
+     * Horizontal dividers between rows only.
      */
     HORIZONTAL,
     /**
-     * Только вертикальные разделители между колонками.
+     * Vertical dividers between columns only.
      */
     VERTICAL,
     /**
-     * Сетка не рисуется; строки различаются только фоном.
+     * No grid lines are drawn; rows are distinguished by background only.
      */
     NONE;
 
     /**
-     * Возвращает признак отрисовки горизонтальных разделителей строк.
+     * Returns whether horizontal row dividers are drawn.
      *
-     * @return {@code true}, если между строками нужна линия
+     * @return {@code true} if a line is drawn between rows
      */
     public boolean horizontal() {
         return this == BOTH || this == HORIZONTAL;
     }
 
     /**
-     * Возвращает признак отрисовки вертикальных разделителей колонок.
+     * Returns whether vertical column dividers are drawn.
      *
-     * @return {@code true}, если между колонками нужна линия
+     * @return {@code true} if a line is drawn between columns
      */
     public boolean vertical() {
         return this == BOTH || this == VERTICAL;

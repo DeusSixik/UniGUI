@@ -3,19 +3,19 @@ package dev.sixik.unigui.api.style;
 import java.util.Objects;
 
 /**
- * Метаданные декларативного style-свойства для XML и editor inspector'а.
+ * Metadata for a declarative style property used by XML serialization and the editor inspector.
  *
- * <p>Descriptor связывает типизированный {@link StyleKey}, человекочитаемые подписи и
- * {@link StyleValueCodec}. Благодаря этому редактор может показать свойство в нужной категории,
- * распарсить XML-значение и сохранить его обратно без знания конкретного Java-типа.</p>
+ * <p>A descriptor binds together a typed {@link StyleKey}, human-readable labels, and a
+ * {@link StyleValueCodec}. This lets the editor display the property in the right category,
+ * parse its XML value, and serialize it back without knowing the concrete Java type.</p>
  *
- * @param key типизированный ключ свойства
- * @param displayName имя свойства для UI инспектора
- * @param category группа свойства в инспекторе
- * @param defaultValue значение по умолчанию для новых стилей
- * @param codec codec для XML/string представления
- * @param description краткое описание свойства для tooltip/help UI
- * @param <T> Java-тип значения свойства
+ * @param key          typed property key
+ * @param displayName  property label for the inspector UI
+ * @param category     property group in the inspector
+ * @param defaultValue default value for newly created styles
+ * @param codec        codec for XML/string serialization
+ * @param description  short property description for tooltip/help UI
+ * @param <T>          Java type of the property value
  */
 public record StylePropertyDescriptor<T>(StyleKey<T> key,
                                          String displayName,
@@ -23,7 +23,9 @@ public record StylePropertyDescriptor<T>(StyleKey<T> key,
                                          T defaultValue,
                                          StyleValueCodec<T> codec,
                                          String description) {
-    /** Нормализует подписи и проверяет обязательные поля descriptor'а. */
+    /**
+     * Normalizes labels and validates required descriptor fields.
+     */
     public StylePropertyDescriptor {
         key = Objects.requireNonNull(key, "key");
         displayName = normalize(displayName, key.id());
@@ -32,29 +34,29 @@ public record StylePropertyDescriptor<T>(StyleKey<T> key,
         description = normalize(description, "");
     }
 
+    private static String normalize(String value, String fallback) {
+        String normalized = value == null ? "" : value.trim();
+        return normalized.isEmpty() ? fallback : normalized;
+    }
+
     /**
-     * Парсит строковое значение из ввод XML/editor.
+     * Parses a string value from XML or editor input.
      *
-     * @param value строковое значение
-     * @return типизированное значение свойства
+     * @param value string value
+     * @return typed property value
      */
     public T parse(String value) {
         return codec.parse(value);
     }
 
     /**
-     * Форматирует значение свойства для вывод XML/editor.
+     * Formats a property value for XML or editor output.
      *
-     * @param value значение свойства
-     * @return строковое представление или пустая строка для {@code null}
+     * @param value property value
+     * @return string representation or empty string for {@code null}
      */
     public String format(Object value) {
         if (value == null) return "";
         return codec.format(key.type().cast(value));
-    }
-
-    private static String normalize(String value, String fallback) {
-        String normalized = value == null ? "" : value.trim();
-        return normalized.isEmpty() ? fallback : normalized;
     }
 }

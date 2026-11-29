@@ -1,17 +1,12 @@
 package dev.sixik.unigui.api.posteffect;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 
 /**
- * Режим смешивания одного PostEffect pass'а.
+ * Blending mode for a single PostEffect pass.
  *
- * <p>В первом срезе режим используется backend-ом как подсказка для shader draw command.
- * Большинство post-processing pass'ов должны писать в пустой временный target через {@link #REPLACE}.</p>
+ * <p>In the first slice, the backend uses this mode as a hint for the shader draw command.
+ * Most post-processing passes should write into an empty temporary target using {@link #REPLACE}.</p>
  */
 @WikiPage(
         title = "UiPostEffectBlendMode",
@@ -37,13 +32,19 @@ import dev.sixik.unigui.api.docs.WikiSection;
         related = {"UiPostEffectPass"}
 )
 public enum UiPostEffectBlendMode {
-    /** Pass заменяет содержимое target'а. Это дефолтный режим для ping-pong post-processing. */
+    /**
+     * Pass replaces the target contents. This is the default mode for ping-pong post-processing.
+     */
     REPLACE(false),
 
-    /** Pass смешивается обычным alpha blending. */
+    /**
+     * Pass blends using standard alpha blending.
+     */
     ALPHA_BLEND(true),
 
-    /** Additive режим зарезервирован для backend-ов, которые умеют отдельные blend equations. */
+    /**
+     * Additive mode reserved for backends that support separate blend equations.
+     */
     ADDITIVE(true);
 
     private final boolean blendEnabled;
@@ -52,7 +53,9 @@ public enum UiPostEffectBlendMode {
         this.blendEnabled = blendEnabled;
     }
 
-    /** @return {@code true}, если backend должен включить blending для pass'а */
+    /**
+     * @return {@code true} if the backend should enable blending for the pass
+     */
     @WikiMethod(
             title = "<key:ui.post.effect.blend.mode.method.blend_enabled.title>",
             summary = "<key:ui.post.effect.blend.mode.method.blend_enabled.summary>"

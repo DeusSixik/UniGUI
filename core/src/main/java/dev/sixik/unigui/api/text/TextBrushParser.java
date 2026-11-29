@@ -1,5 +1,6 @@
 package dev.sixik.unigui.api.text;
 
+import dev.sixik.unigui.api.docs.AiDoc;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 
@@ -8,10 +9,10 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Парсер строкового описания {@link TextBrush} для XML/XAML и других data-driven сценариев.
+ * Parser for string {@link TextBrush} specifications used in XML/XAML and other data-driven scenarios.
  *
- * <p>Синтаксис намеренно небольшой и расширяемый: сейчас поддерживаются одноцветная заливка
- * и линейный градиент. Значение {@code none} или пустая строка сбрасывают brush.</p>
+ * <p>The syntax is intentionally small and extensible: currently solid fills and linear gradients
+ * are supported. A value of {@code none} or an empty string clears the brush.</p>
  *
  * <pre>{@code
  * textBrush="solid(#FFFFFF)"
@@ -19,16 +20,22 @@ import java.util.Locale;
  * textBrush="linear-gradient(#60D8FF, #F7C45A, 35)"
  * }</pre>
  */
+@AiDoc(
+        summary = "Parser for string-encoded TextBrush definitions (solid colors and linear gradients).",
+        purpose = "Converts XML/XAML attribute strings like #RRGGBB or linear-gradient(...) into TextBrush instances.",
+        useWhen = {"Parsing textBrush attributes from XAML/XML templates or configuration strings."},
+        related = {"TextBrush", "SolidTextBrush", "LinearGradientTextBrush"}
+)
 public final class TextBrushParser {
     private TextBrushParser() {
     }
 
     /**
-     * Разбирает строковое описание brush'а.
+     * Parses a string brush specification.
      *
-     * @param value XML/XAML-значение; {@code null}, пустая строка, {@code none}, {@code null} или {@code default}
-     *              возвращают {@code null}
-     * @return brush или {@code null}, если заливку надо сбросить
+     * @param value XML/XAML value; {@code null}, empty string, {@code none}, {@code null}, or {@code default}
+     *              return {@code null}
+     * @return parsed brush, or {@code null} if the fill should be cleared
      */
     public static TextBrush parse(String value) {
         String normalized = value == null ? "" : value.trim();

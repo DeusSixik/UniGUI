@@ -1,14 +1,8 @@
 package dev.sixik.unigui.api.posteffect;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.render.shaders.ShaderHandle;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.render.TextureHandle;
+import dev.sixik.unigui.api.render.shaders.ShaderHandle;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -17,11 +11,11 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /**
- * Один shader pass внутри PostEffect chain.
+ * A single shader pass within a PostEffect chain.
  *
- * <p>Pass описывает данные, а не Java-рендерер: shader id/source, uniforms и режим blending.
- * Backend получает source texture через стандартные uniforms {@code SourceTexture}, {@code SourceSize},
- * {@code SourceFlipY}; пользовательские uniforms из этого объекта добавляются поверх них.</p>
+ * <p>A pass describes data rather than a Java renderer: shader id/source, uniforms, and blending mode.
+ * The backend receives the source texture via standard uniforms {@code SourceTexture}, {@code SourceSize},
+ * and {@code SourceFlipY}; custom uniforms from this object are applied on top of them.</p>
  */
 @WikiPage(
         title = "UiPostEffectPass",
@@ -66,7 +60,9 @@ public final class UiPostEffectPass {
         this.textures = copyTextures(textures);
     }
 
-    /** Создаёт pass по resource id shader'а. */
+    /**
+     * Creates a pass from a shader resource id.
+     */
     @WikiMethod(
             title = "<key:ui.post.effect.pass.method.shader_id_factory.title>",
             summary = "<key:ui.post.effect.pass.method.shader_id_factory.summary>"
@@ -77,7 +73,9 @@ public final class UiPostEffectPass {
         return new UiPostEffectPass(ShaderHandle.resource(shaderId), UiPostEffectUniforms.empty(), UiPostEffectBlendMode.REPLACE);
     }
 
-    /** Создаёт pass по готовому shader handle. */
+    /**
+     * Creates a pass from an existing shader handle.
+     */
     @WikiMethod(
             title = "<key:ui.post.effect.pass.method.shader_handle_factory.title>",
             summary = "<key:ui.post.effect.pass.method.shader_handle_factory.summary>"
@@ -88,7 +86,20 @@ public final class UiPostEffectPass {
         return new UiPostEffectPass(shader, UiPostEffectUniforms.empty(), UiPostEffectBlendMode.REPLACE);
     }
 
-    /** @return shader handle pass'а */
+    private static Map<String, TextureHandle> copyTextures(Map<String, TextureHandle> source) {
+        if (source == null || source.isEmpty()) return Map.of();
+        LinkedHashMap<String, TextureHandle> copy = new LinkedHashMap<>();
+        for (Map.Entry<String, TextureHandle> entry : source.entrySet()) {
+            String name = entry.getKey() == null ? "" : entry.getKey().trim();
+            TextureHandle texture = entry.getValue();
+            if (!name.isEmpty() && texture != null) copy.put(name, texture);
+        }
+        return copy.isEmpty() ? Map.of() : Collections.unmodifiableMap(copy);
+    }
+
+    /**
+     * @return shader handle of the pass
+     */
     @WikiMethod(
             title = "<key:ui.post.effect.pass.method.shader_get.title>",
             summary = "<key:ui.post.effect.pass.method.shader_get.summary>"
@@ -98,7 +109,9 @@ public final class UiPostEffectPass {
         return shader.copy();
     }
 
-    /** @return стабильный id shader'а */
+    /**
+     * @return stable shader id
+     */
     @WikiMethod(
             title = "<key:ui.post.effect.pass.method.shader_id.title>",
             summary = "<key:ui.post.effect.pass.method.shader_id.summary>"
@@ -108,7 +121,9 @@ public final class UiPostEffectPass {
         return shader.id();
     }
 
-    /** @return uniforms pass'а */
+    /**
+     * @return pass uniforms
+     */
     @WikiMethod(
             title = "<key:ui.post.effect.pass.method.uniforms_get.title>",
             summary = "<key:ui.post.effect.pass.method.uniforms_get.summary>"
@@ -118,7 +133,9 @@ public final class UiPostEffectPass {
         return uniforms.copy();
     }
 
-    /** @return режим blending pass'а */
+    /**
+     * @return pass blending mode
+     */
     @WikiMethod(
             title = "<key:ui.post.effect.pass.method.blend_mode_get.title>",
             summary = "<key:ui.post.effect.pass.method.blend_mode_get.summary>"
@@ -128,7 +145,9 @@ public final class UiPostEffectPass {
         return blendMode;
     }
 
-    /** @return дополнительные shader textures, keyed by sampler uniform name */
+    /**
+     * @return additional shader textures keyed by sampler uniform name
+     */
     @WikiMethod(
             title = "<key:ui.post.effect.pass.method.textures_get.title>",
             summary = "<key:ui.post.effect.pass.method.textures_get.summary>"
@@ -138,7 +157,9 @@ public final class UiPostEffectPass {
         return textures;
     }
 
-    /** Возвращает копию pass'а с новым набором uniforms. */
+    /**
+     * Returns a copy of the pass with a new set of uniforms.
+     */
     @WikiMethod(
             title = "<key:ui.post.effect.pass.method.uniforms_set.title>",
             summary = "<key:ui.post.effect.pass.method.uniforms_set.summary>"
@@ -149,7 +170,9 @@ public final class UiPostEffectPass {
         return new UiPostEffectPass(shader, uniforms, blendMode, textures);
     }
 
-    /** Возвращает копию pass'а после настройки uniforms через callback. */
+    /**
+     * Returns a copy of the pass after configuring uniforms via a callback.
+     */
     @WikiMethod(
             title = "<key:ui.post.effect.pass.method.uniforms_config.title>",
             summary = "<key:ui.post.effect.pass.method.uniforms_config.summary>"
@@ -164,7 +187,9 @@ public final class UiPostEffectPass {
         return new UiPostEffectPass(shader, copy, blendMode, textures);
     }
 
-    /** Возвращает копию pass'а с новым режимом blending. */
+    /**
+     * Returns a copy of the pass with a new blending mode.
+     */
     @WikiMethod(
             title = "<key:ui.post.effect.pass.method.blend_mode_set.title>",
             summary = "<key:ui.post.effect.pass.method.blend_mode_set.summary>"
@@ -175,7 +200,9 @@ public final class UiPostEffectPass {
         return new UiPostEffectPass(shader, uniforms, blendMode, textures);
     }
 
-    /** Возвращает копию pass'а с дополнительной texture для sampler uniform. */
+    /**
+     * Returns a copy of the pass with an additional texture for a sampler uniform.
+     */
     @WikiMethod(
             title = "<key:ui.post.effect.pass.method.texture_set.title>",
             summary = "<key:ui.post.effect.pass.method.texture_set.summary>"
@@ -193,7 +220,9 @@ public final class UiPostEffectPass {
         return new UiPostEffectPass(shader, uniforms, blendMode, copy);
     }
 
-    /** @return независимая копия pass'а */
+    /**
+     * @return independent copy of the pass
+     */
     @WikiMethod(
             title = "<key:ui.post.effect.pass.method.copy.title>",
             summary = "<key:ui.post.effect.pass.method.copy.summary>"
@@ -201,16 +230,5 @@ public final class UiPostEffectPass {
     @WikiReturn("<key:ui.post.effect.pass.method.copy.return>")
     public UiPostEffectPass copy() {
         return new UiPostEffectPass(shader, uniforms, blendMode, textures);
-    }
-
-    private static Map<String, TextureHandle> copyTextures(Map<String, TextureHandle> source) {
-        if (source == null || source.isEmpty()) return Map.of();
-        LinkedHashMap<String, TextureHandle> copy = new LinkedHashMap<>();
-        for (Map.Entry<String, TextureHandle> entry : source.entrySet()) {
-            String name = entry.getKey() == null ? "" : entry.getKey().trim();
-            TextureHandle texture = entry.getValue();
-            if (!name.isEmpty() && texture != null) copy.put(name, texture);
-        }
-        return copy.isEmpty() ? Map.of() : Collections.unmodifiableMap(copy);
     }
 }

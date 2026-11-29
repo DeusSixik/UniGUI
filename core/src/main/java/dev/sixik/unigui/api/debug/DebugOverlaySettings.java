@@ -1,12 +1,6 @@
 package dev.sixik.unigui.api.debug;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 
 @AiDoc(
         summary = "Mutable settings for the built-in performance overlay.",
@@ -57,6 +51,10 @@ public final class DebugOverlaySettings {
     private float scale = DEFAULT_SCALE;
     private int sampleWindow = DEFAULT_SAMPLE_WINDOW;
     private float margin = 4.0f;
+
+    private static float clamp(float value, float min, float max) {
+        return Math.max(min, Math.min(max, value));
+    }
 
     public DebugOverlayAnchor anchor() {
         return anchor;
@@ -120,9 +118,5 @@ public final class DebugOverlaySettings {
             @WikiParameter(name = "margin", description = "<key:debug.overlay.settings.method.margin.value>") float margin) {
         this.margin = Float.isFinite(margin) ? Math.max(0.0f, margin) : 4.0f;
         return this;
-    }
-
-    private static float clamp(float value, float min, float max) {
-        return Math.max(min, Math.min(max, value));
     }
 }

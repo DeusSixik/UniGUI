@@ -6,14 +6,10 @@ import java.util.Objects;
 
 public class TypedSignal<T> {
 
-    public interface Subscriber<T> {
-        void onValueChanged(T signal);
-    }
-
+    protected final ObjectArrayList<Subscriber<? super T>> subscribers = new ObjectArrayList<>();
     protected T value;
     protected boolean notifying;
     protected boolean notificationPending;
-    protected final ObjectArrayList<Subscriber<? super T>> subscribers = new ObjectArrayList<>();
     private Object[] subscriberSnapshot = new Object[0];
 
     public TypedSignal(T initialValue) {
@@ -73,5 +69,9 @@ public class TypedSignal<T> {
 
     private void refreshSubscriberSnapshot() {
         subscriberSnapshot = subscribers.toArray();
+    }
+
+    public interface Subscriber<T> {
+        void onValueChanged(T signal);
     }
 }

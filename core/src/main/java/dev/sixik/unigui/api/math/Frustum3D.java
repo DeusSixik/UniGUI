@@ -1,13 +1,6 @@
 package dev.sixik.unigui.api.math;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 
 /**
  * Six view half-spaces for a perspective or orthographic camera.
@@ -94,7 +87,7 @@ public final class Frustum3D {
      * the signs of the X, Y and Z coefficients. A negative maximum puts the box entirely outside that plane.
      *
      * @param bounds local node bounds.
-     * @param world affine matrix M from node to world space.
+     * @param world  affine matrix M from node to world space.
      * @return false if a plane excludes the entire box, true if the box may be visible.
      */
     @WikiMethod(section = "Culling", sectionOrder = 10, order = 30,
@@ -127,8 +120,8 @@ public final class Frustum3D {
     /**
      * Multiplies a world-plane row by a column of the node matrix.
      *
-     * @param plane array offset of the four world-plane coefficients.
-     * @param world node-to-world matrix.
+     * @param plane  array offset of the four world-plane coefficients.
+     * @param world  node-to-world matrix.
      * @param column local coefficient index from 0 to 3.
      * @return coefficient of X, Y or Z, or the constant term.
      */

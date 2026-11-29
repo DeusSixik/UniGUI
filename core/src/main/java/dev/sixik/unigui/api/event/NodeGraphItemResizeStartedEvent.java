@@ -30,14 +30,41 @@ public final class NodeGraphItemResizeStartedEvent extends BaseEvent implements 
         this.pointerId = pointerId;
     }
 
-    @Override public EventType<NodeGraphItemResizeStartedEvent> type() { return TYPE; }
-    @Override public Widget target() { return target; }
-    @Override public Widget currentTarget() { return currentTarget; }
-    @Override public EventPhase phase() { return phase; }
-    public String itemId() { return itemId; }
-    public float width() { return width; }
-    public float height() { return height; }
-    public int pointerId() { return pointerId; }
+    @Override
+    public EventType<NodeGraphItemResizeStartedEvent> type() {
+        return TYPE;
+    }
+
+    @Override
+    public Widget target() {
+        return target;
+    }
+
+    @Override
+    public Widget currentTarget() {
+        return currentTarget;
+    }
+
+    @Override
+    public EventPhase phase() {
+        return phase;
+    }
+
+    public String itemId() {
+        return itemId;
+    }
+
+    public float width() {
+        return width;
+    }
+
+    public float height() {
+        return height;
+    }
+
+    public int pointerId() {
+        return pointerId;
+    }
 
     @Override
     public NodeGraphItemResizeStartedEvent routeTo(Widget currentTarget, EventPhase phase) {

@@ -1,11 +1,7 @@
 package dev.sixik.unigui.api.render;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.debug.UiProfiler;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.Mat4View;
 import dev.sixik.unigui.api.scene.Camera3D;
@@ -13,7 +9,9 @@ import dev.sixik.unigui.api.scene.Material;
 import dev.sixik.unigui.api.scene.Mesh3D;
 import dev.sixik.unigui.api.scene.Scene;
 
-/** Renders a backend-neutral 3D scene into an offscreen target with depth. */
+/**
+ * Renders a backend-neutral 3D scene into an offscreen target with depth.
+ */
 @FunctionalInterface
 @WikiPage(
         title = "Scene3DRenderer", slug = "scene-3d-renderer",
@@ -44,13 +42,13 @@ public interface Scene3DRenderer {
      * Clears the entire target's color and depth, renders the scene and restores state for the following
      * 2D pass. The viewport starts at the target's top left. Read inputs synchronously.
      *
-     * @param target target with depth and automatic 2D clearing disabled.
-     * @param scene scene graph.
-     * @param camera camera sized to the logical viewport.
-     * @param viewportWidth physical viewport width in target pixels.
+     * @param target         target with depth and automatic 2D clearing disabled.
+     * @param scene          scene graph.
+     * @param camera         camera sized to the logical viewport.
+     * @param viewportWidth  physical viewport width in target pixels.
      * @param viewportHeight physical viewport height in target pixels.
-     * @param clearColor clear color including alpha.
-     * @param partialTick fraction of the current tick for animated content.
+     * @param clearColor     clear color including alpha.
+     * @param partialTick    fraction of the current tick for animated content.
      */
     @WikiMethod(section = "Rendering", sectionOrder = 10, order = 10,
             summary = "Clears the entire target's color and depth, renders the scene and restores state for the following 2D pass. The viewport starts at the target's top left. Read inputs synchronously.")
@@ -68,14 +66,14 @@ public interface Scene3DRenderer {
     /**
      * Renders the scene with an optional highlight against the same depth buffer.
      *
-     * @param target target with depth and automatic 2D clearing disabled.
-     * @param scene scene graph.
-     * @param camera camera sized to the logical viewport.
-     * @param viewportWidth physical viewport width in target pixels.
+     * @param target         target with depth and automatic 2D clearing disabled.
+     * @param scene          scene graph.
+     * @param camera         camera sized to the logical viewport.
+     * @param viewportWidth  physical viewport width in target pixels.
      * @param viewportHeight physical viewport height in target pixels.
-     * @param clearColor clear color including alpha.
-     * @param partialTick fraction of the current tick.
-     * @param highlight viewport highlight geometry, or null.
+     * @param clearColor     clear color including alpha.
+     * @param partialTick    fraction of the current tick.
+     * @param highlight      viewport highlight geometry, or null.
      */
     @WikiMethod(section = "Rendering", sectionOrder = 10, order = 10,
             summary = "Renders the scene with an optional highlight against the same depth buffer.")
@@ -94,11 +92,30 @@ public interface Scene3DRenderer {
     }
 
     /**
+     * Renders the scene using the current viewport's profiler for backend timing scopes.
+     *
+     * @param target         target with depth and automatic 2D clearing disabled
+     * @param scene          scene graph
+     * @param camera         camera sized to the logical viewport
+     * @param viewportWidth  physical viewport width in target pixels
+     * @param viewportHeight physical viewport height in target pixels
+     * @param clearColor     clear color including alpha
+     * @param partialTick    fraction of the current tick
+     * @param highlight      viewport highlight geometry, or null
+     * @param profiler       active viewport profiler, or UiProfiler.NOOP
+     */
+    default void render(RenderTarget target, Scene scene, Camera3D camera, float viewportWidth, float viewportHeight,
+                        ColorView clearColor, float partialTick, Highlight highlight, UiProfiler profiler) {
+        render(target, scene, camera, viewportWidth, viewportHeight, clearColor, partialTick, highlight);
+    }
+
+    /**
      * Highlight data for a single viewport. Read it synchronously during rendering.
      *
-     * @param mesh geometry.
+     * @param mesh     geometry.
      * @param material surface settings.
-     * @param world transform from highlight-local space to scene space.
+     * @param world    transform from highlight-local space to scene space.
      */
-    record Highlight(Mesh3D mesh, Material material, Mat4View world) {}
+    record Highlight(Mesh3D mesh, Material material, Mat4View world) {
+    }
 }

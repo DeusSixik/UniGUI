@@ -5,10 +5,10 @@ import dev.sixik.unigui.api.docs.AiDoc;
 import java.util.Optional;
 
 /**
- * Разрешает shader source code для backend-specific или application-specific shader id.
+ * Resolves shader source code for backend-specific or application-specific shader ids.
  *
- * <p>Provider можно зарегистрировать вручную через {@link ShaderProviders#register(ShaderProvider)}
- * или обнаружить через Java {@link java.util.ServiceLoader}, добавив файл
+ * <p>A provider can be registered manually via {@link ShaderProviders#register(ShaderProvider)}
+ * or discovered through Java {@link java.util.ServiceLoader} by adding
  * {@code META-INF/services/dev.sixik.unigui.api.render.shaders.ShaderProvider}.</p>
  */
 @AiDoc(
@@ -25,23 +25,22 @@ import java.util.Optional;
         related = {"ShaderProviders", "ShaderHandle", "ShaderSource"})
 public interface ShaderProvider {
     /**
-     * Загружает source для shader handle.
+     * Loads the source for a shader handle.
      *
-     * @param handle handle шейдера
-     * @return source или {@link Optional#empty()}, если provider не знает этот shader
+     * @param handle shader handle
+     * @return source or {@link Optional#empty()} if the provider does not recognize this shader
      */
     Optional<ShaderSource> load(ShaderHandle handle);
 
     /**
-     * Загружает source без промежуточного {@link Optional}.
+     * Loads the source without allocating an intermediate {@link Optional}.
      *
-     * <p>Метод нужен backend'ам, работающим в горячем render path. Реализации,
-     * которые поддерживают только старый метод {@link #load(ShaderHandle)},
-     * получают совместимый fallback с преобразованием {@code Optional} в
-     * {@code null}.</p>
+     * <p>Intended for backends operating on the hot render path. Implementations
+     * that only support the legacy {@link #load(ShaderHandle)} method
+     * get a compatible fallback converting {@code Optional} to {@code null}.</p>
      *
-     * @param handle handle шейдера
-     * @return source или {@code null}, если provider не знает этот shader
+     * @param handle shader handle
+     * @return source or {@code null} if the provider does not recognize this shader
      */
     default ShaderSource loadOrNull(ShaderHandle handle) {
         Optional<ShaderSource> source = load(handle);

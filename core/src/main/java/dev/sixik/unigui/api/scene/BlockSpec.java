@@ -1,14 +1,6 @@
 package dev.sixik.unigui.api.scene;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.docs.WikiThrows;
+import dev.sixik.unigui.api.docs.*;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -139,30 +131,6 @@ public record BlockSpec(
     }
 
     /**
-     * Checks whether the specification includes metadata.
-     *
-     * @return true if the source includes {@code @meta}.
-     */
-    @WikiMethod(section = "Parsing", sectionOrder = 10, order = 30,
-            summary = "Checks whether the specification includes metadata.")
-    @WikiReturn("true if the source includes `@meta`")
-    @AiDoc(section = "Parsing", sectionOrder = 10, order = 30,
-            summary = "Checks whether the specification includes metadata.")
-    public boolean hasMeta() {
-        return meta >= 0;
-    }
-
-    /**
-     * Returns the source string.
-     *
-     * @return {@link #text()}.
-     */
-    @Override
-    public String toString() {
-        return text;
-    }
-
-    /**
      * Adds the default namespace and validates the characters in the ID.
      *
      * @param source source string for error messages.
@@ -229,5 +197,29 @@ public record BlockSpec(
      */
     private static IllegalArgumentException invalid(String source, String reason) {
         return new IllegalArgumentException("Invalid block '" + source + "': " + reason);
+    }
+
+    /**
+     * Checks whether the specification includes metadata.
+     *
+     * @return true if the source includes {@code @meta}.
+     */
+    @WikiMethod(section = "Parsing", sectionOrder = 10, order = 30,
+            summary = "Checks whether the specification includes metadata.")
+    @WikiReturn("true if the source includes `@meta`")
+    @AiDoc(section = "Parsing", sectionOrder = 10, order = 30,
+            summary = "Checks whether the specification includes metadata.")
+    public boolean hasMeta() {
+        return meta >= 0;
+    }
+
+    /**
+     * Returns the source string.
+     *
+     * @return {@link #text()}.
+     */
+    @Override
+    public String toString() {
+        return text;
     }
 }

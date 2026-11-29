@@ -1,21 +1,21 @@
 package dev.sixik.unigui.api.layout;
 
 /**
- * Адаптер совместимости между текущим API {@link LayoutStyle} и неизменяемым
- * контрактом ограничений {@link LayoutConstraints} старого формата.
+ * Compatibility adapter between the current {@link LayoutStyle} API and the immutable
+ * legacy {@link LayoutConstraints} contract.
  *
- * <p>Класс изолирует правила преобразования старого формата от основного API
- * стиля. Новый код должен настраивать {@link LayoutStyle} напрямую.</p>
+ * <p>This class isolates legacy format conversion rules from the primary style API.
+ * New code should configure {@link LayoutStyle} directly.</p>
  */
 public final class LayoutStyleLegacyAdapter {
     private LayoutStyleLegacyAdapter() {
     }
 
     /**
-     * Создаёт изменяемый стиль из ограничений старого формата.
+     * Creates a mutable style from legacy constraints.
      *
-     * @param constraints ограничения старого формата или {@code null}
-     * @return новый стиль с перенесёнными значениями
+     * @param constraints legacy constraints or {@code null}
+     * @return new style populated with the converted values
      */
     public static LayoutStyle fromConstraints(LayoutConstraints constraints) {
         LayoutConstraints source = constraints == null ? LayoutConstraints.DEFAULT : constraints;
@@ -34,14 +34,14 @@ public final class LayoutStyleLegacyAdapter {
     }
 
     /**
-     * Преобразует текущий стиль в ограничения старого формата.
+     * Converts the current style to legacy constraints.
      *
-     * <p>Процентные значения нельзя представить в {@code LayoutConstraints} старого формата;
-     * вместо них сохраняется соответствующее значение из {@code fallback}.</p>
+     * <p>Percentage values cannot be represented in legacy {@code LayoutConstraints};
+     * the corresponding value from {@code fallback} is preserved instead.</p>
      *
-     * @param style текущий стиль или {@code null}
-     * @param fallback значения для полей, которых нет в контракте старого формата
-     * @return ограничения старого формата
+     * @param style    current style or {@code null}
+     * @param fallback values for fields absent from the legacy contract
+     * @return legacy constraints
      */
     public static LayoutConstraints toConstraints(LayoutStyle style, LayoutConstraints fallback) {
         LayoutStyle sourceStyle = style == null ? new LayoutStyle() : style;

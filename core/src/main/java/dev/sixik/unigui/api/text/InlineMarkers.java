@@ -1,12 +1,6 @@
 package dev.sixik.unigui.api.text;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 
 import java.util.Locale;
 import java.util.Map;
@@ -14,24 +8,24 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 /**
- * Глобальный реестр строковых маркеров inline-контента и их парсер.
+ * Global registry of string inline-content markers and their parser.
  *
- * <p>Маркер имеет вид {@code {type:argument}} или {@code {type:argument@size}}:</p>
+ * <p>A marker has the form {@code {type:argument}} or {@code {type:argument@size}}:</p>
  * <ul>
- *     <li>{@code type} — имя зарегистрированного {@link InlineMarkerHandler} (регистр не важен);</li>
- *     <li>{@code argument} — всё после первого {@code :}; может содержать {@code :};</li>
- *     <li>{@code size} — необязательный размер, см. {@link InlineSize#parse(String)}. Без него берётся
- *     1em, то есть иконка равна размеру текста и растёт вместе с ним.</li>
+ *     <li>{@code type} — name of a registered {@link InlineMarkerHandler} (case-insensitive);</li>
+ *     <li>{@code argument} — everything after the first {@code :}; may itself contain {@code :};</li>
+ *     <li>{@code size} — optional size, see {@link InlineSize#parse(String)}. When omitted, 1em
+ *     is used so the icon matches the text size and scales with it.</li>
  * </ul>
  *
- * <p>{@code {{} даёт literal {@code {}. Маркер неизвестного типа или такой, который обработчик не смог
- * разрешить, остаётся текстом как есть.</p>
+ * <p>{@code {{} produces a literal {@code {}. A marker with an unknown type or one that the handler
+ * cannot resolve stays as literal text.</p>
  *
- * <p>Обработчики, зарегистрированные здесь, работают в любом месте, где строка проходит через
- * {@link RichText#resolve(String)}: {@code label.text(...)}, tooltip'ы, XAML, пункты меню. Scope из
- * {@link InlineContentResolvers#push(InlineContentResolver)} по-прежнему может переопределить разбор
- * целиком; resolver'ы {@link InlineContentResolvers#textureMarkers(InlineTextureResolver)} проверяют
- * свои типы первыми, а остальные отдают глобальному реестру.</p>
+ * <p>Handlers registered here work everywhere a string passes through {@link RichText#resolve(String)}:
+ * {@code label.text(...)}, tooltips, XAML, and menu items. A scope pushed via
+ * {@link InlineContentResolvers#push(InlineContentResolver)} can still override resolution
+ * completely; {@link InlineContentResolvers#textureMarkers(InlineTextureResolver)} resolvers check
+ * their own types first and delegate the rest to the global registry.</p>
  *
  * <pre>{@code
  * InlineMarkers.register("key", (argument, size) -> {
@@ -42,7 +36,7 @@ import java.util.function.Function;
  *                     .withMargins(1.0f, 1.0f);
  * });
  *
- * new Label("Удерживайте {key:key.attack} для перемещения по полю.");
+ * new Label("Hold {key:key.attack} to move across the field.");
  * }</pre>
  */
 @AiDoc(
@@ -99,18 +93,18 @@ import java.util.function.Function;
         order = 20)
 public final class InlineMarkers {
     private static final Map<String, InlineMarkerHandler> GLOBAL = new ConcurrentHashMap<>();
-    private static final InlineContentResolver GLOBAL_RESOLVER = text -> parse(text, InlineMarkers::handler, InlineSize.DEFAULT);
     private static volatile UnresolvedListener unresolvedListener;
+    private static final InlineContentResolver GLOBAL_RESOLVER = text -> parse(text, InlineMarkers::handler, InlineSize.DEFAULT);
 
     private InlineMarkers() {
     }
 
     /**
-     * Регистрирует обработчик типа маркера глобально.
+     * Registers a marker type handler globally.
      *
-     * @param type    имя типа, например {@code "key"}
-     * @param handler обработчик; {@code null} удаляет регистрацию
-     * @return предыдущий обработчик или {@code null}
+     * @param type    type name, e.g. {@code "key"}
+     * @param handler handler; {@code null} unregisters the type
+     * @return previous handler, or {@code null}
      */
     @WikiMethod(
             title = "<key:inline.markers.method.register.title>",
@@ -126,10 +120,10 @@ public final class InlineMarkers {
     }
 
     /**
-     * Удаляет обработчик типа.
+     * Removes a type handler.
      *
-     * @param type имя типа
-     * @return удалённый обработчик или {@code null}
+     * @param type type name
+     * @return removed handler, or {@code null}
      */
     @WikiMethod(
             title = "<key:inline.markers.method.unregister.title>",
@@ -142,34 +136,34 @@ public final class InlineMarkers {
     }
 
     /**
-     * @param type имя типа
-     * @return глобальный обработчик или {@code null}
+     * @param type type name
+     * @return global handler, or {@code null}
      */
     public static InlineMarkerHandler handler(String type) {
         return GLOBAL.get(normalizeType(type));
     }
 
     /**
-     * @return {@code true}, если глобально не зарегистрировано ни одного типа
+     * @return {@code true} if no types are registered globally
      */
     public static boolean isEmpty() {
         return GLOBAL.isEmpty();
     }
 
     /**
-     * Resolver, использующий только глобальный реестр.
+     * Resolver backed solely by the global registry.
      *
-     * @return resolver; если реестр пуст, строка остаётся plain-текстом
+     * @return resolver; if the registry is empty, strings remain plain text
      */
     public static InlineContentResolver resolver() {
         return GLOBAL_RESOLVER;
     }
 
     /**
-     * Resolver со своими обработчиками поверх глобального реестра.
+     * Resolver with local handlers checked before the global registry.
      *
-     * @param local       обработчики, которые проверяются первыми; ключи — имена типов
-     * @param defaultSize размер маркера без {@code @size}
+     * @param local       handlers checked first; keys are type names
+     * @param defaultSize marker size when {@code @size} is omitted
      * @return resolver
      */
     @WikiMethod(
@@ -195,12 +189,12 @@ public final class InlineMarkers {
     }
 
     /**
-     * Разбирает маркеры в строке.
+     * Parses markers in a string.
      *
-     * @param text        исходная строка
-     * @param lookup      поиск обработчика по нормализованному (lower-case) имени типа
-     * @param defaultSize размер маркера без {@code @size}
-     * @return rich-text; строка без {@code {} возвращается как plain без лишних аллокаций на разбор
+     * @param text        source string
+     * @param lookup      handler lookup by normalized (lowercase) type name
+     * @param defaultSize marker size when {@code @size} is omitted
+     * @return rich text; strings without {@code {} are returned as plain text without extra parsing allocations
      */
     @WikiMethod(
             title = "<key:inline.markers.method.parse.title>",
@@ -225,7 +219,7 @@ public final class InlineMarkers {
                 break;
             }
             literal.append(source, cursor, open);
-            // Двойная открывающая скобка экранирует marker и оставляет literal '{'.
+            // A doubled opening brace escapes the marker and emits a literal '{'.
             if (open + 1 < length && source.charAt(open + 1) == '{') {
                 literal.append('{');
                 cursor = open + 2;
@@ -238,7 +232,7 @@ public final class InlineMarkers {
             }
             InlineContentSpan span = resolveMarker(source.substring(open + 1, close), lookup, fallbackSize);
             if (span == null) {
-                // Неизвестный или неразрешённый marker остаётся текстом: это безопаснее для XML/debug UI.
+                // Unknown or unresolved markers stay literal text: safer for XML and debug UI.
                 literal.append(source, open, close + 1);
             } else {
                 flush(builder, literal);
@@ -265,7 +259,7 @@ public final class InlineMarkers {
         int sizeSeparator = argument.lastIndexOf('@');
         if (sizeSeparator >= 0) {
             InlineSize parsed = InlineSize.parse(argument.substring(sizeSeparator + 1));
-            // Некорректный суффикс считается частью аргумента: id вида "mod:item@meta" не ломается.
+            // An invalid suffix is treated as part of the argument so ids like "mod:item@meta" do not break.
             if (parsed != null) {
                 size = parsed;
                 argument = argument.substring(0, sizeSeparator).trim();
@@ -280,17 +274,17 @@ public final class InlineMarkers {
             if (span == null) report(marker, UnresolvedReason.HANDLER_RETURNED_NULL, null);
             return span;
         } catch (RuntimeException failure) {
-            // Ошибка обработчика не должна ломать создание label'а: маркер остаётся текстом.
+            // Handler failures must not break label creation: keep the marker as literal text.
             report(marker, UnresolvedReason.HANDLER_FAILED, failure);
             return null;
         }
     }
 
     /**
-     * Устанавливает слушатель неразрешённых маркеров — удобно для отладки опечаток в типах и отсутствующих
-     * ассетов. Слушатель вызывается из потока, который разбирает текст.
+     * Installs a listener for unresolved markers — useful for debugging typos in type names and
+     * missing assets. The listener is invoked on the thread performing text resolution.
      *
-     * @param listener слушатель или {@code null}, чтобы отключить
+     * @param listener listener, or {@code null} to disable
      */
     @WikiMethod(
             title = "<key:inline.markers.method.unresolved_listener.title>",
@@ -307,31 +301,8 @@ public final class InlineMarkers {
         try {
             listener.unresolved("{" + marker + "}", reason, failure);
         } catch (RuntimeException ignored) {
-            // Отладочный hook не должен влиять на разбор.
+            // The debug hook must not affect parsing.
         }
-    }
-
-    /** Почему маркер остался текстом. */
-    public enum UnresolvedReason {
-        /** Тип маркера не зарегистрирован. */
-        UNKNOWN_TYPE,
-        /** После {@code type:} нет аргумента. */
-        EMPTY_ARGUMENT,
-        /** Обработчик вернул {@code null}, например ассет не найден. */
-        HANDLER_RETURNED_NULL,
-        /** Обработчик бросил исключение. */
-        HANDLER_FAILED
-    }
-
-    /** Слушатель маркеров, оставшихся текстом. */
-    @FunctionalInterface
-    public interface UnresolvedListener {
-        /**
-         * @param marker  исходный маркер вместе с фигурными скобками
-         * @param reason  причина
-         * @param failure исключение обработчика или {@code null}
-         */
-        void unresolved(String marker, UnresolvedReason reason, Throwable failure);
     }
 
     private static void flush(RichText.Builder builder, StringBuilder literal) {
@@ -342,5 +313,40 @@ public final class InlineMarkers {
 
     private static String normalizeType(String type) {
         return type == null ? "" : type.trim().toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * Reason why a marker remained literal text.
+     */
+    public enum UnresolvedReason {
+        /**
+         * Marker type is not registered.
+         */
+        UNKNOWN_TYPE,
+        /**
+         * No argument follows {@code type:}.
+         */
+        EMPTY_ARGUMENT,
+        /**
+         * Handler returned {@code null}, e.g. asset not found.
+         */
+        HANDLER_RETURNED_NULL,
+        /**
+         * Handler threw an exception.
+         */
+        HANDLER_FAILED
+    }
+
+    /**
+     * Listener for markers that remained literal text.
+     */
+    @FunctionalInterface
+    public interface UnresolvedListener {
+        /**
+         * @param marker  original marker including curly braces
+         * @param reason  failure reason
+         * @param failure exception thrown by the handler, or {@code null}
+         */
+        void unresolved(String marker, UnresolvedReason reason, Throwable failure);
     }
 }

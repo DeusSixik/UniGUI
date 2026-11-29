@@ -4,46 +4,36 @@ import dev.sixik.unigui.api.animation.AnimationEasing;
 import dev.sixik.unigui.api.layout.EdgeInsets;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
-import dev.sixik.unigui.api.render.ImageFit;
-import dev.sixik.unigui.api.render.SimpleTextureHandle;
-import dev.sixik.unigui.api.render.SliceBorders;
-import dev.sixik.unigui.api.render.TextureHandle;
-import dev.sixik.unigui.api.render.TextureGroup;
-import dev.sixik.unigui.api.render.TextureLayer;
+import dev.sixik.unigui.api.render.*;
 import dev.sixik.unigui.api.render.shaders.ShaderHandle;
-import dev.sixik.unigui.api.widget.visual.BackgroundKind;
 import dev.sixik.unigui.api.text.TextTransform;
+import dev.sixik.unigui.api.widget.visual.BackgroundKind;
 
-import java.util.Collection;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.*;
 
 /**
- * Registry style-свойств, которые можно парсить, сериализовать и редактировать как данные.
+ * Registry of style properties that can be parsed, serialized, and edited as data.
  *
- * <p>Сам {@link StyleKey} знает только id и Java-тип. Registry добавляет metadata:
- * отображаемое имя, категорию, значение по умолчанию и {@link StyleValueCodec}. XML loader
- * и editor inspector используют registry, чтобы не хардкодить список свойств в UI.</p>
+ * <p>{@link StyleKey} itself only knows the property id and Java type. The registry adds metadata:
+ * display name, category, default value, and {@link StyleValueCodec}. The XML loader and editor
+ * inspector use this registry instead of hard-coding property lists in the UI.</p>
  */
 public final class StyleKeyRegistry {
     private final Map<String, StylePropertyDescriptor<?>> descriptors = new LinkedHashMap<>();
 
     /**
-     * Создаёт пустой registry.
+     * Creates an empty registry.
      *
-     * @return новый registry без зарегистрированных свойств
+     * @return new registry with no registered properties
      */
     public static StyleKeyRegistry empty() {
         return new StyleKeyRegistry();
     }
 
     /**
-     * Создаёт registry стандартных UniGUI style-свойств.
+     * Creates a registry populated with standard UniGUI style properties.
      *
-     * @return registry с базовыми цветами, border, radius и texture fit свойствами
+     * @return registry containing built-in colors, borders, radii, texture fit, and control properties
      */
     public static StyleKeyRegistry builtIns() {
         StyleValueCodec<ColorView> color = StyleValueCodec.color();
@@ -235,56 +225,6 @@ public final class StyleKeyRegistry {
                 .register(new StylePropertyDescriptor<>(StyleKeys.TRANSITION_EASING, "Transition easing", "Animation", AnimationEasing.EASE_OUT, easing, "Automatic style transition easing curve."));
     }
 
-    /**
-     * Регистрирует descriptor свойства.
-     *
-     * @param descriptor metadata свойства
-     * @param <T>        Java-тип значения свойства
-     * @return этот registry для fluent-настройки
-     */
-    public <T> StyleKeyRegistry register(StylePropertyDescriptor<T> descriptor) {
-        Objects.requireNonNull(descriptor, "descriptor");
-        descriptors.put(descriptor.key().id(), descriptor);
-        return this;
-    }
-
-    /**
-     * Ищет descriptor по строковому id свойства.
-     *
-     * @param propertyId id свойства из XML/StylePack
-     * @return descriptor или {@link Optional#empty()}
-     */
-    public Optional<StylePropertyDescriptor<?>> descriptor(String propertyId) {
-        return Optional.ofNullable(descriptors.get(normalize(propertyId)));
-    }
-
-    /**
-     * Ищет descriptor по типизированному ключу и проверяет совместимость типов.
-     *
-     * @param key ключ свойства
-     * @param <T> Java-тип значения свойства
-     * @return типизированный descriptor или {@link Optional#empty()}
-     */
-    public <T> Optional<StylePropertyDescriptor<T>> descriptor(StyleKey<T> key) {
-        Objects.requireNonNull(key, "key");
-        StylePropertyDescriptor<?> descriptor = descriptors.get(key.id());
-        if (descriptor == null || !descriptor.key().type().equals(key.type())) {
-            return Optional.empty();
-        }
-        @SuppressWarnings("unchecked")
-        StylePropertyDescriptor<T> typed = (StylePropertyDescriptor<T>) descriptor;
-        return Optional.of(typed);
-    }
-
-    /**
-     * Возвращает зарегистрированные descriptors.
-     *
-     * @return read-only view descriptors в порядке регистрации
-     */
-    public Collection<StylePropertyDescriptor<?>> descriptors() {
-        return Collections.unmodifiableCollection(descriptors.values());
-    }
-
     private static String normalize(String value) {
         return value == null ? "" : value.trim();
     }
@@ -294,7 +234,8 @@ public final class StyleKeyRegistry {
         if (value == null || value.isBlank()) return group.build();
         for (String encodedLayer : value.split(";")) {
             String[] parts = encodedLayer.trim().split(",", -1);
-            if (parts.length != 17) throw new IllegalArgumentException("Expected 17 comma-separated texture layer fields.");
+            if (parts.length != 17)
+                throw new IllegalArgumentException("Expected 17 comma-separated texture layer fields.");
             TextureHandle texture = new SimpleTextureHandle(parts[0].trim(), Integer.parseInt(parts[1]), Integer.parseInt(parts[2]));
             TextureLayer layer = new TextureLayer(texture)
                     .fit(ImageFit.valueOf(parts[3].trim().toUpperCase(java.util.Locale.ROOT)))
@@ -312,7 +253,8 @@ public final class StyleKeyRegistry {
         for (TextureLayer layer : group.layers()) {
             if (encoded.length() > 0) encoded.append(';');
             TextureHandle texture = layer.texture();
-            if (texture == null) throw new IllegalArgumentException("Texture groups in StylePack cannot contain empty layers.");
+            if (texture == null)
+                throw new IllegalArgumentException("Texture groups in StylePack cannot contain empty layers.");
             SliceBorders slice = layer.sliceBorders();
             encoded.append(texture.id()).append(',').append(texture.width()).append(',').append(texture.height())
                     .append(',').append(layer.fit()).append(',')
@@ -324,5 +266,55 @@ public final class StyleKeyRegistry {
                     .append(slice.left()).append(',').append(slice.top()).append(',').append(slice.right()).append(',').append(slice.bottom());
         }
         return encoded.toString();
+    }
+
+    /**
+     * Registers a property descriptor.
+     *
+     * @param descriptor property metadata
+     * @param <T>        Java type of the property value
+     * @return this registry for fluent configuration
+     */
+    public <T> StyleKeyRegistry register(StylePropertyDescriptor<T> descriptor) {
+        Objects.requireNonNull(descriptor, "descriptor");
+        descriptors.put(descriptor.key().id(), descriptor);
+        return this;
+    }
+
+    /**
+     * Looks up a descriptor by string property id.
+     *
+     * @param propertyId property id from XML/StylePack
+     * @return descriptor or {@link Optional#empty()}
+     */
+    public Optional<StylePropertyDescriptor<?>> descriptor(String propertyId) {
+        return Optional.ofNullable(descriptors.get(normalize(propertyId)));
+    }
+
+    /**
+     * Looks up a descriptor by typed key and verifies type compatibility.
+     *
+     * @param key property key
+     * @param <T> Java type of the property value
+     * @return typed descriptor or {@link Optional#empty()}
+     */
+    public <T> Optional<StylePropertyDescriptor<T>> descriptor(StyleKey<T> key) {
+        Objects.requireNonNull(key, "key");
+        StylePropertyDescriptor<?> descriptor = descriptors.get(key.id());
+        if (descriptor == null || !descriptor.key().type().equals(key.type())) {
+            return Optional.empty();
+        }
+        @SuppressWarnings("unchecked")
+        StylePropertyDescriptor<T> typed = (StylePropertyDescriptor<T>) descriptor;
+        return Optional.of(typed);
+    }
+
+    /**
+     * Returns all registered descriptors.
+     *
+     * @return read-only view of descriptors in registration order
+     */
+    public Collection<StylePropertyDescriptor<?>> descriptors() {
+        return Collections.unmodifiableCollection(descriptors.values());
     }
 }

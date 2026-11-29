@@ -1,27 +1,21 @@
 package dev.sixik.unigui.api.render;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.math.MutableRect;
 
 import java.util.Objects;
 
 /**
- * Immutable прямоугольная область внутри другой текстуры: спрайт текстурного атласа.
+ * Immutable rectangular sub-region inside another texture: a texture atlas sprite.
  *
- * <p>Регион ведёт себя как обычный {@link TextureHandle}: его можно отдать в {@code TextureWidget},
- * {@code ImageView}, {@link NineSlice} или {@link DrawScope#texture}. Его {@link #width()}/{@link #height()}
- * равны размеру области в пикселях, поэтому {@link ImageFit} считает пропорции по спрайту, а не по атласу.
- * Перед backend'ом {@link DrawList} подменяет регион на атлас и пересчитывает UV команды.</p>
+ * <p>A region behaves like a regular {@link TextureHandle}: it can be passed to {@code TextureWidget},
+ * {@code ImageView}, {@link NineSlice}, or {@link DrawScope#texture}. Its {@link #width()}/{@link #height()}
+ * equal the region size in pixels, so {@link ImageFit} computes aspect ratios from the sprite rather than the atlas.
+ * Before reaching the backend, {@link DrawList} replaces the region with the atlas and remaps command UVs.</p>
  *
- * <p>Ограничения: {@link TextureWrap#REPEAT} тайлит весь атлас, а не регион, поэтому для тайлинга регион не
- * подходит. Регион нельзя передавать в шейдерные sampler'ы ({@code shaderTexture}) — там он читается как весь атлас.</p>
+ * <p>Limitations: {@link TextureWrap#REPEAT} tiles the entire atlas rather than the region, so a region is not
+ * suitable for tiling. A region cannot be bound directly as a shader sampler ({@code shaderTexture}), where it is
+ * sampled as the full atlas.</p>
  */
 @AiDoc(
         summary = "Immutable UV sub-rectangle of a parent texture, used to draw sprites from texture atlases.",
@@ -78,17 +72,17 @@ import java.util.Objects;
 @WikiExample(
         title = "<key:texture.region.example.pixels.title>",
         code = """
-TextureHandle sword = TextureRegion.ofPixels(atlas, 32, 0, 16, 16);
-scope.texture(sword, x, y, 32.0f, 32.0f, Paint.NONE);
-""",
+                TextureHandle sword = TextureRegion.ofPixels(atlas, 32, 0, 16, 16);
+                scope.texture(sword, x, y, 32.0f, 32.0f, Paint.NONE);
+                """,
         order = 10
 )
 @WikiExample(
         title = "<key:texture.region.example.cell.title>",
         code = """
-TextureHandle icon = TextureRegion.ofCell(sheet, 8, 8, 35);
-scope.texture(icon, x, y, 16.0f, 16.0f, Paint.NONE);
-""",
+                TextureHandle icon = TextureRegion.ofCell(sheet, 8, 8, 35);
+                scope.texture(icon, x, y, 16.0f, 16.0f, Paint.NONE);
+                """,
         order = 20
 )
 @WikiLink(
@@ -106,22 +100,17 @@ scope.texture(icon, x, y, 16.0f, 16.0f, Paint.NONE);
         target = "page:nine-slice",
         description = "<key:nine.slice.summary>"
 )
-public final class TextureRegion implements TextureHandle {
-    private final TextureHandle parent;
-    private final float u;
-    private final float v;
-    private final float uWidth;
-    private final float vHeight;
-
+public record TextureRegion(TextureHandle parent, float u, float v, float uWidth,
+                            float vHeight) implements TextureHandle {
     /**
-     * Создаёт регион в нормализованных UV-координатах родителя.
+     * Creates a region in normalized UV coordinates of the parent.
      *
-     * @param parent  родительская текстура или другой вид
-     * @param u       начало по U, {@code 0..1}
-     * @param v       начало по V, {@code 0..1}
-     * @param uWidth  ширина области, {@code > 0}
-     * @param vHeight высота области, {@code > 0}
-     * @throws IllegalArgumentException если координаты не конечны или область пуста
+     * @param parent  parent texture or another view
+     * @param u       starting U coordinate, {@code 0..1}
+     * @param v       starting V coordinate, {@code 0..1}
+     * @param uWidth  region width, {@code > 0}
+     * @param vHeight region height, {@code > 0}
+     * @throws IllegalArgumentException if coordinates are non-finite or the region is empty
      */
     @AiDoc(summary = "Constructs a texture region with normalized UV coordinates relative to parent texture.")
     @WikiMethod(summary = "<key:texture.region.method.ctor>")
@@ -146,14 +135,14 @@ public final class TextureRegion implements TextureHandle {
     }
 
     /**
-     * Создаёт регион в нормализованных UV-координатах.
+     * Creates a region in normalized UV coordinates.
      *
-     * @param parent  родительская текстура
-     * @param u       начало по U
-     * @param v       начало по V
-     * @param uWidth  ширина области
-     * @param vHeight высота области
-     * @return новый регион
+     * @param parent  parent texture
+     * @param u       starting U
+     * @param v       starting V
+     * @param uWidth  region width
+     * @param vHeight region height
+     * @return new region
      */
     @AiDoc(summary = "Factory method creating a texture region from normalized UV coordinates.")
     @WikiMethod(summary = "<key:texture.region.method.ofUv>")
@@ -169,15 +158,15 @@ public final class TextureRegion implements TextureHandle {
     }
 
     /**
-     * Создаёт регион по пиксельным координатам родителя (начало в левом верхнем углу).
+     * Creates a region from pixel coordinates in the parent texture (origin at top-left corner).
      *
-     * @param parent родительская текстура с известными размерами
-     * @param x      левая граница в пикселях
-     * @param y      верхняя граница в пикселях
-     * @param width  ширина в пикселях, {@code > 0}
-     * @param height высота в пикселях, {@code > 0}
-     * @return новый регион
-     * @throws IllegalArgumentException если у родителя нет размеров или область пуста
+     * @param parent parent texture with known dimensions
+     * @param x      left edge in pixels
+     * @param y      top edge in pixels
+     * @param width  width in pixels, {@code > 0}
+     * @param height height in pixels, {@code > 0}
+     * @return new region
+     * @throws IllegalArgumentException if the parent has no dimensions or the region is empty
      */
     @AiDoc(summary = "Factory method creating a texture region from pixel coordinates and dimensions on parent texture.")
     @WikiMethod(summary = "<key:texture.region.method.ofPixels>")
@@ -197,14 +186,14 @@ public final class TextureRegion implements TextureHandle {
     }
 
     /**
-     * Создаёт регион ячейки равномерной сетки. Ячейки нумеруются слева направо, сверху вниз.
+     * Creates a region for a uniform grid cell. Cells are numbered left-to-right, top-to-bottom.
      *
-     * @param parent     родительская текстура с известными размерами
-     * @param cellWidth  ширина ячейки в пикселях
-     * @param cellHeight высота ячейки в пикселях
-     * @param index      номер ячейки, {@code 0 ..< columns * rows}
-     * @return новый регион
-     * @throws IllegalArgumentException если размеры ячейки неположительны или индекс вне сетки
+     * @param parent     parent texture with known dimensions
+     * @param cellWidth  cell width in pixels
+     * @param cellHeight cell height in pixels
+     * @param index      cell index, {@code 0 ..< columns * rows}
+     * @return new region
+     * @throws IllegalArgumentException if cell dimensions are non-positive or index is out of bounds
      */
     @AiDoc(summary = "Factory method extracting a single cell from a uniform grid sprite sheet by cell index.")
     @WikiMethod(summary = "<key:texture.region.method.ofCell>")
@@ -235,8 +224,9 @@ public final class TextureRegion implements TextureHandle {
     }
 
     /**
-     * @return родительская текстура или вид
+     * @return parent texture or view
      */
+    @Override
     @AiDoc(summary = "Returns the parent texture handle containing this sub-region.")
     @WikiMethod(summary = "<key:texture.region.method.parent>")
     @WikiReturn("<key:texture.region.return.parent>")
@@ -245,8 +235,9 @@ public final class TextureRegion implements TextureHandle {
     }
 
     /**
-     * @return начало области по U относительно родителя
+     * @return region start U relative to parent
      */
+    @Override
     @AiDoc(summary = "Returns the normalized start U coordinate within parent texture.")
     @WikiMethod(summary = "<key:texture.region.method.u>")
     @WikiReturn("<key:texture.region.return.u>")
@@ -255,8 +246,9 @@ public final class TextureRegion implements TextureHandle {
     }
 
     /**
-     * @return начало области по V относительно родителя
+     * @return region start V relative to parent
      */
+    @Override
     @AiDoc(summary = "Returns the normalized start V coordinate within parent texture.")
     @WikiMethod(summary = "<key:texture.region.method.v>")
     @WikiReturn("<key:texture.region.return.v>")
@@ -265,8 +257,9 @@ public final class TextureRegion implements TextureHandle {
     }
 
     /**
-     * @return ширина области по U относительно родителя
+     * @return region U width relative to parent
      */
+    @Override
     @AiDoc(summary = "Returns the normalized U width extent within parent texture.")
     @WikiMethod(summary = "<key:texture.region.method.uWidth>")
     @WikiReturn("<key:texture.region.return.uWidth>")
@@ -275,8 +268,9 @@ public final class TextureRegion implements TextureHandle {
     }
 
     /**
-     * @return высота области по V относительно родителя
+     * @return region V height relative to parent
      */
+    @Override
     @AiDoc(summary = "Returns the normalized V height extent within parent texture.")
     @WikiMethod(summary = "<key:texture.region.method.vHeight>")
     @WikiReturn("<key:texture.region.return.vHeight>")
@@ -350,11 +344,6 @@ public final class TextureRegion implements TextureHandle {
                 && Float.compare(uWidth, that.uWidth) == 0
                 && Float.compare(vHeight, that.vHeight) == 0
                 && parent.equals(that.parent);
-    }
-
-    @Override
-    public int hashCode() {
-        return Objects.hash(parent, u, v, uWidth, vHeight);
     }
 
     @Override

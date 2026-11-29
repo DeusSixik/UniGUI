@@ -4,12 +4,16 @@ import dev.sixik.unigui.api.animation.AnimationEasing;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.FramePhase;
 import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.event.EventPhase;
+import dev.sixik.unigui.api.event.PointerPressedEvent;
+import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.InputHandle;
 import dev.sixik.unigui.api.input.MouseCursor;
 import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.math.Aabb;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
+import dev.sixik.unigui.api.math.MutableQuat;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.MutableVec3;
 import dev.sixik.unigui.api.math.Ray;
@@ -414,6 +418,92 @@ class Scene3DTest {
         assertTrue(Math.abs(target.x()) + Math.abs(target.y()) + Math.abs(target.z()) > 0.01f);
         assertTrue(h.input.pointerScrolled(125, 75, 0, 1, 0, 0));
         assertEquals(4.25f, h.scene.orbit().distance(), EPS);
+    }
+
+    /** Checks focused input, normalized diagonal motion, boost and the frame-step cap. */
+    @Test
+    void flyMode_withFocusedKeys_movesAtConfiguredSpeed() {
+        Harness h = new Harness();
+        h.scene.cameraMode(Scene3D.CameraMode.FLY).flySpeed(10);
+        var step = new FrameContext(2, 0.05f, 0, FramePhase.ANIMATION);
+        var position = new MutableVec3();
+        h.input.keyPressed(KeyCodes.W, 0, 0);
+        h.scene.tick(step);
+        assertEquals(5.0, h.scene.camera().position(position).z(), EPS);
+        h.input.keyReleased(KeyCodes.W, 0, 0);
+
+        h.input.pointerPressed(130, 80, 0, PointerButton.PRIMARY);
+        h.input.pointerReleased(130, 80, 0, PointerButton.PRIMARY);
+        assertSame(h.scene, h.ui.focusManager().focusedWidget());
+        assertTrue(h.input.keyPressed(KeyCodes.W, 0, 0));
+        assertTrue(h.input.keyPressed(KeyCodes.D, 0, 0));
+        assertTrue(h.input.keyPressed(KeyCodes.SPACE, 0, 0));
+        h.scene.tick(step);
+        h.scene.camera().position(position);
+        double component = 0.5 / Math.sqrt(3);
+        assertEquals(component, position.x(), EPS);
+        assertEquals(component, position.y(), EPS);
+        assertEquals(5 - component, position.z(), EPS);
+
+        h.input.keyReleased(KeyCodes.W, 0, 0);
+        h.input.keyReleased(KeyCodes.D, 0, 0);
+        h.input.keyReleased(KeyCodes.SPACE, 0, 0);
+        h.input.keyPressed(KeyCodes.LEFT_SHIFT, 0, 0);
+        h.input.keyPressed(KeyCodes.RIGHT_CONTROL, 0, 0);
+        h.scene.tick(new FrameContext(3, 1, 0, FramePhase.ANIMATION));
+        assertEquals(component - 2.5, h.scene.camera().position(position).y(), EPS);
+        h.ui.focusManager().clearFocus();
+        long revision = h.scene.camera().revision();
+        h.scene.tick(step);
+        assertEquals(revision, h.scene.camera().revision());
+    }
+
+    /** Exercises the normal pointer route for picking, free look and orbit restoration. */
+    @Test
+    void flyMode_withMouseGestures_picksAndRotatesInPlace() {
+        Harness h = new Harness();
+        h.scene.orbit().setOrbit(new MutableVec3(), 5, 0, 0);
+        h.scene.cameraMode(Scene3D.CameraMode.FLY).flyLookSensitivity(0.01f);
+        AtomicInteger clicks = new AtomicInteger();
+        h.scene.onNodeClick(event -> clicks.incrementAndGet());
+        h.input.pointerPressed(130, 80, 1, PointerButton.PRIMARY);
+        h.input.pointerReleased(130, 80, 1, PointerButton.PRIMARY);
+        assertEquals(1, clicks.get());
+
+        h.input.pointerPressed(130, 80, 1, PointerButton.SECONDARY);
+        h.input.pointerMoved(230, 80, 1);
+        assertSame(h.scene, h.ui.capturedPointer(1));
+        MutableVec3 forward = h.scene.camera().orientation(new MutableQuat()).rotate(0, 0, -1, new MutableVec3());
+        assertEquals(Math.sin(1), forward.x(), EPS);
+        assertEquals(5, h.scene.camera().position(new MutableVec3()).z(), EPS);
+        h.scene.cameraMode(Scene3D.CameraMode.ORBIT);
+        assertNull(h.ui.capturedPointer(1));
+        assertNull(h.ui.focusManager().focusedWidget());
+        h.scene.camera().orientation(new MutableQuat()).rotate(0, 0, -1, forward);
+        assertEquals(-1, forward.z(), EPS);
+        assertEquals(1, clicks.get());
+    }
+
+    /** Confirms that a tool capturing the viewport takes precedence over flight input. */
+    @Test
+    void flyMode_withToolCapture_pausesCameraInputUntilRelease() {
+        Harness h = new Harness();
+        h.scene.cameraMode(Scene3D.CameraMode.FLY);
+        h.scene.on(PointerPressedEvent.TYPE, event -> {
+            if (event.phase() == EventPhase.TARGET) {
+                h.ui.capturePointer(event.pointerId(), h.scene);
+                event.cancel();
+            }
+        });
+        long revision = h.scene.camera().revision();
+        h.input.pointerPressed(130, 80, 2, PointerButton.PRIMARY);
+        h.input.pointerMoved(150, 80, 2);
+        h.input.keyPressed(KeyCodes.W, 0, 0);
+        h.scene.tick(FRAME);
+        assertEquals(revision, h.scene.camera().revision());
+        h.input.pointerReleased(150, 80, 2, PointerButton.PRIMARY);
+        h.scene.tick(FRAME);
+        assertTrue(h.scene.camera().revision() > revision);
     }
 
     /** Проверяет лимит зума и запас глубины для геометрии за центром орбиты. */

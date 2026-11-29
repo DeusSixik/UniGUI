@@ -1,11 +1,6 @@
 package dev.sixik.unigui.api.posteffect;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.render.DrawList;
 import dev.sixik.unigui.api.render.RenderBackend;
 import dev.sixik.unigui.api.render.RenderTarget;
@@ -13,10 +8,10 @@ import dev.sixik.unigui.api.render.RenderTarget;
 import java.util.Objects;
 
 /**
- * Helper для рендера слоя с optional PostEffect fallback.
+ * Helper for rendering a layer with optional PostEffect fallback.
  *
- * <p>Код, которому не хочется знать конкретный backend, может всегда вызывать этот класс. Если chain
- * пустой или backend не поддерживает post-processing, слой будет отрисован обычным способом.</p>
+ * <p>Callers that do not want to know the concrete backend can always invoke this class. If the chain
+ * is empty or the backend does not support post-processing, the layer is rendered normally.</p>
  */
 @WikiPage(
         title = "UiPostEffectRenderer",
@@ -45,7 +40,9 @@ public final class UiPostEffectRenderer {
     private UiPostEffectRenderer() {
     }
 
-    /** Рендерит слой в экран/активный target. */
+    /**
+     * Renders the layer to the screen/active target.
+     */
     @WikiMethod(
             title = "<key:ui.post.effect.renderer.method.render_default.title>",
             summary = "<key:ui.post.effect.renderer.method.render_default.summary>"
@@ -58,7 +55,9 @@ public final class UiPostEffectRenderer {
         render(backend, drawList, bounds, chain, null);
     }
 
-    /** Рендерит слой в указанный target или экран. */
+    /**
+     * Renders the layer into the specified target or screen.
+     */
     @WikiMethod(
             title = "<key:ui.post.effect.renderer.method.render_target.title>",
             summary = "<key:ui.post.effect.renderer.method.render_target.summary>"

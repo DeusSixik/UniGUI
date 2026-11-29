@@ -1,19 +1,40 @@
 package dev.sixik.unigui.api.input;
 
 import dev.sixik.unigui.api.core.UIContext;
-import dev.sixik.unigui.api.event.KeyPressedEvent;
-import dev.sixik.unigui.api.event.KeyReleasedEvent;
-import dev.sixik.unigui.api.event.PointerMovedEvent;
-import dev.sixik.unigui.api.event.PointerPressedEvent;
-import dev.sixik.unigui.api.event.PointerReleasedEvent;
-import dev.sixik.unigui.api.event.ScrollEvent;
-import dev.sixik.unigui.api.event.TextInputEvent;
+import dev.sixik.unigui.api.docs.AiDoc;
+import dev.sixik.unigui.api.docs.WikiLink;
+import dev.sixik.unigui.api.docs.WikiPage;
+import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.widget.Widget;
 
 import java.util.Objects;
 import java.util.Optional;
 
-/** Routes normalized pointer and keyboard input into one UniGUI widget tree. */
+/**
+ * Routes normalized pointer and keyboard input into one UniGUI widget tree.
+ */
+@AiDoc(
+        summary = "Backend entry point that routes normalized pointer, scroll, and keyboard input into a widget tree.",
+        purpose = "Coordinates hit testing, pointer capture, hover tracking, focus traversal, and routed event dispatch.",
+        useWhen = {"Forwarding window or Minecraft input callbacks to a UniGUI widget root."},
+        criticalRules = {
+                "Primary pointer release clears pointer capture for that pointer ID after dispatching PointerReleasedEvent.",
+                "Scroll events refresh hover under the stationary pointer."
+        },
+        related = {"UIContext", "HitTester", "FocusManager", "HoverManager", "KeyboardState"}
+)
+@WikiPage(
+        title = "InputHandle",
+        slug = "input-handle",
+        category = "<key:core.input.category>",
+        summary = "<key:input.handle.summary>",
+        order = 40)
+@WikiSection(title = "<key:input.handle.section.overview.title>", markdown = "<key:input.handle.section.overview.body>", order = 10)
+@WikiLink(label = "UIContext", target = "page:ui-context")
+@WikiLink(label = "FocusManager", target = "page:focus-manager")
+@WikiLink(label = "HoverManager", target = "page:hover-manager")
+@WikiLink(label = "KeyboardState", target = "page:keyboard-state")
 public final class InputHandle {
     private final Widget root;
     private final UIContext context;
@@ -23,6 +44,18 @@ public final class InputHandle {
         this.context = Objects.requireNonNull(context, "context");
     }
 
+    private static FocusDirection focusDirection(int keyCode) {
+        return switch (keyCode) {
+            case KeyCodes.UP -> FocusDirection.UP;
+            case KeyCodes.DOWN -> FocusDirection.DOWN;
+            case KeyCodes.LEFT -> FocusDirection.LEFT;
+            case KeyCodes.RIGHT -> FocusDirection.RIGHT;
+            default -> null;
+        };
+    }
+
+    @AiDoc(section = "Pointer Input", sectionOrder = 10, order = 10,
+            summary = "Updates hover and dispatches a PointerMovedEvent to the captured or hit widget.")
     public boolean pointerMoved(float x, float y, int pointerId) {
         Widget captured = context.capturedPointer(pointerId);
         if (captured != null) {
@@ -44,6 +77,8 @@ public final class InputHandle {
                 result.localX(), result.localY(), pointerId));
     }
 
+    @AiDoc(section = "Pointer Input", sectionOrder = 10, order = 20,
+            summary = "Hit-tests the root, updates focus to the nearest focusable ancestor, and dispatches PointerPressedEvent.")
     public boolean pointerPressed(float x, float y, int pointerId, PointerButton button) {
         pointerMoved(x, y, pointerId);
         Optional<HitTestResult> hit = context.hitTester().hitTest(root, x, y);
@@ -59,6 +94,8 @@ public final class InputHandle {
                 result.localX(), result.localY(), pointerId, button));
     }
 
+    @AiDoc(section = "Pointer Input", sectionOrder = 10, order = 30,
+            summary = "Dispatches PointerReleasedEvent and clears pointer capture on primary button release.")
     public boolean pointerReleased(float x, float y, int pointerId, PointerButton button) {
         pointerMoved(x, y, pointerId);
         Widget captured = context.capturedPointer(pointerId);
@@ -75,6 +112,8 @@ public final class InputHandle {
         return consumed;
     }
 
+    @AiDoc(section = "Pointer Input", sectionOrder = 10, order = 40,
+            summary = "Dispatches ScrollEvent to the hit widget and refreshes hover under the stationary pointer.")
     public boolean pointerScrolled(float x, float y, float deltaX, float deltaY,
                                    int modifiers, int pointerId) {
         Optional<HitTestResult> hit = context.hitTester().hitTest(root, x, y);
@@ -87,15 +126,15 @@ public final class InputHandle {
     }
 
     /**
-     * Пересчитывает hover под неподвижным курсором.
+     * Recomputes hover state under a stationary cursor.
      *
-     * <p>Скролл двигает контент под мышью без {@code PointerMoved}, поэтому без
-     * пересчёта hover (и всё, что от него зависит, например Tooltip) остаётся
-     * на элементе, который уехал из-под курсора.</p>
+     * <p>Scrolling moves content beneath the mouse without emitting {@code PointerMoved}; without
+     * refreshing, hover (and anything derived from it, such as tooltips) would remain on the
+     * item that scrolled away from under the cursor.</p>
      *
-     * @param x координата курсора в root-пространстве
-     * @param y координата курсора в root-пространстве
-     * @param pointerId идентификатор указателя
+     * @param x         cursor X coordinate in root space
+     * @param y         cursor Y coordinate in root space
+     * @param pointerId pointer identifier
      */
     private void refreshHover(float x, float y, int pointerId) {
         if (context.capturedPointer(pointerId) != null) return;
@@ -108,6 +147,8 @@ public final class InputHandle {
         context.hoverManager().updateHover(result.widget(), x, y, result.localX(), result.localY(), pointerId);
     }
 
+    @AiDoc(section = "Keyboard Input", sectionOrder = 20, order = 10,
+            summary = "Updates KeyboardState, dispatches KeyPressedEvent to the focused widget, and falls back to tab/directional focus traversal.")
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         context.keyboard().press(keyCode);
         Widget focused = context.focusManager().focusedWidget();
@@ -123,6 +164,8 @@ public final class InputHandle {
         return direction != null && context.focusManager().focusDirectional(root, direction);
     }
 
+    @AiDoc(section = "Keyboard Input", sectionOrder = 20, order = 20,
+            summary = "Updates KeyboardState and dispatches KeyReleasedEvent to the focused widget.")
     public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
         context.keyboard().release(keyCode);
         Widget focused = context.focusManager().focusedWidget();
@@ -130,12 +173,18 @@ public final class InputHandle {
                 new KeyReleasedEvent(focused, keyCode, scanCode, modifiers));
     }
 
+    @AiDoc(section = "Keyboard Input", sectionOrder = 20, order = 30,
+            summary = "Dispatches a Unicode TextInputEvent to the focused widget.")
     public boolean textInput(int codePoint, int modifiers) {
         Widget focused = context.focusManager().focusedWidget();
         return focused != null && context.routedEvents().dispatch(new TextInputEvent(focused, codePoint, modifiers));
     }
 
-    /** Dispatches one legacy key callback, which may contain both a key and printable text. */
+    /**
+     * Dispatches one legacy key callback, which may contain both a key and printable text.
+     */
+    @AiDoc(section = "Keyboard Input", sectionOrder = 20, order = 40,
+            summary = "Dispatches a legacy combined key/character callback into keyPressed and textInput.")
     public boolean keyTyped(int codePoint, int keyCode, int scanCode, int modifiers) {
         boolean handled = keyCode >= 0 && keyPressed(keyCode, scanCode, modifiers);
         if (codePoint >= 32) {
@@ -144,6 +193,8 @@ public final class InputHandle {
         return handled;
     }
 
+    @AiDoc(section = "Lifecycle", sectionOrder = 30, order = 10,
+            summary = "Clears hover, focus, keyboard state, and primary pointer capture.")
     public void clear() {
         context.hoverManager().clearHover();
         context.focusManager().clearFocus();
@@ -156,15 +207,5 @@ public final class InputHandle {
             if (current.enabled() && current.visible() && current.focusable()) return current;
         }
         return null;
-    }
-
-    private static FocusDirection focusDirection(int keyCode) {
-        return switch (keyCode) {
-            case KeyCodes.UP -> FocusDirection.UP;
-            case KeyCodes.DOWN -> FocusDirection.DOWN;
-            case KeyCodes.LEFT -> FocusDirection.LEFT;
-            case KeyCodes.RIGHT -> FocusDirection.RIGHT;
-            default -> null;
-        };
     }
 }

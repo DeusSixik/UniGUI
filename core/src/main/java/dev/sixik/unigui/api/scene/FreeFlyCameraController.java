@@ -1,13 +1,6 @@
 package dev.sixik.unigui.api.scene;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.docs.WikiThrows;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.math.MutableQuat;
 import dev.sixik.unigui.api.math.MutableVec3;
 
@@ -21,10 +14,10 @@ import java.util.Objects;
         category = "API/3D Scene", order = 60,
         summary = "Free camera movement along local axes with yaw and pitch control.")
 @WikiSection(title = "Spectator input", order = 10, markdown = """
-        Use a focusable viewport. When the fly mode is active and the viewport has focus, sample held keys each
-        frame and form a normalized direction. Multiply it by speed in scene units per second and elapsed seconds.
-        Convert pointer deltas to radians and pass them to `look`. Restore the orbit with
-        `viewport.orbit().rotate(0, 0)` when leaving fly mode.
+        For built-in WASD and mouse input, select `Scene3D.CameraMode.FLY` on the viewport. For custom input,
+        select `FIXED` and use this controller directly. Sample held keys while the viewport has focus and
+        multiply the normalized input direction by speed and elapsed seconds. Convert pointer deltas to radians
+        before calling `look`.
         """)
 @WikiExample(title = "Switch to a free camera and apply input deltas", code = """
         viewport.cameraControls(false);
@@ -40,7 +33,7 @@ import java.util.Objects;
         summary = "Free camera movement along local axes with yaw and pitch control.",
         purpose = "Build a spectator camera by translating UI input into movement and look deltas.",
         criticalRules = {
-                "Disable Scene3D orbit gestures while using this controller.",
+                "Select Scene3D.CameraMode.FLY for built-in input. Select FIXED and create a controller for custom input.",
                 "The controller consumes motion and look deltas. The UI owns focus, held keys, pointer capture and frame timing.",
                 "Move arguments are distances in scene units. Normalize diagonal input before multiplying by speed and delta time.",
                 "Positive forward moves along camera-local -Z. Positive pitch looks up."
@@ -97,7 +90,7 @@ public final class FreeFlyCameraController {
      * and pitch as {@code atan2(f.y, sqrt(f.x*f.x + f.z*f.z))}. It adds the input deltas, clamps pitch
      * away from the poles and rebuilds the orientation without roll.
      *
-     * @param yawDelta finite angle about world Y in radians.
+     * @param yawDelta   finite angle about world Y in radians.
      * @param pitchDelta finite pitch delta in radians. Positive values look up.
      * @throws IllegalArgumentException if either delta is nonfinite.
      */
@@ -125,8 +118,8 @@ public final class FreeFlyCameraController {
     /**
      * Moves the camera by {@code R*(right, up, -forward)}, where R is its current orientation.
      *
-     * @param right finite rightward displacement in scene units.
-     * @param up finite upward displacement in scene units.
+     * @param right   finite rightward displacement in scene units.
+     * @param up      finite upward displacement in scene units.
      * @param forward finite forward displacement in scene units.
      * @throws IllegalArgumentException if an offset or the resulting position is nonfinite.
      */

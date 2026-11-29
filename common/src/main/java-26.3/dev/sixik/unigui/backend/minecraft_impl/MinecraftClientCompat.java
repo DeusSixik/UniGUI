@@ -151,4 +151,47 @@ public final class MinecraftClientCompat {
                                net.minecraft.resources.@Nullable Identifier style) {
         extractor.tooltip(font, components, x, y, positioner, style, false);
     }
+
+    /**
+     * Opens the interactive 3D chunk preview demo screen.
+     */
+    public static void openChunkDemo() {
+        dev.sixik.unigui.tests.SceneChunkDemo.open();
+    }
+
+    /**
+     * @return {@code true} when a local world is loaded for 26.3 chunk generation
+     */
+    public static boolean hasChunkPreviewWorld() {
+        return MinecraftChunkPreviewGenerator.isWorldAvailable();
+    }
+
+    /**
+     * @return active world seed, or {@code 0L} when no world is open
+     */
+    public static long currentChunkWorldSeed() {
+        return MinecraftChunkPreviewGenerator.currentWorldSeed();
+    }
+
+    /**
+     * @return current player chunk X coordinate, or {@code 0} when unavailable
+     */
+    public static int currentPlayerChunkX() {
+        return MinecraftChunkPreviewGenerator.playerChunkX();
+    }
+
+    /**
+     * @return current player chunk Z coordinate, or {@code 0} when unavailable
+     */
+    public static int currentPlayerChunkZ() {
+        return MinecraftChunkPreviewGenerator.playerChunkZ();
+    }
+
+    /**
+     * Generates a {@code chunksX x chunksZ} vanilla 26.3 chunk region asynchronously for the given seed and center coordinates.
+     */
+    public static java.util.concurrent.CompletableFuture<ChunkPreviewData> generatePreviewChunk(
+            long seed, int chunkX, int chunkZ, int chunksX, int chunksZ) {
+        return MinecraftChunkPreviewGenerator.generate(seed, chunkX, chunkZ, chunksX, chunksZ);
+    }
 }

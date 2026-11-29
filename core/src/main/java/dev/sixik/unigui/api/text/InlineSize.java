@@ -5,19 +5,19 @@ import dev.sixik.unigui.api.docs.AiDoc;
 import java.util.Locale;
 
 /**
- * Размер inline-контента из строкового маркера.
+ * Dimensions of inline content parsed from a string marker.
  *
- * <p>Синтаксис части после {@code @} в маркере {@code {type:argument@size}}:</p>
+ * <p>Syntax of the suffix after {@code @} in a {@code {type:argument@size}} marker:</p>
  * <ul>
- *     <li>{@code 16} — квадрат 16×16 UI-пикселей;</li>
- *     <li>{@code 16x8} (или {@code 16×8}) — 16×8 UI-пикселей;</li>
- *     <li>{@code 1.5em} — квадрат 1.5 размера текста;</li>
- *     <li>{@code 2x1em} — 2×1 размера текста.</li>
+ *     <li>{@code 16} — 16×16 UI-pixel square;</li>
+ *     <li>{@code 16x8} (or {@code 16×8}) — 16×8 UI pixels;</li>
+ *     <li>{@code 1.5em} — square of 1.5× the text size;</li>
+ *     <li>{@code 2x1em} — 2×1 of the text size.</li>
  * </ul>
  *
- * @param width ширина в пикселях или em
- * @param height высота в пикселях или em
- * @param em {@code true}, если значения заданы в долях размера текста
+ * @param width  width in pixels or em
+ * @param height height in pixels or em
+ * @param em     {@code true} if the values are relative to the text size
  */
 @AiDoc(
         summary = "Width/height of inline content parsed from a marker suffix, either in UI pixels or in em.",
@@ -26,7 +26,9 @@ import java.util.Locale;
         related = {"InlineMarkers", "InlineMarkerHandler", "InlineContentSpan"}
 )
 public record InlineSize(float width, float height, boolean em) {
-    /** Размер по умолчанию: квадрат в 1em, то есть равный размеру текста. */
+    /**
+     * Default size: a 1em square matching the current text size.
+     */
     public static final InlineSize DEFAULT = new InlineSize(1.0f, 1.0f, true);
 
     public InlineSize {
@@ -35,48 +37,28 @@ public record InlineSize(float width, float height, boolean em) {
     }
 
     /**
-     * @param width ширина в UI-пикселях
-     * @param height высота в UI-пикселях
-     * @return абсолютный размер
+     * @param width  width in UI pixels
+     * @param height height in UI pixels
+     * @return absolute pixel size
      */
     public static InlineSize pixels(float width, float height) {
         return new InlineSize(width, height, false);
     }
 
     /**
-     * @param width ширина в em
-     * @param height высота в em
-     * @return размер, следующий за размером текста
+     * @param width  width in em
+     * @param height height in em
+     * @return size that scales with the text size
      */
     public static InlineSize ems(float width, float height) {
         return new InlineSize(width, height, true);
     }
 
     /**
-     * Пиксельная ширина при заданном размере текста.
+     * Parses a marker size suffix.
      *
-     * @param pixelSize размер текста
-     * @return ширина в UI-пикселях
-     */
-    public float pixelWidth(float pixelSize) {
-        return em ? width * pixelSize : width;
-    }
-
-    /**
-     * Пиксельная высота при заданном размере текста.
-     *
-     * @param pixelSize размер текста
-     * @return высота в UI-пикселях
-     */
-    public float pixelHeight(float pixelSize) {
-        return em ? height * pixelSize : height;
-    }
-
-    /**
-     * Разбирает суффикс размера маркера.
-     *
-     * @param value строка вида {@code 16}, {@code 16x8}, {@code 1.5em}, {@code 2x1em}
-     * @return размер или {@code null}, если строка не является корректным положительным размером
+     * @param value string such as {@code 16}, {@code 16x8}, {@code 1.5em}, {@code 2x1em}
+     * @return parsed size, or {@code null} if the string is not a valid positive size
      */
     public static InlineSize parse(String value) {
         if (value == null) return null;
@@ -101,13 +83,33 @@ public record InlineSize(float width, float height, boolean em) {
         }
     }
 
+    private static String format(float value) {
+        return value == Math.rint(value) ? Integer.toString((int) value) : Float.toString(value);
+    }
+
+    /**
+     * Pixel width at the specified text size.
+     *
+     * @param pixelSize text size
+     * @return width in UI pixels
+     */
+    public float pixelWidth(float pixelSize) {
+        return em ? width * pixelSize : width;
+    }
+
+    /**
+     * Pixel height at the specified text size.
+     *
+     * @param pixelSize text size
+     * @return height in UI pixels
+     */
+    public float pixelHeight(float pixelSize) {
+        return em ? height * pixelSize : height;
+    }
+
     @Override
     public String toString() {
         String body = width == height ? format(width) : format(width) + "x" + format(height);
         return em ? body + "em" : body;
-    }
-
-    private static String format(float value) {
-        return value == Math.rint(value) ? Integer.toString((int) value) : Float.toString(value);
     }
 }

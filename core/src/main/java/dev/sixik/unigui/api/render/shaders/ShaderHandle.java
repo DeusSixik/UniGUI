@@ -1,23 +1,17 @@
 package dev.sixik.unigui.api.render.shaders;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.render.DrawCommandType;
 import org.intellij.lang.annotations.Language;
 
 import java.util.Objects;
 
 /**
- * Идентификатор UI shader'а для команды {@link DrawCommandType#SHADER}.
+ * Identifier of a UI shader for the {@link DrawCommandType#SHADER} command.
  *
- * <p>Handle может быть ссылкой на resource id или контейнером embedded GLSL source. Backend сначала
- * смотрит, есть ли embedded fragment source, а если его нет - просит {@link ShaderProviders}
- * разрешить id через зарегистрированные providers.</p>
+ * <p>A handle may reference a resource id or act as a container for embedded GLSL source. The backend
+ * checks whether an embedded fragment source is present first; otherwise, it asks {@link ShaderProviders}
+ * to resolve the id through registered providers.</p>
  */
 @AiDoc(
         summary = "Identifier and container for UI shaders, referencing external resource paths or embedding GLSL source code.",
@@ -71,10 +65,10 @@ public final class ShaderHandle {
     }
 
     /**
-     * Создаёт handle на shader resource.
+     * Creates a handle referencing a shader resource.
      *
-     * @param id resource id shader'а
-     * @return новый handle
+     * @param id shader resource id
+     * @return new handle
      */
     @WikiMethod(
             title = "<key:shader.handle.method.resource.title>",
@@ -88,11 +82,11 @@ public final class ShaderHandle {
     }
 
     /**
-     * Создаёт handle с embedded fragment source.
+     * Creates a handle with an embedded fragment source.
      *
-     * @param id id shader'а
-     * @param fragmentSource GLSL-код fragment shader
-     * @return новый handle
+     * @param id             shader id
+     * @param fragmentSource GLSL fragment shader code
+     * @return new handle
      */
     @WikiMethod(
             title = "<key:shader.handle.method.fragment_source.title>",
@@ -106,12 +100,12 @@ public final class ShaderHandle {
     }
 
     /**
-     * Создаёт handle с embedded vertex и fragment source.
+     * Creates a handle with embedded vertex and fragment sources.
      *
-     * @param id id shader'а
-     * @param vertexSource GLSL-код vertex shader
-     * @param fragmentSource GLSL-код fragment shader
-     * @return новый handle
+     * @param id             shader id
+     * @param vertexSource   GLSL vertex shader code
+     * @param fragmentSource GLSL fragment shader code
+     * @return new handle
      */
     @WikiMethod(
             title = "<key:shader.handle.method.source.title>",
@@ -126,8 +120,21 @@ public final class ShaderHandle {
                 Objects.requireNonNull(fragmentSource, "fragmentSource"));
     }
 
+    private static String normalizeId(String id) {
+        String normalized = id == null ? "" : id.trim();
+        if (normalized.isEmpty()) {
+            throw new IllegalArgumentException("Shader id must not be empty");
+        }
+        return normalized;
+    }
+
+    private static String emptyToNull(String value) {
+        if (value == null || value.isEmpty()) return null;
+        return value;
+    }
+
     /**
-     * @return shader id или resource id
+     * @return shader id or resource id
      */
     @WikiMethod(
             title = "<key:shader.handle.method.id.title>",
@@ -141,7 +148,7 @@ public final class ShaderHandle {
     }
 
     /**
-     * @return embedded vertex source или {@code null}
+     * @return embedded vertex source or {@code null}
      */
     @WikiMethod(
             title = "<key:shader.handle.method.vertex_source.title>",
@@ -155,7 +162,7 @@ public final class ShaderHandle {
     }
 
     /**
-     * @return embedded fragment source или {@code null}
+     * @return embedded fragment source or {@code null}
      */
     @WikiMethod(
             title = "<key:shader.handle.method.fragment_source_get.title>",
@@ -169,7 +176,7 @@ public final class ShaderHandle {
     }
 
     /**
-     * @return {@code true}, если handle содержит embedded vertex source
+     * @return {@code true} if the handle contains an embedded vertex source
      */
     @WikiMethod(
             title = "<key:shader.handle.method.has_vertex.title>",
@@ -183,7 +190,7 @@ public final class ShaderHandle {
     }
 
     /**
-     * @return {@code true}, если handle содержит embedded fragment source
+     * @return {@code true} if the handle contains an embedded fragment source
      */
     @WikiMethod(
             title = "<key:shader.handle.method.has_fragment.title>",
@@ -197,7 +204,7 @@ public final class ShaderHandle {
     }
 
     /**
-     * @return независимая копия handle
+     * @return independent copy of the handle
      */
     @WikiMethod(
             title = "<key:shader.handle.method.copy.title>",
@@ -227,18 +234,5 @@ public final class ShaderHandle {
     @Override
     public String toString() {
         return id;
-    }
-
-    private static String normalizeId(String id) {
-        String normalized = id == null ? "" : id.trim();
-        if (normalized.isEmpty()) {
-            throw new IllegalArgumentException("Shader id must not be empty");
-        }
-        return normalized;
-    }
-
-    private static String emptyToNull(String value) {
-        if (value == null || value.isEmpty()) return null;
-        return value;
     }
 }

@@ -1,5 +1,6 @@
 package dev.sixik.unigui.api.animation;
 
+import dev.sixik.unigui.api.docs.AiDoc;
 import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
@@ -7,15 +8,25 @@ import java.util.Objects;
 import java.util.function.Function;
 
 /**
- * Композиция нескольких анимаций.
+ * Composition of multiple animations.
  *
- * <p>Timeline не создаёт задачи или callback-объекты во время обновления. Последовательность
- * обновляет только текущий элемент, параллельная композиция проходит по заранее подготовленному
- * массиву. Все элементы используют общий {@link PlayableAnimation} контракт.</p>
+ * <p>{@code Timeline} allocates no tasks or callback objects during updates. Sequential mode ticks
+ * only the active element, while parallel mode iterates over a pre-built list. All child entries
+ * share the common {@link PlayableAnimation} contract.</p>
  */
+@AiDoc(
+        summary = "Composable PlayableAnimation for sequential, parallel, staggered, and delayed animation choreography.",
+        purpose = "Combines multiple PlayableAnimation instances into sequences, parallel groups, staggered lists, or timed delays.",
+        useWhen = {
+                "Chain animations back-to-back with Timeline.sequence(...) and Timeline.delay(seconds).",
+                "Run animations together with Timeline.parallel(...) or offset item entrances with Timeline.stagger(...)."
+        },
+        criticalRules = {
+                "stagger(...) invokes the item factory eagerly at construction time and rejects negative or non-finite offsetMilliseconds or null returned animations.",
+                "Cancelling a Timeline cancels all child animations."
+        },
+        related = {"PlayableAnimation", "AnimationController", "FloatTransition", "Tween"})
 public final class Timeline implements PlayableAnimation {
-    private enum Mode { SEQUENCE, PARALLEL, STAGGER }
-
     private final Mode mode;
     private final ObjectArrayList<PlayableAnimation> children;
     private final FloatArrayList staggerStartTimes;
@@ -41,30 +52,34 @@ public final class Timeline implements PlayableAnimation {
         }
     }
 
-    /** Создаёт последовательное проигрывание анимаций. */
+    /**
+     * Creates a sequential playback timeline.
+     */
     public static Timeline sequence(PlayableAnimation... animations) {
         return new Timeline(Mode.SEQUENCE, animations == null ? new PlayableAnimation[0] : animations);
     }
 
-    /** Создаёт параллельное проигрывание анимаций. */
+    /**
+     * Creates a parallel playback timeline.
+     */
     public static Timeline parallel(PlayableAnimation... animations) {
         return new Timeline(Mode.PARALLEL, animations == null ? new PlayableAnimation[0] : animations);
     }
 
     /**
-     * Запускает анимации элементов с одинаковым временным сдвигом между стартами.
+     * Launches item animations with a uniform time offset between consecutive starts.
      *
-     * <p>Factory вызывается один раз при создании timeline, поэтому пользовательские анимации и их
-     * writer'ы создаются вне кадрового hot path. Все элементы известны заранее, но до своего
-     * стартового времени обновляться не будут.</p>
+     * <p>The factory runs once when creating the timeline, so user animations and their writers
+     * are constructed outside the per-frame hot path. All items are known up front, and each child
+     * is not updated until its scheduled start time is reached.</p>
      *
-     * @param items элементы, для которых создаются анимации
-     * @param factory фабрика анимации одного элемента
-     * @param offsetMilliseconds задержка между соседними стартами в миллисекундах
-     * @param <T> тип элемента
-     * @return timeline со stagger-запуском
-     * @throws NullPointerException если factory равна {@code null}
-     * @throws IllegalArgumentException если factory вернула {@code null} или offset некорректен
+     * @param items              items to create animations for
+     * @param factory            animation factory invoked once per item
+     * @param offsetMilliseconds delay between consecutive starts in milliseconds
+     * @param <T>                item type
+     * @return staggered timeline
+     * @throws NullPointerException     if {@code factory} is {@code null}
+     * @throws IllegalArgumentException if {@code factory} returns {@code null} or {@code offsetMilliseconds} is invalid
      */
     public static <T> Timeline stagger(Iterable<? extends T> items,
                                        Function<? super T, ? extends PlayableAnimation> factory,
@@ -87,7 +102,9 @@ public final class Timeline implements PlayableAnimation {
         return new Timeline(animations, offsetMilliseconds * 0.001f);
     }
 
-    /** Создаёт задержку, которую можно включить в sequence. */
+    /**
+     * Creates a delay step suitable for inclusion in a sequence.
+     */
     public static PlayableAnimation delay(float seconds) {
         return new DelayAnimation(seconds);
     }
@@ -153,7 +170,11 @@ public final class Timeline implements PlayableAnimation {
         }
     }
 
-    /** Простая задержка без аллокаций на кадре. */
+    private enum Mode {SEQUENCE, PARALLEL, STAGGER}
+
+    /**
+     * Simple allocation-free per-frame delay.
+     */
     private static final class DelayAnimation implements PlayableAnimation {
         private final float duration;
         private float elapsed;
@@ -170,9 +191,13 @@ public final class Timeline implements PlayableAnimation {
         }
 
         @Override
-        public boolean isFinished() { return cancelled || elapsed >= duration; }
+        public boolean isFinished() {
+            return cancelled || elapsed >= duration;
+        }
 
         @Override
-        public void cancel() { cancelled = true; }
+        public void cancel() {
+            cancelled = true;
+        }
     }
 }

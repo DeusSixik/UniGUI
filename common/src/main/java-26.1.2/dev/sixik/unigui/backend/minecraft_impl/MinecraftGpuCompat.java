@@ -24,6 +24,7 @@ import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
+import dev.sixik.unigui.impl.render.SceneMeshData;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
@@ -43,6 +44,11 @@ import java.util.function.Supplier;
  * <p>Остальной рендер линейки 26.x (src/main/java-26) общий и обращается к этим API только через этот класс.</p>
  */
 final class MinecraftGpuCompat {
+    /** @return the GPU terrain path on a supporting device, or null for the section renderer */
+    static SceneTerrainGpu terrainOcclusion() {
+        return null;
+    }
+
     /**
      * Аддитивное смешивание: {@code rgb += src.rgb*a}, alpha насыщается.
      */
@@ -157,11 +163,13 @@ final class MinecraftGpuCompat {
      * @param indices    буфер 32-битных индексов.
      * @param indexCount число индексов.
      * @param instances  число экземпляров с разными матрицами.
+     * @param firstIndex offset of the mesh in 32-bit index elements
      */
-    static void drawSceneMesh(RenderPass pass, GpuBufferSlice vertices, GpuBuffer indices, int indexCount, int instances) {
+    static void drawSceneMesh(RenderPass pass, GpuBufferSlice vertices, GpuBuffer indices,
+                              int firstIndex, int indexCount, int instances) {
         pass.setVertexBuffer(0, vertices.buffer());
         pass.setIndexBuffer(indices, VertexFormat.IndexType.INT);
-        pass.drawIndexed(0, 0, indexCount, instances);
+        pass.drawIndexed((int) (vertices.offset() / SceneMeshData.VERTEX_BYTES), firstIndex, indexCount, instances);
     }
 
     /**

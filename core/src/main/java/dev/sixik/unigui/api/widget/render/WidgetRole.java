@@ -1,13 +1,23 @@
 package dev.sixik.unigui.api.widget.render;
 
+import dev.sixik.unigui.api.docs.AiDoc;
+
 /**
- * Семантическая роль визуального виджета.
+ * Semantic role of a visual widget.
  *
- * <p>Роль описывает назначение виджета, а не форму его поверхности. Например, checkbox
- * может использовать прямоугольный фон, но от этого не становится обычной кнопкой.</p>
+ * <p>A role describes the purpose of a widget rather than the shape of its surface. For example,
+ * a checkbox may use a rectangular background, but that does not make it a regular button.</p>
  */
+@AiDoc(
+        summary = "Semantic widget role enum used to validate renderer-to-widget compatibility in WidgetRenderRegistry.",
+        purpose = "Prevents mismatched custom renderers (e.g., applying a button renderer to a checkbox) while allowing UNSPECIFIED legacy compatibility.",
+        useWhen = {"Specifying WidgetRender#role() or registering/resolving renderers in WidgetRenderRegistry."},
+        related = {"WidgetRender", "WidgetRenderRegistry"}
+)
 public enum WidgetRole {
-    /** Совместимый renderer без заявленной semantic role. */
+    /**
+     * Compatible renderer with no declared semantic role.
+     */
     UNSPECIFIED,
     BUTTON,
     CHECKBOX,
@@ -25,8 +35,8 @@ public enum WidgetRole {
     DISPLAY;
 
     /**
-     * Проверяет, совместима ли зарегистрированная роль с ожидаемой ролью.
-     * Legacy renderer с {@link #UNSPECIFIED} принимается для переходной совместимости.
+     * Checks whether a registered role is compatible with this expected role.
+     * A legacy renderer with {@link #UNSPECIFIED} is accepted for transitional compatibility.
      */
     public boolean accepts(WidgetRole registeredRole) {
         return this == UNSPECIFIED

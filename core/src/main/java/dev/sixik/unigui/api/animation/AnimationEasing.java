@@ -1,15 +1,17 @@
 package dev.sixik.unigui.api.animation;
 
+import dev.sixik.unigui.api.docs.AiDoc;
+
 /**
- * Стандартные именованные easing-функции для retained UI-анимаций.
+ * Standard named easing functions for retained UI animations.
  *
- * <p>Easing получает линейный прогресс {@code t} от 0 до 1 и возвращает преобразованный прогресс.
- * Вход автоматически ограничивается диапазоном 0..1, поэтому случайные отрицательные значения,
- * {@code NaN} или значения выше 1 не пробрасываются дальше в расчёт transition'а.</p>
+ * <p>Each easing takes a linear progress {@code t} in 0..1 and returns the transformed progress.
+ * Inputs are clamped to 0..1 automatically so stray negative values, {@code NaN}, or values above 1
+ * do not propagate into transition evaluation.</p>
  *
- * <p>Константы {@code EASE_*} сохранены для обратной совместимости и соответствуют quad-кривым.
- * Для новых стилей и анимаций предпочтительнее явно выбирать семейство: {@code QUAD_*},
- * {@code CUBIC_*} или {@code EXPO_*}.</p>
+ * <p>The {@code EASE_*} constants are kept for backward compatibility and map to quadratic curves.
+ * For new styles and animations, prefer selecting the explicit family: {@code QUAD_*},
+ * {@code CUBIC_*}, or {@code EXPO_*}.</p>
  *
  * <pre>{@code
  * TransitionSpec hover = TransitionSpec.of(0.16f, AnimationEasing.CUBIC_OUT);
@@ -20,6 +22,14 @@ package dev.sixik.unigui.api.animation;
  * @see TransitionSpec
  * @see FloatTransition
  */
+@AiDoc(
+        summary = "Built-in named Easing presets (LINEAR, QUAD_*, CUBIC_*, EXPO_*, and EASE_* aliases).",
+        purpose = "Provides allocation-free standard timing curves for TransitionSpec and StoryboardXml.",
+        useWhen = {
+                "Pick a standard acceleration/deceleration curve without authoring a custom Easing.",
+                "Use EASE_IN/EASE_OUT/EASE_IN_OUT as compatibility aliases for QUAD_*."
+        },
+        related = {"Easing", "TransitionSpec", "FloatTransition"})
 public enum AnimationEasing implements Easing {
     /**
      * Linear progress without acceleration or deceleration.

@@ -1,19 +1,16 @@
 package dev.sixik.unigui.api.render;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
-import java.util.*;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
 
 /**
- * Упорядоченная группа текстурных слоёв, рисуемых в общих базовых bounds.
- * Настройки каждого слоя задают собственные fit, UV, tint, nine-slice и отступы.
+ * Ordered group of texture layers rendered within shared base bounds.
+ * Per-layer settings specify individual fit, UV, tint, nine-slice, and padding insets.
  */
 @AiDoc(
         summary = "Ordered composite group of TextureLayer instances rendered sequentially within shared base bounds.",
@@ -56,25 +53,9 @@ import java.util.*;
         title = "<key:texture.group.example.composite.title>",
         code = "<key:texture.group.example.composite.code>",
         order = 10)
-public final class TextureGroup {
-    private final List<TextureLayer> layers;
-
+public record TextureGroup(List<TextureLayer> layers) {
     /**
-     * Создаёт группу из слоёв в порядке отрисовки.
-     */
-    @WikiMethod(
-            title = "<key:texture.group.method.create.title>",
-            summary = "<key:texture.group.method.create.summary>",
-            section = "<key:texture.group.api.section.factories>",
-            sectionOrder = 10,
-            order = 10)
-    @WikiReturn("<key:texture.group.method.create.return>")
-    public static TextureGroup create(@WikiParameter(name = "layers", description = "<key:texture.group.param.layers>") TextureLayer... layers) {
-        return new TextureGroup(Arrays.asList(layers));
-    }
-
-    /**
-     * Создаёт группу из слоёв в порядке отрисовки.
+     * Creates a group from layers in draw order.
      */
     @WikiMethod(
             title = "<key:texture.group.method.constructor.title>",
@@ -90,21 +71,21 @@ public final class TextureGroup {
     }
 
     /**
-     * Возвращает неизменяемый список слоёв в порядке отрисовки.
+     * Creates a group from layers in draw order.
      */
     @WikiMethod(
-            title = "<key:texture.group.method.layers.title>",
-            summary = "<key:texture.group.method.layers.summary>",
-            section = "<key:texture.group.api.section.access>",
-            sectionOrder = 20,
+            title = "<key:texture.group.method.create.title>",
+            summary = "<key:texture.group.method.create.summary>",
+            section = "<key:texture.group.api.section.factories>",
+            sectionOrder = 10,
             order = 10)
-    @WikiReturn("<key:texture.group.method.layers.return>")
-    public List<TextureLayer> layers() {
-        return layers;
+    @WikiReturn("<key:texture.group.method.create.return>")
+    public static TextureGroup create(@WikiParameter(name = "layers", description = "<key:texture.group.param.layers>") TextureLayer... layers) {
+        return new TextureGroup(Arrays.asList(layers));
     }
 
     /**
-     * Создаёт построитель группы.
+     * Creates a group builder.
      */
     @WikiMethod(
             title = "<key:texture.group.method.builder.title>",
@@ -118,13 +99,28 @@ public final class TextureGroup {
     }
 
     /**
-     * Строитель упорядоченной группы текстур.
+     * Returns an unmodifiable list of layers in draw order.
+     */
+    @Override
+    @WikiMethod(
+            title = "<key:texture.group.method.layers.title>",
+            summary = "<key:texture.group.method.layers.summary>",
+            section = "<key:texture.group.api.section.access>",
+            sectionOrder = 20,
+            order = 10)
+    @WikiReturn("<key:texture.group.method.layers.return>")
+    public List<TextureLayer> layers() {
+        return layers;
+    }
+
+    /**
+     * Builder for an ordered texture group.
      */
     public static final class Builder {
         private final List<TextureLayer> layers = new ObjectArrayList<>();
 
         /**
-         * Добавляет настроенный текстурный слой.
+         * Adds a configured texture layer.
          */
         public Builder add(TextureLayer layer) {
             layers.add(Objects.requireNonNull(layer, "layer"));
@@ -132,14 +128,14 @@ public final class TextureGroup {
         }
 
         /**
-         * Добавляет текстуру с параметрами слоя по умолчанию.
+         * Adds a texture with default layer parameters.
          */
         public Builder add(TextureHandle texture) {
             return add(new TextureLayer(Objects.requireNonNull(texture, "texture")));
         }
 
         /**
-         * Создаёт группу из добавленных слоёв.
+         * Builds the group from the added layers.
          */
         public TextureGroup build() {
             return new TextureGroup(layers);

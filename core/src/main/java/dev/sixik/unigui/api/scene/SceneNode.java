@@ -1,22 +1,7 @@
 package dev.sixik.unigui.api.scene;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.docs.WikiThrows;
-import dev.sixik.unigui.api.math.Aabb;
-import dev.sixik.unigui.api.math.Frustum3D;
-import dev.sixik.unigui.api.math.MutableMat4;
-import dev.sixik.unigui.api.math.MutableQuat;
-import dev.sixik.unigui.api.math.MutableVec3;
-import dev.sixik.unigui.api.math.Ray;
-import dev.sixik.unigui.api.math.QuatView;
-import dev.sixik.unigui.api.math.Vec3View;
+import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.math.*;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -197,6 +182,20 @@ public class SceneNode {
      */
     SceneNode(Scene rootScene) {
         this.rootScene = rootScene;
+    }
+
+    /**
+     * Validates translation or scale components.
+     *
+     * @param x X component.
+     * @param y Y component.
+     * @param z Z component.
+     * @throws IllegalArgumentException if a component is nonfinite.
+     */
+    private static void requireFinite(float x, float y, float z) {
+        if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(z)) {
+            throw new IllegalArgumentException("Transform components must be finite");
+        }
     }
 
     /**
@@ -780,26 +779,6 @@ public class SceneNode {
     }
 
     /**
-     * Geometry and material rendered against the scene depth buffer.
-     *
-     * @param mesh     geometry in node-local axes, relative to the hit cell corner or the node origin.
-     * @param material highlight material.
-     */
-    public record HoverHighlight(Mesh3D mesh, Material material) {
-        /**
-         * Validates the mesh and material.
-         *
-         * @param mesh     geometry in local scene units.
-         * @param material highlight material.
-         * @throws NullPointerException if mesh or material is null.
-         */
-        public HoverHighlight {
-            Objects.requireNonNull(mesh, "mesh");
-            Objects.requireNonNull(material, "material");
-        }
-    }
-
-    /**
      * Overrides the bounds used for culling and picking this node's content.
      *
      * @param bounds local AABB, or null to use derived content bounds.
@@ -958,16 +937,22 @@ public class SceneNode {
     }
 
     /**
-     * Validates translation or scale components.
+     * Geometry and material rendered against the scene depth buffer.
      *
-     * @param x X component.
-     * @param y Y component.
-     * @param z Z component.
-     * @throws IllegalArgumentException if a component is nonfinite.
+     * @param mesh     geometry in node-local axes, relative to the hit cell corner or the node origin.
+     * @param material highlight material.
      */
-    private static void requireFinite(float x, float y, float z) {
-        if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(z)) {
-            throw new IllegalArgumentException("Transform components must be finite");
+    public record HoverHighlight(Mesh3D mesh, Material material) {
+        /**
+         * Validates the mesh and material.
+         *
+         * @param mesh     geometry in local scene units.
+         * @param material highlight material.
+         * @throws NullPointerException if mesh or material is null.
+         */
+        public HoverHighlight {
+            Objects.requireNonNull(mesh, "mesh");
+            Objects.requireNonNull(material, "material");
         }
     }
 }

@@ -1,19 +1,13 @@
 package dev.sixik.unigui.api.render;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 
 /**
- * Immutable sampling/wrap параметры текстуры.
+ * Immutable texture sampling and wrapping parameters.
  *
- * <p>Options не владеют GPU ресурсом. Они только описывают, как backend должен сэмплировать texture:
- * min/mag filtering, wrap mode, mipmaps и premultiplied alpha. Методы-модификаторы возвращают новый
- * объект или текущий instance, если значение не изменилось.</p>
+ * <p>Options do not own a GPU resource. They describe only how the backend should sample the texture:
+ * min/mag filtering, wrap mode, mipmaps, and premultiplied alpha. Modifier methods return a new
+ * instance or the current instance if the value did not change.</p>
  */
 @AiDoc(
         summary = "Immutable texture sampling configuration defining min/mag filtering, UV wrapping, mipmaps, and premultiplied alpha.",
@@ -116,7 +110,7 @@ public final class TextureOptions {
     }
 
     /**
-     * @return стандартные options UniGUI: nearest filtering и clamp-to-edge
+     * @return default UniGUI options: nearest filtering and clamp-to-edge
      */
     @WikiMethod(
             title = "<key:texture.options.method.defaults.title>",
@@ -130,7 +124,7 @@ public final class TextureOptions {
     }
 
     /**
-     * @return options для pixel-perfect nearest sampling
+     * @return options for pixel-perfect nearest sampling
      */
     @WikiMethod(
             title = "<key:texture.options.method.nearest.title>",
@@ -144,7 +138,7 @@ public final class TextureOptions {
     }
 
     /**
-     * @return options для сглаженного linear sampling
+     * @return options for smooth linear sampling
      */
     @WikiMethod(
             title = "<key:texture.options.method.linear.title>",
@@ -157,8 +151,46 @@ public final class TextureOptions {
         return LINEAR;
     }
 
+    private static TextureFilter magCompatible(TextureFilter filter) {
+        return switch (filter) {
+            case NEAREST, NEAREST_MIPMAP_NEAREST -> TextureFilter.NEAREST;
+            case LINEAR, LINEAR_MIPMAP_LINEAR -> TextureFilter.LINEAR;
+        };
+    }
+
+    private static int pack(TextureFilter minFilter,
+                            TextureFilter magFilter,
+                            TextureWrap wrapS,
+                            TextureWrap wrapT,
+                            boolean mipmaps,
+                            boolean premultipliedAlpha) {
+        return filterCode(minFilter)
+                | (filterCode(magFilter) << 2)
+                | (wrapCode(wrapS) << 4)
+                | (wrapCode(wrapT) << 6)
+                | (mipmaps ? 1 << 8 : 0)
+                | (premultipliedAlpha ? 1 << 9 : 0);
+    }
+
+    private static int filterCode(TextureFilter filter) {
+        return switch (filter) {
+            case NEAREST -> 0;
+            case LINEAR -> 1;
+            case NEAREST_MIPMAP_NEAREST -> 2;
+            case LINEAR_MIPMAP_LINEAR -> 3;
+        };
+    }
+
+    private static int wrapCode(TextureWrap wrap) {
+        return switch (wrap) {
+            case CLAMP_TO_EDGE -> 0;
+            case REPEAT -> 1;
+            case MIRRORED_REPEAT -> 2;
+        };
+    }
+
     /**
-     * @return фильтр уменьшения текстуры
+     * @return texture minification filter
      */
     @WikiMethod(
             title = "<key:texture.options.method.min_filter_get.title>",
@@ -172,7 +204,7 @@ public final class TextureOptions {
     }
 
     /**
-     * @return фильтр увеличения текстуры
+     * @return texture magnification filter
      */
     @WikiMethod(
             title = "<key:texture.options.method.mag_filter_get.title>",
@@ -186,7 +218,7 @@ public final class TextureOptions {
     }
 
     /**
-     * @return wrap mode по U/S координате
+     * @return wrap mode along U/S coordinate
      */
     @WikiMethod(
             title = "<key:texture.options.method.wrap_s_get.title>",
@@ -200,7 +232,7 @@ public final class TextureOptions {
     }
 
     /**
-     * @return wrap mode по V/T координате
+     * @return wrap mode along V/T coordinate
      */
     @WikiMethod(
             title = "<key:texture.options.method.wrap_t_get.title>",
@@ -214,7 +246,7 @@ public final class TextureOptions {
     }
 
     /**
-     * @return {@code true}, если backend должен использовать mipmaps
+     * @return {@code true} if the backend should use mipmaps
      */
     @WikiMethod(
             title = "<key:texture.options.method.mipmaps_get.title>",
@@ -228,7 +260,7 @@ public final class TextureOptions {
     }
 
     /**
-     * @return {@code true}, если texture data уже хранит premultiplied alpha
+     * @return {@code true} if texture data already stores premultiplied alpha
      */
     @WikiMethod(
             title = "<key:texture.options.method.premultiplied_alpha_get.title>",
@@ -242,13 +274,13 @@ public final class TextureOptions {
     }
 
     /**
-     * Возвращает компактный ключ всех параметров texture sampling.
+     * Returns a compact key encoding all texture sampling parameters.
      *
-     * <p>Ключ занимает 10 младших бит: по два бита на каждый filter/wrap и по
-     * одному биту на {@code mipmaps} и {@code premultipliedAlpha}. Значения enum
-     * кодируются явно, поэтому ключ не зависит от порядка констант enum.</p>
+     * <p>The key occupies the lowest 10 bits: two bits for each filter/wrap and one bit each
+     * for {@code mipmaps} and {@code premultipliedAlpha}. Enum values are encoded explicitly
+     * so the key does not depend on enum constant ordinal order.</p>
      *
-     * @return стабильное целочисленное представление options
+     * @return stable integer representation of options
      */
     @WikiMethod(
             title = "<key:texture.options.method.packed.title>",
@@ -262,10 +294,10 @@ public final class TextureOptions {
     }
 
     /**
-     * Возвращает копию с новым min filter.
+     * Returns a copy with a new min filter.
      *
-     * @param filter новый фильтр
-     * @return текущий или новый options object
+     * @param filter new filter
+     * @return current or new options object
      */
     @WikiMethod(
             title = "<key:texture.options.method.min_filter_set.title>",
@@ -281,10 +313,10 @@ public final class TextureOptions {
     }
 
     /**
-     * Возвращает копию с новым mag filter.
+     * Returns a copy with a new mag filter.
      *
-     * @param filter новый фильтр
-     * @return текущий или новый options object
+     * @param filter new filter
+     * @return current or new options object
      */
     @WikiMethod(
             title = "<key:texture.options.method.mag_filter_set.title>",
@@ -300,10 +332,10 @@ public final class TextureOptions {
     }
 
     /**
-     * Задаёт min/mag sampling одним значением.
+     * Sets both min and mag sampling from a single filter value.
      *
-     * @param filter базовый фильтр sampling'а
-     * @return текущий или новый options object
+     * @param filter base sampling filter
+     * @return current or new options object
      */
     @WikiMethod(
             title = "<key:texture.options.method.sampling_set.title>",
@@ -320,10 +352,10 @@ public final class TextureOptions {
     }
 
     /**
-     * Задаёт одинаковый wrap mode для обеих осей.
+     * Sets the same wrap mode on both axes.
      *
-     * @param wrap режим wrap для текстуры
-     * @return текущий или новый options object
+     * @param wrap texture wrap mode
+     * @return current or new options object
      */
     @WikiMethod(
             title = "<key:texture.options.method.wrap_uniform_set.title>",
@@ -337,11 +369,11 @@ public final class TextureOptions {
     }
 
     /**
-     * Задаёт wrap mode по обеим осям.
+     * Sets the wrap mode independently on both axes.
      *
-     * @param s wrap mode по U/S координате
-     * @param t wrap mode по V/T координате
-     * @return текущий или новый options object
+     * @param s wrap mode along U/S coordinate
+     * @param t wrap mode along V/T coordinate
+     * @return current or new options object
      */
     @WikiMethod(
             title = "<key:texture.options.method.wrap_axes_set.title>",
@@ -358,10 +390,10 @@ public final class TextureOptions {
     }
 
     /**
-     * Включает или выключает mipmaps.
+     * Enables or disables mipmaps.
      *
-     * @param mipmaps новое значение
-     * @return текущий или новый options object
+     * @param mipmaps new value
+     * @return current or new options object
      */
     @WikiMethod(
             title = "<key:texture.options.method.mipmaps_set.title>",
@@ -376,10 +408,10 @@ public final class TextureOptions {
     }
 
     /**
-     * Указывает, хранит ли texture data premultiplied alpha.
+     * Specifies whether texture data stores premultiplied alpha.
      *
-     * @param premultipliedAlpha новое значение
-     * @return текущий или новый options object
+     * @param premultipliedAlpha new value
+     * @return current or new options object
      */
     @WikiMethod(
             title = "<key:texture.options.method.premultiplied_alpha_set.title>",
@@ -394,7 +426,7 @@ public final class TextureOptions {
     }
 
     /**
-     * @return {@code true}, если options равны {@link #defaults()}
+     * @return {@code true} if options equal {@link #defaults()}
      */
     @WikiMethod(
             title = "<key:texture.options.method.is_default.title>",
@@ -434,43 +466,5 @@ public final class TextureOptions {
                 ", mipmaps=" + mipmaps +
                 ", premultipliedAlpha=" + premultipliedAlpha +
                 '}';
-    }
-
-    private static TextureFilter magCompatible(TextureFilter filter) {
-        return switch (filter) {
-            case NEAREST, NEAREST_MIPMAP_NEAREST -> TextureFilter.NEAREST;
-            case LINEAR, LINEAR_MIPMAP_LINEAR -> TextureFilter.LINEAR;
-        };
-    }
-
-    private static int pack(TextureFilter minFilter,
-                            TextureFilter magFilter,
-                            TextureWrap wrapS,
-                            TextureWrap wrapT,
-                            boolean mipmaps,
-                            boolean premultipliedAlpha) {
-        return filterCode(minFilter)
-                | (filterCode(magFilter) << 2)
-                | (wrapCode(wrapS) << 4)
-                | (wrapCode(wrapT) << 6)
-                | (mipmaps ? 1 << 8 : 0)
-                | (premultipliedAlpha ? 1 << 9 : 0);
-    }
-
-    private static int filterCode(TextureFilter filter) {
-        return switch (filter) {
-            case NEAREST -> 0;
-            case LINEAR -> 1;
-            case NEAREST_MIPMAP_NEAREST -> 2;
-            case LINEAR_MIPMAP_LINEAR -> 3;
-        };
-    }
-
-    private static int wrapCode(TextureWrap wrap) {
-        return switch (wrap) {
-            case CLAMP_TO_EDGE -> 0;
-            case REPEAT -> 1;
-            case MIRRORED_REPEAT -> 2;
-        };
     }
 }

@@ -6,14 +6,10 @@ import java.util.Objects;
 
 public class FloatSignal {
 
-    public interface Subscriber {
-        void onValueChanged(float signal);
-    }
-
+    protected final ObjectArrayList<Subscriber> subscribers = new ObjectArrayList<>();
     protected float value;
     protected boolean notifying;
     protected boolean notificationPending;
-    protected final ObjectArrayList<Subscriber> subscribers = new ObjectArrayList<>();
     private Object[] subscriberSnapshot = new Object[0];
 
     public FloatSignal() {
@@ -76,5 +72,9 @@ public class FloatSignal {
 
     private void refreshSubscriberSnapshot() {
         subscriberSnapshot = subscribers.toArray();
+    }
+
+    public interface Subscriber {
+        void onValueChanged(float signal);
     }
 }

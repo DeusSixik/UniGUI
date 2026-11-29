@@ -1,18 +1,18 @@
 package dev.sixik.unigui.api.style;
 
 /**
- * Форма индикатора направления сортировки в заголовке {@code VirtualTableView}.
+ * Shape of the sort direction indicator in a {@code VirtualTableView} header.
  *
- * <p>Индикатор рисуется векторными примитивами {@code DrawScope}, поэтому не зависит от
- * шрифта и от наличия символов {@code ^}/{@code v} в атласе.</p>
+ * <p>The indicator is drawn using {@code DrawScope} vector primitives, so it does not depend on
+ * the font or on the presence of {@code ^}/{@code v} glyphs in the font atlas.</p>
  */
 public enum TableSortIndicatorStyle {
     /**
-     * Контурный шеврон: «крыша» для возрастания и «чаша» для убывания.
+     * Outlined chevron: pointing up for ascending and down for descending.
      */
     CHEVRON,
     /**
-     * Заполненный треугольник, направленный вершиной вверх либо вниз.
+     * Filled triangle pointing up or down.
      */
     TRIANGLE
 }

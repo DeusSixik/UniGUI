@@ -92,7 +92,10 @@ public final class TestCommands {
                 .then(Commands.literal("scene").executes(ctx -> {
                     SceneMeshDemo.openBlocksDemo();
                     return 0;
-                }))
+                }).then(Commands.literal("chunk").executes(ctx -> {
+                    MinecraftClientCompat.openChunkDemo();
+                    return 0;
+                })))
                 .then(Commands.literal("tutorial").executes(ctx -> {
                     SceneTutorialDemo.open();
                     return 0;

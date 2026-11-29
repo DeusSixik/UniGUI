@@ -1,14 +1,6 @@
 package dev.sixik.unigui.api.scene;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.docs.WikiThrows;
+import dev.sixik.unigui.api.docs.*;
 
 import java.util.Objects;
 
@@ -69,46 +61,6 @@ public final class LightFlicker {
     }
 
     /**
-     * Computes {@code I = I0 * (0.82 + 0.32*s + 0.17*f + 0.48*p)}, where I0 is base intensity,
-     * s and f are smooth noise at 3 and 11 samples per second, and p is the flare envelope.
-     * For noise r at 2 samples per second, {@code p = smoothstep(0, 1, clamp((r - 0.74) / 0.23, 0, 1))}.
-     * Each RGB channel blends from the base to amber by the weight {@code 0.12*s + 0.44*p}.
-     *
-     * @param base           original light configuration used for every sample
-     * @param elapsedSeconds finite time in seconds since the effect started, with negative times sampled at zero
-     * @return light with sampled intensity and tint and the base light's other settings
-     * @throws NullPointerException     if the base light is null
-     * @throws IllegalArgumentException if time is nonfinite
-     */
-    @WikiMethod(order = 20, summary = "Samples the preset at a specified time.")
-    @WikiReturn("a light with the sampled tint and intensity and the other base settings")
-    @WikiThrows(type = NullPointerException.class, description = "If the light is null.")
-    @WikiThrows(type = IllegalArgumentException.class, description = "If the time is nonfinite.")
-    @AiDoc(order = 20, summary = "Samples the preset at a specified time.")
-    public LocalLight sample(
-            @WikiParameter(description = "Original light configuration. Pass the same base light for each sample.") LocalLight base,
-            @WikiParameter(description = "Finite seconds since ignition. Negative values sample time zero.") float elapsedSeconds) {
-        Objects.requireNonNull(base, "base");
-        if (!Float.isFinite(elapsedSeconds)) throw new IllegalArgumentException("Flicker time must be finite");
-        if (base.intensity() == 0 || base.colorRgb() == 0) return base;
-
-        double time = Math.max(0, elapsedSeconds);
-        double slow = noise(time * 3, seed);
-        double fast = noise(time * 11, seed ^ 0x63D83595A9F6F4B1L);
-        double flareInput = noise(time * 2, seed ^ 0xC13FA9A902A6328FL);
-        double flare = smooth(Math.max(0, Math.min(1, (flareInput - 0.74) / 0.23)));
-        double multiplier = 0.82 + 0.32 * slow + 0.17 * fast + 0.48 * flare;
-        float intensity = (float) Math.min(base.intensity() * multiplier, Float.MAX_VALUE);
-        double heat = 0.12 * slow + 0.44 * flare;
-        int rgb = blendChannel(base.colorRgb(), 16, heat) << 16
-                | blendChannel(base.colorRgb(), 8, heat) << 8
-                | blendChannel(base.colorRgb(), 0, heat);
-        if (base instanceof PointLight) return new PointLight(rgb, intensity, base.range());
-        SpotLight spot = (SpotLight) base;
-        return new SpotLight(rgb, intensity, spot.range(), spot.innerAngle(), spot.outerAngle(), spot.mask(), spot.shadows());
-    }
-
-    /**
      * Interpolates adjacent hashed samples as {@code a + (b - a) * smooth(t)}, where t is the fractional
      * part of the sample coordinate, a is the value at its floor and b is the value at the next sample.
      *
@@ -160,5 +112,45 @@ public final class LightFlicker {
         int from = (rgb >>> shift) & 0xFF;
         int to = (FLARE_RGB >>> shift) & 0xFF;
         return (int) Math.round(from + (to - from) * heat);
+    }
+
+    /**
+     * Computes {@code I = I0 * (0.82 + 0.32*s + 0.17*f + 0.48*p)}, where I0 is base intensity,
+     * s and f are smooth noise at 3 and 11 samples per second, and p is the flare envelope.
+     * For noise r at 2 samples per second, {@code p = smoothstep(0, 1, clamp((r - 0.74) / 0.23, 0, 1))}.
+     * Each RGB channel blends from the base to amber by the weight {@code 0.12*s + 0.44*p}.
+     *
+     * @param base           original light configuration used for every sample
+     * @param elapsedSeconds finite time in seconds since the effect started, with negative times sampled at zero
+     * @return light with sampled intensity and tint and the base light's other settings
+     * @throws NullPointerException     if the base light is null
+     * @throws IllegalArgumentException if time is nonfinite
+     */
+    @WikiMethod(order = 20, summary = "Samples the preset at a specified time.")
+    @WikiReturn("a light with the sampled tint and intensity and the other base settings")
+    @WikiThrows(type = NullPointerException.class, description = "If the light is null.")
+    @WikiThrows(type = IllegalArgumentException.class, description = "If the time is nonfinite.")
+    @AiDoc(order = 20, summary = "Samples the preset at a specified time.")
+    public LocalLight sample(
+            @WikiParameter(description = "Original light configuration. Pass the same base light for each sample.") LocalLight base,
+            @WikiParameter(description = "Finite seconds since ignition. Negative values sample time zero.") float elapsedSeconds) {
+        Objects.requireNonNull(base, "base");
+        if (!Float.isFinite(elapsedSeconds)) throw new IllegalArgumentException("Flicker time must be finite");
+        if (base.intensity() == 0 || base.colorRgb() == 0) return base;
+
+        double time = Math.max(0, elapsedSeconds);
+        double slow = noise(time * 3, seed);
+        double fast = noise(time * 11, seed ^ 0x63D83595A9F6F4B1L);
+        double flareInput = noise(time * 2, seed ^ 0xC13FA9A902A6328FL);
+        double flare = smooth(Math.max(0, Math.min(1, (flareInput - 0.74) / 0.23)));
+        double multiplier = 0.82 + 0.32 * slow + 0.17 * fast + 0.48 * flare;
+        float intensity = (float) Math.min(base.intensity() * multiplier, Float.MAX_VALUE);
+        double heat = 0.12 * slow + 0.44 * flare;
+        int rgb = blendChannel(base.colorRgb(), 16, heat) << 16
+                | blendChannel(base.colorRgb(), 8, heat) << 8
+                | blendChannel(base.colorRgb(), 0, heat);
+        if (base instanceof PointLight) return new PointLight(rgb, intensity, base.range());
+        SpotLight spot = (SpotLight) base;
+        return new SpotLight(rgb, intensity, spot.range(), spot.innerAngle(), spot.outerAngle(), spot.mask(), spot.shadows());
     }
 }

@@ -1,26 +1,54 @@
 package dev.sixik.unigui.api.render;
 
 import dev.sixik.unigui.api.core.FrameContext;
-import dev.sixik.unigui.impl.text.TextEngine;
+import dev.sixik.unigui.api.docs.AiDoc;
+import dev.sixik.unigui.api.docs.WikiLink;
+import dev.sixik.unigui.api.docs.WikiPage;
+import dev.sixik.unigui.api.docs.WikiSection;
 import dev.sixik.unigui.api.text.FontFace;
 import dev.sixik.unigui.api.text.Fonts;
 import dev.sixik.unigui.api.text.RichText;
+import dev.sixik.unigui.impl.text.TextEngine;
 
 /**
- * Backend, который исполняет {@link DrawList} и связывает UniGUI с конкретной render-системой.
+ * Backend that executes a {@link DrawList} and bridges UniGUI to a concrete rendering system.
  *
- * <p>Виджеты пишут backend-neutral команды, а реализация {@code RenderBackend} переводит их в
- * Minecraft/OpenGL/другой runtime. Backend также отвечает за offscreen targets и text-measure helpers,
- * если конкретная платформа умеет измерять текст точнее дефолтного {@link TextEngine}.</p>
+ * <p>Widgets emit backend-neutral commands, and the {@code RenderBackend} implementation translates them into
+ * Minecraft/OpenGL/other runtime calls. The backend is also responsible for offscreen targets and text-measurement
+ * helpers when the platform can measure text more accurately than the default {@link TextEngine}.</p>
  */
+@AiDoc(
+        summary = "Platform rendering backend contract that executes recorded DrawList commands and manages offscreen RenderTargets.",
+        purpose = "Decouples widget rendering from platform graphics APIs (Minecraft, OpenGL, headless tests) while providing text measurement and offscreen target hooks.",
+        useWhen = {
+                "Implement a graphics adapter for a specific game version or standalone windowing toolkit.",
+                "Pass to RenderContext or UiPostEffectRenderer to execute frame DrawLists."
+        },
+        criticalRules = {
+                "Frame lifecycle calls must follow beginFrame(frame) -> render(...) -> endFrame().",
+                "Passing null as RenderTarget renders directly to the screen/default framebuffer.",
+                "measureTextWidth(RichText) overrides must preserve inline spans via RichText#mapTextRuns."
+        },
+        related = {"DrawList", "RenderContext", "RenderTarget", "UiPostEffectBackend", "Scene3DRenderer"}
+)
+@WikiPage(
+        title = "RenderBackend",
+        slug = "render-backend",
+        category = "<key:core.render.category>",
+        summary = "<key:render.backend.summary>",
+        order = 28)
+@WikiSection(title = "<key:render.backend.section.overview.title>", markdown = "<key:render.backend.section.overview.body>", order = 10)
+@WikiLink(label = "RenderContext", target = "page:render-context")
+@WikiLink(label = "DrawList", target = "page:draw-list")
+@WikiLink(label = "Scene3DRenderer", target = "page:scene-3d-renderer")
 public interface RenderBackend {
     /**
-     * Создаёт offscreen render target.
+     * Creates an offscreen render target.
      *
-     * @param width ширина target'а в backend pixels
-     * @param height высота target'а в backend pixels
-     * @param options параметры target'а
-     * @return новый managed target
+     * @param width   target width in backend pixels
+     * @param height  target height in backend pixels
+     * @param options target options
+     * @return new managed target
      */
     default RenderTarget createRenderTarget(int width, int height, RenderTargetOptions options) {
         throw new UnsupportedOperationException("Render target creation is not supported by this backend");
@@ -37,24 +65,24 @@ public interface RenderBackend {
     }
 
     /**
-     * Измеряет ширину plain text.
+     * Measures plain text width.
      *
-     * @param text текст
-     * @return ширина в логических UI-пикселях
+     * @param text text string
+     * @return width in logical UI pixels
      */
     default float measureTextWidth(String text) {
         return TextEngine.measureLineWidth(text);
     }
 
     /**
-     * Измеряет ширину rich text.
+     * Measures rich text width.
      *
-     * <p>Plain-текст измеряется по plain fallback; текст с inline-span'ами — через
-     * {@link TextEngine#measureLineWidth(RichText, FontFace)}, чтобы ширина иконок не терялась.
-     * Переопределения обязаны сохранять inline-span'ы (используйте {@link RichText#mapTextRuns}).</p>
+     * <p>Plain text is measured via the plain fallback; text with inline spans is measured via
+     * {@link TextEngine#measureLineWidth(RichText, FontFace)} so icon widths are preserved.
+     * Overrides must preserve inline spans (use {@link RichText#mapTextRuns}).</p>
      *
-     * @param text rich text для отрисовки
-     * @return ширина в логических UI-пикселях
+     * @param text rich text to render
+     * @return width in logical UI pixels
      */
     default float measureTextWidth(RichText text) {
         if (text == null) return 0.0f;
@@ -63,41 +91,41 @@ public interface RenderBackend {
     }
 
     /**
-     * Возвращает default font face backend'а.
+     * Returns the backend's default font face.
      *
-     * @return font face по умолчанию
+     * @return default font face
      */
     default FontFace defaultTextFace() {
         return Fonts.defaultFace();
     }
 
     /**
-     * Начинает render frame.
+     * Begins a render frame.
      *
-     * @param frame контекст текущего UI кадра
+     * @param frame current UI frame context
      */
     void beginFrame(FrameContext frame);
 
     /**
-     * Рендерит draw list в target.
+     * Renders a draw list into a target.
      *
-     * @param drawList список команд кадра
-     * @param target цель рендера или {@code null}, если backend должен рисовать в экран
+     * @param drawList frame command list
+     * @param target   render target, or {@code null} if the backend should draw to the screen
      */
     void render(DrawList drawList, RenderTarget target);
 
     /**
-     * Рендерит draw list в target с явным масштабом координат: одна единица UI занимает
-     * {@code coordinateScale} пикселей цели. Нужен для чёткого offscreen-рендера (например,
-     * {@code RenderToTexture} на экране с GUI scale 3).
+     * Renders a draw list into a target with an explicit coordinate scale: one UI unit occupies
+     * {@code coordinateScale} target pixels. Used for crisp offscreen rendering (e.g.,
+     * {@code RenderToTexture} on a screen with GUI scale 3).
      *
-     * <p>По умолчанию поддерживается только масштаб {@code 1}; backend, который умеет больше,
-     * переопределяет метод.</p>
+     * <p>By default only scale {@code 1} is supported; backends supporting arbitrary scales
+     * override this method.</p>
      *
-     * @param drawList        список команд
-     * @param target          цель рендера или {@code null} для экрана
-     * @param coordinateScale пикселей цели на единицу UI
-     * @throws UnsupportedOperationException если backend не умеет масштаб, отличный от {@code 1}
+     * @param drawList        command list
+     * @param target          render target, or {@code null} for the screen
+     * @param coordinateScale target pixels per UI unit
+     * @throws UnsupportedOperationException if the backend does not support a scale other than {@code 1}
      */
     default void render(DrawList drawList, RenderTarget target, float coordinateScale) {
         if (Math.abs(coordinateScale - 1.0f) <= 1.0e-4f) {
@@ -108,6 +136,8 @@ public interface RenderBackend {
                 + " does not support scaled offscreen rendering (coordinateScale=" + coordinateScale + ")");
     }
 
-    /** Завершает render frame и сбрасывает временное состояние backend'а. */
+    /**
+     * Ends the render frame and resets transient backend state.
+     */
     void endFrame();
 }

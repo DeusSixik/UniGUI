@@ -1,14 +1,6 @@
 package dev.sixik.unigui.api.scene;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.docs.WikiThrows;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.math.Aabb;
 
 import java.util.Objects;
@@ -59,7 +51,10 @@ public final class ItemNode extends SceneNode {
      * Fallback bounds before the item's model bounds become available.
      */
     private static final Aabb FALLBACK_BOUNDS = new Aabb(-0.5f, -0.5f, -0.5f, 0.5f, 0.5f, 0.5f);
-
+    /**
+     * Cache of the resolved item.
+     */
+    private final ResolvedContent item = new ResolvedContent();
     /**
      * Item ID, or null for native input.
      */
@@ -69,31 +64,9 @@ public final class ItemNode extends SceneNode {
      */
     private Object nativeSource;
     /**
-     * Cache of the resolved item.
-     */
-    private final ResolvedContent item = new ResolvedContent();
-    /**
      * Model placement relative to the local origin.
      */
     private Display display = Display.FIXED;
-
-    /**
-     * Vanilla model placement presets.
-     */
-    public enum Display {
-        /**
-         * Item-frame placement, with flat items upright and block models at half size.
-         */
-        FIXED,
-        /**
-         * Dropped-item placement, typically a quarter to half a block across.
-         */
-        GROUND,
-        /**
-         * Inventory icon placement, with an isometric view of block models.
-         */
-        GUI
-    }
 
     /**
      * Creates a node from an item ID.
@@ -109,6 +82,12 @@ public final class ItemNode extends SceneNode {
     public ItemNode(
             @WikiParameter(description = "item ID such as `minecraft:diamond_sword`.") String id) {
         this.id = requireId(id);
+    }
+
+    /**
+     * Creates an empty node for native input.
+     */
+    private ItemNode() {
     }
 
     /**
@@ -133,9 +112,29 @@ public final class ItemNode extends SceneNode {
     }
 
     /**
-     * Creates an empty node for native input.
+     * Combines model and mesh bounds.
+     *
+     * @param model model bounds.
+     * @param mesh  mesh bounds, or null.
+     * @return the union of the bounds.
      */
-    private ItemNode() {
+    private static Aabb union(Aabb model, Aabb mesh) {
+        if (mesh == null) return model;
+        return new Aabb(Math.min(model.minX(), mesh.minX()), Math.min(model.minY(), mesh.minY()),
+                Math.min(model.minZ(), mesh.minZ()), Math.max(model.maxX(), mesh.maxX()),
+                Math.max(model.maxY(), mesh.maxY()), Math.max(model.maxZ(), mesh.maxZ()));
+    }
+
+    /**
+     * Validates the ID.
+     *
+     * @param id item ID.
+     * @return the ID with surrounding whitespace removed.
+     */
+    private static String requireId(String id) {
+        String trimmed = Objects.requireNonNull(id, "id").trim();
+        if (trimmed.isEmpty()) throw new IllegalArgumentException("Item id is empty");
+        return trimmed;
     }
 
     /**
@@ -265,7 +264,7 @@ public final class ItemNode extends SceneNode {
      *
      * @param platform platform adapter.
      * @return the native item, or null if temporarily unavailable.
-     * @throws IllegalArgumentException if the item is unknown.
+     * @throws IllegalArgumentException      if the item is unknown.
      * @throws UnsupportedOperationException if the platform cannot render scene items.
      */
     @WikiMethod(section = "Resolution", sectionOrder = 30, order = 20,
@@ -307,20 +306,6 @@ public final class ItemNode extends SceneNode {
     }
 
     /**
-     * Combines model and mesh bounds.
-     *
-     * @param model model bounds.
-     * @param mesh mesh bounds, or null.
-     * @return the union of the bounds.
-     */
-    private static Aabb union(Aabb model, Aabb mesh) {
-        if (mesh == null) return model;
-        return new Aabb(Math.min(model.minX(), mesh.minX()), Math.min(model.minY(), mesh.minY()),
-                Math.min(model.minZ(), mesh.minZ()), Math.max(model.maxX(), mesh.maxX()),
-                Math.max(model.maxY(), mesh.maxY()), Math.max(model.maxZ(), mesh.maxZ()));
-    }
-
-    /**
      * Resolves the current source with the given platform.
      *
      * @param platform platform adapter.
@@ -336,18 +321,6 @@ public final class ItemNode extends SceneNode {
     private void sourceChanged() {
         item.reset();
         invalidateContent();
-    }
-
-    /**
-     * Validates the ID.
-     *
-     * @param id item ID.
-     * @return the ID with surrounding whitespace removed.
-     */
-    private static String requireId(String id) {
-        String trimmed = Objects.requireNonNull(id, "id").trim();
-        if (trimmed.isEmpty()) throw new IllegalArgumentException("Item id is empty");
-        return trimmed;
     }
 
     /**
@@ -402,5 +375,23 @@ public final class ItemNode extends SceneNode {
     public ItemNode centerOrigin() {
         super.centerOrigin();
         return this;
+    }
+
+    /**
+     * Vanilla model placement presets.
+     */
+    public enum Display {
+        /**
+         * Item-frame placement, with flat items upright and block models at half size.
+         */
+        FIXED,
+        /**
+         * Dropped-item placement, typically a quarter to half a block across.
+         */
+        GROUND,
+        /**
+         * Inventory icon placement, with an isometric view of block models.
+         */
+        GUI
     }
 }

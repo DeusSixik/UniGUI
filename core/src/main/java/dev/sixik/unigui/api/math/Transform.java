@@ -57,15 +57,15 @@ public final class Transform {
     }
 
     /**
-     * Проверяет, является ли transform единичным: нулевое смещение, единичный масштаб,
-     * нулевой поворот.
+     * Checks whether the transform is an identity transform: zero translation, unit scale,
+     * and zero rotation.
      *
-     * <p>Pivot при единичном transform'е визуально irrelevant: backend применяет
-     * {@code translate(pivot) * scale/rotate * translate(-pivot)}, что при единичных
-     * параметрах сворачивается в identity при любом pivot. Используется горячим
-     * render-путём, чтобы пропускать pivot-коррекцию без аллокаций.</p>
+     * <p>Pivot is visually irrelevant for an identity transform: the backend applies
+     * {@code translate(pivot) * scale/rotate * translate(-pivot)}, which collapses to identity
+     * for any pivot when translation, scale, and rotation are identity. Used by the render hot
+     * path to skip pivot adjustment without allocations.</p>
      *
-     * @return {@code true}, если transform не меняет геометрию
+     * @return {@code true} if the transform does not alter geometry
      */
     public boolean isIdentity() {
         return position.x() == 0.0f

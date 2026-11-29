@@ -1,24 +1,18 @@
 package dev.sixik.unigui.api.posteffect;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 
 /**
- * Bounds UI-слоя, который можно отрисовать во временную текстуру и прогнать через PostEffect.
+ * Bounds of a UI layer that can be rendered into a temporary texture and processed through a PostEffect.
  *
- * <p>Координаты задаются в той же системе, в которой backend уже исполняет {@code DrawList}.
- * Core не хранит window/player/render-hook объектов и поэтому остаётся независимым от Minecraft.</p>
+ * <p>Coordinates are specified in the same coordinate system in which the backend executes {@code DrawList}.
+ * Core does not store window/player/render-hook objects and therefore remains independent of Minecraft.</p>
  *
- * @param x левая координата слоя
- * @param y верхняя координата слоя
- * @param width ширина слоя
- * @param height высота слоя
- * @param scale дополнительный масштаб target'а; {@code 1} означает один texel на одну UI-единицу
+ * @param x      left coordinate of the layer
+ * @param y      top coordinate of the layer
+ * @param width  layer width
+ * @param height layer height
+ * @param scale  additional target scale; {@code 1} means one texel per UI unit
  */
 @WikiPage(
         title = "UiLayerBounds",
@@ -44,7 +38,9 @@ import dev.sixik.unigui.api.docs.WikiSection;
         related = {"UiPostEffectRenderer", "UiPostEffectBackend"}
 )
 public record UiLayerBounds(float x, float y, float width, float height, float scale) {
-    /** Создаёт bounds без дополнительного scale. */
+    /**
+     * Creates bounds without additional scale.
+     */
     @WikiMethod(
             title = "<key:ui.layer.bounds.method.of.title>",
             summary = "<key:ui.layer.bounds.method.of.summary>"
@@ -58,7 +54,9 @@ public record UiLayerBounds(float x, float y, float width, float height, float s
         return new UiLayerBounds(x, y, width, height, 1.0f);
     }
 
-    /** Создаёт bounds полного viewport'а. */
+    /**
+     * Creates bounds covering the full viewport.
+     */
     @WikiMethod(
             title = "<key:ui.layer.bounds.method.viewport.title>",
             summary = "<key:ui.layer.bounds.method.viewport.summary>"
@@ -70,7 +68,13 @@ public record UiLayerBounds(float x, float y, float width, float height, float s
         return of(0.0f, 0.0f, width, height);
     }
 
-    /** @return безопасная ширина не меньше {@code 1} */
+    private static float finite(float value, float fallback) {
+        return Float.isFinite(value) ? value : fallback;
+    }
+
+    /**
+     * @return safe width of at least {@code 1}
+     */
     @WikiMethod(
             title = "<key:ui.layer.bounds.method.safe_width.title>",
             summary = "<key:ui.layer.bounds.method.safe_width.summary>"
@@ -80,7 +84,9 @@ public record UiLayerBounds(float x, float y, float width, float height, float s
         return Math.max(1.0f, finite(width, 1.0f));
     }
 
-    /** @return безопасная высота не меньше {@code 1} */
+    /**
+     * @return safe height of at least {@code 1}
+     */
     @WikiMethod(
             title = "<key:ui.layer.bounds.method.safe_height.title>",
             summary = "<key:ui.layer.bounds.method.safe_height.summary>"
@@ -90,7 +96,9 @@ public record UiLayerBounds(float x, float y, float width, float height, float s
         return Math.max(1.0f, finite(height, 1.0f));
     }
 
-    /** @return безопасный scale не меньше {@code 0.01} */
+    /**
+     * @return safe scale of at least {@code 0.01}
+     */
     @WikiMethod(
             title = "<key:ui.layer.bounds.method.safe_scale.title>",
             summary = "<key:ui.layer.bounds.method.safe_scale.summary>"
@@ -100,7 +108,9 @@ public record UiLayerBounds(float x, float y, float width, float height, float s
         return Math.max(0.01f, finite(scale, 1.0f));
     }
 
-    /** @return ширина offscreen target'а в texel'ах */
+    /**
+     * @return offscreen target width in texels
+     */
     @WikiMethod(
             title = "<key:ui.layer.bounds.method.target_width.title>",
             summary = "<key:ui.layer.bounds.method.target_width.summary>"
@@ -110,7 +120,9 @@ public record UiLayerBounds(float x, float y, float width, float height, float s
         return Math.max(1, Math.round(safeWidth() * safeScale()));
     }
 
-    /** @return высота offscreen target'а в texel'ах */
+    /**
+     * @return offscreen target height in texels
+     */
     @WikiMethod(
             title = "<key:ui.layer.bounds.method.target_height.title>",
             summary = "<key:ui.layer.bounds.method.target_height.summary>"
@@ -118,9 +130,5 @@ public record UiLayerBounds(float x, float y, float width, float height, float s
     @WikiReturn("<key:ui.layer.bounds.method.target_height.return>")
     public int targetHeight() {
         return Math.max(1, Math.round(safeHeight() * safeScale()));
-    }
-
-    private static float finite(float value, float fallback) {
-        return Float.isFinite(value) ? value : fallback;
     }
 }

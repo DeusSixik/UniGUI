@@ -1,35 +1,35 @@
 package dev.sixik.unigui.api.core;
 
 /**
- * Очередь выполнения задач на UI thread.
+ * Task execution queue on the UI thread.
  *
- * <p>Большая часть UI API должна изменяться с одного потока. Dispatcher даёт backend'у способ
- * безопасно принять задачу из любого места, выполнить её на UI thread и, при необходимости,
- * отложить до следующего кадра. Конкретная реализация решает, синхронно ли выполнить задачу,
- * если вызов уже пришёл с UI thread.</p>
+ * <p>Most of the UI API must be mutated from a single thread. The dispatcher gives the backend a
+ * way to safely accept tasks from anywhere, execute them on the UI thread, and defer work to the
+ * next frame when needed. Each implementation decides whether to run a task synchronously when
+ * called from the UI thread.</p>
  */
 public interface UiDispatcher {
     /**
-     * @return {@code true}, если текущий поток является UI thread этого runtime
+     * @return {@code true} if the current thread is the UI thread of this runtime
      */
     boolean isUiThread();
 
     /**
-     * Планирует действие на UI thread.
+     * Schedules an action on the UI thread.
      *
-     * @param action действие; реализация может игнорировать {@code null} или выбросить ошибку
+     * @param action action to run; implementations may ignore {@code null} or throw
      */
     void execute(Runnable action);
 
     /**
-     * Планирует действие на начало следующего UI-кадра.
+     * Schedules an action for the start of the next UI frame.
      *
-     * @param action действие, которое нельзя выполнять в текущей фазе кадра
+     * @param action action that cannot safely execute during the current frame phase
      */
     void executeNextFrame(Runnable action);
 
     /**
-     * Выполняет накопленные задачи, которые уже можно безопасно применить.
+     * Executes queued tasks that are now safe to apply.
      */
     void drain();
 }

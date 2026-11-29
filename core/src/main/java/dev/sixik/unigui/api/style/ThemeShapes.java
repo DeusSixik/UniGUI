@@ -1,8 +1,19 @@
 package dev.sixik.unigui.api.style;
 
+import dev.sixik.unigui.api.docs.AiDoc;
+
 /**
- * Неизменяемая группа геометрических визуальных токенов темы.
+ * Immutable group of geometric visual tokens for a theme.
  */
+@AiDoc(
+        summary = "Immutable group of corner radius and border width design tokens.",
+        purpose = "Provides standardized geometry tokens (`radiusSm`, `radiusMd`, `radiusLg`, `borderWidth`) inside `ThemeTokens`.",
+        useWhen = "Configure or read shared corner radii and border thickness for a `ThemeTokens` snapshot.",
+        criticalRules = {
+                "All shape values must be finite and non-negative.",
+                "Use `toBuilder()` to derive a modified copy without mutating existing snapshots."
+        },
+        related = {"ThemeTokens", "ThemeColors", "ThemeSpacing", "ThemeTypography"})
 public final class ThemeShapes {
     private final float radiusSm;
     private final float radiusMd;
@@ -17,49 +28,56 @@ public final class ThemeShapes {
     }
 
     /**
-     * @return builder с базовыми значениями формы
+     * @return builder initialized with default shape values
      */
     public static Builder builder() {
         return new Builder();
     }
 
+    private static float nonNegative(float value, String name) {
+        if (!Float.isFinite(value) || value < 0.0f) {
+            throw new IllegalArgumentException(name + " must be finite and non-negative");
+        }
+        return value;
+    }
+
     /**
-     * @return builder, инициализированный значениями группы
+     * @return builder initialized with this group's values
      */
     public Builder toBuilder() {
         return new Builder().radiusSm(radiusSm).radiusMd(radiusMd).radiusLg(radiusLg).borderWidth(borderWidth);
     }
 
     /**
-     * @return малый радиус
+     * @return small corner radius
      */
     public float radiusSm() {
         return radiusSm;
     }
 
     /**
-     * @return основной радиус
+     * @return medium (default) corner radius
      */
     public float radiusMd() {
         return radiusMd;
     }
 
     /**
-     * @return большой радиус
+     * @return large corner radius
      */
     public float radiusLg() {
         return radiusLg;
     }
 
     /**
-     * @return стандартная толщина границы
+     * @return default border width
      */
     public float borderWidth() {
         return borderWidth;
     }
 
     /**
-     * Изменяемый сборщик геометрических токенов до публикации снимка.
+     * Mutable builder for geometric tokens prior to publishing an immutable snapshot.
      */
     public static final class Builder {
         private float radiusSm = 3.0f;
@@ -68,7 +86,7 @@ public final class ThemeShapes {
         private float borderWidth = 1.0f;
 
         /**
-         * Задаёт малый радиус.
+         * Sets the small corner radius.
          */
         public Builder radiusSm(float value) {
             radiusSm = value;
@@ -76,7 +94,7 @@ public final class ThemeShapes {
         }
 
         /**
-         * Задаёт основной радиус.
+         * Sets the medium corner radius.
          */
         public Builder radiusMd(float value) {
             radiusMd = value;
@@ -84,7 +102,7 @@ public final class ThemeShapes {
         }
 
         /**
-         * Задаёт большой радиус.
+         * Sets the large corner radius.
          */
         public Builder radiusLg(float value) {
             radiusLg = value;
@@ -92,7 +110,7 @@ public final class ThemeShapes {
         }
 
         /**
-         * Задаёт толщину границы.
+         * Sets the border width.
          */
         public Builder borderWidth(float value) {
             borderWidth = value;
@@ -100,17 +118,10 @@ public final class ThemeShapes {
         }
 
         /**
-         * @return неизменяемая группа форм
+         * @return immutable shape token group
          */
         public ThemeShapes build() {
             return new ThemeShapes(this);
         }
-    }
-
-    private static float nonNegative(float value, String name) {
-        if (!Float.isFinite(value) || value < 0.0f) {
-            throw new IllegalArgumentException(name + " must be finite and non-negative");
-        }
-        return value;
     }
 }

@@ -1,17 +1,12 @@
 package dev.sixik.unigui.api.scene;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.docs.WikiThrows;
+import dev.sixik.unigui.api.docs.*;
 
 import java.util.Objects;
 
-/** A scene and its seekable animation, ready to bind to a viewport or custom controls. */
+/**
+ * A scene and its seekable animation, ready to bind to a viewport or custom controls.
+ */
 @WikiPage(title = "SceneSequence", slug = "scene-sequence", category = "<key:scene.category>", order = 176,
         summary = "<key:scene.sequence.summary>")
 @WikiSection(title = "<key:scene.sequence.playback.title>", order = 10,
@@ -31,7 +26,7 @@ public record SceneSequence(
     /**
      * Creates a sequence from a scene and the timeline that animates it.
      *
-     * @param scene scene containing the animated nodes
+     * @param scene    scene containing the animated nodes
      * @param timeline timeline used to sample a frame
      * @throws NullPointerException if the scene or timeline is null
      */
