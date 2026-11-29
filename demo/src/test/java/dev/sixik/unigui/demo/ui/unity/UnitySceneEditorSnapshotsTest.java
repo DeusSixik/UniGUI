@@ -76,7 +76,7 @@ class UnitySceneEditorSnapshotsTest {
                 options.lighting = mode != UnitySceneViewOptions.DrawMode.WIREFRAME;
             });
             // The Java2D backend cannot create render targets, so the viewport is hidden (it keeps its layout space)
-            // and its painter, which draws the wireframe, light gizmos and handles, is rendered separately on top.
+            // and the outline, light gizmos and handles are rendered separately on top.
             Scene3D viewport = sceneView.viewport();
             renderer.settle(3);
             String name = "unity-scene-" + mode.name().toLowerCase().replace('_', '-');
@@ -87,7 +87,7 @@ class UnitySceneEditorSnapshotsTest {
                 @Override
                 public void render(RenderContext context) {
                     super.render(context);
-                    viewport.painter().paint(context, bounds.width(), bounds.height());
+                    sceneView.paintViewportOverlay(context);
                 }
             };
             overlay.themeEnabled(false);
@@ -170,7 +170,7 @@ class UnitySceneEditorSnapshotsTest {
 
     /**
      * A selected box fog volume beside an unselected fog sphere: the Fog Volume Inspector section, the bright box
-     * bounds, the faint sphere ellipses and both cloud icons drawn by the viewport painter.
+     * bounds, the faint sphere ellipses and both cloud icons drawn by the viewport overlay.
      *
      * @throws IOException if the file was not written
      */
@@ -197,7 +197,7 @@ class UnitySceneEditorSnapshotsTest {
             @Override
             public void render(RenderContext context) {
                 super.render(context);
-                viewport.painter().paint(context, bounds.width(), bounds.height());
+                sceneView.paintViewportOverlay(context);
             }
         };
         overlay.themeEnabled(false);

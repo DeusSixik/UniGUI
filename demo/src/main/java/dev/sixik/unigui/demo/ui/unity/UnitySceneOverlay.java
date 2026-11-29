@@ -6,7 +6,9 @@ import dev.sixik.unigui.api.math.MutableMat4;
 import dev.sixik.unigui.api.math.MutableQuat;
 import dev.sixik.unigui.api.math.MutableVec3;
 import dev.sixik.unigui.api.render.DrawPoint;
+import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.RenderContext;
+import dev.sixik.unigui.api.render.VectorPath;
 import dev.sixik.unigui.api.scene.AmbientLight;
 import dev.sixik.unigui.api.scene.Camera3D;
 import dev.sixik.unigui.api.scene.DirectionalLight;
@@ -18,6 +20,7 @@ import dev.sixik.unigui.api.scene.SceneNode;
 import dev.sixik.unigui.widgets.rendering.Scene3D;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -51,9 +54,6 @@ final class UnitySceneOverlay {
      * Dimmer color for the inner spot cone.
      */
     private static final MutableColor LIGHT_GIZMO_DIM = MutableColor.rgba(1.0f, 0.93f, 0.55f, 0.45f);
-    /**
-     * Faint outline of the object under the pointer.
-     */
     /**
      * Bounds of a selected fog volume.
      */
@@ -109,9 +109,29 @@ final class UnitySceneOverlay {
      */
     private boolean[] facing = new boolean[0];
     /**
+     * Number of active silhouette edges at each welded vertex.
+     */
+    private int[] degree = new int[0];
+    /**
+     * First two active silhouette edges per vertex, used to follow chains through degree-two vertices.
+     */
+    private int[] incidentEdges = new int[0];
+    /**
+     * Whether each edge belongs to the silhouette and has yet to be traced.
+     */
+    private boolean[] untraced = new boolean[0];
+    /**
+     * Scratch path holding the silhouette of one mesh in viewport-local units.
+     */
+    private final VectorPath silhouette = new VectorPath();
+    /**
      * Scratch matrices and vectors reused while drawing.
      */
     private final MutableMat4 world = new MutableMat4();
+    /**
+     * Camera orientation used to resolve the viewing direction in orthographic mode.
+     */
+    private final MutableQuat orientation = new MutableQuat();
     private final MutableVec3 point = new MutableVec3(), projected = new MutableVec3(),
             a = new MutableVec3(), b = new MutableVec3(), normal = new MutableVec3(), eye = new MutableVec3(),
             forward = new MutableVec3();
@@ -145,17 +165,18 @@ final class UnitySceneOverlay {
      * The outline follows each mesh's silhouette: an edge is drawn when one of its two triangles faces the camera and
      * the other faces away, or when it borders a single triangle, as on the rim of a plane. A triangle with world
      * vertices p0, p1, p2 faces the camera when {@code ((p1 - p0) x (p2 - p0)) . (eye - p0) > 0}; only a difference
-     * between neighbours matters, so the test does not depend on the mesh's winding. The lines are drawn on top of
-     * the scene with the UI's line shaders, so the outline stays visible through other objects, as in Unity.
+     * between neighbours matters, so the test does not depend on the mesh's winding. The UI strokes stay visible
+     * through other objects.
      *
-     * @param draw     canvas of the viewport painter
+     * @param draw     viewport-local canvas
      * @param selected selected editor objects
      * @param hovered  object under the pointer, or null
      */
     void paintOutlines(RenderContext draw, Collection<UnitySceneObject> selected, UnitySceneObject hovered) {
+        if (hovered == null && selected.isEmpty()) return;
         Camera3D camera = viewport.camera();
         camera.position(eye);
-        camera.orientation(new MutableQuat()).rotate(0, 0, -1, forward);
+        camera.orientation(orientation).rotate(0, 0, -1, forward);
         if (hovered != null && !selected.contains(hovered)) outlineSubtree(draw, camera, hovered, HOVER, HOVER_WIDTH);
         for (UnitySceneObject object : selected) outlineSubtree(draw, camera, object, SELECTED, OUTLINE_WIDTH);
     }
@@ -183,6 +204,13 @@ final class UnitySceneOverlay {
 
     /**
      * Draws the silhouette edges of one mesh placed by a world matrix.
+     *
+     * @param draw   viewport-local canvas
+     * @param camera viewport camera
+     * @param mesh   geometry providing the silhouette
+     * @param matrix transformation from mesh-local to world space
+     * @param color  stroke color
+     * @param width  stroke width in canvas units
      */
     private void outlineMesh(RenderContext draw, Camera3D camera, Mesh3D mesh, MutableMat4 matrix,
                              MutableColor color, float width) {
@@ -209,16 +237,77 @@ final class UnitySceneOverlay {
         if (facing.length < triangles) facing = new boolean[triangles];
         boolean orthographic = camera.orthographic();
         for (int t = 0; t < triangles; t++) facing[t] = facesEye(mesh, t, orthographic);
-        float cap = width * 0.5f;
+
+        if (degree.length < vertices) {
+            degree = new int[vertices];
+            incidentEdges = new int[vertices * 2];
+        }
+        if (untraced.length < topology.edgeCount) untraced = new boolean[topology.edgeCount];
+        Arrays.fill(degree, 0, vertices, 0);
+        boolean hasSilhouette = false;
         for (int e = 0; e < topology.edgeCount; e++) {
             int a = topology.edges[e * 4], b = topology.edges[e * 4 + 1];
             int first = topology.edges[e * 4 + 2], second = topology.edges[e * 4 + 3];
-            if (second >= 0 && facing[first] == facing[second]) continue;
-            if (Float.isNaN(screen[a * 3 + 2]) || Float.isNaN(screen[b * 3 + 2])) continue;
-            draw.addLine(screen[a * 3], screen[a * 3 + 1], screen[b * 3], screen[b * 3 + 1], color, width);
-            // Round joins: thick segments meeting at an angle would otherwise leave notches.
-            draw.addCircleFilled(screen[a * 3], screen[a * 3 + 1], cap, color, 8);
-            draw.addCircleFilled(screen[b * 3], screen[b * 3 + 1], cap, color, 8);
+            untraced[e] = (second < 0 || facing[first] != facing[second])
+                    && !Float.isNaN(screen[a * 3 + 2]) && !Float.isNaN(screen[b * 3 + 2]);
+            if (!untraced[e]) continue;
+            hasSilhouette = true;
+            addIncidentEdge(a, e);
+            addIncidentEdge(b, e);
+        }
+        if (!hasSilhouette) return;
+
+        VectorPath path = silhouette.clear();
+        // Start at endpoints and junctions so one stroke joins each chain through its degree-two vertices.
+        for (int e = 0; e < topology.edgeCount; e++) {
+            if (!untraced[e]) continue;
+            int a = topology.edges[e * 4], b = topology.edges[e * 4 + 1];
+            if (degree[a] != 2) trace(path, topology, a, e);
+            else if (degree[b] != 2) trace(path, topology, b, e);
+        }
+        // Any remaining edges belong to closed loops.
+        for (int e = 0; e < topology.edgeCount; e++) {
+            if (untraced[e]) trace(path, topology, topology.edges[e * 4], e);
+        }
+        // The projection already uses the clip rectangle's local origin.
+        var bounds = viewport.layoutBounds();
+        draw.path(path, 0, 0, bounds.width(), bounds.height(), Paint.stroke(color, width));
+    }
+
+    /**
+     * Counts a silhouette edge at a vertex and retains the first two incident edges.
+     *
+     * @param vertex welded vertex index
+     * @param edge   silhouette edge index
+     */
+    private void addIncidentEdge(int vertex, int edge) {
+        int count = degree[vertex]++;
+        if (count < 2) incidentEdges[vertex * 2 + count] = edge;
+    }
+
+    /**
+     * Appends a connected subpath ending at a junction, an endpoint or its own starting point.
+     *
+     * @param path     destination for the projected stroke in canvas units
+     * @param topology mesh edge endpoints
+     * @param start    first vertex index
+     * @param edge     first edge index
+     */
+    private void trace(VectorPath path, Topology topology, int start, int edge) {
+        int vertex = start;
+        path.moveTo(screen[vertex * 3], screen[vertex * 3 + 1]);
+        while (untraced[edge]) {
+            untraced[edge] = false;
+            int a = topology.edges[edge * 4], b = topology.edges[edge * 4 + 1];
+            vertex = a == vertex ? b : a;
+            if (vertex == start) {
+                path.close();
+                return;
+            }
+            path.lineTo(screen[vertex * 3], screen[vertex * 3 + 1]);
+            if (degree[vertex] != 2) return;
+            int first = incidentEdges[vertex * 2];
+            edge = first == edge ? incidentEdges[vertex * 2 + 1] : first;
         }
     }
 

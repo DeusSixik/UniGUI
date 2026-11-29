@@ -1,6 +1,9 @@
 package dev.sixik.unigui.demo.ui.unity;
 
 import dev.sixik.unigui.api.core.FrameContext;
+import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.debug.ProfileScope;
+import dev.sixik.unigui.api.debug.UiProfiler;
 import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.PointerButton;
@@ -8,6 +11,11 @@ import dev.sixik.unigui.api.layout.Align;
 import dev.sixik.unigui.api.math.MutableMat4;
 import dev.sixik.unigui.api.math.MutableVec3;
 import dev.sixik.unigui.api.math.Ray;
+import dev.sixik.unigui.api.math.Transform;
+import dev.sixik.unigui.api.render.DrawScope;
+import dev.sixik.unigui.api.render.Paint;
+import dev.sixik.unigui.api.render.RenderContext;
+import dev.sixik.unigui.api.render.TextureHandle;
 import dev.sixik.unigui.api.scene.Camera3D;
 import dev.sixik.unigui.api.scene.Scene;
 import dev.sixik.unigui.api.scene.SceneNode;
@@ -91,9 +99,13 @@ public final class UnityEditorSceneView extends LinearBox {
      */
     private final UnitySceneViewOptions options = new UnitySceneViewOptions();
     /**
-     * Wireframe and light gizmos drawn over the scene.
+     * Outlines and light and fog guides drawn over the scene.
      */
     private final UnitySceneOverlay overlay;
+    /**
+     * Translates viewport-local commands by the layout position in UI units.
+     */
+    private final Transform canvasOffset = new Transform();
     /**
      * Wire color in Wireframe mode, light over the dark background.
      */
@@ -187,19 +199,14 @@ public final class UnityEditorSceneView extends LinearBox {
         viewport.clearColor().set(0.09f, 0.105f, 0.135f, 1.0f);
         viewport.camera().setPerspective((float) Math.toRadians(FIELD_OF_VIEW), 0.05f, 128.0f);
         viewport.layout(style -> style.sizePercent(100.0f, 100.0f));
-        gizmo = new SceneTransformGizmo(viewport);
+        gizmo = new SceneTransformGizmo(viewport, this::invalidateOverlay);
         overlay = new UnitySceneOverlay(viewport);
         // Wireframes are drawn by the scene renderer from the geometry it renders, Minecraft content included.
         Predicate<SceneNode> wireSelected = node -> UnitySceneOverlay.isSelected(node, selectedObjects);
         edgesOnly = new SceneWireframe(WIRE_LIGHT, WIRE_SELECTED, false, wireSelected);
         shadedEdges = new SceneWireframe(WIRE_DARK, WIRE_SELECTED, true, wireSelected);
-        viewport.painter((draw, width, height) -> {
-            overlay.paintOutlines(draw, selectedObjects, hoveredObject());
-            overlay.paintFog(draw, selectedObjects);
-            overlay.paintLights(draw, selectedObjects);
-            gizmo.paint(draw);
-        });
-        viewport.onNodeHover(event -> viewport.requestRender());
+        viewport.renderer((draw, widget) -> compositeViewport(draw));
+        viewport.onNodeHover(event -> invalidateOverlay());
         viewport.onNodeClick(event -> onPick.accept(event.node() == ground ? null : event.node()));
         viewport.on(PointerPressedEvent.TYPE, this::press);
         viewport.on(PointerMovedEvent.TYPE, this::move);
@@ -268,7 +275,59 @@ public final class UnityEditorSceneView extends LinearBox {
             case WIREFRAME -> edgesOnly;
             case SHADED_WIREFRAME -> shadedEdges;
         });
-        viewport.requestRender();
+    }
+
+    /**
+     * Refreshes the viewport's 2D commands while retaining its scene texture.
+     */
+    private void invalidateOverlay() {
+        viewport.invalidate(InvalidationFlags.VISUAL);
+    }
+
+    /**
+     * Draws editor guides with the viewport's camera in local canvas coordinates.
+     *
+     * @param draw canvas with its origin at the viewport's top-left corner
+     */
+    void paintViewportOverlay(RenderContext draw) {
+        try (ProfileScope ignored = UiProfiler.active(uiContext()).scope("UnityScene.outline")) {
+            overlay.paintOutlines(draw, selectedObjects, hoveredObject());
+        }
+        overlay.paintFog(draw, selectedObjects);
+        overlay.paintLights(draw, selectedObjects);
+        gizmo.paint(draw);
+    }
+
+    /**
+     * Draws the cached scene texture and editor guides in the screen's draw list.
+     *
+     * @param draw viewport draw scope in layout coordinates
+     */
+    private void compositeViewport(DrawScope draw) {
+        if (!viewport.displayed()) return;
+        TextureHandle texture = viewport.texture();
+        if (texture == null) return;
+        var bounds = viewport.layoutBounds();
+        draw.texture(texture, bounds.x(), bounds.y(), bounds.width(), bounds.height(), Paint.fill(viewport.tint()));
+
+        RenderContext context = draw.context();
+        canvasOffset.position().set(bounds.x(), bounds.y());
+        context.pushTransform(bounds, viewport.transform());
+        try {
+            context.pushClip(bounds.x(), bounds.y(), bounds.width(), bounds.height());
+            try {
+                context.pushTransform(bounds, canvasOffset);
+                try {
+                    paintViewportOverlay(context);
+                } finally {
+                    context.popTransform();
+                }
+            } finally {
+                context.popClip();
+            }
+        } finally {
+            context.popTransform();
+        }
     }
 
     /**
@@ -371,7 +430,8 @@ public final class UnityEditorSceneView extends LinearBox {
         selectedObjects = next;
         updateGizmoSelection();
         frameButton.enabled(active != null);
-        viewport.requestRender();
+        // The wireframe pass colors selected edges in the scene texture.
+        if (viewport.wireframe() != null) viewport.requestRender();
     }
 
     /**

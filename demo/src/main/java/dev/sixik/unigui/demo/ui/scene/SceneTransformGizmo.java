@@ -319,6 +319,11 @@ public final class SceneTransformGizmo {
     private final int[] axisOrder = {0, 1, 2};
 
     /**
+     * Requests a redraw of the pass that paints the handles.
+     */
+    private final Runnable invalidateOverlay;
+
+    /**
      * Connects the gizmo to the camera and scene redraw requests.
      *
      * @param viewport scene over which the handles are drawn
@@ -328,14 +333,36 @@ public final class SceneTransformGizmo {
     }
 
     /**
+     * Creates handles whose visual changes refresh an independently drawn overlay.
+     *
+     * @param viewport          scene over which the handles are drawn
+     * @param invalidateOverlay redraw callback for the pass that paints the handles
+     */
+    public SceneTransformGizmo(Scene3D viewport, Runnable invalidateOverlay) {
+        this(viewport, false, invalidateOverlay);
+    }
+
+    /**
      * Creates handles with optional absolute limits for the standalone block showcase.
      *
      * @param viewport        scene to which the handles are attached
      * @param limitLocalScale whether to constrain the edited local scale to [0.15, 6]
      */
     SceneTransformGizmo(Scene3D viewport, boolean limitLocalScale) {
+        this(viewport, limitLocalScale, viewport::requestRender);
+    }
+
+    /**
+     * Initializes the projected handle geometry with the selected redraw strategy.
+     *
+     * @param viewport          scene over which the handles are drawn
+     * @param limitLocalScale   whether to constrain local scale to [0.15, 6]
+     * @param invalidateOverlay redraw callback for the pass that paints the handles
+     */
+    private SceneTransformGizmo(Scene3D viewport, boolean limitLocalScale, Runnable invalidateOverlay) {
         this.viewport = viewport;
         this.limitLocalScale = limitLocalScale;
+        this.invalidateOverlay = invalidateOverlay;
         for (MutableVec3[] handle : handles) {
             for (int i = 0; i < handle.length; i++) handle[i] = new MutableVec3();
         }
@@ -444,7 +471,7 @@ public final class SceneTransformGizmo {
     private void invalidateGeometry() {
         sceneRevision = -1;
         hovered = -1;
-        viewport.requestRender();
+        invalidateOverlay.run();
     }
 
     /**
@@ -453,7 +480,7 @@ public final class SceneTransformGizmo {
     public void clearHover() {
         if (hovered == -1) return;
         hovered = -1;
-        viewport.requestRender();
+        invalidateOverlay.run();
     }
 
     /**
@@ -475,7 +502,7 @@ public final class SceneTransformGizmo {
         }
         if (hovered == next) return;
         hovered = next;
-        viewport.requestRender();
+        invalidateOverlay.run();
     }
 
     /**
@@ -525,7 +552,7 @@ public final class SceneTransformGizmo {
                 worldAxis, new MutableVec3().set(worldAxes[(axis + 1) % 3]),
                 new MutableVec3().set(worldAxes[(axis + 2) % 3]),
                 new MutableVec3().set(pivot), new MutableVec3(), startAngle, activeStart, List.copyOf(starts));
-        viewport.requestRender();
+        invalidateOverlay.run();
         return true;
     }
 
@@ -550,7 +577,7 @@ public final class SceneTransformGizmo {
         if (activeStart == null) return false;
         drag = new Drag(DragKind.PLANE, PLANE_HANDLE_BASE + planeAxis, x, y, 0, 0,
                 normal, axisU, axisV, origin, hitPoint, 0, activeStart, List.copyOf(starts));
-        viewport.requestRender();
+        invalidateOverlay.run();
         return true;
     }
 
@@ -572,7 +599,7 @@ public final class SceneTransformGizmo {
         drag = new Drag(DragKind.UNIFORM_SCALE, CENTER_SCALE_HANDLE, x, y, sensitivity, -sensitivity,
                 worldAxis, new MutableVec3(), new MutableVec3(), new MutableVec3().set(pivot),
                 new MutableVec3(), 0, activeStart, List.copyOf(starts));
-        viewport.requestRender();
+        invalidateOverlay.run();
         return true;
     }
 
@@ -873,7 +900,7 @@ public final class SceneTransformGizmo {
         if (drag == null) return;
         drag = null;
         hovered = -1;
-        viewport.requestRender();
+        invalidateOverlay.run();
     }
 
     /**
