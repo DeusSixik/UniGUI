@@ -7,15 +7,14 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
-/** Verifies that fog settings participate in the retained scene lifecycle. */
+/**
+ * Verifies that fog settings participate in the retained scene lifecycle.
+ */
 class FogVolumeTest {
-    /** Tests invalid coefficients before they can reach a GPU uniform.
+    /**
+     * Tests invalid coefficients before they can reach a GPU uniform.
      *
      * @param value negative or nonfinite fog coefficient
      */
@@ -28,7 +27,9 @@ class FogVolumeTest {
         assertThrows(IllegalArgumentException.class, () -> fog.setEdgeSoftness(value));
     }
 
-    /** Checks bounds on smoothing and noise parameters. */
+    /**
+     * Checks bounds on smoothing and noise parameters.
+     */
     @Test
     void noiseAndEdge_outOfRange_rejected() {
         assertThrows(IllegalArgumentException.class, () -> new FogVolume.Noise(1.01f, 1, 0, 0, 0));
@@ -39,7 +40,9 @@ class FogVolumeTest {
         assertThrows(IllegalArgumentException.class, () -> fog.setEdgeSoftness(1.01f));
     }
 
-    /** Checks that fog edits invalidate on-change viewports and that hidden ancestors suppress the volume. */
+    /**
+     * Checks that fog edits invalidate on-change viewports and that hidden ancestors suppress the volume.
+     */
     @Test
     void volume_editAndHide_updatesScene() {
         var fog = new FogVolume(FogVolume.Shape.SPHERE, 0xAA445566, 0.3f);

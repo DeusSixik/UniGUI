@@ -1,8 +1,9 @@
 package dev.sixik.unigui.backend.minecraft_impl;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexSorting;
+import dev.sixik.unigui.api.backend.UniGuiLogger;
+import dev.sixik.unigui.api.backend.UniGuiRuntime;
 import dev.sixik.unigui.api.render.RenderTargetOptions;
 import dev.sixik.unigui.api.render.TextureHandle;
 import net.minecraft.client.Minecraft;
@@ -12,8 +13,6 @@ import net.minecraft.world.entity.LivingEntity;
 import org.joml.Matrix4f;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
-import dev.sixik.unigui.api.backend.UniGuiLogger;
-import dev.sixik.unigui.api.backend.UniGuiRuntime;
 
 import java.nio.IntBuffer;
 import java.util.Collections;
@@ -33,9 +32,13 @@ public final class MinecraftEntityBakeCompat {
     private static final UniGuiLogger LOGGER = UniGuiRuntime.logger(MinecraftEntityBakeCompat.class);
     private static final int ICON_PIXELS = 64;
     private static final int CACHE_CAPACITY = 64;
-    /** Доля иконки, которую занимает модель по большей стороне (остальное — поля). */
+    /**
+     * Доля иконки, которую занимает модель по большей стороне (остальное — поля).
+     */
     private static final float MODEL_FILL = 0.78f;
-    /** Фиксированный лёгкий поворот модели: классический вид «куклы» из инвентаря. */
+    /**
+     * Фиксированный лёгкий поворот модели: классический вид «куклы» из инвентаря.
+     */
     private static final float LOOK_X = 12.0f;
     private static final float LOOK_Y = 6.0f;
 
@@ -108,7 +111,9 @@ public final class MinecraftEntityBakeCompat {
         return target.colorTexture();
     }
 
-    /** Рендерит сущность в новый offscreen-таргет {@code pixels x pixels}. */
+    /**
+     * Рендерит сущность в новый offscreen-таргет {@code pixels x pixels}.
+     */
     private static MinecraftRenderTarget bake(LivingEntity entity, int pixels) {
         Minecraft minecraft = Minecraft.getInstance();
         MinecraftRenderTarget target = new MinecraftRenderTarget(

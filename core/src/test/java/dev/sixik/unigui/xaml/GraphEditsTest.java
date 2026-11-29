@@ -13,10 +13,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 final class GraphEditsTest {
     private static final String COMPONENT = """
@@ -29,7 +26,7 @@ final class GraphEditsTest {
               <Label id="label" text="x"/>
             </Component>""";
 
-    private EditorSession session = EditorSession.create(COMPONENT);
+    private final EditorSession session = EditorSession.create(COMPONENT);
 
     @AfterEach
     void cleanUp() {

@@ -4,24 +4,16 @@ import dev.sixik.unigui.api.scene.StructureNode;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.block.Blocks;
-import org.openjdk.jmh.annotations.Benchmark;
-import org.openjdk.jmh.annotations.BenchmarkMode;
-import org.openjdk.jmh.annotations.Fork;
-import org.openjdk.jmh.annotations.Measurement;
-import org.openjdk.jmh.annotations.Mode;
-import org.openjdk.jmh.annotations.OutputTimeUnit;
-import org.openjdk.jmh.annotations.Param;
-import org.openjdk.jmh.annotations.Scope;
-import org.openjdk.jmh.annotations.Setup;
-import org.openjdk.jmh.annotations.State;
-import org.openjdk.jmh.annotations.Warmup;
+import org.openjdk.jmh.annotations.*;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
-/** Measures client-side section import after terrain generation, with one edited cell per refresh. */
+/**
+ * Measures client-side section import after terrain generation, with one edited cell per refresh.
+ */
 @State(Scope.Thread)
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.MICROSECONDS)
@@ -29,23 +21,37 @@ import java.util.concurrent.TimeUnit;
 @Measurement(iterations = 5, time = 1)
 @Fork(value = 1, jvmArgsAppend = {"-Xms512m", "-Xmx1g"})
 public class TerrainSectionBatchBenchmark {
-    /** Height of the synthetic terrain in sections. */
+    /**
+     * Height of the synthetic terrain in sections.
+     */
     private static final int SECTION_LAYERS = 8;
 
-    /** Number of chunks along each horizontal axis. */
+    /**
+     * Number of chunks along each horizontal axis.
+     */
     @Param({"3", "8"})
     public int chunks;
 
-    /** Original snapshot and snapshot with one altered cell. */
+    /**
+     * Original snapshot and snapshot with one altered cell.
+     */
     private List<StructureNode.SectionUpdate> original, edited;
-    /** Single-section updates corresponding to the two snapshots. */
+    /**
+     * Single-section updates corresponding to the two snapshots.
+     */
     private List<StructureNode.SectionUpdate> originalDelta, editedDelta;
-    /** Persistent structure, initially populated with the original snapshot. */
+    /**
+     * Persistent structure, initially populated with the original snapshot.
+     */
     private StructureNode node;
-    /** Whether the next measured import applies the edited version. */
+    /**
+     * Whether the next measured import applies the edited version.
+     */
     private boolean applyEdit;
 
-    /** Builds both input versions before measurement and populates the initial structure. */
+    /**
+     * Builds both input versions before measurement and populates the initial structure.
+     */
     @Setup
     public void setup() {
         SharedConstants.tryDetectVersion();
@@ -73,7 +79,9 @@ public class TerrainSectionBatchBenchmark {
         applyEdit = true;
     }
 
-    /** @return a fresh structure populated section by section, as in the original demo */
+    /**
+     * @return a fresh structure populated section by section, as in the original demo
+     */
     @Benchmark
     public StructureNode rebuild() {
         StructureNode fresh = new StructureNode(MinecraftScene.PLATFORM);
@@ -84,7 +92,9 @@ public class TerrainSectionBatchBenchmark {
         return fresh;
     }
 
-    /** @return the persistent structure refreshed from a full snapshot containing an edit */
+    /**
+     * @return the persistent structure refreshed from a full snapshot containing an edit
+     */
     @Benchmark
     public StructureNode replaceChangedSnapshot() {
         node.replaceSections(applyEdit ? edited : original);
@@ -92,7 +102,9 @@ public class TerrainSectionBatchBenchmark {
         return node;
     }
 
-    /** @return the persistent structure refreshed from a single-section edit */
+    /**
+     * @return the persistent structure refreshed from a single-section edit
+     */
     @Benchmark
     public StructureNode applyChangedSection() {
         node.applySections(applyEdit ? editedDelta : originalDelta);
@@ -100,7 +112,9 @@ public class TerrainSectionBatchBenchmark {
         return node;
     }
 
-    /** @return the persistent structure after applying the same full snapshot again */
+    /**
+     * @return the persistent structure after applying the same full snapshot again
+     */
     @Benchmark
     public StructureNode replaceIdenticalSnapshot() {
         return node.replaceSections(original);

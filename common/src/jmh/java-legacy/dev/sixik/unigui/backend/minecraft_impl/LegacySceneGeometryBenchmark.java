@@ -5,7 +5,9 @@ import org.openjdk.jmh.annotations.*;
 
 import java.util.concurrent.TimeUnit;
 
-/** Measures CPU capture from a vanilla quad stream through indexed mesh construction. */
+/**
+ * Measures CPU capture from a vanilla quad stream through indexed mesh construction.
+ */
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.MICROSECONDS)
 @State(Scope.Thread)
@@ -13,12 +15,15 @@ import java.util.concurrent.TimeUnit;
 @Measurement(iterations = 5, time = 1)
 @Fork(1)
 public class LegacySceneGeometryBenchmark {
-    /** Simulates small item or larger equipped entity geometry. */
+    /**
+     * Reusable vertex consumer for one captured layer.
+     */
+    private final SceneBlockVertexConsumer vertices = new SceneBlockVertexConsumer();
+    /**
+     * Simulates small item or larger equipped entity geometry.
+     */
     @Param({"32", "256"})
     public int quadCount;
-
-    /** Reusable vertex consumer for one captured layer. */
-    private final SceneBlockVertexConsumer vertices = new SceneBlockVertexConsumer();
 
     /**
      * Captures representative textured quads and builds the indexed surface used by the shadow and color passes.

@@ -2,11 +2,7 @@ package dev.sixik.unigui.api.scene;
 
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.FramePhase;
-import dev.sixik.unigui.api.math.Aabb;
-import dev.sixik.unigui.api.math.MutableMat4;
-import dev.sixik.unigui.api.math.MutableQuat;
-import dev.sixik.unigui.api.math.MutableVec3;
-import dev.sixik.unigui.api.math.Ray;
+import dev.sixik.unigui.api.math.*;
 import dev.sixik.unigui.widgets.rendering.Scene3D;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -15,16 +11,65 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Общая логика {@link StructureNode} на платформе со строковыми состояниями.
  */
 class StructureNodeTest {
+    /**
+     * Compares a grid traversal against closed AABBs using the original section and cell order.
+     *
+     * @param structure structure containing the candidate cells
+     * @param ray       normalized local ray
+     * @param limit     inclusive maximum hit distance in scene units
+     */
+    private static void assertMatchesCellScan(StructureNode structure, Ray ray, double limit) {
+        MutableVec3 actual = new MutableVec3(7, 8, 9);
+        MutableVec3 expected = new MutableVec3(7, 8, 9);
+        double best = Double.POSITIVE_INFINITY;
+        for (StructureNode.Section section : structure.sections()) {
+            int x = section.minBlockX(), y = section.minBlockY(), z = section.minBlockZ();
+            int upperY = (int) Math.min((long) structure.topVisibleY() + 1, y + 16);
+            double sectionEntry = ray.intersectAabb(x, y, z, x + 16, upperY, z + 16);
+            if (sectionEntry > limit || sectionEntry >= best) continue;
+            for (int index = 0; index < StructureNode.Section.VOLUME; index++) {
+                if (section.state(index) == null) continue;
+                int bx = x + StructureNode.Section.localX(index);
+                int by = y + StructureNode.Section.localY(index);
+                int bz = z + StructureNode.Section.localZ(index);
+                if (by >= upperY) continue;
+                double distance = ray.intersectAabb(bx, by, bz, bx + 1, by + 1, bz + 1);
+                if (distance <= limit && distance < best) {
+                    best = distance;
+                    expected.set(bx, by, bz);
+                }
+            }
+        }
+        var origin = ray.origin(new MutableVec3());
+        var direction = ray.direction(new MutableVec3());
+        // Both implementations derive the distance from the same cell plane and divide at double precision.
+        assertEquals(best, structure.intersectPickBounds(ray, 0, limit, actual), 0.0,
+                () -> "origin=" + origin + ", direction=" + direction + ", limit=" + limit);
+        assertArrayEquals(new float[]{expected.x(), expected.y(), expected.z()}, new float[]{actual.x(), actual.y(), actual.z()},
+                0.0f, () -> "origin=" + origin + ", direction=" + direction + ", limit=" + limit);
+    }
+
+    /**
+     * Creates an update with one occupied cell at the section origin.
+     *
+     * @param x     section X
+     * @param y     section Y
+     * @param z     section Z
+     * @param state input block state for the first cell
+     * @return the replacement update
+     */
+    private static StructureNode.SectionUpdate sectionUpdate(int x, int y, int z, String state) {
+        Object[] cells = new Object[StructureNode.Section.VOLUME];
+        cells[0] = state;
+        return new StructureNode.SectionUpdate(x, y, z, cells);
+    }
+
     @AfterEach
     void uninstall() {
         ScenePlatform.install(null);
@@ -121,7 +166,7 @@ class StructureNodeTest {
     @Test
     void nativeBlocks_passThroughPlatformWithMetadata() {
         StructureNode structure = new StructureNode(new FakePlatform());
-        structure.setBlock(0, 0, 0, (Object) "wool", 14).setBlock(1, 0, 0, (Object) "stone");
+        structure.setBlock(0, 0, 0, "wool", 14).setBlock(1, 0, 0, (Object) "stone");
 
         assertEquals("native:wool@14", structure.block(0, 0, 0));
         assertEquals("native:stone", structure.block(1, 0, 0));
@@ -150,7 +195,9 @@ class StructureNodeTest {
         assertEquals(0, structure.sections().size());
     }
 
-    /** Проверяет границы для picking и отсечения после удаления крайнего блока. */
+    /**
+     * Проверяет границы для picking и отсечения после удаления крайнего блока.
+     */
     @Test
     void bounds_whenRemovingOuterBlocks_shrinksAndClears() {
         StructureNode structure = new StructureNode(new FakePlatform());
@@ -164,7 +211,9 @@ class StructureNodeTest {
         assertNull(structure.bounds());
     }
 
-    /** Проверяет отсечение слоёв, изменение границ и перестроение граней на стыке секций. */
+    /**
+     * Проверяет отсечение слоёв, изменение границ и перестроение граней на стыке секций.
+     */
     @Test
     void setTopVisibleY_atSectionBoundary_updatesVisibleBlocksAndBounds() {
         StructureNode structure = new StructureNode(new FakePlatform());
@@ -188,7 +237,9 @@ class StructureNodeTest {
         assertEquals(new Aabb(0, 15, 0, 1, 17, 1), structure.bounds());
     }
 
-    /** Проверяет время открытия слоёв и сохранение конечного среза. */
+    /**
+     * Проверяет время открытия слоёв и сохранение конечного среза.
+     */
     @Test
     void playAssembly_withNegativeAndHiddenLayers_revealsOnlyTheRequestedSlice() {
         Scene3D viewport = new Scene3D();
@@ -210,7 +261,9 @@ class StructureNodeTest {
         assertNull(structure.visibleBlock(0, 4, 0));
     }
 
-    /** Проверяет замену активной анимации мгновенным показом и проверку аргументов. */
+    /**
+     * Проверяет замену активной анимации мгновенным показом и проверку аргументов.
+     */
     @Test
     void playAssembly_whenReplacedWithZeroDuration_keepsNewLimit() {
         Scene3D viewport = new Scene3D();
@@ -225,7 +278,9 @@ class StructureNodeTest {
         assertEquals(-5, structure.topVisibleY());
     }
 
-    /** Проверяет дальность от мировых границ и совместимость с послойным просмотром. */
+    /**
+     * Проверяет дальность от мировых границ и совместимость с послойным просмотром.
+     */
     @Test
     void distantMesh_forTransformedStructure_switchesByWorldDistanceAndRespectsSlice() {
         Mesh3D proxy = new Mesh3D(new float[]{0, 0, 0, 2, 0, 0, 0, 1, 0}, null, null, null, new int[]{0, 1, 2});
@@ -247,7 +302,9 @@ class StructureNodeTest {
         assertNull(structure.distantMesh(eye, world));
     }
 
-    /** Проверяет свободные ячейки, срез высоты и координаты видимого блока. */
+    /**
+     * Проверяет свободные ячейки, срез высоты и координаты видимого блока.
+     */
     @Test
     void pick_onSparseStructure_findsNearestVisibleCell() {
         StructureNode structure = new StructureNode(new FakePlatform());
@@ -270,7 +327,9 @@ class StructureNodeTest {
         assertNull(picker.pick(scene, camera, 25, 50, cell));
     }
 
-    /** Checks tie order at a voxel corner and includes cells touched only along a face. */
+    /**
+     * Checks tie order at a voxel corner and includes cells touched only along a face.
+     */
     @Test
     void pick_onGridBoundaries_preservesClosedCellIntersectionsAndTieOrder() {
         StructureNode structure = new StructureNode(new FakePlatform())
@@ -293,7 +352,9 @@ class StructureNodeTest {
         assertArrayEquals(new float[]{16, -1, -1}, new float[]{cell.x(), cell.y(), cell.z()}, 0.0f);
     }
 
-    /** Checks local hit coordinates and world-space clipping through the public picker. */
+    /**
+     * Checks local hit coordinates and world-space clipping through the public picker.
+     */
     @Test
     void pick_withMirroredNonuniformScale_respectsCameraClipPlanes() {
         StructureNode structure = new StructureNode(new FakePlatform()).setBlock(1, 2, 3, "minecraft:stone");
@@ -313,7 +374,9 @@ class StructureNodeTest {
         assertNull(picker.pick(scene, camera, 50, 50, cell));
     }
 
-    /** Compares grid traversal with exhaustive closed-box intersections at non-integral and exact grid positions. */
+    /**
+     * Compares grid traversal with exhaustive closed-box intersections at non-integral and exact grid positions.
+     */
     @Test
     void pick_onRandomRays_matchesExhaustiveCellScan() {
         var random = new Random(480729);
@@ -336,7 +399,9 @@ class StructureNodeTest {
         }
     }
 
-    /** Checks compatibility at the extremes of ray and block coordinate precision. */
+    /**
+     * Checks compatibility at the extremes of ray and block coordinate precision.
+     */
     @Test
     void pick_withExtremeCoordinates_matchesExhaustiveCellScan() {
         int x = (1 << 24) + 2;
@@ -353,51 +418,15 @@ class StructureNodeTest {
         assertMatchesCellScan(structure, ray, Double.POSITIVE_INFINITY);
     }
 
-    /**
-     * Compares a grid traversal against closed AABBs using the original section and cell order.
-     *
-     * @param structure structure containing the candidate cells
-     * @param ray normalized local ray
-     * @param limit inclusive maximum hit distance in scene units
-     */
-    private static void assertMatchesCellScan(StructureNode structure, Ray ray, double limit) {
-        MutableVec3 actual = new MutableVec3(7, 8, 9);
-        MutableVec3 expected = new MutableVec3(7, 8, 9);
-        double best = Double.POSITIVE_INFINITY;
-        for (StructureNode.Section section : structure.sections()) {
-            int x = section.minBlockX(), y = section.minBlockY(), z = section.minBlockZ();
-            int upperY = (int) Math.min((long) structure.topVisibleY() + 1, y + 16);
-            double sectionEntry = ray.intersectAabb(x, y, z, x + 16, upperY, z + 16);
-            if (sectionEntry > limit || sectionEntry >= best) continue;
-            for (int index = 0; index < StructureNode.Section.VOLUME; index++) {
-                if (section.state(index) == null) continue;
-                int bx = x + StructureNode.Section.localX(index);
-                int by = y + StructureNode.Section.localY(index);
-                int bz = z + StructureNode.Section.localZ(index);
-                if (by >= upperY) continue;
-                double distance = ray.intersectAabb(bx, by, bz, bx + 1, by + 1, bz + 1);
-                if (distance <= limit && distance < best) {
-                    best = distance;
-                    expected.set(bx, by, bz);
-                }
-            }
-        }
-        var origin = ray.origin(new MutableVec3());
-        var direction = ray.direction(new MutableVec3());
-        // Both implementations derive the distance from the same cell plane and divide at double precision.
-        assertEquals(best, structure.intersectPickBounds(ray, 0, limit, actual), 0.0,
-                () -> "origin=" + origin + ", direction=" + direction + ", limit=" + limit);
-        assertArrayEquals(new float[]{expected.x(), expected.y(), expected.z()}, new float[]{actual.x(), actual.y(), actual.z()},
-                0.0f, () -> "origin=" + origin + ", direction=" + direction + ", limit=" + limit);
-    }
-
     @Test
     void sections_viewIsReadOnly() {
         StructureNode structure = new StructureNode(new FakePlatform()).setBlock(0, 0, 0, "minecraft:stone");
         assertThrows(UnsupportedOperationException.class, () -> structure.sections().clear());
     }
 
-    /** Checks the independent cache revision, including geometry changes at a block entity boundary. */
+    /**
+     * Checks the independent cache revision, including geometry changes at a block entity boundary.
+     */
     @Test
     void blockGeometryRevision_tracksBakingInputsAndIgnoresSceneProperties() {
         StructureNode structure = new StructureNode(new FakePlatform()).setBlock(15, 0, 0, "minecraft:chest")
@@ -422,7 +451,9 @@ class StructureNodeTest {
         assertEquals(geometry + 1, structure.blockGeometryRevision());
     }
 
-    /** Checks replacement, removal and mesh invalidation at a negative section boundary. */
+    /**
+     * Checks replacement, removal and mesh invalidation at a negative section boundary.
+     */
     @Test
     void setSection_whenReplacingBlocks_preservesCompatibleEntitiesAndInvalidatesNeighborsOnce() {
         StructureNode structure = new StructureNode(new FakePlatform());
@@ -458,7 +489,9 @@ class StructureNodeTest {
         assertThrows(IllegalArgumentException.class, () -> structure.setSection(0, 0, 0, new Object[1]));
     }
 
-    /** Checks that overlapping neighborhoods invalidate each affected section only once per batch. */
+    /**
+     * Checks that overlapping neighborhoods invalidate each affected section only once per batch.
+     */
     @Test
     void applySections_invalidatesOnlyChangedSectionsAndTheirNeighbors() {
         FakePlatform platform = new FakePlatform();
@@ -502,7 +535,9 @@ class StructureNodeTest {
         assertEquals(revision + 2, scene.revision());
     }
 
-    /** Checks explicit removals, omitted sections, the block count and the cached bounds after import. */
+    /**
+     * Checks explicit removals, omitted sections, the block count and the cached bounds after import.
+     */
     @Test
     void replaceSections_removesOmittedSectionsAndAcceptsAnEmptySnapshot() {
         var left = sectionUpdate(-2, 0, 0, "minecraft:stone");
@@ -532,7 +567,9 @@ class StructureNodeTest {
         assertEquals(revision + 3, scene.revision());
     }
 
-    /** Checks that invalid input is rejected before committing blocks or updating existing block entities. */
+    /**
+     * Checks that invalid input is rejected before committing blocks or updating existing block entities.
+     */
     @Test
     void applySections_rejectsInvalidInputBeforeApplyingAnyEdits() {
         FakePlatform platform = new FakePlatform();
@@ -556,27 +593,12 @@ class StructureNodeTest {
     }
 
     /**
-     * Creates an update with one occupied cell at the section origin.
-     *
-     * @param x section X
-     * @param y section Y
-     * @param z section Z
-     * @param state input block state for the first cell
-     * @return the replacement update
-     */
-    private static StructureNode.SectionUpdate sectionUpdate(int x, int y, int z, String state) {
-        Object[] cells = new Object[StructureNode.Section.VOLUME];
-        cells[0] = state;
-        return new StructureNode.SectionUpdate(x, y, z, cells);
-    }
-
-    /**
      * Платформа на строках: состояние — текст блока, воздух — {@code minecraft:air}, block entity есть у сундуков.
      */
     private static final class FakePlatform implements ScenePlatform {
+        private final List<String> blockEntityPositions = new ArrayList<>();
         private int blockCalls;
         private boolean ready = true;
-        private final List<String> blockEntityPositions = new ArrayList<>();
 
         @Override
         public Object resolveBlock(BlockSpec spec) {
@@ -587,7 +609,8 @@ class StructureNodeTest {
 
         @Override
         public Object nativeBlock(Object block, int meta) {
-            if ("minecraft:invalid_native_state".equals(block)) throw new IllegalArgumentException("Invalid native state");
+            if ("minecraft:invalid_native_state".equals(block))
+                throw new IllegalArgumentException("Invalid native state");
             if (block instanceof String state && state.startsWith("minecraft:")) return state;
             return "native:" + block + (meta >= 0 ? "@" + meta : "");
         }

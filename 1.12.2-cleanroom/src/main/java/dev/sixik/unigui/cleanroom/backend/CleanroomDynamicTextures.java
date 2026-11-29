@@ -1,8 +1,8 @@
 package dev.sixik.unigui.cleanroom.backend;
 
-import dev.sixik.unigui.backend.shared.PixelFormats;
 import dev.sixik.unigui.api.render.TextureHandle;
 import dev.sixik.unigui.api.render.TextureOptions;
+import dev.sixik.unigui.backend.shared.PixelFormats;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.texture.AbstractTexture;

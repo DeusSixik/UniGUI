@@ -13,23 +13,60 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
-/** Checks viewport-independent voxel connectivity and camera-specific visibility without a GPU. */
+/**
+ * Checks viewport-independent voxel connectivity and camera-specific visibility without a GPU.
+ */
 final class SceneTerrainOcclusionTest {
-    /** Initializes vanilla block states for the real opacity predicate. */
+    /**
+     * Initializes vanilla block states for the real opacity predicate.
+     */
     @BeforeAll
     static void bootstrap() {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
     }
 
-    /** A cell in one half of a divided tunnel cannot reach the other entrance. */
+    /**
+     * @return three contiguous sections with a west tunnel and two solid sections east of it
+     */
+    private static StructureNode corridor() {
+        Object[] tunnel = solidSection();
+        for (int x = 0; x < 16; x++) tunnel[StructureNode.Section.index(x, 8, 8)] = null;
+        return new StructureNode(MinecraftScene.PLATFORM).setSection(-1, 0, 0, tunnel)
+                .setSection(0, 0, 0, solidSection())
+                .setSection(1, 0, 0, solidSection());
+    }
+
+    /**
+     * @return a new section full of stone
+     */
+    private static Object[] solidSection() {
+        Object[] section = new Object[StructureNode.Section.VOLUME];
+        Arrays.fill(section, Blocks.STONE.defaultBlockState());
+        return section;
+    }
+
+    /**
+     * Runs the color-pass query for a test camera.
+     *
+     * @param test      the visibility cache under test
+     * @param scene     enclosing scene kept alive for the duration of the query
+     * @param structure terrain used for visibility
+     * @param camera    view to query
+     * @return visible grid or frustum-only fallback
+     */
+    private static SceneTerrainOcclusion.Grid visible(SceneTerrainOcclusion test, Scene scene,
+                                                      StructureNode structure, Camera3D camera) {
+        assertSame(scene, structure.scene());
+        return test.visible(structure, structure.worldMatrix(new MutableMat4()),
+                camera.viewProjection(new MutableMat4()), camera.position(new MutableVec3()));
+    }
+
+    /**
+     * A cell in one half of a divided tunnel cannot reach the other entrance.
+     */
     @Test
     void sectionLinks_disconnectedTunnels_doNotConnectOppositeFaces() {
         Object[] stone = solidSection();
@@ -49,7 +86,9 @@ final class SceneTerrainOcclusionTest {
         assertEquals(allExceptBottom, sliced.fromFace(1));
     }
 
-    /** A wall remains visible and changing blocks in it invalidates the cached camera visibility. */
+    /**
+     * A wall remains visible and changing blocks in it invalidates the cached camera visibility.
+     */
     @Test
     void visible_closedWall_keepsTheWallAndRevealsBehindItAfterAnEdit() {
         StructureNode structure = corridor();
@@ -73,7 +112,9 @@ final class SceneTerrainOcclusionTest {
         assertTrue(after.keeps(hidden));
     }
 
-    /** A path that goes east and then doubles back west cannot be followed by a view ray. */
+    /**
+     * A path that goes east and then doubles back west cannot be followed by a view ray.
+     */
     @Test
     void visible_windingRoute_skipsSectionsThatRequireBacktracking() {
         StructureNode structure = new StructureNode(MinecraftScene.PLATFORM);
@@ -91,7 +132,9 @@ final class SceneTerrainOcclusionTest {
         assertFalse(visible.keeps(target));
     }
 
-    /** A camera entering a solid cell or clipping through a wall uses frustum-only rendering. */
+    /**
+     * A camera entering a solid cell or clipping through a wall uses frustum-only rendering.
+     */
     @Test
     void visible_outsideOrNearPlaneTouchesOpaqueBlock_returnsFallback() {
         StructureNode structure = corridor().setPosition(10, 2, -3);
@@ -104,7 +147,9 @@ final class SceneTerrainOcclusionTest {
         assertNull(visible(test, scene, structure, camera.setPosition(1.5f, 21f, 5.5f)));
     }
 
-    /** Glass, water and partial blocks remain open to conservative graph traversal. */
+    /**
+     * Glass, water and partial blocks remain open to conservative graph traversal.
+     */
     @Test
     void isOpaque_acceptsOnlyFullOpaqueModels() {
         assertTrue(SceneTerrainOcclusion.isOpaque(Blocks.STONE.defaultBlockState()));
@@ -113,37 +158,5 @@ final class SceneTerrainOcclusionTest {
         assertFalse(SceneTerrainOcclusion.isOpaque(Blocks.STONE_SLAB.defaultBlockState()));
         assertFalse(SceneTerrainOcclusion.isOpaque(Blocks.BARRIER.defaultBlockState()));
         assertFalse(SceneTerrainOcclusion.isOpaque(null));
-    }
-
-    /** @return three contiguous sections with a west tunnel and two solid sections east of it */
-    private static StructureNode corridor() {
-        Object[] tunnel = solidSection();
-        for (int x = 0; x < 16; x++) tunnel[StructureNode.Section.index(x, 8, 8)] = null;
-        return new StructureNode(MinecraftScene.PLATFORM).setSection(-1, 0, 0, tunnel)
-                .setSection(0, 0, 0, solidSection())
-                .setSection(1, 0, 0, solidSection());
-    }
-
-    /** @return a new section full of stone */
-    private static Object[] solidSection() {
-        Object[] section = new Object[StructureNode.Section.VOLUME];
-        Arrays.fill(section, Blocks.STONE.defaultBlockState());
-        return section;
-    }
-
-    /**
-     * Runs the color-pass query for a test camera.
-     *
-     * @param test the visibility cache under test
-     * @param scene enclosing scene kept alive for the duration of the query
-     * @param structure terrain used for visibility
-     * @param camera view to query
-     * @return visible grid or frustum-only fallback
-     */
-    private static SceneTerrainOcclusion.Grid visible(SceneTerrainOcclusion test, Scene scene,
-                                                       StructureNode structure, Camera3D camera) {
-        assertSame(scene, structure.scene());
-        return test.visible(structure, structure.worldMatrix(new MutableMat4()),
-                camera.viewProjection(new MutableMat4()), camera.position(new MutableVec3()));
     }
 }

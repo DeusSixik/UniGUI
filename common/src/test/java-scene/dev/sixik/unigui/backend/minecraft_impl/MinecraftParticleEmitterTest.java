@@ -8,26 +8,29 @@ import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
-/** Tests the absolute-time schedule before the version-specific renderer samples native sprites. */
+/**
+ * Tests the absolute-time schedule before the version-specific renderer samples native sprites.
+ */
 final class MinecraftParticleEmitterTest {
-    /** Tolerance for seconds calculated with nonbinary birth intervals. */
+    /**
+     * Tolerance for seconds calculated with nonbinary birth intervals.
+     */
     private static final double EPSILON = 1e-12;
 
-    /** Initializes vanilla's registry for ParticleOptions. */
+    /**
+     * Initializes vanilla's registry for ParticleOptions.
+     */
     @BeforeAll
     static void bootstrap() {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
     }
 
-    /** The start is inclusive, the end exclusive, and old particles expire independently of emission. */
+    /**
+     * The start is inclusive, the end exclusive, and old particles expire independently of emission.
+     */
     @Test
     void emissionLimit_atBoundaries_includesOnlyScheduledBirths() {
         var emitter = new MinecraftParticleEmitter(ParticleTypes.FLAME, 4, 4.5, 10);
@@ -42,7 +45,9 @@ final class MinecraftParticleEmitterTest {
         assertEquals(limit, emitter.setTime(5).firstEmission(limit, 0.3));
     }
 
-    /** Timeline seeks restore the same ages, even when the display skips over the births. */
+    /**
+     * Timeline seeks restore the same ages, even when the display skips over the births.
+     */
     @Test
     void seek_afterForwardAndBackwardsJump_restoresAgesAndInvalidatesScene() {
         var emitter = new MinecraftParticleEmitter(ParticleTypes.SMOKE, 2, 6, 8);
@@ -63,7 +68,9 @@ final class MinecraftParticleEmitterTest {
         assertEquals(age, emitter.age(limit - 2), EPSILON);
     }
 
-    /** An ongoing source samples a bounded number of recent births. */
+    /**
+     * An ongoing source samples a bounded number of recent births.
+     */
     @Test
     void firstEmission_continuousSource_boundsWorkAtLateTimes() {
         var emitter = new MinecraftParticleEmitter(ParticleTypes.ASH, 0, Double.POSITIVE_INFINITY, 128);
@@ -73,7 +80,9 @@ final class MinecraftParticleEmitterTest {
         assertEquals(32, limit - emitter.firstEmission(limit, 0.25));
     }
 
-    /** Invalid configuration and particles with a different renderer are rejected. */
+    /**
+     * Invalid configuration and particles with a different renderer are rejected.
+     */
     @Test
     void configuration_invalidInputsAreRejected() {
         assertFalse(MinecraftParticleEmitter.supports(ParticleTypes.ELDER_GUARDIAN));
@@ -89,7 +98,9 @@ final class MinecraftParticleEmitterTest {
                 () -> new MinecraftParticleEmitter.Motion(0, 0, 0, -1, 0, 1));
     }
 
-    /** The renderer setting is opt-in and changes invalidate retained viewport output. */
+    /**
+     * The renderer setting is opt-in and changes invalidate retained viewport output.
+     */
     @Test
     void softParticles_changedSettings_invalidateSceneAndCanBeDisabled() {
         var emitter = new MinecraftParticleEmitter(ParticleTypes.SMOKE, 0, 1, 12);
@@ -108,7 +119,9 @@ final class MinecraftParticleEmitterTest {
         assertTrue(scene.revision() > revision);
     }
 
-    /** Invalid depth fades, billboard scales and alpha values cannot reach the shader. */
+    /**
+     * Invalid depth fades, billboard scales and alpha values cannot reach the shader.
+     */
     @Test
     void softParticles_invalidSettingsRejected() {
         assertThrows(IllegalArgumentException.class,

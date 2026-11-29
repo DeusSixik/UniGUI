@@ -2,20 +2,34 @@ package dev.sixik.unigui.backend.minecraft_impl;
 
 import java.util.Arrays;
 
-/** Free byte ranges of one terrain buffer, ordered by offset and coalesced after release. */
+/**
+ * Free byte ranges of one terrain buffer, ordered by offset and coalesced after release.
+ */
 final class TerrainBufferRanges {
-    /** Total capacity in bytes. */
+    /**
+     * Total capacity in bytes.
+     */
     private final int capacity;
-    /** Start offsets of live free ranges. */
+    /**
+     * Start offsets of live free ranges.
+     */
     private int[] offsets = new int[16];
-    /** Length in bytes of each free range. */
+    /**
+     * Length in bytes of each free range.
+     */
     private int[] lengths = new int[16];
-    /** Number of entries in both arrays. */
+    /**
+     * Number of entries in both arrays.
+     */
     private int count = 1;
-    /** Largest available contiguous range, in bytes. */
+    /**
+     * Largest available contiguous range, in bytes.
+     */
     private int largest;
 
-    /** @param capacity initial free span, in bytes */
+    /**
+     * @param capacity initial free span, in bytes
+     */
     TerrainBufferRanges(int capacity) {
         this.capacity = capacity;
         lengths[0] = largest = capacity;
@@ -89,7 +103,9 @@ final class TerrainBufferRanges {
         }
     }
 
-    /** @return true when the entire page is free */
+    /**
+     * @return true when the entire page is free
+     */
     boolean empty() {
         return largest == capacity;
     }

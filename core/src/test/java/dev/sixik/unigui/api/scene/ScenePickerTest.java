@@ -4,12 +4,18 @@ import dev.sixik.unigui.api.math.Aabb;
 import dev.sixik.unigui.api.math.MutableQuat;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 class ScenePickerTest {
     private static final Aabb BOX = new Aabb(-1, -1, -1, 1, 1, 1);
     private final Camera3D camera = new Camera3D().setViewport(100, 100).setOrthographic(4, 1, 10);
     private final ScenePicker picker = new ScenePicker();
+
+    private static SceneNode triangle() {
+        return new SceneNode().setMesh(new Mesh3D(new float[]{-1, -1, 0, 1, -1, 0, -1, 1, 0},
+                null, null, null, new int[]{0, 1, 2}));
+    }
 
     @Test
     void pick_scaledParents_selectsByWorldDistanceAndIgnoresHiddenBranch() {
@@ -59,10 +65,5 @@ class ScenePickerTest {
         beforeNear.setPosition(0, 0, -1);
         assertSame(beforeNear, picker.pick(scene, camera, 40, 60));
         assertNull(picker.pick(scene, camera, Float.NaN, 50));
-    }
-
-    private static SceneNode triangle() {
-        return new SceneNode().setMesh(new Mesh3D(new float[]{-1, -1, 0, 1, -1, 0, -1, 1, 0},
-                null, null, null, new int[]{0, 1, 2}));
     }
 }

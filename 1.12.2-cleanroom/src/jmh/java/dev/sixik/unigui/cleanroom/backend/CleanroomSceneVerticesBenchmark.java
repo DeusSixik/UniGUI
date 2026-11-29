@@ -12,7 +12,9 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.concurrent.TimeUnit;
 
-/** CPU cost of decoding and building a 256-vertex native model layer, without a GL context. */
+/**
+ * CPU cost of decoding and building a 256-vertex native model layer, without a GL context.
+ */
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.MICROSECONDS)
 @State(Scope.Thread)
@@ -20,17 +22,27 @@ import java.util.concurrent.TimeUnit;
 @Measurement(iterations = 5, time = 1)
 @Fork(1)
 public class CleanroomSceneVerticesBenchmark {
-    /** Four vertices per quad, with 64 quads in the sample layer. */
+    /**
+     * Four vertices per quad, with 64 quads in the sample layer.
+     */
     private static final int VERTICES = 256;
-    /** Decoder used for each captured layer. */
+    /**
+     * Decoder used for each captured layer.
+     */
     private final CleanroomSceneVertices decoder = new CleanroomSceneVertices();
-    /** Nonuniform model pose in scene units. */
+    /**
+     * Nonuniform model pose in scene units.
+     */
     private final MutableMat4 pose = new MutableMat4()
             .setTransform(new MutableVec3(1, 2, 3), new MutableQuat(), new MutableVec3(1, 2, 0.5f));
-    /** Native-order model vertex stream. */
+    /**
+     * Native-order model vertex stream.
+     */
     private ByteBuffer data;
 
-    /** Prepares one native-format sample outside the timed benchmark. */
+    /**
+     * Prepares one native-format sample outside the timed benchmark.
+     */
     @Setup
     public void setup() {
         var format = DefaultVertexFormats.ITEM;
@@ -43,7 +55,9 @@ public class CleanroomSceneVerticesBenchmark {
         data.flip();
     }
 
-    /** @return the indexed model layer consumed by the renderer */
+    /**
+     * @return the indexed model layer consumed by the renderer
+     */
     @Benchmark
     public Mesh3D decodeLayer() {
         var out = new LegacySceneQuads();

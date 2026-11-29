@@ -1,11 +1,11 @@
 package dev.sixik.unigui.widgets.minecraft;
 
-import dev.sixik.unigui.demo.ui.DemoAssets;
-import dev.sixik.unigui.demo.ui.scene.SceneShowcase;
-import dev.sixik.unigui.backend.minecraft_impl.MinecraftClientCompat;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.backend.minecraft_impl.MinecraftClientCompat;
+import dev.sixik.unigui.demo.ui.DemoAssets;
 import dev.sixik.unigui.demo.ui.minecraft.DemoMinecraft;
 import dev.sixik.unigui.demo.ui.minecraft.DemoMinecraftHost;
+import dev.sixik.unigui.demo.ui.scene.SceneShowcase;
 import dev.sixik.unigui.demo.ui.scene.SceneTutorialPlayer.Sequence;
 import dev.sixik.unigui.tests.SceneFurnaceTutorial;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
@@ -37,6 +37,27 @@ public final class MinecraftDemoHost implements DemoMinecraftHost {
         DemoAssets.provider(MinecraftDemoAssets::load);
     }
 
+    private static ItemStack stack(SampleItem item) {
+        // В 26.x до загрузки мира компоненты предметов не привязаны и ItemStack создать нельзя.
+        if (!MinecraftClientCompat.itemsReady()) return ItemStack.EMPTY;
+        return switch (item) {
+            case DIAMOND -> new ItemStack(Items.DIAMOND);
+            case IRON_INGOT -> new ItemStack(Items.IRON_INGOT);
+            case WORN_PICKAXE -> {
+                ItemStack worn = new ItemStack(Items.DIAMOND_PICKAXE);
+                worn.setDamageValue(900);
+                yield worn;
+            }
+            case HEALING_POTION -> MinecraftDemoCompat.healingPotion();
+            case BOW -> new ItemStack(Items.BOW);
+            case EMERALD -> new ItemStack(Items.EMERALD);
+            case ENCHANTED_SWORD -> MinecraftDemoCompat.enchantedSword();
+            case CLOCK -> new ItemStack(Items.CLOCK);
+            case COMPASS -> new ItemStack(Items.COMPASS);
+            case CHEST -> new ItemStack(Blocks.CHEST);
+        };
+    }
+
     @Override
     public String platform() {
         return "Minecraft 1.20+";
@@ -52,7 +73,9 @@ public final class MinecraftDemoHost implements DemoMinecraftHost {
         return SceneShowcase.Blocks.MODERN;
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public List<String> sceneElementIds(SceneElementKind kind) {
         return switch (kind) {
@@ -121,26 +144,5 @@ public final class MinecraftDemoHost implements DemoMinecraftHost {
     @Override
     public Widget texturePicker(OverlayLayer overlay) {
         return MinecraftWidgets.texturePicker().overlayLayer(overlay);
-    }
-
-    private static ItemStack stack(SampleItem item) {
-        // В 26.x до загрузки мира компоненты предметов не привязаны и ItemStack создать нельзя.
-        if (!MinecraftClientCompat.itemsReady()) return ItemStack.EMPTY;
-        return switch (item) {
-            case DIAMOND -> new ItemStack(Items.DIAMOND);
-            case IRON_INGOT -> new ItemStack(Items.IRON_INGOT);
-            case WORN_PICKAXE -> {
-                ItemStack worn = new ItemStack(Items.DIAMOND_PICKAXE);
-                worn.setDamageValue(900);
-                yield worn;
-            }
-            case HEALING_POTION -> MinecraftDemoCompat.healingPotion();
-            case BOW -> new ItemStack(Items.BOW);
-            case EMERALD -> new ItemStack(Items.EMERALD);
-            case ENCHANTED_SWORD -> MinecraftDemoCompat.enchantedSword();
-            case CLOCK -> new ItemStack(Items.CLOCK);
-            case COMPASS -> new ItemStack(Items.COMPASS);
-            case CHEST -> new ItemStack(Blocks.CHEST);
-        };
     }
 }

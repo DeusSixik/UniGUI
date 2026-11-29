@@ -27,6 +27,10 @@ final class SceneSoftParticleShaders {
             };
             """;
     /**
+     * Positions the card in camera space and supplies texture coordinates for the scene target's depth.
+     */
+    static final String VERTEX = vertex(330, false);
+    /**
      * The cloud's alpha is {@code 1 - smoothstep(r - 0.24, r, length(p))}, where {@code p} is
      * centered billboard UV in [-1, 1] and {@code r} is the seeded radius perturbed by two scales
      * of value noise. A short fade at the billboard boundary keeps even the largest clouds seamless.
@@ -62,11 +66,19 @@ final class SceneSoftParticleShaders {
             }
             #endif
             """;
+    /**
+     * Multiplies sprite alpha by {@code smoothstep(0, r, s-p)} for surface distance s, fragment
+     * distance p and configured fade r. Clear depth indicates no opaque surface. Color is premultiplied.
+     * A hard sprite uses the nearest base-level texel at {@code floor(uv * size)}, where {@code uv}
+     * is the interpolated atlas coordinate and {@code size} is the atlas extent in texels.
+     */
+    static final String FRAGMENT = fragment(330, false);
 
     /**
-     * Positions the card in camera space and supplies texture coordinates for the scene target's depth.
+     * This class stores shader source only.
      */
-    static final String VERTEX = vertex(330, false);
+    private SceneSoftParticleShaders() {
+    }
 
     /**
      * @param version      GLSL language version
@@ -134,14 +146,6 @@ final class SceneSoftParticleShaders {
     }
 
     /**
-     * Multiplies sprite alpha by {@code smoothstep(0, r, s-p)} for surface distance s, fragment
-     * distance p and configured fade r. Clear depth indicates no opaque surface. Color is premultiplied.
-     * A hard sprite uses the nearest base-level texel at {@code floor(uv * size)}, where {@code uv}
-     * is the interpolated atlas coordinate and {@code size} is the atlas extent in texels.
-     */
-    static final String FRAGMENT = fragment(330, false);
-
-    /**
      * @param version      GLSL language version
      * @param forwardDepth whether to convert sampled scene depth into reverse depth
      * @return full depth-fading fragment source
@@ -207,11 +211,5 @@ final class SceneSoftParticleShaders {
     private static String header(int version, boolean forwardDepth, boolean proceduralClouds) {
         return "#version " + version + "\n#define FORWARD_DEPTH " + (forwardDepth ? "1\n" : "0\n")
                 + "#define PROCEDURAL_CLOUDS " + (proceduralClouds ? "1\n" : "0\n");
-    }
-
-    /**
-     * This class stores shader source only.
-     */
-    private SceneSoftParticleShaders() {
     }
 }

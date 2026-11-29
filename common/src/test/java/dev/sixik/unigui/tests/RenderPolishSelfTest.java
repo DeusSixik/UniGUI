@@ -1,15 +1,8 @@
 package dev.sixik.unigui.tests;
 
-import dev.sixik.unigui.api.math.MutableColor;
-import dev.sixik.unigui.api.render.BlendMode;
-import dev.sixik.unigui.api.render.DrawCommand;
-import dev.sixik.unigui.api.render.DrawCommandType;
-import dev.sixik.unigui.api.render.DrawList;
-import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderBackend;
-import dev.sixik.unigui.api.render.RenderTarget;
 import dev.sixik.unigui.api.core.FrameContext;
+import dev.sixik.unigui.api.math.MutableColor;
+import dev.sixik.unigui.api.render.*;
 import dev.sixik.unigui.api.text.FontFace;
 import dev.sixik.unigui.api.text.FontMetrics;
 import dev.sixik.unigui.api.text.RichText;
@@ -23,6 +16,18 @@ public final class RenderPolishSelfTest {
     public static void main(String[] args) {
         new RenderPolishSelfTest().run();
         System.out.println("RenderPolishSelfTest passed");
+    }
+
+    private static void assertClose(float expected, float actual, String message) {
+        if (Math.abs(expected - actual) > EPSILON) {
+            throw new AssertionError(message + ": expected " + expected + ", got " + actual);
+        }
+    }
+
+    private static void assertTrue(boolean value, String message) {
+        if (!value) {
+            throw new AssertionError(message);
+        }
     }
 
     private void run() {
@@ -170,18 +175,6 @@ public final class RenderPolishSelfTest {
 
         @Override
         public void endFrame() {
-        }
-    }
-
-    private static void assertClose(float expected, float actual, String message) {
-        if (Math.abs(expected - actual) > EPSILON) {
-            throw new AssertionError(message + ": expected " + expected + ", got " + actual);
-        }
-    }
-
-    private static void assertTrue(boolean value, String message) {
-        if (!value) {
-            throw new AssertionError(message);
         }
     }
 }

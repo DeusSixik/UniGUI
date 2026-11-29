@@ -6,12 +6,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import dev.sixik.unigui.api.math.MutableMat4;
 import dev.sixik.unigui.api.render.RenderTargetOptions;
-import dev.sixik.unigui.api.scene.LightNode;
-import dev.sixik.unigui.api.scene.LocalLight;
-import dev.sixik.unigui.api.scene.Scene;
-import dev.sixik.unigui.api.scene.SceneNode;
-import dev.sixik.unigui.api.scene.SpotLight;
-import dev.sixik.unigui.api.scene.SpotShadows;
+import dev.sixik.unigui.api.scene.*;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -55,10 +50,6 @@ final class SceneLocalLights implements AutoCloseable {
      */
     private final ByteBuffer bytes = ByteBuffer.allocateDirect(UNIFORM_BYTES).order(ByteOrder.nativeOrder());
     /**
-     * Traversal callback reused across frames.
-     */
-    private final Consumer<SceneNode> collect = this::collect;
-    /**
      * Device uniform range for the current color pass, or null before upload.
      */
     private GpuBufferSlice uniforms;
@@ -74,6 +65,10 @@ final class SceneLocalLights implements AutoCloseable {
      * Number of projected textures to bind.
      */
     private int maskCount;
+    /**
+     * Traversal callback reused across frames.
+     */
+    private final Consumer<SceneNode> collect = this::collect;
     /**
      * Number of completed spotlight shadow maps to bind.
      */

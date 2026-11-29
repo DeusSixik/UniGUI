@@ -23,6 +23,36 @@ public final class ScrollViewWrapSelfTest {
         System.out.println("ScrollViewWrapSelfTest passed");
     }
 
+    private static float maxScrollY(float measureWidth, float arrangeWidth, boolean nested) {
+        HBox grid = new HBox();
+        grid.spacing(8.0f);
+        grid.layout(s -> s.widthPercent(100.0f).flexWrap(FlexWrap.WRAP).padding(8.0f, 6.0f, 8.0f, 6.0f));
+        for (int i = 0; i < 7; i++) {
+            Box card = new Box();
+            card.layout(s -> s.size(100.0f, 140.0f).flexGrow(0.0f).flexShrink(0.0f));
+            grid.addChild(card);
+        }
+        ScrollView scroll;
+        if (nested) {
+            VBox content = new VBox();
+            content.spacing(0.0f);
+            content.layout(s -> s.widthPercent(100.0f).flexGrow(0.0f).flexShrink(0.0f));
+            content.addChild(grid);
+            scroll = new ScrollView(content);
+        } else {
+            scroll = new ScrollView(grid);
+        }
+        scroll.overlayScrollBars(false);
+        scroll.layout(s -> s.sizePercent(100.0f, 100.0f));
+        scroll.measure(new LayoutContext(measureWidth, 200.0f));
+        scroll.arrange(new MutableRect(0.0f, 0.0f, arrangeWidth, 200.0f));
+        return scroll.maxScrollY();
+    }
+
+    private static void expect(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+
     private void run() {
         for (boolean nested : new boolean[]{false, true}) {
             float reference = maxScrollY(400.0f, 400.0f, nested);
@@ -42,7 +72,9 @@ public final class ScrollViewWrapSelfTest {
         }
     }
 
-    /** Дерево с длинной строкой в панели с горизонтальной прокруткой: узкая панель прокручивается по X. */
+    /**
+     * Дерево с длинной строкой в панели с горизонтальной прокруткой: узкая панель прокручивается по X.
+     */
     private void testTreeScrollsHorizontallyWhenNarrow() {
         TreeView tree = new TreeView();
         // Не flexGrow: растущий ребёнок при измерении без ограничения ширины давал бы 0 в ширину строки.
@@ -72,35 +104,5 @@ public final class ScrollViewWrapSelfTest {
         expect(tree.layoutBounds().x() + tree.layoutBounds().width() >= 899.0f
                         && tree.layoutBounds().x() >= 15.5f,
                 "The tree should stretch to the whole viewport when it fits");
-    }
-
-    private static float maxScrollY(float measureWidth, float arrangeWidth, boolean nested) {
-        HBox grid = new HBox();
-        grid.spacing(8.0f);
-        grid.layout(s -> s.widthPercent(100.0f).flexWrap(FlexWrap.WRAP).padding(8.0f, 6.0f, 8.0f, 6.0f));
-        for (int i = 0; i < 7; i++) {
-            Box card = new Box();
-            card.layout(s -> s.size(100.0f, 140.0f).flexGrow(0.0f).flexShrink(0.0f));
-            grid.addChild(card);
-        }
-        ScrollView scroll;
-        if (nested) {
-            VBox content = new VBox();
-            content.spacing(0.0f);
-            content.layout(s -> s.widthPercent(100.0f).flexGrow(0.0f).flexShrink(0.0f));
-            content.addChild(grid);
-            scroll = new ScrollView(content);
-        } else {
-            scroll = new ScrollView(grid);
-        }
-        scroll.overlayScrollBars(false);
-        scroll.layout(s -> s.sizePercent(100.0f, 100.0f));
-        scroll.measure(new LayoutContext(measureWidth, 200.0f));
-        scroll.arrange(new MutableRect(0.0f, 0.0f, arrangeWidth, 200.0f));
-        return scroll.maxScrollY();
-    }
-
-    private static void expect(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
     }
 }

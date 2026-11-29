@@ -177,12 +177,18 @@ public final class PathAntiAliasingSelfTest {
         }
     }
 
-    /** Накопитель вершин для проверок. */
+    /**
+     * Накопитель вершин для проверок.
+     */
     private static final class Capture implements PathAntiAliasing.VertexSink {
         private float[] x = new float[256];
         private float[] y = new float[256];
         private float[] coverage = new float[256];
         private int size;
+
+        private static boolean near(float a, float b) {
+            return Math.abs(a - b) < 1.0e-5f;
+        }
 
         @Override
         public void vertex(float vx, float vy, float vc) {
@@ -232,10 +238,6 @@ public final class PathAntiAliasingSelfTest {
             float max = Float.NEGATIVE_INFINITY;
             for (int i = 0; i < size; i++) if (near(coverage[i], level)) max = Math.max(max, y[i]);
             return max;
-        }
-
-        private static boolean near(float a, float b) {
-            return Math.abs(a - b) < 1.0e-5f;
         }
     }
 }

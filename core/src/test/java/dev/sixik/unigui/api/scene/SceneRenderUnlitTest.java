@@ -5,16 +5,15 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
-/** Tests the temporary flat lighting used by editor viewports with lights turned off. */
+/**
+ * Tests the temporary flat lighting used by editor viewports with lights turned off.
+ */
 class SceneRenderUnlitTest {
-    /** Inside the pass the scene reads as unlit and light nodes are skipped; afterwards nothing changed. */
+    /**
+     * Inside the pass the scene reads as unlit and light nodes are skipped; afterwards nothing changed.
+     */
     @Test
     void renderUnlit_hidesLightsOnlyDuringThePass() {
         AmbientLight ambient = new AmbientLight(0x336699, 0.3f);
@@ -50,7 +49,9 @@ class SceneRenderUnlitTest {
         assertEquals(List.of(group, lamp, child), visited);
     }
 
-    /** A failing pass still restores the lit state, and nested passes stay unlit until the outer one ends. */
+    /**
+     * A failing pass still restores the lit state, and nested passes stay unlit until the outer one ends.
+     */
     @Test
     void renderUnlit_restoresAfterExceptionsAndNesting() {
         DirectionalLight sun = new DirectionalLight(1, -1, 0, 0xFFFFFF, 1);

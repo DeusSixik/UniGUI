@@ -1,14 +1,6 @@
 package dev.sixik.unigui.tests;
 
-import dev.sixik.unigui.api.layout.Align;
-import dev.sixik.unigui.api.layout.AlignContent;
-import dev.sixik.unigui.api.layout.FlexDirection;
-import dev.sixik.unigui.api.layout.FlexWrap;
-import dev.sixik.unigui.api.layout.Justify;
-import dev.sixik.unigui.api.layout.LayoutSize;
-import dev.sixik.unigui.api.layout.LayoutStyle;
-import dev.sixik.unigui.api.layout.PositionType;
-import dev.sixik.unigui.api.layout.SizeValue;
+import dev.sixik.unigui.api.layout.*;
 import dev.sixik.unigui.api.layout.v3.LayoutInput;
 import dev.sixik.unigui.api.layout.v3.LayoutNode;
 import dev.sixik.unigui.api.layout.v3.LayoutOutput;
@@ -32,53 +24,11 @@ public final class FlexConformanceSelfTest {
         new FlexConformanceSelfTest().run();
     }
 
-    private void run() {
-        for (Case kase : cases()) {
-            LayoutOutput output = WebLayoutEngine.INSTANCE.compute(
-                    kase.root(), LayoutInput.of(kase.availableWidth(), kase.availableHeight()));
-            for (Map.Entry<String, float[]> expected : kase.expected().entrySet()) {
-                LayoutResult result = output.result(
-                        dev.sixik.unigui.api.layout.v3.LayoutNodeId.of(expected.getKey()));
-                float[] bounds = expected.getValue();
-                expect(result != null
-                                && near(result.x(), bounds[0])
-                                && near(result.y(), bounds[1])
-                                && near(result.width(), bounds[2])
-                                && near(result.height(), bounds[3]),
-                        kase.name() + " [" + expected.getKey() + "] expected "
-                                + bounds[0] + "," + bounds[1] + " " + bounds[2] + "x" + bounds[3]
-                                + " but was " + describe(result));
-            }
-        }
-        System.out.println("FlexConformanceSelfTest passed");
-    }
-
     private static String describe(LayoutResult result) {
         if (result == null) {
             return "missing";
         }
         return result.x() + "," + result.y() + " " + result.width() + "x" + result.height();
-    }
-
-    private List<Case> cases() {
-        List<Case> output = new ArrayList<>();
-        output.add(justifyStart());
-        output.add(justifyCenter());
-        output.add(justifySpaceBetween());
-        output.add(justifySpaceAround());
-        output.add(alignStretch());
-        output.add(alignCenter());
-        output.add(wrapTwoLines());
-        output.add(growSplit());
-        output.add(shrinkScaled());
-        output.add(percentAndMinMax());
-        output.add(marginPadding());
-        output.add(columnReverse());
-        output.add(orderSort());
-        output.add(alignContentCenter());
-        output.add(absoluteOverlay());
-        output.add(nestedColumnInRow());
-        return output;
     }
 
     private static Case justifyStart() {
@@ -325,10 +275,6 @@ public final class FlexConformanceSelfTest {
         return new float[]{x, y, width, height};
     }
 
-    private record Case(String name, LayoutNode root, float availableWidth, float availableHeight,
-                         Map<String, float[]> expected) {
-    }
-
     private static void expect(boolean condition, String message) {
         if (!condition) {
             throw new AssertionError(message);
@@ -337,5 +283,51 @@ public final class FlexConformanceSelfTest {
 
     private static boolean near(float actual, float expected) {
         return Math.abs(actual - expected) < 0.01f;
+    }
+
+    private void run() {
+        for (Case kase : cases()) {
+            LayoutOutput output = WebLayoutEngine.INSTANCE.compute(
+                    kase.root(), LayoutInput.of(kase.availableWidth(), kase.availableHeight()));
+            for (Map.Entry<String, float[]> expected : kase.expected().entrySet()) {
+                LayoutResult result = output.result(
+                        dev.sixik.unigui.api.layout.v3.LayoutNodeId.of(expected.getKey()));
+                float[] bounds = expected.getValue();
+                expect(result != null
+                                && near(result.x(), bounds[0])
+                                && near(result.y(), bounds[1])
+                                && near(result.width(), bounds[2])
+                                && near(result.height(), bounds[3]),
+                        kase.name() + " [" + expected.getKey() + "] expected "
+                                + bounds[0] + "," + bounds[1] + " " + bounds[2] + "x" + bounds[3]
+                                + " but was " + describe(result));
+            }
+        }
+        System.out.println("FlexConformanceSelfTest passed");
+    }
+
+    private List<Case> cases() {
+        List<Case> output = new ArrayList<>();
+        output.add(justifyStart());
+        output.add(justifyCenter());
+        output.add(justifySpaceBetween());
+        output.add(justifySpaceAround());
+        output.add(alignStretch());
+        output.add(alignCenter());
+        output.add(wrapTwoLines());
+        output.add(growSplit());
+        output.add(shrinkScaled());
+        output.add(percentAndMinMax());
+        output.add(marginPadding());
+        output.add(columnReverse());
+        output.add(orderSort());
+        output.add(alignContentCenter());
+        output.add(absoluteOverlay());
+        output.add(nestedColumnInRow());
+        return output;
+    }
+
+    private record Case(String name, LayoutNode root, float availableWidth, float availableHeight,
+                        Map<String, float[]> expected) {
     }
 }

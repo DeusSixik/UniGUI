@@ -2,12 +2,7 @@ package dev.sixik.unigui.backend.minecraft_impl;
 
 import dev.sixik.unigui.api.math.Frustum3D;
 import dev.sixik.unigui.api.math.MutableMat4;
-import dev.sixik.unigui.api.scene.Camera3D;
-import dev.sixik.unigui.api.scene.FogVolume;
-import dev.sixik.unigui.api.scene.LightNode;
-import dev.sixik.unigui.api.scene.PointLight;
-import dev.sixik.unigui.api.scene.SpotLight;
-import dev.sixik.unigui.api.scene.SpotShadows;
+import dev.sixik.unigui.api.scene.*;
 import org.junit.jupiter.api.Test;
 
 import java.nio.ByteBuffer;
@@ -15,12 +10,18 @@ import java.nio.ByteOrder;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Checks CPU staging layout consumed by the scene shaders of both render backends. */
+/**
+ * Checks CPU staging layout consumed by the scene shaders of both render backends.
+ */
 final class SceneEnvironmentDataTest {
-    /** Precision allows a few float rounding steps during RGB normalization and cosine evaluation. */
+    /**
+     * Precision allows a few float rounding steps during RGB normalization and cosine evaluation.
+     */
     private static final float EPSILON = 1e-6f;
 
-    /** Ensures one light entry occupies the same byte size for both light types. */
+    /**
+     * Ensures one light entry occupies the same byte size for both light types.
+     */
     @Test
     void writeLight_afterSpotToPointChange_clearsProjectionAndSamplerData() {
         var data = new SceneLightData();
@@ -57,7 +58,9 @@ final class SceneEnvironmentDataTest {
         }
     }
 
-    /** Checks the std140 frame header and the inverse transformation of the visible fog volume. */
+    /**
+     * Checks the std140 frame header and the inverse transformation of the visible fog volume.
+     */
     @Test
     void writeFog_visibleVolume_packsCameraAndInverseLocalTransform() {
         var data = new SceneFogData();

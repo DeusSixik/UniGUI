@@ -2,37 +2,63 @@ package dev.sixik.unigui.backend.minecraft_impl;
 
 import dev.sixik.unigui.api.scene.StructureNode;
 
-/** Stores which section faces each connected group of non-opaque cells can reach. */
+/**
+ * Stores which section faces each connected group of non-opaque cells can reach.
+ */
 final class TerrainSectionLinks {
-    /** Six faces in opposite pairs: -X/+X, -Y/+Y, -Z/+Z. */
+    /**
+     * Six faces in opposite pairs: -X/+X, -Y/+Y, -Z/+Z.
+     */
     static final int FACE_COUNT = 6;
-    /** Bitmask of all six faces. */
+    /**
+     * Bitmask of all six faces.
+     */
     private static final int ALL_FACES = (1 << FACE_COUNT) - 1;
-    /** Cell marker for opaque geometry. */
-    private static final byte OPAQUE = -1;
-    /** Cell marker for open space still awaiting a connected component. */
-    private static final byte UNVISITED = -2;
-    /** Work marker for a voxel already queued in the current component. */
-    private static final byte QUEUED = -3;
-    /** Index delta between neighboring voxels in section-local Y/Z/X order. */
-    private static final int[] NEIGHBOR = {-1, 1, -256, 256, -16, 16};
-    /** Boundary face mask for each of the 4096 voxel indices. */
-    private static final byte[] BOUNDARY = makeBoundaries();
-    /** Shared connectivity of an entirely open section, including absent sections. */
+    /**
+     * Shared connectivity of an entirely open section, including absent sections.
+     */
     static final TerrainSectionLinks OPEN = new TerrainSectionLinks(null, (1L << 36) - 1, (byte) ALL_FACES);
-    /** Shared connectivity of a fully opaque section. */
+    /**
+     * Cell marker for opaque geometry.
+     */
+    private static final byte OPAQUE = -1;
+    /**
+     * Cell marker for open space still awaiting a connected component.
+     */
+    private static final byte UNVISITED = -2;
+    /**
+     * Work marker for a voxel already queued in the current component.
+     */
+    private static final byte QUEUED = -3;
+    /**
+     * Index delta between neighboring voxels in section-local Y/Z/X order.
+     */
+    private static final int[] NEIGHBOR = {-1, 1, -256, 256, -16, 16};
+    /**
+     * Boundary face mask for each of the 4096 voxel indices.
+     */
+    private static final byte[] BOUNDARY = makeBoundaries();
+    /**
+     * Shared connectivity of a fully opaque section.
+     */
     private static final TerrainSectionLinks CLOSED = new TerrainSectionLinks(null, 0, OPAQUE);
-    /** Face mask or OPAQUE per voxel in a mixed section, null for the uniform cases. */
+    /**
+     * Face mask or OPAQUE per voxel in a mixed section, null for the uniform cases.
+     */
     private final byte[] cells;
-    /** Six rows of six bits, indexed by the incoming face. */
+    /**
+     * Six rows of six bits, indexed by the incoming face.
+     */
     private final long connections;
-    /** Cell mask or OPAQUE used for a uniform section. */
+    /**
+     * Cell mask or OPAQUE used for a uniform section.
+     */
     private final byte uniformCell;
 
     /**
      * Stores a completed section flood fill.
      *
-     * @param cells voxel masks in Y/Z/X order, null for a uniform section
+     * @param cells       voxel masks in Y/Z/X order, null for a uniform section
      * @param connections packed face-to-face rows, from negative X through positive Z
      * @param uniformCell voxel value when the section is uniform
      */
@@ -40,26 +66,6 @@ final class TerrainSectionLinks {
         this.cells = cells;
         this.connections = connections;
         this.uniformCell = uniformCell;
-    }
-
-    /**
-     * Reads the exit mask of a specific open voxel for a camera inside this section.
-     *
-     * @param cell index in section-local Y/Z/X order
-     * @return mask of the faces reachable from this cell, or zero for opaque cells
-     */
-    int fromCell(int cell) {
-        return Math.max(0, cells == null ? uniformCell : cells[cell]);
-    }
-
-    /**
-     * Extracts the six-bit row at offset {@code face * FACE_COUNT}.
-     *
-     * @param face incoming face index from zero through five
-     * @return mask of faces reachable by any component that touches the incoming face
-     */
-    int fromFace(int face) {
-        return (int) (connections >>> (face * FACE_COUNT)) & ALL_FACES;
     }
 
     /**
@@ -85,18 +91,44 @@ final class TerrainSectionLinks {
         return masks;
     }
 
-    /** Reuses a work array and queue across section bakes on the render thread. */
+    /**
+     * Reads the exit mask of a specific open voxel for a camera inside this section.
+     *
+     * @param cell index in section-local Y/Z/X order
+     * @return mask of the faces reachable from this cell, or zero for opaque cells
+     */
+    int fromCell(int cell) {
+        return Math.max(0, cells == null ? uniformCell : cells[cell]);
+    }
+
+    /**
+     * Extracts the six-bit row at offset {@code face * FACE_COUNT}.
+     *
+     * @param face incoming face index from zero through five
+     * @return mask of faces reachable by any component that touches the incoming face
+     */
+    int fromFace(int face) {
+        return (int) (connections >>> (face * FACE_COUNT)) & ALL_FACES;
+    }
+
+    /**
+     * Reuses a work array and queue across section bakes on the render thread.
+     */
     static final class Builder {
-        /** Mutable voxel classifications and completed face masks. */
+        /**
+         * Mutable voxel classifications and completed face masks.
+         */
         private final byte[] work = new byte[StructureNode.Section.VOLUME];
-        /** Cell indices of the current connected component, in flood-fill order. */
+        /**
+         * Cell indices of the current connected component, in flood-fill order.
+         */
         private final int[] queue = new int[StructureNode.Section.VOLUME];
 
         /**
          * Floods each non-opaque component and gives its face mask to every voxel in the component.
          * A component touching several faces adds links from each one to all the others.
          *
-         * @param section occupied section with native block states
+         * @param section   occupied section with native block states
          * @param lastLayer last local Y included in the current visible slice, from zero through fifteen
          * @return immutable connectivity data for this section revision
          */

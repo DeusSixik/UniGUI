@@ -1,35 +1,27 @@
 package dev.sixik.unigui.cleanroom.backend;
 
 import dev.sixik.unigui.api.core.FrameContext;
+import dev.sixik.unigui.api.debug.ProfileScope;
+import dev.sixik.unigui.api.debug.UiProfiler;
 import dev.sixik.unigui.api.math.MutableColor;
-import dev.sixik.unigui.api.posteffect.UiLayerBounds;
-import dev.sixik.unigui.api.posteffect.UiPostEffectBackend;
-import dev.sixik.unigui.api.posteffect.UiPostEffectBlendMode;
-import dev.sixik.unigui.api.posteffect.UiPostEffectChain;
-import dev.sixik.unigui.api.posteffect.UiPostEffectPass;
-import dev.sixik.unigui.api.posteffect.UiPostEffectRegistry;
-import dev.sixik.unigui.api.posteffect.UiPostEffects;
-import dev.sixik.unigui.api.render.shaders.ShaderDrawOptions;
-import dev.sixik.unigui.impl.render.RenderTargetCache;
 import dev.sixik.unigui.api.math.MutableRect;
+import dev.sixik.unigui.api.posteffect.*;
 import dev.sixik.unigui.api.render.*;
+import dev.sixik.unigui.api.render.shaders.ShaderDrawOptions;
 import dev.sixik.unigui.api.text.FontFace;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.text.TextRun;
-import dev.sixik.unigui.backend.shared.LegacyGlSceneRenderer;
 import dev.sixik.unigui.backend.minecraft_impl.GlSceneRenderer;
-import dev.sixik.unigui.impl.render.DrawBatch;
-import dev.sixik.unigui.impl.render.DrawBatcher;
-import dev.sixik.unigui.impl.render.ScissorStack;
-import dev.sixik.unigui.impl.render.SimpleDrawBatcher;
+import dev.sixik.unigui.backend.shared.LegacyGlSceneRenderer;
+import dev.sixik.unigui.impl.render.*;
 import dev.sixik.unigui.impl.text.TextEngine;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.item.ItemStack;
-import net.minecraft.client.renderer.OpenGlHelper;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import net.minecraft.client.renderer.GlStateManager;
 import org.lwjgl.opengl.GL11;
 
 import java.util.List;
@@ -73,14 +65,18 @@ public final class CleanroomGuiRenderBackend implements RenderBackend, UiPostEff
     private final LegacyGlSceneRenderer sceneRenderer =
             new LegacyGlSceneRenderer(CleanroomGuiRenderBackend::sceneFramebuffer, CleanroomTextures::sceneTexture,
                     CleanroomScene.PLATFORM);
-    /**
-     * Shader pipeline for clients with OpenGL 3.2, created on first scene render.
-     */
-    private GlSceneRenderer advancedSceneRenderer;
     private final RenderTargetCache postEffectLayerTargets = new RenderTargetCache(this);
     private final RenderTargetCache postEffectPingTargets = new RenderTargetCache(this);
     private final DrawList postEffectPassList = new DrawList();
     private final DrawList postEffectCompositeList = new DrawList();
+    /**
+     * Profiler for the screen work currently using this backend.
+     */
+    private UiProfiler profiler = UiProfiler.NOOP;
+    /**
+     * Shader pipeline for clients with OpenGL 3.2, created on first scene render.
+     */
+    private GlSceneRenderer advancedSceneRenderer;
     private boolean shaderDrawn;
     private boolean postEffectsBroken;
     private FontFace defaultFont = MinecraftFonts.defaultFace();
@@ -91,6 +87,37 @@ public final class CleanroomGuiRenderBackend implements RenderBackend, UiPostEff
         this.screen = screen;
         this.textRenderer = new CleanroomTextRenderer(pass);
         this.shapeRenderer = new CleanroomShapeRenderer(pass);
+    }
+
+    /**
+     * Verifies the target can preserve the 3D color buffer across the 2D pass.
+     *
+     * @param target offscreen destination.
+     * @return live GL framebuffer name.
+     * @throws IllegalArgumentException if the target is incompatible with the scene pass.
+     */
+    private static int sceneFramebuffer(RenderTarget target) {
+        if (!(target instanceof CleanroomRenderTarget own) || !own.options().useDepth()
+                || own.options().clearBeforeRender()) {
+            throw new IllegalArgumentException("Scene3D requires a Cleanroom render target with depth and no automatic clear");
+        }
+        return own.framebufferId();
+    }
+
+    private static boolean isPassthroughOnly(List<UiPostEffectPass> passes) {
+        if (passes.size() != 1) return false;
+        UiPostEffectPass only = passes.get(0);
+        return only != null && UiPostEffects.PASSTHROUGH.equals(only.shaderId())
+                && only.blendMode() == UiPostEffectBlendMode.REPLACE
+                && only.uniforms().isEmpty() && only.textures().isEmpty();
+    }
+
+    /**
+     * Shape, mesh and text renderers transform vertices on the CPU (text applies its own GL transform for the vanilla
+     * font), so only these commands expect the command transform to be on the modelview stack.
+     */
+    private static boolean usesGlTransform(DrawCommandType type) {
+        return type == DrawCommandType.CUSTOM;
     }
 
     @Override
@@ -128,6 +155,15 @@ public final class CleanroomGuiRenderBackend implements RenderBackend, UiPostEff
         return this;
     }
 
+    /**
+     * Sets the profiler for synchronous 2D work on this backend.
+     *
+     * @param profiler active screen profiler or the no-op profiler
+     */
+    void profiler(UiProfiler profiler) {
+        this.profiler = profiler;
+    }
+
     @Override
     public void beginFrame(FrameContext frame) {
         frameActive = true;
@@ -155,21 +191,6 @@ public final class CleanroomGuiRenderBackend implements RenderBackend, UiPostEff
     }
 
     /**
-     * Verifies the target can preserve the 3D color buffer across the 2D pass.
-     *
-     * @param target offscreen destination.
-     * @return live GL framebuffer name.
-     * @throws IllegalArgumentException if the target is incompatible with the scene pass.
-     */
-    private static int sceneFramebuffer(RenderTarget target) {
-        if (!(target instanceof CleanroomRenderTarget own) || !own.options().useDepth()
-                || own.options().clearBeforeRender()) {
-            throw new IllegalArgumentException("Scene3D requires a Cleanroom render target with depth and no automatic clear");
-        }
-        return own.framebufferId();
-    }
-
-    /**
      * {@inheritDoc}
      */
     @Override
@@ -178,6 +199,8 @@ public final class CleanroomGuiRenderBackend implements RenderBackend, UiPostEff
             renderToTarget(drawList, own, coordinateScale, coordinateScale);
         else render(drawList, target);
     }
+
+    // ---- Minecraft content: items, entities, tooltips -----------------------------------------------------------
 
     @Override
     public void render(DrawList drawList, RenderTarget target) {
@@ -248,8 +271,6 @@ public final class CleanroomGuiRenderBackend implements RenderBackend, UiPostEff
             guard.restore();
         }
     }
-
-    // ---- Minecraft content: items, entities, tooltips -----------------------------------------------------------
 
     /**
      * Draws an item stack, scaled to a square.
@@ -359,6 +380,8 @@ public final class CleanroomGuiRenderBackend implements RenderBackend, UiPostEff
         return Math.round(pass.logicalWidth() / Math.max(0.01f, pass.uiScale()));
     }
 
+    // ---- post effects -------------------------------------------------------------------------------------------
+
     private int tooltipHeight() {
         return Math.round(pass.logicalHeight() / Math.max(0.01f, pass.uiScale()));
     }
@@ -369,8 +392,6 @@ public final class CleanroomGuiRenderBackend implements RenderBackend, UiPostEff
         CleanroomGlState.blend(command.paint().blendMode());
         shapeRenderer.renderTexturedCommand(command);
     }
-
-    // ---- post effects -------------------------------------------------------------------------------------------
 
     @Override
     public boolean supportsPostEffects() {
@@ -439,14 +460,6 @@ public final class CleanroomGuiRenderBackend implements RenderBackend, UiPostEff
         else render(drawList, target);
     }
 
-    private static boolean isPassthroughOnly(List<UiPostEffectPass> passes) {
-        if (passes.size() != 1) return false;
-        UiPostEffectPass only = passes.get(0);
-        return only != null && UiPostEffects.PASSTHROUGH.equals(only.shaderId())
-                && only.blendMode() == UiPostEffectBlendMode.REPLACE
-                && only.uniforms().isEmpty() && only.textures().isEmpty();
-    }
-
     /**
      * Runs one effect pass: a full-viewport shader over {@code source}, written to {@code destination}.
      */
@@ -497,10 +510,20 @@ public final class CleanroomGuiRenderBackend implements RenderBackend, UiPostEff
         if (advancedSceneRenderer != null) advancedSceneRenderer.close();
     }
 
+    /**
+     * Builds and submits batches for the current target.
+     *
+     * @param drawList commands in UI paint order
+     */
     private void renderBatches(DrawList drawList) {
-        List<DrawBatch> batches = batcher.batch(drawList);
-        for (int i = 0, size = batches.size(); i < size; i++) {
-            renderBatch(batches.get(i));
+        List<DrawBatch> batches;
+        try (ProfileScope ignored = profiler.scope("UI2D.batchCommands")) {
+            batches = batcher.batch(drawList);
+        }
+        try (ProfileScope ignored = profiler.scope("UI2D.submitBatches")) {
+            for (int i = 0, size = batches.size(); i < size; i++) {
+                renderBatch(batches.get(i));
+            }
         }
     }
 
@@ -570,14 +593,6 @@ public final class CleanroomGuiRenderBackend implements RenderBackend, UiPostEff
         CleanroomGlState.disableScissor();
         CleanroomGlState.checkError("UniGUI frame");
         glState.restore();
-    }
-
-    /**
-     * Shape, mesh and text renderers transform vertices on the CPU (text applies its own GL transform for the vanilla
-     * font), so only these commands expect the command transform to be on the modelview stack.
-     */
-    private static boolean usesGlTransform(DrawCommandType type) {
-        return type == DrawCommandType.CUSTOM;
     }
 
     private void renderCommand(DrawCommand command) {

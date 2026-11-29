@@ -2,12 +2,14 @@ package dev.sixik.unigui.tests;
 
 import dev.sixik.unigui.api.animation.AnimationEasing;
 import dev.sixik.unigui.api.animation.LayoutTransitionAnimation;
+import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.render.RenderContext;
-import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 
-/** Проверяет FLIP-переходы перемещения виджета после layout-изменений. */
+/**
+ * Проверяет FLIP-переходы перемещения виджета после layout-изменений.
+ */
 public final class LayoutTransitionSelfTest {
     public static void main(String[] args) {
         LayoutTransitionSelfTest test = new LayoutTransitionSelfTest();
@@ -18,6 +20,16 @@ public final class LayoutTransitionSelfTest {
         test.transitionCanBeRetargetedWithoutJump();
         test.transitionFinishesAtZero();
         System.out.println("LayoutTransitionSelfTest passed");
+    }
+
+    private static void expect(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+
+    private static void expectClose(float expected, float actual, String message) {
+        if (Math.abs(expected - actual) > 0.0005f) {
+            throw new AssertionError(message + ": expected " + expected + ", got " + actual);
+        }
     }
 
     private void layoutTransitionIsOptIn() {
@@ -103,16 +115,6 @@ public final class LayoutTransitionSelfTest {
 
         @Override
         public void render(RenderContext context) {
-        }
-    }
-
-    private static void expect(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
-    }
-
-    private static void expectClose(float expected, float actual, String message) {
-        if (Math.abs(expected - actual) > 0.0005f) {
-            throw new AssertionError(message + ": expected " + expected + ", got " + actual);
         }
     }
 }

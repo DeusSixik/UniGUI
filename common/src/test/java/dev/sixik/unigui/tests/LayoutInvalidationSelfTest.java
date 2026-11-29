@@ -30,6 +30,24 @@ public final class LayoutInvalidationSelfTest {
         System.out.println("LayoutInvalidationSelfTest passed");
     }
 
+    private static boolean hasLayout(WidgetBase widget) {
+        return InvalidationFlags.has(widget.invalidationFlags(), InvalidationFlags.LAYOUT)
+                || InvalidationFlags.has(widget.subtreeInvalidationFlags(), InvalidationFlags.LAYOUT);
+    }
+
+    private static void clearDirect(WidgetBase widget) {
+        widget.clearInvalidationDirect(InvalidationFlags.ALL);
+        for (dev.sixik.unigui.api.widget.Widget child : widget.children()) {
+            if (child instanceof WidgetBase base) {
+                clearDirect(base);
+            }
+        }
+    }
+
+    private static void expect(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+
     private void arrangeDoesNotRequireLayout() {
         VBox root = new VBox();
         Label child = new Label("child");
@@ -137,48 +155,6 @@ public final class LayoutInvalidationSelfTest {
                 "dirty subtree must re-measure children, got " + child.measures);
     }
 
-    private static boolean hasLayout(WidgetBase widget) {
-        return InvalidationFlags.has(widget.invalidationFlags(), InvalidationFlags.LAYOUT)
-                || InvalidationFlags.has(widget.subtreeInvalidationFlags(), InvalidationFlags.LAYOUT);
-    }
-
-    private static void clearDirect(WidgetBase widget) {
-        widget.clearInvalidationDirect(InvalidationFlags.ALL);
-        for (dev.sixik.unigui.api.widget.Widget child : widget.children()) {
-            if (child instanceof WidgetBase base) {
-                clearDirect(base);
-            }
-        }
-    }
-
-    private static final class CountingWidget extends WidgetBase {
-        private final float preferredWidth;
-        private final float preferredHeight;
-        private int measures;
-        private int ticks;
-
-        private CountingWidget(float preferredWidth, float preferredHeight) {
-            this.preferredWidth = preferredWidth;
-            this.preferredHeight = preferredHeight;
-        }
-
-        @Override
-        public void measure(LayoutContext context) {
-            measures++;
-            if (visibility() == Visibility.COLLAPSED) {
-                setDesiredSize(LayoutSize.ZERO);
-                return;
-            }
-            setDesiredSize(preferredWidth, preferredHeight);
-        }
-
-        @Override
-        public void tick(FrameContext frame) {
-            super.tick(frame);
-            ticks++;
-        }
-    }
-
     private void scrollSkipsTickOutsideViewport() {
         VBox content = new VBox();
         CountingWidget visible = new CountingWidget(120.0f, 18.0f);
@@ -209,7 +185,31 @@ public final class LayoutInvalidationSelfTest {
                 "disabled tick culling should tick all children");
     }
 
-    private static void expect(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
+    private static final class CountingWidget extends WidgetBase {
+        private final float preferredWidth;
+        private final float preferredHeight;
+        private int measures;
+        private int ticks;
+
+        private CountingWidget(float preferredWidth, float preferredHeight) {
+            this.preferredWidth = preferredWidth;
+            this.preferredHeight = preferredHeight;
+        }
+
+        @Override
+        public void measure(LayoutContext context) {
+            measures++;
+            if (visibility() == Visibility.COLLAPSED) {
+                setDesiredSize(LayoutSize.ZERO);
+                return;
+            }
+            setDesiredSize(preferredWidth, preferredHeight);
+        }
+
+        @Override
+        public void tick(FrameContext frame) {
+            super.tick(frame);
+            ticks++;
+        }
     }
 }

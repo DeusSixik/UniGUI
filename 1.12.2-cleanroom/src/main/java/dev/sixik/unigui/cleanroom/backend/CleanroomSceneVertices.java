@@ -13,6 +13,10 @@ import java.nio.ByteBuffer;
  */
 final class CleanroomSceneVertices {
     /**
+     * Inverted modelview reused for the normal transform.
+     */
+    private final MutableMat4 inverse = new MutableMat4();
+    /**
      * Component byte offsets in the current vanilla format, or -1 for absent optional components.
      */
     private int position, uv, normal, color;
@@ -20,10 +24,26 @@ final class CleanroomSceneVertices {
      * Distance to the next vertex in bytes.
      */
     private int stride;
+
     /**
-     * Inverted modelview reused for the normal transform.
+     * @param m   affine modelview
+     * @param row output axis
+     * @param x   local X coordinate in blocks
+     * @param y   local Y coordinate in blocks
+     * @param z   local Z coordinate in blocks
+     * @return posed coordinate in blocks
      */
-    private final MutableMat4 inverse = new MutableMat4();
+    private static float point(Mat4View m, int row, float x, float y, float z) {
+        return (float) (m.get(row, 0) * x + m.get(row, 1) * y + m.get(row, 2) * z + m.get(row, 3));
+    }
+
+    /**
+     * @param data vanilla vertex bytes @param offset byte index of R @return packed ARGB
+     */
+    private static int rgba(ByteBuffer data, int offset) {
+        return Byte.toUnsignedInt(data.get(offset + 3)) << 24 | Byte.toUnsignedInt(data.get(offset)) << 16
+                | Byte.toUnsignedInt(data.get(offset + 1)) << 8 | Byte.toUnsignedInt(data.get(offset + 2));
+    }
 
     /**
      * @param format vanilla vertex format @return whether the stream can be captured
@@ -125,18 +145,6 @@ final class CleanroomSceneVertices {
     }
 
     /**
-     * @param m   affine modelview
-     * @param row output axis
-     * @param x   local X coordinate in blocks
-     * @param y   local Y coordinate in blocks
-     * @param z   local Z coordinate in blocks
-     * @return posed coordinate in blocks
-     */
-    private static float point(Mat4View m, int row, float x, float y, float z) {
-        return (float) (m.get(row, 0) * x + m.get(row, 1) * y + m.get(row, 2) * z + m.get(row, 3));
-    }
-
-    /**
      * @param row output axis
      * @param x   local normal X
      * @param y   local normal Y
@@ -145,13 +153,5 @@ final class CleanroomSceneVertices {
      */
     private float normal(int row, float x, float y, float z) {
         return (float) (inverse.get(0, row) * x + inverse.get(1, row) * y + inverse.get(2, row) * z);
-    }
-
-    /**
-     * @param data vanilla vertex bytes @param offset byte index of R @return packed ARGB
-     */
-    private static int rgba(ByteBuffer data, int offset) {
-        return Byte.toUnsignedInt(data.get(offset + 3)) << 24 | Byte.toUnsignedInt(data.get(offset)) << 16
-                | Byte.toUnsignedInt(data.get(offset + 1)) << 8 | Byte.toUnsignedInt(data.get(offset + 2));
     }
 }

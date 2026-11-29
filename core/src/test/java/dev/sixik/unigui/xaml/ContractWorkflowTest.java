@@ -1,13 +1,7 @@
 package dev.sixik.unigui.xaml;
 
 import dev.sixik.unigui.widgets.display.Label;
-import dev.sixik.unigui.xaml.component.Args;
-import dev.sixik.unigui.xaml.component.ComponentDefinition;
-import dev.sixik.unigui.xaml.component.ComponentHost;
-import dev.sixik.unigui.xaml.component.ContractEdits;
-import dev.sixik.unigui.xaml.component.ParamType;
-import dev.sixik.unigui.xaml.component.Promotions;
-import dev.sixik.unigui.xaml.component.Renames;
+import dev.sixik.unigui.xaml.component.*;
 import dev.sixik.unigui.xaml.edit.EditorSession;
 import dev.sixik.unigui.xaml.load.DocumentValidator;
 import dev.sixik.unigui.xaml.logic.NodeCatalog;
@@ -18,13 +12,18 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
-/** Сценарии редактора контракта: выбор типов, события в обе стороны, переименование и привязка свойств. */
+/**
+ * Сценарии редактора контракта: выбор типов, события в обе стороны, переименование и привязка свойств.
+ */
 final class ContractWorkflowTest {
+    private static final String CARD = component(
+            "<Event Name=\"Go\" Direction=\"In\"/><Event Name=\"Sell\" Direction=\"Out\"/>",
+            "<VBox><Label id=\"title\" text=\"Hello\"/><Button id=\"buy\" onClick=\"{Raise Sell}\"/></VBox>", "");
+    private static final String PANEL = component("<Event Name=\"Go\" Direction=\"In\"/>",
+            "<VBox id=\"body\"><Box id=\"panel\" width=\"100\" height=\"20\"/><Label id=\"title\" text=\"Hi\"/></VBox>", "");
+
     private static String component(String contract, String body, String graph) {
         return "<Component x:Name=\"Card\" xmlns:x=\"https://unigui.dev/xaml\">\n<Component.Contract>\n" + contract
                 + "\n</Component.Contract>\n" + body + "\n<Component.Graph>\n" + graph
@@ -42,6 +41,8 @@ final class ContractWorkflowTest {
         return preview;
     }
 
+    // ------------------------------------------------------------------ типы
+
     private static <T> T widget(ComponentPreview preview, EditorSession ignored, String id, Class<T> type) {
         return type.cast(find(preview.host().orElseThrow(), id));
     }
@@ -55,7 +56,49 @@ final class ContractWorkflowTest {
         return null;
     }
 
-    // ------------------------------------------------------------------ типы
+    private static UiNode node(EditorSession session, String id) {
+        return session.document().root().children().get(0).children().stream()
+                .filter(child -> id.equals(child.attributeText("id", ""))).findFirst().orElseThrow();
+    }
+
+    // ------------------------------------------------------------------ события
+
+    private static void layout(dev.sixik.unigui.api.widget.Widget root) {
+        root.measure(new dev.sixik.unigui.api.layout.LayoutContext(800.0f, 600.0f));
+        root.arrange(new dev.sixik.unigui.api.math.MutableRect(0.0f, 0.0f, 800.0f, 600.0f));
+    }
+
+    private static String wired(EditorSession session, String kind, String name, String value) {
+        return session.text().replace("</Component.Graph>", """
+                <Node Id="go" Type="Event.Go"/>
+                <Node Id="set" Type="%s.Set" Name="%s" value="%s"/>
+                <Wire From="go.then" To="set.exec"/>
+                </Component.Graph>""".formatted(kind, name, value));
+    }
+
+    private static void settle(dev.sixik.unigui.api.widget.Widget widget) {
+        if (widget instanceof dev.sixik.unigui.impl.widget.WidgetBase base) {
+            base.clearInvalidationDirect(dev.sixik.unigui.api.core.InvalidationFlags.ALL);
+        }
+        for (dev.sixik.unigui.api.widget.Widget child : widget.children()) settle(child);
+    }
+
+    /**
+     * Экран перекладывает окно только по флагу LAYOUT, поэтому сам вызов measure в тесте ничего не доказывает.
+     */
+    private static void assertRequestsLayout(String property, String value) {
+        EditorSession session = EditorSession.create(PANEL);
+        String name = Promotions.promote(session, node(session, "panel"), property, Promotions.Kind.VARIABLE).orElseThrow();
+        ComponentPreview preview = show(wired(session, "Var", name, value));
+        var host = preview.host().orElseThrow();
+        layout(host);
+        settle(host);
+        assertFalse(dev.sixik.unigui.api.core.InvalidationFlags.has(host.subtreeInvalidationFlags(),
+                dev.sixik.unigui.api.core.InvalidationFlags.LAYOUT), "the tree starts clean");
+        preview.send("Go", Args.empty());
+        assertTrue(dev.sixik.unigui.api.core.InvalidationFlags.has(host.subtreeInvalidationFlags(),
+                dev.sixik.unigui.api.core.InvalidationFlags.LAYOUT), property + " must ask the screen for a new layout");
+    }
 
     @Test
     void theTypeListComesFromTheRegistry() {
@@ -94,15 +137,15 @@ final class ContractWorkflowTest {
                 List.of(), List.of()).isEmpty(), "free text stays free");
     }
 
-    // ------------------------------------------------------------------ события
+    // ------------------------------------------------------------------ привязка свойств
 
     @Test
     void anOutgoingEventCanBeHandledInTheGraph() {
         ComponentPreview preview = show(component(
                 "<Param Name=\"Title\" Type=\"string\"/><Event Name=\"Buy\" Direction=\"Out\"/>", "<Label/>", """
-                <Node Id="on" Type="Event.Buy"/>
-                <Node Id="set" Type="Param.Set" Name="Title" value="bought"/>
-                <Wire From="on.then" To="set.exec"/>"""));
+                        <Node Id="on" Type="Event.Buy"/>
+                        <Node Id="set" Type="Param.Set" Name="Title" value="bought"/>
+                        <Wire From="on.then" To="set.exec"/>"""));
         var instance = preview.host().orElseThrow().instance();
         List<Args> outside = new ArrayList<>();
         instance.onEvent("Buy", outside::add);
@@ -116,12 +159,12 @@ final class ContractWorkflowTest {
         ComponentPreview preview = show(component(
                 "<Param Name=\"Title\" Type=\"string\"/><Event Name=\"Go\" Direction=\"In\"/>"
                         + "<Event Name=\"Reset\" Direction=\"In\"/>", "<Label/>", """
-                <Node Id="go" Type="Event.Go"/>
-                <Node Id="raise" Type="Raise.Reset"/>
-                <Node Id="on" Type="Event.Reset"/>
-                <Node Id="set" Type="Param.Set" Name="Title" value="reset"/>
-                <Wire From="go.then" To="raise.exec"/>
-                <Wire From="on.then" To="set.exec"/>"""));
+                        <Node Id="go" Type="Event.Go"/>
+                        <Node Id="raise" Type="Raise.Reset"/>
+                        <Node Id="on" Type="Event.Reset"/>
+                        <Node Id="set" Type="Param.Set" Name="Title" value="reset"/>
+                        <Wire From="go.then" To="raise.exec"/>
+                        <Wire From="on.then" To="set.exec"/>"""));
         preview.send("Go", Args.empty());
         assertEquals("reset", preview.host().orElseThrow().instance().get("Title"));
     }
@@ -159,10 +202,10 @@ final class ContractWorkflowTest {
         EditorSession session = EditorSession.create(component(
                 "<Param Name=\"Title\" Type=\"string\"/><Event Name=\"Buy\" Direction=\"In\" Args=\"id:string\"/>"
                         + "<Event Name=\"Sold\" Direction=\"Out\" Args=\"id:string\"/>", "<Label/>", """
-                <Node Id="on" Type="Event.Buy"/>
-                <Node Id="set" Type="Param.Set" Name="Title"/>
-                <Wire From="on.then" To="set.exec"/>
-                <Wire From="on.id" To="set.value"/>"""));
+                        <Node Id="on" Type="Event.Buy"/>
+                        <Node Id="set" Type="Param.Set" Name="Title"/>
+                        <Wire From="on.then" To="set.exec"/>
+                        <Wire From="on.id" To="set.value"/>"""));
         assertTrue(Renames.argument(session, "Buy", "item:string", "id", "item"),
                 session.diagnostics(EditorSession.Channel.EDIT).toString());
         assertTrue(session.text().contains("From=\"on.item\""), session.text());
@@ -174,24 +217,13 @@ final class ContractWorkflowTest {
         EditorSession session = EditorSession.create(component(
                 "<Param Name=\"Title\" Type=\"string\" Default=\"x\"/><Event Name=\"Buy\" Direction=\"In\" Args=\"id:string\"/>",
                 "<Label/>", """
-                <Node Id="on" Type="Event.Buy"/>
-                <Node Id="set" Type="Param.Set" Name="Title" value="y"/>
-                <Wire From="on.then" To="set.exec"/>
-                <Wire From="on.id" To="set.value"/>"""));
+                        <Node Id="on" Type="Event.Buy"/>
+                        <Node Id="set" Type="Param.Set" Name="Title" value="y"/>
+                        <Wire From="on.then" To="set.exec"/>
+                        <Wire From="on.id" To="set.value"/>"""));
         assertTrue(Renames.arguments(session, "Buy", ""), session.diagnostics(EditorSession.Channel.EDIT).toString());
         assertFalse(session.text().contains("on.id"), session.text());
         assertTrue(session.text().contains("on.then"), "the flow wire stays: " + session.text());
-    }
-
-    // ------------------------------------------------------------------ привязка свойств
-
-    private static final String CARD = component(
-            "<Event Name=\"Go\" Direction=\"In\"/><Event Name=\"Sell\" Direction=\"Out\"/>",
-            "<VBox><Label id=\"title\" text=\"Hello\"/><Button id=\"buy\" onClick=\"{Raise Sell}\"/></VBox>", "");
-
-    private static UiNode node(EditorSession session, String id) {
-        return session.document().root().children().get(0).children().stream()
-                .filter(child -> id.equals(child.attributeText("id", ""))).findFirst().orElseThrow();
     }
 
     @Test
@@ -208,6 +240,8 @@ final class ContractWorkflowTest {
         ComponentPreview preview = show(session.text());
         assertEquals("Hello", widget(preview, session, "title", Label.class).text(), "the look does not change");
     }
+
+    // ------------------------------------------------------------------ свойства без своего типа
 
     @Test
     void aPromotionIsOneUndoStep() {
@@ -267,24 +301,6 @@ final class ContractWorkflowTest {
                 Promotions.promote(session, node(session, "title"), "text", Promotions.Kind.PARAM).orElseThrow());
     }
 
-    // ------------------------------------------------------------------ свойства без своего типа
-
-    private static final String PANEL = component("<Event Name=\"Go\" Direction=\"In\"/>",
-            "<VBox id=\"body\"><Box id=\"panel\" width=\"100\" height=\"20\"/><Label id=\"title\" text=\"Hi\"/></VBox>", "");
-
-    private static void layout(dev.sixik.unigui.api.widget.Widget root) {
-        root.measure(new dev.sixik.unigui.api.layout.LayoutContext(800.0f, 600.0f));
-        root.arrange(new dev.sixik.unigui.api.math.MutableRect(0.0f, 0.0f, 800.0f, 600.0f));
-    }
-
-    private static String wired(EditorSession session, String kind, String name, String value) {
-        return session.text().replace("</Component.Graph>", """
-                <Node Id="go" Type="Event.Go"/>
-                <Node Id="set" Type="%s.Set" Name="%s" value="%s"/>
-                <Wire From="go.then" To="set.exec"/>
-                </Component.Graph>""".formatted(kind, name, value));
-    }
-
     @Test
     void everyValuePropertyOfAWidgetCanBePromoted() {
         EditorSession session = EditorSession.create(PANEL);
@@ -294,7 +310,8 @@ final class ContractWorkflowTest {
         for (var property : info.properties()) {
             boolean action = property.kind() == dev.sixik.unigui.xaml.schema.ValueKind.BINDING_OR_ACTION;
             boolean identity = property.name().equals("id") || property.name().equals("class");
-            if (!action && !identity && !Promotions.supported(session, panel, property.name())) refused.add(property.name());
+            if (!action && !identity && !Promotions.supported(session, panel, property.name()))
+                refused.add(property.name());
         }
         assertEquals(List.of(), refused);
     }
@@ -315,28 +332,6 @@ final class ContractWorkflowTest {
         preview.send("Go", Args.empty());
         layout(host);
         assertEquals(240.0f, panel.layoutBounds().width(), 0.5f, "the graph resized the widget");
-    }
-
-    private static void settle(dev.sixik.unigui.api.widget.Widget widget) {
-        if (widget instanceof dev.sixik.unigui.impl.widget.WidgetBase base) {
-            base.clearInvalidationDirect(dev.sixik.unigui.api.core.InvalidationFlags.ALL);
-        }
-        for (dev.sixik.unigui.api.widget.Widget child : widget.children()) settle(child);
-    }
-
-    /** Экран перекладывает окно только по флагу LAYOUT, поэтому сам вызов measure в тесте ничего не доказывает. */
-    private static void assertRequestsLayout(String property, String value) {
-        EditorSession session = EditorSession.create(PANEL);
-        String name = Promotions.promote(session, node(session, "panel"), property, Promotions.Kind.VARIABLE).orElseThrow();
-        ComponentPreview preview = show(wired(session, "Var", name, value));
-        var host = preview.host().orElseThrow();
-        layout(host);
-        settle(host);
-        assertFalse(dev.sixik.unigui.api.core.InvalidationFlags.has(host.subtreeInvalidationFlags(),
-                dev.sixik.unigui.api.core.InvalidationFlags.LAYOUT), "the tree starts clean");
-        preview.send("Go", Args.empty());
-        assertTrue(dev.sixik.unigui.api.core.InvalidationFlags.has(host.subtreeInvalidationFlags(),
-                dev.sixik.unigui.api.core.InvalidationFlags.LAYOUT), property + " must ask the screen for a new layout");
     }
 
     @Test
@@ -431,6 +426,6 @@ final class ContractWorkflowTest {
 
     @Test
     void aHostIsReachableFromThePreview() {
-        assertTrue(show(CARD).host().orElseThrow() instanceof ComponentHost);
+        assertInstanceOf(ComponentHost.class, show(CARD).host().orElseThrow());
     }
 }

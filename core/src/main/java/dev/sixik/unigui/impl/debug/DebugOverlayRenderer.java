@@ -7,6 +7,7 @@ import dev.sixik.unigui.api.debug.DebugOverlaySettings;
 import dev.sixik.unigui.api.debug.ProfileScopeSnapshot;
 import dev.sixik.unigui.api.debug.ProfilerSnapshot;
 import dev.sixik.unigui.api.debug.UiDebugSnapshot;
+import dev.sixik.unigui.api.debug.UiProfiler;
 import dev.sixik.unigui.api.debug.UiRenderSnapshot;
 import dev.sixik.unigui.api.render.DrawCommandType;
 import dev.sixik.unigui.api.math.MutableColor;
@@ -74,25 +75,26 @@ public final class DebugOverlayRenderer {
     public static void render(RenderContext context, UIContext uiContext, float viewportWidth, float viewportHeight) {
         if (context == null || uiContext == null) return;
         if (!DebugFlags.has(uiContext.debugFlags(), DebugFlags.PROFILER_OVERLAY)) return;
-
         DebugOverlaySettings settings = uiContext.debugOverlaySettings();
         UiDebugSnapshot debug = uiContext.debugCounters().snapshot();
         UiRenderSnapshot render = uiContext.debugCounters().renderSnapshot();
-        ProfilerSnapshot profiler = uiContext.profiler().snapshot();
+        UiProfiler source = uiContext.profiler();
+        ProfilerSnapshot profiler = source.snapshot();
         float height = overlayHeight();
         float scale = settings.scale();
         Position position = anchoredPosition(settings.anchor(), settings.margin(),
                 Math.max(0.0f, viewportWidth), Math.max(0.0f, viewportHeight),
                 WIDTH * scale, height * scale);
 
+        ObjectArrayList<ScopeTiming> currentScopes = currentScopes(profiler);
+        currentScopes.sort(Comparator.comparingDouble(ScopeTiming::totalMillis).reversed());
+        float scopedMillis = source instanceof FrameProfiler frame
+                ? frame.coveredNanos() / 1_000_000.0f : sumScopeMillis(currentScopes);
         TimingHistory history = history(uiContext);
-        history.capture(debug, profiler, settings.sampleWindow());
+        history.capture(debug, currentScopes, scopedMillis, settings.sampleWindow());
         TimingStats totalStats = history.stats(FrameTiming::totalMillis);
         TimingStats cpuStats = history.stats(FrameTiming::cpuMillis);
         TimingStats gpuStats = history.stats(FrameTiming::gpuMillis);
-        ObjectArrayList<ScopeTiming> currentScopes = currentScopes(profiler);
-        currentScopes.sort(Comparator.comparingDouble(ScopeTiming::totalMillis).reversed());
-        float scopedMillis = scopedMillis(currentScopes);
         float unscopedMillis = Math.max(0.0f, debug.frameCpuMillis() - scopedMillis);
         ScopeTiming topScope = currentScopes.isEmpty() ? ScopeTiming.EMPTY : currentScopes.get(0);
 
@@ -514,8 +516,7 @@ public final class DebugOverlayRenderer {
 
     private static String worstFrameLine(int rank, FrameTiming frame) {
         ScopeTiming topScope = topScope(frame.scopes());
-        float scopedMillis = scopedMillis(frame.scopes());
-        float unscopedMillis = Math.max(0.0f, frame.cpuMillis() - scopedMillis);
+        float unscopedMillis = Math.max(0.0f, frame.cpuMillis() - frame.scopedMillis);
         String top = topScope == ScopeTiming.EMPTY
                 ? "none"
                 : topScope.name() + " " + formatMillis(topScope.totalMillis()) + " ms";
@@ -536,12 +537,13 @@ public final class DebugOverlayRenderer {
         return scopes;
     }
 
-    private static float scopedMillis(ObjectArrayList<ScopeTiming> scopes) {
+    /**
+     * @param scopes inclusive timings returned by a custom profiler
+     * @return sum of the reported durations in milliseconds
+     */
+    private static float sumScopeMillis(ObjectArrayList<ScopeTiming> scopes) {
         float total = 0.0f;
-        Object[] raw = scopes.elements();
-        for (int i = 0, size = scopes.size(); i < size; i++) {
-            total += ((ScopeTiming) raw[i]).totalMillis();
-        }
+        for (int i = 0; i < scopes.size(); i++) total += scopes.get(i).totalMillis();
         return total;
     }
 
@@ -660,10 +662,12 @@ public final class DebugOverlayRenderer {
         private final long textureCacheMisses;
         private final String lastTextureCacheMissReason;
         private final ObjectArrayList<ScopeTiming> scopes;
+        /** CPU duration covered by scopes, in milliseconds, counting each interval once. */
+        private final float scopedMillis;
 
         private FrameTiming(long frameIndex, float totalMillis, float cpuMillis, float gpuMillis,
                             int drawCommandCount, int batchCount, long textureCacheMisses,
-                            String lastTextureCacheMissReason, ObjectArrayList<ScopeTiming> scopes) {
+                            String lastTextureCacheMissReason, ObjectArrayList<ScopeTiming> scopes, float scopedMillis) {
             this.frameIndex = frameIndex;
             this.totalMillis = totalMillis;
             this.cpuMillis = cpuMillis;
@@ -675,6 +679,7 @@ public final class DebugOverlayRenderer {
                     ? "NONE"
                     : lastTextureCacheMissReason;
             this.scopes = scopes == null ? new ObjectArrayList<>() : scopes;
+            this.scopedMillis = scopedMillis;
         }
 
         private long frameIndex() {
@@ -801,17 +806,24 @@ public final class DebugOverlayRenderer {
         private final ObjectArrayList<FrameTiming> samples = new ObjectArrayList<>();
         private long lastFrameIndex = Long.MIN_VALUE;
 
-        private void capture(UiDebugSnapshot debug, ProfilerSnapshot profiler, int sampleWindow) {
+        /**
+         * Stores one sample for the current UI frame.
+         *
+         * @param debug frame counters and timing totals
+         * @param scopes scope timings ordered by descending duration
+         * @param scopedMillis duration covered by scopes in milliseconds
+         * @param sampleWindow maximum retained frame count
+         */
+        private void capture(UiDebugSnapshot debug, ObjectArrayList<ScopeTiming> scopes, float scopedMillis,
+                             int sampleWindow) {
             trim(sampleWindow);
             if (lastFrameIndex == debug.frameIndex()) return;
             lastFrameIndex = debug.frameIndex();
 
-            ObjectArrayList<ScopeTiming> scopes = currentScopes(profiler);
-            scopes.sort(Comparator.comparingDouble(ScopeTiming::totalMillis).reversed());
             samples.add(new FrameTiming(
                     debug.frameIndex(), debug.frameTotalMillis(), debug.frameCpuMillis(), debug.frameGpuMillis(),
                     debug.drawCommandCount(), debug.batchCount(), debug.textureCacheMisses(),
-                    debug.lastTextureCacheMissReason(), scopes));
+                    debug.lastTextureCacheMissReason(), scopes, scopedMillis));
             trim(sampleWindow);
         }
 

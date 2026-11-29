@@ -48,54 +48,6 @@ final class CleanroomSceneSprites extends GlSceneSprites {
     }
 
     /**
-     * {@inheritDoc}
-     */
-    @Override
-    protected int atlas() {
-        return CleanroomTextures.sceneTexture(ATLAS).id();
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public void collect(SceneNode node, Mat4View view) {
-        if (node instanceof CleanroomCampfireSmoke smoke) {
-            collectCampfireSmoke(smoke, view);
-            return;
-        }
-        if (!(node instanceof CleanroomParticleEmitter emitter)) return;
-        int limit = emitter.limit();
-        if (limit == 0) return;
-        var manager = Minecraft.getMinecraft().effectRenderer;
-        if (manager == null) return;
-        var factory = ((SceneParticleFactories) manager).unigui$factories().get(emitter.particle().getParticleID());
-        if (factory == null || factory.getClass().getPackage() != Particle.class.getPackage()) return;
-        var key = new PathKey(emitter.particle(), emitter.motion(), factory);
-        var baked = paths.get(key);
-        if (baked == null) {
-            baked = bake(key);
-            paths.put(key, baked);
-            if (paths.size() > 32) paths.remove(paths.keySet().iterator().next());
-        }
-        if (baked.lifetime == 0) return;
-        transform(emitter, view);
-        var soft = emitter.softParticles();
-        int tint = emitter.tintRgb();
-        int start = emitter.first(limit, baked.lifetime / TICKS_PER_SECOND);
-        for (int i = start; i < limit; i++) {
-            var frames = baked.variants[i % VARIANTS];
-            double ticks = emitter.age(i) * TICKS_PER_SECOND;
-            int tick = (int) ticks;
-            if (ticks >= 0 && tick < frames.length - 1) {
-                append(frames[tick], frames[tick + 1], (float) (ticks - tick),
-                        soft == null ? 0 : soft.fadeDistance(), soft == null ? 1 : soft.widthScale(),
-                        soft == null ? 1 : soft.heightScale(), soft == null ? 1 : soft.opacity(), tint);
-            }
-        }
-    }
-
-    /**
      * Runs the native flame and smoke simulation in emitter-local space, with no world and with collision disabled.
      *
      * @param key factory and its initial conditions
@@ -156,6 +108,54 @@ final class CleanroomSceneSprites extends GlSceneSprites {
      */
     private static double offset(Random random, float amount) {
         return (2 * random.nextDouble() - 1) * amount;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    protected int atlas() {
+        return CleanroomTextures.sceneTexture(ATLAS).id();
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public void collect(SceneNode node, Mat4View view) {
+        if (node instanceof CleanroomCampfireSmoke smoke) {
+            collectCampfireSmoke(smoke, view);
+            return;
+        }
+        if (!(node instanceof CleanroomParticleEmitter emitter)) return;
+        int limit = emitter.limit();
+        if (limit == 0) return;
+        var manager = Minecraft.getMinecraft().effectRenderer;
+        if (manager == null) return;
+        var factory = ((SceneParticleFactories) manager).unigui$factories().get(emitter.particle().getParticleID());
+        if (factory == null || factory.getClass().getPackage() != Particle.class.getPackage()) return;
+        var key = new PathKey(emitter.particle(), emitter.motion(), factory);
+        var baked = paths.get(key);
+        if (baked == null) {
+            baked = bake(key);
+            paths.put(key, baked);
+            if (paths.size() > 32) paths.remove(paths.keySet().iterator().next());
+        }
+        if (baked.lifetime == 0) return;
+        transform(emitter, view);
+        var soft = emitter.softParticles();
+        int tint = emitter.tintRgb();
+        int start = emitter.first(limit, baked.lifetime / TICKS_PER_SECOND);
+        for (int i = start; i < limit; i++) {
+            var frames = baked.variants[i % VARIANTS];
+            double ticks = emitter.age(i) * TICKS_PER_SECOND;
+            int tick = (int) ticks;
+            if (ticks >= 0 && tick < frames.length - 1) {
+                append(frames[tick], frames[tick + 1], (float) (ticks - tick),
+                        soft == null ? 0 : soft.fadeDistance(), soft == null ? 1 : soft.widthScale(),
+                        soft == null ? 1 : soft.heightScale(), soft == null ? 1 : soft.opacity(), tint);
+            }
+        }
     }
 
     /**

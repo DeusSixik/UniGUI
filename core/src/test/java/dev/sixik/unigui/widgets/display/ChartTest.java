@@ -18,10 +18,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Шкала, раскладка слотов, наведение, события и стили Chart.
@@ -30,7 +27,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * соотношения между полями раскладки, а не на абсолютные координаты.</p>
  */
 class ChartTest {
-    /** Допуск координат: float-вычисления с несколькими сложениями. */
+    /**
+     * Допуск координат: float-вычисления с несколькими сложениями.
+     */
     private static final float EPSILON = 1.0e-3f;
     private static final MutableColor RED = MutableColor.rgba(1.0f, 0.0f, 0.0f, 1.0f);
     private static final MutableColor GREEN = MutableColor.rgba(0.0f, 1.0f, 0.0f, 1.0f);
@@ -187,7 +186,7 @@ class ChartTest {
 
         chart.handle(new PointerPressedEvent(chart, x, 60.0f, x, 60.0f, 0, PointerButton.PRIMARY));
 
-        assertEquals(null, bar.get());
+        assertNull(bar.get());
         assertNotNull(point.get());
     }
 

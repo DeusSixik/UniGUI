@@ -1,6 +1,7 @@
 # UniGUI Cleanroom 1.12.2
 
-This is an isolated CleanroomGradle build because CleanroomGradle requires a newer Gradle and JDK than the main Loom/Stonecutter build.
+This is an isolated CleanroomGradle build because CleanroomGradle requires a newer Gradle and JDK than the main
+Loom/Stonecutter build.
 
 ## Requirements
 
@@ -45,7 +46,8 @@ Cleanroom wrapper's Gradle version. In your Gradle user home (`%USERPROFILE%\.gr
 rename `daemon\9.8.1\registry.bin.lock` to `registry.bin.lock.corrupt`, then rerun `runClient`. Gradle creates
 a fresh lock when it starts.
 
-The produced mod jar includes the UniGUI core classes. Fastutil is supplied by Minecraft 1.12.2 and is not bundled into the mod.
+The produced mod jar includes the UniGUI core classes. Fastutil is supplied by Minecraft 1.12.2 and is not bundled into
+the mod.
 
 The produced mod jar also embeds the portable `demo` library. After joining a world, use
 `/unigui demo <name>` to activate an example. Available names are `widgets`, `docking`, `dominion`,

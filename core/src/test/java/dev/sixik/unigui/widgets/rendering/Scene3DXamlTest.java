@@ -1,5 +1,6 @@
 package dev.sixik.unigui.widgets.rendering;
 
+import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.xaml.Xaml;
 import dev.sixik.unigui.xaml.format.XamlFormat;
@@ -8,17 +9,20 @@ import dev.sixik.unigui.xaml.preview.Preview;
 import dev.sixik.unigui.xaml.snapshot.Snapshotter;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
-/** Проверяет настройки камеры и создание Scene3D через путь предпросмотра редактора. */
+/**
+ * Проверяет настройки камеры и создание Scene3D через путь предпросмотра редактора.
+ */
 final class Scene3DXamlTest {
-    /** Допуск при конвертации углов из градусов в радианы и обратно, в градусах. */
+    /**
+     * Допуск при конвертации углов из градусов в радианы и обратно, в градусах.
+     */
     private static final double DEGREES_EPSILON = 1e-9;
 
-    /** Загружает позу камеры, параметры текстуры и наложенный UI. */
+    /**
+     * Загружает позу камеры, параметры текстуры и наложенный UI.
+     */
     @Test
     void preview_withCameraAndOverlay_createsConfiguredScene() {
         var document = XamlFormat.INSTANCE.read("""
@@ -45,11 +49,14 @@ final class Scene3DXamlTest {
         }
     }
 
-    /** Round-trips built-in flight and its two input settings through the editor schema. */
+    /**
+     * Round-trips flight and relative mouse settings through the editor schema.
+     */
     @Test
     void preview_withFlyCamera_roundTripsFlightSettings() {
         var document = XamlFormat.INSTANCE.read("""
-                <Scene3D camera="fly" flySpeed="22" flyLookSensitivity="0.007"/>
+                <Scene3D camera="fly" flySpeed="22" flyLookSensitivity="0.007"
+                         mouseCaptureMode="toggle" mouseCaptureButton="middle"/>
                 """);
         try (Preview preview = new Preview(Xaml.defaultSchema(), LoadOptions.DEFAULT)) {
             assertTrue(preview.show(document).shown(), preview::error);
@@ -60,6 +67,8 @@ final class Scene3DXamlTest {
             assertEquals(Scene3D.CameraMode.FLY, restored.cameraMode());
             assertEquals(22.0f, restored.flySpeed(), 0.0f);
             assertEquals(0.007f, restored.flyLookSensitivity(), 0.0f);
+            assertEquals(Scene3D.MouseCaptureMode.TOGGLE, restored.mouseCaptureMode());
+            assertEquals(PointerButton.MIDDLE, restored.mouseCaptureButton());
         }
     }
 }

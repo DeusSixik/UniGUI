@@ -10,14 +10,7 @@ import net.minecraft.client.renderer.GlStateManager;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.lwjgl.BufferUtils;
-import org.lwjgl.opengl.ARBInstancedArrays;
-import org.lwjgl.opengl.GL;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL15;
-import org.lwjgl.opengl.GL20;
-import org.lwjgl.opengl.GL30;
-import org.lwjgl.opengl.GL31;
-import org.lwjgl.opengl.GL33;
+import org.lwjgl.opengl.*;
 
 import java.nio.FloatBuffer;
 import java.util.ArrayList;
@@ -275,8 +268,8 @@ final class CleanroomSdfTextRenderer {
     }
 
     private static final class InstanceBatch {
-        private Object page;
         private final FloatArray instances = new FloatArray();
+        private Object page;
 
         private InstanceBatch(Object page) {
             this.page = page;

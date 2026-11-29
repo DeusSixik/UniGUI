@@ -1,22 +1,11 @@
 package dev.sixik.unigui.backend.minecraft_impl;
 
-import dev.sixik.unigui.api.scene.BlockNode;
-import dev.sixik.unigui.api.scene.EntityNode;
-import dev.sixik.unigui.api.scene.ItemNode;
-import dev.sixik.unigui.api.scene.StructureNode;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.vertex.VertexSorting;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.*;
 import dev.sixik.unigui.api.math.MutableMat4;
-import dev.sixik.unigui.api.scene.Camera3D;
-import dev.sixik.unigui.api.scene.SceneNode;
-import dev.sixik.unigui.api.scene.Material;
-import dev.sixik.unigui.api.scene.Mesh3D;
 import dev.sixik.unigui.api.render.SimpleTextureHandle;
 import dev.sixik.unigui.api.render.TextureOptions;
+import dev.sixik.unigui.api.scene.*;
 import dev.sixik.unigui.backend.minecraft_impl.custom_renders.MinecraftRendererPlatformHook;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.FogRenderer;
@@ -33,12 +22,7 @@ import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.function.Consumer;
 
 /**
@@ -93,18 +77,49 @@ final class LegacySceneFeatures implements MultiBufferSource {
      * Вращение билбордов при уже применённой сценовой матрице вида.
      */
     private final Quaternionf billboard = new Quaternionf();
-    /** Local meshes shared by all depth and color passes of one frame. Null values select vanilla fallback. */
+    /**
+     * Local meshes shared by all depth and color passes of one frame. Null values select vanilla fallback.
+     */
     private final Map<SceneNode, List<GlScenePlatform.Surface>> captures = new IdentityHashMap<>();
-    /** Quad consumers keyed by native layer during a local capture. */
+    /**
+     * Quad consumers keyed by native layer during a local capture.
+     */
     private final Map<RenderType, SceneBlockVertexConsumer> capturedLayers = new LinkedHashMap<>();
-    /** Whether buffers should collect local indexed meshes. */
-    private boolean capturing;
-    /** Frame-relative scene pose override for the vanilla entity renderer. */
+    /**
+     * Frame-relative scene pose override for the vanilla entity renderer.
+     */
     private final LegacySceneAnimation animation = new LegacySceneAnimation();
-    /** Whether a native layer requires the whole node to use vanilla rendering. */
-    private boolean unsupported;
-    /** Consumer used to discard unsupported primitives before falling back to vanilla rendering. */
+    /**
+     * Consumer used to discard unsupported primitives before falling back to vanilla rendering.
+     */
     private final SceneBlockVertexConsumer skipped = new SceneBlockVertexConsumer();
+    /**
+     * Whether buffers should collect local indexed meshes.
+     */
+    private boolean capturing;
+    /**
+     * Whether a native layer requires the whole node to use vanilla rendering.
+     */
+    private boolean unsupported;
+
+    /**
+     * Identifies vanilla blended model shaders with a 0.1 alpha cutoff. The names match both
+     * namespaced and plain shader IDs used by the legacy Minecraft loaders.
+     *
+     * @param shaderName name of the vanilla shader selected by the render type
+     * @return whether to apply the material cutoff before writing blended color and depth
+     */
+    static boolean usesTranslucentCutout(String shaderName) {
+        int separator = shaderName.indexOf(':');
+        String path = separator == -1 ? shaderName : shaderName.substring(separator + 1);
+        return switch (path) {
+            case "rendertype_item_entity_translucent_cull",
+                 "rendertype_entity_translucent_cull",
+                 "rendertype_entity_translucent",
+                 "rendertype_entity_translucent_emissive" -> true;
+            default -> false;
+        };
+    }
 
     /**
      * Рисует модели в цель со своим видом и проекцией. Сортировка квадов видит координаты камеры.
@@ -183,7 +198,7 @@ final class LegacySceneFeatures implements MultiBufferSource {
     /**
      * Captures a vanilla model in local coordinates for material, light and depth passes.
      *
-     * @param node native model node
+     * @param node        native model node
      * @param partialTick fractional client tick
      * @return quad meshes, or null if the node needs a native special pass
      */
@@ -280,25 +295,6 @@ final class LegacySceneFeatures implements MultiBufferSource {
     }
 
     /**
-     * Identifies vanilla blended model shaders with a 0.1 alpha cutoff. The names match both
-     * namespaced and plain shader IDs used by the legacy Minecraft loaders.
-     *
-     * @param shaderName name of the vanilla shader selected by the render type
-     * @return whether to apply the material cutoff before writing blended color and depth
-     */
-    static boolean usesTranslucentCutout(String shaderName) {
-        int separator = shaderName.indexOf(':');
-        String path = separator == -1 ? shaderName : shaderName.substring(separator + 1);
-        return switch (path) {
-            case "rendertype_item_entity_translucent_cull",
-                 "rendertype_entity_translucent_cull",
-                 "rendertype_entity_translucent",
-                 "rendertype_entity_translucent_emissive" -> true;
-            default -> false;
-        };
-    }
-
-    /**
      * Retires meshes unique to this frame after every render pass consumes them.
      *
      * @param retire removes each temporary mesh from the renderer's GPU cache
@@ -327,8 +323,8 @@ final class LegacySceneFeatures implements MultiBufferSource {
     /**
      * Submits the model in the configured coordinate space.
      *
-     * @param client current client
-     * @param node model node
+     * @param client      current client
+     * @param node        model node
      * @param partialTick fractional client tick
      */
     private void submitModel(Minecraft client, SceneNode node, float partialTick) {

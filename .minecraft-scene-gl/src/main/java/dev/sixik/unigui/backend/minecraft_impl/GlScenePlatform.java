@@ -100,12 +100,6 @@ public interface GlScenePlatform {
     }
 
     /**
-     * A texture and its sampling options.
-     */
-    record Texture(int id, boolean flipY, boolean premultipliedAlpha, TextureOptions options) {
-    }
-
-    /**
      * An attachment pair owned by one game render target.
      */
     interface Target {
@@ -133,30 +127,6 @@ public interface GlScenePlatform {
          * Binds the framebuffer and sets a full-size viewport.
          */
         void bind();
-    }
-
-    /**
-     * @param mesh                  node-local indexed mesh
-     * @param material              texture, alpha mode and shading
-     * @param glint                 texture transformation for foil, or null for a base surface
-     * @param translucentDepthWrite whether the blended layer writes depth
-     * @param translucentCutout     whether the blended layer uses its alpha cutoff
-     */
-    record Surface(Mesh3D mesh, Material material, Glint glint,
-                   boolean translucentDepthWrite, boolean translucentCutout) {
-    }
-
-    /**
-     * Two rows of the native texture matrix, for {@code (u',v') = rows * (u,v,1)}.
-     *
-     * @param ux U weight of the new U
-     * @param uy V weight of the new U
-     * @param uz U offset
-     * @param vx U weight of the new V
-     * @param vy V weight of the new V
-     * @param vz V offset
-     */
-    record Glint(float ux, float uy, float uz, float vx, float vy, float vz) {
     }
 
     /**
@@ -192,5 +162,35 @@ public interface GlScenePlatform {
         void applySampler(int unit, TextureOptions options);
 
         void restoreSamplers(int depth);
+    }
+
+    /**
+     * A texture and its sampling options.
+     */
+    record Texture(int id, boolean flipY, boolean premultipliedAlpha, TextureOptions options) {
+    }
+
+    /**
+     * @param mesh                  node-local indexed mesh
+     * @param material              texture, alpha mode and shading
+     * @param glint                 texture transformation for foil, or null for a base surface
+     * @param translucentDepthWrite whether the blended layer writes depth
+     * @param translucentCutout     whether the blended layer uses its alpha cutoff
+     */
+    record Surface(Mesh3D mesh, Material material, Glint glint,
+                   boolean translucentDepthWrite, boolean translucentCutout) {
+    }
+
+    /**
+     * Two rows of the native texture matrix, for {@code (u',v') = rows * (u,v,1)}.
+     *
+     * @param ux U weight of the new U
+     * @param uy V weight of the new U
+     * @param uz U offset
+     * @param vx U weight of the new V
+     * @param vy V weight of the new V
+     * @param vz V offset
+     */
+    record Glint(float ux, float uy, float uz, float vx, float vy, float vz) {
     }
 }

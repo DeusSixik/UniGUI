@@ -20,7 +20,9 @@ abstract class LegacyBlockVertices {
      * Цвета ARGB, включая tint и AO.
      */
     private final IntArrayList colors = new IntArrayList();
-    /** Local XYZ normals with one direction per vertex. */
+    /**
+     * Local XYZ normals with one direction per vertex.
+     */
     private final FloatArrayList normals = new FloatArrayList();
     /**
      * Дополнительный перенос жидкостей из координат секции.
@@ -96,7 +98,9 @@ abstract class LegacyBlockVertices {
         normals.set(end - 1, z);
     }
 
-    /** Resets the captured vertices while retaining their buffers. */
+    /**
+     * Resets the captured vertices while retaining their buffers.
+     */
     final void clear() {
         positions.clear();
         uvs.clear();

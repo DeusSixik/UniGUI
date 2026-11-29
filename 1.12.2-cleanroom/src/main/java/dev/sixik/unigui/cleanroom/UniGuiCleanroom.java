@@ -1,9 +1,9 @@
 package dev.sixik.unigui.cleanroom;
 
+import dev.sixik.unigui.cleanroom.backend.CleanroomClientBootstrap;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 import net.minecraftforge.fml.relauncher.Side;
-import dev.sixik.unigui.cleanroom.backend.CleanroomClientBootstrap;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -13,10 +13,14 @@ import org.apache.logging.log4j.Logger;
 @Mod(modid = UniGuiCleanroom.MOD_ID, name = "UniGUI", version = UniGuiVersion.MOD_VERSION)
 public final class UniGuiCleanroom {
 
-    /** Stable mod identifier declared in {@code mcmod.info}. */
+    /**
+     * Stable mod identifier declared in {@code mcmod.info}.
+     */
     public static final String MOD_ID = "unigui";
 
-    /** Logger used by the Cleanroom integration during startup. */
+    /**
+     * Logger used by the Cleanroom integration during startup.
+     */
     private static final Logger LOGGER = LogManager.getLogger(MOD_ID);
 
     /**

@@ -6,12 +6,7 @@ import dev.sixik.unigui.api.render.TextureOptions;
 import dev.sixik.unigui.api.render.TextureWrap;
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
-import org.lwjgl.opengl.GL;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL12;
-import org.lwjgl.opengl.GL13;
-import org.lwjgl.opengl.GL14;
-import org.lwjgl.opengl.GL33;
+import org.lwjgl.opengl.*;
 
 import java.util.Arrays;
 

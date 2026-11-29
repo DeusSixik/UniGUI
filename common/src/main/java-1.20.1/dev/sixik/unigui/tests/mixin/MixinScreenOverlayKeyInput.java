@@ -8,7 +8,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Передаёт отпускание клавиш и ввод символов screen-overlay слоям Minecraft 1.20.1. */
+/**
+ * Передаёт отпускание клавиш и ввод символов screen-overlay слоям Minecraft 1.20.1.
+ */
 @Mixin(ContainerEventHandler.class)
 public interface MixinScreenOverlayKeyInput {
     @Inject(method = "keyReleased(III)Z", at = @At("HEAD"), cancellable = true)
@@ -22,7 +24,7 @@ public interface MixinScreenOverlayKeyInput {
 
     @Inject(method = "charTyped(CI)Z", at = @At("HEAD"), cancellable = true)
     private void unigui$charTyped(char codePoint, int modifiers,
-                                   CallbackInfoReturnable<Boolean> callback) {
+                                  CallbackInfoReturnable<Boolean> callback) {
         if ((Object) this instanceof Screen screen
                 && ScreenOverlayRender.charTyped(screen, codePoint, modifiers)) {
             callback.setReturnValue(true);

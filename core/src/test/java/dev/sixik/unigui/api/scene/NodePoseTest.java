@@ -7,16 +7,20 @@ import dev.sixik.unigui.api.math.MutableVec3;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Точка опоры узла, расположение модели предмета и поворот головы сущности.
  */
 class NodePoseTest {
+    private static void assertPoint(MutableMat4 m, float x, float y, float z, float ex, float ey, float ez) {
+        MutableVec3 out = new MutableVec3();
+        m.transformPoint(new MutableVec3(x, y, z), out);
+        assertEquals(ex, out.x(), 1e-5f, "x");
+        assertEquals(ey, out.y(), 1e-5f, "y");
+        assertEquals(ez, out.z(), 1e-5f, "z");
+    }
+
     @AfterEach
     void uninstall() {
         ScenePlatform.install(null);
@@ -93,14 +97,6 @@ class NodePoseTest {
         assertEquals(0.25f, mob.headPitch(), 1e-6f);
         assertThrows(IllegalArgumentException.class,
                 () -> new SceneTimeline().track(new SceneNode()).head(0, 0, 0, null));
-    }
-
-    private static void assertPoint(MutableMat4 m, float x, float y, float z, float ex, float ey, float ez) {
-        MutableVec3 out = new MutableVec3();
-        m.transformPoint(new MutableVec3(x, y, z), out);
-        assertEquals(ex, out.x(), 1e-5f, "x");
-        assertEquals(ey, out.y(), 1e-5f, "y");
-        assertEquals(ez, out.z(), 1e-5f, "z");
     }
 
     /**

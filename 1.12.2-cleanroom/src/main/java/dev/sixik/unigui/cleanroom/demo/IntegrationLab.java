@@ -9,12 +9,7 @@ import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.render.UiRenderPolicy;
-import dev.sixik.unigui.api.screen.UniHudRender;
-import dev.sixik.unigui.api.screen.UniRenderLayer;
-import dev.sixik.unigui.api.screen.UniRenderLayerRegistration;
-import dev.sixik.unigui.api.screen.UniRenderTarget;
-import dev.sixik.unigui.api.screen.UniScreen;
-import dev.sixik.unigui.api.screen.UniScreenOverlayRender;
+import dev.sixik.unigui.api.screen.*;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.cleanroom.backend.CleanroomClientBootstrap;
 import dev.sixik.unigui.cleanroom.backend.CleanroomLoadingScreen;
@@ -29,16 +24,20 @@ import dev.sixik.unigui.widgets.interaction.Button;
 import dev.sixik.unigui.widgets.interaction.TextField;
 import dev.sixik.unigui.widgets.minecraft.MinecraftBlockPreviewWidget;
 import dev.sixik.unigui.widgets.minecraft.MinecraftItemPreviewWidget;
+import net.minecraft.client.Minecraft;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
-import net.minecraft.client.Minecraft;
 
 /**
  * Manual checks of the runtime integration ({@code /unigui lab <name>}): HUD layer, screen overlay with a text field
  * and a pointer blocker, loading-screen layer, pause behaviour and render policies.
  */
 public final class IntegrationLab {
+    /**
+     * Names accepted by {@link #run}.
+     */
+    public static final String USAGE = "hud|overlay|loading|pause|nopause|policy";
     private static UniRenderLayerRegistration hud;
     private static UniRenderLayerRegistration overlay;
     private static UniRenderLayerRegistration loading;
@@ -46,11 +45,6 @@ public final class IntegrationLab {
 
     private IntegrationLab() {
     }
-
-    /**
-     * Names accepted by {@link #run}.
-     */
-    public static final String USAGE = "hud|overlay|loading|pause|nopause|policy";
 
     /**
      * Runs one lab on the client thread.

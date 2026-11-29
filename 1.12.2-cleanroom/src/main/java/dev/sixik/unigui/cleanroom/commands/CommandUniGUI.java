@@ -1,11 +1,7 @@
 package dev.sixik.unigui.cleanroom.commands;
 
 import dev.sixik.unigui.cleanroom.backend.CleanroomClientEvents;
-import dev.sixik.unigui.cleanroom.demo.IntegrationLab;
-import dev.sixik.unigui.cleanroom.demo.MinecraftLab;
-import dev.sixik.unigui.cleanroom.demo.PostEffectLab;
-import dev.sixik.unigui.cleanroom.demo.TextLab;
-import dev.sixik.unigui.cleanroom.demo.TextureLab;
+import dev.sixik.unigui.cleanroom.demo.*;
 import dev.sixik.unigui.demo.basic.main_demo.UniGuiDemo;
 import net.minecraft.command.CommandBase;
 import net.minecraft.command.ICommandSender;
@@ -18,31 +14,6 @@ import java.util.List;
  * Client command for opening UniGUI demos from chat.
  */
 public class CommandUniGUI extends CommandBase {
-
-    @Override
-    public String getName() {
-        return "unigui";
-    }
-
-    @Override
-    public String getUsage(ICommandSender iCommandSender) {
-        return "/unigui [textures|text|minecraft|posteffect|lab <" + IntegrationLab.USAGE + ">|demo <name>]";
-    }
-
-    @Override
-    public int getRequiredPermissionLevel() {
-        return 0;
-    }
-
-    @Override
-    public boolean checkPermission(MinecraftServer p_184882_1_, ICommandSender p_184882_2_) {
-        return true;
-    }
-
-    @Override
-    public void execute(MinecraftServer minecraftServer, ICommandSender iCommandSender, String[] strings) {
-        CleanroomClientEvents.runAfterChat(() -> openClient(iCommandSender, strings));
-    }
 
     /**
      * Handles the command after chat has closed, so a screen opened here remains visible.
@@ -82,6 +53,31 @@ public class CommandUniGUI extends CommandBase {
         }
 
         UniGuiDemo.openGui();
+    }
+
+    @Override
+    public String getName() {
+        return "unigui";
+    }
+
+    @Override
+    public String getUsage(ICommandSender iCommandSender) {
+        return "/unigui [textures|text|minecraft|posteffect|lab <" + IntegrationLab.USAGE + ">|demo <name>]";
+    }
+
+    @Override
+    public int getRequiredPermissionLevel() {
+        return 0;
+    }
+
+    @Override
+    public boolean checkPermission(MinecraftServer p_184882_1_, ICommandSender p_184882_2_) {
+        return true;
+    }
+
+    @Override
+    public void execute(MinecraftServer minecraftServer, ICommandSender iCommandSender, String[] strings) {
+        CleanroomClientEvents.runAfterChat(() -> openClient(iCommandSender, strings));
     }
 
     /**

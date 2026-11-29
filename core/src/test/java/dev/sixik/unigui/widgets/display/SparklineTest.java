@@ -19,10 +19,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Раскладка, наведение, события и стили Sparkline.
@@ -32,7 +29,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code x in [5, 95]}, {@code y in [5, 35]}.</p>
  */
 class SparklineTest {
-    /** Допуск координат: вычисления идут в float с несколькими сложениями, ошибка порядка 1e-5. */
+    /**
+     * Допуск координат: вычисления идут в float с несколькими сложениями, ошибка порядка 1e-5.
+     */
     private static final float EPSILON = 1.0e-3f;
     private static final MutableColor RED = MutableColor.rgba(1.0f, 0.0f, 0.0f, 1.0f);
     private static final MutableColor GREEN = MutableColor.rgba(0.0f, 1.0f, 0.0f, 1.0f);
@@ -207,7 +206,7 @@ class SparklineTest {
         sparkline.handle(new PointerPressedEvent(sparkline, 50.0f, 20.0f, 50.0f, 20.0f, 0,
                 PointerButton.SECONDARY));
 
-        assertEquals(null, received.get());
+        assertNull(received.get());
     }
 
     @Test

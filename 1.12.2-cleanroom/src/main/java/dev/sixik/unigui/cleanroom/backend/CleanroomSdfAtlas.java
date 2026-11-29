@@ -4,16 +4,11 @@ import dev.sixik.unigui.api.text.FontFace;
 import dev.sixik.unigui.impl.render.shaders.SdfTextShaderSources;
 import dev.sixik.unigui.impl.text.SdfGlyph;
 import dev.sixik.unigui.impl.text.SdfGlyphProvider;
-import net.minecraft.client.renderer.GlStateManager;
-import org.lwjgl.BufferUtils;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL12;
-import org.lwjgl.opengl.GL15;
-import org.lwjgl.opengl.GL21;
-import org.lwjgl.opengl.GL30;
-
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import net.minecraft.client.renderer.GlStateManager;
+import org.lwjgl.BufferUtils;
+import org.lwjgl.opengl.*;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
@@ -38,6 +33,13 @@ final class CleanroomSdfAtlas implements CleanroomTextLayout.Atlas, AutoCloseabl
     private FaceAtlas lastAtlas;
     private ByteBuffer upload = BufferUtils.createByteBuffer(64 * 64);
 
+    /**
+     * @return texture name of an atlas page object returned in {@link CleanroomTextLayout.Glyph#page()}
+     */
+    static int textureOf(Object page) {
+        return ((Page) page).texture;
+    }
+
     @Override
     public CleanroomTextLayout.Glyph glyph(FontFace face, int codePoint) {
         // Called once per glyph per frame: no boxing, no capturing lambda, and the face of the previous glyph is
@@ -56,19 +58,59 @@ final class CleanroomSdfAtlas implements CleanroomTextLayout.Atlas, AutoCloseabl
         return atlas.glyph(codePoint);
     }
 
-    /**
-     * @return texture name of an atlas page object returned in {@link CleanroomTextLayout.Glyph#page()}
-     */
-    static int textureOf(Object page) {
-        return ((Page) page).texture;
-    }
-
     @Override
     public void close() {
         for (FaceAtlas atlas : faces.values()) atlas.close();
         faces.clear();
         lastFace = null;
         lastAtlas = null;
+    }
+
+    private ByteBuffer stage(byte[] pixels) {
+        if (upload.capacity() < pixels.length) {
+            upload = BufferUtils.createByteBuffer(Math.max(pixels.length, upload.capacity() * 2));
+        }
+        upload.clear();
+        upload.put(pixels);
+        upload.flip();
+        return upload;
+    }
+
+    /**
+     * Pixel-unpack parameters changed for glyph uploads; other code may have set non-default values.
+     */
+    private record PixelUnpack(int alignment, int rowLength, int skipPixels, int skipRows,
+                               int imageHeight, int skipImages, int buffer) {
+        private static PixelUnpack capture() {
+            return new PixelUnpack(
+                    GL11.glGetInteger(GL11.GL_UNPACK_ALIGNMENT),
+                    GL11.glGetInteger(GL11.GL_UNPACK_ROW_LENGTH),
+                    GL11.glGetInteger(GL11.GL_UNPACK_SKIP_PIXELS),
+                    GL11.glGetInteger(GL11.GL_UNPACK_SKIP_ROWS),
+                    GL11.glGetInteger(GL12.GL_UNPACK_IMAGE_HEIGHT),
+                    GL11.glGetInteger(GL12.GL_UNPACK_SKIP_IMAGES),
+                    GL11.glGetInteger(GL21.GL_PIXEL_UNPACK_BUFFER_BINDING));
+        }
+
+        private void applyTight() {
+            GL15.glBindBuffer(GL21.GL_PIXEL_UNPACK_BUFFER, 0);
+            GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
+            GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, 0);
+            GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, 0);
+            GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, 0);
+            GL11.glPixelStorei(GL12.GL_UNPACK_IMAGE_HEIGHT, 0);
+            GL11.glPixelStorei(GL12.GL_UNPACK_SKIP_IMAGES, 0);
+        }
+
+        private void restore() {
+            GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, alignment);
+            GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, rowLength);
+            GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, skipPixels);
+            GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, skipRows);
+            GL11.glPixelStorei(GL12.GL_UNPACK_IMAGE_HEIGHT, imageHeight);
+            GL11.glPixelStorei(GL12.GL_UNPACK_SKIP_IMAGES, skipImages);
+            GL15.glBindBuffer(GL21.GL_PIXEL_UNPACK_BUFFER, buffer);
+        }
     }
 
     private final class FaceAtlas {
@@ -180,53 +222,6 @@ final class CleanroomSdfAtlas implements CleanroomTextLayout.Atlas, AutoCloseabl
 
         private void close() {
             GL11.glDeleteTextures(texture);
-        }
-    }
-
-    private ByteBuffer stage(byte[] pixels) {
-        if (upload.capacity() < pixels.length) {
-            upload = BufferUtils.createByteBuffer(Math.max(pixels.length, upload.capacity() * 2));
-        }
-        upload.clear();
-        upload.put(pixels);
-        upload.flip();
-        return upload;
-    }
-
-    /**
-     * Pixel-unpack parameters changed for glyph uploads; other code may have set non-default values.
-     */
-    private record PixelUnpack(int alignment, int rowLength, int skipPixels, int skipRows,
-                               int imageHeight, int skipImages, int buffer) {
-        private static PixelUnpack capture() {
-            return new PixelUnpack(
-                    GL11.glGetInteger(GL11.GL_UNPACK_ALIGNMENT),
-                    GL11.glGetInteger(GL11.GL_UNPACK_ROW_LENGTH),
-                    GL11.glGetInteger(GL11.GL_UNPACK_SKIP_PIXELS),
-                    GL11.glGetInteger(GL11.GL_UNPACK_SKIP_ROWS),
-                    GL11.glGetInteger(GL12.GL_UNPACK_IMAGE_HEIGHT),
-                    GL11.glGetInteger(GL12.GL_UNPACK_SKIP_IMAGES),
-                    GL11.glGetInteger(GL21.GL_PIXEL_UNPACK_BUFFER_BINDING));
-        }
-
-        private void applyTight() {
-            GL15.glBindBuffer(GL21.GL_PIXEL_UNPACK_BUFFER, 0);
-            GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
-            GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, 0);
-            GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, 0);
-            GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, 0);
-            GL11.glPixelStorei(GL12.GL_UNPACK_IMAGE_HEIGHT, 0);
-            GL11.glPixelStorei(GL12.GL_UNPACK_SKIP_IMAGES, 0);
-        }
-
-        private void restore() {
-            GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, alignment);
-            GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, rowLength);
-            GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, skipPixels);
-            GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, skipRows);
-            GL11.glPixelStorei(GL12.GL_UNPACK_IMAGE_HEIGHT, imageHeight);
-            GL11.glPixelStorei(GL12.GL_UNPACK_SKIP_IMAGES, skipImages);
-            GL15.glBindBuffer(GL21.GL_PIXEL_UNPACK_BUFFER, buffer);
         }
     }
 }

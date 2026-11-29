@@ -12,12 +12,7 @@ import dev.sixik.unigui.xaml.schema.TypeInfo;
 import dev.sixik.unigui.xaml.snapshot.Snapshotter;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotSame;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 final class SchemaContributionsTest {
     private static final String SERVICE_DOCUMENT = """
@@ -25,6 +20,10 @@ final class SchemaContributionsTest {
                 <t:ServiceBadge id="badge" text="from a mod" importance="3"/>
             </VBox>
             """;
+
+    private static void assertNotNull(Object value) {
+        org.junit.jupiter.api.Assertions.assertNotNull(value);
+    }
 
     @Test
     void contributorsDeclaredInMetaInfServicesAreDiscovered() {
@@ -93,9 +92,5 @@ final class SchemaContributionsTest {
             assertEquals(2.0f, badge.importance());
         }
         assertThrows(XamlLoadException.class, () -> Xaml.load("<AnnotatedBadge/>"));
-    }
-
-    private static void assertNotNull(Object value) {
-        org.junit.jupiter.api.Assertions.assertNotNull(value);
     }
 }

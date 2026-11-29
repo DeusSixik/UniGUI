@@ -1,39 +1,29 @@
 package dev.sixik.unigui.backend.minecraft_impl;
 
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import dev.sixik.unigui.api.backend.UniGuiLogger;
+import dev.sixik.unigui.api.backend.UniGuiRuntime;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.DrawCommand;
 import dev.sixik.unigui.api.render.TextureHandle;
-import dev.sixik.unigui.api.render.TextureOptions;
-import dev.sixik.unigui.api.render.shaders.ShaderDrawOptions;
-import dev.sixik.unigui.api.render.shaders.ShaderHandle;
-import dev.sixik.unigui.api.render.shaders.ShaderProviders;
-import dev.sixik.unigui.api.render.shaders.ShaderSource;
-import dev.sixik.unigui.api.render.shaders.ShaderUniform;
-import dev.sixik.unigui.api.render.shaders.ShaderUniforms;
+import dev.sixik.unigui.api.render.shaders.*;
 import dev.sixik.unigui.impl.render.shaders.GlslUniformBlocks;
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.Identifier;
 import org.intellij.lang.annotations.Language;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL13;
-import org.lwjgl.opengl.GL14;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.system.MemoryStack;
-import dev.sixik.unigui.api.backend.UniGuiLogger;
-import dev.sixik.unigui.api.backend.UniGuiRuntime;
 
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
 import java.util.HashMap;
-import java.util.IdentityHashMap;
 import java.util.Map;
+
 final class MinecraftShaderQuadRenderer implements AutoCloseable {
     private static final UniGuiLogger LOGGER = UniGuiRuntime.logger(MinecraftShaderQuadRenderer.class);
     private static final int TEXTURE_BINDING_CACHE_SIZE = 500;
@@ -41,15 +31,15 @@ final class MinecraftShaderQuadRenderer implements AutoCloseable {
     @Language("GLSL")
     private static final String DEFAULT_VERTEX_SOURCE = """
             #version 150
-
+            
             in vec3 Position;
-
+            
             out vec2 screenPos;
             out vec2 guiPos;
             out vec2 uv;
-
+            
             uniform vec2 ScreenSize;
-
+            
             void main() {
                 gl_Position = vec4(Position.xy, 0.0, 1.0);
                 uv = Position.xy;
@@ -59,8 +49,25 @@ final class MinecraftShaderQuadRenderer implements AutoCloseable {
             """;
 
     private static final long START_NANOS = System.nanoTime();
-    /** {@code -Dunigui.debug.shaderTime=<секунды>} фиксирует {@code Time} (для сравнения снимков между запусками). */
+    /**
+     * {@code -Dunigui.debug.shaderTime=<секунды>} фиксирует {@code Time} (для сравнения снимков между запусками).
+     */
     private static final Float FIXED_TIME = fixedTime();
+    private static final GlslUniformBlocks.Result UNCONVERTIBLE = GlslUniformBlocks.convert(null, "void main() {}");
+    private final Int2IntMap programs = new Int2IntOpenHashMap();
+    private final MinecraftUniformLocationCache uniformLocations = new MinecraftUniformLocationCache();
+    private final UiTextureBinding.Cache textureBindings = new UiTextureBinding.Cache(TEXTURE_BINDING_CACHE_SIZE);
+    private final MinecraftResourceShaderProvider shaderProvider;
+    /**
+     * Сконвертированные для пайплайна шейдеры по ключу исходника; {@link #UNCONVERTIBLE} — конвертация не удалась.
+     */
+    private final Int2ObjectMap<GlslUniformBlocks.Result> converted = new Int2ObjectOpenHashMap<>();
+    private final Map<String, UiTextureBinding> pipelineTextures = new HashMap<>();
+    private ByteBuffer uniformUpload = org.lwjgl.BufferUtils.createByteBuffer(256);
+    MinecraftShaderQuadRenderer(Minecraft minecraft) {
+        programs.defaultReturnValue(-1);
+        shaderProvider = new MinecraftResourceShaderProvider(minecraft);
+    }
 
     private static Float fixedTime() {
         String value = System.getProperty("unigui.debug.shaderTime");
@@ -76,21 +83,8 @@ final class MinecraftShaderQuadRenderer implements AutoCloseable {
         return FIXED_TIME != null ? FIXED_TIME : (System.nanoTime() - START_NANOS) / 1_000_000_000.0f;
     }
 
-    private final Int2IntMap programs = new Int2IntOpenHashMap();
-    private final MinecraftUniformLocationCache uniformLocations = new MinecraftUniformLocationCache();
-    private final UiTextureBinding.Cache textureBindings = new UiTextureBinding.Cache(TEXTURE_BINDING_CACHE_SIZE);
-
-    private final MinecraftResourceShaderProvider shaderProvider;
-
-    /** Сконвертированные для пайплайна шейдеры по ключу исходника; {@link #UNCONVERTIBLE} — конвертация не удалась. */
-    private final Int2ObjectMap<GlslUniformBlocks.Result> converted = new Int2ObjectOpenHashMap<>();
-    private static final GlslUniformBlocks.Result UNCONVERTIBLE = GlslUniformBlocks.convert(null, "void main() {}");
-    private ByteBuffer uniformUpload = org.lwjgl.BufferUtils.createByteBuffer(256);
-    private final Map<String, UiTextureBinding> pipelineTextures = new HashMap<>();
-
-    MinecraftShaderQuadRenderer(Minecraft minecraft) {
-        programs.defaultReturnValue(-1);
-        shaderProvider = new MinecraftResourceShaderProvider(minecraft);
+    private static float sanitizeScale(float scale) {
+        return Float.isFinite(scale) && scale > 0.0f ? scale : 1.0f;
     }
 
     boolean render(UniGuiGraphics graphics,
@@ -141,7 +135,6 @@ final class MinecraftShaderQuadRenderer implements AutoCloseable {
             UiGl.end(session);
         }
     }
-
 
     /**
      * Рисует шейдер через ванильный пайплайн ({@link UiUserShaderPipeline}, OpenGL и Vulkan).
@@ -272,6 +265,7 @@ final class MinecraftShaderQuadRenderer implements AutoCloseable {
         UiGl.bindTexture(Math.max(0, unit), binding.view(), binding.sampler());
         uploadInt(program, uniformName, Math.max(0, unit));
     }
+
     private ShaderSource resolveSource(ShaderHandle shader) {
         ShaderSource source = ShaderProviders.resolveOrNull(shader, shaderProvider);
         if (source == null || source.fragmentSource().isBlank()) {
@@ -432,10 +426,6 @@ final class MinecraftShaderQuadRenderer implements AutoCloseable {
             return 0;
         }
         return shader;
-    }
-
-    private static float sanitizeScale(float scale) {
-        return Float.isFinite(scale) && scale > 0.0f ? scale : 1.0f;
     }
 
     @Override

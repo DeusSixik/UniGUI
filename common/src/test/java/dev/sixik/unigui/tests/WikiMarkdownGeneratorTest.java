@@ -1,16 +1,6 @@
 package dev.sixik.unigui.tests;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiGif;
-import dev.sixik.unigui.api.docs.WikiIcon;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.docs.WikiThrows;
+import dev.sixik.unigui.api.docs.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -20,9 +10,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class WikiMarkdownGeneratorTest {
     @TempDir
@@ -110,7 +98,8 @@ class WikiMarkdownGeneratorTest {
                   "page.details.title": "Путь вектора"
                 }
                 """);
-        WikiLocalization localization = WikiLocalization.load(languages, warning -> { });
+        WikiLocalization localization = WikiLocalization.load(languages, warning -> {
+        });
 
         WikiMarkdownGenerator.writePages(output, List.of(LocalizedPage.class, RelatedPage.class), localization, assets);
 
@@ -153,7 +142,9 @@ class WikiMarkdownGeneratorTest {
         assertTrue(!markdown.contains("data-toc-label=\"of(String, [Style]"));
     }
 
-    /** Groups pages by the resolved category and orders them within the same index section. */
+    /**
+     * Groups pages by the resolved category and orders them within the same index section.
+     */
     @Test
     void writePages_mixedCategoryAnnotations_shareOneOrderedIndexSection() throws IOException {
         Path languages = temporaryDirectory.resolve("categories-lang");
@@ -162,7 +153,8 @@ class WikiMarkdownGeneratorTest {
         Files.writeString(languages.resolve("en.json"), """
                 {"wiki.index.title":"Wiki", "scene.category":"API/3D Scene"}
                 """);
-        WikiLocalization localization = WikiLocalization.load(languages, warning -> { });
+        WikiLocalization localization = WikiLocalization.load(languages, warning -> {
+        });
 
         WikiMarkdownGenerator.writePages(output, List.of(KeyCategoryPage.class, Style.class, LiteralCategoryPage.class),
                 localization, temporaryDirectory.resolve("categories-assets"));
@@ -196,7 +188,8 @@ class WikiMarkdownGeneratorTest {
         Files.createDirectories(languages);
         Files.writeString(languages.resolve("en.json"), "{}");
         Files.writeString(languages.resolve("ru.json"), "{\"only.ru\":\"Есть\"}");
-        WikiLocalization localization = WikiLocalization.load(languages, warning -> { });
+        WikiLocalization localization = WikiLocalization.load(languages, warning -> {
+        });
 
         assertThrows(WikiLocalization.MissingWikiTranslationException.class,
                 () -> localization.resolve("<key:only.ru>", "ru", "test.value"));
@@ -266,12 +259,16 @@ class WikiMarkdownGeneratorTest {
     static class StyleDefinition {
     }
 
-    /** Reference page with a literal category. */
+    /**
+     * Reference page with a literal category.
+     */
     @WikiPage(title = "Literal", slug = "literal-category", category = "API/3D Scene", order = 10)
     static class LiteralCategoryPage {
     }
 
-    /** Reference page with a category key that resolves to the same group. */
+    /**
+     * Reference page with a category key that resolves to the same group.
+     */
     @WikiPage(title = "Localized", slug = "key-category", category = "<key:scene.category>", order = 20)
     static class KeyCategoryPage {
     }

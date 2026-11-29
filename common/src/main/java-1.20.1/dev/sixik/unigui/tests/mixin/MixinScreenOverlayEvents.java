@@ -8,7 +8,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Передаёт движение мыши screen-overlay слоям Minecraft. */
+/**
+ * Передаёт движение мыши screen-overlay слоям Minecraft.
+ */
 @Mixin(GuiEventListener.class)
 public interface MixinScreenOverlayEvents {
     @Inject(method = "mouseMoved(DD)V", at = @At("HEAD"))

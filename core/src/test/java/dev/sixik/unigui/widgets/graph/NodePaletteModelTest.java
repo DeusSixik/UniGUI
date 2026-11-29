@@ -11,10 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class NodePaletteModelTest {
     private NodeTypeRegistry registry;
@@ -23,7 +20,9 @@ class NodePaletteModelTest {
         return NodeType.of(id, title, category, itemId -> NodeBuilder.node(itemId).header(title).build());
     }
 
-    /** Короткое описание строки для сравнения: {@code +Math(3)} — группа, {@code .Add} — нода, отступ — глубина. */
+    /**
+     * Короткое описание строки для сравнения: {@code +Math(3)} — группа, {@code .Add} — нода, отступ — глубина.
+     */
     private static List<String> describe(List<Entry> entries) {
         return entries.stream().map(entry -> {
             String indent = "  ".repeat(entry.depth());

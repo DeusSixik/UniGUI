@@ -1,5 +1,7 @@
 package dev.sixik.unigui.gtnh.backend;
 
+import dev.sixik.unigui.api.debug.ProfileScope;
+import dev.sixik.unigui.api.debug.UiProfiler;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.MutableRect;
@@ -69,6 +71,8 @@ public final class GtnhGuiRenderBackend implements RenderBackend, UiPostEffectBa
     private final Pass pass = new Pass();
     private final GtnhGlState glState = new GtnhGlState();
     private final DrawBatcher batcher = SimpleDrawBatcher.INSTANCE;
+    /** Profiler for the screen work currently using this backend. */
+    private UiProfiler profiler = UiProfiler.NOOP;
     private final ScissorStack scissorStack = new ScissorStack();
     private final MutableRect clipUi = new MutableRect();
     private final MutableRect clipWindow = new MutableRect();
@@ -137,6 +141,15 @@ public final class GtnhGuiRenderBackend implements RenderBackend, UiPostEffectBa
         defaultFont = font == null ? MinecraftFonts.defaultFace() : font;
         textRenderer.defaultFace(defaultFont);
         return this;
+    }
+
+    /**
+     * Sets the profiler for synchronous 2D work on this backend.
+     *
+     * @param profiler active screen profiler or the no-op profiler
+     */
+    void profiler(UiProfiler profiler) {
+        this.profiler = profiler;
     }
 
     @Override
@@ -510,10 +523,20 @@ public final class GtnhGuiRenderBackend implements RenderBackend, UiPostEffectBa
 
     // ---- drawing ------------------------------------------------------------------------------------------------
 
+    /**
+     * Builds and submits batches for the current target.
+     *
+     * @param drawList commands in UI paint order
+     */
     private void renderBatches(DrawList drawList) {
-        List<DrawBatch> batches = batcher.batch(drawList);
-        for (int i = 0, size = batches.size(); i < size; i++) {
-            renderBatch(batches.get(i));
+        List<DrawBatch> batches;
+        try (ProfileScope ignored = profiler.scope("UI2D.batchCommands")) {
+            batches = batcher.batch(drawList);
+        }
+        try (ProfileScope ignored = profiler.scope("UI2D.submitBatches")) {
+            for (int i = 0, size = batches.size(); i < size; i++) {
+                renderBatch(batches.get(i));
+            }
         }
     }
 

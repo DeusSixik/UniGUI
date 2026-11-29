@@ -1,10 +1,6 @@
 package dev.sixik.unigui.xaml;
 
-import dev.sixik.unigui.api.layout.Align;
-import dev.sixik.unigui.api.layout.FlexDirection;
-import dev.sixik.unigui.api.layout.GridTrack;
-import dev.sixik.unigui.api.layout.Overflow;
-import dev.sixik.unigui.api.layout.SizeValue;
+import dev.sixik.unigui.api.layout.*;
 import dev.sixik.unigui.api.render.TextureWrap;
 import dev.sixik.unigui.xaml.schema.Converters;
 import dev.sixik.unigui.xaml.schema.LoadContext;
@@ -13,10 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Инвариант обратимости: {@code format(parse(text)) == text} для канонических записей и
@@ -25,7 +18,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 final class ConvertersFormatTest {
     private static final LoadContext CONTEXT = LoadContext.DEFAULT;
 
-    /** Каноническая запись должна пройти туда-обратно без изменений. */
+    /**
+     * Каноническая запись должна пройти туда-обратно без изменений.
+     */
     private static <V> void canonical(ValueConverter<V> converter, String... texts) {
         for (String text : texts) {
             V value = converter.convert(text, CONTEXT);

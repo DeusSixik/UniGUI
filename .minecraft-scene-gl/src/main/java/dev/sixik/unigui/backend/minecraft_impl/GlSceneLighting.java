@@ -76,10 +76,6 @@ final class GlSceneLighting implements AutoCloseable {
      */
     private final ByteBuffer bytes = ByteBuffer.allocateDirect(BYTES).order(ByteOrder.nativeOrder());
     /**
-     * Reusable scene traversal callback.
-     */
-    private final Consumer<SceneNode> collector = this::collect;
-    /**
      * Directional settings, present after a successful depth pass.
      */
     private DirectionalShadows directional;
@@ -96,6 +92,10 @@ final class GlSceneLighting implements AutoCloseable {
      */
     private int count, maskCount, spotCount;
     /**
+     * Reusable scene traversal callback.
+     */
+    private final Consumer<SceneNode> collector = this::collect;
+    /**
      * Sampler restore stack depth recorded before binding any scene light textures.
      */
     private int samplerDepth;
@@ -108,6 +108,21 @@ final class GlSceneLighting implements AutoCloseable {
         this.gl = platform.state();
         Arrays.setAll(lights, i -> new SceneLightData());
         Arrays.fill(previousTextures, -1);
+    }
+
+    /**
+     * Registers the sampler units declared by a linked surface program.
+     *
+     * @param program active OpenGL program
+     * @param masks   number of projected masks the variant reads
+     * @param spots   number of spotlight maps the variant reads
+     */
+    static void linkSamplers(int program, int masks, int spots) {
+        GL20.glUniform1i(GL20.glGetUniformLocation(program, "SceneShadowMap"), DIRECTIONAL_UNIT);
+        for (int i = 0; i < masks; i++)
+            GL20.glUniform1i(GL20.glGetUniformLocation(program, UiMesh3DShaders.LOCAL_MASK_NAMES[i]), MASK_UNIT + i);
+        for (int i = 0; i < spots; i++)
+            GL20.glUniform1i(GL20.glGetUniformLocation(program, UiMesh3DShaders.LOCAL_SHADOW_NAMES[i]), SPOT_UNIT + i);
     }
 
     /**
@@ -270,21 +285,6 @@ final class GlSceneLighting implements AutoCloseable {
         var spot = lights[index];
         if (spot.maskIndex > 0) GlSceneOverlay.sampler(program, "FogSpotMask", MASK_UNIT + spot.maskIndex - 1);
         if (spot.shadowIndex > 0) GlSceneOverlay.sampler(program, "FogSpotDepth", SPOT_UNIT + spot.shadowIndex - 1);
-    }
-
-    /**
-     * Registers the sampler units declared by a linked surface program.
-     *
-     * @param program active OpenGL program
-     * @param masks   number of projected masks the variant reads
-     * @param spots   number of spotlight maps the variant reads
-     */
-    static void linkSamplers(int program, int masks, int spots) {
-        GL20.glUniform1i(GL20.glGetUniformLocation(program, "SceneShadowMap"), DIRECTIONAL_UNIT);
-        for (int i = 0; i < masks; i++)
-            GL20.glUniform1i(GL20.glGetUniformLocation(program, UiMesh3DShaders.LOCAL_MASK_NAMES[i]), MASK_UNIT + i);
-        for (int i = 0; i < spots; i++)
-            GL20.glUniform1i(GL20.glGetUniformLocation(program, UiMesh3DShaders.LOCAL_SHADOW_NAMES[i]), SPOT_UNIT + i);
     }
 
     /**

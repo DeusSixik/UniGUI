@@ -42,7 +42,7 @@ final class SceneDemoItems {
     /**
      * Создаёт стек, добавляя компонент модели вручную до привязки реестров клиентского мира.
      *
-     * @param item ванильный предмет.
+     * @param item  ванильный предмет.
      * @param model путь ванильной модели предмета.
      * @return стек для отрисовки в сцене.
      */
@@ -53,7 +53,7 @@ final class SceneDemoItems {
     }
 
     /**
-     * @param item vanilla item
+     * @param item  vanilla item
      * @param model vanilla item model path for previews outside a world
      * @return demo stack displaying enchantment glint
      */

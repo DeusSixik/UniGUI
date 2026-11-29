@@ -15,6 +15,17 @@ class Camera3DTest {
     private static final float EPS = 5e-5f;
     private static final float RIGHT_ANGLE = (float) (Math.PI / 2);
 
+    private static Camera3D camera(boolean orthographic) {
+        Camera3D camera = new Camera3D().setViewport(200, 100);
+        return orthographic ? camera.setOrthographic(2, 1, 11) : camera.setPerspective(RIGHT_ANGLE, 1, 11);
+    }
+
+    private static void assertVector(Vec3View vector, float x, float y, float z) {
+        assertEquals(x, vector.x(), EPS);
+        assertEquals(y, vector.y(), EPS);
+        assertEquals(z, vector.z(), EPS);
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void project_clipPlanesAndViewportAxes_matchScreenConvention(boolean orthographic) {
@@ -32,7 +43,9 @@ class Camera3DTest {
         assertVector(screen, 0, 0, -11);
     }
 
-    /** Проверяет обновление глубины с сохранением текущего режима и масштаба проекции. */
+    /**
+     * Проверяет обновление глубины с сохранением текущего режима и масштаба проекции.
+     */
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void setClipPlanes_withExistingProjection_updatesDepthWithoutChangingMagnification(boolean orthographic) {
@@ -197,16 +210,5 @@ class Camera3DTest {
         fly.look(0, -Math.PI);
         assertTrue(camera.screenRay(100, 50, ray));
         assertTrue(ray.direction(new MutableVec3()).y() < -0.999f);
-    }
-
-    private static Camera3D camera(boolean orthographic) {
-        Camera3D camera = new Camera3D().setViewport(200, 100);
-        return orthographic ? camera.setOrthographic(2, 1, 11) : camera.setPerspective(RIGHT_ANGLE, 1, 11);
-    }
-
-    private static void assertVector(Vec3View vector, float x, float y, float z) {
-        assertEquals(x, vector.x(), EPS);
-        assertEquals(y, vector.y(), EPS);
-        assertEquals(z, vector.z(), EPS);
     }
 }

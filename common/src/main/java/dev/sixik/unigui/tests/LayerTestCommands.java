@@ -9,11 +9,7 @@ import dev.sixik.unigui.api.layout.Justify;
 import dev.sixik.unigui.api.layout.PositionType;
 import dev.sixik.unigui.api.text.Fonts;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.backend.minecraft_impl.HudRender;
-import dev.sixik.unigui.backend.minecraft_impl.LoadingScreenContext;
-import dev.sixik.unigui.backend.minecraft_impl.LoadingScreenRender;
-import dev.sixik.unigui.backend.minecraft_impl.MinecraftRenderLayerRegistration;
-import dev.sixik.unigui.backend.minecraft_impl.ScreenOverlayRender;
+import dev.sixik.unigui.backend.minecraft_impl.*;
 import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.VBox;
@@ -48,10 +44,10 @@ import net.minecraft.world.item.Items;
  * его через {@link LoadingScreenRender#releaseOverlay()} после своей анимации исчезновения.</p>
  */
 public final class LayerTestCommands {
+    private static final long[] HUD_STARTED_AT = {0L};
     private static MinecraftRenderLayerRegistration<?> hud;
     private static MinecraftRenderLayerRegistration<?> overlay;
     private static MinecraftRenderLayerRegistration<?> loading;
-    private static final long[] HUD_STARTED_AT = {0L};
 
     private LayerTestCommands() {
     }
@@ -242,7 +238,58 @@ public final class LayerTestCommands {
         return root;
     }
 
-    /** Полоса прогресса, привязанная к прогрессу перезагрузки ресурсов. */
+    private static String clearAll() {
+        if (isOpen(hud)) hud.close();
+        if (isOpen(overlay)) overlay.close();
+        if (isOpen(loading)) loading.close();
+        hud = null;
+        overlay = null;
+        loading = null;
+        return "All test layers removed";
+    }
+
+    private static boolean isOpen(MinecraftRenderLayerRegistration<?> registration) {
+        return registration != null && !registration.closed();
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private static Box transparentRoot(Widget child) {
+        Box root = new Box();
+        root.themeEnabled(false);
+        root.backgroundVisible(false);
+        root.borderVisible(false);
+        root.addChild(child);
+        return root;
+    }
+
+    private static Box panel(float r, float g, float b, float a) {
+        Box panel = new Box();
+        panel.themeEnabled(false);
+        panel.backgroundVisible(true);
+        panel.borderVisible(false);
+        panel.radius(4.0f);
+        panel.background().set(r, g, b, a);
+        return panel;
+    }
+
+    private static Label label(String text, float r, float g, float b) {
+        Label label = new Label(text);
+        label.color().set(r, g, b, 1.0f);
+        label.layout(style -> style.width(150.0f).height(12.0f));
+        return label;
+    }
+
+    private static MinecraftItemPreviewWidget item(String label, ItemStack stack, float opacity) {
+        MinecraftItemPreviewWidget preview = MinecraftWidgets.itemPreview(label, stack);
+        preview.previewSize(20.0f);
+        if (opacity < 1.0f) preview.opacity(opacity);
+        return preview;
+    }
+
+    /**
+     * Полоса прогресса, привязанная к прогрессу перезагрузки ресурсов.
+     */
     private static final class LoadingProgressBar extends ProgressBar {
         @Override
         public void tick(FrameContext frame) {
@@ -288,56 +335,9 @@ public final class LayerTestCommands {
         }
     }
 
-    // ---------------------------------------------------------------- helpers
-
-    private static String clearAll() {
-        if (isOpen(hud)) hud.close();
-        if (isOpen(overlay)) overlay.close();
-        if (isOpen(loading)) loading.close();
-        hud = null;
-        overlay = null;
-        loading = null;
-        return "All test layers removed";
-    }
-
-    private static boolean isOpen(MinecraftRenderLayerRegistration<?> registration) {
-        return registration != null && !registration.closed();
-    }
-
-    private static Box transparentRoot(Widget child) {
-        Box root = new Box();
-        root.themeEnabled(false);
-        root.backgroundVisible(false);
-        root.borderVisible(false);
-        root.addChild(child);
-        return root;
-    }
-
-    private static Box panel(float r, float g, float b, float a) {
-        Box panel = new Box();
-        panel.themeEnabled(false);
-        panel.backgroundVisible(true);
-        panel.borderVisible(false);
-        panel.radius(4.0f);
-        panel.background().set(r, g, b, a);
-        return panel;
-    }
-
-    private static Label label(String text, float r, float g, float b) {
-        Label label = new Label(text);
-        label.color().set(r, g, b, 1.0f);
-        label.layout(style -> style.width(150.0f).height(12.0f));
-        return label;
-    }
-
-    private static MinecraftItemPreviewWidget item(String label, ItemStack stack, float opacity) {
-        MinecraftItemPreviewWidget preview = MinecraftWidgets.itemPreview(label, stack);
-        preview.previewSize(20.0f);
-        if (opacity < 1.0f) preview.opacity(opacity);
-        return preview;
-    }
-
-    /** Подпись, текст которой обновляется каждый кадр ({@link Label} финальный, поэтому обёртка). */
+    /**
+     * Подпись, текст которой обновляется каждый кадр ({@link Label} финальный, поэтому обёртка).
+     */
     private static final class LiveText extends Box {
         private final java.util.function.Supplier<String> source;
         private final Label label;

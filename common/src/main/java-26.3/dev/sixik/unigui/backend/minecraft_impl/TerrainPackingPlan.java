@@ -9,7 +9,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 
-/** Chooses which section meshes can stay resident in the terrain GPU batches. */
+/**
+ * Chooses which section meshes can stay resident in the terrain GPU batches.
+ */
 final class TerrainPackingPlan {
     private TerrainPackingPlan() {
     }
@@ -19,10 +21,10 @@ final class TerrainPackingPlan {
      * A section consuming {@code bytes[i]} fits when {@code bytes[i] <= remaining}. Its cost is then
      * subtracted from the remaining budget. Equal heights keep the input order.
      *
-     * @param bytes vertex and index bytes needed by each section, zero for sections without opaque geometry
+     * @param bytes   vertex and index bytes needed by each section, zero for sections without opaque geometry
      * @param bottomY local block height of the bottom face of each section
-     * @param total sum of the section geometry sizes in bytes
-     * @param budget maximum combined vertex and index bytes
+     * @param total   sum of the section geometry sizes in bytes
+     * @param budget  maximum combined vertex and index bytes
      * @return an array indexed in the original section order, true for sections whose opaque geometry is packed
      */
     static boolean[] select(long[] bytes, int[] bottomY, long total, long budget) {
@@ -44,19 +46,27 @@ final class TerrainPackingPlan {
         return packed;
     }
 
-    /** Groups opaque meshes by horizontal region and render material before splitting them into GPU pages. */
+    /**
+     * Groups opaque meshes by horizontal region and render material before splitting them into GPU pages.
+     */
     static final class Pages {
-        /** Base two logarithm of a region's side in local block units. */
+        /**
+         * Base two logarithm of a region's side in local block units.
+         */
         private final int regionShift;
-        /** Target cap for combined vertex and index bytes in a page. */
+        /**
+         * Target cap for combined vertex and index bytes in a page.
+         */
         private final int pageBytes;
-        /** Section geometry in structure order within each region and material. */
+        /**
+         * Section geometry in structure order within each region and material.
+         */
         private final LinkedHashMap<Region, ArrayList<Mesh3D>> groups = new LinkedHashMap<>();
 
         /**
          * Uses 4×4 chunks for typical previews and coarser regions for larger terrain to limit draw overhead.
          *
-         * @param sections number of sections in the structure
+         * @param sections  number of sections in the structure
          * @param pageBytes byte cap for splitting large groups, except for indivisible meshes
          */
         Pages(int sections, int pageBytes) {
@@ -67,10 +77,10 @@ final class TerrainPackingPlan {
         /**
          * Assigns a section mesh to its signed grid region, computed as {@code floor(block / 2^regionShift)}.
          *
-         * @param x first block X in the section
-         * @param z first block Z in the section
+         * @param x        first block X in the section
+         * @param z        first block Z in the section
          * @param material opaque surface material
-         * @param mesh section mesh in structure-local coordinates
+         * @param mesh     section mesh in structure-local coordinates
          */
         void add(int x, int z, Material material, Mesh3D mesh) {
             var region = new Region(material, x >> regionShift, z >> regionShift);
@@ -108,24 +118,29 @@ final class TerrainPackingPlan {
 
     /**
      * @param material shared surface material
-     * @param x signed region index along X
-     * @param z signed region index along Z
+     * @param x        signed region index along X
+     * @param z        signed region index along Z
      */
-    record Region(Material material, int x, int z) {}
-
-    /** @param region spatial material group
-     * @param number zero-based ordinal among its byte-limited pages
-     */
-    record PageKey(Region region, int number) {}
+    record Region(Material material, int x, int z) {
+    }
 
     /**
-     * @param key page identity within the current terrain
-     * @param meshes baked mesh identities in indirect command order
+     * @param region spatial material group
+     * @param number zero-based ordinal among its byte-limited pages
+     */
+    record PageKey(Region region, int number) {
+    }
+
+    /**
+     * @param key         page identity within the current terrain
+     * @param meshes      baked mesh identities in indirect command order
      * @param vertexBytes packed vertex buffer size in bytes
-     * @param indexBytes packed index buffer size in bytes
+     * @param indexBytes  packed index buffer size in bytes
      */
     record Page(PageKey key, List<Mesh3D> meshes, int vertexBytes, int indexBytes) {
-        /** Keeps a compact snapshot of this page's own mesh identities. */
+        /**
+         * Keeps a compact snapshot of this page's own mesh identities.
+         */
         Page {
             meshes = List.copyOf(meshes);
         }

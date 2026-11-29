@@ -4,19 +4,18 @@ import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.FramePhase;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.UIContext;
+import dev.sixik.unigui.api.debug.DebugFlags;
 import dev.sixik.unigui.api.debug.ProfileScope;
-import dev.sixik.unigui.api.input.InputHandle;
-import dev.sixik.unigui.api.input.KeyModifiers;
-import dev.sixik.unigui.api.input.KeyboardInputHandler;
-import dev.sixik.unigui.api.input.PointerButton;
+import dev.sixik.unigui.api.debug.UiProfiler;
+import dev.sixik.unigui.api.input.*;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.render.DrawList;
-import dev.sixik.unigui.api.render.RenderBackend;
 import dev.sixik.unigui.api.render.UiRenderPolicy;
 import dev.sixik.unigui.api.screen.UniScreen;
 import dev.sixik.unigui.api.text.FontFace;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.impl.core.DefaultUIContext;
 import dev.sixik.unigui.impl.debug.DebugHotkeys;
 import dev.sixik.unigui.impl.debug.DebugOverlayRenderer;
 import dev.sixik.unigui.impl.render.DefaultRenderContext;
@@ -36,14 +35,26 @@ final class CleanroomWidgetScreen extends GuiScreen implements CleanroomRenderHo
     private final UniScreen source;
     private final Widget root;
     private final UIContext uiContext;
+    /**
+     * Native relative mouse input owned by this screen.
+     */
+    private final MouseCapture mouseCapture;
     private final InputHandle inputHandle;
     private final Runnable closeAction;
     private final String screenTitle;
     private final CleanroomPointer pointer = new CleanroomPointer();
     private final CleanroomWheel wheelTracker = new CleanroomWheel();
     private final DrawList drawList = new DrawList();
+    /**
+     * Commands for the on-screen profiler overlay, rendered after measuring the UI.
+     */
+    private final DrawList debugOverlayDrawList = new DrawList();
+    /**
+     * Reusable drawing context for profiler overlay commands.
+     */
+    private final DefaultRenderContext debugOverlayContext = new DefaultRenderContext(debugOverlayDrawList);
     private final DefaultRenderContext renderContext = new DefaultRenderContext(drawList);
-    private final RenderBackend renderBackend;
+    private final CleanroomGuiRenderBackend renderBackend;
     private final CleanroomRenderCache renderCache;
     private FontFace defaultFont;
     private KeyboardInputHandler keyboardInputHandler;
@@ -54,7 +65,6 @@ final class CleanroomWidgetScreen extends GuiScreen implements CleanroomRenderHo
     private boolean closed;
     private long frameIndex;
     private long lastFrameNanos;
-    private float lastFrameCpuMillis;
     private float lastFrameTotalMillis;
 
     CleanroomWidgetScreen(UniScreen source, UIContext uiContext, Runnable closeAction) {
@@ -62,12 +72,41 @@ final class CleanroomWidgetScreen extends GuiScreen implements CleanroomRenderHo
         this.root = source.root();
         this.uiContext = uiContext;
         this.inputHandle = new InputHandle(root, uiContext);
+        this.mouseCapture = new MouseCapture(root, uiContext, new CleanroomMouseCaptureDevice());
         this.closeAction = closeAction;
         this.screenTitle = source.title();
         this.renderBackend = new CleanroomGuiRenderBackend(this);
+        debugOverlayContext.backend(renderBackend);
         this.renderCache = new CleanroomRenderCache(renderBackend);
         this.renderContext.backend(renderBackend);
         attachContext(root);
+    }
+
+    private static void clearLayoutInvalidation(Widget widget) {
+        widget.clearInvalidation(InvalidationFlags.LAYOUT);
+        for (Widget child : widget.children()) clearLayoutInvalidation(child);
+    }
+
+    private static PointerButton pointerButton(int button) {
+        return switch (button) {
+            case 0 -> PointerButton.PRIMARY;
+            case 1 -> PointerButton.SECONDARY;
+            case 2 -> PointerButton.MIDDLE;
+            case 3 -> PointerButton.BACK;
+            case 4 -> PointerButton.FORWARD;
+            default -> PointerButton.UNKNOWN;
+        };
+    }
+
+    private static int currentModifiers() {
+        int modifiers = 0;
+        if (Keyboard.isKeyDown(Keyboard.KEY_LSHIFT) || Keyboard.isKeyDown(Keyboard.KEY_RSHIFT))
+            modifiers |= KeyModifiers.SHIFT;
+        if (Keyboard.isKeyDown(Keyboard.KEY_LCONTROL) || Keyboard.isKeyDown(Keyboard.KEY_RCONTROL))
+            modifiers |= KeyModifiers.CONTROL;
+        if (Keyboard.isKeyDown(Keyboard.KEY_LMENU) || Keyboard.isKeyDown(Keyboard.KEY_RMENU))
+            modifiers |= KeyModifiers.ALT;
+        return modifiers;
     }
 
     @Override
@@ -92,6 +131,7 @@ final class CleanroomWidgetScreen extends GuiScreen implements CleanroomRenderHo
 
     @Override
     public void initGui() {
+        if (uiContext instanceof DefaultUIContext context) context.mouseCapture(mouseCapture);
         layoutInitialized = false;
         // Held keys repeat in text fields; the window default is off in 1.12.2.
         Keyboard.enableRepeatEvents(true);
@@ -110,7 +150,11 @@ final class CleanroomWidgetScreen extends GuiScreen implements CleanroomRenderHo
 
         float scale = effectiveUiScale();
         // Pointer motion is polled per frame; handleMouseInput only runs once per game tick (20 Hz).
-        if (pointer.poll(this, width, height)) {
+        if (mouseCapture.active()) {
+            Minecraft client = Minecraft.getMinecraft();
+            mouseCapture.poll(width / (scale * Math.max(1, client.displayWidth)),
+                    height / (scale * Math.max(1, client.displayHeight)));
+        } else if (pointer.poll(this, width, height)) {
             inputHandle.pointerMoved(pointer.x() / scale, pointer.y() / scale, 0);
         }
         deliverWheel(scale);
@@ -123,7 +167,6 @@ final class CleanroomWidgetScreen extends GuiScreen implements CleanroomRenderHo
         uiContext.profiler().beginFrame(frameIndex);
         uiContext.debugCounters().beginFrame(frameIndex);
         boolean stats = CleanroomProfiling.beginFrame(uiContext);
-        uiContext.debugCounters().recordFrameCpuMillis(lastFrameCpuMillis);
         uiContext.debugCounters().recordFrameTotalMillis(lastFrameTotalMillis);
         try (ProfileScope ignored = uiContext.profiler().scope("animation")) {
             root.tick(new FrameContext(frameIndex, delta, partialTicks, FramePhase.ANIMATION));
@@ -134,34 +177,47 @@ final class CleanroomWidgetScreen extends GuiScreen implements CleanroomRenderHo
         }
         // Offscreen widgets size their textures in physical pixels per UI unit.
         renderContext.pixelScale(pixelsPerUnitX());
-        drawList.clear();
-        try (ProfileScope ignored = uiContext.profiler().scope("buildDrawList")) {
-            UiRenderPolicy policy = source.renderPolicy();
-            if (CleanroomRenderPolicies.usesCache(policy.mode())) {
-                renderCache.render(policy, root, renderContext, layoutChanged, logicalWidth, logicalHeight, now,
-                        CleanroomProfiling.counters(uiContext, stats));
-            } else {
-                renderCache.close();
-                root.render(renderContext);
-            }
-        }
-        // Counted before the overlay is appended: it should not measure itself.
-        if (stats) CleanroomProfiling.recordDrawList(uiContext, drawList);
-        DebugOverlayRenderer.render(renderContext, uiContext, logicalWidth, logicalHeight);
-        lastFrameCpuMillis = (System.nanoTime() - now) / 1_000_000.0f;
-
-        GlStateManager.pushMatrix();
-        GlStateManager.scale(scale, scale, 1.0f);
+        UiProfiler profiler = UiProfiler.active(uiContext);
+        boolean profileOverlay = DebugFlags.has(uiContext.debugFlags(), DebugFlags.PROFILER_OVERLAY);
+        renderBackend.profiler(profiler);
         try {
-            if (!screenTitle.isEmpty()) drawCenteredString(fontRenderer, screenTitle, width / 2, 8, 0xFFFFFF);
-            renderBackend.beginFrame(new FrameContext(frameIndex, 0.0f, partialTicks, FramePhase.RENDER));
-            renderBackend.render(drawList, null);
+            drawList.clear();
+            try (ProfileScope ignored = uiContext.profiler().scope("buildDrawList")) {
+                UiRenderPolicy policy = source.renderPolicy();
+                if (CleanroomRenderPolicies.usesCache(policy.mode())) {
+                    renderCache.render(policy, root, renderContext, layoutChanged, logicalWidth, logicalHeight, now,
+                            CleanroomProfiling.counters(uiContext, stats));
+                } else {
+                    renderCache.close();
+                    root.render(renderContext);
+                }
+            }
+            if (stats) CleanroomProfiling.recordDrawList(uiContext, drawList);
+
+            GlStateManager.pushMatrix();
+            GlStateManager.scale(scale, scale, 1.0f);
+            try {
+                if (!screenTitle.isEmpty()) drawCenteredString(fontRenderer, screenTitle, width / 2, 8, 0xFFFFFF);
+                renderBackend.beginFrame(new FrameContext(frameIndex, 0.0f, partialTicks, FramePhase.RENDER));
+                try (ProfileScope ignored = profiler.scope("renderBackend")) {
+                    renderBackend.render(drawList, null);
+                }
+                renderBackend.profiler(UiProfiler.NOOP);
+                uiContext.debugCounters().recordFrameCpuMillis((System.nanoTime() - now) / 1_000_000.0f);
+                if (profileOverlay) {
+                    debugOverlayDrawList.clear();
+                    debugOverlayContext.pixelScale(renderContext.pixelScale());
+                    DebugOverlayRenderer.render(debugOverlayContext, uiContext, logicalWidth, logicalHeight);
+                    renderBackend.render(debugOverlayDrawList, null);
+                }
+            } finally {
+                renderBackend.endFrame();
+                GlStateManager.popMatrix();
+            }
         } finally {
-            renderBackend.endFrame();
-            GlStateManager.popMatrix();
+            renderBackend.profiler(UiProfiler.NOOP);
         }
         lastFrameTotalMillis = (System.nanoTime() - now) / 1_000_000.0f;
-        uiContext.debugCounters().recordFrameCpuMillis(lastFrameCpuMillis);
         uiContext.debugCounters().recordFrameTotalMillis(lastFrameTotalMillis);
         uiContext.keyboard().endFrame();
         CleanroomClientBootstrap.backend().renderScreen(this, mouseX, mouseY, partialTicks);
@@ -177,6 +233,10 @@ final class CleanroomWidgetScreen extends GuiScreen implements CleanroomRenderHo
     private void deliverWheel(float scale) {
         int wheel = wheelTracker.poll();
         if (wheel == 0) return;
+        if (mouseCapture.active()) {
+            wheelTracker.markConsumed(wheel, System.nanoTime());
+            return;
+        }
         float notches = wheel / 120.0f;
         if (!CleanroomClientBootstrap.backend().screenMouseScrolled(this, pointer.x(), pointer.y(), notches)) {
             inputHandle.pointerScrolled(pointer.x() / scale, pointer.y() / scale, 0.0f, notches,
@@ -207,13 +267,9 @@ final class CleanroomWidgetScreen extends GuiScreen implements CleanroomRenderHo
         return true;
     }
 
-    private static void clearLayoutInvalidation(Widget widget) {
-        widget.clearInvalidation(InvalidationFlags.LAYOUT);
-        for (Widget child : widget.children()) clearLayoutInvalidation(child);
-    }
-
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int button) throws IOException {
+        if (mouseCapture.button(pointerButton(button), true)) return;
         if (CleanroomClientBootstrap.backend().screenMouseClicked(this, mouseX, mouseY, button)) return;
         float x = mouseX / effectiveUiScale();
         float y = mouseY / effectiveUiScale();
@@ -223,6 +279,7 @@ final class CleanroomWidgetScreen extends GuiScreen implements CleanroomRenderHo
 
     @Override
     protected void mouseReleased(int mouseX, int mouseY, int state) {
+        if (mouseCapture.button(pointerButton(state), false)) return;
         if (CleanroomClientBootstrap.backend().screenMouseReleased(this, mouseX, mouseY, state)) return;
         float x = mouseX / effectiveUiScale();
         float y = mouseY / effectiveUiScale();
@@ -234,7 +291,7 @@ final class CleanroomWidgetScreen extends GuiScreen implements CleanroomRenderHo
     public void handleMouseInput() throws IOException {
         float mouseX = Mouse.getEventX() * width / (float) Math.max(1, Minecraft.getMinecraft().displayWidth);
         float mouseY = height - Mouse.getEventY() * height / (float) Math.max(1, Minecraft.getMinecraft().displayHeight) - 1.0f;
-        int wheel = Mouse.getEventDWheel();
+        int wheel = mouseCapture.active() ? 0 : Mouse.getEventDWheel();
         // The frame already delivered this notch (see deliverWheel); the tick event is a duplicate.
         if (wheel != 0 && wheelTracker.swallow(wheel, System.nanoTime())) wheel = 0;
         if (wheel != 0 && CleanroomClientBootstrap.backend().screenMouseScrolled(this,
@@ -253,6 +310,7 @@ final class CleanroomWidgetScreen extends GuiScreen implements CleanroomRenderHo
         super.handleKeyboardInput();
         int keyCode = Keyboard.getEventKey();
         int coreKeyCode = CleanroomKeyCodes.toCore(keyCode);
+        if (coreKeyCode == KeyCodes.ESCAPE && !Keyboard.getEventKeyState() && mouseCapture.escape(false)) return;
         int modifiers = currentModifiers();
         if (keyCode != Keyboard.KEY_NONE && !Keyboard.getEventKeyState() && coreKeyCode >= 0
                 && keyboardInputHandler != null
@@ -265,6 +323,7 @@ final class CleanroomWidgetScreen extends GuiScreen implements CleanroomRenderHo
     @Override
     protected void keyTyped(char typedChar, int keyCode) throws IOException {
         int key = CleanroomKeyCodes.toCore(keyCode);
+        if (key == KeyCodes.ESCAPE && mouseCapture.escape(true)) return;
         int modifiers = currentModifiers();
         boolean keyConsumed = false;
         if (keyboardInputHandler != null) {
@@ -284,10 +343,14 @@ final class CleanroomWidgetScreen extends GuiScreen implements CleanroomRenderHo
     public void onGuiClosed() {
         if (closed) return;
         closed = true;
+        mouseCapture.clear();
+        if (uiContext instanceof DefaultUIContext context && context.mouseCapture() == mouseCapture) {
+            context.mouseCapture(null);
+        }
         Keyboard.enableRepeatEvents(false);
         CleanroomClientBootstrap.backend().resetCursor();
         renderCache.close();
-        ((CleanroomGuiRenderBackend) renderBackend).close();
+        renderBackend.close();
         inputHandle.clear();
         root.dispose();
         closeAction.run();
@@ -303,7 +366,7 @@ final class CleanroomWidgetScreen extends GuiScreen implements CleanroomRenderHo
 
     CleanroomWidgetScreen defaultFont(FontFace font) {
         defaultFont = font == null ? MinecraftFonts.defaultFace() : font;
-        ((CleanroomGuiRenderBackend) renderBackend).defaultFont(defaultFont);
+        renderBackend.defaultFont(defaultFont);
         return this;
     }
 
@@ -315,28 +378,6 @@ final class CleanroomWidgetScreen extends GuiScreen implements CleanroomRenderHo
     private void attachContext(Widget widget) {
         if (widget instanceof WidgetBase base) base.setUiContextInternal(uiContext);
         for (Widget child : widget.children()) attachContext(child);
-    }
-
-    private static PointerButton pointerButton(int button) {
-        return switch (button) {
-            case 0 -> PointerButton.PRIMARY;
-            case 1 -> PointerButton.SECONDARY;
-            case 2 -> PointerButton.MIDDLE;
-            case 3 -> PointerButton.BACK;
-            case 4 -> PointerButton.FORWARD;
-            default -> PointerButton.UNKNOWN;
-        };
-    }
-
-    private static int currentModifiers() {
-        int modifiers = 0;
-        if (Keyboard.isKeyDown(Keyboard.KEY_LSHIFT) || Keyboard.isKeyDown(Keyboard.KEY_RSHIFT))
-            modifiers |= KeyModifiers.SHIFT;
-        if (Keyboard.isKeyDown(Keyboard.KEY_LCONTROL) || Keyboard.isKeyDown(Keyboard.KEY_RCONTROL))
-            modifiers |= KeyModifiers.CONTROL;
-        if (Keyboard.isKeyDown(Keyboard.KEY_LMENU) || Keyboard.isKeyDown(Keyboard.KEY_RMENU))
-            modifiers |= KeyModifiers.ALT;
-        return modifiers;
     }
 
 }

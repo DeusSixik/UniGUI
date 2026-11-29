@@ -6,9 +6,7 @@ import dev.sixik.unigui.api.input.KeyModifiers;
 import dev.sixik.unigui.impl.core.DefaultUIContext;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class DebugHotkeysTest {
     @Test

@@ -3,7 +3,9 @@ package dev.sixik.unigui.backend.shared;
 import java.nio.ByteBuffer;
 import java.util.Objects;
 
-/** Platform-independent pixel format conversions shared by the legacy backends. */
+/**
+ * Platform-independent pixel format conversions shared by the legacy backends.
+ */
 public final class PixelFormats {
     private PixelFormats() {
     }

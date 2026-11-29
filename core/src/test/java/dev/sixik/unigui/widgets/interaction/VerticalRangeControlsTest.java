@@ -17,9 +17,7 @@ import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.feedback.ProgressBar;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Вертикальные Slider и ProgressBar: размеры, значение от положения указателя, клавиши и отрисовка.
@@ -52,6 +50,22 @@ class VerticalRangeControlsTest {
 
     // ---- размеры ----
 
+    private static DrawList render(Widget widget) {
+        DrawList list = new DrawList();
+        widget.render(new DefaultRenderContext(list));
+        return list;
+    }
+
+    private static boolean hasCommandWithHeight(DrawList list, float height, float bottom) {
+        for (DrawCommand command : list.commands()) {
+            if (Math.abs(command.bounds().height() - height) < 0.5f
+                    && Math.abs(command.bounds().y() + command.bounds().height() - bottom) < 0.5f) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     @Test
     void aVerticalSlider_isTallByDefault() {
         Slider slider = new Slider().orientation(Orientation.VERTICAL);
@@ -68,6 +82,8 @@ class VerticalRangeControlsTest {
         assertEquals(30.0f, slider.preferredHeight(), EPS);
     }
 
+    // ---- слайдер: указатель ----
+
     @Test
     void switchingBack_restoresTheHorizontalDefaults() {
         Slider slider = new Slider().orientation(Orientation.VERTICAL).orientation(Orientation.HORIZONTAL);
@@ -81,8 +97,6 @@ class VerticalRangeControlsTest {
         assertEquals(Orientation.HORIZONTAL, new Slider().orientation(null).orientation());
         assertEquals(Orientation.HORIZONTAL, new ProgressBar().orientation(null).orientation());
     }
-
-    // ---- слайдер: указатель ----
 
     @Test
     void verticalSlider_topIsMaxAndBottomIsMin() {
@@ -117,6 +131,8 @@ class VerticalRangeControlsTest {
         assertEquals(50.0f, slider.value(), EPS);
     }
 
+    // ---- слайдер: клавиши ----
+
     @Test
     void dragging_startsOnPressAndEndsOnRelease() {
         Slider slider = verticalSlider();
@@ -138,7 +154,7 @@ class VerticalRangeControlsTest {
         assertEquals(25.0f, slider.value(), EPS);
     }
 
-    // ---- слайдер: клавиши ----
+    // ---- отрисовка ----
 
     @Test
     void verticalSlider_upAndDownNudgeTheValue() {
@@ -167,24 +183,6 @@ class VerticalRangeControlsTest {
         assertEquals(50.0f, slider.value(), EPS);
     }
 
-    // ---- отрисовка ----
-
-    private static DrawList render(Widget widget) {
-        DrawList list = new DrawList();
-        widget.render(new DefaultRenderContext(list));
-        return list;
-    }
-
-    private static boolean hasCommandWithHeight(DrawList list, float height, float bottom) {
-        for (DrawCommand command : list.commands()) {
-            if (Math.abs(command.bounds().height() - height) < 0.5f
-                    && Math.abs(command.bounds().y() + command.bounds().height() - bottom) < 0.5f) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     @Test
     void verticalProgressBar_fillsFromTheBottom() {
         ProgressBar bar = new ProgressBar().orientation(Orientation.VERTICAL).range(0.0f, 100.0f).value(25.0f);
@@ -206,6 +204,7 @@ class VerticalRangeControlsTest {
         for (DrawCommand command : list.commands()) {
             if (Math.abs(command.bounds().width() - 60.0f) < 0.5f && Math.abs(command.bounds().height() - 12.0f) < 0.5f) {
                 found = true;
+                break;
             }
         }
         assertTrue(found, "50% of 120 is a 60px wide fill");

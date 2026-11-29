@@ -17,15 +17,15 @@ public abstract class MinecraftRendererPlatformHook {
     private static MinecraftRendererPlatformHook instance = new MinecraftRendererPlatformHook() {
     };
 
-    protected boolean hasCustomItemRenderer(ItemStack itemStack) {
-        return false;
-    }
-
     public static void set(MinecraftRendererPlatformHook hook) {
         MinecraftRendererPlatformHook.instance = hook;
     }
 
     public static boolean hasCustomItemRendererImpl(ItemStack itemStack) {
         return itemStack != null && !itemStack.isEmpty() && instance.hasCustomItemRenderer(itemStack);
+    }
+
+    protected boolean hasCustomItemRenderer(ItemStack itemStack) {
+        return false;
     }
 }

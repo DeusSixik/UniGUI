@@ -11,22 +11,33 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
-/** Covers authoring and playback of timed scene commands. */
+/**
+ * Covers authoring and playback of timed scene commands.
+ */
 final class SceneBuilderTest {
-    /** The coordinates and times used in the tests are exactly representable. */
+    /**
+     * The coordinates and times used in the tests are exactly representable.
+     */
     private static final float EXACT = 0f;
 
-    /** Accounts for float rounding in the stored quaternion. */
+    /**
+     * Accounts for float rounding in the stored quaternion.
+     */
     private static final float ANGLE_EPSILON = 1e-6f;
 
-    /** Uses the preceding position and preserves the gap before the eased move starts. */
+    /**
+     * @param node node in the scene
+     * @return parent-space X coordinate in scene units
+     */
+    private static float x(SceneNode node) {
+        return node.position(new MutableVec3()).x();
+    }
+
+    /**
+     * Uses the preceding position and preserves the gap before the eased move starts.
+     */
     @Test
     void timedMoveTo_afterPositionStep_holdsUntilStartAndSeeksWithEasing() {
         var node = new SceneNode().setPosition(1, 2, 0);
@@ -51,7 +62,9 @@ final class SceneBuilderTest {
         assertEquals(1, x(node), EXACT);
     }
 
-    /** Chains moves at arrival times while allowing visibility changes during a move. */
+    /**
+     * Chains moves at arrival times while allowing visibility changes during a move.
+     */
     @Test
     void timedMoveTo_adjacentMoves_continueFromPreviousDestination() {
         var node = new SceneNode().setPosition(2, 0, 0);
@@ -72,7 +85,9 @@ final class SceneBuilderTest {
         assertEquals(6, x(node), EXACT);
     }
 
-    /** Rejects overlapping positions before the build attaches or moves the node. */
+    /**
+     * Rejects overlapping positions before the build attaches or moves the node.
+     */
     @Test
     void timedMoveTo_overlappingPositionCommand_leavesSceneUntouched() {
         var node = new SceneNode();
@@ -87,6 +102,7 @@ final class SceneBuilderTest {
 
     /**
      * Rejects durations that cannot produce a finite key after the start.
+     *
      * @param duration invalid duration in seconds
      */
     @ParameterizedTest
@@ -99,7 +115,9 @@ final class SceneBuilderTest {
         assertEquals(0, builder.build().timeline().duration(), EXACT);
     }
 
-    /** Interpolates position and rotation while driving local time for a nested stage. */
+    /**
+     * Interpolates position and rotation while driving local time for a nested stage.
+     */
     @Test
     void build_animatedKeysAndStage_sharePlaybackClock() {
         var node = new SceneNode();
@@ -124,7 +142,9 @@ final class SceneBuilderTest {
         assertEquals(List.of(-3f, -3f, 0f, 1f, 0f), samples);
     }
 
-    /** Moves an array of blocks at the scheduled time and restores the starting frame on replay. */
+    /**
+     * Moves an array of blocks at the scheduled time and restores the starting frame on replay.
+     */
     @Test
     void build_groupSteps_supportSeekAndReplay() {
         var first = new BlockNode("minecraft:stone");
@@ -156,7 +176,9 @@ final class SceneBuilderTest {
         assertTrue(second.visible());
     }
 
-    /** Resolves offsets from prior commands, with declaration order breaking ties. */
+    /**
+     * Resolves offsets from prior commands, with declaration order breaking ties.
+     */
     @Test
     void when_outOfOrderSteps_compileDeterministically() {
         var node = new SceneNode().setVisible(false);
@@ -189,7 +211,9 @@ final class SceneBuilderTest {
         assertEquals(1, count.get());
     }
 
-    /** Keeps finite endpoint coordinates discrete even when their difference overflows a float. */
+    /**
+     * Keeps finite endpoint coordinates discrete even when their difference overflows a float.
+     */
     @Test
     void moveTo_extremeCoordinates_holdsPreviousKeyUntilTimestamp() {
         var node = new SceneNode().setPosition(Float.MAX_VALUE, 0, 0);
@@ -202,7 +226,9 @@ final class SceneBuilderTest {
         assertEquals(-Float.MAX_VALUE, x(node), EXACT);
     }
 
-    /** Rejects invalid times and positions before attaching nodes to the new scene. */
+    /**
+     * Rejects invalid times and positions before attaching nodes to the new scene.
+     */
     @Test
     void build_invalidCommand_doesNotReparentNodes() {
         var node = new SceneNode().setPosition(Float.MAX_VALUE, 0, 0);
@@ -213,13 +239,5 @@ final class SceneBuilderTest {
         assertThrows(IllegalArgumentException.class, builder::build);
         assertNull(node.scene());
         assertEquals(Float.MAX_VALUE, x(node), EXACT);
-    }
-
-    /**
-     * @param node node in the scene
-     * @return parent-space X coordinate in scene units
-     */
-    private static float x(SceneNode node) {
-        return node.position(new MutableVec3()).x();
     }
 }

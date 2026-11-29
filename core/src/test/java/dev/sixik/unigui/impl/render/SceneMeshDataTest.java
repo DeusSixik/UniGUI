@@ -4,21 +4,38 @@ import dev.sixik.unigui.api.math.Aabb;
 import dev.sixik.unigui.api.math.MutableMat4;
 import dev.sixik.unigui.api.math.MutableQuat;
 import dev.sixik.unigui.api.math.MutableVec3;
-import dev.sixik.unigui.api.scene.AmbientLight;
-import dev.sixik.unigui.api.scene.DirectionalLight;
-import dev.sixik.unigui.api.scene.Material;
-import dev.sixik.unigui.api.scene.Mesh3D;
-import dev.sixik.unigui.api.scene.SceneMaterialEffect;
 import dev.sixik.unigui.api.render.shaders.ShaderHandle;
+import dev.sixik.unigui.api.scene.*;
 import org.junit.jupiter.api.Test;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class SceneMeshDataTest {
     private static final float EPS = 1e-6f;
+
+    private static ByteBuffer buffer(int capacity) {
+        return ByteBuffer.allocate(capacity).order(ByteOrder.nativeOrder());
+    }
+
+    private static MutableMat4 transform(float x, float y, float z) {
+        return new MutableMat4().setTransform(new MutableVec3(), new MutableQuat(), new MutableVec3(x, y, z));
+    }
+
+    private static void writeDefault(ByteBuffer out, MutableMat4 world) {
+        SceneMeshData.writeUniform(out, world, world, Material.DEFAULT, AmbientLight.WHITE, null, 1, 1,
+                false, false, false);
+    }
+
+    private static void assertVector(ByteBuffer out, int offset, float x, float y, float z, float w) {
+        assertEquals(x, out.getFloat(offset), EPS);
+        assertEquals(y, out.getFloat(offset + 4), EPS);
+        assertEquals(z, out.getFloat(offset + 8), EPS);
+        assertEquals(w, out.getFloat(offset + 12), EPS);
+    }
 
     @Test
     void writeVertices_interleavesPositionUvRgbaAndSignedNormal() {
@@ -104,7 +121,9 @@ class SceneMeshDataTest {
         assertEquals(0, out.position());
     }
 
-    /** Verifies consecutive std140 bounds and clock vectors, including a plane with zero Y extent. */
+    /**
+     * Verifies consecutive std140 bounds and clock vectors, including a plane with zero Y extent.
+     */
     @Test
     void writeEffectUniform_timedSurface_packsBoundsProgressAndCutoff() {
         var effect = new SceneMaterialEffect(ShaderHandle.fragmentSource("test:effect", "void testFunction() {}"))
@@ -119,7 +138,9 @@ class SceneMeshDataTest {
         assertVector(out, 48, 1, 0.5f, 0.25f, 0);
     }
 
-    /** Verifies untimed draws and the validation done before writing to a short buffer. */
+    /**
+     * Verifies untimed draws and the validation done before writing to a short buffer.
+     */
     @Test
     void writeEffectUniform_defaultSurface_usesZeroProgressAndCutoff() {
         var bounds = new Aabb(0, 0, 0, 1, 1, 1);
@@ -133,7 +154,9 @@ class SceneMeshDataTest {
         assertEquals(0, out.position());
     }
 
-    /** Packs the spotlight receiver flag even when the material has no custom effect. */
+    /**
+     * Packs the spotlight receiver flag even when the material has no custom effect.
+     */
     @Test
     void writeEffectUniform_spotShadowReceiver_setsLastClockComponent() {
         var out = buffer(SceneMeshData.EFFECT_BYTES);
@@ -141,7 +164,9 @@ class SceneMeshDataTest {
         assertVector(out, 32, 2, 0, 0, 1);
     }
 
-    /** Проверяет смещение матриц второго экземпляра в массиве std140. */
+    /**
+     * Проверяет смещение матриц второго экземпляра в массиве std140.
+     */
     @Test
     void writeClipMatrix_consecutiveModels_preserveStd140Stride() {
         ByteBuffer out = buffer(2 * SceneMeshData.CLIP_BYTES);
@@ -154,25 +179,5 @@ class SceneMeshDataTest {
         assertVector(out, 0, 1, 0, 0, 0);
         assertVector(out, 64, -2, 0, 0, 0);
         assertVector(out, 96, 0, 0, 8, 0);
-    }
-
-    private static ByteBuffer buffer(int capacity) {
-        return ByteBuffer.allocate(capacity).order(ByteOrder.nativeOrder());
-    }
-
-    private static MutableMat4 transform(float x, float y, float z) {
-        return new MutableMat4().setTransform(new MutableVec3(), new MutableQuat(), new MutableVec3(x, y, z));
-    }
-
-    private static void writeDefault(ByteBuffer out, MutableMat4 world) {
-        SceneMeshData.writeUniform(out, world, world, Material.DEFAULT, AmbientLight.WHITE, null, 1, 1,
-                false, false, false);
-    }
-
-    private static void assertVector(ByteBuffer out, int offset, float x, float y, float z, float w) {
-        assertEquals(x, out.getFloat(offset), EPS);
-        assertEquals(y, out.getFloat(offset + 4), EPS);
-        assertEquals(z, out.getFloat(offset + 8), EPS);
-        assertEquals(w, out.getFloat(offset + 12), EPS);
     }
 }

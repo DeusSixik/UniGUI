@@ -15,13 +15,13 @@ import java.util.Objects;
  */
 final class SceneEntity {
     /**
-     * Сущность пользователя или превью для текущего мира.
-     */
-    private Entity entity;
-    /**
      * Тип превью или null для сущности пользователя.
      */
     private final EntityType<?> previewType;
+    /**
+     * Сущность пользователя или превью для текущего мира.
+     */
+    private Entity entity;
 
     /**
      * Создаёт обёртку для одного вида источника.

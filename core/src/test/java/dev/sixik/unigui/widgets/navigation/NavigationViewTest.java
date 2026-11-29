@@ -11,13 +11,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Боковая навигация: группы, пункты, выбор, сворачивание и отрисовка.
@@ -26,6 +20,12 @@ class NavigationViewTest {
     private NavigationView nav;
     private NavigationCategory input;
     private NavigationCategory text;
+
+    private static void click(TreeViewNode node) {
+        Button row = node.rowButton();
+        assertNotNull(row, "row for " + node.text() + " must be visible");
+        row.click();
+    }
 
     @BeforeEach
     void setUp() {
@@ -41,12 +41,6 @@ class NavigationViewTest {
     private void layout() {
         nav.measure(new LayoutContext(240.0f, 600.0f));
         nav.arrange(new MutableRect(0.0f, 0.0f, 240.0f, 600.0f));
-    }
-
-    private static void click(TreeViewNode node) {
-        Button row = node.rowButton();
-        assertNotNull(row, "row for " + node.text() + " must be visible");
-        row.click();
     }
 
     @Test

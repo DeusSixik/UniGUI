@@ -30,29 +30,101 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotSame;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/** Exercises 26.3 submissions and cache invalidation without a graphics device. */
+/**
+ * Exercises 26.3 submissions and cache invalidation without a graphics device.
+ */
 final class SceneNativeMeshesTest {
-    /** Stable scene node for consecutive renders. */
+    /**
+     * Stable scene node for consecutive renders.
+     */
     private final SceneNode node = new SceneNode();
-    /** GPU retirement requests, recorded in order. */
+    /**
+     * GPU retirement requests, recorded in order.
+     */
     private final List<Mesh3D> retired = new ArrayList<>();
-    /** Borrowed texture view owned by Minecraft. */
+    /**
+     * Borrowed texture view owned by Minecraft.
+     */
     private GpuTextureView view = mock(GpuTextureView.class);
-    /** Cache using vanilla submission but test texture bindings. */
+    /**
+     * Cache using vanilla submission but test texture bindings.
+     */
     private final SceneNativeMeshes cache = new SceneNativeMeshes(retired::add, (type, style) -> {
         var binding = new UiTextureBinding(view, null, false, false, TextureOptions.defaults(), view);
         return new SceneNativeLayer(binding, style.integratedGlint() ? binding : null, style);
     });
 
-    /** Verifies that transforms outside the native pose reuse geometry and an animated part invalidates it. */
+    /**
+     * @return a simple native cube whose part turns during setupAnim
+     */
+    private static Model<Float> testModel() {
+        MeshDefinition mesh = new MeshDefinition();
+        mesh.getRoot().addOrReplaceChild("head", CubeListBuilder.create().addBox(0, 0, 0, 4, 4, 4), PartPose.ZERO);
+        return new Model<>(LayerDefinition.create(mesh, 16, 16).bakeRoot(), RenderTypes::entityCutout) {
+            /** {@inheritDoc} */
+            @Override
+            public void setupAnim(Float rotation) {
+                super.setupAnim(rotation);
+                root().getChild("head").yRot = rotation;
+            }
+        };
+    }
+
+    /**
+     * @param model    native test model
+     * @param rotation head angle in radians
+     * @return caller that submits the native model layer
+     */
+    private static Consumer<SubmitNodeStorage> modelSubmit(Model<Float> model, float rotation) {
+        var type = model.renderType(Identifier.withDefaultNamespace("textures/entity/test.png"));
+        var pose = new PoseStack();
+        return storage -> storage.order(0).solid.submit(modelCommand(model, rotation, type, pose));
+    }
+
+    /**
+     * @param model    native test model
+     * @param rotation head angle in radians
+     * @param type     vanilla layer to bake
+     * @param pose     node-local transform
+     * @return model command for the test storage
+     */
+    private static ModelFeatureRenderer.Submit<Float> modelCommand(Model<Float> model, float rotation, RenderType type,
+                                                                   PoseStack pose) {
+        return new ModelFeatureRenderer.Submit<>(type, pose.last().copy(), model, rotation, 0, 0, 0xFFFFFFFF, null, null);
+    }
+
+    /**
+     * @param width extent of the test quad, in model units
+     * @return one baked item quad with a tint layer
+     */
+    private static ItemQuads itemQuads(float width) {
+        var texture = Identifier.withDefaultNamespace("textures/item/test.png");
+        var material = new BakedQuad.MaterialInfo(null, null, RenderTypes.itemCutout(texture),
+                RenderTypes.itemCutoutGlint(texture), null, 0, Direction.UP, 0);
+        return ItemQuads.split(List.of(new BakedQuad(new Vector3f(), new Vector3f(width, 0, 0),
+                new Vector3f(width, 0, 1), new Vector3f(0, 0, 1), 0, 0, 0, 0, Direction.UP, material)));
+    }
+
+    /**
+     * @param quads   baked item geometry
+     * @param tints   ARGB tint layers
+     * @param display native placement
+     * @param foil    native foil pass
+     * @return caller that submits the item layer
+     */
+    private static Consumer<SubmitNodeStorage> itemSubmit(ItemQuads quads, int[] tints,
+                                                          ItemDisplayContext display, FoilType foil) {
+        var pose = new PoseStack();
+        return storage -> storage.submitItem(pose, display, 0, 0, 0, tints, quads, foil);
+    }
+
+    /**
+     * Verifies that transforms outside the native pose reuse geometry and an animated part invalidates it.
+     */
     @Test
     void bake_entityPoseChanges_replacesOnlyStaleGeometry() {
         var model = testModel();
@@ -68,7 +140,9 @@ final class SceneNativeMeshesTest {
         assertSame(turned, cache.bake(node, modelSubmit(model, 0.5f)));
     }
 
-    /** Verifies that model overrides, tints, display context and foil affect reuse. */
+    /**
+     * Verifies that model overrides, tints, display context and foil affect reuse.
+     */
     @Test
     void bake_itemChanges_rebuildsAndPreservesFallback() {
         int[] tints = {0xFFFFFFFF};
@@ -92,7 +166,9 @@ final class SceneNativeMeshesTest {
                 display.getFirst().mesh(), enchanted.getFirst().mesh()), retired);
     }
 
-    /** Verifies that resource reload, world changes and closed texture views all invalidate bindings. */
+    /**
+     * Verifies that resource reload, world changes and closed texture views all invalidate bindings.
+     */
     @Test
     void bake_resourceOrWorldChanges_retiresCachedMeshes() {
         var submit = modelSubmit(testModel(), 0);
@@ -115,7 +191,9 @@ final class SceneNativeMeshesTest {
         assertEquals(List.of(first.getFirst().mesh(), second.getFirst().mesh(), third.getFirst().mesh()), retired);
     }
 
-    /** Verifies that overlays stay after their armor and that the emissive layer retains transparency. */
+    /**
+     * Verifies that overlays stay after their armor and that the emissive layer retains transparency.
+     */
     @Test
     void bake_armorAndEmissiveLayers_preservesRenderStateAndOrder() {
         var model = testModel();
@@ -139,7 +217,9 @@ final class SceneNativeMeshesTest {
         assertSame(surfaces, cache.bake(node, commands));
     }
 
-    /** Verifies that a transparent layer and an added mesh extend the shared effect volume. */
+    /**
+     * Verifies that a transparent layer and an added mesh extend the shared effect volume.
+     */
     @Test
     void surfaceBounds_layersAndCustomMesh_shareFullLocalBounds() {
         var base = new Mesh3D(new float[]{0, 0, 0, 2, 1, 0, 0, 1, 0}, null, null, null, new int[]{0, 1, 2});
@@ -156,7 +236,9 @@ final class SceneNativeMeshesTest {
                 SceneBlockMeshes.surfaceBounds(List.of(opaque, transparent), new Aabb(-3, -2, 0, 1, 1, 4)));
     }
 
-    /** Verifies reuse of mapped armor geometry and invalidation when its atlas interval changes. */
+    /**
+     * Verifies reuse of mapped armor geometry and invalidation when its atlas interval changes.
+     */
     @Test
     void bake_trimAtlasChanges_rebuildsMappedUvs() {
         var model = testModel();
@@ -178,7 +260,9 @@ final class SceneNativeMeshesTest {
         assertEquals(List.of(first.getFirst().mesh()), retired);
     }
 
-    /** Verifies that trimming retires an old node after all meshes for the frame have been collected. */
+    /**
+     * Verifies that trimming retires an old node after all meshes for the frame have been collected.
+     */
     @Test
     void trim_overBudget_evictsLeastRecentlyUsedNode() {
         var submit = modelSubmit(testModel(), 0);
@@ -191,67 +275,5 @@ final class SceneNativeMeshesTest {
         cache.trim();
         assertEquals(List.of(eldest.getFirst().mesh()), retired);
         assertSame(recent, cache.bake(node, submit));
-    }
-
-    /** @return a simple native cube whose part turns during setupAnim */
-    private static Model<Float> testModel() {
-        MeshDefinition mesh = new MeshDefinition();
-        mesh.getRoot().addOrReplaceChild("head", CubeListBuilder.create().addBox(0, 0, 0, 4, 4, 4), PartPose.ZERO);
-        return new Model<>(LayerDefinition.create(mesh, 16, 16).bakeRoot(), RenderTypes::entityCutout) {
-            /** {@inheritDoc} */
-            @Override
-            public void setupAnim(Float rotation) {
-                super.setupAnim(rotation);
-                root().getChild("head").yRot = rotation;
-            }
-        };
-    }
-
-    /**
-     * @param model native test model
-     * @param rotation head angle in radians
-     * @return caller that submits the native model layer
-     */
-    private static Consumer<SubmitNodeStorage> modelSubmit(Model<Float> model, float rotation) {
-        var type = model.renderType(Identifier.withDefaultNamespace("textures/entity/test.png"));
-        var pose = new PoseStack();
-        return storage -> storage.order(0).solid.submit(modelCommand(model, rotation, type, pose));
-    }
-
-    /**
-     * @param model native test model
-     * @param rotation head angle in radians
-     * @param type vanilla layer to bake
-     * @param pose node-local transform
-     * @return model command for the test storage
-     */
-    private static ModelFeatureRenderer.Submit<Float> modelCommand(Model<Float> model, float rotation, RenderType type,
-                                                                    PoseStack pose) {
-        return new ModelFeatureRenderer.Submit<>(type, pose.last().copy(), model, rotation, 0, 0, 0xFFFFFFFF, null, null);
-    }
-
-    /**
-     * @param width extent of the test quad, in model units
-     * @return one baked item quad with a tint layer
-     */
-    private static ItemQuads itemQuads(float width) {
-        var texture = Identifier.withDefaultNamespace("textures/item/test.png");
-        var material = new BakedQuad.MaterialInfo(null, null, RenderTypes.itemCutout(texture),
-                RenderTypes.itemCutoutGlint(texture), null, 0, Direction.UP, 0);
-        return ItemQuads.split(List.of(new BakedQuad(new Vector3f(), new Vector3f(width, 0, 0),
-                new Vector3f(width, 0, 1), new Vector3f(0, 0, 1), 0, 0, 0, 0, Direction.UP, material)));
-    }
-
-    /**
-     * @param quads baked item geometry
-     * @param tints ARGB tint layers
-     * @param display native placement
-     * @param foil native foil pass
-     * @return caller that submits the item layer
-     */
-    private static Consumer<SubmitNodeStorage> itemSubmit(ItemQuads quads, int[] tints,
-                                                         ItemDisplayContext display, FoilType foil) {
-        var pose = new PoseStack();
-        return storage -> storage.submitItem(pose, display, 0, 0, 0, tints, quads, foil);
     }
 }

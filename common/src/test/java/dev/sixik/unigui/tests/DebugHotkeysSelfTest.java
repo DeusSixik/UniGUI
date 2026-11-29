@@ -2,10 +2,10 @@ package dev.sixik.unigui.tests;
 
 import dev.sixik.unigui.api.debug.DebugFlags;
 import dev.sixik.unigui.api.debug.DebugOverlaySettings;
-import dev.sixik.unigui.backend.minecraft_impl.MinecraftDebugHotkeys;
-import dev.sixik.unigui.impl.core.DefaultUIContext;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.KeyModifiers;
+import dev.sixik.unigui.backend.minecraft_impl.MinecraftDebugHotkeys;
+import dev.sixik.unigui.impl.core.DefaultUIContext;
 
 /**
  * Проверяет отладочные хоткеи без запуска Minecraft: матчинг комбинаций,

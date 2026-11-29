@@ -3,7 +3,6 @@ package dev.sixik.unigui.widgets.rendering;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.UIContext;
-import dev.sixik.unigui.api.debug.DebugFlags;
 import dev.sixik.unigui.api.debug.ProfileScope;
 import dev.sixik.unigui.api.debug.UiProfiler;
 import dev.sixik.unigui.api.docs.AiDoc;
@@ -32,6 +31,7 @@ import dev.sixik.unigui.api.event.PointerReleasedEvent;
 import dev.sixik.unigui.api.event.ScrollEvent;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.KeyboardState;
+import dev.sixik.unigui.api.input.MouseCapture;
 import dev.sixik.unigui.api.input.MouseCursor;
 import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.math.Aabb;
@@ -90,6 +90,10 @@ import java.util.Objects;
         primary or secondary mouse button to look around. Short primary clicks still pick nodes. Use `flySpeed`
         and `flyLookSensitivity` to tune the input. Entering flight starts from the current view. Switching directly
         from `FLY` to `ORBIT` restores the orbit controller's pose.
+
+        Enable `mouseCaptureMode(HOLD)` to lock the cursor while holding the secondary button, or `TOGGLE` to
+        switch the lock on and off with that button. Override it with `mouseCaptureButton(...)`. Escape releases
+        the cursor. Capture requires a screen with native relative mouse input.
         """)
 @WikiSection(title = "Custom viewport tools", order = 25, markdown = """
         For a transform gizmo, project the selected node's world-space pivot and handles with
@@ -115,7 +119,9 @@ import java.util.Objects;
 @WikiSection(title = "XAML", order = 40, markdown = """
         Camera attributes include `camera="orbit|fixed|fly"`, angles `yaw` and `pitch` in **degrees**, and `distance`,
         `farClip` and `maxZoomDistance` in scene units. Set `flySpeed` in scene units per second and
-        `flyLookSensitivity` in radians per logical UI unit. Each node supports `pos="x,y,z"`. A structure can specify
+        `flyLookSensitivity` in radians per logical UI unit. Set `mouseCaptureMode="hold"` or `"toggle"` for
+        relative mouse look, and `mouseCaptureButton="secondary"` to choose the button. Each node supports
+        `pos="x,y,z"`. A structure can specify
         `topVisibleY` and `assemblySeconds`. One ordinary UI child is allowed.
 
         ```xml
@@ -163,6 +169,7 @@ import java.util.Objects;
                 "The camera viewport uses logical canvas units. `pickNode` takes widget-local coordinates and handles texture placement.",
                 "Adjust `camera().setClipPlanes(near, far)` to change visibility range. `maxZoomDistance` only limits perspective wheel zoom.",
                 "Use `cameraMode(Scene3D.CameraMode.FLY)` for built-in WASD flight. Click or focus the viewport before sending movement keys. Use `FIXED` when driving the camera with your own controller.",
+                "Optional `mouseCaptureMode(HOLD)` or `TOGGLE` locks the native cursor for relative look in FLY mode. The default button is SECONDARY, and Escape releases the cursor.",
                 "Use `requestRender()` for updates to external painter data in ON_CHANGE mode.",
                 "A custom drag tool should capture its pointer and cancel consumed target events before the built-in camera gesture.",
                 "Use Ctrl+Shift+P for the FrameProfiler overlay or Alt+Shift+P for Tracy. Set DebugFlags.TRACY_PROFILER in Java and connect Tracy to localhost:8086."
@@ -280,6 +287,10 @@ public final class Scene3D extends RenderToTexture {
      * Built-in input mode for this viewport.
      */
     private CameraMode cameraMode = CameraMode.ORBIT;
+    /** Activation policy for native relative mouse look. */
+    private MouseCaptureMode mouseCaptureMode = MouseCaptureMode.NONE;
+    /** Mouse button used by the configured native capture policy. */
+    private PointerButton mouseCaptureButton = PointerButton.SECONDARY;
     /** Base flight speed in scene units per second. */
     private float flySpeed = 5.0f;
     /** Flight look sensitivity in radians per logical UI unit. */
@@ -480,6 +491,16 @@ public final class Scene3D extends RenderToTexture {
         FLY
     }
 
+    /** Controls how the flight camera acquires and releases the native cursor. */
+    public enum MouseCaptureMode {
+        /** Use ordinary pointer drag for mouse look. */
+        NONE,
+        /** Lock while the configured mouse button is held. */
+        HOLD,
+        /** Switch between locked and free on each configured button press. */
+        TOGGLE
+    }
+
     /**
      * Selects built-in camera input. Flight starts from the current pose and makes the viewport focusable.
      * A direct switch from flight to orbit restores the orbit controller's pose.
@@ -498,6 +519,7 @@ public final class Scene3D extends RenderToTexture {
         Objects.requireNonNull(mode, "mode");
         if (cameraMode == mode) return this;
         releaseGesture();
+        releaseMouseCapture();
         boolean leavingFlight = cameraMode == CameraMode.FLY;
         cameraMode = mode;
         if (leavingFlight) {
@@ -520,6 +542,78 @@ public final class Scene3D extends RenderToTexture {
     @AiDoc(section = "Camera modes", sectionOrder = 15, order = 20, summary = "Reads the active camera mode.")
     public CameraMode cameraMode() {
         return cameraMode;
+    }
+
+    /**
+     * Configures relative mouse capture in flight mode. Changing the policy releases any active lock.
+     *
+     * @param mode none, hold, or toggle
+     * @return this viewport
+     * @throws NullPointerException if mode is null
+     */
+    @WikiMethod(section = "Camera modes", sectionOrder = 15, order = 70, summary = "Configures native cursor locking for flight.")
+    @WikiReturn("this viewport")
+    @WikiThrows(type = NullPointerException.class, description = "if mode is null.")
+    @AiDoc(section = "Camera modes", sectionOrder = 15, order = 70,
+            summary = "Selects NONE, HOLD, or TOGGLE. The cursor is locked only during a FLY gesture on a supported screen.")
+    public Scene3D mouseCaptureMode(@WikiParameter(description = "NONE, HOLD, or TOGGLE.") MouseCaptureMode mode) {
+        Objects.requireNonNull(mode, "mode");
+        if (mouseCaptureMode != mode) releaseMouseCapture();
+        mouseCaptureMode = mode;
+        return this;
+    }
+
+    /** @return the relative mouse capture policy, initially NONE */
+    public MouseCaptureMode mouseCaptureMode() {
+        return mouseCaptureMode;
+    }
+
+    /**
+     * Sets the button that activates native mouse capture. Changing the button releases any active lock.
+     *
+     * @param button mouse button used for capture
+     * @return this viewport
+     * @throws NullPointerException if button is null
+     * @throws IllegalArgumentException if button is UNKNOWN
+     */
+    @WikiMethod(section = "Camera modes", sectionOrder = 15, order = 80, summary = "Sets the button for mouse capture.")
+    @WikiReturn("this viewport")
+    @WikiThrows(type = NullPointerException.class, description = "if button is null.")
+    @WikiThrows(type = IllegalArgumentException.class, description = "if button is UNKNOWN.")
+    @AiDoc(section = "Camera modes", sectionOrder = 15, order = 80,
+            summary = "Changes the mouse capture button from its default of SECONDARY.")
+    public Scene3D mouseCaptureButton(@WikiParameter(description = "Mouse button used for capture.") PointerButton button) {
+        Objects.requireNonNull(button, "button");
+        if (button == PointerButton.UNKNOWN) throw new IllegalArgumentException("Mouse capture requires a known button");
+        if (mouseCaptureButton != button) releaseMouseCapture();
+        mouseCaptureButton = button;
+        return this;
+    }
+
+    /** @return the button that starts native mouse capture, initially SECONDARY */
+    public PointerButton mouseCaptureButton() {
+        return mouseCaptureButton;
+    }
+
+    /**
+     * @return true while this viewport owns the native cursor
+     */
+    @WikiMethod(section = "Camera modes", sectionOrder = 15, order = 90, summary = "Checks ownership of the native cursor.")
+    @WikiReturn("true while this viewport owns the cursor")
+    @AiDoc(section = "Camera modes", sectionOrder = 15, order = 90, summary = "Checks whether this viewport currently owns the native cursor.")
+    public boolean mouseCaptured() {
+        UIContext context = uiContext();
+        MouseCapture capture = context == null ? null : context.mouseCapture();
+        return capture != null && capture.owns(this);
+    }
+
+    /** Releases the native cursor if owned by this viewport. */
+    @WikiMethod(section = "Camera modes", sectionOrder = 15, order = 100, summary = "Releases this viewport's native mouse capture.")
+    @AiDoc(section = "Camera modes", sectionOrder = 15, order = 100, summary = "Releases this viewport's native mouse capture.")
+    public void releaseMouseCapture() {
+        UIContext context = uiContext();
+        MouseCapture capture = context == null ? null : context.mouseCapture();
+        if (capture != null) capture.release(this);
     }
 
     /**
@@ -1073,7 +1167,10 @@ public final class Scene3D extends RenderToTexture {
     @Override
     public void setUiContextInternal(UIContext context) {
         boolean changed = uiContext() != context;
-        if (changed) releaseGesture();
+        if (changed) {
+            releaseGesture();
+            releaseMouseCapture();
+        }
         super.setUiContextInternal(context);
         for (int i = 0; i < anchors.size(); i++) anchors.get(i).setUiContextInternal(context);
         if (changed) clearHover();
@@ -1184,7 +1281,7 @@ public final class Scene3D extends RenderToTexture {
         long cameraRevision = camera.revision();
         float width = Math.min(target.width(), logicalWidth * coordinateScale);
         float height = Math.min(target.height(), logicalHeight * coordinateScale);
-        UiProfiler profiler = sceneProfiler();
+        UiProfiler profiler = UiProfiler.active(uiContext());
         try (ProfileScope ignored = profiler.scope("Scene3D.render")) {
             if (!sceneGeometry) {
                 backend.scene3D().render(target, EMPTY_SCENE, camera, width, height, clearColor(), partialTick, null, profiler);
@@ -1201,13 +1298,6 @@ public final class Scene3D extends RenderToTexture {
         }
         renderedSceneRevision = sceneRevision;
         renderedCameraRevision = cameraRevision;
-    }
-
-    /** @return the active debug profiler for this viewport, or the no-op profiler */
-    private UiProfiler sceneProfiler() {
-        UIContext ui = uiContext();
-        return ui == null || (ui.debugFlags() & (DebugFlags.PROFILER_OVERLAY | DebugFlags.TRACY_PROFILER)) == 0
-                ? UiProfiler.NOOP : ui.profiler();
     }
 
     /**
@@ -1230,7 +1320,10 @@ public final class Scene3D extends RenderToTexture {
                 && scroll.target() == this && !event.isCancelled()) {
             zoom(scroll);
         } else if (cameraMode == CameraMode.FLY) {
-            if (event instanceof FocusLostEvent focus && focus.target() == this) releaseGesture();
+            if (event instanceof FocusLostEvent focus && focus.target() == this) {
+                releaseGesture();
+                releaseMouseCapture();
+            }
             if (event instanceof KeyPressedEvent key && key.phase() == EventPhase.TARGET && key.target() == this
                     && isFlightKey(key.keyCode())) key.cancel();
         }
@@ -1254,6 +1347,7 @@ public final class Scene3D extends RenderToTexture {
     @Override
     public void dispose() {
         releaseGesture();
+        releaseMouseCapture();
         pointerOnScene = false;
         hoveredNode = null;
         while (!anchors.isEmpty()) {
@@ -1289,14 +1383,17 @@ public final class Scene3D extends RenderToTexture {
      * Projects anchors using node visibility, clipping and texture placement.
      */
     private void projectAnchors() {
-        for (int i = 0; i < anchors.size(); i++) {
-            SceneAnchor3D anchor = anchors.get(i);
-            if (displayed() && visible() && worldAnchorPoint(anchor) && camera.project(anchorPoint, anchorPoint)
-                    && anchorPoint.z() >= -DEPTH_ROUNDOFF && anchorPoint.z() <= 1
-                    && viewport.fromCanvas(anchorPoint.x(), anchorPoint.y(), mapped)) {
-                anchor.projectAt(mapped.x(), mapped.y());
-            } else {
-                anchor.hideProjection();
+        if (anchors.isEmpty()) return;
+        try (ProfileScope ignored = UiProfiler.active(uiContext()).scope("Scene3D.projectAnchors")) {
+            for (int i = 0; i < anchors.size(); i++) {
+                SceneAnchor3D anchor = anchors.get(i);
+                if (displayed() && visible() && worldAnchorPoint(anchor) && camera.project(anchorPoint, anchorPoint)
+                        && anchorPoint.z() >= -DEPTH_ROUNDOFF && anchorPoint.z() <= 1
+                        && viewport.fromCanvas(anchorPoint.x(), anchorPoint.y(), mapped)) {
+                    anchor.projectAt(mapped.x(), mapped.y());
+                } else {
+                    anchor.hideProjection();
+                }
             }
         }
     }
@@ -1402,11 +1499,21 @@ public final class Scene3D extends RenderToTexture {
         PointerButton button = pointer.button();
         boolean primary = button == PointerButton.PRIMARY;
         boolean controlsCamera = cameraGesture(button);
-        if (!primary && !controlsCamera) return;
+        boolean wantsCapture = cameraMode == CameraMode.FLY && mouseCaptureMode != MouseCaptureMode.NONE
+                && pointer.pointerId() == 0 && button == mouseCaptureButton;
+        if (!primary && !controlsCamera && !wantsCapture) return;
         UIContext context = uiContext();
         if (cameraMode == CameraMode.FLY && context != null && context.capturedPointer(pointer.pointerId()) != null) return;
         prepareViewport();
         if (!viewport.toCanvas(pointer.localX(), pointer.localY(), mapped)) return;
+        if (wantsCapture && context != null) {
+            MouseCapture capture = context.mouseCapture();
+            if (capture != null && capture.acquire(this, button, mouseCaptureMode == MouseCaptureMode.TOGGLE, this::lookRelative)) {
+                clearHover();
+                pointer.cancel();
+                return;
+            }
+        }
         pressedNode = primary ? picker.pick(scene, camera, mapped.x(), mapped.y()) : null;
         if (!controlsCamera && pressedNode == null) return;
         gestureButton = button;
@@ -1500,7 +1607,8 @@ public final class Scene3D extends RenderToTexture {
         dragX = x;
         dragY = y;
         if (cameraMode == CameraMode.FLY) {
-            fly.look(-(double) dx * flyLookSensitivity, -(double) dy * flyLookSensitivity);
+            lookRelative(dx, dy);
+            return;
         } else if (gestureButton == PointerButton.PRIMARY) {
             orbit.rotate(-dx * ROTATION_PER_PIXEL, dy * ROTATION_PER_PIXEL);
         } else {
@@ -1511,6 +1619,19 @@ public final class Scene3D extends RenderToTexture {
             float up = (float) (viewport.canvasDeltaY(dy) * scale);
             if (Float.isFinite(right) && Float.isFinite(up)) orbit.pan(right, up);
         }
+        synchronizeTexture();
+        projectAnchors();
+    }
+
+    /**
+     * Applies relative mouse motion. The yaw and pitch deltas are {@code -dx * sensitivity}
+     * and {@code -dy * sensitivity}, where sensitivity is in radians per logical UI unit.
+     *
+     * @param dx horizontal displacement in logical UI units, right-positive
+     * @param dy vertical displacement in logical UI units, down-positive
+     */
+    private void lookRelative(float dx, float dy) {
+        fly.look(-(double) dx * flyLookSensitivity, -(double) dy * flyLookSensitivity);
         synchronizeTexture();
         projectAnchors();
     }
@@ -1622,7 +1743,7 @@ public final class Scene3D extends RenderToTexture {
         hoverSampleValid = true;
         boolean highlights = highlightBlocks || highlightObjects;
         SceneNode hit;
-        try (ProfileScope ignored = sceneProfiler().scope("Scene3D.hoverPick")) {
+        try (ProfileScope ignored = UiProfiler.active(uiContext()).scope("Scene3D.hoverPick")) {
             hit = pickPrepared(pointerX, pointerY, highlights ? hoverCell : null);
         }
         updateHighlight(highlights ? hit : null);
@@ -1644,6 +1765,7 @@ public final class Scene3D extends RenderToTexture {
      */
     private void resetPointer() {
         releaseGesture();
+        releaseMouseCapture();
         clearHover();
     }
 

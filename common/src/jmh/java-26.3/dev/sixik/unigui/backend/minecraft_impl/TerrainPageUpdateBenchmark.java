@@ -3,17 +3,7 @@ package dev.sixik.unigui.backend.minecraft_impl;
 import dev.sixik.unigui.api.scene.Material;
 import dev.sixik.unigui.api.scene.Mesh3D;
 import dev.sixik.unigui.impl.render.SceneMeshData;
-import org.openjdk.jmh.annotations.Benchmark;
-import org.openjdk.jmh.annotations.BenchmarkMode;
-import org.openjdk.jmh.annotations.Fork;
-import org.openjdk.jmh.annotations.Measurement;
-import org.openjdk.jmh.annotations.Mode;
-import org.openjdk.jmh.annotations.OutputTimeUnit;
-import org.openjdk.jmh.annotations.Param;
-import org.openjdk.jmh.annotations.Scope;
-import org.openjdk.jmh.annotations.Setup;
-import org.openjdk.jmh.annotations.State;
-import org.openjdk.jmh.annotations.Warmup;
+import org.openjdk.jmh.annotations.*;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -23,7 +13,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
-/** Measures CPU staging for a localized edit to already-baked terrain. */
+/**
+ * Measures CPU staging for a localized edit to already-baked terrain.
+ */
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.MICROSECONDS)
 @Warmup(iterations = 5, time = 1)
@@ -31,23 +23,39 @@ import java.util.concurrent.TimeUnit;
 @Fork(1)
 @State(Scope.Thread)
 public class TerrainPageUpdateBenchmark {
-    /** Synthetic terrain height in sections. */
+    /**
+     * Synthetic terrain height in sections.
+     */
     private static final int LAYERS = 8;
-    /** Byte cap used by the GPU page planner. */
+    /**
+     * Byte cap used by the GPU page planner.
+     */
     private static final int PAGE_BYTES = 64 * 1024 * 1024;
-    /** Horizontal preview width and depth in chunks. */
+    /**
+     * Horizontal preview width and depth in chunks.
+     */
     @Param({"3", "8"})
     public int chunks;
-    /** Original meshes and the snapshot with a single replaced mesh. */
+    /**
+     * Original meshes and the snapshot with a single replaced mesh.
+     */
     private List<Mesh3D> original, edited;
-    /** Current resident plan indexed by page identity. */
+    /**
+     * Current resident plan indexed by page identity.
+     */
     private Map<TerrainPackingPlan.PageKey, TerrainPackingPlan.Page> resident;
-    /** Reusable native-order buffer initially sized for a full vertex upload. */
+    /**
+     * Reusable native-order buffer initially sized for a full vertex upload.
+     */
     private ByteBuffer staging;
-    /** Alternates edits and restorations so the incremental path always updates geometry. */
+    /**
+     * Alternates edits and restorations so the incremental path always updates geometry.
+     */
     private boolean applyEdit;
 
-    /** Sets up 256 triangles per section with a second baked identity for the edited mesh. */
+    /**
+     * Sets up 256 triangles per section with a second baked identity for the edited mesh.
+     */
     @Setup
     public void setup() {
         int vertices = 3 * 256;
@@ -73,7 +81,9 @@ public class TerrainPageUpdateBenchmark {
         applyEdit = true;
     }
 
-    /** @return number of bytes staged when all section meshes are packed again */
+    /**
+     * @return number of bytes staged when all section meshes are packed again
+     */
     @Benchmark
     public int repackAll() {
         var meshes = applyEdit ? edited : original;
@@ -81,7 +91,9 @@ public class TerrainPageUpdateBenchmark {
         return stage(meshes);
     }
 
-    /** @return number of bytes staged after the current plan reuses unchanged GPU pages */
+    /**
+     * @return number of bytes staged after the current plan reuses unchanged GPU pages
+     */
     @Benchmark
     public int repackChangedPages() {
         var meshes = applyEdit ? edited : original;

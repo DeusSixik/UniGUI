@@ -1,13 +1,13 @@
 package dev.sixik.unigui.api.utils.reactive;
 
-import org.junit.jupiter.api.Test;
 import dev.sixik.unigui.widgets.interaction.TextInput;
 import dev.sixik.unigui.widgets.interaction.ToggleButton;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.*;
 
 class SignalTest {
     @Test
@@ -35,12 +35,12 @@ class SignalTest {
         button.bind(BindingKeys.TOGGLE_BUTTON_CHECKED, first);
         button.bind(BindingKeys.TOGGLE_BUTTON_CHECKED, second);
 
-        assertEquals(false, first.get());
-        assertEquals(true, button.checked());
+        assertFalse(first.get());
+        assertTrue(button.checked());
         first.set(false);
-        assertEquals(true, button.checked());
+        assertTrue(button.checked());
         button.checked(false);
-        assertEquals(false, second.get());
+        assertFalse(second.get());
     }
 
     @Test
@@ -74,11 +74,11 @@ class SignalTest {
 
     @Test
     void typedSignalUsesValueEquality() {
-        TypedSignal<String> signal = new TypedSignal<>(new String("same"));
+        TypedSignal<String> signal = new TypedSignal<>("same");
         List<String> values = new ArrayList<>();
         signal.subscribe(values::add);
 
-        signal.set(new String("same"));
+        signal.set("same");
 
         assertEquals(List.of("same"), values);
     }

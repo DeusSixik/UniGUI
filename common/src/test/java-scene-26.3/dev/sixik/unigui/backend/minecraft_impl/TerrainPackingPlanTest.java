@@ -7,14 +7,25 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
-/** Covers residency decisions before any GPU buffers are allocated. */
+/**
+ * Covers residency decisions before any GPU buffers are allocated.
+ */
 final class TerrainPackingPlanTest {
-    /** An exact fit includes every opaque section and elides empty entries. */
+    /**
+     * Creates a new baked mesh identity with three local vertices.
+     *
+     * @param height Y coordinate of the top vertex in block units
+     * @return a single-triangle mesh
+     */
+    private static Mesh3D triangle(float height) {
+        return new Mesh3D(new float[]{0, 0, 0, 1, 0, 0, 0, height, 0}, null, null, null, new int[]{0, 1, 2});
+    }
+
+    /**
+     * An exact fit includes every opaque section and elides empty entries.
+     */
     @Test
     void select_exactFit_keepsEveryOpaqueSection() {
         boolean[] packed = TerrainPackingPlan.select(
@@ -23,7 +34,9 @@ final class TerrainPackingPlanTest {
         assertArrayEquals(new boolean[]{true, false, true}, packed);
     }
 
-    /** A budget-limited pack chooses higher sections first and preserves original order for equal heights. */
+    /**
+     * A budget-limited pack chooses higher sections first and preserves original order for equal heights.
+     */
     @Test
     void select_overBudget_prioritizesHigherSectionsWithStableTies() {
         boolean[] packed = TerrainPackingPlan.select(
@@ -32,7 +45,9 @@ final class TerrainPackingPlanTest {
         assertArrayEquals(new boolean[]{false, true, false, true}, packed);
     }
 
-    /** A large or empty section cannot prevent later sections from using the remaining bytes. */
+    /**
+     * A large or empty section cannot prevent later sections from using the remaining bytes.
+     */
     @Test
     void select_oversizedSection_usesOtherEligibleGeometry() {
         boolean[] packed = TerrainPackingPlan.select(
@@ -41,7 +56,9 @@ final class TerrainPackingPlanTest {
         assertArrayEquals(new boolean[]{false, true, false, true}, packed);
     }
 
-    /** An edit or deletion in a negative region leaves the other region's buffers reusable. */
+    /**
+     * An edit or deletion in a negative region leaves the other region's buffers reusable.
+     */
     @Test
     void pages_afterLocalReplacement_preservesUnchangedRegion() {
         Mesh3D left = triangle(1), right = triangle(2);
@@ -64,7 +81,9 @@ final class TerrainPackingPlanTest {
         assertTrue(removed.finish().getFirst().reuses(cached.get(1)));
     }
 
-    /** Checks that splits preserve indirect command order and account for both geometry buffers. */
+    /**
+     * Checks that splits preserve indirect command order and account for both geometry buffers.
+     */
     @Test
     void pages_atByteLimit_splitsWithinGroupWithoutSplittingMeshes() {
         Mesh3D first = triangle(1), second = triangle(2), third = triangle(3);
@@ -82,15 +101,5 @@ final class TerrainPackingPlanTest {
         assertEquals(2 * vertexBytes, pages.getFirst().vertexBytes());
         assertEquals(indexBytes, pages.getLast().indexBytes());
         assertEquals(1, pages.getLast().key().number());
-    }
-
-    /**
-     * Creates a new baked mesh identity with three local vertices.
-     *
-     * @param height Y coordinate of the top vertex in block units
-     * @return a single-triangle mesh
-     */
-    private static Mesh3D triangle(float height) {
-        return new Mesh3D(new float[]{0, 0, 0, 1, 0, 0, 0, height, 0}, null, null, null, new int[]{0, 1, 2});
     }
 }

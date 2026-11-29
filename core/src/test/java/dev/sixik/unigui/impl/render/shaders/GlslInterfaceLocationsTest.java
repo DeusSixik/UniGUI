@@ -2,9 +2,7 @@ package dev.sixik.unigui.impl.render.shaders;
 
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Расстановка явных location у входов и выходов шейдеров (нужна Minecraft 26.3: GLSL идёт через SPIR-V).

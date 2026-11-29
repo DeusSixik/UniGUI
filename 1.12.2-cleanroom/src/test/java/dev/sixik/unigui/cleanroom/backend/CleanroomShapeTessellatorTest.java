@@ -3,19 +3,12 @@ package dev.sixik.unigui.cleanroom.backend;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.Transform;
-import dev.sixik.unigui.api.render.DrawCommand;
-import dev.sixik.unigui.api.render.DrawCommandType;
-import dev.sixik.unigui.api.render.DrawMesh;
-import dev.sixik.unigui.api.render.DrawVertex;
-import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.VectorPath;
+import dev.sixik.unigui.api.render.*;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class CleanroomShapeTessellatorTest {
     private static final float EPS = 1.0e-4f;

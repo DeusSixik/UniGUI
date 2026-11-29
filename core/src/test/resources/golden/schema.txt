@@ -3145,6 +3145,8 @@ Scene3D category=Display children=true
   @maxZoomDistance:NUMBER default=0 category=Camera
   @minHeight:SIZE_VALUE default=0 category=Layout
   @minWidth:SIZE_VALUE default=0 category=Layout
+  @mouseCaptureButton:ENUM default=SECONDARY category=Camera
+  @mouseCaptureMode:ENUM default=NONE category=Camera
   @opacity:NUMBER default=1 category=Appearance
   @order:NUMBER default=0 category=Layout
   @overflow:ENUM default=visible category=Layout

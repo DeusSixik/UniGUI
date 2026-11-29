@@ -23,74 +23,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Граф можно наследовать: классы не final, у фабричных классов открыты конструкторы, а ключевые шаги отрисовки,
  * ввода и меню доступны наследнику.
  */
 class NodeGraphExtensibilityTest {
-    private static final class CustomGraph extends NodeGraph {
-        final List<String> calls = new ArrayList<>();
-
-        @Override
-        protected void renderBackground(DrawScope draw) {
-            calls.add("background");
-            super.renderBackground(draw);
-        }
-
-        @Override
-        protected void renderForeground(DrawScope draw) {
-            calls.add("foreground");
-            super.renderForeground(draw);
-        }
-
-        @Override
-        protected ContextMenu buildRegionMenu(NodeGraphRegion region) {
-            ContextMenu menu = super.buildRegionMenu(region);
-            menu.item("Custom action", () -> calls.add("custom"));
-            return menu;
-        }
-    }
-
-    private static final class CustomItem extends NodeGraphItem {
-        CustomItem(String id) {
-            super(id);
-        }
-    }
-
-    private static final class CustomRegion extends NodeGraphRegion {
-        CustomRegion(String id) {
-            super(id, "Custom", 100.0f, 100.0f, 300.0f, 200.0f);
-        }
-    }
-
-    private static final class CustomType extends NodeType {
-        CustomType(String id, Function<String, NodeGraphItem> factory) {
-            super(id, "Custom type", "Custom", "", factory);
-        }
-    }
-
-    private static final class CustomPortType extends PortType {
-        CustomPortType() {
-            super("custom", "Custom", 0xFF00FF00, PortShape.CIRCLE, false);
-        }
-    }
-
-    private static final class CountingExecutor extends GraphExecutor {
-        int fires;
-
-        @Override
-        public dev.sixik.unigui.widgets.graph.runtime.GraphResult fire(GraphModel model, String startNodeId) {
-            fires++;
-            return super.fire(model, startNodeId);
-        }
-    }
-
     @Test
     void theGraphClassesCanBeExtended() {
         List<Class<?>> mustBeOpen = List.of(NodeGraph.class, NodeGraphItem.class, NodeGraphPort.class,
@@ -188,5 +127,62 @@ class NodeGraphExtensibilityTest {
         executor.fire(GraphModel.from(graph), "s");
 
         assertEquals(1, executor.fires);
+    }
+
+    private static final class CustomGraph extends NodeGraph {
+        final List<String> calls = new ArrayList<>();
+
+        @Override
+        protected void renderBackground(DrawScope draw) {
+            calls.add("background");
+            super.renderBackground(draw);
+        }
+
+        @Override
+        protected void renderForeground(DrawScope draw) {
+            calls.add("foreground");
+            super.renderForeground(draw);
+        }
+
+        @Override
+        protected ContextMenu buildRegionMenu(NodeGraphRegion region) {
+            ContextMenu menu = super.buildRegionMenu(region);
+            menu.item("Custom action", () -> calls.add("custom"));
+            return menu;
+        }
+    }
+
+    private static final class CustomItem extends NodeGraphItem {
+        CustomItem(String id) {
+            super(id);
+        }
+    }
+
+    private static final class CustomRegion extends NodeGraphRegion {
+        CustomRegion(String id) {
+            super(id, "Custom", 100.0f, 100.0f, 300.0f, 200.0f);
+        }
+    }
+
+    private static final class CustomType extends NodeType {
+        CustomType(String id, Function<String, NodeGraphItem> factory) {
+            super(id, "Custom type", "Custom", "", factory);
+        }
+    }
+
+    private static final class CustomPortType extends PortType {
+        CustomPortType() {
+            super("custom", "Custom", 0xFF00FF00, PortShape.CIRCLE, false);
+        }
+    }
+
+    private static final class CountingExecutor extends GraphExecutor {
+        int fires;
+
+        @Override
+        public dev.sixik.unigui.widgets.graph.runtime.GraphResult fire(GraphModel model, String startNodeId) {
+            fires++;
+            return super.fire(model, startNodeId);
+        }
     }
 }

@@ -1,8 +1,8 @@
 package dev.sixik.unigui.backend.minecraft_impl;
 
+import dev.sixik.unigui.api.math.Mat4View;
 import dev.sixik.unigui.api.math.MutableMat4;
 import dev.sixik.unigui.api.math.MutableVec3;
-import dev.sixik.unigui.api.math.Mat4View;
 import dev.sixik.unigui.api.scene.Camera3D;
 import dev.sixik.unigui.tests.mixin.SceneParticleEngineAccess;
 import net.minecraft.client.Camera;
@@ -41,11 +41,6 @@ final class SceneParticles implements AutoCloseable {
      * Distinct native paths used in emission order.
      */
     private static final int VARIANTS = 8;
-
-    /**
-     * The particle atlas's missing sprite changes with each atlas reload.
-     */
-    private TextureAtlasSprite atlasGeneration;
     /**
      * Emitter paths can be collected after the emitter leaves its scene.
      */
@@ -62,10 +57,6 @@ final class SceneParticles implements AutoCloseable {
      * Native sprite layers submitted at the current scene time.
      */
     private final QuadParticleRenderState batch = new QuadParticleRenderState();
-    /**
-     * Optional soft atlas sprites sampled for the current scene.
-     */
-    private GpuSceneSoftParticles soft;
     /**
      * Transforms local particle centers into view space.
      */
@@ -86,6 +77,54 @@ final class SceneParticles implements AutoCloseable {
      * Reusable interpolation endpoint.
      */
     private final Quaternionf nextRotation = new Quaternionf();
+    /**
+     * The particle atlas's missing sprite changes with each atlas reload.
+     */
+    private TextureAtlasSprite atlasGeneration;
+    /**
+     * Optional soft atlas sprites sampled for the current scene.
+     */
+    private GpuSceneSoftParticles soft;
+
+    /**
+     * Samples the pose at the start and end of each native simulation tick. The endpoint is stored after
+     * advancing once and reading the native particle at partial tick one, where it uses its new position.
+     *
+     * @param particle isolated vanilla sprite
+     * @param origin   identity camera in emitter coordinates
+     * @param capture  receives the extracted quad
+     * @return keyframes at integer ticks, including an endpoint for the last live interval
+     */
+    static Frame[] sample(SingleQuadParticle particle, Camera origin, Capture capture) {
+        int duration = Math.min(MAX_TICKS, particle.getLifetime());
+        var frames = new ArrayList<Frame>(Math.max(0, duration) + 1);
+        capture.frame = null;
+        particle.extract(capture, origin, 0);
+        if (capture.frame == null || duration <= 0) return new Frame[0];
+        frames.add(capture.frame);
+        for (int tick = 0; tick < duration; tick++) {
+            particle.tick();
+            capture.frame = null;
+            if (particle.isAlive()) particle.extract(capture, origin, 1);
+            if (capture.frame == null) {
+                frames.add(frames.getLast());
+                break;
+            }
+            frames.add(capture.frame);
+        }
+        return frames.toArray(Frame[]::new);
+    }
+
+    /**
+     * Samples a uniform signed offset in the interval [-amplitude, amplitude).
+     *
+     * @param random    source of a uniform scalar in [0, 1)
+     * @param amplitude maximum absolute offset
+     * @return initial position or velocity offset for one axis
+     */
+    private static double offset(RandomSource random, float amplitude) {
+        return (2.0 * random.nextFloat() - 1) * amplitude;
+    }
 
     /**
      * Adds the emitter's currently alive sprites in camera space.
@@ -160,46 +199,6 @@ final class SceneParticles implements AutoCloseable {
             longest = Math.max(longest, frames.length - 1);
         }
         return new Paths(motion, variants, longest);
-    }
-
-    /**
-     * Samples the pose at the start and end of each native simulation tick. The endpoint is stored after
-     * advancing once and reading the native particle at partial tick one, where it uses its new position.
-     *
-     * @param particle isolated vanilla sprite
-     * @param origin   identity camera in emitter coordinates
-     * @param capture  receives the extracted quad
-     * @return keyframes at integer ticks, including an endpoint for the last live interval
-     */
-    static Frame[] sample(SingleQuadParticle particle, Camera origin, Capture capture) {
-        int duration = Math.min(MAX_TICKS, particle.getLifetime());
-        var frames = new ArrayList<Frame>(Math.max(0, duration) + 1);
-        capture.frame = null;
-        particle.extract(capture, origin, 0);
-        if (capture.frame == null || duration <= 0) return new Frame[0];
-        frames.add(capture.frame);
-        for (int tick = 0; tick < duration; tick++) {
-            particle.tick();
-            capture.frame = null;
-            if (particle.isAlive()) particle.extract(capture, origin, 1);
-            if (capture.frame == null) {
-                frames.add(frames.getLast());
-                break;
-            }
-            frames.add(capture.frame);
-        }
-        return frames.toArray(Frame[]::new);
-    }
-
-    /**
-     * Samples a uniform signed offset in the interval [-amplitude, amplitude).
-     *
-     * @param random    source of a uniform scalar in [0, 1)
-     * @param amplitude maximum absolute offset
-     * @return initial position or velocity offset for one axis
-     */
-    private static double offset(RandomSource random, float amplitude) {
-        return (2.0 * random.nextFloat() - 1) * amplitude;
     }
 
     /**

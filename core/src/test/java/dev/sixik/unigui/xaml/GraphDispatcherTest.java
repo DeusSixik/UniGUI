@@ -5,11 +5,7 @@ import dev.sixik.unigui.api.core.FramePhase;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.containers.PanelWidget;
 import dev.sixik.unigui.widgets.interaction.Button;
-import dev.sixik.unigui.xaml.component.Args;
-import dev.sixik.unigui.xaml.component.ComponentDefinition;
-import dev.sixik.unigui.xaml.component.ComponentInstance;
-import dev.sixik.unigui.xaml.component.Components;
-import dev.sixik.unigui.xaml.component.ParamType;
+import dev.sixik.unigui.xaml.component.*;
 import dev.sixik.unigui.xaml.load.XamlLoadException;
 import dev.sixik.unigui.xaml.logic.GraphFunction;
 import dev.sixik.unigui.xaml.logic.GraphFunctions;
@@ -19,15 +15,93 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 final class GraphDispatcherTest {
+    private static final String LABEL = "<Label id=\"label\" text=\"x\"/>";
+    private static final String DELAY_CONTRACT = """
+            <Param Name="Title" Type="string" Default="idle"/>
+            <Param Name="Count" Type="int" Default="0"/>
+            <Event Name="Go" Direction="In" Args="n:int"/>
+            <Event Name="Stop" Direction="In"/>""";
+    private static final String DELAY_GRAPH = """
+            <Node Id="in" Type="Event.Go"/>
+            <Node Id="wait" Type="Flow.Delay" seconds="2"/>
+            <Node Id="late" Type="Param.Set" Name="Title" value="late"/>
+            <Node Id="keep" Type="Param.Set" Name="Count"/>
+            <Node Id="stop" Type="Event.Stop"/>
+            <Node Id="cancel" Type="Flow.CancelDelay" Target="wait"/>
+            <Wire From="in.then" To="wait.exec"/>
+            <Wire From="wait.then" To="late.exec"/>
+            <Wire From="late.then" To="keep.exec"/>
+            <Wire From="in.n" To="keep.value"/>
+            <Wire From="stop.then" To="cancel.exec"/>""";
+    private static final String CARD = """
+            <Component x:Name="ShopCard" xmlns:x="https://unigui.dev/xaml">
+              <Component.Contract>
+                <Param Name="Title" Type="string" Default=""/>
+                <Param Name="ProductId" Type="string" Default=""/>
+                <Event Name="Buy" Direction="Out" Args="ProductId:string"/>
+              </Component.Contract>
+              <HBox>
+                <Label id="name" text="{Param Title}"/>
+                <Button id="buy" text="Buy" onClick="{Raise Buy}"/>
+              </HBox>
+            </Component>""";
+    private static final String SHOP_CONTRACT = """
+            <Event Name="Show" Direction="In" Args="id:string,title:string"/>
+            <Event Name="Hide" Direction="In"/>
+            <Event Name="Clear" Direction="In"/>""";
+    private static final String SHOP_BODY = "<VBox id=\"list\"/>";
+    private static final String SHOP_GRAPH = """
+            <Node Id="show" Type="Event.Show"/>
+            <Node Id="make" Type="Component.Create" Component="d:card" Title="" ProductId=""/>
+            <Node Id="add" Type="Widget.AddChild" Target="list"/>
+            <Node Id="bind" Type="Dispatcher.Bind" Event="Buy" Handler="onBuy"/>
+            <Node Id="onBuy" Type="Event.Custom" Name="onBuy" Args="ProductId:string"/>
+            <Node Id="record" Type="Call.d.record"/>
+            <Node Id="clear" Type="Event.Clear"/>
+            <Node Id="wipe" Type="Widget.Clear" Target="list"/>
+            <Wire From="show.then" To="make.exec"/>
+            <Wire From="show.id" To="make.ProductId"/>
+            <Wire From="show.title" To="make.Title"/>
+            <Wire From="make.then" To="add.exec"/>
+            <Wire From="make.instance" To="add.child"/>
+            <Wire From="add.then" To="bind.exec"/>
+            <Wire From="make.instance" To="bind.target"/>
+            <Wire From="onBuy.then" To="record.exec"/>
+            <Wire From="onBuy.ProductId" To="record.id"/>
+            <Wire From="onBuy.sender" To="record.card"/>
+            <Wire From="clear.then" To="wipe.exec"/>""";
     private final List<String> components = new ArrayList<>();
+
+    // ------------------------------------------------------------------ переменные
     private final List<String> functions = new ArrayList<>();
+
+    // ------------------------------------------------------------------ пользовательские события
+    private List<String> purchases;
+    private List<Object> senders;
+
+    // ------------------------------------------------------------------ время
+
+    private static String component(String name, String contract, String body, String graph) {
+        return "<Component x:Name=\"" + name + "\" xmlns:x=\"https://unigui.dev/xaml\">\n"
+                + "<Component.Contract>\n" + contract + "\n</Component.Contract>\n"
+                + body + "\n<Component.Graph>\n" + graph + "\n</Component.Graph>\n</Component>";
+    }
+
+    private static void tick(ComponentInstance instance, float seconds) {
+        instance.widget().tick(new FrameContext(1, seconds, 0.0f, FramePhase.ANIMATION));
+    }
+
+    private static PanelWidget list(ComponentInstance shop) {
+        return (PanelWidget) Xaml.get(shop.widget(), "list");
+    }
+
+    private static void apply(Widget widget) {
+        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        for (Widget child : widget.children()) apply(child);
+    }
 
     @AfterEach
     void cleanUp() {
@@ -40,24 +114,12 @@ final class GraphDispatcherTest {
         components.add(id);
     }
 
+    // ------------------------------------------------------------------ компоненты и диспетчеры
+
     private void function(GraphFunction function) {
         GraphFunctions.register(function);
         functions.add(function.name());
     }
-
-    private static String component(String name, String contract, String body, String graph) {
-        return "<Component x:Name=\"" + name + "\" xmlns:x=\"https://unigui.dev/xaml\">\n"
-                + "<Component.Contract>\n" + contract + "\n</Component.Contract>\n"
-                + body + "\n<Component.Graph>\n" + graph + "\n</Component.Graph>\n</Component>";
-    }
-
-    private static final String LABEL = "<Label id=\"label\" text=\"x\"/>";
-
-    private static void tick(ComponentInstance instance, float seconds) {
-        instance.widget().tick(new FrameContext(1, seconds, 0.0f, FramePhase.ANIMATION));
-    }
-
-    // ------------------------------------------------------------------ переменные
 
     @Test
     void variablesKeepStateBetweenRunsAndStayPrivate() {
@@ -85,8 +147,6 @@ final class GraphDispatcherTest {
         assertThrows(IllegalArgumentException.class, () -> box.get("clicks"), "a variable is not a parameter");
         assertTrue(Components.find("d:vars").orElseThrow().contract().var("clicks").isPresent());
     }
-
-    // ------------------------------------------------------------------ пользовательские события
 
     @Test
     void customEventsAreReusableSubroutinesWithArguments() {
@@ -126,27 +186,6 @@ final class GraphDispatcherTest {
         RuntimeException failure = assertThrows(RuntimeException.class, box::flush);
         assertTrue(failure.getMessage().contains("levels deep"), failure.getMessage());
     }
-
-    // ------------------------------------------------------------------ время
-
-    private static final String DELAY_CONTRACT = """
-            <Param Name="Title" Type="string" Default="idle"/>
-            <Param Name="Count" Type="int" Default="0"/>
-            <Event Name="Go" Direction="In" Args="n:int"/>
-            <Event Name="Stop" Direction="In"/>""";
-
-    private static final String DELAY_GRAPH = """
-            <Node Id="in" Type="Event.Go"/>
-            <Node Id="wait" Type="Flow.Delay" seconds="2"/>
-            <Node Id="late" Type="Param.Set" Name="Title" value="late"/>
-            <Node Id="keep" Type="Param.Set" Name="Count"/>
-            <Node Id="stop" Type="Event.Stop"/>
-            <Node Id="cancel" Type="Flow.CancelDelay" Target="wait"/>
-            <Wire From="in.then" To="wait.exec"/>
-            <Wire From="wait.then" To="late.exec"/>
-            <Wire From="late.then" To="keep.exec"/>
-            <Wire From="in.n" To="keep.value"/>
-            <Wire From="stop.then" To="cancel.exec"/>""";
 
     @Test
     void delayContinuesTheChainWhenEnoughTimeHasPassedAndKeepsEventArguments() {
@@ -211,52 +250,6 @@ final class GraphDispatcherTest {
         assertEquals("idle", box.get("Title"));
     }
 
-    // ------------------------------------------------------------------ компоненты и диспетчеры
-
-    private static final String CARD = """
-            <Component x:Name="ShopCard" xmlns:x="https://unigui.dev/xaml">
-              <Component.Contract>
-                <Param Name="Title" Type="string" Default=""/>
-                <Param Name="ProductId" Type="string" Default=""/>
-                <Event Name="Buy" Direction="Out" Args="ProductId:string"/>
-              </Component.Contract>
-              <HBox>
-                <Label id="name" text="{Param Title}"/>
-                <Button id="buy" text="Buy" onClick="{Raise Buy}"/>
-              </HBox>
-            </Component>""";
-
-    private static final String SHOP_CONTRACT = """
-            <Event Name="Show" Direction="In" Args="id:string,title:string"/>
-            <Event Name="Hide" Direction="In"/>
-            <Event Name="Clear" Direction="In"/>""";
-
-    private static final String SHOP_BODY = "<VBox id=\"list\"/>";
-
-    private static final String SHOP_GRAPH = """
-            <Node Id="show" Type="Event.Show"/>
-            <Node Id="make" Type="Component.Create" Component="d:card" Title="" ProductId=""/>
-            <Node Id="add" Type="Widget.AddChild" Target="list"/>
-            <Node Id="bind" Type="Dispatcher.Bind" Event="Buy" Handler="onBuy"/>
-            <Node Id="onBuy" Type="Event.Custom" Name="onBuy" Args="ProductId:string"/>
-            <Node Id="record" Type="Call.d.record"/>
-            <Node Id="clear" Type="Event.Clear"/>
-            <Node Id="wipe" Type="Widget.Clear" Target="list"/>
-            <Wire From="show.then" To="make.exec"/>
-            <Wire From="show.id" To="make.ProductId"/>
-            <Wire From="show.title" To="make.Title"/>
-            <Wire From="make.then" To="add.exec"/>
-            <Wire From="make.instance" To="add.child"/>
-            <Wire From="add.then" To="bind.exec"/>
-            <Wire From="make.instance" To="bind.target"/>
-            <Wire From="onBuy.then" To="record.exec"/>
-            <Wire From="onBuy.ProductId" To="record.id"/>
-            <Wire From="onBuy.sender" To="record.card"/>
-            <Wire From="clear.then" To="wipe.exec"/>""";
-
-    private List<String> purchases;
-    private List<Object> senders;
-
     private ComponentInstance shop() {
         purchases = new ArrayList<>();
         senders = new ArrayList<>();
@@ -269,15 +262,6 @@ final class GraphDispatcherTest {
         register("d:card", CARD);
         register("d:shop", component("ShopBox", SHOP_CONTRACT, SHOP_BODY, SHOP_GRAPH));
         return Xaml.component("d:shop").create();
-    }
-
-    private static PanelWidget list(ComponentInstance shop) {
-        return (PanelWidget) Xaml.get(shop.widget(), "list");
-    }
-
-    private static void apply(Widget widget) {
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
-        for (Widget child : widget.children()) apply(child);
     }
 
     @Test
@@ -293,7 +277,7 @@ final class GraphDispatcherTest {
         Button buy = (Button) Xaml.find(list.children().get(1), "buy").orElseThrow();
         buy.click();
         assertEquals(List.of("axe"), purchases, "the card's outgoing event reached the shop graph with its argument");
-        assertTrue(senders.get(0) instanceof ComponentInstance, "the handler also knows which card raised it");
+        assertInstanceOf(ComponentInstance.class, senders.get(0), "the handler also knows which card raised it");
         assertEquals("axe", ((ComponentInstance) senders.get(0)).get("ProductId"));
 
         ((Button) Xaml.find(list.children().get(0), "buy").orElseThrow()).click();
@@ -446,7 +430,7 @@ final class GraphDispatcherTest {
             assertTrue(failure.getMessage().contains(bad[1]), bad[0] + " -> " + failure.getMessage());
         }
         assertSame(ParamType.INT, ComponentDefinition.parse("d:ok",
-                component("OkVars", "<Var Name=\"width\" Type=\"int\"/>", LABEL, "")).contract().var("width").orElseThrow().type(),
+                        component("OkVars", "<Var Name=\"width\" Type=\"int\"/>", LABEL, "")).contract().var("width").orElseThrow().type(),
                 "a variable may share a name with a widget property because it is not one");
         assertFalse(Components.ids().contains("d:ok"));
     }

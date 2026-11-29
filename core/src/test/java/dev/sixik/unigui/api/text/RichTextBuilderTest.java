@@ -6,12 +6,11 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
-/** EMPTY, склейка run'ов и стили на участок текста в {@link RichText.Builder}. */
+/**
+ * EMPTY, склейка run'ов и стили на участок текста в {@link RichText.Builder}.
+ */
 class RichTextBuilderTest {
     private static final float EPS = 0.001f;
     private static final MutableColor RED = new MutableColor(1, 0, 0, 1);

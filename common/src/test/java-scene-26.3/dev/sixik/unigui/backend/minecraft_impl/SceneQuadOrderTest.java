@@ -6,13 +6,32 @@ import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.Comparator;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
-/** Verifies depth ordering, stable ties, and the triangle winding of batched fluid quads. */
+/**
+ * Verifies depth ordering, stable ties, and the triangle winding of batched fluid quads.
+ */
 final class SceneQuadOrderTest {
-    /** Rotating the camera reverses near and far quads without changing their two triangles. */
+    /**
+     * Creates parallel unit quads with identical X and Y centers.
+     *
+     * @param depths local Z coordinates in mesh emission order
+     * @return sort state initialized to the emission order
+     */
+    private static SceneQuadOrder planesAtDepths(int... depths) {
+        var builder = new SceneBlockMeshes.MeshBuilder(0, 0, 0);
+        for (int depth : depths) {
+            builder.addVertex(0, 0, depth);
+            builder.addVertex(1, 0, depth);
+            builder.addVertex(1, 1, depth);
+            builder.addVertex(0, 1, depth);
+        }
+        return new SceneQuadOrder(builder.build());
+    }
+
+    /**
+     * Rotating the camera reverses near and far quads without changing their two triangles.
+     */
     @Test
     void update_reversedDepth_reordersQuadsAndPreservesTies() {
         SceneQuadOrder order = planesAtDepths(-2, -8, -8);
@@ -34,7 +53,9 @@ final class SceneQuadOrderTest {
         assertArrayEquals(new int[]{0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 8, 9, 10, 8, 10, 11}, written);
     }
 
-    /** Keeps the original or already uploaded indices when new coefficients preserve the order. */
+    /**
+     * Keeps the original or already uploaded indices when new coefficients preserve the order.
+     */
     @Test
     void update_sameOrder_skipsUploadEvenWithNewCoefficients() {
         SceneQuadOrder order = planesAtDepths(-8, -8, -2);
@@ -45,7 +66,9 @@ final class SceneQuadOrderTest {
         assertFalse(order.update(0.1, -0.1, -1));
     }
 
-    /** Checks small rotations and near-reversals against a fresh stable sort, including the shift-budget fallback. */
+    /**
+     * Checks small rotations and near-reversals against a fresh stable sort, including the shift-budget fallback.
+     */
     @Test
     void update_rotationsAndJumps_matchFreshDepthSort() {
         int side = 16;
@@ -78,22 +101,5 @@ final class SceneQuadOrderTest {
             }
             assertArrayEquals(expectedQuads, written, "angle " + angle);
         }
-    }
-
-    /**
-     * Creates parallel unit quads with identical X and Y centers.
-     *
-     * @param depths local Z coordinates in mesh emission order
-     * @return sort state initialized to the emission order
-     */
-    private static SceneQuadOrder planesAtDepths(int... depths) {
-        var builder = new SceneBlockMeshes.MeshBuilder(0, 0, 0);
-        for (int depth : depths) {
-            builder.addVertex(0, 0, depth);
-            builder.addVertex(1, 0, depth);
-            builder.addVertex(1, 1, depth);
-            builder.addVertex(0, 1, depth);
-        }
-        return new SceneQuadOrder(builder.build());
     }
 }

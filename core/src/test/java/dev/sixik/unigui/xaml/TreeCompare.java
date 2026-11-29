@@ -17,10 +17,6 @@ import java.util.Objects;
  * выбранные поля.</p>
  */
 final class TreeCompare {
-    /** Результат сравнения. */
-    record Outcome(int compared, List<String> differences) {
-    }
-
     private TreeCompare() {
     }
 
@@ -69,7 +65,9 @@ final class TreeCompare {
         return widget.children();
     }
 
-    /** Значения без собственного equals (изменяемые обёртки) сравниваются по представлению. */
+    /**
+     * Значения без собственного equals (изменяемые обёртки) сравниваются по представлению.
+     */
     private static boolean same(Object left, Object right) {
         if (Objects.equals(left, right)) return true;
         if (left == null || right == null) return false;
@@ -77,5 +75,11 @@ final class TreeCompare {
         String b = String.valueOf(right);
         return a.equals(b)
                 || (a.contains("@") && b.contains("@") && a.substring(0, a.indexOf('@')).equals(b.substring(0, b.indexOf('@'))));
+    }
+
+    /**
+     * Результат сравнения.
+     */
+    record Outcome(int compared, List<String> differences) {
     }
 }

@@ -5,11 +5,7 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
-import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.pipeline.UniformType;
+import com.mojang.renderpearl.api.pipeline.*;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import dev.sixik.unigui.api.math.Mat4View;
 import dev.sixik.unigui.api.math.Vec3View;
@@ -44,6 +40,11 @@ final class GpuSceneSoftParticles implements AutoCloseable {
      */
     private static final UiCustomPipeline PIPELINE = createPipeline();
     /**
+     * Reusable staging memory for the larger of the two uniform blocks.
+     */
+    private final ByteBuffer bytes = ByteBuffer.allocateDirect(SceneSoftParticleShaders.BATCH_BYTES)
+            .order(ByteOrder.nativeOrder());
+    /**
      * Active sprites occupy the prefix of the array. Entries are reused across frames.
      */
     private Sprite[] sprites = new Sprite[32];
@@ -51,11 +52,6 @@ final class GpuSceneSoftParticles implements AutoCloseable {
      * Uploaded blocks, one per instanced draw.
      */
     private GpuBufferSlice[] chunks = new GpuBufferSlice[4];
-    /**
-     * Reusable staging memory for the larger of the two uniform blocks.
-     */
-    private final ByteBuffer bytes = ByteBuffer.allocateDirect(SceneSoftParticleShaders.BATCH_BYTES)
-            .order(ByteOrder.nativeOrder());
     /**
      * Number of sprites collected for this frame.
      */
@@ -70,6 +66,25 @@ final class GpuSceneSoftParticles implements AutoCloseable {
      */
     static boolean available() {
         return PIPELINE.get(MinecraftUiBlend.PREMULTIPLIED) != null;
+    }
+
+    /**
+     * @return the custom shader with its vertex layout and depth/atlas bindings
+     */
+    private static UiCustomPipeline createPipeline() {
+        String name = "scene_soft_particles";
+        Identifier shader = Identifier.fromNamespaceAndPath("unigui", name);
+        BindGroupLayout bindings = BindGroupLayout.builder()
+                .withUniform("SoftCamera", UniformType.UNIFORM_BUFFER)
+                .withUniform("SoftSprites", UniformType.UNIFORM_BUFFER)
+                .withUniform("SoftAtlas", UniformType.COMBINED_IMAGE_SAMPLER)
+                .withUniform("SoftSceneDepth", UniformType.COMBINED_IMAGE_SAMPLER).build();
+        return new UiCustomPipeline(name, shader, SceneSoftParticleShaders.VERTEX, SceneSoftParticleShaders.FRAGMENT,
+                blend -> RenderPipeline.builder()
+                        .withLocation(Identifier.fromNamespaceAndPath("unigui", "pipeline/" + name))
+                        .withVertexShader(shader).withFragmentShader(shader).withBindGroupLayout(bindings)
+                        .withPrimitiveTopology(PrimitiveTopology.TRIANGLES).withVertexBinding(0, DefaultVertexFormat.POSITION)
+                        .withCull(false).withColorTargetState(new ColorTargetState(blend.function())).build());
     }
 
     /**
@@ -208,25 +223,6 @@ final class GpuSceneSoftParticles implements AutoCloseable {
     public void close() {
         if (quad != null) quad.close();
         reset();
-    }
-
-    /**
-     * @return the custom shader with its vertex layout and depth/atlas bindings
-     */
-    private static UiCustomPipeline createPipeline() {
-        String name = "scene_soft_particles";
-        Identifier shader = Identifier.fromNamespaceAndPath("unigui", name);
-        BindGroupLayout bindings = BindGroupLayout.builder()
-                .withUniform("SoftCamera", UniformType.UNIFORM_BUFFER)
-                .withUniform("SoftSprites", UniformType.UNIFORM_BUFFER)
-                .withUniform("SoftAtlas", UniformType.COMBINED_IMAGE_SAMPLER)
-                .withUniform("SoftSceneDepth", UniformType.COMBINED_IMAGE_SAMPLER).build();
-        return new UiCustomPipeline(name, shader, SceneSoftParticleShaders.VERTEX, SceneSoftParticleShaders.FRAGMENT,
-                blend -> RenderPipeline.builder()
-                        .withLocation(Identifier.fromNamespaceAndPath("unigui", "pipeline/" + name))
-                        .withVertexShader(shader).withFragmentShader(shader).withBindGroupLayout(bindings)
-                        .withPrimitiveTopology(PrimitiveTopology.TRIANGLES).withVertexBinding(0, DefaultVertexFormat.POSITION)
-                        .withCull(false).withColorTargetState(new ColorTargetState(blend.function())).build());
     }
 
     /**

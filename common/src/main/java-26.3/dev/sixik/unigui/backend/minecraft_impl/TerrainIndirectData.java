@@ -4,22 +4,32 @@ import dev.sixik.unigui.api.scene.Mesh3D;
 
 import java.nio.ByteBuffer;
 
-/** Layout shared between the terrain packer and the GL compute pass. */
+/**
+ * Layout shared between the terrain packer and the GL compute pass.
+ */
 final class TerrainIndirectData {
-    /** Two padded XYZ vectors and four unsigned integers per candidate. */
+    /**
+     * Two padded XYZ vectors and four unsigned integers per candidate.
+     */
     static final int CANDIDATE_BYTES = 48;
-    /** OpenGL's five 32-bit fields per indexed indirect command. */
+    /**
+     * OpenGL's five 32-bit fields per indexed indirect command.
+     */
     static final int COMMAND_BYTES = 20;
-    /** Number of depth pixels covered by one cell at level zero along either axis. */
+    /**
+     * Number of depth pixels covered by one cell at level zero along either axis.
+     */
     static final int TILE = 8;
-    /** Table capacity for all supported texture dimensions. */
+    /**
+     * Table capacity for all supported texture dimensions.
+     */
     static final int MAX_LEVELS = 16;
 
     /**
      * Writes an AABB and a draw range into the compute input buffer.
      *
-     * @param output buffer positioned at the next aligned candidate record
-     * @param mesh local geometry whose bounds contain every input vertex
+     * @param output     buffer positioned at the next aligned candidate record
+     * @param mesh       local geometry whose bounds contain every input vertex
      * @param firstIndex start of its range in shared index elements
      * @param baseVertex start of its range in shared vertex elements
      */
@@ -34,8 +44,8 @@ final class TerrainIndirectData {
      * Fills the pyramid table with (width, height, offset) triples in cells. Level zero divides target
      * dimensions by TILE and rounds up. Later levels halve each dimension and round up.
      *
-     * @param width target width in pixels
-     * @param height target height in pixels
+     * @param width      target width in pixels
+     * @param height     target height in pixels
      * @param dimensions table with room for MAX_LEVELS triples
      * @return number of levels through the 1×1 level
      */

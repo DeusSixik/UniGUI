@@ -1,10 +1,6 @@
 package dev.sixik.unigui.api.scene;
 
-import dev.sixik.unigui.api.math.Aabb;
-import dev.sixik.unigui.api.math.Frustum3D;
-import dev.sixik.unigui.api.math.MutableMat4;
-import dev.sixik.unigui.api.math.MutableQuat;
-import dev.sixik.unigui.api.math.MutableVec3;
+import dev.sixik.unigui.api.math.*;
 import dev.sixik.unigui.api.render.shaders.ShaderHandle;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -21,7 +17,27 @@ class SceneTest {
     private static final float EPS = 1e-5f;
     private static final Aabb UNIT_BOUNDS = new Aabb(-1, -1, -1, 1, 1, 1);
 
-    /** Confirms that changing render inputs invalidates the graph only when the value changes. */
+    private static List<SceneNode> visible(Scene scene, Frustum3D frustum) {
+        List<SceneNode> nodes = new ArrayList<>();
+        scene.visitVisible(frustum, nodes::add);
+        return nodes;
+    }
+
+    private static void assertWorldOrigin(SceneNode node, float x, float y, float z) {
+        MutableVec3 point = new MutableVec3();
+        assertTrue(node.worldMatrix(new MutableMat4()).transformPoint(point, point));
+        assertPoint(point, x, y, z);
+    }
+
+    private static void assertPoint(MutableVec3 point, float x, float y, float z) {
+        assertEquals(x, point.x(), EPS);
+        assertEquals(y, point.y(), EPS);
+        assertEquals(z, point.z(), EPS);
+    }
+
+    /**
+     * Confirms that changing render inputs invalidates the graph only when the value changes.
+     */
     @Test
     void sceneAndSurfaceSettings_changedValuesInvalidateCachedRender() {
         SceneNode block = new BlockNode("minecraft:stone");
@@ -53,7 +69,9 @@ class SceneTest {
         assertEquals(revision + 8, scene.revision());
     }
 
-    /** Rejects settings that cannot produce a finite projection or valid shadow comparison. */
+    /**
+     * Rejects settings that cannot produce a finite projection or valid shadow comparison.
+     */
     @Test
     void directionalShadows_invalidSettingsRejected() {
         assertThrows(IllegalArgumentException.class, () -> new DirectionalShadows(Float.NaN, 0, 0, 8));
@@ -273,23 +291,5 @@ class SceneTest {
 
         assertThrows(ConcurrentModificationException.class, () -> scene.visitVisible(null, SceneNode::detach));
         assertTrue(scene.roots().isEmpty());
-    }
-
-    private static List<SceneNode> visible(Scene scene, Frustum3D frustum) {
-        List<SceneNode> nodes = new ArrayList<>();
-        scene.visitVisible(frustum, nodes::add);
-        return nodes;
-    }
-
-    private static void assertWorldOrigin(SceneNode node, float x, float y, float z) {
-        MutableVec3 point = new MutableVec3();
-        assertTrue(node.worldMatrix(new MutableMat4()).transformPoint(point, point));
-        assertPoint(point, x, y, z);
-    }
-
-    private static void assertPoint(MutableVec3 point, float x, float y, float z) {
-        assertEquals(x, point.x(), EPS);
-        assertEquals(y, point.y(), EPS);
-        assertEquals(z, point.z(), EPS);
     }
 }

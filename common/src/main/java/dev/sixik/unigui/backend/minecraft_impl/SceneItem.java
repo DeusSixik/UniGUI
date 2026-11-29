@@ -25,6 +25,10 @@ final class SceneItem {
      */
     private final ItemStack stack;
     /**
+     * Границы модели в локальных единицах сцены.
+     */
+    private final EnumMap<ItemNode.Display, Aabb> cachedBounds = new EnumMap<>(ItemNode.Display.class);
+    /**
      * Набор моделей, по которому вычислены границы, или null до первого расчёта.
      */
     private WeakReference<Object> boundsModels;
@@ -32,10 +36,6 @@ final class SceneItem {
      * Мир разрешённой модели или null для превью без мира.
      */
     private WeakReference<ClientLevel> boundsLevel;
-    /**
-     * Границы модели в локальных единицах сцены.
-     */
-    private final EnumMap<ItemNode.Display, Aabb> cachedBounds = new EnumMap<>(ItemNode.Display.class);
 
     /**
      * Запоминает стек. Вызывающий код передаёт копию, которую больше не меняет.

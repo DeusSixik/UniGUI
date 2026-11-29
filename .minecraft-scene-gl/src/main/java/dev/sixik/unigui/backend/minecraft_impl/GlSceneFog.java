@@ -4,11 +4,7 @@ import dev.sixik.unigui.api.math.Frustum3D;
 import dev.sixik.unigui.api.math.Mat4View;
 import dev.sixik.unigui.api.scene.Camera3D;
 import dev.sixik.unigui.api.scene.FogVolume;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL15;
-import org.lwjgl.opengl.GL20;
-import org.lwjgl.opengl.GL30;
-import org.lwjgl.opengl.GL31;
+import org.lwjgl.opengl.*;
 import org.lwjgl.system.MemoryStack;
 
 import java.util.Arrays;
@@ -30,6 +26,10 @@ final class GlSceneFog implements AutoCloseable {
      */
     private final int[] programs = new int[8];
     /**
+     * State operations tracked by the client.
+     */
+    private final GlScenePlatform.State gl;
+    /**
      * Composite program and triangle resources, zero before initialization.
      */
     private int composite, vao, triangle, uniforms;
@@ -37,16 +37,36 @@ final class GlSceneFog implements AutoCloseable {
      * Integrated fog color and transmittance.
      */
     private GlSceneTarget scratch;
-    /**
-     * State operations tracked by the client.
-     */
-    private final GlScenePlatform.State gl;
 
     /**
      * @param gl client GL state adapter
      */
     GlSceneFog(GlScenePlatform.State gl) {
         this.gl = gl;
+    }
+
+    /**
+     * Links the integration or composite shader for OpenGL's forward scene depth.
+     *
+     * @param blend  true for compositing
+     * @param flags  active integration shader resources
+     * @param lights source of spotlight sampler locations
+     * @param spot   active spotlight index, or -1
+     * @return linked program
+     */
+    private static int program(boolean blend, int flags, GlSceneLighting lights, int spot) {
+        int program = GlScenePrograms.link(SceneFogShaders.vertex(150, blend),
+                blend ? SceneFogShaders.composite(150, true) : SceneFogShaders.integrate(150, true, flags), "Position");
+        GL31.glUniformBlockBinding(program, GL31.glGetUniformBlockIndex(program, "SceneFog"), BINDING);
+        GL20.glUseProgram(program);
+        GlSceneOverlay.sampler(program, "FogSceneDepth", GlSceneOverlay.DEPTH);
+        if (blend) GlSceneOverlay.sampler(program, "FogIntegrated", GlSceneOverlay.COLOR);
+        if (spot >= 0) {
+            GL31.glUniformBlockBinding(program, GL31.glGetUniformBlockIndex(program, "SceneLocalLights"),
+                    GlSceneLighting.BINDING);
+            lights.linkFogSamplers(program, spot);
+        }
+        return program;
     }
 
     /**
@@ -131,30 +151,6 @@ final class GlSceneFog implements AutoCloseable {
         GL20.glEnableVertexAttribArray(0);
         GL15.glBindBuffer(GL31.GL_UNIFORM_BUFFER, uniforms);
         GL15.glBufferData(GL31.GL_UNIFORM_BUFFER, SceneFogShaders.UNIFORM_BYTES, GL15.GL_STREAM_DRAW);
-    }
-
-    /**
-     * Links the integration or composite shader for OpenGL's forward scene depth.
-     *
-     * @param blend  true for compositing
-     * @param flags  active integration shader resources
-     * @param lights source of spotlight sampler locations
-     * @param spot   active spotlight index, or -1
-     * @return linked program
-     */
-    private static int program(boolean blend, int flags, GlSceneLighting lights, int spot) {
-        int program = GlScenePrograms.link(SceneFogShaders.vertex(150, blend),
-                blend ? SceneFogShaders.composite(150, true) : SceneFogShaders.integrate(150, true, flags), "Position");
-        GL31.glUniformBlockBinding(program, GL31.glGetUniformBlockIndex(program, "SceneFog"), BINDING);
-        GL20.glUseProgram(program);
-        GlSceneOverlay.sampler(program, "FogSceneDepth", GlSceneOverlay.DEPTH);
-        if (blend) GlSceneOverlay.sampler(program, "FogIntegrated", GlSceneOverlay.COLOR);
-        if (spot >= 0) {
-            GL31.glUniformBlockBinding(program, GL31.glGetUniformBlockIndex(program, "SceneLocalLights"),
-                    GlSceneLighting.BINDING);
-            lights.linkFogSamplers(program, spot);
-        }
-        return program;
     }
 
     /**

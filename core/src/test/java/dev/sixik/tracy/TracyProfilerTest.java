@@ -18,16 +18,15 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.concurrent.TimeUnit;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNotSame;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
-/** Covers UniGUI profiler selection and the local Tracy protocol entry point. */
+/**
+ * Covers UniGUI profiler selection and the local Tracy protocol entry point.
+ */
 class TracyProfilerTest {
-    /** The two chords select separate modes and repeated key callbacks do not toggle again. */
+    /**
+     * The two chords select separate modes and repeated key callbacks do not toggle again.
+     */
     @Test
     void hotkeys_switchProfilersAndConsumeRepeats() {
         var context = new DefaultUIContext();

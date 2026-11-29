@@ -22,28 +22,6 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class MinecraftClientCompat {
     /**
-     * @return the native main-hand swing preset
-     */
-    static EntityActionClip<?> mainHandSwing() {
-        return MainHandSwing.CLIP;
-    }
-
-    /**
-     * Loads the native swing state when a caller first requests the clip.
-     */
-    private static final class MainHandSwing {
-        /**
-         * Uses the native swing's duration converted from ticks to seconds.
-         */
-        private static final EntityActionClip<ArmedEntityRenderState> CLIP = new EntityActionClip<>(
-                SwingAnimation.DEFAULT.duration() / 20f, ArmedEntityRenderState.class, (state, phase) -> {
-            state.attackArm = state.mainArm;
-            state.swingAnimationType = SwingAnimation.DEFAULT.type();
-            state.attackTime = phase;
-        });
-    }
-
-    /**
      * Whether native item and entity models can use scene surface effects.
      */
     public static final boolean NATIVE_SCENE_MATERIALS = UiMesh3DPipeline.SUPPORTS_SURFACE_EFFECTS;
@@ -59,8 +37,14 @@ public final class MinecraftClientCompat {
     public static final EntityType<? extends LivingEntity> COW = EntityType.COW;
     public static final EntityType<? extends LivingEntity> SHEEP = EntityType.SHEEP;
     public static final EntityType<? extends LivingEntity> CHICKEN = EntityType.CHICKEN;
-
     private MinecraftClientCompat() {
+    }
+
+    /**
+     * @return the native main-hand swing preset
+     */
+    static EntityActionClip<?> mainHandSwing() {
+        return MainHandSwing.CLIP;
     }
 
     /**
@@ -164,5 +148,20 @@ public final class MinecraftClientCompat {
     public static java.util.concurrent.CompletableFuture<ChunkPreviewData> generatePreviewChunk(
             long seed, int chunkX, int chunkZ, int chunksX, int chunksZ) {
         return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException("Need open in world"));
+    }
+
+    /**
+     * Loads the native swing state when a caller first requests the clip.
+     */
+    private static final class MainHandSwing {
+        /**
+         * Uses the native swing's duration converted from ticks to seconds.
+         */
+        private static final EntityActionClip<ArmedEntityRenderState> CLIP = new EntityActionClip<>(
+                SwingAnimation.DEFAULT.duration() / 20f, ArmedEntityRenderState.class, (state, phase) -> {
+            state.attackArm = state.mainArm;
+            state.swingAnimationType = SwingAnimation.DEFAULT.type();
+            state.attackTime = phase;
+        });
     }
 }

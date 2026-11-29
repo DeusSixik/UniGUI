@@ -5,9 +5,7 @@ import dev.sixik.unigui.xaml.edit.EditorSession;
 import dev.sixik.unigui.xaml.load.DocumentValidator;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 final class RenamesTest {
     private static final String COMPONENT = """

@@ -6,17 +6,29 @@ import it.unimi.dsi.fastutil.ints.IntComparator;
 
 import java.nio.ByteBuffer;
 
-/** Sorts the indices of a terrain fluid mesh while leaving its vertex buffer untouched. */
+/**
+ * Sorts the indices of a terrain fluid mesh while leaving its vertex buffer untouched.
+ */
 final class SceneQuadOrder {
-    /** Quad centroids in mesh-local block coordinates, one value per array and quad. */
+    /**
+     * Quad centroids in mesh-local block coordinates, one value per array and quad.
+     */
     private final float[] centersX, centersY, centersZ;
-    /** Reusable view-space depth keys, in scene units. */
+    /**
+     * Reusable view-space depth keys, in scene units.
+     */
     private final double[] depths;
-    /** Quad indices in emission order until the first update, then in their latest back-to-front order. */
+    /**
+     * Quad indices in emission order until the first update, then in their latest back-to-front order.
+     */
     private final int[] order;
-    /** Orders equal depths by their original quad index. */
+    /**
+     * Orders equal depths by their original quad index.
+     */
     private final IntComparator byDepth = this::compareDepth;
-    /** Local-to-view Z coefficients used for the current order, or NaN before the first sort. */
+    /**
+     * Local-to-view Z coefficients used for the current order, or NaN before the first sort.
+     */
     private double lastX = Double.NaN, lastY, lastZ;
 
     /**
@@ -44,9 +56,9 @@ final class SceneQuadOrder {
     /**
      * Computes one component of the quad centroid.
      *
-     * @param mesh quad geometry
+     * @param mesh   quad geometry
      * @param vertex index of the first of four consecutive vertices
-     * @param axis component index from 0 (X) through 2 (Z)
+     * @param axis   component index from 0 (X) through 2 (Z)
      * @return centroid component in local block coordinates
      */
     private static float center(Mesh3D mesh, int vertex, int axis) {
@@ -108,7 +120,7 @@ final class SceneQuadOrder {
     /**
      * Compares two quads by view depth and then their emission order.
      *
-     * @param first index of the first quad
+     * @param first  index of the first quad
      * @param second index of the second quad
      * @return negative, zero or positive as the first quad sorts before, with, or after the second
      */

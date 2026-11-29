@@ -1,11 +1,7 @@
 package dev.sixik.unigui.api.text;
 
 import dev.sixik.unigui.api.math.MutableColor;
-import dev.sixik.unigui.api.render.DrawCommand;
-import dev.sixik.unigui.api.render.DrawCommandType;
-import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.SimpleTextureHandle;
+import dev.sixik.unigui.api.render.*;
 import dev.sixik.unigui.impl.render.DefaultRenderContext;
 import dev.sixik.unigui.impl.text.TextEngine;
 import org.junit.jupiter.api.AfterEach;
@@ -14,20 +10,33 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
-/** Глобальные маркеры, равенство inline-span'ов, em-размеры, отступы, tint и baseline. */
+/**
+ * Глобальные маркеры, равенство inline-span'ов, em-размеры, отступы, tint и baseline.
+ */
 class InlineMarkersTest {
     private static final float EPS = 0.001f;
 
     private static final InlineMarkerHandler KEYS = (argument, size) ->
             InlineContentSpan.sized("key:" + argument, size,
                     InlineContentRenderer.texture(new SimpleTextureHandle("keys/" + argument, 16, 16)));
+
+    private static DrawCommand drawTexture(RichText text, Paint paint) {
+        DefaultRenderContext context = new DefaultRenderContext(new dev.sixik.unigui.api.render.DrawList());
+        TextEngine.drawInline(new DrawScope(context, null), text, 0.0f, 0.0f, 100.0f, 30.0f, paint);
+        return only(context, DrawCommandType.TEXTURE);
+    }
+
+    private static DrawCommand only(DefaultRenderContext context, DrawCommandType type) {
+        List<DrawCommand> result = new ArrayList<>();
+        for (DrawCommand command : context.drawList().commands()) {
+            if (command.type() == type) result.add(command);
+        }
+        assertEquals(1, result.size(), "expected one " + type + " command");
+        assertNotNull(result.get(0));
+        return result.get(0);
+    }
 
     @AfterEach
     void cleanup() {
@@ -96,14 +105,16 @@ class InlineMarkersTest {
         InlineMarkers.register("key", KEYS);
         assertEquals(RichText.resolve("A {key:jump}"), RichText.resolve("A {key:jump}"));
         assertEquals(RichText.resolve("A {key:jump}").hashCode(), RichText.resolve("A {key:jump}").hashCode());
-        assertFalse(RichText.resolve("A {key:jump}").equals(RichText.resolve("A {key:sneak}")));
+        assertNotEquals(RichText.resolve("A {key:jump}"), RichText.resolve("A {key:sneak}"));
     }
 
     @Test
     void spansWithoutIdCompareRenderers() {
-        InlineContentSpan a = InlineContentSpan.of("", 4, 4, (draw, context) -> { });
-        InlineContentSpan b = InlineContentSpan.of("", 4, 4, (draw, context) -> { });
-        assertFalse(a.equals(b));
+        InlineContentSpan a = InlineContentSpan.of("", 4, 4, (draw, context) -> {
+        });
+        InlineContentSpan b = InlineContentSpan.of("", 4, 4, (draw, context) -> {
+        });
+        assertNotEquals(a, b);
         assertEquals(a, InlineContentSpan.of("", 4, 4, a.renderer()));
     }
 
@@ -177,21 +188,5 @@ class InlineMarkersTest {
         assertNull(InlineSize.parse("meta"));
         assertNull(InlineSize.parse("0"));
         assertNull(InlineSize.parse(""));
-    }
-
-    private static DrawCommand drawTexture(RichText text, Paint paint) {
-        DefaultRenderContext context = new DefaultRenderContext(new dev.sixik.unigui.api.render.DrawList());
-        TextEngine.drawInline(new DrawScope(context, null), text, 0.0f, 0.0f, 100.0f, 30.0f, paint);
-        return only(context, DrawCommandType.TEXTURE);
-    }
-
-    private static DrawCommand only(DefaultRenderContext context, DrawCommandType type) {
-        List<DrawCommand> result = new ArrayList<>();
-        for (DrawCommand command : context.drawList().commands()) {
-            if (command.type() == type) result.add(command);
-        }
-        assertEquals(1, result.size(), "expected one " + type + " command");
-        assertNotNull(result.get(0));
-        return result.get(0);
     }
 }

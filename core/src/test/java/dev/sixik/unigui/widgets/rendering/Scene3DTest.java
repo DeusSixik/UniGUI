@@ -6,34 +6,10 @@ import dev.sixik.unigui.api.core.FramePhase;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.event.EventPhase;
 import dev.sixik.unigui.api.event.PointerPressedEvent;
-import dev.sixik.unigui.api.input.KeyCodes;
-import dev.sixik.unigui.api.input.InputHandle;
-import dev.sixik.unigui.api.input.MouseCursor;
-import dev.sixik.unigui.api.input.PointerButton;
-import dev.sixik.unigui.api.math.Aabb;
-import dev.sixik.unigui.api.math.ColorView;
-import dev.sixik.unigui.api.math.MutableColor;
-import dev.sixik.unigui.api.math.MutableQuat;
-import dev.sixik.unigui.api.math.MutableRect;
-import dev.sixik.unigui.api.math.MutableVec3;
-import dev.sixik.unigui.api.math.Ray;
-import dev.sixik.unigui.api.math.Vec3View;
-import dev.sixik.unigui.api.render.DrawCommand;
-import dev.sixik.unigui.api.render.DrawCommandType;
-import dev.sixik.unigui.api.render.DrawList;
-import dev.sixik.unigui.api.render.ImageFit;
-import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderBackend;
-import dev.sixik.unigui.api.render.RenderTarget;
-import dev.sixik.unigui.api.render.RenderTargetOptions;
-import dev.sixik.unigui.api.render.Scene3DRenderer;
-import dev.sixik.unigui.api.render.TextureFilter;
-import dev.sixik.unigui.api.scene.Camera3D;
-import dev.sixik.unigui.api.scene.Material;
-import dev.sixik.unigui.api.scene.Mesh3D;
-import dev.sixik.unigui.api.scene.Scene;
-import dev.sixik.unigui.api.scene.SceneNode;
-import dev.sixik.unigui.api.scene.SceneTimeline;
+import dev.sixik.unigui.api.input.*;
+import dev.sixik.unigui.api.math.*;
+import dev.sixik.unigui.api.render.*;
+import dev.sixik.unigui.api.scene.*;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.impl.core.DefaultUIContext;
 import dev.sixik.unigui.impl.render.DefaultRenderContext;
@@ -53,12 +29,24 @@ class Scene3DTest {
     private static final float EPS = 1e-4f;
     private static final FrameContext FRAME = new FrameContext(1, 0.016f, 0.375f, FramePhase.ANIMATION);
     private static final Aabb UNIT_BOX = new Aabb(-1, -1, -1, 1, 1, 1);
-    /** Треугольник подсветки с вершинами в локальных единицах сцены. */
+    /**
+     * Треугольник подсветки с вершинами в локальных единицах сцены.
+     */
     private static final Mesh3D HOVER_TRIANGLE = new Mesh3D(
             new float[]{0, 0, 0, 1, 0, 0, 0, 1, 0}, null, null, null, new int[]{0, 1, 2});
-    /** Полупрозрачный зелёный материал подсветки с ARGB-цветом. */
+    /**
+     * Полупрозрачный зелёный материал подсветки с ARGB-цветом.
+     */
     private static final Material HOVER_MATERIAL = new Material(0x8044FF88, null, Material.Shading.UNLIT,
             Material.AlphaMode.TRANSLUCENT, 0, Material.Culling.NONE);
+
+    private static float centerX(Button button) {
+        return button.layoutBounds().x() + button.layoutBounds().width() / 2;
+    }
+
+    private static float centerY(Button button) {
+        return button.layoutBounds().y() + button.layoutBounds().height() / 2;
+    }
 
     @Test
     void render_sceneAndPainter_shareOneDepthTargetWithNoSecondClear() {
@@ -90,7 +78,9 @@ class Scene3DTest {
         assertEquals(DrawCommandType.TEXTURE, h.screen.commands().get(0).type());
     }
 
-    /** Проверяет удвоение плотности выборок с линейной фильтрацией при выводе. */
+    /**
+     * Проверяет удвоение плотности выборок с линейной фильтрацией при выводе.
+     */
     @Test
     void resolutionScale_atTwo_rendersFourSamplesPerPhysicalPixel() {
         Harness h = new Harness();
@@ -203,7 +193,9 @@ class Scene3DTest {
         assertNull(hover.get(2).node());
     }
 
-    /** Проверяет независимую подсветку viewport и обновление при переходе внутри одного узла. */
+    /**
+     * Проверяет независимую подсветку viewport и обновление при переходе внутри одного узла.
+     */
     @Test
     void highlight_onMovingWithinSameNode_updatesWithoutMutatingScene() {
         Harness h = new Harness();
@@ -236,7 +228,9 @@ class Scene3DTest {
         assertNull(h.backend.highlight);
     }
 
-    /** Проверяет отдельное включение подсветки ячеек и рамки с трансформацией объекта. */
+    /**
+     * Проверяет отдельное включение подсветки ячеек и рамки с трансформацией объекта.
+     */
     @Test
     void highlightObjects_whenHoverMovesBetweenObjectAndBlock_usesTheEnabledHighlight() {
         Harness h = new Harness();
@@ -296,7 +290,9 @@ class Scene3DTest {
         assertNull(h.backend.highlight);
     }
 
-    /** Проверяет пользовательскую геометрию, иерархию и возврат к рамке без движения указателя. */
+    /**
+     * Проверяет пользовательскую геометрию, иерархию и возврат к рамке без движения указателя.
+     */
     @Test
     void hoverHighlight_customObject_usesNodeTransformAndRefreshesWhenInvalidated() {
         Harness h = new Harness();
@@ -348,7 +344,9 @@ class Scene3DTest {
         assertNull(h.backend.highlight);
     }
 
-    /** Проверяет материальный вариант для выбранной ячейки и перенос меша к её началу. */
+    /**
+     * Проверяет материальный вариант для выбранной ячейки и перенос меша к её началу.
+     */
     @Test
     void hoverHighlight_customCell_usesCellOriginAndBlockToggle() {
         Harness h = new Harness();
@@ -420,7 +418,9 @@ class Scene3DTest {
         assertEquals(4.25f, h.scene.orbit().distance(), EPS);
     }
 
-    /** Checks focused input, normalized diagonal motion, boost and the frame-step cap. */
+    /**
+     * Checks focused input, normalized diagonal motion, boost and the frame-step cap.
+     */
     @Test
     void flyMode_withFocusedKeys_movesAtConfiguredSpeed() {
         Harness h = new Harness();
@@ -458,7 +458,9 @@ class Scene3DTest {
         assertEquals(revision, h.scene.camera().revision());
     }
 
-    /** Exercises the normal pointer route for picking, free look and orbit restoration. */
+    /**
+     * Exercises the normal pointer route for picking, free look and orbit restoration.
+     */
     @Test
     void flyMode_withMouseGestures_picksAndRotatesInPlace() {
         Harness h = new Harness();
@@ -484,7 +486,9 @@ class Scene3DTest {
         assertEquals(1, clicks.get());
     }
 
-    /** Confirms that a tool capturing the viewport takes precedence over flight input. */
+    /**
+     * Confirms that a tool capturing the viewport takes precedence over flight input.
+     */
     @Test
     void flyMode_withToolCapture_pausesCameraInputUntilRelease() {
         Harness h = new Harness();
@@ -506,7 +510,105 @@ class Scene3DTest {
         assertTrue(h.scene.camera().revision() > revision);
     }
 
-    /** Проверяет лимит зума и запас глубины для геометрии за центром орбиты. */
+    /**
+     * A held native lock supplies camera deltas independently of absolute pointer events.
+     */
+    @Test
+    void mouseCapture_holdWithCustomButton_rotatesAndReleasesOnButtonUp() {
+        Harness h = new Harness();
+        CaptureDevice device = new CaptureDevice();
+        MouseCapture capture = new MouseCapture(h.scene, h.ui, device);
+        h.ui.mouseCapture(capture);
+        h.scene.cameraMode(Scene3D.CameraMode.FLY).flyLookSensitivity(0.01f)
+                .mouseCaptureMode(Scene3D.MouseCaptureMode.HOLD).mouseCaptureButton(PointerButton.MIDDLE);
+        assertTrue(h.input.pointerPressed(130, 80, 0, PointerButton.MIDDLE));
+        assertTrue(h.scene.mouseCaptured());
+        assertNull(h.ui.capturedPointer(0));
+        device.movement.set(200, 0);
+        capture.poll(0.5f, 0.5f);
+        MutableVec3 forward = h.scene.camera().orientation(new MutableQuat()).rotate(0, 0, -1, new MutableVec3());
+        assertEquals(Math.sin(1), forward.x(), EPS);
+        assertEquals(5, h.scene.camera().position(new MutableVec3()).z(), EPS);
+        assertTrue(capture.button(PointerButton.MIDDLE, false));
+        assertFalse(h.scene.mouseCaptured());
+        assertFalse(device.locked());
+    }
+
+    /**
+     * Toggle survives the first release, and Escape consumes repeats and the pending mouse release.
+     */
+    @Test
+    void mouseCapture_toggle_releasesOnNextPressOrEscape() {
+        Harness h = new Harness();
+        CaptureDevice device = new CaptureDevice();
+        MouseCapture capture = new MouseCapture(h.scene, h.ui, device);
+        h.ui.mouseCapture(capture);
+        h.scene.cameraMode(Scene3D.CameraMode.FLY).mouseCaptureMode(Scene3D.MouseCaptureMode.TOGGLE);
+        assertTrue(h.input.pointerPressed(130, 80, 0, PointerButton.SECONDARY));
+        assertTrue(capture.button(PointerButton.SECONDARY, false));
+        assertTrue(h.scene.mouseCaptured());
+        assertTrue(capture.button(PointerButton.SECONDARY, true));
+        assertFalse(h.scene.mouseCaptured());
+        assertTrue(capture.button(PointerButton.SECONDARY, false));
+
+        assertTrue(h.input.pointerPressed(130, 80, 0, PointerButton.SECONDARY));
+        assertTrue(capture.escape(true));
+        assertTrue(capture.escape(true));
+        assertTrue(capture.button(PointerButton.SECONDARY, false));
+        assertFalse(h.scene.mouseCaptured());
+        assertTrue(capture.escape(false));
+        assertFalse(capture.escape(true));
+    }
+
+    /**
+     * Losing widget focus, the native lock, or camera eligibility releases the window.
+     */
+    @Test
+    void mouseCapture_lifecycle_restoresCursor() {
+        Harness h = new Harness();
+        CaptureDevice device = new CaptureDevice();
+        MouseCapture capture = new MouseCapture(h.scene, h.ui, device);
+        h.ui.mouseCapture(capture);
+        h.scene.cameraMode(Scene3D.CameraMode.FLY).mouseCaptureMode(Scene3D.MouseCaptureMode.HOLD);
+        h.input.pointerPressed(130, 80, 0, PointerButton.SECONDARY);
+        h.ui.focusManager().clearFocus();
+        assertFalse(device.locked());
+
+        h.input.pointerPressed(130, 80, 0, PointerButton.SECONDARY);
+        h.ui.keyboard().press(KeyCodes.W);
+        device.focused = false;
+        capture.poll(1, 1);
+        assertFalse(h.scene.mouseCaptured());
+        assertFalse(h.ui.keyboard().isDown(KeyCodes.W));
+
+        device.focused = true;
+        h.input.pointerPressed(130, 80, 0, PointerButton.SECONDARY);
+        h.scene.displayed(false);
+        assertFalse(device.locked());
+
+        h.scene.displayed(true);
+        h.input.pointerPressed(130, 80, 0, PointerButton.SECONDARY);
+        h.scene.cameraMode(Scene3D.CameraMode.ORBIT);
+        assertFalse(device.locked());
+    }
+
+    /**
+     * A screen without relative input continues to route ordinary drags.
+     */
+    @Test
+    void mouseCapture_unavailable_usesNormalDrag() {
+        Harness h = new Harness();
+        h.scene.cameraMode(Scene3D.CameraMode.FLY).mouseCaptureMode(Scene3D.MouseCaptureMode.HOLD);
+        h.input.pointerPressed(130, 80, 0, PointerButton.SECONDARY);
+        assertFalse(h.scene.mouseCaptured());
+        assertSame(h.scene, h.ui.capturedPointer(0));
+        h.input.pointerReleased(130, 80, 0, PointerButton.SECONDARY);
+        assertNull(h.ui.capturedPointer(0));
+    }
+
+    /**
+     * Проверяет лимит зума и запас глубины для геометрии за центром орбиты.
+     */
     @Test
     void wheelZoom_withMaximumOrbitRadius_leavesRoomBeforeFarPlane() {
         Harness h = new Harness();
@@ -619,7 +721,9 @@ class Scene3DTest {
         assertEquals(1, h.backend.rawCalls);
     }
 
-    /** Drives both coordinate spaces and an interactive widget subtree from one seekable stage. */
+    /**
+     * Drives both coordinate spaces and an interactive widget subtree from one seekable stage.
+     */
     @Test
     void anchorTrack_seekMovesAndHidesWidgetSubtree() {
         Harness h = new Harness();
@@ -694,12 +798,56 @@ class Scene3DTest {
         assertNull(h.scene.pickNode(50, 75));
     }
 
-    private static float centerX(Button button) {
-        return button.layoutBounds().x() + button.layoutBounds().width() / 2;
-    }
+    /**
+     * Native device double with controllable focus and motion.
+     */
+    private static final class CaptureDevice implements MouseCapture.Device {
+        /**
+         * Motion in native window units.
+         */
+        private final MutableVec2 movement = new MutableVec2();
+        /**
+         * Whether the test window has focus.
+         */
+        private boolean focused = true;
+        /**
+         * Whether the native cursor lock is set.
+         */
+        private boolean grabbed;
 
-    private static float centerY(Button button) {
-        return button.layoutBounds().y() + button.layoutBounds().height() / 2;
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public boolean lock() {
+            grabbed = focused;
+            return grabbed;
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public void unlock() {
+            grabbed = false;
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public boolean locked() {
+            return grabbed && focused;
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public void read(MutableVec2 out) {
+            out.set(movement);
+            movement.set(0);
+        }
     }
 
     private static final class Harness {
@@ -739,7 +887,9 @@ class Scene3DTest {
         float viewportHeight;
         float clearAlpha;
         float partialTick;
-        /** Последний меш подсветки, переданный фейковому бэкенду, или null. */
+        /**
+         * Последний меш подсветки, переданный фейковому бэкенду, или null.
+         */
         Scene3DRenderer.Highlight highlight;
 
         @Override
@@ -768,7 +918,9 @@ class Scene3DTest {
             rawCalls++;
         }
 
-        /** {@inheritDoc} */
+        /**
+         * {@inheritDoc}
+         */
         @Override
         public void render(RenderTarget target, Scene scene, Camera3D camera, float width, float height,
                            ColorView clearColor, float partialTick, Scene3DRenderer.Highlight highlight) {
@@ -791,9 +943,11 @@ class Scene3DTest {
         }
 
         @Override
-        public void beginFrame(FrameContext frame) {}
+        public void beginFrame(FrameContext frame) {
+        }
 
         @Override
-        public void endFrame() {}
+        public void endFrame() {
+        }
     }
 }

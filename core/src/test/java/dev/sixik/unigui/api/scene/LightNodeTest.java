@@ -7,18 +7,17 @@ import org.junit.jupiter.params.provider.CsvSource;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
-/** Tests validation and scene invalidation for local lights. */
+/**
+ * Tests validation and scene invalidation for local lights.
+ */
 class LightNodeTest {
     /**
      * Rejects light values that cannot produce a finite contribution.
      *
      * @param intensity brightness multiplier
-     * @param range cutoff in scene units
+     * @param range     cutoff in scene units
      */
     @ParameterizedTest
     @CsvSource({"-1, 1", "NaN, 1", "Infinity, 1", "1, 0", "1, NaN", "1, Infinity"})
@@ -40,7 +39,9 @@ class LightNodeTest {
         assertThrows(IllegalArgumentException.class, () -> new SpotLight(0xFFFFFF, 1, 3, inner, outer));
     }
 
-    /** Ensures replacement refreshes on-change viewports, and a hidden parent hides the light. */
+    /**
+     * Ensures replacement refreshes on-change viewports, and a hidden parent hides the light.
+     */
     @Test
     void lightNode_changeAndHide_updatesScene() {
         var parent = new SceneNode();

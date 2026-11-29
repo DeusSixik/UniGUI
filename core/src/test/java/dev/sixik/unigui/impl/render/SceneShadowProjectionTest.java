@@ -10,13 +10,18 @@ import org.junit.jupiter.params.provider.CsvSource;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Checks the projection used for both drawing the shadow map and sampling it in a material. */
+/**
+ * Checks the projection used for both drawing the shadow map and sampling it in a material.
+ */
 class SceneShadowProjectionTest {
-    /** Covers float error from quaternion conversion and transforming world points. */
+    /**
+     * Covers float error from quaternion conversion and transforming world points.
+     */
     private static final float EPSILON = 2e-6f;
 
     /**
      * Places three points on the light axis and checks their known positions across the shadow depth range.
+     *
      * @param x world X component of the light ray
      * @param y world Y component of the light ray
      * @param z world Z component of the light ray

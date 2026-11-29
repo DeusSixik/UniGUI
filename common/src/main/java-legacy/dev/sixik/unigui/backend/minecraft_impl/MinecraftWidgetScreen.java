@@ -3,6 +3,7 @@ package dev.sixik.unigui.backend.minecraft_impl;
 import dev.sixik.unigui.api.core.*;
 import dev.sixik.unigui.api.debug.DebugFlags;
 import dev.sixik.unigui.api.debug.ProfileScope;
+import dev.sixik.unigui.api.debug.UiProfiler;
 import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.input.*;
 import dev.sixik.unigui.api.layout.LayoutContext;
@@ -19,19 +20,17 @@ import dev.sixik.unigui.api.text.Fonts;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.text.TextRun;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.xaml.load.LoadedScreen;
 import dev.sixik.unigui.impl.core.DefaultUIContext;
 import dev.sixik.unigui.impl.debug.DebugHotkeys;
-import dev.sixik.unigui.impl.input.CursorResolver;
 import dev.sixik.unigui.impl.debug.DebugOverlayRenderer;
+import dev.sixik.unigui.impl.input.CursorResolver;
 import dev.sixik.unigui.impl.render.DefaultRenderContext;
 import dev.sixik.unigui.impl.render.DrawBatch;
 import dev.sixik.unigui.impl.render.SimpleDrawBatcher;
 import dev.sixik.unigui.impl.render.WidgetTextureRenderer;
 import dev.sixik.unigui.impl.widget.WidgetBase;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
-import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.minecraft.MinecraftScaledCustomDraw;
+import dev.sixik.unigui.xaml.load.LoadedScreen;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -42,16 +41,22 @@ import org.lwjgl.glfw.GLFW;
 import java.util.*;
 
 public class MinecraftWidgetScreen extends Screen {
-    /** Значение {@code GLFW_RESIZE_NWSE_CURSOR} из GLFW 3.4: в LWJGL 3.3.1 константы нет. */
+    /**
+     * Значение {@code GLFW_RESIZE_NWSE_CURSOR} из GLFW 3.4: в LWJGL 3.3.1 константы нет.
+     */
     private static final int GLFW_RESIZE_NWSE_CURSOR = 0x00036007;
-    /** Значение {@code GLFW_RESIZE_NESW_CURSOR} из GLFW 3.4. */
+    /**
+     * Значение {@code GLFW_RESIZE_NESW_CURSOR} из GLFW 3.4.
+     */
     private static final int GLFW_RESIZE_NESW_CURSOR = 0x00036008;
 
     private static final MutableColor CACHE_TINT = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
     private final Widget root;
+    /**
+     * Relative mouse input for this screen, installed only on a native screen.
+     */
+    private final MouseCapture mouseCapture;
     private final UIContext uiContext;
-    /** XML-экран, владеющий binding-подписками, которые нужно закрыть при удалении Minecraft screen. */
-    private LoadedScreen<? extends Widget> xmlScreenOwner;
     private final DrawList drawList = new DrawList();
     private final DrawList scaledDrawList = new DrawList();
     private final DrawList debugOverlayDrawList = new DrawList();
@@ -61,6 +66,11 @@ public class MinecraftWidgetScreen extends Screen {
     private final DefaultRenderContext renderContext = new DefaultRenderContext(drawList);
     private final DefaultRenderContext debugOverlayRenderContext = new DefaultRenderContext(debugOverlayDrawList);
     private final DefaultRenderContext cacheRenderContext = new DefaultRenderContext(cacheDrawList);
+    private final Map<MouseCursor, Long> nativeCursors = new EnumMap<>(MouseCursor.class);
+    /**
+     * XML-экран, владеющий binding-подписками, которые нужно закрыть при удалении Minecraft screen.
+     */
+    private LoadedScreen<? extends Widget> xmlScreenOwner;
     private MinecraftGuiRenderBackend backend;
     private UiPostEffectChain postEffect = UiPostEffectChain.none();
     private FontFace defaultFont = MinecraftFonts.defaultFace();
@@ -68,7 +78,6 @@ public class MinecraftWidgetScreen extends Screen {
     private boolean scaleWithMinecraftGui = true;
     private boolean debugHotkeysEnabled = true;
     private long frameIndex;
-    private float lastFrameCpuMillis;
     private float lastFrameTotalMillis;
     private long lastFrameStartNanos;
     private UiRenderPolicy renderPolicy = UiRenderPolicy.continuous();
@@ -77,7 +86,6 @@ public class MinecraftWidgetScreen extends Screen {
     private int cachedWidth;
     private int cachedHeight;
     private long lastCachedRenderNanos;
-    private final Map<MouseCursor, Long> nativeCursors = new EnumMap<>(MouseCursor.class);
     private MouseCursor activeMouseCursor = MouseCursor.DEFAULT;
     private boolean layoutInitialized;
     private Runnable closeCallback;
@@ -110,12 +118,8 @@ public class MinecraftWidgetScreen extends Screen {
         super(title == null ? Component.empty() : title);
         this.root = Objects.requireNonNull(root, "root");
         this.uiContext = uiContext == null ? new DefaultUIContext() : uiContext;
+        mouseCapture = new MouseCapture(root, this.uiContext, new GlfwMouseCaptureDevice(() -> Minecraft.getInstance().getWindow().getWindow()));
         attachContext(root);
-    }
-
-    MinecraftWidgetScreen onRemoved(Runnable callback) {
-        closeCallback = callback;
-        return this;
     }
 
     private static Widget xmlScreenRoot(LoadedScreen<? extends Widget> xmlScreen) {
@@ -125,6 +129,227 @@ public class MinecraftWidgetScreen extends Screen {
     private static UIContext xmlScreenContext(LoadedScreen<? extends Widget> xmlScreen) {
         return new DefaultUIContext(new MinecraftClipboardService())
                 .scaleProvider(Objects.requireNonNull(xmlScreen, "xmlScreen").scaleProvider());
+    }
+
+    private static int currentKeyModifiers() {
+        int modifiers = 0;
+        if (Screen.hasShiftDown()) modifiers |= KeyModifiers.SHIFT;
+        if (Screen.hasControlDown()) modifiers |= KeyModifiers.CONTROL;
+        if (Screen.hasAltDown()) modifiers |= KeyModifiers.ALT;
+        return modifiers;
+    }
+
+    private static boolean hasRunningAnimations(Widget widget) {
+        if (widget instanceof WidgetBase base && base.animationsRunning()) return true;
+        for (Widget child : widget.children()) {
+            if (hasRunningAnimations(child)) return true;
+        }
+        return false;
+    }
+
+    private static void clearSubtreeInvalidation(Widget widget) {
+        clearSubtreeInvalidation(widget, InvalidationFlags.ALL);
+    }
+
+    private static void clearSubtreeInvalidation(Widget widget, int flags) {
+        if (widget instanceof WidgetBase base) {
+            // Прямой сброс без пузырькового recompute: после полного прохода
+            // всё поддерево актуально, это чистый O(N) вместо O(N²).
+            base.clearInvalidationDirect(flags);
+        } else if (widget != null) {
+            widget.clearInvalidation(flags);
+        }
+        if (widget == null) return;
+        for (Widget child : widget.children()) clearSubtreeInvalidation(child, flags);
+    }
+
+    private static float localX(Widget widget, float rootX) {
+        return (float) rootX - widget.layoutBounds().x();
+    }
+
+    private static float localY(Widget widget, float rootY) {
+        return (float) rootY - widget.layoutBounds().y();
+    }
+
+    /**
+     * Форма диагонального курсора: GLFW 3.4+ умеет её сам, на старых версиях (Minecraft 1.20.1 приносит
+     * GLFW 3.3) остаётся горизонтальная стрелка, чтобы не вызвать ошибку {@code invalid enum}.
+     */
+    private static int diagonalCursorShape(int shape, int fallback) {
+        int[] major = new int[1];
+        int[] minor = new int[1];
+        int[] revision = new int[1];
+        GLFW.glfwGetVersion(major, minor, revision);
+        return major[0] > 3 || (major[0] == 3 && minor[0] >= 4) ? shape : fallback;
+    }
+
+    private static void recordBatchStats(dev.sixik.unigui.api.debug.UiDebugCounters counters, DrawBatch batch) {
+        if (batch == null) return;
+        int commandCount = batch.size();
+        int drawCalls = estimatedDrawCalls(batch);
+        int vertices = 0;
+        int indices = 0;
+        switch (batch.type()) {
+            case RECT, ROUNDED_RECT, LINE, CIRCLE -> {
+                vertices = commandCount * 4;
+                indices = commandCount * 6;
+            }
+            case TEXTURE, TEXTURED_QUAD -> {
+                vertices = commandCount * 4;
+                indices = commandCount * 6;
+            }
+            case TEXT -> {
+                Object[] commands = batch.commandElements();
+                for (int i = 0; i < commandCount; i++) {
+                    DrawCommand command = (DrawCommand) commands[i];
+                    if (command == null) continue;
+                    int glyphs = textGlyphCount(command);
+                    vertices += glyphs * 4;
+                    indices += glyphs * 6;
+                }
+            }
+            case SHADER -> {
+                vertices = commandCount * 4;
+                indices = commandCount * 6;
+            }
+            case MESH -> {
+                Object[] commands = batch.commandElements();
+                for (int i = 0; i < commandCount; i++) {
+                    DrawCommand command = (DrawCommand) commands[i];
+                    if (command != null && command.mesh() != null) {
+                        int meshVertices = command.mesh().vertexCount();
+                        vertices += meshVertices;
+                        indices += meshVertices;
+                    }
+                }
+            }
+            default -> {
+            }
+        }
+        counters.recordBatch(batch.type(), commandCount, batch.isBarrier(), drawCalls, vertices, indices);
+    }
+
+    private static int estimatedDrawCalls(DrawBatch batch) {
+        if (batch == null || batch.size() == 0) return 0;
+        return switch (batch.type()) {
+            case PUSH_CLIP, POP_CLIP, DRAW_CMD -> 0;
+            // Instanced SDF shapes are submitted once per batch. The fallback
+            // renderer may issue more calls, but this counter describes the
+            // normal optimized path rather than the old legacy estimate.
+            case RECT, ROUNDED_RECT, LINE, CIRCLE -> 1;
+            case SHADER, CUSTOM -> batch.size();
+            default -> 1;
+        };
+    }
+
+    private static boolean sameTexture(TextureHandle left, TextureHandle right) {
+        if (left == right) return true;
+        if (left == null || right == null) return false;
+        return Objects.equals(left.id(), right.id()) && Objects.equals(left.options(), right.options());
+    }
+
+    private static int textGlyphCount(DrawCommand command) {
+        String text = command.richText() == null ? command.text() : command.richText().plainText();
+        return text == null ? 0 : text.codePointCount(0, text.length());
+    }
+
+    private static boolean hasVisualTransform(DrawCommand command) {
+        var transform = command.transform();
+        return transform.position().x() != 0.0f || transform.position().y() != 0.0f
+                || transform.rotationDegrees() != 0.0f
+                || transform.scale().x() != 1.0f || transform.scale().y() != 1.0f
+                || command.transformStackSize() > 0;
+    }
+
+    private static float toLogicalPixels(double backendPixels, float uiScale) {
+        return (float) (backendPixels / UIScaleProvider.sanitize(uiScale));
+    }
+
+    private static RichText scaledRichText(RichText text, float scale) {
+        RichText.Builder builder = RichText.builder();
+        for (TextRun run : text.textRuns()) {
+            builder.font(run.font())
+                    .size(run.pixelSize() * scale)
+                    .color(run.color())
+                    .brush(run.brush())
+                    .tracking(run.tracking())
+                    .transform(run.transform())
+                    .append(run.text());
+        }
+        return builder.build();
+    }
+
+    private static VectorPath scaledPath(VectorPath path, float scale) {
+        VectorPath scaled = new VectorPath();
+        Object[] rawPathElements = path.elementElements();
+        for (int i = 0, size = path.size(); i < size; i++) {
+            VectorPath.Element element = (VectorPath.Element) rawPathElements[i];
+            switch (element.verb()) {
+                case MOVE_TO -> scaled.moveTo(element.x1() * scale, element.y1() * scale);
+                case LINE_TO -> scaled.lineTo(element.x1() * scale, element.y1() * scale);
+                case QUADRATIC_TO -> scaled.quadraticTo(
+                        element.x1() * scale,
+                        element.y1() * scale,
+                        element.x2() * scale,
+                        element.y2() * scale);
+                case CUBIC_TO -> scaled.cubicTo(
+                        element.x1() * scale,
+                        element.y1() * scale,
+                        element.x2() * scale,
+                        element.y2() * scale,
+                        element.x3() * scale,
+                        element.y3() * scale);
+                case CLOSE -> scaled.close();
+            }
+        }
+        return scaled;
+    }
+
+    private static DrawMesh scaledMesh(DrawMesh mesh, float scale) {
+        ObjectArrayList<DrawVertex> vertices = new ObjectArrayList<>(mesh.vertexCount());
+        Object[] rawVertices = mesh.vertexElements();
+        for (int i = 0, size = mesh.vertexCount(); i < size; i++) {
+            DrawVertex vertex = (DrawVertex) rawVertices[i];
+            vertices.add(new DrawVertex(vertex.x() * scale, vertex.y() * scale, vertex.u(), vertex.v(), vertex.color()));
+        }
+        return DrawMesh.owned(vertices);
+    }
+
+    private static PointerButton pointerButton(int button) {
+        return switch (button) {
+            case 0 -> PointerButton.PRIMARY;
+            case 1 -> PointerButton.SECONDARY;
+            case 2 -> PointerButton.MIDDLE;
+            case 3 -> PointerButton.BACK;
+            case 4 -> PointerButton.FORWARD;
+            default -> PointerButton.UNKNOWN;
+        };
+    }
+
+    private static Widget nearestFocusable(Widget widget) {
+        Widget current = widget;
+        while (current != null) {
+            if (current.enabled() && current.visible() && current.focusable()) {
+                return current;
+            }
+            current = current.parent();
+        }
+        return null;
+    }
+
+    private static FocusDirection focusDirection(int keyCode) {
+        return switch (keyCode) {
+            case KeyCodes.LEFT -> FocusDirection.LEFT;
+            case KeyCodes.RIGHT -> FocusDirection.RIGHT;
+            case KeyCodes.UP -> FocusDirection.UP;
+            case KeyCodes.DOWN -> FocusDirection.DOWN;
+            default -> null;
+        };
+    }
+
+    MinecraftWidgetScreen onRemoved(Runnable callback) {
+        closeCallback = callback;
+        return this;
     }
 
     public Widget root() {
@@ -139,7 +364,6 @@ public class MinecraftWidgetScreen extends Screen {
         return configuredUiScale();
     }
 
-
     /**
      * Задаёт screen-level PostEffect по зарегистрированному id.
      *
@@ -150,22 +374,29 @@ public class MinecraftWidgetScreen extends Screen {
         return postEffect(UiPostEffects.chain(effectId));
     }
 
-    /** Задаёт screen-level PostEffect chain. */
+    /**
+     * Задаёт screen-level PostEffect chain.
+     */
     public MinecraftWidgetScreen postEffect(UiPostEffectChain chain) {
         this.postEffect = chain == null ? UiPostEffectChain.none() : chain.copy();
         return this;
     }
 
-    /** Отключает screen-level PostEffect. */
+    /**
+     * Отключает screen-level PostEffect.
+     */
     public MinecraftWidgetScreen clearPostEffect() {
         this.postEffect = UiPostEffectChain.none();
         return this;
     }
 
-    /** @return текущий screen-level PostEffect chain */
+    /**
+     * @return текущий screen-level PostEffect chain
+     */
     public UiPostEffectChain postEffect() {
         return postEffect.copy();
     }
+
     public float effectiveMinecraftUiScale() {
         return effectiveUiScale();
     }
@@ -310,7 +541,9 @@ public class MinecraftWidgetScreen extends Screen {
         return this;
     }
 
-    /** Sets whether the game pauses (single player) while this screen is open. */
+    /**
+     * Sets whether the game pauses (single player) while this screen is open.
+     */
     public MinecraftWidgetScreen pauseGame(boolean value) {
         this.pauseGame = value;
         return this;
@@ -321,11 +554,22 @@ public class MinecraftWidgetScreen extends Screen {
         return pauseGame;
     }
 
-    /** Forces the cached UI to be rebuilt on the next Minecraft frame. */
+    /**
+     * Forces the cached UI to be rebuilt on the next Minecraft frame.
+     */
     public MinecraftWidgetScreen invalidateRenderCache() {
         cachedTexture = null;
         lastCachedRenderNanos = 0L;
         return this;
+    }
+
+    /**
+     * Installs relative input when Minecraft opens this screen.
+     */
+    @Override
+    protected void init() {
+        super.init();
+        if (uiContext instanceof DefaultUIContext context) context.mouseCapture(mouseCapture);
     }
 
     @Override
@@ -333,6 +577,11 @@ public class MinecraftWidgetScreen extends Screen {
         long uiCpuStartNanos = System.nanoTime();
         updateScaleProviderViewport();
         float uiScale = effectiveUiScale();
+        if (mouseCapture.active()) {
+            var window = Minecraft.getInstance().getWindow();
+            mouseCapture.poll(width / (uiScale * Math.max(1, window.getScreenWidth())),
+                    height / (uiScale * Math.max(1, window.getScreenHeight())));
+        }
         float logicalWidth = toLogicalPixels(width, uiScale);
         float logicalHeight = toLogicalPixels(height, uiScale);
         // Физических пикселей окна на логическую единицу UI: по нему RenderToTexture выбирает размер текстуры.
@@ -349,7 +598,6 @@ public class MinecraftWidgetScreen extends Screen {
         uiContext.profiler().beginFrame(frameIndex);
         uiContext.debugCounters().beginFrame(frameIndex);
         uiContext.debugCounters().recordFrameTotalMillis(lastFrameTotalMillis);
-        uiContext.debugCounters().recordFrameCpuMillis(lastFrameCpuMillis);
 
         try (ProfileScope ignored = uiContext.profiler().scope("dispatcher")) {
             uiContext.dispatcher().drain();
@@ -360,10 +608,10 @@ public class MinecraftWidgetScreen extends Screen {
         layoutChangedThisFrame = false;
         try (ProfileScope ignored = uiContext.profiler().scope("layout")) {
             if (shouldRunLayout(logicalWidth, logicalHeight, uiScale)) {
-                try(ProfileScope _ignored = uiContext.profiler().scope("measureLayout")) {
+                try (ProfileScope _ignored = uiContext.profiler().scope("measureLayout")) {
                     root.measure(new LayoutContext(logicalWidth, logicalHeight));
                 }
-                try(ProfileScope _ignored = uiContext.profiler().scope("arrangeLayout")) {
+                try (ProfileScope _ignored = uiContext.profiler().scope("arrangeLayout")) {
                     root.arrange(new MutableRect(0.0f, 0.0f, logicalWidth, logicalHeight));
                 }
                 layoutInitialized = true;
@@ -371,7 +619,7 @@ public class MinecraftWidgetScreen extends Screen {
                 lastLayoutWidth = logicalWidth;
                 lastLayoutHeight = logicalHeight;
                 lastLayoutScale = uiScale;
-                try(ProfileScope _ignored = uiContext.profiler().scope("clearLayout")) {
+                try (ProfileScope _ignored = uiContext.profiler().scope("clearLayout")) {
                     clearSubtreeInvalidation(root, InvalidationFlags.LAYOUT);
                 }
             }
@@ -397,76 +645,86 @@ public class MinecraftWidgetScreen extends Screen {
         renderContext.backend(backend);
         debugOverlayRenderContext.backend(backend);
 
-        if (profileDetails) {
-            try (ProfileScope ignored = uiContext.profiler().scope("drawList.clear")) {
+        UiProfiler profiler = UiProfiler.active(uiContext);
+        boolean profileScopes = profiler != UiProfiler.NOOP;
+        backend.profiler(profiler);
+        try {
+            if (profileScopes) {
+                try (ProfileScope ignored = profiler.scope("drawList.clear")) {
+                    drawList.clear();
+                }
+            } else {
                 drawList.clear();
             }
-        } else {
-            drawList.clear();
-        }
 
-        try (ProfileScope ignored = uiContext.profiler().scope("buildDrawList")) {
-            if (renderPolicy.mode() == UiRenderPolicy.Mode.CONTINUOUS) {
-                if (profileDetails) {
-                    try (ProfileScope renderScope = uiContext.profiler().scope("buildDrawList.root.render")) {
+            try (ProfileScope ignored = uiContext.profiler().scope("buildDrawList")) {
+                if (renderPolicy.mode() == UiRenderPolicy.Mode.CONTINUOUS) {
+                    if (profileScopes) {
+                        try (ProfileScope renderScope = profiler.scope("buildDrawList.root.render")) {
+                            root.renderCached(renderContext);
+                        }
+                    } else {
                         root.renderCached(renderContext);
                     }
                 } else {
-                    root.renderCached(renderContext);
-                }
-            } else {
-                CacheRenderDecision decision;
-                if (profileDetails) {
-                    try (ProfileScope policyScope = uiContext.profiler().scope("buildDrawList.cache.policy")) {
-                        decision = cacheRenderDecision(uiCpuStartNanos, true);
-                    }
-                } else {
-                    decision = cacheRenderDecision(uiCpuStartNanos, false);
-                }
-
-                if (decision.action() == CacheRenderAction.REFRESH) {
-                    if (profileDetails) {
-                        try (ProfileScope refreshScope = uiContext.profiler().scope("buildDrawList.cache.refresh." + decision.reason())) {
-                            renderCachedUi(true);
+                    CacheRenderDecision decision;
+                    if (profileScopes) {
+                        try (ProfileScope policyScope = profiler.scope("buildDrawList.cache.policy")) {
+                            decision = cacheRenderDecision(uiCpuStartNanos, true);
                         }
                     } else {
-                        renderCachedUi(false);
+                        decision = cacheRenderDecision(uiCpuStartNanos, false);
                     }
-                }
 
-                if (cachedTexture != null) {
-                    if (profileDetails) {
-                        try (ProfileScope textureScope = uiContext.profiler().scope("buildDrawList.cache.textureCommand")) {
+                    if (decision.action() == CacheRenderAction.REFRESH) {
+                        if (profileScopes) {
+                            try (ProfileScope refreshScope = profiler.scope("buildDrawList.cache.refresh." + decision.reason())) {
+                                renderCachedUi(true);
+                            }
+                        } else {
+                            renderCachedUi(false);
+                        }
+                    }
+
+                    if (cachedTexture != null) {
+                        if (profileScopes) {
+                            try (ProfileScope textureScope = profiler.scope("buildDrawList.cache.textureCommand")) {
+                                renderContext.texture(cachedTexture, 0.0f, 0.0f, logicalWidth, logicalHeight,
+                                        Paint.fill(CACHE_TINT));
+                            }
+                        } else {
                             renderContext.texture(cachedTexture, 0.0f, 0.0f, logicalWidth, logicalHeight,
                                     Paint.fill(CACHE_TINT));
                         }
-                    } else {
-                        renderContext.texture(cachedTexture, 0.0f, 0.0f, logicalWidth, logicalHeight,
-                                Paint.fill(CACHE_TINT));
                     }
                 }
             }
-        }
 
-        if (profileDetails) {
-            try (ProfileScope ignored = uiContext.profiler().scope("debugDrawStats")) {
+            if (profileDetails) {
+                try (ProfileScope ignored = uiContext.profiler().scope("debugDrawStats")) {
+                    recordDebugDrawStats();
+                }
+            } else {
                 recordDebugDrawStats();
             }
-        } else {
-            recordDebugDrawStats();
+
+            try (ProfileScope ignored = uiContext.profiler().scope("renderBackend")) {
+                DrawList backendDrawList;
+                try (ProfileScope scaleScope = profiler.scope("UI2D.scaleDrawList")) {
+                    backendDrawList = scaledDrawList(drawList, uiScale, scaledDrawList);
+                }
+                UiPostEffectRenderer.render(backend, backendDrawList, screenPostEffectBounds(), postEffect);
+            }
+        } finally {
+            backend.profiler(UiProfiler.NOOP);
         }
+
+        uiContext.debugCounters().recordFrameCpuMillis((System.nanoTime() - uiCpuStartNanos) / 1_000_000.0f);
         debugOverlayDrawList.clear();
         DebugOverlayRenderer.render(debugOverlayRenderContext, uiContext, logicalWidth, logicalHeight);
-        lastFrameCpuMillis = (System.nanoTime() - uiCpuStartNanos) / 1_000_000.0f;
-
-        try (ProfileScope ignored = uiContext.profiler().scope("renderBackend")) {
-            DrawList backendDrawList = scaledDrawList(drawList, uiScale, scaledDrawList);
-            UiPostEffectRenderer.render(backend, backendDrawList, screenPostEffectBounds(), postEffect);
-            DrawList backendDebugOverlay = scaledDrawList(
-                    debugOverlayDrawList, uiScale, scaledDebugOverlayDrawList);
-            backend.render(backendDebugOverlay, null);
-            backend.endFrame();
-        }
+        DrawList backendDebugOverlay = scaledDrawList(debugOverlayDrawList, uiScale, scaledDebugOverlayDrawList);
+        backend.render(backendDebugOverlay, null);
+        backend.endFrame();
         lastFrameTotalMillis = (System.nanoTime() - uiCpuStartNanos) / 1_000_000.0f;
         uiContext.keyboard().endFrame();
         frameIndex++;
@@ -474,6 +732,7 @@ public class MinecraftWidgetScreen extends Screen {
 
     @Override
     public void mouseMoved(double mouseX, double mouseY) {
+        if (mouseCapture.active()) return;
         float logicalMouseX = toLogicalPixels(mouseX);
         float logicalMouseY = toLogicalPixels(mouseY);
         Widget captured = uiContext.capturedPointer(0);
@@ -516,6 +775,7 @@ public class MinecraftWidgetScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (mouseCapture.button(pointerButton(button), true)) return true;
         float logicalMouseX = toLogicalPixels(mouseX);
         float logicalMouseY = toLogicalPixels(mouseY);
         return hit(logicalMouseX, logicalMouseY)
@@ -544,6 +804,7 @@ public class MinecraftWidgetScreen extends Screen {
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (mouseCapture.button(pointerButton(button), false)) return true;
         float logicalMouseX = toLogicalPixels(mouseX);
         float logicalMouseY = toLogicalPixels(mouseY);
         Widget captured = uiContext.capturedPointer(0);
@@ -582,6 +843,7 @@ public class MinecraftWidgetScreen extends Screen {
 
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (mouseCapture.active()) return true;
         float logicalMouseX = toLogicalPixels(mouseX);
         float logicalMouseY = toLogicalPixels(mouseY);
         Widget captured = uiContext.capturedPointer(0);
@@ -610,6 +872,7 @@ public class MinecraftWidgetScreen extends Screen {
     }
 
     private boolean handleMouseScrolled(double mouseX, double mouseY, double delta) {
+        if (mouseCapture.active()) return true;
         float logicalMouseX = toLogicalPixels(mouseX);
         float logicalMouseY = toLogicalPixels(mouseY);
         boolean consumed = hit(logicalMouseX, logicalMouseY)
@@ -647,16 +910,9 @@ public class MinecraftWidgetScreen extends Screen {
                 logicalMouseX, logicalMouseY, result.localX(), result.localY(), 0);
     }
 
-    private static int currentKeyModifiers() {
-        int modifiers = 0;
-        if (Screen.hasShiftDown()) modifiers |= KeyModifiers.SHIFT;
-        if (Screen.hasControlDown()) modifiers |= KeyModifiers.CONTROL;
-        if (Screen.hasAltDown()) modifiers |= KeyModifiers.ALT;
-        return modifiers;
-    }
-
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == KeyCodes.ESCAPE && mouseCapture.escape(true)) return true;
         if (keyboardInputHandler != null
                 && keyboardInputHandler.keyPressed(keyCode, scanCode, modifiers)) {
             uiContext.keyboard().press(keyCode);
@@ -707,6 +963,7 @@ public class MinecraftWidgetScreen extends Screen {
 
     @Override
     public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == KeyCodes.ESCAPE && mouseCapture.escape(false)) return true;
         uiContext.keyboard().release(keyCode);
         if (keyboardInputHandler != null
                 && keyboardInputHandler.keyReleased(keyCode, scanCode, modifiers)) return true;
@@ -716,6 +973,7 @@ public class MinecraftWidgetScreen extends Screen {
         }
         return uiContext.routedEvents().dispatch(new KeyReleasedEvent(focused, keyCode, scanCode, modifiers));
     }
+
     @Override
     public boolean charTyped(char codePoint, int modifiers) {
         if (keyboardInputHandler != null && keyboardInputHandler.textInput(codePoint, modifiers)) return true;
@@ -729,6 +987,10 @@ public class MinecraftWidgetScreen extends Screen {
 
     @Override
     public void removed() {
+        mouseCapture.clear();
+        if (uiContext instanceof DefaultUIContext context && context.mouseCapture() == mouseCapture) {
+            context.mouseCapture(null);
+        }
         releaseMouseCursors();
         uiContext.hoverManager().clearHover();
         uiContext.focusManager().clearFocus();
@@ -784,6 +1046,7 @@ public class MinecraftWidgetScreen extends Screen {
                 ? CacheRenderDecision.refresh("interval")
                 : CacheRenderDecision.skip();
     }
+
     private long renderIntervalNanos() {
         if (renderPolicy.mode() == UiRenderPolicy.Mode.VSYNC) {
             int refreshRate = backend == null || backend.minecraft().getWindow() == null
@@ -867,6 +1130,7 @@ public class MinecraftWidgetScreen extends Screen {
         cachedHeight = targetHeight;
         cachedTexture = null;
     }
+
     private int cachedTargetWidth() {
         return backend != null && backend.minecraft().getWindow() != null
                 ? Math.max(1, backend.minecraft().getWindow().getWidth())
@@ -879,69 +1143,12 @@ public class MinecraftWidgetScreen extends Screen {
                 : Math.max(1, height);
     }
 
-    private enum CacheRenderAction {
-        SKIP,
-        REFRESH
-    }
-
-    private static final class CacheRenderDecision {
-        private static final CacheRenderDecision SKIP =
-                new CacheRenderDecision(CacheRenderAction.SKIP, "stable");
-
-        private final CacheRenderAction action;
-        private final String reason;
-
-        private CacheRenderDecision(CacheRenderAction action, String reason) {
-            this.action = action == null ? CacheRenderAction.SKIP : action;
-            this.reason = reason == null || reason.isBlank() ? "unknown" : reason;
-        }
-
-        private static CacheRenderDecision refresh(String reason) {
-            return new CacheRenderDecision(CacheRenderAction.REFRESH, reason);
-        }
-
-        private static CacheRenderDecision skip() {
-            return SKIP;
-        }
-
-        private CacheRenderAction action() {
-            return action;
-        }
-
-        private String reason() {
-            return reason;
-        }
-    }
-    private static boolean hasRunningAnimations(Widget widget) {
-        if (widget instanceof WidgetBase base && base.animationsRunning()) return true;
-        for (Widget child : widget.children()) {
-            if (hasRunningAnimations(child)) return true;
-        }
-        return false;
-    }
-
     private boolean shouldRunLayout(float logicalWidth, float logicalHeight, float uiScale) {
         return !layoutInitialized
                 || Float.compare(logicalWidth, lastLayoutWidth) != 0
                 || Float.compare(logicalHeight, lastLayoutHeight) != 0
                 || Float.compare(uiScale, lastLayoutScale) != 0
                 || InvalidationFlags.has(root.subtreeInvalidationFlags(), InvalidationFlags.LAYOUT);
-    }
-
-    private static void clearSubtreeInvalidation(Widget widget) {
-        clearSubtreeInvalidation(widget, InvalidationFlags.ALL);
-    }
-
-    private static void clearSubtreeInvalidation(Widget widget, int flags) {
-        if (widget instanceof WidgetBase base) {
-            // Прямой сброс без пузырькового recompute: после полного прохода
-            // всё поддерево актуально, это чистый O(N) вместо O(N²).
-            base.clearInvalidationDirect(flags);
-        } else if (widget != null) {
-            widget.clearInvalidation(flags);
-        }
-        if (widget == null) return;
-        for (Widget child : widget.children()) clearSubtreeInvalidation(child, flags);
     }
 
     private void releaseRenderCache() {
@@ -965,14 +1172,6 @@ public class MinecraftWidgetScreen extends Screen {
         return uiContext.hitTester().localPoint(root, widget, x, y)
                 .orElseGet(() -> new HitTestResult(widget, x, y,
                         localX(widget, rootX), localY(widget, rootY)));
-    }
-
-    private static float localX(Widget widget, float rootX) {
-        return (float) rootX - widget.layoutBounds().x();
-    }
-
-    private static float localY(Widget widget, float rootY) {
-        return (float) rootY - widget.layoutBounds().y();
     }
 
     private void updateMouseCursor(Widget widget, float localX, float localY, float rootX, float rootY) {
@@ -1017,18 +1216,6 @@ public class MinecraftWidgetScreen extends Screen {
             case DEFAULT -> GLFW.GLFW_ARROW_CURSOR;
         };
         return GLFW.glfwCreateStandardCursor(shape);
-    }
-
-    /**
-     * Форма диагонального курсора: GLFW 3.4+ умеет её сам, на старых версиях (Minecraft 1.20.1 приносит
-     * GLFW 3.3) остаётся горизонтальная стрелка, чтобы не вызвать ошибку {@code invalid enum}.
-     */
-    private static int diagonalCursorShape(int shape, int fallback) {
-        int[] major = new int[1];
-        int[] minor = new int[1];
-        int[] revision = new int[1];
-        GLFW.glfwGetVersion(major, minor, revision);
-        return major[0] > 3 || (major[0] == 3 && minor[0] >= 4) ? shape : fallback;
     }
 
     private void releaseMouseCursors() {
@@ -1116,83 +1303,6 @@ public class MinecraftWidgetScreen extends Screen {
         counters.recordShaderFeatures(shaderUniforms, shaderTextures);
     }
 
-    private static void recordBatchStats(dev.sixik.unigui.api.debug.UiDebugCounters counters, DrawBatch batch) {
-        if (batch == null) return;
-        int commandCount = batch.size();
-        int drawCalls = estimatedDrawCalls(batch);
-        int vertices = 0;
-        int indices = 0;
-        switch (batch.type()) {
-            case RECT, ROUNDED_RECT, LINE, CIRCLE -> {
-                vertices = commandCount * 4;
-                indices = commandCount * 6;
-            }
-            case TEXTURE, TEXTURED_QUAD -> {
-                vertices = commandCount * 4;
-                indices = commandCount * 6;
-            }
-            case TEXT -> {
-                Object[] commands = batch.commandElements();
-                for (int i = 0; i < commandCount; i++) {
-                    DrawCommand command = (DrawCommand) commands[i];
-                    if (command == null) continue;
-                    int glyphs = textGlyphCount(command);
-                    vertices += glyphs * 4;
-                    indices += glyphs * 6;
-                }
-            }
-            case SHADER -> {
-                vertices = commandCount * 4;
-                indices = commandCount * 6;
-            }
-            case MESH -> {
-                Object[] commands = batch.commandElements();
-                for (int i = 0; i < commandCount; i++) {
-                    DrawCommand command = (DrawCommand) commands[i];
-                    if (command != null && command.mesh() != null) {
-                        int meshVertices = command.mesh().vertexCount();
-                        vertices += meshVertices;
-                        indices += meshVertices;
-                    }
-                }
-            }
-            default -> {
-            }
-        }
-        counters.recordBatch(batch.type(), commandCount, batch.isBarrier(), drawCalls, vertices, indices);
-    }
-
-    private static int estimatedDrawCalls(DrawBatch batch) {
-        if (batch == null || batch.size() == 0) return 0;
-        return switch (batch.type()) {
-            case PUSH_CLIP, POP_CLIP, DRAW_CMD -> 0;
-            // Instanced SDF shapes are submitted once per batch. The fallback
-            // renderer may issue more calls, but this counter describes the
-            // normal optimized path rather than the old legacy estimate.
-            case RECT, ROUNDED_RECT, LINE, CIRCLE -> 1;
-            case SHADER, CUSTOM -> batch.size();
-            default -> 1;
-        };
-    }
-
-    private static boolean sameTexture(TextureHandle left, TextureHandle right) {
-        if (left == right) return true;
-        if (left == null || right == null) return false;
-        return Objects.equals(left.id(), right.id()) && Objects.equals(left.options(), right.options());
-    }
-
-    private static int textGlyphCount(DrawCommand command) {
-        String text = command.richText() == null ? command.text() : command.richText().plainText();
-        return text == null ? 0 : text.codePointCount(0, text.length());
-    }
-
-    private static boolean hasVisualTransform(DrawCommand command) {
-        var transform = command.transform();
-        return transform.position().x() != 0.0f || transform.position().y() != 0.0f
-                || transform.rotationDegrees() != 0.0f
-                || transform.scale().x() != 1.0f || transform.scale().y() != 1.0f
-                || command.transformStackSize() > 0;
-    }
     private void attachContext(Widget widget) {
         if (widget instanceof WidgetBase base) {
             base.setUiContextInternal(uiContext);
@@ -1233,10 +1343,6 @@ public class MinecraftWidgetScreen extends Screen {
 
     private float toLogicalPixels(double backendPixels) {
         return toLogicalPixels(backendPixels, effectiveUiScale());
-    }
-
-    private static float toLogicalPixels(double backendPixels, float uiScale) {
-        return (float) (backendPixels / UIScaleProvider.sanitize(uiScale));
     }
 
     private DrawList scaledDrawList(DrawList source, float uiScale, DrawList target) {
@@ -1347,85 +1453,37 @@ public class MinecraftWidgetScreen extends Screen {
         return copy;
     }
 
-    private static RichText scaledRichText(RichText text, float scale) {
-        RichText.Builder builder = RichText.builder();
-        for (TextRun run : text.textRuns()) {
-            builder.font(run.font())
-                    .size(run.pixelSize() * scale)
-                    .color(run.color())
-                    .brush(run.brush())
-                    .tracking(run.tracking())
-                    .transform(run.transform())
-                    .append(run.text());
+    private enum CacheRenderAction {
+        SKIP,
+        REFRESH
+    }
+
+    private static final class CacheRenderDecision {
+        private static final CacheRenderDecision SKIP =
+                new CacheRenderDecision(CacheRenderAction.SKIP, "stable");
+
+        private final CacheRenderAction action;
+        private final String reason;
+
+        private CacheRenderDecision(CacheRenderAction action, String reason) {
+            this.action = action == null ? CacheRenderAction.SKIP : action;
+            this.reason = reason == null || reason.isBlank() ? "unknown" : reason;
         }
-        return builder.build();
-    }
 
-    private static VectorPath scaledPath(VectorPath path, float scale) {
-        VectorPath scaled = new VectorPath();
-        Object[] rawPathElements = path.elementElements();
-        for (int i = 0, size = path.size(); i < size; i++) {
-            VectorPath.Element element = (VectorPath.Element) rawPathElements[i];
-            switch (element.verb()) {
-                case MOVE_TO -> scaled.moveTo(element.x1() * scale, element.y1() * scale);
-                case LINE_TO -> scaled.lineTo(element.x1() * scale, element.y1() * scale);
-                case QUADRATIC_TO -> scaled.quadraticTo(
-                        element.x1() * scale,
-                        element.y1() * scale,
-                        element.x2() * scale,
-                        element.y2() * scale);
-                case CUBIC_TO -> scaled.cubicTo(
-                        element.x1() * scale,
-                        element.y1() * scale,
-                        element.x2() * scale,
-                        element.y2() * scale,
-                        element.x3() * scale,
-                        element.y3() * scale);
-                case CLOSE -> scaled.close();
-            }
+        private static CacheRenderDecision refresh(String reason) {
+            return new CacheRenderDecision(CacheRenderAction.REFRESH, reason);
         }
-        return scaled;
-    }
 
-    private static DrawMesh scaledMesh(DrawMesh mesh, float scale) {
-        ObjectArrayList<DrawVertex> vertices = new ObjectArrayList<>(mesh.vertexCount());
-        Object[] rawVertices = mesh.vertexElements();
-        for (int i = 0, size = mesh.vertexCount(); i < size; i++) {
-            DrawVertex vertex = (DrawVertex) rawVertices[i];
-            vertices.add(new DrawVertex(vertex.x() * scale, vertex.y() * scale, vertex.u(), vertex.v(), vertex.color()));
+        private static CacheRenderDecision skip() {
+            return SKIP;
         }
-        return DrawMesh.owned(vertices);
-    }
 
-    private static PointerButton pointerButton(int button) {
-        return switch (button) {
-            case 0 -> PointerButton.PRIMARY;
-            case 1 -> PointerButton.SECONDARY;
-            case 2 -> PointerButton.MIDDLE;
-            case 3 -> PointerButton.BACK;
-            case 4 -> PointerButton.FORWARD;
-            default -> PointerButton.UNKNOWN;
-        };
-    }
-
-    private static Widget nearestFocusable(Widget widget) {
-        Widget current = widget;
-        while (current != null) {
-            if (current.enabled() && current.visible() && current.focusable()) {
-                return current;
-            }
-            current = current.parent();
+        private CacheRenderAction action() {
+            return action;
         }
-        return null;
-    }
 
-    private static FocusDirection focusDirection(int keyCode) {
-        return switch (keyCode) {
-            case KeyCodes.LEFT -> FocusDirection.LEFT;
-            case KeyCodes.RIGHT -> FocusDirection.RIGHT;
-            case KeyCodes.UP -> FocusDirection.UP;
-            case KeyCodes.DOWN -> FocusDirection.DOWN;
-            default -> null;
-        };
+        private String reason() {
+            return reason;
+        }
     }
 }

@@ -4,13 +4,10 @@ import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-/** Platform-independent registry for overlay regions that block pointer interaction below them. */
+/**
+ * Platform-independent registry for overlay regions that block pointer interaction below them.
+ */
 public final class PointerBlockers<S> {
-    @FunctionalInterface
-    public interface Blocker<S> {
-        boolean blocksPointer(S screen, double mouseX, double mouseY);
-    }
-
     private final List<Blocker<S>> blockers = new CopyOnWriteArrayList<>();
 
     public AutoCloseable add(Blocker<S> blocker) {
@@ -29,5 +26,10 @@ public final class PointerBlockers<S> {
 
     public void clear() {
         blockers.clear();
+    }
+
+    @FunctionalInterface
+    public interface Blocker<S> {
+        boolean blocksPointer(S screen, double mouseX, double mouseY);
     }
 }

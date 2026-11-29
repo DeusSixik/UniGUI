@@ -2,9 +2,9 @@ package dev.sixik.unigui.tests;
 
 import dev.sixik.unigui.api.event.PointerPressedEvent;
 import dev.sixik.unigui.api.input.PointerButton;
+import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.impl.core.DefaultUIContext;
-import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.widgets.interaction.Button;
 
 /**
@@ -15,6 +15,18 @@ public final class ButtonPressReleaseSelfTest {
     public static void main(String[] args) {
         new ButtonPressReleaseSelfTest().run();
         System.out.println("ButtonPressReleaseSelfTest passed");
+    }
+
+    private static Button pressed(DefaultUIContext uiContext, String text) {
+        Button button = new Button(text);
+        button.setUiContextInternal(uiContext);
+        button.arrange(new MutableRect(0.0f, 0.0f, 40.0f, 20.0f));
+        button.handle(new PointerPressedEvent(button, 5.0f, 5.0f, 5.0f, 5.0f, 0, PointerButton.PRIMARY));
+        return button;
+    }
+
+    private static void expect(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
     }
 
     private void run() {
@@ -52,17 +64,5 @@ public final class ButtonPressReleaseSelfTest {
         expect(holder.pressed() && uiContext.capturedPointer(0) == holder,
                 "Hiding an idle button must not release another button's pointer capture");
         holder.visibility(Visibility.HIDDEN);
-    }
-
-    private static Button pressed(DefaultUIContext uiContext, String text) {
-        Button button = new Button(text);
-        button.setUiContextInternal(uiContext);
-        button.arrange(new MutableRect(0.0f, 0.0f, 40.0f, 20.0f));
-        button.handle(new PointerPressedEvent(button, 5.0f, 5.0f, 5.0f, 5.0f, 0, PointerButton.PRIMARY));
-        return button;
-    }
-
-    private static void expect(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
     }
 }

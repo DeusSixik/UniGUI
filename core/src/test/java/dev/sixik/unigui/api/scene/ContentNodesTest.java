@@ -7,11 +7,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotSame;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Единые узлы {@link BlockNode}, {@link ItemNode} и {@link EntityNode} с фейковой платформой.
@@ -183,9 +179,9 @@ class ContentNodesTest {
      * {@code missing}.
      */
     private static final class FakePlatform implements ScenePlatform {
+        private final List<Object> blockEntityStates = new ArrayList<>();
         private int blockCalls;
         private boolean ready = true;
-        private final List<Object> blockEntityStates = new ArrayList<>();
 
         @Override
         public Object resolveBlock(BlockSpec spec) {

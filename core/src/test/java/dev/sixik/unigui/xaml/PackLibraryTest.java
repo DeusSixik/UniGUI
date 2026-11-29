@@ -17,15 +17,19 @@ import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 final class PackLibraryTest {
+    private final List<AutoCloseable> open = new ArrayList<>();
     @TempDir
     Path temp;
 
-    private final List<AutoCloseable> open = new ArrayList<>();
+    private static byte[] pack(String id, String version, String componentName) {
+        return new AssetPackWriter(new PackManifest(id, version, id, ""))
+                .add("components/" + componentName.toLowerCase() + ".xaml",
+                        "<Component x:Name=\"" + componentName + "\" xmlns:x=\"https://unigui.dev/xaml\"><Label text=\"x\"/></Component>")
+                .toBytes();
+    }
 
     @AfterEach
     void closeAll() throws Exception {
@@ -34,13 +38,6 @@ final class PackLibraryTest {
 
     private PackLibrary library() {
         return PackLibrary.open(temp.resolve("unigui"));
-    }
-
-    private static byte[] pack(String id, String version, String componentName) {
-        return new AssetPackWriter(new PackManifest(id, version, id, ""))
-                .add("components/" + componentName.toLowerCase() + ".xaml",
-                        "<Component x:Name=\"" + componentName + "\" xmlns:x=\"https://unigui.dev/xaml\"><Label text=\"x\"/></Component>")
-                .toBytes();
     }
 
     private void put(String file, byte[] data) throws IOException {

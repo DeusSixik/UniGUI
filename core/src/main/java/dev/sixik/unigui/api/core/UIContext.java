@@ -182,6 +182,15 @@ public interface UIContext {
     }
 
     /**
+     * @return the screen's native mouse capture controller, or null if unavailable
+     */
+    @AiDoc(section = "Pointer Capture", sectionOrder = 30, order = 50,
+            summary = "Returns the screen's native relative mouse capture controller, or null if unsupported.")
+    default MouseCapture mouseCapture() {
+        return null;
+    }
+
+    /**
      * Returns the clipboard service.
      *
      * @return runtime clipboard, or {@link ClipboardService#EMPTY}

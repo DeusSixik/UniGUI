@@ -3,12 +3,7 @@ package dev.sixik.unigui.cleanroom.backend;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.debug.UiDebugCounters;
 import dev.sixik.unigui.api.math.MutableColor;
-import dev.sixik.unigui.api.render.DrawList;
-import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderBackend;
-import dev.sixik.unigui.api.render.RenderTargetOptions;
-import dev.sixik.unigui.api.render.TextureHandle;
-import dev.sixik.unigui.api.render.UiRenderPolicy;
+import dev.sixik.unigui.api.render.*;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.render.DefaultRenderContext;
 import dev.sixik.unigui.impl.render.WidgetTextureRenderer;
@@ -38,6 +33,24 @@ final class CleanroomRenderCache implements AutoCloseable {
     CleanroomRenderCache(RenderBackend backend) {
         this.backend = backend;
         this.context.backend(backend);
+    }
+
+    private static boolean animationsRunning(Widget widget) {
+        if (widget instanceof WidgetBase base && base.animationsRunning()) return true;
+        for (Widget child : widget.children()) {
+            if (animationsRunning(child)) return true;
+        }
+        return false;
+    }
+
+    private static void clearInvalidation(Widget widget) {
+        if (widget instanceof WidgetBase base) {
+            // The whole subtree is current after a full redraw; skips the bubbling recompute (O(N) instead of O(N^2)).
+            base.clearInvalidationDirect(InvalidationFlags.ALL);
+        } else {
+            widget.clearInvalidation(InvalidationFlags.ALL);
+        }
+        for (Widget child : widget.children()) clearInvalidation(child);
     }
 
     /**
@@ -110,24 +123,6 @@ final class CleanroomRenderCache implements AutoCloseable {
         texture = renderer.renderDrawListToTexture(drawList, width, height, RenderTargetOptions.COLOR_DEPTH);
         lastRenderNanos = System.nanoTime();
         clearInvalidation(root);
-    }
-
-    private static boolean animationsRunning(Widget widget) {
-        if (widget instanceof WidgetBase base && base.animationsRunning()) return true;
-        for (Widget child : widget.children()) {
-            if (animationsRunning(child)) return true;
-        }
-        return false;
-    }
-
-    private static void clearInvalidation(Widget widget) {
-        if (widget instanceof WidgetBase base) {
-            // The whole subtree is current after a full redraw; skips the bubbling recompute (O(N) instead of O(N^2)).
-            base.clearInvalidationDirect(InvalidationFlags.ALL);
-        } else {
-            widget.clearInvalidation(InvalidationFlags.ALL);
-        }
-        for (Widget child : widget.children()) clearInvalidation(child);
     }
 
     @Override

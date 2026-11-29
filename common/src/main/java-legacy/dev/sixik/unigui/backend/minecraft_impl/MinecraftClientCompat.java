@@ -19,13 +19,6 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class MinecraftClientCompat {
     /**
-     * @return the native six-tick main-hand swing preset
-     */
-    static EntityActionClip<?> mainHandSwing() {
-        return LegacySceneAnimation.SWING;
-    }
-
-    /**
      * Whether native item and entity models can use scene surface effects.
      */
     public static final boolean NATIVE_SCENE_MATERIALS = true;
@@ -41,8 +34,14 @@ public final class MinecraftClientCompat {
     public static final EntityType<? extends LivingEntity> COW = EntityType.COW;
     public static final EntityType<? extends LivingEntity> SHEEP = EntityType.SHEEP;
     public static final EntityType<? extends LivingEntity> CHICKEN = EntityType.CHICKEN;
-
     private MinecraftClientCompat() {
+    }
+
+    /**
+     * @return the native six-tick main-hand swing preset
+     */
+    static EntityActionClip<?> mainHandSwing() {
+        return LegacySceneAnimation.SWING;
     }
 
     /**

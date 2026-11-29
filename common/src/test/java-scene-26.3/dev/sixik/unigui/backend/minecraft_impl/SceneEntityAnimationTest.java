@@ -21,24 +21,39 @@ import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
-/** Samples actual vanilla model poses with no world or graphics device. */
+/**
+ * Samples actual vanilla model poses with no world or graphics device.
+ */
 final class SceneEntityAnimationTest {
-    /** Single-precision tolerance for model pose and timeline input comparisons. */
+    /**
+     * Single-precision tolerance for model pose and timeline input comparisons.
+     */
     private static final float EPSILON = 1e-6f;
 
-    /** Freezes Minecraft registries before testing type-based previews. */
+    /**
+     * Freezes Minecraft registries before testing type-based previews.
+     */
     @BeforeAll
     static void bootstrap() {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
     }
 
-    /** The native spider model changes its leg pose and can be sampled back at the same phase. */
+    /**
+     * @return a fresh render state holding a sword in the right hand
+     */
+    private static ZombieRenderState armedZombieState() {
+        var state = new ZombieRenderState();
+        state.rightHandItemStack = new ItemStack(Holder.direct(Items.GOLDEN_SWORD, DataComponentMap.EMPTY));
+        state.rightArmPose = HumanoidModel.ArmPose.ITEM;
+        return state;
+    }
+
+    /**
+     * The native spider model changes its leg pose and can be sampled back at the same phase.
+     */
     @Test
     void walk_spiderModelPosesLegsAndRewinds() {
         var node = new EntityNode("minecraft:spider");
@@ -64,7 +79,9 @@ final class SceneEntityAnimationTest {
         assertTrue(walking.matches(model.allParts()));
     }
 
-    /** A typed callback can select a real vanilla golem attack at an absolute animation time. */
+    /**
+     * A typed callback can select a real vanilla golem attack at an absolute animation time.
+     */
     @Test
     void nativeAnimation_typedCallbackDrivesVanillaGolemAttack() {
         var node = new EntityNode("minecraft:iron_golem").setAnimation(1.25f, 0, 0);
@@ -89,7 +106,9 @@ final class SceneEntityAnimationTest {
         assertTrue(idle.matches(model.allParts()));
     }
 
-    /** The built-in action turns the armed vanilla model's sword arm and seeks back to the same pose. */
+    /**
+     * The built-in action turns the armed vanilla model's sword arm and seeks back to the same pose.
+     */
     @Test
     void action_zombieMainHandSwing_changesSwordArmAndReturnsToIdle() {
         var node = new EntityNode("minecraft:zombie");
@@ -121,15 +140,9 @@ final class SceneEntityAnimationTest {
         assertEquals(swung, model.rightArm.xRot, EPSILON);
     }
 
-    /** @return a fresh render state holding a sword in the right hand */
-    private static ZombieRenderState armedZombieState() {
-        var state = new ZombieRenderState();
-        state.rightHandItemStack = new ItemStack(Holder.direct(Items.GOLDEN_SWORD, DataComponentMap.EMPTY));
-        state.rightArmPose = HumanoidModel.ArmPose.ITEM;
-        return state;
-    }
-
-    /** Menu previews get dedicated state instances and clearing animation restores the default model. */
+    /**
+     * Menu previews get dedicated state instances and clearing animation restores the default model.
+     */
     @Test
     void preview_animatedStateDoesNotChangeDefaultOrOtherFrames() {
         var preview = SceneEntity.preview(MinecraftClientCompat.ZOMBIE);

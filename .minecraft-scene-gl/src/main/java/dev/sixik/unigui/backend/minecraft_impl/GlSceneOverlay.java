@@ -18,6 +18,10 @@ final class GlSceneOverlay implements AutoCloseable {
      */
     static final int COLOR = 13;
     /**
+     * State operations tracked by the client.
+     */
+    private final GlScenePlatform.State gl;
+    /**
      * Framebuffer for the destination's color texture.
      */
     private int framebuffer;
@@ -29,49 +33,12 @@ final class GlSceneOverlay implements AutoCloseable {
      * Whether depth/color were captured before drawing.
      */
     private boolean active;
-    /**
-     * State operations tracked by the client.
-     */
-    private final GlScenePlatform.State gl;
 
     /**
      * @param gl client GL state adapter
      */
     GlSceneOverlay(GlScenePlatform.State gl) {
         this.gl = gl;
-    }
-
-    /**
-     * Opens the post passes on the upper-left rectangle of the scene's color attachment.
-     *
-     * @param output scene's color and sampled depth
-     * @param width  active region width rounded up to pixels
-     * @param height active region height rounded up to pixels
-     */
-    void begin(GlScenePlatform.Target output, int width, int height) {
-        if (framebuffer == 0) framebuffer = GL30.glGenFramebuffers();
-        oldColor = exchangeTexture(COLOR, 0);
-        oldDepth = exchangeTexture(DEPTH, output.depth());
-        active = true;
-        bindOutput(output, width, height);
-        gl.depthTest(false);
-        gl.depthMask(false);
-        gl.cull(false);
-    }
-
-    /**
-     * Selects the original color attachment after writing to a scratch target.
-     *
-     * @param output scene owning the color texture
-     * @param width  active region width in pixels
-     * @param height active region height in pixels
-     */
-    void bindOutput(GlScenePlatform.Target output, int width, int height) {
-        GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, framebuffer);
-        GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0,
-                GL11.GL_TEXTURE_2D, output.color(), 0);
-        gl.viewport(0, 0, output.width(), output.height());
-        gl.scissor(0, output.height() - height, width, height);
     }
 
     /**
@@ -109,6 +76,39 @@ final class GlSceneOverlay implements AutoCloseable {
      */
     static void sampler(int program, String sampler, int unit) {
         GL20.glUniform1i(GL20.glGetUniformLocation(program, sampler), unit);
+    }
+
+    /**
+     * Opens the post passes on the upper-left rectangle of the scene's color attachment.
+     *
+     * @param output scene's color and sampled depth
+     * @param width  active region width rounded up to pixels
+     * @param height active region height rounded up to pixels
+     */
+    void begin(GlScenePlatform.Target output, int width, int height) {
+        if (framebuffer == 0) framebuffer = GL30.glGenFramebuffers();
+        oldColor = exchangeTexture(COLOR, 0);
+        oldDepth = exchangeTexture(DEPTH, output.depth());
+        active = true;
+        bindOutput(output, width, height);
+        gl.depthTest(false);
+        gl.depthMask(false);
+        gl.cull(false);
+    }
+
+    /**
+     * Selects the original color attachment after writing to a scratch target.
+     *
+     * @param output scene owning the color texture
+     * @param width  active region width in pixels
+     * @param height active region height in pixels
+     */
+    void bindOutput(GlScenePlatform.Target output, int width, int height) {
+        GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, framebuffer);
+        GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0,
+                GL11.GL_TEXTURE_2D, output.color(), 0);
+        gl.viewport(0, 0, output.width(), output.height());
+        gl.scissor(0, output.height() - height, width, height);
     }
 
     /**

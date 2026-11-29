@@ -6,17 +6,7 @@ import dev.sixik.unigui.api.render.DrawCommand;
 import dev.sixik.unigui.api.render.DrawCommandType;
 import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.VectorPath;
-import org.openjdk.jmh.annotations.Benchmark;
-import org.openjdk.jmh.annotations.BenchmarkMode;
-import org.openjdk.jmh.annotations.Fork;
-import org.openjdk.jmh.annotations.Measurement;
-import org.openjdk.jmh.annotations.Mode;
-import org.openjdk.jmh.annotations.OutputTimeUnit;
-import org.openjdk.jmh.annotations.Param;
-import org.openjdk.jmh.annotations.Scope;
-import org.openjdk.jmh.annotations.Setup;
-import org.openjdk.jmh.annotations.State;
-import org.openjdk.jmh.annotations.Warmup;
+import org.openjdk.jmh.annotations.*;
 
 import java.util.concurrent.TimeUnit;
 
@@ -33,12 +23,10 @@ import java.util.concurrent.TimeUnit;
 @Fork(1)
 public class ShapeTessellatorBenchmark {
     private static final MutableColor WHITE = new MutableColor(1, 1, 1, 1);
-
-    @Param({"rect", "rectStroke", "rounded", "circle", "line", "pathFill", "pathStroke"})
-    public String shape;
-
     private final CleanroomShapeTessellator tessellator = new CleanroomShapeTessellator();
     private final CleanroomVertexList out = new CleanroomVertexList();
+    @Param({"rect", "rectStroke", "rounded", "circle", "line", "pathFill", "pathStroke"})
+    public String shape;
     private DrawCommand command;
 
     @Setup

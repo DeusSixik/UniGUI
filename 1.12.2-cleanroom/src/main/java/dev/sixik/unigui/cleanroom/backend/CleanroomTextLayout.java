@@ -5,13 +5,7 @@ import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.math.Transform;
 import dev.sixik.unigui.api.render.DrawCommand;
 import dev.sixik.unigui.api.render.TransformLayer;
-import dev.sixik.unigui.api.text.FontFace;
-import dev.sixik.unigui.api.text.FontMetrics;
-import dev.sixik.unigui.api.text.LinearGradientTextBrush;
-import dev.sixik.unigui.api.text.RichText;
-import dev.sixik.unigui.api.text.SolidTextBrush;
-import dev.sixik.unigui.api.text.TextTransform;
-import dev.sixik.unigui.api.text.TextRun;
+import dev.sixik.unigui.api.text.*;
 import dev.sixik.unigui.impl.render.shaders.SdfTextShaderSources;
 import dev.sixik.unigui.impl.text.SdfGlyphProvider;
 
@@ -43,49 +37,109 @@ final class CleanroomTextLayout {
      */
     static final float PIXEL_SNAP_MAX_SIZE = 18.0f;
     private static final float EPSILON = 0.0001f;
-
-    /**
-     * A glyph already uploaded to an SDF atlas page. Sizes are in base-size pixels, uv in {@code [0, 1]}.
-     */
-    record Glyph(Object page, int width, int height, float advance, float bearingX, float bearingY,
-                 float u0, float v0, float u1, float v1) {
-    }
-
-    /**
-     * Source of atlas glyphs, implemented by the OpenGL atlas.
-     */
-    interface Atlas {
-        /**
-         * @param face      SDF-capable face
-         * @param codePoint character
-         * @return placement in the atlas, or {@code null} if the face has no glyph for it
-         */
-        Glyph glyph(FontFace face, int codePoint);
-    }
-
-    /**
-     * Receiver of laid-out glyphs. Coordinates are command-local, before the command transform.
-     */
-    interface Sink {
-        /**
-         * One SDF glyph quad with its top-left corner at {@code (x, y)}.
-         */
-        void sdfGlyph(Object page, float x, float y, float width, float height,
-                      float u0, float v0, float u1, float v1, TextRun run);
-
-        /**
-         * A string of the same run drawn with a non-SDF face; {@code (x, top)} is the top-left of the first
-         * glyph. When {@code perGlyph} is set the string is a single glyph (tracking or gradient brush).
-         */
-        void vanilla(String text, FontFace face, TextRun run, float x, float top, boolean perGlyph);
-    }
-
+    private static final String[] SINGLE_CHARS = new String[0x800];
+    private final StringBuilder segment = new StringBuilder();
+    private final CleanroomLegacyFormatting.State format = new CleanroomLegacyFormatting.State();
     private float[] lineAscent = new float[8];
     private float[] lineHeight = new float[8];
     private int lineCount;
-    private final StringBuilder segment = new StringBuilder();
-    private final CleanroomLegacyFormatting.State format = new CleanroomLegacyFormatting.State();
     private boolean segmentHasGlyph;
+
+    /**
+     * Copy of {@code run} whose colour is the code colour: a solid brush replaces RGB and keeps the alpha of the
+     * paint and the run, which is what the vanilla font does.
+     */
+    private static TextRun colored(TextRun run, int colorIndex) {
+        int rgb = CleanroomLegacyFormatting.rgb(colorIndex);
+        MutableColor color = MutableColor.rgba(((rgb >> 16) & 255) / 255.0f, ((rgb >> 8) & 255) / 255.0f,
+                (rgb & 255) / 255.0f, 1.0f);
+        return new TextRun("", run.font(), run.pixelSize(), run.color(), new SolidTextBrush(color), run.tracking(),
+                TextTransform.NONE);
+    }
+
+    /**
+     * @param c a character
+     * @return its one-character string; shared for Latin, Greek and Cyrillic, so drawing text glyph by glyph makes
+     * no garbage
+     */
+    static String singleChar(char c) {
+        if (c >= SINGLE_CHARS.length) return String.valueOf(c);
+        String cached = SINGLE_CHARS[c];
+        if (cached == null) {
+            cached = String.valueOf(c);
+            SINGLE_CHARS[c] = cached;
+        }
+        return cached;
+    }
+
+    private static float positive(float value) {
+        return value > 0.0f ? value : TextRun.DEFAULT_PIXEL_SIZE;
+    }
+
+    private static float trackingAdvance(TextRun run) {
+        return Math.max(0.0f, run.tracking()) * run.pixelSize();
+    }
+
+    private static boolean canSnap(DrawCommand command, boolean visualTransform, float size) {
+        return command.textPixelSnap() && !visualTransform && Float.isFinite(size) && size > 0.0f
+                && size <= PIXEL_SNAP_MAX_SIZE;
+    }
+
+    private static boolean axisAligned(float[] affine) {
+        return Math.abs(affine[2]) <= EPSILON && Math.abs(affine[1]) <= EPSILON
+                && Math.abs(affine[0]) > EPSILON && Math.abs(affine[3]) > EPSILON;
+    }
+
+    /**
+     * Snaps a local x so its physical position is a whole pixel.
+     *
+     * @param x      local x
+     * @param affine collapsed transform, {@code a, b, c, d, tx, ty}
+     * @param scale  physical pixels per UI unit along x
+     * @return snapped local x, or {@code x} unchanged for rotated / skewed transforms
+     */
+    static float snapX(float x, float[] affine, float scale) {
+        if (Math.abs(affine[2]) > EPSILON || Math.abs(affine[0]) <= EPSILON) return x;
+        float s = CleanroomRenderMath.sanitizeScale(scale);
+        float screen = x * affine[0] + affine[4];
+        return ((Math.round(screen * s) / s) - affine[4]) / affine[0];
+    }
+
+    /**
+     * Snaps a local y so its physical position is a whole pixel.
+     *
+     * @param y      local y
+     * @param affine collapsed transform, {@code a, b, c, d, tx, ty}
+     * @param scale  physical pixels per UI unit along y
+     * @return snapped local y, or {@code y} unchanged for rotated / skewed transforms
+     */
+    static float snapY(float y, float[] affine, float scale) {
+        if (Math.abs(affine[1]) > EPSILON || Math.abs(affine[3]) <= EPSILON) return y;
+        float s = CleanroomRenderMath.sanitizeScale(scale);
+        float screen = y * affine[3] + affine[5];
+        return ((Math.round(screen * s) / s) - affine[5]) / affine[3];
+    }
+
+    /**
+     * A text with a real position / rotation / scale transform is drawn exactly, never snapped.
+     */
+    private static boolean hasVisualTransform(DrawCommand command) {
+        if (isVisual(command.transform())) return true;
+        Object[] layers = command.transformStackElements();
+        for (int i = 0, size = command.transformStackSize(); i < size; i++) {
+            if (layers[i] instanceof TransformLayer layer && isVisual(layer.transform())) return true;
+        }
+        return false;
+    }
+
+    private static boolean isVisual(Transform transform) {
+        if (transform == null) return false;
+        return Math.abs(transform.position().x()) > EPSILON
+                || Math.abs(transform.position().y()) > EPSILON
+                || Math.abs(transform.rotationDegrees()) > EPSILON
+                || Math.abs(transform.scale().x() - 1.0f) > EPSILON
+                || Math.abs(transform.scale().y() - 1.0f) > EPSILON;
+    }
 
     /**
      * Lays out one command.
@@ -270,100 +324,38 @@ final class CleanroomTextLayout {
     }
 
     /**
-     * Copy of {@code run} whose colour is the code colour: a solid brush replaces RGB and keeps the alpha of the
-     * paint and the run, which is what the vanilla font does.
+     * Source of atlas glyphs, implemented by the OpenGL atlas.
      */
-    private static TextRun colored(TextRun run, int colorIndex) {
-        int rgb = CleanroomLegacyFormatting.rgb(colorIndex);
-        MutableColor color = MutableColor.rgba(((rgb >> 16) & 255) / 255.0f, ((rgb >> 8) & 255) / 255.0f,
-                (rgb & 255) / 255.0f, 1.0f);
-        return new TextRun("", run.font(), run.pixelSize(), run.color(), new SolidTextBrush(color), run.tracking(),
-                TextTransform.NONE);
-    }
-
-    private static final String[] SINGLE_CHARS = new String[0x800];
-
-    /**
-     * @param c a character
-     * @return its one-character string; shared for Latin, Greek and Cyrillic, so drawing text glyph by glyph makes
-     * no garbage
-     */
-    static String singleChar(char c) {
-        if (c >= SINGLE_CHARS.length) return String.valueOf(c);
-        String cached = SINGLE_CHARS[c];
-        if (cached == null) {
-            cached = String.valueOf(c);
-            SINGLE_CHARS[c] = cached;
-        }
-        return cached;
-    }
-
-    private static float positive(float value) {
-        return value > 0.0f ? value : TextRun.DEFAULT_PIXEL_SIZE;
-    }
-
-    private static float trackingAdvance(TextRun run) {
-        return Math.max(0.0f, run.tracking()) * run.pixelSize();
-    }
-
-    private static boolean canSnap(DrawCommand command, boolean visualTransform, float size) {
-        return command.textPixelSnap() && !visualTransform && Float.isFinite(size) && size > 0.0f
-                && size <= PIXEL_SNAP_MAX_SIZE;
-    }
-
-    private static boolean axisAligned(float[] affine) {
-        return Math.abs(affine[2]) <= EPSILON && Math.abs(affine[1]) <= EPSILON
-                && Math.abs(affine[0]) > EPSILON && Math.abs(affine[3]) > EPSILON;
+    interface Atlas {
+        /**
+         * @param face      SDF-capable face
+         * @param codePoint character
+         * @return placement in the atlas, or {@code null} if the face has no glyph for it
+         */
+        Glyph glyph(FontFace face, int codePoint);
     }
 
     /**
-     * Snaps a local x so its physical position is a whole pixel.
-     *
-     * @param x      local x
-     * @param affine collapsed transform, {@code a, b, c, d, tx, ty}
-     * @param scale  physical pixels per UI unit along x
-     * @return snapped local x, or {@code x} unchanged for rotated / skewed transforms
+     * Receiver of laid-out glyphs. Coordinates are command-local, before the command transform.
      */
-    static float snapX(float x, float[] affine, float scale) {
-        if (Math.abs(affine[2]) > EPSILON || Math.abs(affine[0]) <= EPSILON) return x;
-        float s = CleanroomRenderMath.sanitizeScale(scale);
-        float screen = x * affine[0] + affine[4];
-        return ((Math.round(screen * s) / s) - affine[4]) / affine[0];
+    interface Sink {
+        /**
+         * One SDF glyph quad with its top-left corner at {@code (x, y)}.
+         */
+        void sdfGlyph(Object page, float x, float y, float width, float height,
+                      float u0, float v0, float u1, float v1, TextRun run);
+
+        /**
+         * A string of the same run drawn with a non-SDF face; {@code (x, top)} is the top-left of the first
+         * glyph. When {@code perGlyph} is set the string is a single glyph (tracking or gradient brush).
+         */
+        void vanilla(String text, FontFace face, TextRun run, float x, float top, boolean perGlyph);
     }
 
     /**
-     * Snaps a local y so its physical position is a whole pixel.
-     *
-     * @param y      local y
-     * @param affine collapsed transform, {@code a, b, c, d, tx, ty}
-     * @param scale  physical pixels per UI unit along y
-     * @return snapped local y, or {@code y} unchanged for rotated / skewed transforms
+     * A glyph already uploaded to an SDF atlas page. Sizes are in base-size pixels, uv in {@code [0, 1]}.
      */
-    static float snapY(float y, float[] affine, float scale) {
-        if (Math.abs(affine[1]) > EPSILON || Math.abs(affine[3]) <= EPSILON) return y;
-        float s = CleanroomRenderMath.sanitizeScale(scale);
-        float screen = y * affine[3] + affine[5];
-        return ((Math.round(screen * s) / s) - affine[5]) / affine[3];
-    }
-
-    /**
-     * A text with a real position / rotation / scale transform is drawn exactly, never snapped.
-     */
-    private static boolean hasVisualTransform(DrawCommand command) {
-        if (isVisual(command.transform())) return true;
-        Object[] layers = command.transformStackElements();
-        for (int i = 0, size = command.transformStackSize(); i < size; i++) {
-            if (layers[i] instanceof TransformLayer layer && isVisual(layer.transform())) return true;
-        }
-        return false;
-    }
-
-    private static boolean isVisual(Transform transform) {
-        if (transform == null) return false;
-        return Math.abs(transform.position().x()) > EPSILON
-                || Math.abs(transform.position().y()) > EPSILON
-                || Math.abs(transform.rotationDegrees()) > EPSILON
-                || Math.abs(transform.scale().x() - 1.0f) > EPSILON
-                || Math.abs(transform.scale().y() - 1.0f) > EPSILON;
+    record Glyph(Object page, int width, int height, float advance, float bearingX, float bearingY,
+                 float u0, float v0, float u1, float v1) {
     }
 }

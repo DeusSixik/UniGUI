@@ -6,11 +6,7 @@ import net.minecraft.client.renderer.RenderHelper;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.lwjgl.BufferUtils;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL14;
-import org.lwjgl.opengl.GL15;
-import org.lwjgl.opengl.GL20;
-import org.lwjgl.opengl.GL30;
+import org.lwjgl.opengl.*;
 
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
@@ -51,76 +47,6 @@ final class CleanroomGlState {
     private int blendDstAlpha;
     private int shadeModel;
     private boolean captured;
-
-    /**
-     * Reads the current GL state so that {@link #restore()} can put it back.
-     */
-    void capture() {
-        blend = GL11.glIsEnabled(GL11.GL_BLEND);
-        texture2d = GL11.glIsEnabled(GL11.GL_TEXTURE_2D);
-        alphaTest = GL11.glIsEnabled(GL11.GL_ALPHA_TEST);
-        depthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
-        lighting = GL11.glIsEnabled(GL11.GL_LIGHTING);
-        cull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
-        scissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
-        blendSrcRgb = GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB);
-        blendDstRgb = GL11.glGetInteger(GL14.GL_BLEND_DST_RGB);
-        blendSrcAlpha = GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA);
-        blendDstAlpha = GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA);
-        shadeModel = GL11.glGetInteger(GL11.GL_SHADE_MODEL);
-
-        ints.clear();
-        GL11.glGetIntegerv(GL11.GL_SCISSOR_BOX, ints);
-        for (int i = 0; i < 4; i++) scissorBox[i] = ints.get(i);
-        floats.clear();
-        GL11.glGetFloatv(GL11.GL_CURRENT_COLOR, floats);
-        for (int i = 0; i < 4; i++) color[i] = floats.get(i);
-        captured = true;
-    }
-
-    /**
-     * Puts back everything read by {@link #capture()}; does nothing if nothing was captured.
-     */
-    void restore() {
-        if (!captured) return;
-        captured = false;
-        setBlend(blend);
-        GlStateManager.tryBlendFuncSeparate(blendSrcRgb, blendDstRgb, blendSrcAlpha, blendDstAlpha);
-        if (texture2d) GlStateManager.enableTexture2D();
-        else GlStateManager.disableTexture2D();
-        if (alphaTest) GlStateManager.enableAlpha();
-        else GlStateManager.disableAlpha();
-        if (depthTest) GlStateManager.enableDepth();
-        else GlStateManager.disableDepth();
-        if (lighting) GlStateManager.enableLighting();
-        else GlStateManager.disableLighting();
-        if (cull) GlStateManager.enableCull();
-        else GlStateManager.disableCull();
-        GlStateManager.shadeModel(shadeModel);
-        GlStateManager.color(color[0], color[1], color[2], color[3]);
-        GL11.glScissor(scissorBox[0], scissorBox[1], scissorBox[2], scissorBox[3]);
-        if (scissor) GL11.glEnable(GL11.GL_SCISSOR_TEST);
-        else GL11.glDisable(GL11.GL_SCISSOR_TEST);
-    }
-
-    /**
-     * Puts GL into the state every UniGUI draw command assumes: alpha blending, smooth shading, no depth, lighting, culling or scissor.
-     */
-    void applyUiDefaults() {
-        GlStateManager.matrixMode(GL11.GL_MODELVIEW);
-        GlStateManager.enableBlend();
-        blend(BlendMode.NORMAL);
-        GlStateManager.disableDepth();
-        GlStateManager.disableLighting();
-        GlStateManager.disableCull();
-        GlStateManager.disableAlpha();
-        GlStateManager.enableTexture2D();
-        // Vanilla leaves GL_FLAT active in the GUI: a triangle would take the color of its last vertex, which breaks
-        // the per-vertex coverage alpha of anti-aliased paths and gradient meshes.
-        GlStateManager.shadeModel(GL11.GL_SMOOTH);
-        GlStateManager.color(1.0f, 1.0f, 1.0f, 1.0f);
-        GL11.glDisable(GL11.GL_SCISSOR_TEST);
-    }
 
     /**
      * Brings GL back to the UI state after vanilla drawing code (items, entities, tooltips), which leaves lighting,
@@ -214,6 +140,81 @@ final class CleanroomGlState {
         }
     }
 
+    private static void setBlend(boolean enabled) {
+        if (enabled) GlStateManager.enableBlend();
+        else GlStateManager.disableBlend();
+    }
+
+    /**
+     * Reads the current GL state so that {@link #restore()} can put it back.
+     */
+    void capture() {
+        blend = GL11.glIsEnabled(GL11.GL_BLEND);
+        texture2d = GL11.glIsEnabled(GL11.GL_TEXTURE_2D);
+        alphaTest = GL11.glIsEnabled(GL11.GL_ALPHA_TEST);
+        depthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
+        lighting = GL11.glIsEnabled(GL11.GL_LIGHTING);
+        cull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
+        scissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
+        blendSrcRgb = GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB);
+        blendDstRgb = GL11.glGetInteger(GL14.GL_BLEND_DST_RGB);
+        blendSrcAlpha = GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA);
+        blendDstAlpha = GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA);
+        shadeModel = GL11.glGetInteger(GL11.GL_SHADE_MODEL);
+
+        ints.clear();
+        GL11.glGetIntegerv(GL11.GL_SCISSOR_BOX, ints);
+        for (int i = 0; i < 4; i++) scissorBox[i] = ints.get(i);
+        floats.clear();
+        GL11.glGetFloatv(GL11.GL_CURRENT_COLOR, floats);
+        for (int i = 0; i < 4; i++) color[i] = floats.get(i);
+        captured = true;
+    }
+
+    /**
+     * Puts back everything read by {@link #capture()}; does nothing if nothing was captured.
+     */
+    void restore() {
+        if (!captured) return;
+        captured = false;
+        setBlend(blend);
+        GlStateManager.tryBlendFuncSeparate(blendSrcRgb, blendDstRgb, blendSrcAlpha, blendDstAlpha);
+        if (texture2d) GlStateManager.enableTexture2D();
+        else GlStateManager.disableTexture2D();
+        if (alphaTest) GlStateManager.enableAlpha();
+        else GlStateManager.disableAlpha();
+        if (depthTest) GlStateManager.enableDepth();
+        else GlStateManager.disableDepth();
+        if (lighting) GlStateManager.enableLighting();
+        else GlStateManager.disableLighting();
+        if (cull) GlStateManager.enableCull();
+        else GlStateManager.disableCull();
+        GlStateManager.shadeModel(shadeModel);
+        GlStateManager.color(color[0], color[1], color[2], color[3]);
+        GL11.glScissor(scissorBox[0], scissorBox[1], scissorBox[2], scissorBox[3]);
+        if (scissor) GL11.glEnable(GL11.GL_SCISSOR_TEST);
+        else GL11.glDisable(GL11.GL_SCISSOR_TEST);
+    }
+
+    /**
+     * Puts GL into the state every UniGUI draw command assumes: alpha blending, smooth shading, no depth, lighting, culling or scissor.
+     */
+    void applyUiDefaults() {
+        GlStateManager.matrixMode(GL11.GL_MODELVIEW);
+        GlStateManager.enableBlend();
+        blend(BlendMode.NORMAL);
+        GlStateManager.disableDepth();
+        GlStateManager.disableLighting();
+        GlStateManager.disableCull();
+        GlStateManager.disableAlpha();
+        GlStateManager.enableTexture2D();
+        // Vanilla leaves GL_FLAT active in the GUI: a triangle would take the color of its last vertex, which breaks
+        // the per-vertex coverage alpha of anti-aliased paths and gradient meshes.
+        GlStateManager.shadeModel(GL11.GL_SMOOTH);
+        GlStateManager.color(1.0f, 1.0f, 1.0f, 1.0f);
+        GL11.glDisable(GL11.GL_SCISSOR_TEST);
+    }
+
     /**
      * Bindings a shader pass changes: the current program, the vertex array object, the {@code GL_ARRAY_BUFFER}
      * binding and the 2D texture of the active unit (restored through {@link GlStateManager} so its cache stays valid). Vanilla 1.12.2 never uses VAOs, so the previous VAO is
@@ -244,10 +245,5 @@ final class CleanroomGlState {
             GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, arrayBuffer);
             GlStateManager.bindTexture(texture);
         }
-    }
-
-    private static void setBlend(boolean enabled) {
-        if (enabled) GlStateManager.enableBlend();
-        else GlStateManager.disableBlend();
     }
 }

@@ -7,9 +7,7 @@ import dev.sixik.unigui.xaml.format.XamlFormat;
 import dev.sixik.unigui.xaml.snapshot.Snapshotter;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Контейнеры, у которых {@code children()} отдаёт внутренние части: вкладки, окна, меню, раскрывающиеся панели.
@@ -46,6 +44,20 @@ final class SnapshotContainerTest {
                 <WrapPanel id="wrap"><Label id="wrapped" text="w"/></WrapPanel>
             </VBox>
             """;
+
+    private static UiNode child(UiNode parent, String id) {
+        for (UiNode node : parent.children()) {
+            UiValue value = node.property("id").map(UiProperty::value).orElse(null);
+            if (value instanceof UiValue.Literal literal && literal.text().equals(id)) return node;
+        }
+        throw new AssertionError("no child with id " + id + " under " + parent);
+    }
+
+    private static java.util.List<String> ids(UiNode node) {
+        return node.children().stream()
+                .map(child -> child.property("id").map(p -> ((UiValue.Literal) p.value()).text()).orElse("<none>"))
+                .toList();
+    }
 
     @Test
     void everyContainerKindRoundTripsAndReachesAFixedPoint() {
@@ -101,19 +113,5 @@ final class SnapshotContainerTest {
         assertTrue(result.diagnostics().get(0).contains("DockingRoot")
                 && result.diagnostics().get(0).contains("not saved"), result.diagnostics().toString());
         assertTrue(result.document().root().children().isEmpty());
-    }
-
-    private static UiNode child(UiNode parent, String id) {
-        for (UiNode node : parent.children()) {
-            UiValue value = node.property("id").map(UiProperty::value).orElse(null);
-            if (value instanceof UiValue.Literal literal && literal.text().equals(id)) return node;
-        }
-        throw new AssertionError("no child with id " + id + " under " + parent);
-    }
-
-    private static java.util.List<String> ids(UiNode node) {
-        return node.children().stream()
-                .map(child -> child.property("id").map(p -> ((UiValue.Literal) p.value()).text()).orElse("<none>"))
-                .toList();
     }
 }

@@ -22,19 +22,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 final class TemplateListTest {
-    record Product(String id, String name, int price) {
-    }
-
-    record Wrapper(Product product) {
-    }
-
     private static final String CARD = """
             <Component x:Name="RowCard" xmlns:x="https://unigui.dev/xaml">
               <Component.Contract>
@@ -44,7 +34,6 @@ final class TemplateListTest {
               <Label id="title" text="{Param Title}"/>
             </Component>
             """;
-
     private static final String LIST = """
             <VirtualListView id="list" itemHeight="20" overscan="0" items="{Binding catalog}">
               <VirtualListView.ItemTemplate>
@@ -52,9 +41,12 @@ final class TemplateListTest {
               </VirtualListView.ItemTemplate>
             </VirtualListView>
             """;
-
     private XamlObservableList<Product> catalog;
     private XamlBindingContext data;
+
+    private static String titleOf(Widget root, String key) {
+        return Components.byKey(root, key).map(card -> (String) card.get("Title")).orElse(null);
+    }
 
     @BeforeEach
     void setUp() {
@@ -75,12 +67,6 @@ final class TemplateListTest {
         return list;
     }
 
-    private static String titleOf(Widget root, String key) {
-        return Components.byKey(root, key).map(card -> (String) card.get("Title")).orElse(null);
-    }
-
-    // ------------------------------------------------------------------ список
-
     @Test
     void onlyVisibleRowsAreBuiltFromTheTemplate() {
         VirtualListView list = load(LIST);
@@ -88,7 +74,7 @@ final class TemplateListTest {
         assertTrue(list.realizedCount() <= 4, "only the visible rows exist, not 1000: " + list.realizedCount());
         assertEquals("Item 0", titleOf(list, "p0"));
         assertEquals("Item 2", titleOf(list, "p2"));
-        assertEquals(null, titleOf(list, "p500"), "off-screen rows do not exist yet");
+        assertNull(titleOf(list, "p500"), "off-screen rows do not exist yet");
         assertEquals(2, ((Integer) Components.byKey(list, "p2").orElseThrow().get("Price")).intValue(),
                 "{Item price} fed an int parameter");
     }
@@ -107,6 +93,8 @@ final class TemplateListTest {
         assertEquals("C", titleOf(list, "c"));
     }
 
+    // ------------------------------------------------------------------ список
+
     @Test
     void removingAndReplacingRefreshesTheRows() {
         catalog.setAll(List.of(new Product("a", "A", 1), new Product("b", "B", 2), new Product("c", "C", 3)));
@@ -115,7 +103,7 @@ final class TemplateListTest {
         catalog.remove(0);
         list.arrange(new MutableRect(0.0f, 0.0f, 200.0f, 60.0f));
         assertEquals(2, list.itemCount());
-        assertEquals(null, titleOf(list, "a"));
+        assertNull(titleOf(list, "a"));
         assertEquals("B", titleOf(list, "b"));
 
         catalog.set(0, new Product("b", "B renamed", 9));
@@ -151,8 +139,6 @@ final class TemplateListTest {
         assertEquals(1000, list.itemCount(), "the first view is independent");
     }
 
-    // ------------------------------------------------------------------ путь элемента
-
     @Test
     void itemPathsReadMapsNestedRecordsAndWholeValues() {
         XamlBindingContext mixed = XamlBindingContext.empty().list("catalog", List.of(
@@ -169,12 +155,12 @@ final class TemplateListTest {
         assertEquals(2, list.realizedCount());
 
         VirtualListView nested = Xaml.load("""
-                <VirtualListView itemHeight="20" overscan="0" items="{Binding catalog}">
-                  <VirtualListView.ItemTemplate>
-                    <RowCard key="{Item product.id}" Title="{Item product.name}"/>
-                  </VirtualListView.ItemTemplate>
-                </VirtualListView>
-                """, VirtualListView.class,
+                        <VirtualListView itemHeight="20" overscan="0" items="{Binding catalog}">
+                          <VirtualListView.ItemTemplate>
+                            <RowCard key="{Item product.id}" Title="{Item product.name}"/>
+                          </VirtualListView.ItemTemplate>
+                        </VirtualListView>
+                        """, VirtualListView.class,
                 LoadOptions.DEFAULT.bindingContext(XamlBindingContext.empty().list("catalog",
                         List.of(new Wrapper(new Product("w1", "Nested", 3))))));
         nested.arrange(new MutableRect(0.0f, 0.0f, 200.0f, 60.0f));
@@ -195,7 +181,7 @@ final class TemplateListTest {
         assertTrue(failure.getMessage().contains("no property 'nmae'"), failure.getMessage());
     }
 
-    // ------------------------------------------------------------------ ошибки в документе
+    // ------------------------------------------------------------------ путь элемента
 
     @Test
     void mistakesInTheTemplateAreFoundWhenTheDocumentLoads() {
@@ -225,6 +211,8 @@ final class TemplateListTest {
                 </VirtualListView>"""));
     }
 
+    // ------------------------------------------------------------------ ошибки в документе
+
     @Test
     void itemOutsideATemplateIsRejected() {
         XamlLoadException failure = assertThrows(XamlLoadException.class,
@@ -247,8 +235,6 @@ final class TemplateListTest {
         assertFalse(bad.valid());
         assertTrue(bad.diagnostics().get(0).message().contains("Unknown attribute 'Titel'"));
     }
-
-    // ------------------------------------------------------------------ привязки внутри шаблона
 
     @Test
     void bindingsInsideARowAreReleasedWhenTheRowIsDisposed() {
@@ -274,8 +260,6 @@ final class TemplateListTest {
         assertEquals("busy", label.text(), "a disposed row no longer listens");
     }
 
-    // ------------------------------------------------------------------ сохранение
-
     @Test
     void theTemplateIsSavedAndReloadedUnchanged() {
         VirtualListView list = Xaml.load(LIST, VirtualListView.class, LoadOptions.DEFAULT.bindingContext(data));
@@ -294,7 +278,7 @@ final class TemplateListTest {
         assertEquals(text, again, "saving is a fixed point");
     }
 
-    // ------------------------------------------------------------------ наблюдаемый список
+    // ------------------------------------------------------------------ привязки внутри шаблона
 
     @Test
     void observableListReportsEachKindOfChange() {
@@ -323,5 +307,15 @@ final class TemplateListTest {
         subscription.unsubscribe();
         list.add("silent");
         assertEquals(7, seen.size());
+    }
+
+    // ------------------------------------------------------------------ сохранение
+
+    record Product(String id, String name, int price) {
+    }
+
+    // ------------------------------------------------------------------ наблюдаемый список
+
+    record Wrapper(Product product) {
     }
 }

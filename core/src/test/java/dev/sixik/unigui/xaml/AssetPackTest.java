@@ -24,21 +24,12 @@ import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 final class AssetPackTest {
     private static final PackManifest MANIFEST = new PackManifest("mymod:shop", "1.2.0", "Shop UI", "Catalog");
 
     private final List<PackInstallation> installations = new ArrayList<>();
-
-    @AfterEach
-    void cleanUp() {
-        installations.forEach(PackInstallation::close);
-    }
 
     private static AssetPackWriter shop() {
         return new AssetPackWriter(MANIFEST)
@@ -60,17 +51,39 @@ final class AssetPackTest {
                 .add("textures/icons/sword.png", new byte[]{1, 2, 3});
     }
 
+    private static byte[] zip(String name, byte[] data) {
+        try {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            try (ZipOutputStream zip = new ZipOutputStream(out)) {
+                zip.putNextEntry(new ZipEntry("pack.xaml"));
+                zip.write(MANIFEST.toXaml().getBytes(StandardCharsets.UTF_8));
+                zip.closeEntry();
+                zip.putNextEntry(new ZipEntry(name));
+                zip.write(data);
+                zip.closeEntry();
+            }
+            return out.toByteArray();
+        } catch (IOException failure) {
+            throw new IllegalStateException(failure);
+        }
+    }
+
+    @AfterEach
+    void cleanUp() {
+        installations.forEach(PackInstallation::close);
+    }
+
     private AssetPack pack() {
         return AssetPack.read(shop().toBytes());
     }
+
+    // ------------------------------------------------------------------ чтение и запись
 
     private PackInstallation install(AssetPack pack) {
         PackInstallation installation = pack.install();
         installations.add(installation);
         return installation;
     }
-
-    // ------------------------------------------------------------------ чтение и запись
 
     @Test
     void aPackSurvivesAWriteAndReadRoundTrip() {
@@ -99,6 +112,8 @@ final class AssetPackTest {
         assertArrayEquals(forward.toBytes(), reversed.toBytes());
     }
 
+    // ------------------------------------------------------------------ установка
+
     @Test
     void aPackCanBeWrittenToAFile() throws IOException {
         java.nio.file.Path file = java.nio.file.Files.createTempFile("unigui-pack", ".zip");
@@ -109,8 +124,6 @@ final class AssetPackTest {
             java.nio.file.Files.deleteIfExists(file);
         }
     }
-
-    // ------------------------------------------------------------------ установка
 
     @Test
     void installingRegistersStructsInDependencyOrderAndComponentsUnderThePackId() {
@@ -149,6 +162,8 @@ final class AssetPackTest {
         assertEquals(List.of("mymod:shop/card"), installation.components(), "the healthy component was installed");
     }
 
+    // ------------------------------------------------------------------ экраны и текстуры
+
     @Test
     void requireCleanRefusesAndUndoesAPartialInstall() {
         AssetPack pack = AssetPack.read(shop().add("components/broken.xaml", "<Nope/>").toBytes());
@@ -156,8 +171,6 @@ final class AssetPackTest {
         assertTrue(failure.getMessage().contains("components/broken.xaml"), failure.getMessage());
         assertTrue(Components.find("mymod:shop/card").isEmpty(), "nothing is left behind");
     }
-
-    // ------------------------------------------------------------------ экраны и текстуры
 
     @Test
     void aPackScreenLoadsAndItsTexturesComeFromThePack() {
@@ -178,33 +191,16 @@ final class AssetPackTest {
         resolver.resolve("icons/sword.png", 16, 16, null);
         var outside = resolver.resolve("minecraft:stone", 16, 16, null);
         assertEquals(List.of("icons/sword.png:3"), decoded, "the pack texture was decoded from its bytes");
-        assertEquals("fallback:minecraft:stone", ((SimpleTextureHandle) outside).id(), "other ids go to the fallback");
+        assertEquals("fallback:minecraft:stone", outside.id(), "other ids go to the fallback");
     }
+
+    // ------------------------------------------------------------------ защита и паспорт
 
     @Test
     void aMissingScreenListsTheAvailableOnes() {
         XamlLoadException failure = assertThrows(XamlLoadException.class,
                 () -> pack().screen("nope", LoadOptions.DEFAULT, null));
         assertTrue(failure.getMessage().contains("screens/main.xaml"), failure.getMessage());
-    }
-
-    // ------------------------------------------------------------------ защита и паспорт
-
-    private static byte[] zip(String name, byte[] data) {
-        try {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            try (ZipOutputStream zip = new ZipOutputStream(out)) {
-                zip.putNextEntry(new ZipEntry("pack.xaml"));
-                zip.write(MANIFEST.toXaml().getBytes(StandardCharsets.UTF_8));
-                zip.closeEntry();
-                zip.putNextEntry(new ZipEntry(name));
-                zip.write(data);
-                zip.closeEntry();
-            }
-            return out.toByteArray();
-        } catch (IOException failure) {
-            throw new IllegalStateException(failure);
-        }
     }
 
     @Test

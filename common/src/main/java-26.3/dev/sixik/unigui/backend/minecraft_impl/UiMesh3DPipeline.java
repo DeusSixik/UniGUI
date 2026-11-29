@@ -1,15 +1,7 @@
 package dev.sixik.unigui.backend.minecraft_impl;
 
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
-import com.mojang.renderpearl.api.pipeline.BlendFunction;
-import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.DepthStencilState;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.pipeline.CompareOp;
-import com.mojang.renderpearl.api.pipeline.PolygonMode;
-import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.renderpearl.api.pipeline.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.rendertype.TextureTransform;
 import net.minecraft.resources.Identifier;
@@ -34,10 +26,6 @@ final class UiMesh3DPipeline {
      */
     private static final LinkedHashMap<SurfaceKey, UiCustomPipeline> SURFACES =
             new LinkedHashMap<>(16, 0.75f, true);
-    /**
-     * Unique suffix for advanced shader and pipeline names, even after a cache eviction.
-     */
-    private static long nextSurfaceId;
     /**
      * std140 блок матриц, света и материала.
      */
@@ -85,7 +73,6 @@ final class UiMesh3DPipeline {
      * Инстансированный пайплайн с текстурой.
      */
     private static final UiCustomPipeline INSTANCED_TEXTURED = create(true, true);
-
     /**
      * Depth-tested wireframe edges.
      */
@@ -94,6 +81,10 @@ final class UiMesh3DPipeline {
      * Wireframe edges drawn over the whole scene.
      */
     private static final UiCustomPipeline WIRE_OVERLAY = createWire(false);
+    /**
+     * Unique suffix for advanced shader and pipeline names, even after a cache eviction.
+     */
+    private static long nextSurfaceId;
 
     private UiMesh3DPipeline() {
     }
@@ -244,26 +235,6 @@ final class UiMesh3DPipeline {
     }
 
     /**
-     * Identifies a surface program independently of shader parameters and blending.
-     *
-     * @param textured        whether GLSL samples the base texture
-     * @param shadowPass      whether the fragment stage only contributes shadow depth
-     * @param receiveShadow   whether GLSL samples directional shadows
-     * @param nativeCutoff    whether translucent fragments have a native alpha cutoff
-     * @param integratedGlint whether GLSL samples a separate foil texture
-     * @param glintOverlay    whether the only color output is animated foil
-     * @param depthEqual      whether a matching base surface must have written depth
-     * @param localLights     whether to accumulate point and spot lights
-     * @param masks           number of projected texture samplers
-     * @param spotShadows     number of perspective depth samplers
-     * @param source          optional GLSL function definition
-     */
-    private record SurfaceKey(boolean textured, boolean shadowPass, boolean receiveShadow, boolean nativeCutoff,
-                              boolean integratedGlint, boolean glintOverlay, boolean depthEqual,
-                              boolean localLights, int masks, int spotShadows, String source) {
-    }
-
-    /**
      * Создаёт кэш пайплайна с собственным источником GLSL.
      *
      * @param textured  нужен ли сэмплер.
@@ -331,5 +302,25 @@ final class UiMesh3DPipeline {
                                 depthTested ? CompareOp.GREATER_THAN_OR_EQUAL : CompareOp.ALWAYS_PASS, false))
                         .withCull(false)
                         .build());
+    }
+
+    /**
+     * Identifies a surface program independently of shader parameters and blending.
+     *
+     * @param textured        whether GLSL samples the base texture
+     * @param shadowPass      whether the fragment stage only contributes shadow depth
+     * @param receiveShadow   whether GLSL samples directional shadows
+     * @param nativeCutoff    whether translucent fragments have a native alpha cutoff
+     * @param integratedGlint whether GLSL samples a separate foil texture
+     * @param glintOverlay    whether the only color output is animated foil
+     * @param depthEqual      whether a matching base surface must have written depth
+     * @param localLights     whether to accumulate point and spot lights
+     * @param masks           number of projected texture samplers
+     * @param spotShadows     number of perspective depth samplers
+     * @param source          optional GLSL function definition
+     */
+    private record SurfaceKey(boolean textured, boolean shadowPass, boolean receiveShadow, boolean nativeCutoff,
+                              boolean integratedGlint, boolean glintOverlay, boolean depthEqual,
+                              boolean localLights, int masks, int spotShadows, String source) {
     }
 }

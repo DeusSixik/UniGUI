@@ -12,6 +12,24 @@ public final class Viewport2DSelfTest {
         System.out.println("Viewport2DSelfTest passed");
     }
 
+    private static void assertClose(float expected, float actual, String message) {
+        if (Math.abs(expected - actual) > EPSILON) {
+            throw new AssertionError(message + ": expected " + expected + ", got " + actual);
+        }
+    }
+
+    private static void assertFinite(float value, String message) {
+        if (!Float.isFinite(value)) {
+            throw new AssertionError(message + ": got " + value);
+        }
+    }
+
+    private static void assertTrue(boolean value, String message) {
+        if (!value) {
+            throw new AssertionError(message);
+        }
+    }
+
     private void run() {
         projectionRoundTrips();
         zoomRangeClamps();
@@ -88,23 +106,5 @@ public final class Viewport2DSelfTest {
         assertClose(3.0f, change.newX(), "new x");
         assertClose(4.0f, change.newY(), "new y");
         assertClose(2.0f, change.newZoom(), "new zoom");
-    }
-
-    private static void assertClose(float expected, float actual, String message) {
-        if (Math.abs(expected - actual) > EPSILON) {
-            throw new AssertionError(message + ": expected " + expected + ", got " + actual);
-        }
-    }
-
-    private static void assertFinite(float value, String message) {
-        if (!Float.isFinite(value)) {
-            throw new AssertionError(message + ": got " + value);
-        }
-    }
-
-    private static void assertTrue(boolean value, String message) {
-        if (!value) {
-            throw new AssertionError(message);
-        }
     }
 }

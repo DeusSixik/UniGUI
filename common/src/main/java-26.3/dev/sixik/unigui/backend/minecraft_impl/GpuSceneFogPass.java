@@ -5,11 +5,7 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
-import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.pipeline.UniformType;
+import com.mojang.renderpearl.api.pipeline.*;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import dev.sixik.unigui.api.math.Frustum3D;
 import dev.sixik.unigui.api.math.Mat4View;
@@ -57,6 +53,36 @@ final class GpuSceneFogPass implements SceneFogPass {
      * Reusable half-resolution medium color and transmittance.
      */
     private MinecraftRenderTarget scratch;
+
+    /**
+     * Assembles a RenderPearl program that binds only the resources used by the shader.
+     *
+     * @param blend whether this is the compositing pass
+     * @param flags texture bindings for the integration pass
+     * @return backed shader variant
+     */
+    private static UiCustomPipeline pipeline(boolean blend, int flags) {
+        String name = blend ? "scene_fog_composite" : "scene_fog_integrate_" + flags;
+        Identifier shader = Identifier.fromNamespaceAndPath("unigui", name);
+        var layout = BindGroupLayout.builder().withUniform("SceneFog", UniformType.UNIFORM_BUFFER)
+                .withUniform("FogSceneDepth", UniformType.COMBINED_IMAGE_SAMPLER);
+        if (blend) layout.withUniform("FogIntegrated", UniformType.COMBINED_IMAGE_SAMPLER);
+        if ((flags & SceneFogShaders.SPOT) != 0) layout.withUniform("SceneLocalLights", UniformType.UNIFORM_BUFFER);
+        if ((flags & SceneFogShaders.MASK) != 0) layout.withUniform("FogSpotMask", UniformType.COMBINED_IMAGE_SAMPLER);
+        if ((flags & SceneFogShaders.SHADOW) != 0)
+            layout.withUniform("FogSpotDepth", UniformType.COMBINED_IMAGE_SAMPLER);
+        var bindings = layout.build();
+        return new UiCustomPipeline(name, shader, SceneFogShaders.vertex(blend),
+                blend ? SceneFogShaders.COMPOSITE : SceneFogShaders.integrate(flags),
+                mode -> RenderPipeline.builder()
+                        .withLocation(Identifier.fromNamespaceAndPath("unigui", "pipeline/" + name))
+                        .withVertexShader(shader).withFragmentShader(shader)
+                        .withBindGroupLayout(bindings).withCull(false)
+                        .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+                        .withVertexBinding(0, DefaultVertexFormat.POSITION)
+                        .withColorTargetState(blend ? new ColorTargetState(mode.function()) : ColorTargetState.DEFAULT)
+                        .build());
+    }
 
     /**
      * {@inheritDoc}
@@ -134,36 +160,6 @@ final class GpuSceneFogPass implements SceneFogPass {
             if (previous != null) RenderSystem.queueFencedTask(previous::close);
         }
         return scratch.gpuTarget();
-    }
-
-    /**
-     * Assembles a RenderPearl program that binds only the resources used by the shader.
-     *
-     * @param blend whether this is the compositing pass
-     * @param flags texture bindings for the integration pass
-     * @return backed shader variant
-     */
-    private static UiCustomPipeline pipeline(boolean blend, int flags) {
-        String name = blend ? "scene_fog_composite" : "scene_fog_integrate_" + flags;
-        Identifier shader = Identifier.fromNamespaceAndPath("unigui", name);
-        var layout = BindGroupLayout.builder().withUniform("SceneFog", UniformType.UNIFORM_BUFFER)
-                .withUniform("FogSceneDepth", UniformType.COMBINED_IMAGE_SAMPLER);
-        if (blend) layout.withUniform("FogIntegrated", UniformType.COMBINED_IMAGE_SAMPLER);
-        if ((flags & SceneFogShaders.SPOT) != 0) layout.withUniform("SceneLocalLights", UniformType.UNIFORM_BUFFER);
-        if ((flags & SceneFogShaders.MASK) != 0) layout.withUniform("FogSpotMask", UniformType.COMBINED_IMAGE_SAMPLER);
-        if ((flags & SceneFogShaders.SHADOW) != 0)
-            layout.withUniform("FogSpotDepth", UniformType.COMBINED_IMAGE_SAMPLER);
-        var bindings = layout.build();
-        return new UiCustomPipeline(name, shader, SceneFogShaders.vertex(blend),
-                blend ? SceneFogShaders.COMPOSITE : SceneFogShaders.integrate(flags),
-                mode -> RenderPipeline.builder()
-                        .withLocation(Identifier.fromNamespaceAndPath("unigui", "pipeline/" + name))
-                        .withVertexShader(shader).withFragmentShader(shader)
-                        .withBindGroupLayout(bindings).withCull(false)
-                        .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
-                        .withVertexBinding(0, DefaultVertexFormat.POSITION)
-                        .withColorTargetState(blend ? new ColorTargetState(mode.function()) : ColorTargetState.DEFAULT)
-                        .build());
     }
 
     /**

@@ -14,7 +14,7 @@ class RayTest {
     @CsvSource({"0,0,0,-1,2", "0,0,-2.5,-1,0", "1,1,0,-1,2",
             "2,0,0,-1,Infinity", "0,0,0,1,Infinity", "0,0,-5,1,2"})
     void intersectAabb_axesAndBoundaries_returnsFirstNonnegativeDistance(float x, float y, float z,
-                                                                        double dz, double expected) {
+                                                                         double dz, double expected) {
         Ray ray = new Ray();
         assertTrue(ray.set(new MutableVec3(x, y, z), 0, 0, dz));
         assertEquals(expected, ray.intersectAabb(new MutableVec3(-1, -1, -3), new MutableVec3(1, 1, -2)), EPS);
@@ -73,7 +73,9 @@ class RayTest {
         assertEquals(-2.0f, point.z(), (float) EPS);
     }
 
-    /** Checks that component access preserves the direction precision used by the intersection methods. */
+    /**
+     * Checks that component access preserves the direction precision used by the intersection methods.
+     */
     @Test
     void components_withSubFloatDirection_preserveDoublePrecision() {
         Ray ray = new Ray();

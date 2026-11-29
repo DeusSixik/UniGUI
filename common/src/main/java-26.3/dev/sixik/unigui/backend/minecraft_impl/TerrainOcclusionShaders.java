@@ -1,15 +1,21 @@
 package dev.sixik.unigui.backend.minecraft_impl;
 
-/** GL compute programs for current-frame reversed depth and indexed indirect draws. */
+/**
+ * GL compute programs for current-frame reversed depth and indexed indirect draws.
+ */
 final class TerrainOcclusionShaders {
-    /** Minecraft can expose the compute extensions in a 3.3 context. */
+    /**
+     * Minecraft can expose the compute extensions in a 3.3 context.
+     */
     static final String EXTENSION_HEADER = """
             #version 330 core
             #extension GL_ARB_compute_shader : require
             #extension GL_ARB_shader_storage_buffer_object : require
             """;
 
-    /** Min-reduces the depth buffer into 8-pixel tiles, then reduces pairs of tiles into higher levels. */
+    /**
+     * Min-reduces the depth buffer into 8-pixel tiles, then reduces pairs of tiles into higher levels.
+     */
     static final String REDUCE = """
             layout(local_size_x = 8, local_size_y = 8) in;
             layout(std430, binding = 0) buffer DepthPyramid { float depth[]; };
@@ -39,7 +45,9 @@ final class TerrainOcclusionShaders {
             }
             """;
 
-    /** Projects conservative bounds and writes zero-instance draws for hidden or out-of-frustum meshes. */
+    /**
+     * Projects conservative bounds and writes zero-instance draws for hidden or out-of-frustum meshes.
+     */
     static final String CULL = """
             layout(local_size_x = 64) in;
             struct Bounds { vec4 lo; vec4 hi; uvec4 geometry; };
@@ -54,7 +62,7 @@ final class TerrainOcclusionShaders {
             uniform int Count;
             uniform int Levels;
             uniform ivec3 Pyramid[16];
-
+            
             // NDC is canonical [-1,1]. Minecraft's reversed window depth is (1 - ndc.z) / 2.
             bool visible(Bounds b) {
                 int outside = 63;

@@ -52,6 +52,7 @@ final class SceneFogShaders {
                 #endif
             }
             """;
+
     /**
      * Maps device depth to camera distance and interpolates fog over samples of similar depth.
      */
@@ -87,29 +88,10 @@ final class SceneFogShaders {
                 fragColor = weights > 0.0001 ? result / weights : vec4(0.0);
             }
             """;
-
     /**
      * Complete reverse-depth composite source for the GPU backend.
      */
     static final String COMPOSITE = composite(330, false);
-
-    /**
-     * @param version      GLSL language version
-     * @param forwardDepth whether the sampled depth increases from near to far
-     * @return complete depth-aware composite shader
-     */
-    static String composite(int version, boolean forwardDepth) {
-        return header(version, forwardDepth) + COMPOSITE_BODY;
-    }
-
-    /**
-     * @param version      GLSL language version
-     * @param forwardDepth whether the sampled depth needs conversion to reverse depth
-     * @return GLSL header shared by fog fragment stages
-     */
-    private static String header(int version, boolean forwardDepth) {
-        return "#version " + version + "\n#define FORWARD_DEPTH " + (forwardDepth ? "1\n" : "0\n");
-    }
 
     /**
      * A trilinear hash field with smooth interpolation for drifting fog density.
@@ -131,7 +113,6 @@ final class SceneFogShaders {
                 return mix(mix(lowerY0, lowerY1, t.y), mix(upperY0, upperY1, t.y), t.z);
             }
             """;
-
     /**
      * Intersects the clipped view ray with each local volume. Transforming both ray origin and direction
      * without renormalizing direction preserves its world-distance parameter t. A sphere solves
@@ -169,7 +150,6 @@ final class SceneFogShaders {
                 return interval.y > interval.x ? interval : vec2(0.0);
             }
             """;
-
     /**
      * Samples the same cone, projected texture and reverse depth map as surface lighting.
      * The volume uses isotropic scattering and a single depth tap per integration step.
@@ -216,7 +196,6 @@ final class SceneFogShaders {
                 return color;
             }
             """;
-
     /**
      * Integrates fog front to back. For constant extinction sigma over a segment of length ds,
      * alpha is {@code 1 - exp(-sigma * ds)} and outgoing radiance adds {@code T * alpha * L}, with
@@ -311,6 +290,24 @@ final class SceneFogShaders {
      * Prevents construction of a shader source library.
      */
     private SceneFogShaders() {
+    }
+
+    /**
+     * @param version      GLSL language version
+     * @param forwardDepth whether the sampled depth increases from near to far
+     * @return complete depth-aware composite shader
+     */
+    static String composite(int version, boolean forwardDepth) {
+        return header(version, forwardDepth) + COMPOSITE_BODY;
+    }
+
+    /**
+     * @param version      GLSL language version
+     * @param forwardDepth whether the sampled depth needs conversion to reverse depth
+     * @return GLSL header shared by fog fragment stages
+     */
+    private static String header(int version, boolean forwardDepth) {
+        return "#version " + version + "\n#define FORWARD_DEPTH " + (forwardDepth ? "1\n" : "0\n");
     }
 
     /**

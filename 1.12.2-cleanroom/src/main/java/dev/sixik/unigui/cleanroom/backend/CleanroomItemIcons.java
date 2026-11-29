@@ -47,22 +47,6 @@ final class CleanroomItemIcons {
     private static final int MIN_PIXELS_3D = 32;
     private static final int MAX_PIXELS = 256;
     private static final CleanroomItemIcons SHARED = new CleanroomItemIcons();
-
-    /**
-     * What identifies the picture of an item: the model never depends on count or on durability.
-     */
-    private record ItemKey(Item item, int metadata, NBTTagCompound tag) {
-    }
-
-    private record IconKey(ItemKey item, int pixels) {
-    }
-
-    /**
-     * Result of inspecting an item's model once.
-     */
-    private record Resolved(boolean cacheable, boolean gui3d) {
-    }
-
     private final Map<ItemKey, Resolved> resolved = new LinkedHashMap<>(MODEL_CAPACITY, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<ItemKey, Resolved> eldest) {
@@ -80,19 +64,11 @@ final class CleanroomItemIcons {
     private final IntBuffer scissor = BufferUtils.createIntBuffer(16);
     private int bakesThisFrame;
     private int generation = -1;
-
     private CleanroomItemIcons() {
     }
 
     static CleanroomItemIcons shared() {
         return SHARED;
-    }
-
-    /**
-     * Resets the per-frame bake budget.
-     */
-    void beginFrame() {
-        bakesThisFrame = 0;
     }
 
     /**
@@ -106,6 +82,53 @@ final class CleanroomItemIcons {
         float wanted = Float.isFinite(devicePixels) ? devicePixels : MIN_PIXELS;
         int rounded = (int) Math.ceil(wanted / 16.0f) * 16;
         return Math.max(gui3d ? MIN_PIXELS_3D : MIN_PIXELS, Math.min(MAX_PIXELS, rounded));
+    }
+
+    private static ItemKey key(ItemStack stack) {
+        // Damage is drawn as a separate bar, and tools of every damage share a model.
+        int metadata = stack.isItemStackDamageable() ? 0 : stack.getMetadata();
+        NBTTagCompound tag = stack.getTagCompound();
+        return new ItemKey(stack.getItem(), metadata, tag == null || tag.isEmpty() ? null : tag.copy());
+    }
+
+    private static Resolved inspect(ItemStack stack) {
+        Minecraft minecraft = Minecraft.getMinecraft();
+        try {
+            IBakedModel model = minecraft.getRenderItem().getItemModelWithOverrides(stack, minecraft.world, null);
+            if (model == null) return new Resolved(false, false);
+            boolean safe = !model.isBuiltInRenderer()
+                    && !stack.hasEffect()
+                    && stack.getItem() != Items.CLOCK && stack.getItem() != Items.COMPASS
+                    && stack.getItem().getTileEntityItemStackRenderer() == TileEntityItemStackRenderer.instance
+                    && !hasAnimatedSprite(model);
+            return new Resolved(safe, model.isGui3d());
+        } catch (RuntimeException | LinkageError e) {
+            LOGGER.warn("UniGUI could not inspect the model of {}; it is drawn live", stack.getItem().getRegistryName(),
+                    e);
+            return new Resolved(false, false);
+        }
+    }
+
+    private static boolean hasAnimatedSprite(IBakedModel model) {
+        if (spritesAnimate(model.getQuads(null, null, 0L))) return true;
+        for (EnumFacing facing : EnumFacing.values()) {
+            if (spritesAnimate(model.getQuads(null, facing, 0L))) return true;
+        }
+        return false;
+    }
+
+    private static boolean spritesAnimate(java.util.List<BakedQuad> quads) {
+        for (BakedQuad quad : quads) {
+            if (quad.getSprite() != null && quad.getSprite().hasAnimationMetadata()) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Resets the per-frame bake budget.
+     */
+    void beginFrame() {
+        bakesThisFrame = 0;
     }
 
     /**
@@ -189,46 +212,6 @@ final class CleanroomItemIcons {
         return fresh;
     }
 
-    private static ItemKey key(ItemStack stack) {
-        // Damage is drawn as a separate bar, and tools of every damage share a model.
-        int metadata = stack.isItemStackDamageable() ? 0 : stack.getMetadata();
-        NBTTagCompound tag = stack.getTagCompound();
-        return new ItemKey(stack.getItem(), metadata, tag == null || tag.isEmpty() ? null : tag.copy());
-    }
-
-    private static Resolved inspect(ItemStack stack) {
-        Minecraft minecraft = Minecraft.getMinecraft();
-        try {
-            IBakedModel model = minecraft.getRenderItem().getItemModelWithOverrides(stack, minecraft.world, null);
-            if (model == null) return new Resolved(false, false);
-            boolean safe = !model.isBuiltInRenderer()
-                    && !stack.hasEffect()
-                    && stack.getItem() != Items.CLOCK && stack.getItem() != Items.COMPASS
-                    && stack.getItem().getTileEntityItemStackRenderer() == TileEntityItemStackRenderer.instance
-                    && !hasAnimatedSprite(model);
-            return new Resolved(safe, model.isGui3d());
-        } catch (RuntimeException | LinkageError e) {
-            LOGGER.warn("UniGUI could not inspect the model of {}; it is drawn live", stack.getItem().getRegistryName(),
-                    e);
-            return new Resolved(false, false);
-        }
-    }
-
-    private static boolean hasAnimatedSprite(IBakedModel model) {
-        if (spritesAnimate(model.getQuads(null, null, 0L))) return true;
-        for (EnumFacing facing : EnumFacing.values()) {
-            if (spritesAnimate(model.getQuads(null, facing, 0L))) return true;
-        }
-        return false;
-    }
-
-    private static boolean spritesAnimate(java.util.List<BakedQuad> quads) {
-        for (BakedQuad quad : quads) {
-            if (quad.getSprite() != null && quad.getSprite().hasAnimationMetadata()) return true;
-        }
-        return false;
-    }
-
     /**
      * Renders the stack into a new square target, drawing at a top-left origin so the picture is upright like any
      * other UI image. The framebuffer, viewport, scissor, matrices and GL state of the caller are preserved.
@@ -277,5 +260,20 @@ final class CleanroomItemIcons {
             return null;
         }
         return target;
+    }
+
+    /**
+     * What identifies the picture of an item: the model never depends on count or on durability.
+     */
+    private record ItemKey(Item item, int metadata, NBTTagCompound tag) {
+    }
+
+    private record IconKey(ItemKey item, int pixels) {
+    }
+
+    /**
+     * Result of inspecting an item's model once.
+     */
+    private record Resolved(boolean cacheable, boolean gui3d) {
     }
 }

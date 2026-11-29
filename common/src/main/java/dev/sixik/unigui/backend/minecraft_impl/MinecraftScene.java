@@ -1,36 +1,23 @@
 package dev.sixik.unigui.backend.minecraft_impl;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.docs.WikiThrows;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.math.Aabb;
-import dev.sixik.unigui.api.scene.BlockNode;
-import dev.sixik.unigui.api.scene.BlockSpec;
-import dev.sixik.unigui.api.scene.EntityNode;
-import dev.sixik.unigui.api.scene.ItemNode;
-import dev.sixik.unigui.api.scene.ScenePlatform;
-import dev.sixik.unigui.api.scene.StructureNode;
+import dev.sixik.unigui.api.scene.*;
 import dev.sixik.unigui.impl.xml.minecraft.SceneXmlCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Matrix4fc;
 import org.joml.Vector3f;
@@ -86,6 +73,10 @@ import java.io.InputStream;
                 """))
 public final class MinecraftScene implements ScenePlatform {
     /**
+     * Shared platform instance.
+     */
+    public static final MinecraftScene PLATFORM = new MinecraftScene();
+    /**
      * Direction toward the first of two vanilla world lights. For a unit normal n and directions l0 and l1,
      * illumination is {@code 0.4 + 0.6 * (max(0, n·l0) + max(0, n·l1))}.
      */
@@ -94,30 +85,24 @@ public final class MinecraftScene implements ScenePlatform {
      * Direction toward the second vanilla world light.
      */
     private static final Vector3fc LIGHT_1 = new Vector3f(-0.2f, 1, 0.7f).normalize();
+    /**
+     * Limit for decompressed structure NBT in bytes.
+     */
+    private static final long NBT_LIMIT = 64L * 1024 * 1024;
+    private MinecraftScene() {
+    }
 
     /**
      * Transforms the vanilla world lights into camera space. Item and entity normals go through
      * {@code view * world}, so applying the view rotation to the light directions keeps the lights fixed in world space.
      *
-     * @param view scene view matrix.
+     * @param view   scene view matrix.
      * @param light0 output vector for the first camera-space direction.
      * @param light1 output vector for the second camera-space direction.
      */
     static void lightsInView(Matrix4fc view, Vector3f light0, Vector3f light1) {
         view.transformDirection(LIGHT_0, light0).normalize();
         view.transformDirection(LIGHT_1, light1).normalize();
-    }
-
-    /**
-     * Shared platform instance.
-     */
-    public static final MinecraftScene PLATFORM = new MinecraftScene();
-    /**
-     * Limit for decompressed structure NBT in bytes.
-     */
-    private static final long NBT_LIMIT = 64L * 1024 * 1024;
-
-    private MinecraftScene() {
     }
 
     /**
@@ -207,7 +192,7 @@ public final class MinecraftScene implements ScenePlatform {
      * Reads a structure's block state.
      *
      * @param structure structure bound to this platform.
-     * @param pos local block position.
+     * @param pos       local block position.
      * @return block state, or air for an empty cell.
      */
     @WikiMethod(section = "Structures", sectionOrder = 20, order = 10,
@@ -226,7 +211,7 @@ public final class MinecraftScene implements ScenePlatform {
      * Reads a structure's block state with the layer cutoff applied, for face baking and ambient occlusion.
      *
      * @param structure structure bound to this platform.
-     * @param pos local block position.
+     * @param pos       local block position.
      * @return block state, or air for an empty or hidden cell.
      */
     static BlockState visibleBlock(StructureNode structure, BlockPos pos) {
@@ -238,8 +223,8 @@ public final class MinecraftScene implements ScenePlatform {
      * Sets a cell. Air removes it.
      *
      * @param structure structure bound to this platform.
-     * @param pos local block position.
-     * @param state new block state.
+     * @param pos       local block position.
+     * @param state     new block state.
      * @return the supplied structure.
      */
     @WikiMethod(section = "Structures", sectionOrder = 20, order = 20,
@@ -258,7 +243,7 @@ public final class MinecraftScene implements ScenePlatform {
      * Reads a structure block entity for data changes. Call {@link StructureNode#invalidateContent()} afterward.
      *
      * @param structure structure bound to this platform.
-     * @param pos local block position.
+     * @param pos       local block position.
      * @return block entity, or null if absent.
      */
     @WikiMethod(section = "Native content", sectionOrder = 10, order = 30,
@@ -312,6 +297,57 @@ public final class MinecraftScene implements ScenePlatform {
     }
 
     /**
+     * Reads the resolved stack without copying it.
+     *
+     * @param node item node.
+     * @return resolved stack, or {@link ItemStack#EMPTY}.
+     */
+    static ItemStack renderStack(ItemNode node) {
+        SceneItem item = (SceneItem) node.nativeItem(PLATFORM);
+        return item == null ? ItemStack.EMPTY : item.stack();
+    }
+
+    /**
+     * Reads the renderer's entity wrapper.
+     *
+     * @param node entity node.
+     * @return wrapper, or null.
+     */
+    static SceneEntity handle(EntityNode node) {
+        return (SceneEntity) node.nativeEntity(PLATFORM);
+    }
+
+    /**
+     * Updates a compatible block entity and retains its data and animation.
+     *
+     * @param pos      local block position.
+     * @param state    new block state.
+     * @param previous current block entity, or null.
+     * @return compatible block entity, or null if absent.
+     */
+    static BlockEntity updateBlockEntity(BlockPos pos, BlockState state, BlockEntity previous) {
+        if (previous != null && previous.getType().isValid(state)) {
+            previous.setBlockState(state);
+            return previous;
+        }
+        return state.getBlock() instanceof EntityBlock factory ? factory.newBlockEntity(pos, state) : null;
+    }
+
+    /**
+     * Maps the item's placement to the vanilla model context.
+     *
+     * @param display item placement in the scene.
+     * @return vanilla item display context.
+     */
+    static ItemDisplayContext context(ItemNode.Display display) {
+        return switch (display) {
+            case FIXED -> ItemDisplayContext.FIXED;
+            case GROUND -> ItemDisplayContext.GROUND;
+            case GUI -> ItemDisplayContext.GUI;
+        };
+    }
+
+    /**
      * {@inheritDoc}
      *
      * <p>Searches {@code structure/<path>.nbt} and {@code structures/<path>.nbt} in client resources,
@@ -343,43 +379,6 @@ public final class MinecraftScene implements ScenePlatform {
             if (input != null) return readStructure(input);
         }
         throw new IOException("Unknown structure: " + name);
-    }
-
-    /**
-     * Reads the resolved stack without copying it.
-     *
-     * @param node item node.
-     * @return resolved stack, or {@link ItemStack#EMPTY}.
-     */
-    static ItemStack renderStack(ItemNode node) {
-        SceneItem item = (SceneItem) node.nativeItem(PLATFORM);
-        return item == null ? ItemStack.EMPTY : item.stack();
-    }
-
-    /**
-     * Reads the renderer's entity wrapper.
-     *
-     * @param node entity node.
-     * @return wrapper, or null.
-     */
-    static SceneEntity handle(EntityNode node) {
-        return (SceneEntity) node.nativeEntity(PLATFORM);
-    }
-
-    /**
-     * Updates a compatible block entity and retains its data and animation.
-     *
-     * @param pos local block position.
-     * @param state new block state.
-     * @param previous current block entity, or null.
-     * @return compatible block entity, or null if absent.
-     */
-    static BlockEntity updateBlockEntity(BlockPos pos, BlockState state, BlockEntity previous) {
-        if (previous != null && previous.getType().isValid(state)) {
-            previous.setBlockState(state);
-            return previous;
-        }
-        return state.getBlock() instanceof EntityBlock factory ? factory.newBlockEntity(pos, state) : null;
     }
 
     /**
@@ -465,20 +464,6 @@ public final class MinecraftScene implements ScenePlatform {
     @Override
     public Aabb itemBounds(Object item, ItemNode.Display display) {
         return ((SceneItem) item).bounds(display);
-    }
-
-    /**
-     * Maps the item's placement to the vanilla model context.
-     *
-     * @param display item placement in the scene.
-     * @return vanilla item display context.
-     */
-    static ItemDisplayContext context(ItemNode.Display display) {
-        return switch (display) {
-            case FIXED -> ItemDisplayContext.FIXED;
-            case GROUND -> ItemDisplayContext.GROUND;
-            case GUI -> ItemDisplayContext.GUI;
-        };
     }
 
     /**

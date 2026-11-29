@@ -1,21 +1,29 @@
 package dev.sixik.unigui.backend.minecraft_impl;
 
-/** Soft LRU limits for direct GPU mesh allocations in a scene renderer. */
+/**
+ * Soft LRU limits for direct GPU mesh allocations in a scene renderer.
+ */
 enum SceneMeshCacheBudget {
     DEFAULT(64, 1024),
     TERRAIN(192, 4096),
     PACKED_TERRAIN(448, 12_288);
 
-    /** Recent scene render count during which the packed terrain cache can hold extra meshes. */
+    /**
+     * Recent scene render count during which the packed terrain cache can hold extra meshes.
+     */
     private static final int TERRAIN_RETENTION_PASSES = 600;
-    /** Budget in bytes of vertex and index data, excluding unused space in GPU pages. */
+    /**
+     * Budget in bytes of vertex and index data, excluding unused space in GPU pages.
+     */
     private final long bytes;
-    /** Mesh entry limit. */
+    /**
+     * Mesh entry limit.
+     */
     private final int entries;
 
     /**
      * @param mebibytes soft byte limit in MiB
-     * @param entries soft mesh count limit
+     * @param entries   soft mesh count limit
      */
     SceneMeshCacheBudget(int mebibytes, int entries) {
         this.bytes = mebibytes * 1024L * 1024;
@@ -26,7 +34,7 @@ enum SceneMeshCacheBudget {
      * Checks whether the cache can terminate trimming before inspecting its oldest entry.
      *
      * @param usedBytes currently cached geometry bytes
-     * @param size number of cached meshes
+     * @param size      number of cached meshes
      * @return true if eviction is possible, depending on the oldest mesh's age
      */
     boolean needsTrimming(long usedBytes, int size) {
@@ -40,8 +48,8 @@ enum SceneMeshCacheBudget {
      * geometry and shrinks toward the ordinary terrain budget as old entries expire.
      *
      * @param usedBytes currently cached geometry bytes
-     * @param size number of cached meshes
-     * @param age scene renders since the oldest mesh was last used, zero in the current render
+     * @param size      number of cached meshes
+     * @param age       scene renders since the oldest mesh was last used, zero in the current render
      * @return true if the oldest entry should be evicted
      */
     boolean evictsOldest(long usedBytes, int size, long age) {
@@ -54,7 +62,7 @@ enum SceneMeshCacheBudget {
 
     /**
      * @param usedBytes currently cached geometry bytes
-     * @param size number of cached meshes
+     * @param size      number of cached meshes
      * @return whether either soft limit was exceeded
      */
     private boolean exceedsLimit(long usedBytes, int size) {

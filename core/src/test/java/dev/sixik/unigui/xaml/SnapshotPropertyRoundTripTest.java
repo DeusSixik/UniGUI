@@ -2,8 +2,8 @@ package dev.sixik.unigui.xaml;
 
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.xaml.format.XamlFormat;
-import dev.sixik.unigui.xaml.load.XamlLoader;
 import dev.sixik.unigui.xaml.load.LoadOptions;
+import dev.sixik.unigui.xaml.load.XamlLoader;
 import dev.sixik.unigui.xaml.schema.LoadContext;
 import dev.sixik.unigui.xaml.schema.PropertyInfo;
 import dev.sixik.unigui.xaml.schema.Schema;
@@ -28,7 +28,9 @@ final class SnapshotPropertyRoundTripTest {
     private static final Snapshotter SNAPSHOTTER = new Snapshotter(SCHEMA);
     private static final LoadContext CONTEXT = LoadContext.DEFAULT;
 
-    /** Значение, отличное от того, что у свежего виджета; {@code null}, если подобрать не удалось. */
+    /**
+     * Значение, отличное от того, что у свежего виджета; {@code null}, если подобрать не удалось.
+     */
     private static String sample(PropertyInfo<?, ?> property, String defaultText) {
         Class<?> type = property.valueType();
         String name = property.name().toLowerCase(Locale.ROOT);
@@ -52,7 +54,7 @@ final class SnapshotPropertyRoundTripTest {
             case "MutableRect" -> "0.1 0.2 0.3 0.4";
             case "TextureHandle" -> "test:texture";
             case "ShaderHandle" -> "test:shader";
-            default -> name.isEmpty() ? null : null;
+            default -> null;
         };
     }
 

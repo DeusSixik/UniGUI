@@ -1,22 +1,8 @@
 package dev.sixik.unigui.cleanroom.commands;
 
-import dev.sixik.unigui.backend.shared.LegacySceneDemo;
 import dev.sixik.unigui.api.scene.BlockNode;
-import dev.sixik.unigui.demo.ui.DockingWindowsDemoScreen;
-import dev.sixik.unigui.demo.ui.DominionScreen;
-import dev.sixik.unigui.demo.ui.ForkInSocketMinigameScreen;
-import dev.sixik.unigui.demo.ui.MarkerCullingDemoScreen;
-import dev.sixik.unigui.demo.ui.MarkerScalingDemoScreen;
-import dev.sixik.unigui.demo.ui.OverlayRenderDemo;
-import dev.sixik.unigui.demo.ui.PlugSocketMinigameScreen;
-import dev.sixik.unigui.demo.ui.PostProcessingLayerTestScreen;
-import dev.sixik.unigui.demo.ui.RetroTerminalScreen;
-import dev.sixik.unigui.demo.ui.RibbonRoadsDemoScreen;
-import dev.sixik.unigui.demo.ui.SpannerRhythmMinigameScreen;
-import dev.sixik.unigui.demo.ui.SyncBatteryMinigameScreen;
-import dev.sixik.unigui.demo.ui.TutorialScreen;
-import dev.sixik.unigui.demo.ui.WireConnectionMinigameScreen;
-import dev.sixik.unigui.demo.ui.WrenchNutMinigameScreen;
+import dev.sixik.unigui.backend.shared.LegacySceneDemo;
+import dev.sixik.unigui.demo.ui.*;
 import dev.sixik.unigui.demo.ui.unity.UnityInspectorScreen;
 import dev.sixik.unigui.demo.ui_tests.TestWidgetsScreen;
 import net.minecraft.client.Minecraft;

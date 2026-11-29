@@ -3,19 +3,29 @@ package dev.sixik.unigui.backend.shared;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
-/** Coordinates ownership of a process-wide keyboard repeat flag. */
+/**
+ * Coordinates ownership of a process-wide keyboard repeat flag.
+ */
 public final class KeyRepeat {
-    public interface Repeat {
-        boolean enabled();
-
-        void enabled(boolean enabled);
-    }
-
     private final Repeat repeat;
     private boolean ownedByUs;
 
     public KeyRepeat(Repeat repeat) {
         this.repeat = repeat;
+    }
+
+    public static Repeat of(BooleanSupplier getter, Consumer<Boolean> setter) {
+        return new Repeat() {
+            @Override
+            public boolean enabled() {
+                return getter.getAsBoolean();
+            }
+
+            @Override
+            public void enabled(boolean enabled) {
+                setter.accept(enabled);
+            }
+        };
     }
 
     public void update(boolean wanted) {
@@ -39,17 +49,9 @@ public final class KeyRepeat {
         return ownedByUs;
     }
 
-    public static Repeat of(BooleanSupplier getter, Consumer<Boolean> setter) {
-        return new Repeat() {
-            @Override
-            public boolean enabled() {
-                return getter.getAsBoolean();
-            }
+    public interface Repeat {
+        boolean enabled();
 
-            @Override
-            public void enabled(boolean enabled) {
-                setter.accept(enabled);
-            }
-        };
+        void enabled(boolean enabled);
     }
 }

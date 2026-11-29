@@ -1,7 +1,7 @@
 package dev.sixik.unigui.backend.minecraft_impl;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.platform.Lighting;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexSorting;
 import dev.sixik.unigui.api.render.RenderTargetOptions;
@@ -16,8 +16,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.ItemTags;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.joml.Matrix4f;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
@@ -64,6 +64,18 @@ final class FastItemRenderer implements AutoCloseable {
 
     FastItemRenderer(Minecraft minecraft) {
         this.minecraft = Objects.requireNonNull(minecraft, "minecraft");
+    }
+
+    private static boolean hasAnimatedTexture(ItemStack stack) {
+        return stack.is(ItemTags.COMPASSES) || stack.is(Items.CLOCK);
+    }
+
+    private static int iconPixels(float requestedSize, BakedModel model) {
+        if (model != null && (model.isGui3d() || model.usesBlockLight())) {
+            return GUI_3D_ICON_PIXELS;
+        }
+        if (!Float.isFinite(requestedSize) || requestedSize <= MIN_FLAT_ICON_PIXELS) return MIN_FLAT_ICON_PIXELS;
+        return Math.min(MAX_FLAT_ICON_PIXELS, requestedSize <= 40.0f ? MIN_FLAT_ICON_PIXELS : MAX_FLAT_ICON_PIXELS);
     }
 
     void beginFrame() {
@@ -130,10 +142,6 @@ final class FastItemRenderer implements AutoCloseable {
         return !MinecraftRendererPlatformHook.hasCustomItemRendererImpl(stack);
     }
 
-    private static boolean hasAnimatedTexture(ItemStack stack) {
-        return stack.is(ItemTags.COMPASSES) || stack.is(Items.CLOCK);
-    }
-
     private CachedIcon bake(IconCacheKey key, ItemStack sourceStack, BakedModel model, MinecraftRenderTarget restoreTarget) {
         MinecraftRenderTarget target = new MinecraftRenderTarget(
                 key.pixels(),
@@ -193,14 +201,6 @@ final class FastItemRenderer implements AutoCloseable {
             state.restore();
             pose.popPose();
         }
-    }
-
-    private static int iconPixels(float requestedSize, BakedModel model) {
-        if (model != null && (model.isGui3d() || model.usesBlockLight())) {
-            return GUI_3D_ICON_PIXELS;
-        }
-        if (!Float.isFinite(requestedSize) || requestedSize <= MIN_FLAT_ICON_PIXELS) return MIN_FLAT_ICON_PIXELS;
-        return Math.min(MAX_FLAT_ICON_PIXELS, requestedSize <= 40.0f ? MIN_FLAT_ICON_PIXELS : MAX_FLAT_ICON_PIXELS);
     }
 
     private record ResolvedItem(BakedModel model, boolean cacheable) {

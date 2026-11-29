@@ -11,31 +11,6 @@ import java.util.function.BooleanSupplier;
  * the UI into a texture only when needed and draw that texture every frame.</p>
  */
 public final class CleanroomRenderPolicies {
-    /**
-     * What to do with the cache texture this frame.
-     */
-    public enum Action {
-        /**
-         * Draw the cached texture as is.
-         */
-        SKIP,
-        /**
-         * Redraw the UI into the cache first.
-         */
-        REFRESH
-    }
-
-    /**
-     * The action and a short reason, used as a profiler scope name.
-     */
-    public record Decision(Action action, String reason) {
-        private static final Decision STABLE = new Decision(Action.SKIP, "stable");
-
-        static Decision refresh(String reason) {
-            return new Decision(Action.REFRESH, reason);
-        }
-    }
-
     private CleanroomRenderPolicies() {
     }
 
@@ -96,5 +71,30 @@ public final class CleanroomRenderPolicies {
             return Math.max(1L, Math.round(1_000_000_000.0 / rate));
         }
         return Math.max(1L, policy.intervalNanos());
+    }
+
+    /**
+     * What to do with the cache texture this frame.
+     */
+    public enum Action {
+        /**
+         * Draw the cached texture as is.
+         */
+        SKIP,
+        /**
+         * Redraw the UI into the cache first.
+         */
+        REFRESH
+    }
+
+    /**
+     * The action and a short reason, used as a profiler scope name.
+     */
+    public record Decision(Action action, String reason) {
+        private static final Decision STABLE = new Decision(Action.SKIP, "stable");
+
+        static Decision refresh(String reason) {
+            return new Decision(Action.REFRESH, reason);
+        }
     }
 }

@@ -43,12 +43,6 @@ sealed interface SceneNativeMeshKey {
     }
 
     /**
-     * @param command current vanilla submission
-     * @return whether the baked vertices and layer can be reused for the command
-     */
-    boolean matches(SubmitNode command);
-
-    /**
      * Compares the transform applied to vertex positions and normals.
      *
      * @param cached  pose copied when the mesh was baked
@@ -58,6 +52,12 @@ sealed interface SceneNativeMeshKey {
     private static boolean samePose(PoseStack.Pose cached, PoseStack.Pose current) {
         return cached.pose().equals(current.pose()) && cached.normal().equals(current.normal());
     }
+
+    /**
+     * @param command current vanilla submission
+     * @return whether the baked vertices and layer can be reused for the command
+     */
+    boolean matches(SubmitNode command);
 
     /**
      * Baked item layer inputs after resolving the stack and its model overrides.

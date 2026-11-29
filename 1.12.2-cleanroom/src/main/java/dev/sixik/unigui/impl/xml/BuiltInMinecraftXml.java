@@ -1,17 +1,9 @@
 package dev.sixik.unigui.impl.xml;
 
+import dev.sixik.unigui.widgets.minecraft.*;
 import dev.sixik.unigui.xaml.UiName;
 import dev.sixik.unigui.xaml.XamlNamespaces;
-import dev.sixik.unigui.xaml.schema.Converters;
-import dev.sixik.unigui.xaml.schema.Meta;
-import dev.sixik.unigui.xaml.schema.Schema;
-import dev.sixik.unigui.xaml.schema.TypeInfo;
-import dev.sixik.unigui.xaml.schema.ValueKind;
-import dev.sixik.unigui.widgets.minecraft.MinecraftBlockPreviewWidget;
-import dev.sixik.unigui.widgets.minecraft.MinecraftEntityPreviewWidget;
-import dev.sixik.unigui.widgets.minecraft.MinecraftItemPickerWidget;
-import dev.sixik.unigui.widgets.minecraft.MinecraftItemPreviewWidget;
-import dev.sixik.unigui.widgets.minecraft.MinecraftTexturePickerWidget;
+import dev.sixik.unigui.xaml.schema.*;
 import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
@@ -153,12 +145,6 @@ final class BuiltInMinecraftXml {
     }
 
     /**
-     * An item id with the optional {@code @metadata} suffix of 1.12.2.
-     */
-    record ItemSpec(ResourceLocation id, int metadata) {
-    }
-
-    /**
      * Parses {@code namespace:name} or {@code namespace:name@metadata}.
      *
      * @return the spec, or {@code null} for an empty value
@@ -196,5 +182,11 @@ final class BuiltInMinecraftXml {
             }
         }
         return tokens;
+    }
+
+    /**
+     * An item id with the optional {@code @metadata} suffix of 1.12.2.
+     */
+    record ItemSpec(ResourceLocation id, int metadata) {
     }
 }

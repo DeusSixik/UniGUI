@@ -9,12 +9,18 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Checks world placement and the projection shared by the light mask and depth pass. */
+/**
+ * Checks world placement and the projection shared by the light mask and depth pass.
+ */
 class SceneLightTransformTest {
-    /** Float quaternion rounding is below this tolerance for the poses and coordinates tested here. */
+    /**
+     * Float quaternion rounding is below this tolerance for the poses and coordinates tested here.
+     */
     private static final double EPSILON = 1e-6;
 
-    /** A parent scale moves the child origin while the cone keeps the parent's rigid rotation. */
+    /**
+     * A parent scale moves the child origin while the cone keeps the parent's rigid rotation.
+     */
     @Test
     void update_parentRotationAndScale_aimsRigidConeFromWorldOrigin() {
         var spot = new LightNode(new SpotLight(0xFFFFFF, 1, 10, 0.4f, 0.6f));
@@ -37,7 +43,9 @@ class SceneLightTransformTest {
         assertEquals(2, clip.transformComponent(3, -5, 2, 3, 1), EPSILON);
     }
 
-    /** The cone edge fills the projected square and the near/far planes map to canonical depth. */
+    /**
+     * The cone edge fills the projected square and the near/far planes map to canonical depth.
+     */
     @Test
     void update_perspectiveCone_matchesClipEdges() {
         var light = new SpotLight(0xFFFFFF, 1, 10, 0.5f, 0.6f);

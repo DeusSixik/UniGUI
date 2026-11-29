@@ -6,13 +6,9 @@ import net.minecraft.client.gui.screens.Overlay;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.RenderBuffers;
 import net.minecraft.client.renderer.entity.state.ArmedEntityRenderState;
-import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntitySpawnRequest;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.*;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.SwingAnimation;
-import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import org.jetbrains.annotations.Nullable;
@@ -24,28 +20,6 @@ import org.jetbrains.annotations.Nullable;
  * типам сущностей только через этот класс; у каждой версии своя реализация.</p>
  */
 public final class MinecraftClientCompat {
-    /**
-     * @return the native main-hand swing preset
-     */
-    static EntityActionClip<?> mainHandSwing() {
-        return MainHandSwing.CLIP;
-    }
-
-    /**
-     * Loads the native swing state when a caller first requests the clip.
-     */
-    private static final class MainHandSwing {
-        /**
-         * Uses the native swing's duration converted from ticks to seconds.
-         */
-        private static final EntityActionClip<ArmedEntityRenderState> CLIP = new EntityActionClip<>(
-                SwingAnimation.DEFAULT.duration() / 20f, ArmedEntityRenderState.class, (state, phase) -> {
-            state.attackArm = state.mainArm;
-            state.swingAnimationType = SwingAnimation.DEFAULT.type();
-            state.attackTime = phase;
-        });
-    }
-
     /**
      * Whether native item and entity models can use scene surface effects.
      */
@@ -62,8 +36,14 @@ public final class MinecraftClientCompat {
     public static final EntityType<? extends LivingEntity> COW = EntityTypes.COW;
     public static final EntityType<? extends LivingEntity> SHEEP = EntityTypes.SHEEP;
     public static final EntityType<? extends LivingEntity> CHICKEN = EntityTypes.CHICKEN;
-
     private MinecraftClientCompat() {
+    }
+
+    /**
+     * @return the native main-hand swing preset
+     */
+    static EntityActionClip<?> mainHandSwing() {
+        return MainHandSwing.CLIP;
     }
 
     /**
@@ -170,5 +150,20 @@ public final class MinecraftClientCompat {
     public static java.util.concurrent.CompletableFuture<ChunkPreviewData> generatePreviewChunk(
             long seed, int chunkX, int chunkZ, int chunksX, int chunksZ) {
         return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException("Need open in world"));
+    }
+
+    /**
+     * Loads the native swing state when a caller first requests the clip.
+     */
+    private static final class MainHandSwing {
+        /**
+         * Uses the native swing's duration converted from ticks to seconds.
+         */
+        private static final EntityActionClip<ArmedEntityRenderState> CLIP = new EntityActionClip<>(
+                SwingAnimation.DEFAULT.duration() / 20f, ArmedEntityRenderState.class, (state, phase) -> {
+            state.attackArm = state.mainArm;
+            state.swingAnimationType = SwingAnimation.DEFAULT.type();
+            state.attackTime = phase;
+        });
     }
 }

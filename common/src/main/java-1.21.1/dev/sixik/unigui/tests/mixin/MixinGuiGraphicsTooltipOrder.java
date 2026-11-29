@@ -15,7 +15,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Откладывает vanilla tooltip, чтобы screen-overlay не перекрывал их. */
+/**
+ * Откладывает vanilla tooltip, чтобы screen-overlay не перекрывал их.
+ */
 @Mixin(GuiGraphics.class)
 public abstract class MixinGuiGraphicsTooltipOrder implements DeferredMinecraftTooltips {
     @Unique

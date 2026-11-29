@@ -11,8 +11,23 @@ final class Log4j2UniGuiLogger implements UniGuiLogger {
         this.logger = LogManager.getLogger(name);
     }
 
-    @Override public void debug(String message, Object... arguments) { logger.debug(message, arguments); }
-    @Override public void info(String message, Object... arguments) { logger.info(message, arguments); }
-    @Override public void warn(String message, Object... arguments) { logger.warn(message, arguments); }
-    @Override public void error(String message, Object... arguments) { logger.error(message, arguments); }
+    @Override
+    public void debug(String message, Object... arguments) {
+        logger.debug(message, arguments);
+    }
+
+    @Override
+    public void info(String message, Object... arguments) {
+        logger.info(message, arguments);
+    }
+
+    @Override
+    public void warn(String message, Object... arguments) {
+        logger.warn(message, arguments);
+    }
+
+    @Override
+    public void error(String message, Object... arguments) {
+        logger.error(message, arguments);
+    }
 }

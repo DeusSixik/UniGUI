@@ -1,21 +1,8 @@
 package dev.sixik.unigui.tests;
 
-import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.MutableColor;
-import dev.sixik.unigui.api.render.DrawCommand;
-import dev.sixik.unigui.api.render.DrawCommandType;
-import dev.sixik.unigui.api.render.DrawList;
-import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.render.ManagedRenderTarget;
-import dev.sixik.unigui.api.render.NineSlice;
-import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderBackend;
-import dev.sixik.unigui.api.render.RenderTarget;
-import dev.sixik.unigui.api.render.RenderTargetOptions;
-import dev.sixik.unigui.api.render.SimpleTextureHandle;
-import dev.sixik.unigui.api.render.TextureFilter;
-import dev.sixik.unigui.api.render.TextureOptions;
-import dev.sixik.unigui.api.render.TextureWrap;
+import dev.sixik.unigui.api.math.MutableRect;
+import dev.sixik.unigui.api.render.*;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftTextureHandle;
 import dev.sixik.unigui.impl.render.DefaultRenderContext;
 import dev.sixik.unigui.impl.render.RenderTargetCache;
@@ -25,6 +12,30 @@ import net.minecraft.resources.ResourceLocation;
 public final class TextureManagementSelfTest {
     public static void main(String[] args) {
         new TextureManagementSelfTest().run();
+    }
+
+    private static boolean hasBounds(DrawCommand command, float x, float y, float width, float height) {
+        return near(command.bounds().x(), x)
+                && near(command.bounds().y(), y)
+                && near(command.bounds().width(), width)
+                && near(command.bounds().height(), height);
+    }
+
+    private static boolean hasUv(DrawCommand command, float u, float v, float uWidth, float vHeight) {
+        return near(command.uv().x(), u)
+                && near(command.uv().y(), v)
+                && near(command.uv().width(), uWidth)
+                && near(command.uv().height(), vHeight);
+    }
+
+    private static boolean near(float actual, float expected) {
+        return Math.abs(actual - expected) <= 0.001f;
+    }
+
+    private static void expect(boolean condition, String message) {
+        if (!condition) {
+            throw new AssertionError(message);
+        }
     }
 
     private void run() {
@@ -369,20 +380,6 @@ public final class TextureManagementSelfTest {
                         + straightJoints.vertexCount());
     }
 
-    private static boolean hasBounds(DrawCommand command, float x, float y, float width, float height) {
-        return near(command.bounds().x(), x)
-                && near(command.bounds().y(), y)
-                && near(command.bounds().width(), width)
-                && near(command.bounds().height(), height);
-    }
-
-    private static boolean hasUv(DrawCommand command, float u, float v, float uWidth, float vHeight) {
-        return near(command.uv().x(), u)
-                && near(command.uv().y(), v)
-                && near(command.uv().width(), uWidth)
-                && near(command.uv().height(), vHeight);
-    }
-
     private void testRenderTargetCacheDisposesReplacedTargets() {
         FakeBackend backend = new FakeBackend();
         RenderTargetCache cache = new RenderTargetCache(backend);
@@ -462,16 +459,6 @@ public final class TextureManagementSelfTest {
         @Override
         public void close() {
             disposed = true;
-        }
-    }
-
-    private static boolean near(float actual, float expected) {
-        return Math.abs(actual - expected) <= 0.001f;
-    }
-
-    private static void expect(boolean condition, String message) {
-        if (!condition) {
-            throw new AssertionError(message);
         }
     }
 }

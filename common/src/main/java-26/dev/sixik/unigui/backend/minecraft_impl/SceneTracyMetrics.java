@@ -7,24 +7,49 @@ import dev.sixik.unigui.api.backend.UniGuiRuntime;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 
-/** Publishes scene counters and asynchronous GPU durations to the connected Tracy session. */
+/**
+ * Publishes scene counters and asynchronous GPU durations to the connected Tracy session.
+ */
 final class SceneTracyMetrics implements AutoCloseable {
-    /** Maximum number of unresolved GPU samples kept per scene renderer. */
+    /**
+     * Maximum number of unresolved GPU samples kept per scene renderer.
+     */
     private static final int MAX_PENDING = 8;
-    /** Registered Tracy plot IDs, shared by all 26.x scene renderers. */
+    /**
+     * Registered Tracy plot IDs, shared by all 26.x scene renderers.
+     */
     private static final int GPU_MS = Tracy.registerPlot("UniGUI Scene3D GPU (ms)");
     private static final int DRAW_CALLS = Tracy.registerPlot("UniGUI Scene3D draw calls");
     private static final int MESH_UPLOADS = Tracy.registerPlot("UniGUI Scene3D mesh uploads");
-    /** Vertex and index bytes held by the direct mesh cache after trimming. */
+    /**
+     * Vertex and index bytes held by the direct mesh cache after trimming.
+     */
     private static final int MESH_CACHE_BYTES = Tracy.registerPlot("UniGUI Scene3D mesh cache bytes");
-    /** Mesh entries retired during one scene render. */
+    /**
+     * Mesh entries retired during one scene render.
+     */
     private static final int MESH_EVICTIONS = Tracy.registerPlot("UniGUI Scene3D mesh evictions");
-    /** Pending queries in submission order. Polling uses the render backend's nonblocking query API. */
+    /**
+     * Pending queries in submission order. Polling uses the render backend's nonblocking query API.
+     */
     private final ArrayDeque<Sample> pending = new ArrayDeque<>(MAX_PENDING);
-    /** Reused counters for the color pass preparation. */
+    /**
+     * Reused counters for the color pass preparation.
+     */
     private final Preparation preparation = new Preparation();
-    /** Whether timestamp queries failed on the active renderer. */
+    /**
+     * Whether timestamp queries failed on the active renderer.
+     */
     private boolean timerUnavailable;
+
+    /**
+     * Releases a timer only after its queued commands have completed.
+     *
+     * @param query unfinished backend timer
+     */
+    private static void retire(Object query) {
+        RenderSystem.queueFencedTask(() -> MinecraftGpuCompat.closeTimer(query));
+    }
 
     /**
      * Collects ready timestamps and opens a new GPU measurement when there is capacity.
@@ -53,7 +78,7 @@ final class SceneTracyMetrics implements AutoCloseable {
     /**
      * Ends a GPU measurement and queues it for collection by a later scene render.
      *
-     * @param query timer started by begin, or null
+     * @param query   timer started by begin, or null
      * @param session connection generation active when the measurement began
      */
     void end(Object query, int session) {
@@ -71,7 +96,7 @@ final class SceneTracyMetrics implements AutoCloseable {
      * Publishes CPU draw submissions and newly uploaded meshes for this scene render.
      *
      * @param session connection generation that owns the plots
-     * @param draws recorded draw commands
+     * @param draws   recorded draw commands
      * @param uploads new mesh uploads
      */
     void counters(int session, int draws, long uploads) {
@@ -82,8 +107,8 @@ final class SceneTracyMetrics implements AutoCloseable {
     /**
      * Publishes the current mesh working set and entries removed during the render.
      *
-     * @param session connection generation that owns the plots
-     * @param bytes cached vertex and index bytes, excluding free page space
+     * @param session   connection generation that owns the plots
+     * @param bytes     cached vertex and index bytes, excluding free page space
      * @param evictions entries retired since the preceding render
      */
     void cacheCounters(int session, long bytes, long evictions) {
@@ -101,9 +126,32 @@ final class SceneTracyMetrics implements AutoCloseable {
         return preparation;
     }
 
-    /** Per-frame measurements published once for the entire color pass. */
+    /**
+     * Drops timestamp profiling while keeping CPU scopes and plots available.
+     *
+     * @param failure backend error from a timestamp operation
+     */
+    private void disableTimers(RuntimeException failure) {
+        timerUnavailable = true;
+        close();
+        UniGuiRuntime.logger(SceneTracyMetrics.class).warn("UniGUI scene GPU timestamps unavailable: {}", failure.getMessage());
+    }
+
+    /**
+     * Retires any queries still outstanding when the viewport closes.
+     */
+    @Override
+    public void close() {
+        while (!pending.isEmpty()) retire(pending.remove().query);
+    }
+
+    /**
+     * Per-frame measurements published once for the entire color pass.
+     */
     enum PreparationMetric {
         TOTAL("prepare CPU (ms)", 1e-6),
+        DRAW_RESOURCES("draw texture and pipeline CPU (ms)", 1e-6),
+        MESH_RESOLVE("mesh resolve CPU (ms)", 1e-6),
         MESH_UPLOAD("mesh upload CPU (ms)", 1e-6),
         BUFFER_CREATE("mesh buffer creation CPU (ms)", 1e-6),
         MESH_BYTES("mesh upload bytes", 1),
@@ -112,17 +160,22 @@ final class SceneTracyMetrics implements AutoCloseable {
         FLUID_UPLOAD("fluid index upload CPU (ms)", 1e-6),
         FLUID_WRITES("fluid index writes", 1),
         FLUID_BYTES("fluid index upload bytes", 1),
+        UNIFORM_PACK("uniform packing CPU (ms)", 1e-6),
         UNIFORM_UPLOAD("uniform upload CPU (ms)", 1e-6);
 
-        /** Stable plot ID for the lifetime of the profiler. */
+        /**
+         * Stable plot ID for the lifetime of the profiler.
+         */
         private final int plotId;
-        /** Multiplier from the native measurement unit to the display unit. */
+        /**
+         * Multiplier from the native measurement unit to the display unit.
+         */
         private final double plotScale;
 
         /**
          * Registers a scene plot.
          *
-         * @param name name suffix including the displayed unit, if applicable
+         * @param name      name suffix including the displayed unit, if applicable
          * @param plotScale display units per recorded unit
          */
         PreparationMetric(String name, double plotScale) {
@@ -131,14 +184,22 @@ final class SceneTracyMetrics implements AutoCloseable {
         }
     }
 
-    /** Accumulates render-thread measurements in nanoseconds, bytes, or counts. */
+    /**
+     * Accumulates render-thread measurements in nanoseconds, bytes, or counts.
+     */
     static final class Preparation {
-        /** Stable iteration order without a per-frame enum array copy. */
+        /**
+         * Stable iteration order without a per-frame enum array copy.
+         */
         private static final PreparationMetric[] METRICS = PreparationMetric.values();
-        /** Current sample indexed by metric ordinal. */
+        /**
+         * Current sample indexed by metric ordinal.
+         */
         private final long[] values = new long[METRICS.length];
 
-        /** Clears the totals before the next color pass. */
+        /**
+         * Clears the totals before the next color pass.
+         */
         void reset() {
             Arrays.fill(values, 0);
         }
@@ -147,7 +208,7 @@ final class SceneTracyMetrics implements AutoCloseable {
          * Adds work to a sampled frame.
          *
          * @param metric measurement to increment
-         * @param value nanoseconds, bytes, or operations according to the metric
+         * @param value  nanoseconds, bytes, or operations according to the metric
          */
         void add(PreparationMetric metric, long value) {
             values[metric.ordinal()] += value;
@@ -166,34 +227,9 @@ final class SceneTracyMetrics implements AutoCloseable {
     }
 
     /**
-     * Drops timestamp profiling while keeping CPU scopes and plots available.
-     *
-     * @param failure backend error from a timestamp operation
-     */
-    private void disableTimers(RuntimeException failure) {
-        timerUnavailable = true;
-        close();
-        UniGuiRuntime.logger(SceneTracyMetrics.class).warn("UniGUI scene GPU timestamps unavailable: {}", failure.getMessage());
-    }
-
-    /**
-     * Releases a timer only after its queued commands have completed.
-     *
-     * @param query unfinished backend timer
-     */
-    private static void retire(Object query) {
-        RenderSystem.queueFencedTask(() -> MinecraftGpuCompat.closeTimer(query));
-    }
-
-    /** Retires any queries still outstanding when the viewport closes. */
-    @Override
-    public void close() {
-        while (!pending.isEmpty()) retire(pending.remove().query);
-    }
-
-    /**
-     * @param query backend GPU timer handle
+     * @param query   backend GPU timer handle
      * @param session ID of the Tracy connection that owns this sample
      */
-    private record Sample(Object query, int session) {}
+    private record Sample(Object query, int session) {
+    }
 }

@@ -26,6 +26,30 @@ final class CleanroomPointer {
     private float y;
 
     /**
+     * Converts a window x (pixels from the left) into GUI units.
+     *
+     * @param rawX         {@code Mouse.getX()}
+     * @param guiWidth     GUI width in GUI units
+     * @param displayWidth framebuffer width in pixels
+     * @return {@code rawX * guiWidth / displayWidth}
+     */
+    static float guiX(int rawX, int guiWidth, int displayWidth) {
+        return rawX * guiWidth / (float) Math.max(1, displayWidth);
+    }
+
+    /**
+     * Converts a window y (pixels from the bottom, as LWJGL reports it) into GUI units from the top.
+     *
+     * @param rawY          {@code Mouse.getY()}
+     * @param guiHeight     GUI height in GUI units
+     * @param displayHeight framebuffer height in pixels
+     * @return {@code guiHeight - rawY * guiHeight / displayHeight - 1}
+     */
+    static float guiY(int rawY, int guiHeight, int displayHeight) {
+        return guiHeight - rawY * guiHeight / (float) Math.max(1, displayHeight) - 1.0f;
+    }
+
+    /**
      * Reads the live cursor and decides whether the owner has to be told about it.
      *
      * @param owner     object the position is reported to (screen or layer set); a different owner than last time
@@ -69,29 +93,5 @@ final class CleanroomPointer {
      */
     float y() {
         return y;
-    }
-
-    /**
-     * Converts a window x (pixels from the left) into GUI units.
-     *
-     * @param rawX         {@code Mouse.getX()}
-     * @param guiWidth     GUI width in GUI units
-     * @param displayWidth framebuffer width in pixels
-     * @return {@code rawX * guiWidth / displayWidth}
-     */
-    static float guiX(int rawX, int guiWidth, int displayWidth) {
-        return rawX * guiWidth / (float) Math.max(1, displayWidth);
-    }
-
-    /**
-     * Converts a window y (pixels from the bottom, as LWJGL reports it) into GUI units from the top.
-     *
-     * @param rawY          {@code Mouse.getY()}
-     * @param guiHeight     GUI height in GUI units
-     * @param displayHeight framebuffer height in pixels
-     * @return {@code guiHeight - rawY * guiHeight / displayHeight - 1}
-     */
-    static float guiY(int rawY, int guiHeight, int displayHeight) {
-        return guiHeight - rawY * guiHeight / (float) Math.max(1, displayHeight) - 1.0f;
     }
 }

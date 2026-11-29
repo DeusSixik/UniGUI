@@ -14,76 +14,43 @@ import net.minecraft.util.RandomSource;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 
- /** Supplies native paths and atlas sprites on Minecraft 1.20.1 and 1.21.1. */
+/**
+ * Supplies native paths and atlas sprites on Minecraft 1.20.1 and 1.21.1.
+ */
 final class LegacySceneParticles extends GlSceneSprites {
-    /** Number of native path variants per emitter configuration. */
+    /**
+     * Number of native path variants per emitter configuration.
+     */
     private static final int VARIANTS = 8;
-    /** Maximum sampled lifetime in vanilla ticks. */
+    /**
+     * Maximum sampled lifetime in vanilla ticks.
+     */
     private static final int MAX_TICKS = 512;
-    /** Native updates per second used when baking and interpolating paths. */
+    /**
+     * Native updates per second used when baking and interpolating paths.
+     */
     private static final int TICKS_PER_SECOND = 20;
-    /** Recently used native paths, shared by emitters with the same options and motion. */
+    /**
+     * Recently used native paths, shared by emitters with the same options and motion.
+     */
     private final LinkedHashMap<PathKey, Paths> paths = new LinkedHashMap<>(16, 0.75f, true);
-    /** Particle atlas associated with the latest model resource generation. */
+    /**
+     * Particle atlas associated with the latest model resource generation.
+     */
     private Object generation;
 
-    /** @param gl client GL state adapter */
+    /**
+     * @param gl client GL state adapter
+     */
     LegacySceneParticles(GlScenePlatform.State gl) {
         super(gl);
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    protected int atlas() {
-        return Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_PARTICLES).getId();
-    }
-
-    /**
-     * Queues all particles alive at the emitter's sampled time.
-     *
-     * @param node visible scene node
-     * @param view canonical world-to-view camera matrix
-     */
-    @Override
-    public void collect(SceneNode node, Mat4View view) {
-        if (!(node instanceof MinecraftParticleEmitter emitter)) return;
-        int limit = emitter.emissionLimit();
-        if (limit == 0) return;
-        Minecraft client = Minecraft.getInstance();
-        Object current = SceneItemModel.generation(client);
-        if (current != generation) {
-            generation = current;
-            paths.clear();
-        }
-        if (current == null) return;
-        var key = new PathKey(emitter.particle(), emitter.motion());
-        var baked = paths.get(key);
-        if (baked == null) {
-            baked = bake(client, key);
-            paths.put(key, baked);
-            if (paths.size() > 32) paths.remove(paths.keySet().iterator().next());
-        }
-        if (baked.lifetime == 0) return;
-        transform(emitter, view);
-        int start = emitter.firstEmission(limit, baked.lifetime / (double) TICKS_PER_SECOND);
-        for (int i = start; i < limit; i++) {
-            var frames = baked.variants[i % VARIANTS];
-            double ticks = emitter.age(i) * TICKS_PER_SECOND;
-            int tick = (int) ticks;
-            if (ticks >= 0 && tick < frames.length - 1) {
-                var soft = emitter.softParticles();
-                append(frames[tick], frames[tick + 1], (float) (ticks - tick),
-                        soft == null ? 0 : soft.fadeDistance(), soft == null ? 1 : soft.widthScale(),
-                        soft == null ? 1 : soft.heightScale(), soft == null ? 1 : soft.opacity());
-            }
-        }
     }
 
     /**
      * Bakes a bounded set of real vanilla paths with collisions disabled and native sprite selection.
      *
      * @param client client with the current resource pack's providers
-     * @param key vanilla particle options and initial motion
+     * @param key    vanilla particle options and initial motion
      * @return cached paths, with a zero lifetime if the provider is unavailable
      */
     private static Paths bake(Minecraft client, PathKey key) {
@@ -139,7 +106,7 @@ final class LegacySceneParticles extends GlSceneSprites {
     /**
      * Maps a random value in [0, 1) to a signed offset in [-amplitude, amplitude).
      *
-     * @param random sample source
+     * @param random    sample source
      * @param amplitude maximum absolute offset in blocks or blocks per tick
      * @return signed offset
      */
@@ -147,8 +114,58 @@ final class LegacySceneParticles extends GlSceneSprites {
         return (2.0 * random.nextFloat() - 1) * amplitude;
     }
 
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    protected int atlas() {
+        return Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_PARTICLES).getId();
+    }
 
-    /** {@inheritDoc} */
+    /**
+     * Queues all particles alive at the emitter's sampled time.
+     *
+     * @param node visible scene node
+     * @param view canonical world-to-view camera matrix
+     */
+    @Override
+    public void collect(SceneNode node, Mat4View view) {
+        if (!(node instanceof MinecraftParticleEmitter emitter)) return;
+        int limit = emitter.emissionLimit();
+        if (limit == 0) return;
+        Minecraft client = Minecraft.getInstance();
+        Object current = SceneItemModel.generation(client);
+        if (current != generation) {
+            generation = current;
+            paths.clear();
+        }
+        if (current == null) return;
+        var key = new PathKey(emitter.particle(), emitter.motion());
+        var baked = paths.get(key);
+        if (baked == null) {
+            baked = bake(client, key);
+            paths.put(key, baked);
+            if (paths.size() > 32) paths.remove(paths.keySet().iterator().next());
+        }
+        if (baked.lifetime == 0) return;
+        transform(emitter, view);
+        int start = emitter.firstEmission(limit, baked.lifetime / (double) TICKS_PER_SECOND);
+        for (int i = start; i < limit; i++) {
+            var frames = baked.variants[i % VARIANTS];
+            double ticks = emitter.age(i) * TICKS_PER_SECOND;
+            int tick = (int) ticks;
+            if (ticks >= 0 && tick < frames.length - 1) {
+                var soft = emitter.softParticles();
+                append(frames[tick], frames[tick + 1], (float) (ticks - tick),
+                        soft == null ? 0 : soft.fadeDistance(), soft == null ? 1 : soft.widthScale(),
+                        soft == null ? 1 : soft.heightScale(), soft == null ? 1 : soft.opacity());
+            }
+        }
+    }
+
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public void close() {
         super.close();
@@ -158,7 +175,7 @@ final class LegacySceneParticles extends GlSceneSprites {
 
     /**
      * @param options options passed to the vanilla particle provider
-     * @param motion initial position, velocity and size settings
+     * @param motion  initial position, velocity and size settings
      */
     private record PathKey(ParticleOptions options, MinecraftParticleEmitter.Motion motion) {
     }

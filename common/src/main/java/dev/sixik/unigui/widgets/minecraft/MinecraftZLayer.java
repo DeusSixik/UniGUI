@@ -1,9 +1,9 @@
 package dev.sixik.unigui.widgets.minecraft;
 
+import dev.sixik.unigui.api.input.HitTestChildrenOnly;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.layout.LayoutSize;
 import dev.sixik.unigui.api.math.RectView;
-import dev.sixik.unigui.api.input.HitTestChildrenOnly;
 import dev.sixik.unigui.api.render.DrawList;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.widget.Visibility;
@@ -11,8 +11,8 @@ import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftGuiRenderBackend;
 import dev.sixik.unigui.impl.layout.AbsoluteLayoutEngine;
 import dev.sixik.unigui.impl.render.DefaultRenderContext;
-import dev.sixik.unigui.widgets.feedback.OverlayHostAware;
 import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.feedback.OverlayHostAware;
 
 /**
  * Overlay-слой, который поднимает вложенное UniGUI-дерево над Minecraft preview-рендерами.

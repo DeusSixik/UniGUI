@@ -35,7 +35,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Interactive 3D chunk preview demo for {@code /unigui scene chunk}.
- * Generates a vanilla 26.3 chunk for any seed with WASD free-fly camera controls,
+ * Generates vanilla 26.3 terrain for any seed with WASD flight and relative mouse look,
  * or displays {@code Need open in world} centered when opened outside an active world.
  */
 public final class SceneChunkDemo extends Box {
@@ -73,7 +73,10 @@ public final class SceneChunkDemo extends Box {
 
         viewport.layout(style -> style.widthPercent(100.0f).height(0.0f).flexGrow(1.0f));
         viewport.fit(ImageFit.STRETCH);
-        viewport.cameraMode(Scene3D.CameraMode.FLY).flySpeed(DEFAULT_SPEED).flyLookSensitivity(LOOK_SPEED);
+        viewport.cameraMode(Scene3D.CameraMode.FLY)
+                .mouseCaptureMode(Scene3D.MouseCaptureMode.TOGGLE)
+                .flySpeed(DEFAULT_SPEED)
+                .flyLookSensitivity(LOOK_SPEED);
         viewport.clearColor().set(0.055f, 0.082f, 0.125f, 1.0f);
         viewport.camera().setPerspective((float) Math.toRadians(60.0), 0.15f, 1024.0f);
 
@@ -147,6 +150,51 @@ public final class SceneChunkDemo extends Box {
             screen.renderPolicy(UiRenderPolicy.continuous());
             MinecraftClientCompat.setScreen(screen);
         });
+    }
+
+    static long parseSeed(String text) {
+        if (text == null) return ThreadLocalRandom.current().nextLong();
+        String trimmed = text.trim();
+        if (trimmed.isEmpty()) return ThreadLocalRandom.current().nextLong();
+        try {
+            return Long.parseLong(trimmed);
+        } catch (NumberFormatException ignored) {
+            return trimmed.hashCode();
+        }
+    }
+
+    private static int parseCoord(String text, int fallback) {
+        if (text == null || text.trim().isEmpty()) return fallback;
+        try {
+            return Integer.parseInt(text.trim());
+        } catch (NumberFormatException ignored) {
+            return fallback;
+        }
+    }
+
+    static int[] parseZoneSize(String text) {
+        if (text == null) return new int[]{DEFAULT_ZONE_CHUNKS, DEFAULT_ZONE_CHUNKS};
+        String trimmed = text.trim();
+        if (trimmed.isEmpty()) return new int[]{DEFAULT_ZONE_CHUNKS, DEFAULT_ZONE_CHUNKS};
+        String[] parts = trimmed.split("[xXхХ*,\\s]+");
+        if (parts.length == 1) {
+            int single = parseZoneAxis(parts[0]);
+            return new int[]{single, single};
+        }
+        if (parts.length >= 2) {
+            return new int[]{parseZoneAxis(parts[0]), parseZoneAxis(parts[1])};
+        }
+        return new int[]{DEFAULT_ZONE_CHUNKS, DEFAULT_ZONE_CHUNKS};
+    }
+
+    private static int parseZoneAxis(String token) {
+        if (token == null || token.isEmpty()) return DEFAULT_ZONE_CHUNKS;
+        try {
+            int value = Integer.parseInt(token);
+            return Math.max(1, Math.min(MAX_ZONE_CHUNKS, value));
+        } catch (NumberFormatException ignored) {
+            return DEFAULT_ZONE_CHUNKS;
+        }
     }
 
     private VBox buildToolbar() {
@@ -239,7 +287,7 @@ public final class SceneChunkDemo extends Box {
         bottomBar.borderVisible(true);
         bottomBar.radius(5.0f);
         Label controlsHint = new Label(
-                "WASD: Move · Space/Shift: Up/Down · Ctrl: Boost · Drag Viewport: Look · Scroll: Speed");
+                "RMB: Lock Mouse · Esc: Release · WASD: Move · Space/Shift: Up/Down · Ctrl: Boost · Scroll: Speed");
         controlsHint.color(MutableColor.rgba(0.82f, 0.88f, 0.95f, 1.0f));
         bottomBar.addChild(controlsHint);
         return bottomBar;
@@ -370,7 +418,9 @@ public final class SceneChunkDemo extends Box {
         }
     }
 
-    /** Cancels pending generation results before disposing of the preview. */
+    /**
+     * Cancels pending generation results before disposing of the preview.
+     */
     @Override
     public void dispose() {
         generationSerial.incrementAndGet();
@@ -391,50 +441,5 @@ public final class SceneChunkDemo extends Box {
 
     StructureNode activeChunkNode() {
         return activeChunkNode;
-    }
-
-    static long parseSeed(String text) {
-        if (text == null) return ThreadLocalRandom.current().nextLong();
-        String trimmed = text.trim();
-        if (trimmed.isEmpty()) return ThreadLocalRandom.current().nextLong();
-        try {
-            return Long.parseLong(trimmed);
-        } catch (NumberFormatException ignored) {
-            return trimmed.hashCode();
-        }
-    }
-
-    private static int parseCoord(String text, int fallback) {
-        if (text == null || text.trim().isEmpty()) return fallback;
-        try {
-            return Integer.parseInt(text.trim());
-        } catch (NumberFormatException ignored) {
-            return fallback;
-        }
-    }
-
-    static int[] parseZoneSize(String text) {
-        if (text == null) return new int[]{DEFAULT_ZONE_CHUNKS, DEFAULT_ZONE_CHUNKS};
-        String trimmed = text.trim();
-        if (trimmed.isEmpty()) return new int[]{DEFAULT_ZONE_CHUNKS, DEFAULT_ZONE_CHUNKS};
-        String[] parts = trimmed.split("[xXхХ*,\\s]+");
-        if (parts.length == 1) {
-            int single = parseZoneAxis(parts[0]);
-            return new int[]{single, single};
-        }
-        if (parts.length >= 2) {
-            return new int[]{parseZoneAxis(parts[0]), parseZoneAxis(parts[1])};
-        }
-        return new int[]{DEFAULT_ZONE_CHUNKS, DEFAULT_ZONE_CHUNKS};
-    }
-
-    private static int parseZoneAxis(String token) {
-        if (token == null || token.isEmpty()) return DEFAULT_ZONE_CHUNKS;
-        try {
-            int value = Integer.parseInt(token);
-            return Math.max(1, Math.min(MAX_ZONE_CHUNKS, value));
-        } catch (NumberFormatException ignored) {
-            return DEFAULT_ZONE_CHUNKS;
-        }
     }
 }

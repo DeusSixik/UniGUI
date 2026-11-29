@@ -9,8 +9,8 @@ import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.render.DrawCommand;
 import dev.sixik.unigui.api.render.DrawCommandType;
 import dev.sixik.unigui.api.render.DrawList;
-import dev.sixik.unigui.impl.render.DefaultRenderContext;
 import dev.sixik.unigui.impl.core.DefaultUIContext;
+import dev.sixik.unigui.impl.render.DefaultRenderContext;
 import dev.sixik.unigui.widgets.feedback.ContextMenu;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.graph.node.NodeBuilder;
@@ -23,13 +23,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Типы через reroute, вложенные регионы и комментарий региона при наведении.
@@ -39,6 +33,24 @@ class NodeGraphRegionAndRerouteTest {
 
     private OverlayLayer layer;
     private NodeGraph graph;
+    private NodeGraphRegion outer;
+    private NodeGraphRegion inner;
+
+    private static NodeGraphPortRef out(String item) {
+        return new NodeGraphPortRef(item, "out");
+    }
+
+    private static NodeGraphPortRef in(String item) {
+        return new NodeGraphPortRef(item, "in");
+    }
+
+    private static NodeGraphPortRef rerouteIn(String item) {
+        return new NodeGraphPortRef(item, RerouteModule.INPUT);
+    }
+
+    private static NodeGraphPortRef rerouteOut(String item) {
+        return new NodeGraphPortRef(item, RerouteModule.OUTPUT);
+    }
 
     @BeforeEach
     void setUp() {
@@ -66,6 +78,8 @@ class NodeGraphRegionAndRerouteTest {
         graph.setUiContextInternal(new DefaultUIContext());
     }
 
+    // ---- reroute: типы ----
+
     private void layout() {
         layer.measure(new LayoutContext(1000.0f, 800.0f));
         layer.arrange(new MutableRect(0.0f, 0.0f, 1000.0f, 800.0f));
@@ -76,24 +90,6 @@ class NodeGraphRegionAndRerouteTest {
         graph.addItem(node);
         return node;
     }
-
-    private static NodeGraphPortRef out(String item) {
-        return new NodeGraphPortRef(item, "out");
-    }
-
-    private static NodeGraphPortRef in(String item) {
-        return new NodeGraphPortRef(item, "in");
-    }
-
-    private static NodeGraphPortRef rerouteIn(String item) {
-        return new NodeGraphPortRef(item, RerouteModule.INPUT);
-    }
-
-    private static NodeGraphPortRef rerouteOut(String item) {
-        return new NodeGraphPortRef(item, RerouteModule.OUTPUT);
-    }
-
-    // ---- reroute: типы ----
 
     @Test
     void reroute_doesNotLetAStringReachAnInt() {
@@ -234,6 +230,8 @@ class NodeGraphRegionAndRerouteTest {
         assertEquals(2, graph.connections().size());
     }
 
+    // ---- вложенные регионы ----
+
     @Test
     void execReroute_isNotAffectedByDataTypeChecks() {
         graph.spawn("exec", "a", 0, 0);
@@ -258,11 +256,6 @@ class NodeGraphRegionAndRerouteTest {
 
         assertFalse(validation.valid());
     }
-
-    // ---- вложенные регионы ----
-
-    private NodeGraphRegion outer;
-    private NodeGraphRegion inner;
 
     private void buildNested() {
         outer = graph.addRegion("outer", "Outer", 50.0f, 50.0f, 600.0f, 400.0f);

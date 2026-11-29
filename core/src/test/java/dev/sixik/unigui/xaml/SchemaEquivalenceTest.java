@@ -3,13 +3,7 @@ package dev.sixik.unigui.xaml;
 import dev.sixik.unigui.xaml.schema.Schema;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
-import java.util.TreeSet;
+import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -23,7 +17,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * аннотациями на самом виджете, теперь видны, а метаданные могут только пополняться.</p>
  */
 final class SchemaEquivalenceTest {
-    /** Атрибуты, которых не было в прежнем реестре из-за неполной ручной регистрации; список проверен вручную. */
+    /**
+     * Атрибуты, которых не было в прежнем реестре из-за неполной ручной регистрации; список проверен вручную.
+     */
     private static final Set<String> NEWLY_EXPOSED = Set.of(
             "Button.focusRingVisible", "Button.hoverShader",
             "Checkbox.focusRingVisible", "Checkbox.hoverShader",
@@ -34,17 +30,72 @@ final class SchemaEquivalenceTest {
             // Список с шаблоном строки (этап шаблонов): данные приходят привязкой, строка описывается ItemTemplate.
             "VirtualListView.items", "VirtualListView..ItemTemplate");
 
-    /** Типы, добавленные после прежнего реестра: в нём их нет, сверять не с чем. */
+    /**
+     * Типы, добавленные после прежнего реестра: в нём их нет, сверять не с чем.
+     */
     private static final Set<String> NEW_TYPES = Set.of("RenderToTexture", "Scene3D", "Block", "Item", "Entity",
             "Structure");
 
     private static final Map<String, Type> LEGACY = parse(Golden.read("registry-schema.txt"));
     private static final Map<String, Type> CURRENT = parse(SchemaDump.dump(Schema.builtIns()));
 
+    /**
+     * Имя без суффикса типа редактора: {@code @flexBasis:STRING -> @flexBasis}; слоты остаются как есть.
+     */
+    private static Set<String> names(Set<String> keys) {
+        Set<String> result = new TreeSet<>();
+        for (String key : keys) {
+            int colon = key.indexOf(':');
+            result.add(colon > 0 ? key.substring(0, colon) : key);
+        }
+        return result;
+    }
+
+    private static Map<String, String> byName(Map<String, String> lines) {
+        Map<String, String> result = new LinkedHashMap<>();
+        for (Map.Entry<String, String> line : lines.entrySet()) {
+            String key = line.getKey();
+            int colon = key.indexOf(':');
+            result.put(colon > 0 ? key.substring(0, colon) : key, line.getValue());
+        }
+        return result;
+    }
+
+    private static String field(String line, String name) {
+        int start = line.indexOf(name);
+        if (start < 0) return "";
+        start += name.length();
+        int end = line.indexOf(" category=", start);
+        if (name.equals("category=")) end = line.length();
+        return end < 0 ? line.substring(start) : line.substring(start, end);
+    }
+
+    private static Map<String, Type> parse(String text) {
+        Map<String, Type> result = new TreeMap<>();
+        Type current = null;
+        for (String line : text.replace("\r\n", "\n").split("\n")) {
+            if (line.isBlank()) continue;
+            if (line.startsWith("alias ")) {
+                result.computeIfAbsent("alias", key -> new Type("", new LinkedHashMap<>())).lines.put(line, "");
+            } else if (line.startsWith("  ")) {
+                int space = line.indexOf(' ', 3);
+                String key = space < 0 ? line.trim() : line.substring(0, space).trim();
+                current.lines.put(key, space < 0 ? "" : line.substring(space + 1));
+            } else {
+                int space = line.indexOf(' ');
+                current = new Type(line.substring(space + 1), new LinkedHashMap<>());
+                result.put(line.substring(0, space), current);
+            }
+        }
+        return result;
+    }
+
     @Test
     void newSchemaMatchesItsOwnGolden() {
         Golden.assertMatches("schema.txt", SchemaDump.dump(Schema.builtIns()));
     }
+
+    // ------------------------------------------------------------------ разбор снимков
 
     @Test
     void sameTypesCategoriesAndChildRules() {
@@ -108,57 +159,6 @@ final class SchemaEquivalenceTest {
         assertTrue(poorer.isEmpty(), "metadata regressed: " + poorer);
     }
 
-    // ------------------------------------------------------------------ разбор снимков
-
     private record Type(String header, Map<String, String> lines) {
-    }
-
-    /** Имя без суффикса типа редактора: {@code @flexBasis:STRING -> @flexBasis}; слоты остаются как есть. */
-    private static Set<String> names(Set<String> keys) {
-        Set<String> result = new TreeSet<>();
-        for (String key : keys) {
-            int colon = key.indexOf(':');
-            result.add(colon > 0 ? key.substring(0, colon) : key);
-        }
-        return result;
-    }
-
-    private static Map<String, String> byName(Map<String, String> lines) {
-        Map<String, String> result = new LinkedHashMap<>();
-        for (Map.Entry<String, String> line : lines.entrySet()) {
-            String key = line.getKey();
-            int colon = key.indexOf(':');
-            result.put(colon > 0 ? key.substring(0, colon) : key, line.getValue());
-        }
-        return result;
-    }
-
-    private static String field(String line, String name) {
-        int start = line.indexOf(name);
-        if (start < 0) return "";
-        start += name.length();
-        int end = line.indexOf(" category=", start);
-        if (name.equals("category=")) end = line.length();
-        return end < 0 ? line.substring(start) : line.substring(start, end);
-    }
-
-    private static Map<String, Type> parse(String text) {
-        Map<String, Type> result = new TreeMap<>();
-        Type current = null;
-        for (String line : text.replace("\r\n", "\n").split("\n")) {
-            if (line.isBlank()) continue;
-            if (line.startsWith("alias ")) {
-                result.computeIfAbsent("alias", key -> new Type("", new LinkedHashMap<>())).lines.put(line, "");
-            } else if (line.startsWith("  ")) {
-                int space = line.indexOf(' ', 3);
-                String key = space < 0 ? line.trim() : line.substring(0, space).trim();
-                current.lines.put(key, space < 0 ? "" : line.substring(space + 1));
-            } else {
-                int space = line.indexOf(' ');
-                current = new Type(line.substring(space + 1), new LinkedHashMap<>());
-                result.put(line.substring(0, space), current);
-            }
-        }
-        return result;
     }
 }

@@ -17,29 +17,6 @@ import org.lwjgl.opengl.GLCapabilities;
 final class CleanroomGlCapabilities {
     private static final Logger LOGGER = LogManager.getLogger("unigui");
     private static CleanroomGlCapabilities instance;
-
-    /**
-     * Render path ladder, from most to least capable.
-     */
-    enum ShaderTier {
-        /**
-         * GLSL 1.50 shaders with instanced draws (same sources as the 1.20 backend).
-         */
-        INSTANCED,
-        /**
-         * GLSL 1.50 shaders drawn one quad per command, uniforms per draw.
-         */
-        BASIC,
-        /**
-         * GLSL 1.20 shaders produced by a dialect adapter; no instancing, no {@code flat} varyings.
-         */
-        LEGACY,
-        /**
-         * No usable shader support: vanilla tessellator geometry only.
-         */
-        NONE
-    }
-
     private final String version;
     private final String renderer;
     private final int major;
@@ -47,7 +24,6 @@ final class CleanroomGlCapabilities {
     private final boolean instancedArrays;
     private final boolean vertexArrays;
     private final ShaderTier tier;
-
     private CleanroomGlCapabilities(String version, String renderer, int major, int minor,
                                     boolean instancedArrays, boolean vertexArrays, ShaderTier tier) {
         this.version = version;
@@ -87,20 +63,6 @@ final class CleanroomGlCapabilities {
                 probed.version, probed.renderer, probed.major, probed.minor,
                 probed.instancedArrays, probed.vertexArrays, probed.tier);
         return probed;
-    }
-
-    /**
-     * @return most capable render path this context supports
-     */
-    ShaderTier tier() {
-        return tier;
-    }
-
-    /**
-     * @return raw {@code GL_VERSION} string, for diagnostics
-     */
-    String version() {
-        return version;
     }
 
     /**
@@ -156,5 +118,41 @@ final class CleanroomGlCapabilities {
             return result;
         }
         return result;
+    }
+
+    /**
+     * @return most capable render path this context supports
+     */
+    ShaderTier tier() {
+        return tier;
+    }
+
+    /**
+     * @return raw {@code GL_VERSION} string, for diagnostics
+     */
+    String version() {
+        return version;
+    }
+
+    /**
+     * Render path ladder, from most to least capable.
+     */
+    enum ShaderTier {
+        /**
+         * GLSL 1.50 shaders with instanced draws (same sources as the 1.20 backend).
+         */
+        INSTANCED,
+        /**
+         * GLSL 1.50 shaders drawn one quad per command, uniforms per draw.
+         */
+        BASIC,
+        /**
+         * GLSL 1.20 shaders produced by a dialect adapter; no instancing, no {@code flat} varyings.
+         */
+        LEGACY,
+        /**
+         * No usable shader support: vanilla tessellator geometry only.
+         */
+        NONE
     }
 }

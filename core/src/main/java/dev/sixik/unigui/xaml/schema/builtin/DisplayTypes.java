@@ -1,5 +1,6 @@
 package dev.sixik.unigui.xaml.schema.builtin;
 
+import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.render.ImageFit;
 import dev.sixik.unigui.api.render.RenderTargetOptions;
 import dev.sixik.unigui.api.render.TextureFilter;
@@ -184,6 +185,12 @@ final class DisplayTypes {
                         Meta.category("Camera").defaultValue("5").description("Flight speed in scene units per second."))
                 .property("flyLookSensitivity", Converters.FLOAT, Scene3D::flyLookSensitivity, Scene3D::flyLookSensitivity,
                         Meta.category("Camera").defaultValue("0.006").description("Flight rotation in radians per logical UI unit."))
+                .property("mouseCaptureMode", Converters.enumOf(Scene3D.MouseCaptureMode.class),
+                        Scene3D::mouseCaptureMode, Scene3D::mouseCaptureMode,
+                        Meta.category("Camera").defaultValue("NONE").description("Relative mouse capture in flight: none, hold, or toggle."))
+                .property("mouseCaptureButton", Converters.enumOf(PointerButton.class),
+                        Scene3D::mouseCaptureButton, Scene3D::mouseCaptureButton,
+                        Meta.category("Camera").defaultValue("SECONDARY").description("Mouse button that activates relative look."))
                 .property("yaw", Converters.FLOAT,
                         (scene, degrees) -> scene.orbit().setAngles(Math.toRadians(degrees), scene.orbit().pitch()),
                         scene -> (float) Math.toDegrees(scene.orbit().yaw()),

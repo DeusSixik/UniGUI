@@ -3,7 +3,8 @@ package dev.sixik.unigui.backend.minecraft_impl;
 import dev.sixik.unigui.api.scene.SceneTimeline;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Covers seekable campfire-style smoke and its sampled paths.

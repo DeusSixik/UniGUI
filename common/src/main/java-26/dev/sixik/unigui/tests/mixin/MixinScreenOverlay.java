@@ -12,7 +12,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Рисует UniGUI-слой поверх экрана, но под vanilla tooltip (они рисуются в extractDeferredElements). */
+/**
+ * Рисует UniGUI-слой поверх экрана, но под vanilla tooltip (они рисуются в extractDeferredElements).
+ */
 @Mixin(Screen.class)
 public abstract class MixinScreenOverlay {
     @Inject(method = "extractRenderStateWithTooltipAndSubtitles(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V",

@@ -1,27 +1,13 @@
 package dev.sixik.unigui.backend.shared;
 
-import dev.sixik.unigui.api.math.Aabb;
-import dev.sixik.unigui.api.math.ColorView;
-import dev.sixik.unigui.api.math.Frustum3D;
-import dev.sixik.unigui.api.math.MutableMat4;
-import dev.sixik.unigui.api.math.MutableVec3;
+import dev.sixik.unigui.api.debug.ProfileScope;
+import dev.sixik.unigui.api.debug.UiProfiler;
+import dev.sixik.unigui.api.math.*;
 import dev.sixik.unigui.api.render.RenderTarget;
 import dev.sixik.unigui.api.render.Scene3DRenderer;
 import dev.sixik.unigui.api.render.TextureHandle;
-import dev.sixik.unigui.api.scene.BlockNode;
-import dev.sixik.unigui.api.scene.Camera3D;
-import dev.sixik.unigui.api.scene.EntityNode;
-import dev.sixik.unigui.api.scene.ItemNode;
-import dev.sixik.unigui.api.scene.Material;
-import dev.sixik.unigui.api.scene.Mesh3D;
-import dev.sixik.unigui.api.scene.Scene;
-import dev.sixik.unigui.api.scene.SceneNode;
-import dev.sixik.unigui.api.scene.StructureNode;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL13;
-import org.lwjgl.opengl.GL14;
-import org.lwjgl.opengl.GL20;
-import org.lwjgl.opengl.GL30;
+import dev.sixik.unigui.api.scene.*;
+import org.lwjgl.opengl.*;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -101,17 +87,9 @@ public final class LegacyGlSceneRenderer implements Scene3DRenderer, AutoCloseab
      */
     private final LegacyBlockModels blocks;
     /**
-     * Reusable callback for traversing the visible scene.
-     */
-    private final Consumer<SceneNode> visitor = this::collect;
-    /**
      * Visible draw slots reused between frames.
      */
     private final ArrayList<Draw> draws = new ArrayList<>();
-    /**
-     * Number of populated slots.
-     */
-    private int count;
     /**
      * Local mesh display lists, ordered by most recent use.
      */
@@ -141,14 +119,6 @@ public final class LegacyGlSceneRenderer implements Scene3DRenderer, AutoCloseab
      */
     private final MutableMat4 structureWorld = new MutableMat4();
     /**
-     * Whether the current camera is orthographic, where structure proxies are not used.
-     */
-    private boolean orthographic;
-    /**
-     * Shader program and uniform locations, created on the render thread on first use.
-     */
-    private Program program;
-    /**
      * Vanilla renderer of items and entities, or null when the version does not draw them.
      */
     private final LegacySceneVanilla vanilla;
@@ -157,9 +127,25 @@ public final class LegacyGlSceneRenderer implements Scene3DRenderer, AutoCloseab
      */
     private final ArrayList<VanillaDraw> vanillaDraws = new ArrayList<>();
     /**
+     * Number of populated slots.
+     */
+    private int count;
+    /**
+     * Whether the current camera is orthographic, where structure proxies are not used.
+     */
+    private boolean orthographic;
+    /**
+     * Shader program and uniform locations, created on the render thread on first use.
+     */
+    private Program program;
+    /**
      * Number of populated vanilla slots.
      */
     private int vanillaCount;
+    /**
+     * Reusable callback for traversing the visible scene.
+     */
+    private final Consumer<SceneNode> visitor = this::collect;
 
     /**
      * Creates a renderer without making GL calls.
@@ -178,12 +164,35 @@ public final class LegacyGlSceneRenderer implements Scene3DRenderer, AutoCloseab
     }
 
     /**
-     * Texture information required for a scene material.
+     * Uploads RGB multiplied by the intensity of the source.
      *
-     * @param id    GL texture name, or zero for an unavailable texture.
-     * @param flipY whether the source texture starts at the bottom row.
+     * @param location  shader uniform location.
+     * @param color     packed RGB.
+     * @param intensity nonnegative linear scale.
      */
-    public record TextureBinding(int id, boolean flipY) {
+    private static void rgb(int location, int color, float intensity) {
+        GL20.glUniform3f(location, red(color) * intensity, green(color) * intensity, blue(color) * intensity);
+    }
+
+    /**
+     * @param color packed RGB or ARGB. @return normalized red channel.
+     */
+    private static float red(int color) {
+        return (color >>> 16 & 255) / 255f;
+    }
+
+    /**
+     * @param color packed RGB or ARGB. @return normalized green channel.
+     */
+    private static float green(int color) {
+        return (color >>> 8 & 255) / 255f;
+    }
+
+    /**
+     * @param color packed RGB or ARGB. @return normalized blue channel.
+     */
+    private static float blue(int color) {
+        return (color & 255) / 255f;
     }
 
     /**
@@ -201,6 +210,15 @@ public final class LegacyGlSceneRenderer implements Scene3DRenderer, AutoCloseab
     @Override
     public void render(RenderTarget target, Scene scene, Camera3D camera, float width, float height,
                        ColorView clear, float partialTick, Highlight highlight) {
+        render(target, scene, camera, width, height, clear, partialTick, highlight, UiProfiler.NOOP);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public void render(RenderTarget target, Scene scene, Camera3D camera, float width, float height,
+                       ColorView clear, float partialTick, Highlight highlight, UiProfiler profiler) {
         int name = framebuffer.applyAsInt(target);
         camera.view(view);
         camera.projection(projection);
@@ -208,20 +226,34 @@ public final class LegacyGlSceneRenderer implements Scene3DRenderer, AutoCloseab
         orthographic = camera.orthographic();
         frustum.set(matrix.setProduct(projection, view));
         try {
-            scene.visitVisible(frustum, visitor);
-            if (highlight != null) {
-                Draw draw = add(highlight.mesh(), highlight.material());
-                draw.world.set(highlight.world());
-                draw.measureDepth(view);
+            try (ProfileScope ignored = profiler.scope("Scene3D.collectGeometry")) {
+                scene.visitVisible(frustum, visitor);
+                if (highlight != null) {
+                    Draw draw = add(highlight.mesh(), highlight.material());
+                    draw.world.set(highlight.world());
+                    draw.measureDepth(view);
+                }
             }
-            draws.subList(0, count).sort(Draw.ORDER);
+            try (ProfileScope ignored = profiler.scope("Scene3D.sortDraws")) {
+                draws.subList(0, count).sort(Draw.ORDER);
+            }
             TextureBinding color = count == 0 ? null : textures.apply(target.colorTexture());
             int colorTexture = color == null ? 0 : color.id();
             // Vanilla content is depth-tested against opaque blocks and stays visible through glass in front of it.
             int split = vanillaCount == 0 ? count : firstTranslucent();
-            renderPass(name, colorTexture, target, scene, width, height, clear, 0, split);
-            if (vanillaCount != 0) renderVanilla(name, target, width, height, partialTick);
-            if (split < count) renderPass(name, colorTexture, target, scene, width, height, null, split, count);
+            try (ProfileScope ignored = profiler.scope("Scene3D.submitMeshes")) {
+                renderPass(name, colorTexture, target, scene, width, height, clear, 0, split);
+            }
+            if (vanillaCount != 0) {
+                try (ProfileScope ignored = profiler.scope("Scene3D.submitVanillaModels")) {
+                    renderVanilla(name, target, width, height, partialTick);
+                }
+            }
+            if (split < count) {
+                try (ProfileScope ignored = profiler.scope("Scene3D.submitTranslucent")) {
+                    renderPass(name, colorTexture, target, scene, width, height, null, split, count);
+                }
+            }
         } finally {
             for (int i = 0; i < count; i++) draws.get(i).clear();
             for (int i = 0; i < vanillaCount; i++) {
@@ -552,38 +584,6 @@ public final class LegacyGlSceneRenderer implements Scene3DRenderer, AutoCloseab
     }
 
     /**
-     * Uploads RGB multiplied by the intensity of the source.
-     *
-     * @param location  shader uniform location.
-     * @param color     packed RGB.
-     * @param intensity nonnegative linear scale.
-     */
-    private static void rgb(int location, int color, float intensity) {
-        GL20.glUniform3f(location, red(color) * intensity, green(color) * intensity, blue(color) * intensity);
-    }
-
-    /**
-     * @param color packed RGB or ARGB. @return normalized red channel.
-     */
-    private static float red(int color) {
-        return (color >>> 16 & 255) / 255f;
-    }
-
-    /**
-     * @param color packed RGB or ARGB. @return normalized green channel.
-     */
-    private static float green(int color) {
-        return (color >>> 8 & 255) / 255f;
-    }
-
-    /**
-     * @param color packed RGB or ARGB. @return normalized blue channel.
-     */
-    private static float blue(int color) {
-        return (color & 255) / 255f;
-    }
-
-    /**
      * Releases cached GPU objects on the render thread.
      */
     @Override
@@ -597,6 +597,15 @@ public final class LegacyGlSceneRenderer implements Scene3DRenderer, AutoCloseab
     }
 
     /**
+     * Texture information required for a scene material.
+     *
+     * @param id    GL texture name, or zero for an unavailable texture.
+     * @param flipY whether the source texture starts at the bottom row.
+     */
+    public record TextureBinding(int id, boolean flipY) {
+    }
+
+    /**
      * One resolved mesh instance, reused after a pass.
      */
     private static final class Draw {
@@ -606,6 +615,10 @@ public final class LegacyGlSceneRenderer implements Scene3DRenderer, AutoCloseab
         private static final Comparator<Draw> ORDER = Comparator
                 .comparing((Draw draw) -> draw.material.alphaMode() == Material.AlphaMode.TRANSLUCENT)
                 .thenComparingDouble(draw -> draw.depth);
+        /**
+         * Local-to-world transform.
+         */
+        private final MutableMat4 world = new MutableMat4();
         /**
          * Local surface geometry.
          */
@@ -618,10 +631,6 @@ public final class LegacyGlSceneRenderer implements Scene3DRenderer, AutoCloseab
          * Resolved texture or null for an untextured draw.
          */
         private TextureBinding texture;
-        /**
-         * Local-to-world transform.
-         */
-        private final MutableMat4 world = new MutableMat4();
         /**
          * View-space Z of the scene instance's bounding center, or zero for depth writers.
          */

@@ -4,12 +4,18 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Checks the vertex attributes supplied to the OpenGL surface shader. */
+/**
+ * Checks the vertex attributes supplied to the OpenGL surface shader.
+ */
 final class LegacyBlockVerticesTest {
-    /** Exact unit-length axis directions should retain their component values. */
+    /**
+     * Exact unit-length axis directions should retain their component values.
+     */
     private static final float EPSILON = 1e-7f;
 
-    /** Ensures indexed surfaces retain native normals and the collector can be reused. */
+    /**
+     * Ensures indexed surfaces retain native normals and the collector can be reused.
+     */
     @Test
     void build_afterCapture_preservesNormalsAndQuadWinding() {
         var input = new SceneBlockVertexConsumer();

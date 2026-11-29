@@ -2,13 +2,15 @@ package dev.sixik.unigui.backend.minecraft_impl;
 
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
-/** Validates allocation and coalescing within a shared terrain page. */
+/**
+ * Validates allocation and coalescing within a shared terrain page.
+ */
 final class TerrainBufferRangesTest {
-    /** A range released between two free spans joins both neighbors. */
+    /**
+     * A range released between two free spans joins both neighbors.
+     */
     @Test
     void release_betweenFreeRanges_coalescesBothNeighbors() {
         var ranges = new TerrainBufferRanges(100);
@@ -24,7 +26,9 @@ final class TerrainBufferRangesTest {
         assertEquals(0, ranges.take(100));
     }
 
-    /** A page fragmented beyond the initial table capacity can recover its full span. */
+    /**
+     * A page fragmented beyond the initial table capacity can recover its full span.
+     */
     @Test
     void release_manyDisjointRanges_preservesAndCoalescesAllRanges() {
         var ranges = new TerrainBufferRanges(64);
@@ -35,7 +39,9 @@ final class TerrainBufferRangesTest {
         assertTrue(ranges.empty());
     }
 
-    /** An overlapping release is rejected before it changes the list of free spans. */
+    /**
+     * An overlapping release is rejected before it changes the list of free spans.
+     */
     @Test
     void release_overlapsExistingFreeSpan_rejectsInvalidRange() {
         var ranges = new TerrainBufferRanges(64);

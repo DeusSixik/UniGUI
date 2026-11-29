@@ -11,7 +11,7 @@ import java.nio.ByteBuffer;
 /**
  * Staging entry shared by the GPU and OpenGL scene light blocks.
  */
-final class     SceneLightData {
+final class SceneLightData {
     /**
      * std140 size in bytes of one light entry.
      */

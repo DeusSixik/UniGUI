@@ -18,11 +18,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Клики и выделение: провод под нодой не перехватывает клик, а выделение нод, проводов и регионов исключает друг друга.
@@ -77,7 +73,9 @@ class NodeGraphSelectionTest {
         graph.handle(new KeyPressedEvent(graph, code, 0, modifiers));
     }
 
-    /** Точка внутри blocker, через которую проходит провод. */
+    /**
+     * Точка внутри blocker, через которую проходит провод.
+     */
     private float underNodeX() {
         return blocker.x() + 50.0f;
     }

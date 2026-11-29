@@ -6,49 +6,34 @@ import com.mojang.blaze3d.textures.GpuSampler;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.sixik.unigui.api.backend.UniGuiLogger;
+import dev.sixik.unigui.api.backend.UniGuiRuntime;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.math.Transform;
 import dev.sixik.unigui.api.render.DrawCommand;
 import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.TransformLayer;
-import dev.sixik.unigui.api.text.FontFace;
-import dev.sixik.unigui.api.text.FontMetrics;
-import dev.sixik.unigui.api.text.RichText;
-import dev.sixik.unigui.api.text.LinearGradientTextBrush;
-import dev.sixik.unigui.api.text.SolidTextBrush;
-import dev.sixik.unigui.api.text.TextBrush;
-import dev.sixik.unigui.api.text.TextRun;
+import dev.sixik.unigui.api.text.*;
 import dev.sixik.unigui.impl.render.DrawBatch;
+import dev.sixik.unigui.impl.render.shaders.SdfTextShaderSources;
 import dev.sixik.unigui.impl.text.DefaultFontRegistry;
 import dev.sixik.unigui.impl.text.SdfGlyph;
 import dev.sixik.unigui.impl.text.SdfGlyphProvider;
-import dev.sixik.unigui.impl.render.shaders.SdfTextShaderSources;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.lwjgl.BufferUtils;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL12;
-import org.lwjgl.opengl.GL13;
-import org.lwjgl.opengl.GL14;
-import org.lwjgl.opengl.GL15;
-import org.lwjgl.opengl.GL20;
-import org.lwjgl.opengl.GL21;
-import org.lwjgl.opengl.GL30;
-import org.lwjgl.opengl.GL31;
-import org.lwjgl.opengl.GL33;
-import org.lwjgl.opengl.ARBInstancedArrays;
-import org.lwjgl.opengl.GL;
-import dev.sixik.unigui.api.backend.UniGuiLogger;
-import dev.sixik.unigui.api.backend.UniGuiRuntime;
+import org.lwjgl.opengl.*;
 
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** GPU-рендерер одноканальных SDF-шрифтов, не зависящий от конкретного backend. */
+/**
+ * GPU-рендерер одноканальных SDF-шрифтов, не зависящий от конкретного backend.
+ */
 public final class MinecraftSdfTextRenderer implements AutoCloseable {
     private static final int BASE_PIXEL_SIZE = SdfTextShaderSources.BASE_PIXEL_SIZE;
     private static final int SPREAD = SdfTextShaderSources.SPREAD;
@@ -65,15 +50,15 @@ public final class MinecraftSdfTextRenderer implements AutoCloseable {
     // GLSL sources and glyph-instance layout are shared with the other version backends (core).
     private static final String VERTEX_SHADER = SdfTextShaderSources.VERTEX;
     private static final String FRAGMENT_SHADER = SdfTextShaderSources.FRAGMENT;
-
+    private static final org.joml.Matrix4f IDENTITY = new org.joml.Matrix4f();
     private final DefaultFontRegistry fonts;
     private final Map<FontFace, FontAtlas> atlases = new IdentityHashMap<>();
     private final ObjectArrayList<InstanceBatch> batchPool = new ObjectArrayList<>();
     private final ObjectArrayList<InstanceBatch> frameBatches = new ObjectArrayList<>();
-    private FontFace defaultFace;
     private final FloatBuffer matrixBuffer = BufferUtils.createFloatBuffer(16);
     private final UiGpu.Bounds dirtyBounds = new UiGpu.Bounds();
-    private static final org.joml.Matrix4f IDENTITY = new org.joml.Matrix4f();
+    private final MinecraftUniformLocationCache uniformLocations = new MinecraftUniformLocationCache();
+    private FontFace defaultFace;
     private FloatBuffer instanceUpload = BufferUtils.createFloatBuffer(FLOATS_PER_INSTANCE * 64);
     private ByteBuffer glyphUpload = BufferUtils.createByteBuffer(64 * 64);
     private int program;
@@ -85,12 +70,216 @@ public final class MinecraftSdfTextRenderer implements AutoCloseable {
     private int sdfSpreadLocation;
     private boolean initialized;
     private boolean unavailable;
-    private final MinecraftUniformLocationCache uniformLocations = new MinecraftUniformLocationCache();
     private boolean firstSubmitLogged;
 
     public MinecraftSdfTextRenderer(DefaultFontRegistry fonts) {
         this.fonts = fonts == null ? DefaultFontRegistry.global() : fonts;
         this.defaultFace = this.fonts.defaultFace();
+    }
+
+    private static boolean hasText(DrawCommand command) {
+        if (command == null) return false;
+        if (command.richText() != null) return !command.richText().isEmpty();
+        return command.text() != null && !command.text().isEmpty();
+    }
+
+    private static void addQuad(FloatArray instances, float x, float y, float width, float height,
+                                float u0, float v0, float u1, float v1, Paint paint,
+                                ColorView runColor, TextBrush brush, RectView brushBounds,
+                                TransformState state) {
+        instances.ensure(instances.size + FLOATS_PER_INSTANCE);
+        int index = instances.size;
+        index = addPosition(instances.values, index, x, y, state);
+        index = addPosition(instances.values, index, x, y + height, state);
+        index = addPosition(instances.values, index, x + width, y + height, state);
+        index = addPosition(instances.values, index, x + width, y, state);
+        instances.values[index++] = u0;
+        instances.values[index++] = v0;
+        instances.values[index++] = u1;
+        instances.values[index++] = v1;
+        index = addColor(instances.values, index, x, y, paint, runColor, brush, brushBounds);
+        index = addColor(instances.values, index, x, y + height, paint, runColor, brush, brushBounds);
+        index = addColor(instances.values, index, x + width, y + height, paint, runColor, brush, brushBounds);
+        index = addColor(instances.values, index, x + width, y, paint, runColor, brush, brushBounds);
+        instances.size = index;
+    }
+
+    private static int addPosition(float[] values, int index, float x, float y, TransformState state) {
+        values[index++] = state.m00 * x + state.m10 * y + state.m30;
+        values[index++] = state.m01 * x + state.m11 * y + state.m31;
+        values[index++] = state.m02 * x + state.m12 * y + state.m32;
+        return index;
+    }
+
+    private static int addColor(float[] values, int index, float x, float y,
+                                Paint paint, ColorView runColor, TextBrush brush, RectView brushBounds) {
+        ColorView base = paint == null ? null : paint.color();
+        float baseAlpha = base == null ? 1.0f : clamp01(base.a());
+        float runAlpha = runColor == null ? 1.0f : clamp01(runColor.a());
+        float r;
+        float g;
+        float b;
+        float a = baseAlpha * runAlpha;
+        if (brush instanceof SolidTextBrush solid) {
+            ColorView color = solid.color();
+            r = clamp01(color.r());
+            g = clamp01(color.g());
+            b = clamp01(color.b());
+            a *= clamp01(color.a());
+        } else if (brush instanceof LinearGradientTextBrush gradient) {
+            float t = gradient.factor(x, y, brushBounds);
+            ColorView start = gradient.startColor();
+            ColorView end = gradient.endColor();
+            r = lerp(clamp01(start.r()), clamp01(end.r()), t);
+            g = lerp(clamp01(start.g()), clamp01(end.g()), t);
+            b = lerp(clamp01(start.b()), clamp01(end.b()), t);
+            a *= lerp(clamp01(start.a()), clamp01(end.a()), t);
+        } else {
+            r = (base == null ? 1.0f : clamp01(base.r()))
+                    * (runColor == null ? 1.0f : clamp01(runColor.r()));
+            g = (base == null ? 1.0f : clamp01(base.g()))
+                    * (runColor == null ? 1.0f : clamp01(runColor.g()));
+            b = (base == null ? 1.0f : clamp01(base.b()))
+                    * (runColor == null ? 1.0f : clamp01(runColor.b()));
+        }
+        values[index++] = r;
+        values[index++] = g;
+        values[index++] = b;
+        values[index++] = a;
+        return index;
+    }
+
+    private static float lerp(float from, float to, float t) {
+        return from + (to - from) * t;
+    }
+
+    private static int linkProgram(String vertexSource, String fragmentSource) {
+        int vertex = compileShader(GL20.GL_VERTEX_SHADER, vertexSource);
+        int fragment = compileShader(GL20.GL_FRAGMENT_SHADER, fragmentSource);
+        if (vertex == 0 || fragment == 0) {
+            if (vertex != 0) GL20.glDeleteShader(vertex);
+            if (fragment != 0) GL20.glDeleteShader(fragment);
+            return 0;
+        }
+        int linkedProgram = GL20.glCreateProgram();
+        GL20.glAttachShader(linkedProgram, vertex);
+        GL20.glAttachShader(linkedProgram, fragment);
+        GL20.glBindAttribLocation(linkedProgram, 0, "Position");
+        GL20.glBindAttribLocation(linkedProgram, 3, "InstancePosition0");
+        GL20.glBindAttribLocation(linkedProgram, 4, "InstancePosition1");
+        GL20.glBindAttribLocation(linkedProgram, 5, "InstancePosition2");
+        GL20.glBindAttribLocation(linkedProgram, 6, "InstancePosition3");
+        GL20.glBindAttribLocation(linkedProgram, 7, "InstanceUv");
+        GL20.glBindAttribLocation(linkedProgram, 8, "InstanceColor0");
+        GL20.glBindAttribLocation(linkedProgram, 9, "InstanceColor1");
+        GL20.glBindAttribLocation(linkedProgram, 10, "InstanceColor2");
+        GL20.glBindAttribLocation(linkedProgram, 11, "InstanceColor3");
+        GL20.glLinkProgram(linkedProgram);
+        GL20.glDeleteShader(vertex);
+        GL20.glDeleteShader(fragment);
+        if (GL20.glGetProgrami(linkedProgram, GL20.GL_LINK_STATUS) == GL11.GL_FALSE) {
+            LOGGER.error("Failed to link UniGUI SDF shader: {}", GL20.glGetProgramInfoLog(linkedProgram));
+            GL20.glDeleteProgram(linkedProgram);
+            return 0;
+        }
+        return linkedProgram;
+    }
+
+    private static void setupInstanceAttribute(int index, int components, long offset) {
+        GL20.glEnableVertexAttribArray(index);
+        GL20.glVertexAttribPointer(index, components, GL11.GL_FLOAT, false, INSTANCE_STRIDE_BYTES, offset);
+        if (GL.getCapabilities().OpenGL33) GL33.glVertexAttribDivisor(index, 1);
+        else ARBInstancedArrays.glVertexAttribDivisorARB(index, 1);
+    }
+
+    private static boolean supportsInstancing() {
+        if (GL.getCapabilities() == null) return false;
+        return GL.getCapabilities().OpenGL31
+                && (GL.getCapabilities().OpenGL33 || GL.getCapabilities().GL_ARB_instanced_arrays);
+    }
+
+    private static int compileShader(int type, String source) {
+        int shader = GL20.glCreateShader(type);
+        GL20.glShaderSource(shader, source);
+        GL20.glCompileShader(shader);
+        if (GL20.glGetShaderi(shader, GL20.GL_COMPILE_STATUS) == GL11.GL_FALSE) {
+            LOGGER.error("Failed to compile UniGUI SDF {} shader: {}",
+                    type == GL20.GL_VERTEX_SHADER ? "vertex" : "fragment",
+                    GL20.glGetShaderInfoLog(shader));
+            GL20.glDeleteShader(shader);
+            return 0;
+        }
+        return shader;
+    }
+
+    private static float positive(float value) {
+        return value > 0.0f ? value : TextRun.DEFAULT_PIXEL_SIZE;
+    }
+
+    private static float trackingAdvance(TextRun run) {
+        return run == null ? 0.0f : Math.max(0.0f, run.tracking()) * run.pixelSize();
+    }
+
+    private static boolean shouldPixelSnap(DrawCommand command, float pixelSize, TransformState state) {
+        return (command == null || command.textPixelSnap())
+                && !hasVisualTransform(command)
+                && Float.isFinite(pixelSize)
+                && pixelSize > 0.0f
+                && pixelSize <= PIXEL_SNAP_MAX_SIZE
+                && state != null
+                && Math.abs(state.m10()) <= MATRIX_EPSILON
+                && Math.abs(state.m01()) <= MATRIX_EPSILON
+                && Math.abs(state.m00()) > MATRIX_EPSILON
+                && Math.abs(state.m11()) > MATRIX_EPSILON;
+    }
+
+    private static boolean hasVisualTransform(DrawCommand command) {
+        if (command == null) return false;
+        if (hasVisualTransform(command.transform())) return true;
+        Object[] rawLayers = command.transformStackElements();
+        for (int i = 0, size = command.transformStackSize(); i < size; i++) {
+            Object rawLayer = rawLayers[i];
+            if (rawLayer instanceof TransformLayer layer && hasVisualTransform(layer.transform())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasVisualTransform(Transform transform) {
+        if (transform == null) return false;
+        return Math.abs(transform.position().x()) > MATRIX_EPSILON
+                || Math.abs(transform.position().y()) > MATRIX_EPSILON
+                || Math.abs(transform.rotationDegrees()) > MATRIX_EPSILON
+                || Math.abs(transform.scale().x() - 1.0f) > MATRIX_EPSILON
+                || Math.abs(transform.scale().y() - 1.0f) > MATRIX_EPSILON;
+    }
+
+    private static float snapScreenX(float x, TransformState state, float guiScale) {
+        float scale = sanitizeScale(guiScale);
+        float screen = x * state.m00() + state.m30();
+        return (float) (((Math.round(screen * scale) / scale) - state.m30()) / state.m00());
+    }
+
+    private static float snapScreenY(float y, TransformState state, float guiScale) {
+        float scale = sanitizeScale(guiScale);
+        float screen = y * state.m11() + state.m31();
+        return (float) (((Math.round(screen * scale) / scale) - state.m31()) / state.m11());
+    }
+
+    private static float sanitizeScale(float value) {
+        return Float.isFinite(value) && value > 0.0f ? value : 1.0f;
+    }
+
+    private static float clamp01(float value) {
+        if (!Float.isFinite(value)) return 1.0f;
+        return Math.max(0.0f, Math.min(1.0f, value));
+    }
+
+    private static boolean visibleAlpha(ColorView base, ColorView run) {
+        if (base == null) return true;
+        float alpha = clamp01(base.a()) * (run == null ? 1.0f : clamp01(run.a()));
+        return Math.max(0, Math.min(255, Math.round(alpha * 255.0f))) > 0;
     }
 
     public FontFace defaultFace() {
@@ -259,6 +448,7 @@ public final class MinecraftSdfTextRenderer implements AutoCloseable {
             UiGl.end(state);
         }
     }
+
     /**
      * Рисует разложенные пакеты через ванильный пайплайн ({@link UiSdfTextPipeline}, OpenGL и Vulkan).
      *
@@ -378,6 +568,7 @@ public final class MinecraftSdfTextRenderer implements AutoCloseable {
         }
         return batches;
     }
+
     private List<InstanceBatch> layout(List<DrawCommand> commands, org.joml.Matrix4f basePose, float guiScale) {
         List<InstanceBatch> batches = frameBatches;
         batches.clear();
@@ -489,12 +680,6 @@ public final class MinecraftSdfTextRenderer implements AutoCloseable {
                 : richText;
     }
 
-    private static boolean hasText(DrawCommand command) {
-        if (command == null) return false;
-        if (command.richText() != null) return !command.richText().isEmpty();
-        return command.text() != null && !command.text().isEmpty();
-    }
-
     private FontFace resolvedFace(TextRun run) {
         return run.font() == null ? defaultFace : run.font();
     }
@@ -515,76 +700,6 @@ public final class MinecraftSdfTextRenderer implements AutoCloseable {
         }
         batches.add(batch);
         return batch;
-    }
-
-    private static void addQuad(FloatArray instances, float x, float y, float width, float height,
-                                float u0, float v0, float u1, float v1, Paint paint,
-                                ColorView runColor, TextBrush brush, RectView brushBounds,
-                                TransformState state) {
-        instances.ensure(instances.size + FLOATS_PER_INSTANCE);
-        int index = instances.size;
-        index = addPosition(instances.values, index, x, y, state);
-        index = addPosition(instances.values, index, x, y + height, state);
-        index = addPosition(instances.values, index, x + width, y + height, state);
-        index = addPosition(instances.values, index, x + width, y, state);
-        instances.values[index++] = u0;
-        instances.values[index++] = v0;
-        instances.values[index++] = u1;
-        instances.values[index++] = v1;
-        index = addColor(instances.values, index, x, y, paint, runColor, brush, brushBounds);
-        index = addColor(instances.values, index, x, y + height, paint, runColor, brush, brushBounds);
-        index = addColor(instances.values, index, x + width, y + height, paint, runColor, brush, brushBounds);
-        index = addColor(instances.values, index, x + width, y, paint, runColor, brush, brushBounds);
-        instances.size = index;
-    }
-
-    private static int addPosition(float[] values, int index, float x, float y, TransformState state) {
-        values[index++] = state.m00 * x + state.m10 * y + state.m30;
-        values[index++] = state.m01 * x + state.m11 * y + state.m31;
-        values[index++] = state.m02 * x + state.m12 * y + state.m32;
-        return index;
-    }
-
-    private static int addColor(float[] values, int index, float x, float y,
-                                Paint paint, ColorView runColor, TextBrush brush, RectView brushBounds) {
-        ColorView base = paint == null ? null : paint.color();
-        float baseAlpha = base == null ? 1.0f : clamp01(base.a());
-        float runAlpha = runColor == null ? 1.0f : clamp01(runColor.a());
-        float r;
-        float g;
-        float b;
-        float a = baseAlpha * runAlpha;
-        if (brush instanceof SolidTextBrush solid) {
-            ColorView color = solid.color();
-            r = clamp01(color.r());
-            g = clamp01(color.g());
-            b = clamp01(color.b());
-            a *= clamp01(color.a());
-        } else if (brush instanceof LinearGradientTextBrush gradient) {
-            float t = gradient.factor(x, y, brushBounds);
-            ColorView start = gradient.startColor();
-            ColorView end = gradient.endColor();
-            r = lerp(clamp01(start.r()), clamp01(end.r()), t);
-            g = lerp(clamp01(start.g()), clamp01(end.g()), t);
-            b = lerp(clamp01(start.b()), clamp01(end.b()), t);
-            a *= lerp(clamp01(start.a()), clamp01(end.a()), t);
-        } else {
-            r = (base == null ? 1.0f : clamp01(base.r()))
-                    * (runColor == null ? 1.0f : clamp01(runColor.r()));
-            g = (base == null ? 1.0f : clamp01(base.g()))
-                    * (runColor == null ? 1.0f : clamp01(runColor.g()));
-            b = (base == null ? 1.0f : clamp01(base.b()))
-                    * (runColor == null ? 1.0f : clamp01(runColor.b()));
-        }
-        values[index++] = r;
-        values[index++] = g;
-        values[index++] = b;
-        values[index++] = a;
-        return index;
-    }
-
-    private static float lerp(float from, float to, float t) {
-        return from + (to - from) * t;
     }
 
     private void uploadMatrix(int location, org.joml.Matrix4fc matrix) {
@@ -615,135 +730,6 @@ public final class MinecraftSdfTextRenderer implements AutoCloseable {
         return glyphUpload;
     }
 
-    private static int linkProgram(String vertexSource, String fragmentSource) {
-        int vertex = compileShader(GL20.GL_VERTEX_SHADER, vertexSource);
-        int fragment = compileShader(GL20.GL_FRAGMENT_SHADER, fragmentSource);
-        if (vertex == 0 || fragment == 0) {
-            if (vertex != 0) GL20.glDeleteShader(vertex);
-            if (fragment != 0) GL20.glDeleteShader(fragment);
-            return 0;
-        }
-        int linkedProgram = GL20.glCreateProgram();
-        GL20.glAttachShader(linkedProgram, vertex);
-        GL20.glAttachShader(linkedProgram, fragment);
-        GL20.glBindAttribLocation(linkedProgram, 0, "Position");
-        GL20.glBindAttribLocation(linkedProgram, 3, "InstancePosition0");
-        GL20.glBindAttribLocation(linkedProgram, 4, "InstancePosition1");
-        GL20.glBindAttribLocation(linkedProgram, 5, "InstancePosition2");
-        GL20.glBindAttribLocation(linkedProgram, 6, "InstancePosition3");
-        GL20.glBindAttribLocation(linkedProgram, 7, "InstanceUv");
-        GL20.glBindAttribLocation(linkedProgram, 8, "InstanceColor0");
-        GL20.glBindAttribLocation(linkedProgram, 9, "InstanceColor1");
-        GL20.glBindAttribLocation(linkedProgram, 10, "InstanceColor2");
-        GL20.glBindAttribLocation(linkedProgram, 11, "InstanceColor3");
-        GL20.glLinkProgram(linkedProgram);
-        GL20.glDeleteShader(vertex);
-        GL20.glDeleteShader(fragment);
-        if (GL20.glGetProgrami(linkedProgram, GL20.GL_LINK_STATUS) == GL11.GL_FALSE) {
-            LOGGER.error("Failed to link UniGUI SDF shader: {}", GL20.glGetProgramInfoLog(linkedProgram));
-            GL20.glDeleteProgram(linkedProgram);
-            return 0;
-        }
-        return linkedProgram;
-    }
-
-    private static void setupInstanceAttribute(int index, int components, long offset) {
-        GL20.glEnableVertexAttribArray(index);
-        GL20.glVertexAttribPointer(index, components, GL11.GL_FLOAT, false, INSTANCE_STRIDE_BYTES, offset);
-        if (GL.getCapabilities().OpenGL33) GL33.glVertexAttribDivisor(index, 1);
-        else ARBInstancedArrays.glVertexAttribDivisorARB(index, 1);
-    }
-
-    private static boolean supportsInstancing() {
-        if (GL.getCapabilities() == null) return false;
-        return GL.getCapabilities().OpenGL31
-                && (GL.getCapabilities().OpenGL33 || GL.getCapabilities().GL_ARB_instanced_arrays);
-    }
-
-    private static int compileShader(int type, String source) {
-        int shader = GL20.glCreateShader(type);
-        GL20.glShaderSource(shader, source);
-        GL20.glCompileShader(shader);
-        if (GL20.glGetShaderi(shader, GL20.GL_COMPILE_STATUS) == GL11.GL_FALSE) {
-            LOGGER.error("Failed to compile UniGUI SDF {} shader: {}",
-                    type == GL20.GL_VERTEX_SHADER ? "vertex" : "fragment",
-                    GL20.glGetShaderInfoLog(shader));
-            GL20.glDeleteShader(shader);
-            return 0;
-        }
-        return shader;
-    }
-
-    private static float positive(float value) {
-        return value > 0.0f ? value : TextRun.DEFAULT_PIXEL_SIZE;
-    }
-
-    private static float trackingAdvance(TextRun run) {
-        return run == null ? 0.0f : Math.max(0.0f, run.tracking()) * run.pixelSize();
-    }
-
-    private static boolean shouldPixelSnap(DrawCommand command, float pixelSize, TransformState state) {
-        return (command == null || command.textPixelSnap())
-                && !hasVisualTransform(command)
-                && Float.isFinite(pixelSize)
-                && pixelSize > 0.0f
-                && pixelSize <= PIXEL_SNAP_MAX_SIZE
-                && state != null
-                && Math.abs(state.m10()) <= MATRIX_EPSILON
-                && Math.abs(state.m01()) <= MATRIX_EPSILON
-                && Math.abs(state.m00()) > MATRIX_EPSILON
-                && Math.abs(state.m11()) > MATRIX_EPSILON;
-    }
-
-    private static boolean hasVisualTransform(DrawCommand command) {
-        if (command == null) return false;
-        if (hasVisualTransform(command.transform())) return true;
-        Object[] rawLayers = command.transformStackElements();
-        for (int i = 0, size = command.transformStackSize(); i < size; i++) {
-            Object rawLayer = rawLayers[i];
-            if (rawLayer instanceof TransformLayer layer && hasVisualTransform(layer.transform())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean hasVisualTransform(Transform transform) {
-        if (transform == null) return false;
-        return Math.abs(transform.position().x()) > MATRIX_EPSILON
-                || Math.abs(transform.position().y()) > MATRIX_EPSILON
-                || Math.abs(transform.rotationDegrees()) > MATRIX_EPSILON
-                || Math.abs(transform.scale().x() - 1.0f) > MATRIX_EPSILON
-                || Math.abs(transform.scale().y() - 1.0f) > MATRIX_EPSILON;
-    }
-
-    private static float snapScreenX(float x, TransformState state, float guiScale) {
-        float scale = sanitizeScale(guiScale);
-        float screen = x * state.m00() + state.m30();
-        return (float) (((Math.round(screen * scale) / scale) - state.m30()) / state.m00());
-    }
-
-    private static float snapScreenY(float y, TransformState state, float guiScale) {
-        float scale = sanitizeScale(guiScale);
-        float screen = y * state.m11() + state.m31();
-        return (float) (((Math.round(screen * scale) / scale) - state.m31()) / state.m11());
-    }
-
-    private static float sanitizeScale(float value) {
-        return Float.isFinite(value) && value > 0.0f ? value : 1.0f;
-    }
-
-    private static float clamp01(float value) {
-        if (!Float.isFinite(value)) return 1.0f;
-        return Math.max(0.0f, Math.min(1.0f, value));
-    }
-
-    private static boolean visibleAlpha(ColorView base, ColorView run) {
-        if (base == null) return true;
-        float alpha = clamp01(base.a()) * (run == null ? 1.0f : clamp01(run.a()));
-        return Math.max(0, Math.min(255, Math.round(alpha * 255.0f))) > 0;
-    }
-
     @Override
     public void close() {
         for (FontAtlas atlas : atlases.values()) atlas.close();
@@ -760,6 +746,49 @@ public final class MinecraftSdfTextRenderer implements AutoCloseable {
         uniformLocations.clear();
         frameBatches.clear();
         batchPool.clear();
+    }
+
+    private record GlyphPlacement(AtlasPage page, int width, int height, float advance,
+                                  float bearingX, float bearingY,
+                                  float u0, float v0, float u1, float v1) {
+    }
+
+    private record LineInfo(float ascent, float height) {
+    }
+
+    private record TransformState(float m00, float m01, float m02,
+                                  float m10, float m11, float m12,
+                                  float m30, float m31, float m32) {
+        private static TransformState from(DrawCommand command, org.joml.Matrix4f pose) {
+            org.joml.Matrix4f matrix = MinecraftTransform.commandMatrix(pose, command);
+            return new TransformState(
+                    matrix.m00(), matrix.m01(), matrix.m02(),
+                    matrix.m10(), matrix.m11(), matrix.m12(),
+                    matrix.m30(), matrix.m31(), matrix.m32());
+        }
+    }
+
+    private static final class InstanceBatch {
+        private final FloatArray instances = new FloatArray();
+        private AtlasPage page;
+
+        private InstanceBatch(AtlasPage page) {
+            this.page = page;
+        }
+    }
+
+    private static final class FloatArray {
+        private float[] values = new float[FLOATS_PER_INSTANCE * 64];
+        private int size;
+
+        private void clear() {
+            size = 0;
+        }
+
+        private void ensure(int required) {
+            if (required <= values.length) return;
+            values = java.util.Arrays.copyOf(values, Math.max(required, values.length * 2));
+        }
     }
 
     private final class FontAtlas implements AutoCloseable {
@@ -857,49 +886,6 @@ public final class MinecraftSdfTextRenderer implements AutoCloseable {
         public void close() {
             view.close();
             texture.close();
-        }
-    }
-
-    private record GlyphPlacement(AtlasPage page, int width, int height, float advance,
-                                  float bearingX, float bearingY,
-                                  float u0, float v0, float u1, float v1) {
-    }
-
-    private record LineInfo(float ascent, float height) {
-    }
-
-    private record TransformState(float m00, float m01, float m02,
-                                  float m10, float m11, float m12,
-                                  float m30, float m31, float m32) {
-        private static TransformState from(DrawCommand command, org.joml.Matrix4f pose) {
-            org.joml.Matrix4f matrix = MinecraftTransform.commandMatrix(pose, command);
-            return new TransformState(
-                    matrix.m00(), matrix.m01(), matrix.m02(),
-                    matrix.m10(), matrix.m11(), matrix.m12(),
-                    matrix.m30(), matrix.m31(), matrix.m32());
-        }
-    }
-
-    private static final class InstanceBatch {
-        private AtlasPage page;
-        private final FloatArray instances = new FloatArray();
-
-        private InstanceBatch(AtlasPage page) {
-            this.page = page;
-        }
-    }
-
-    private static final class FloatArray {
-        private float[] values = new float[FLOATS_PER_INSTANCE * 64];
-        private int size;
-
-        private void clear() {
-            size = 0;
-        }
-
-        private void ensure(int required) {
-            if (required <= values.length) return;
-            values = java.util.Arrays.copyOf(values, Math.max(required, values.length * 2));
         }
     }
 }

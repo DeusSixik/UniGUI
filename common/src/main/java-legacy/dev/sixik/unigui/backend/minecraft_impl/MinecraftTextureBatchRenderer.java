@@ -3,6 +3,8 @@ package dev.sixik.unigui.backend.minecraft_impl;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import dev.sixik.unigui.api.backend.UniGuiLogger;
+import dev.sixik.unigui.api.backend.UniGuiRuntime;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.math.Transform;
@@ -18,65 +20,15 @@ import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL14;
-import dev.sixik.unigui.api.backend.UniGuiLogger;
-import dev.sixik.unigui.api.backend.UniGuiRuntime;
 
 import java.util.Objects;
 
-/** Batches UI images that share one texture into one position-texture-color draw call. */
+/**
+ * Batches UI images that share one texture into one position-texture-color draw call.
+ */
 final class MinecraftTextureBatchRenderer {
     private static final UniGuiLogger LOGGER = UniGuiRuntime.logger(MinecraftTextureBatchRenderer.class);
     private static final float TAU = (float) (Math.PI * 2.0);
-
-    boolean render(GuiGraphics graphics, DrawBatch batch, boolean renderingToPremultipliedTarget) {
-        if (graphics == null || batch == null || batch.size() == 0) return false;
-        Object[] rawCommands = batch.commandElements();
-        int commandCount = batch.size();
-        DrawCommand firstCommand = (DrawCommand) rawCommands[0];
-        TextureHandle texture = firstCommand == null ? null : firstCommand.texture();
-        if (texture == null) return false;
-        for (int i = 0; i < commandCount; i++) {
-            DrawCommand command = (DrawCommand) rawCommands[i];
-            if (command == null || !isTextureCommand(command.type())
-                    || command.texture() == null
-                    || !sameTexture(texture, command.texture())) {
-                return false;
-            }
-        }
-
-        TextureBinding binding = TextureBinding.resolve(texture);
-        if (binding == null) return false;
-
-        graphics.flush();
-        RenderState state = RenderState.capture();
-        int samplerDepth = MinecraftTextureSamplerState.depth();
-        try {
-            RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-            binding.bind();
-            MinecraftTextureSamplerState.apply(binding.options());
-            RenderSystem.enableBlend();
-            MinecraftUiBlend.applyTextureAlpha(binding.premultipliedAlpha(), renderingToPremultipliedTarget, batch.blendMode());
-            RenderSystem.disableDepthTest();
-            RenderSystem.depthMask(false);
-            RenderSystem.disableCull();
-
-            Object buffer = MinecraftBufferCompat.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_TEX_COLOR);
-            Matrix4f basePose = graphics.pose().last().pose();
-            for (int i = 0; i < commandCount; i++) {
-                DrawCommand command = (DrawCommand) rawCommands[i];
-                Matrix4f matrix = MinecraftTransform.commandMatrix(basePose, command);
-                append(buffer, matrix, command, binding.flipY());
-            }
-            MinecraftBufferCompat.drawWithShader(buffer);
-            return true;
-        } catch (Throwable failure) {
-            LOGGER.error("UniGUI texture batch failed; falling back to legacy texture rendering", failure);
-            return false;
-        } finally {
-            MinecraftTextureSamplerState.restoreTo(samplerDepth);
-            state.restore();
-        }
-    }
 
     private static int append(Object buffer, Matrix4f matrix,
                               DrawCommand command, boolean flipY) {
@@ -175,7 +127,7 @@ final class MinecraftTextureBatchRenderer {
     }
 
     private static FloatPoints roundedOutline(float x1, float y1, float x2, float y2,
-                                               float radius, int cornerSegments) {
+                                              float radius, int cornerSegments) {
         FloatPoints outline = new FloatPoints((cornerSegments + 1) * 4);
         appendArc(outline, x1 + radius, y1 + radius, radius,
                 (float) Math.PI, (float) (Math.PI * 1.5), cornerSegments);
@@ -232,6 +184,56 @@ final class MinecraftTextureBatchRenderer {
 
     private static boolean isTextureCommand(DrawCommandType type) {
         return type == DrawCommandType.TEXTURE || type == DrawCommandType.TEXTURED_QUAD;
+    }
+
+    boolean render(GuiGraphics graphics, DrawBatch batch, boolean renderingToPremultipliedTarget) {
+        if (graphics == null || batch == null || batch.size() == 0) return false;
+        Object[] rawCommands = batch.commandElements();
+        int commandCount = batch.size();
+        DrawCommand firstCommand = (DrawCommand) rawCommands[0];
+        TextureHandle texture = firstCommand == null ? null : firstCommand.texture();
+        if (texture == null) return false;
+        for (int i = 0; i < commandCount; i++) {
+            DrawCommand command = (DrawCommand) rawCommands[i];
+            if (command == null || !isTextureCommand(command.type())
+                    || command.texture() == null
+                    || !sameTexture(texture, command.texture())) {
+                return false;
+            }
+        }
+
+        TextureBinding binding = TextureBinding.resolve(texture);
+        if (binding == null) return false;
+
+        graphics.flush();
+        RenderState state = RenderState.capture();
+        int samplerDepth = MinecraftTextureSamplerState.depth();
+        try {
+            RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+            binding.bind();
+            MinecraftTextureSamplerState.apply(binding.options());
+            RenderSystem.enableBlend();
+            MinecraftUiBlend.applyTextureAlpha(binding.premultipliedAlpha(), renderingToPremultipliedTarget, batch.blendMode());
+            RenderSystem.disableDepthTest();
+            RenderSystem.depthMask(false);
+            RenderSystem.disableCull();
+
+            Object buffer = MinecraftBufferCompat.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_TEX_COLOR);
+            Matrix4f basePose = graphics.pose().last().pose();
+            for (int i = 0; i < commandCount; i++) {
+                DrawCommand command = (DrawCommand) rawCommands[i];
+                Matrix4f matrix = MinecraftTransform.commandMatrix(basePose, command);
+                append(buffer, matrix, command, binding.flipY());
+            }
+            MinecraftBufferCompat.drawWithShader(buffer);
+            return true;
+        } catch (Throwable failure) {
+            LOGGER.error("UniGUI texture batch failed; falling back to legacy texture rendering", failure);
+            return false;
+        } finally {
+            MinecraftTextureSamplerState.restoreTo(samplerDepth);
+            state.restore();
+        }
     }
 
     private static final class FloatPoints {

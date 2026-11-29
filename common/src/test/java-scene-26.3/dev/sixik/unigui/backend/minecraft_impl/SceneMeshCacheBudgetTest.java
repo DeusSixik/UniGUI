@@ -5,12 +5,18 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Checks when direct terrain meshes stay cached between camera visits. */
+/**
+ * Checks when direct terrain meshes stay cached between camera visits.
+ */
 final class SceneMeshCacheBudgetTest {
-    /** Number of bytes in one MiB. */
+    /**
+     * Number of bytes in one MiB.
+     */
     private static final long MIB = 1024L * 1024;
 
-    /** Retains recently used direct geometry when GPU batches coexist with ordinary draws. */
+    /**
+     * Retains recently used direct geometry when GPU batches coexist with ordinary draws.
+     */
     @Test
     void evictsOldest_recentTerrainMesh_usesExpandedBudget() {
         assertTrue(SceneMeshCacheBudget.TERRAIN.evictsOldest(200 * MIB, 4097, 290));
@@ -19,7 +25,9 @@ final class SceneMeshCacheBudgetTest {
         assertTrue(SceneMeshCacheBudget.PACKED_TERRAIN.evictsOldest(448 * MIB, 12_289, 290));
     }
 
-    /** Ages unused data out of the extra terrain capacity while protecting the current frame. */
+    /**
+     * Ages unused data out of the extra terrain capacity while protecting the current frame.
+     */
     @Test
     void evictsOldest_idleTerrainGeometry_returnsToBaseBudget() {
         var budget = SceneMeshCacheBudget.PACKED_TERRAIN;

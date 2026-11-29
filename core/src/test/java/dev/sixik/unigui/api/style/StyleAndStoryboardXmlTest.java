@@ -13,11 +13,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Загрузчики {@link StylePackXml} и {@code StoryboardXml} работают поверх общего дерева разметки. Ожидания
@@ -51,6 +47,14 @@ final class StyleAndStoryboardXmlTest {
     }
 
     // ------------------------------------------------------------------ StylePack
+
+    private static Box panelIn(PanelWidget root) {
+        Box panel = new Box();
+        panel.id("panel");
+        root.addChild(panel);
+        root.applyQueuedMutations();
+        return panel;
+    }
 
     @Test
     void stylePackParsesBindingsStatesAndSelectors() {
@@ -142,6 +146,8 @@ final class StyleAndStoryboardXmlTest {
         assertTrue(near(style.get(StyleKeys.RADIUS, WidgetState.HOVERED, 0.0f), 9.0f));
     }
 
+    // ------------------------------------------------------------------ Storyboard
+
     @Test
     void styleValuesContainingBracesSurviveTheMarkupParser() {
         // Значения стилей не бывают выражениями; фигурные скобки не должны превращаться в markup extension.
@@ -152,16 +158,6 @@ final class StyleAndStoryboardXmlTest {
                 """, StyleKeyRegistry.builtIns());
         assertTrue(result.valid(), result.diagnosticMessages().toString());
         assertEquals("{literal}", result.pack().id());
-    }
-
-    // ------------------------------------------------------------------ Storyboard
-
-    private static Box panelIn(PanelWidget root) {
-        Box panel = new Box();
-        panel.id("panel");
-        root.addChild(panel);
-        root.applyQueuedMutations();
-        return panel;
     }
 
     @Test

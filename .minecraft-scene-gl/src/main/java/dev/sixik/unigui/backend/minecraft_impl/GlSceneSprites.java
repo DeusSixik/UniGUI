@@ -7,12 +7,7 @@ import dev.sixik.unigui.api.render.TextureOptions;
 import dev.sixik.unigui.api.scene.Camera3D;
 import dev.sixik.unigui.api.scene.SceneNode;
 import dev.sixik.unigui.impl.render.SceneMeshData;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL13;
-import org.lwjgl.opengl.GL15;
-import org.lwjgl.opengl.GL20;
-import org.lwjgl.opengl.GL30;
-import org.lwjgl.opengl.GL31;
+import org.lwjgl.opengl.*;
 import org.lwjgl.system.MemoryStack;
 
 import java.nio.ByteBuffer;
@@ -46,23 +41,9 @@ public abstract class GlSceneSprites implements AutoCloseable {
      */
     private final MutableVec3 center = new MutableVec3();
     /**
-     * Reused billboard records, active prefix sorted during rendering.
-     */
-    private Sprite[] sprites = new Sprite[32];
-    /**
      * Native-order camera and batch staging buffer.
      */
     private final ByteBuffer bytes = ByteBuffer.allocateDirect(SceneSoftParticleShaders.BATCH_BYTES).order(ByteOrder.nativeOrder());
-    /**
-     * Number of collected sprites for the current frame.
-     */
-    private int count;
-    /**
-     * OpenGL object names, zero before initialization.
-     */
-    private int program, vao, quad, cameraUniforms, spriteUniforms;
-
-
     /**
      * Client's tracked GL operations.
      */
@@ -71,6 +52,18 @@ public abstract class GlSceneSprites implements AutoCloseable {
      * Whether this backend also draws procedural cloud billboards.
      */
     private final boolean proceduralClouds;
+    /**
+     * Reused billboard records, active prefix sorted during rendering.
+     */
+    private Sprite[] sprites = new Sprite[32];
+    /**
+     * Number of collected sprites for the current frame.
+     */
+    private int count;
+    /**
+     * OpenGL object names, zero before initialization.
+     */
+    private int program, vao, quad, cameraUniforms, spriteUniforms;
 
     /**
      * @param gl native state adapter
@@ -86,6 +79,29 @@ public abstract class GlSceneSprites implements AutoCloseable {
     protected GlSceneSprites(GlScenePlatform.State gl, boolean proceduralClouds) {
         this.gl = gl;
         this.proceduralClouds = proceduralClouds;
+    }
+
+    /**
+     * Interpolates {@code a + fraction * (b - a)} within one recorded tick.
+     *
+     * @param fraction fractional tick in [0,1]
+     * @param a        initial value
+     * @param b        final value
+     * @return sampled value in the same units
+     */
+    private static float lerp(float fraction, float a, float b) {
+        return a + fraction * (b - a);
+    }
+
+    /**
+     * @param size required bytes in a uniform block
+     * @return allocated streaming uniform buffer name
+     */
+    private static int uniformBuffer(int size) {
+        int id = GL15.glGenBuffers();
+        GL15.glBindBuffer(GL31.GL_UNIFORM_BUFFER, id);
+        GL15.glBufferData(GL31.GL_UNIFORM_BUFFER, size, GL15.GL_STREAM_DRAW);
+        return id;
     }
 
     /**
@@ -127,18 +143,6 @@ public abstract class GlSceneSprites implements AutoCloseable {
      */
     protected final void transform(SceneNode emitter, Mat4View view) {
         modelView.setProduct(view, emitter.worldMatrix(modelView));
-    }
-
-    /**
-     * Interpolates {@code a + fraction * (b - a)} within one recorded tick.
-     *
-     * @param fraction fractional tick in [0,1]
-     * @param a        initial value
-     * @param b        final value
-     * @return sampled value in the same units
-     */
-    private static float lerp(float fraction, float a, float b) {
-        return a + fraction * (b - a);
     }
 
     /**
@@ -315,17 +319,6 @@ public abstract class GlSceneSprites implements AutoCloseable {
         GL20.glEnableVertexAttribArray(0);
         cameraUniforms = uniformBuffer(SceneSoftParticleShaders.SCENE_BYTES);
         spriteUniforms = uniformBuffer(SceneSoftParticleShaders.BATCH_BYTES);
-    }
-
-    /**
-     * @param size required bytes in a uniform block
-     * @return allocated streaming uniform buffer name
-     */
-    private static int uniformBuffer(int size) {
-        int id = GL15.glGenBuffers();
-        GL15.glBindBuffer(GL31.GL_UNIFORM_BUFFER, id);
-        GL15.glBufferData(GL31.GL_UNIFORM_BUFFER, size, GL15.GL_STREAM_DRAW);
-        return id;
     }
 
     /**

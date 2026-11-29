@@ -8,17 +8,23 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Проверяет ключевые кадры сцены: интерполяцию, дискретные свойства и перемотку назад.
  */
 class SceneTimelineTest {
-    /** Allows rounding from a few float operations on coordinates, angles and phase. */
+    /**
+     * Allows rounding from a few float operations on coordinates, angles and phase.
+     */
     private static final float FLOAT_EPS = 1e-5f;
+
+    /**
+     * @param node узел. @return его координата Y.
+     */
+    private static float y(SceneNode node) {
+        return node.position(new MutableVec3()).y();
+    }
 
     @Test
     void position_interpolatesWithTheEasingOfTheNextKey() {
@@ -92,7 +98,9 @@ class SceneTimelineTest {
         assertEquals(expected.w(), actual.w(), 1e-6f);
     }
 
-    /** Locomotion seeks through the same gait and returns to idle before playback starts. */
+    /**
+     * Locomotion seeks through the same gait and returns to idle before playback starts.
+     */
     @Test
     void walk_seek_resamplesGaitAndModelClock() {
         var mob = new EntityNode("minecraft:zombie");
@@ -121,7 +129,9 @@ class SceneTimelineTest {
         assertFalse(mob.hasAnimation());
     }
 
-    /** Invalid gait inputs and unsupported track targets are rejected. */
+    /**
+     * Invalid gait inputs and unsupported track targets are rejected.
+     */
     @Test
     void walk_invalidInput_isRejected() {
         var mob = new EntityNode("minecraft:spider");
@@ -133,7 +143,9 @@ class SceneTimelineTest {
         assertThrows(IllegalArgumentException.class, () -> mob.setAnimation(0, 0, Float.NaN));
     }
 
-    /** Checks diagonal facing, proportional gait with easing, and deterministic rewind. */
+    /**
+     * Checks diagonal facing, proportional gait with easing, and deterministic rewind.
+     */
     @Test
     void walkTo_easedMovement_syncsFacingAndGaitWithDistance() {
         var mob = new EntityNode("minecraft:zombie").setPosition(1, 2, 3);
@@ -165,7 +177,9 @@ class SceneTimelineTest {
         assertEquals(12.5f, mob.walkPhase(), FLOAT_EPS);
     }
 
-    /** Checks adjacent segments, a vertical move and a manually keyed turn on arrival. */
+    /**
+     * Checks adjacent segments, a vertical move and a manually keyed turn on arrival.
+     */
     @Test
     void walkTo_adjacentSegments_carryPhaseAndAllowManualFacing() {
         var mob = new EntityNode("minecraft:spider");
@@ -195,7 +209,9 @@ class SceneTimelineTest {
         assertEquals(1, forward.z(), FLOAT_EPS);
     }
 
-    /** Checks that invalid arguments leave the timeline without a partially added walk. */
+    /**
+     * Checks that invalid arguments leave the timeline without a partially added walk.
+     */
     @Test
     void walkTo_invalidInput_leavesNoKeys() {
         var timeline = new SceneTimeline();
@@ -212,7 +228,9 @@ class SceneTimelineTest {
         assertEquals(0, mob.position(new MutableVec3()).x(), FLOAT_EPS);
     }
 
-    /** Checks the same nested time offset for tracks and callbacks during direct seeks and rewinds. */
+    /**
+     * Checks the same nested time offset for tracks and callbacks during direct seeks and rewinds.
+     */
     @Test
     void stage_nestedTimeline_usesLocalTimeAndExtendsParentDuration() {
         var node = new SceneNode();
@@ -286,13 +304,6 @@ class SceneTimelineTest {
         assertThrows(IllegalArgumentException.class, () -> timeline.track(node).visible(Float.NaN, true));
         assertThrows(IllegalArgumentException.class, () -> timeline.during(2, 1, null, value -> {
         }));
-    }
-
-    /**
-     * @param node узел. @return его координата Y.
-     */
-    private static float y(SceneNode node) {
-        return node.position(new MutableVec3()).y();
     }
 
     /**

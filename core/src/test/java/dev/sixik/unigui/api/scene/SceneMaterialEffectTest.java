@@ -5,21 +5,22 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
 
-/** Covers authoring and seeking material intervals without a graphics device. */
+/**
+ * Covers authoring and seeking material intervals without a graphics device.
+ */
 final class SceneMaterialEffectTest {
-    /** Exact tolerance for integer seconds, midpoint fractions and saturation. */
+    /**
+     * Exact tolerance for integer seconds, midpoint fractions and saturation.
+     */
     private static final float EXACT = 0f;
 
     /**
      * Samples the interval both inside and outside its boundaries.
      *
-     * @param seconds scene clock in seconds
-     * @param elapsed expected nonnegative elapsed seconds
+     * @param seconds  scene clock in seconds
+     * @param elapsed  expected nonnegative elapsed seconds
      * @param progress expected interval fraction
      */
     @ParameterizedTest
@@ -30,7 +31,9 @@ final class SceneMaterialEffectTest {
         assertEquals(progress, timing.progressAt(seconds), EXACT);
     }
 
-    /** Verifies that relative time stays representable and tiny intervals can reach completion. */
+    /**
+     * Verifies that relative time stays representable and tiny intervals can reach completion.
+     */
     @Test
     void timing_finiteExtremes_saturateWithoutOverflow() {
         var longInterval = new SceneMaterialEffect.Timing(-Float.MAX_VALUE, Float.MAX_VALUE);
@@ -42,7 +45,9 @@ final class SceneMaterialEffectTest {
         assertEquals(1, shortInterval.progressAt(Float.MIN_VALUE), EXACT);
     }
 
-    /** Verifies that reconfiguration preserves shader identity and independent settings. */
+    /**
+     * Verifies that reconfiguration preserves shader identity and independent settings.
+     */
     @Test
     void effect_builders_preserveOriginalAndCloneOtherSettings() {
         var shader = ShaderHandle.fragmentSource("test:timed", "void testFunction() {}");
@@ -57,7 +62,9 @@ final class SceneMaterialEffectTest {
         assertEquals(8, modified.w(), EXACT);
     }
 
-    /** Rejects invalid inputs at the API boundary. */
+    /**
+     * Rejects invalid inputs at the API boundary.
+     */
     @Test
     void effect_invalidTimingAndCutoff_throw() {
         var effect = new SceneMaterialEffect(ShaderHandle.fragmentSource("test:invalid", "void testFunction() {}"));

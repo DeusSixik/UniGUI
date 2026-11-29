@@ -4,18 +4,14 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Loads Minecraft-style flat language JSON files and resolves {@code <key:...>} references. */
+/**
+ * Loads Minecraft-style flat language JSON files and resolves {@code <key:...>} references.
+ */
 final class WikiLocalization {
     static final String DEFAULT_LOCALE = "en";
     private static final Pattern KEY_REFERENCE = Pattern.compile("<key:([A-Za-z0-9_.-]+)>");
@@ -38,7 +34,8 @@ final class WikiLocalization {
                 "wiki.api.type", "Type",
                 "wiki.api.description", "Description",
                 "wiki.api.returns", "Returns",
-                "wiki.api.throws", "Throws")), ignored -> { });
+                "wiki.api.throws", "Throws")), ignored -> {
+        });
     }
 
     static WikiLocalization load(Path directory, Consumer<String> warningSink) throws IOException {
@@ -61,7 +58,13 @@ final class WikiLocalization {
             throw new IllegalStateException("Missing default wiki language file: "
                     + directory.resolve(DEFAULT_LOCALE + ".json").toAbsolutePath());
         }
-        return new WikiLocalization(Map.copyOf(translations), warningSink == null ? ignored -> { } : warningSink);
+        return new WikiLocalization(Map.copyOf(translations), warningSink == null ? ignored -> {
+        } : warningSink);
+    }
+
+    private static Map<String, String> parseFlatJson(String source, Path file) {
+        JsonCursor cursor = new JsonCursor(source, file);
+        return cursor.parseObject();
     }
 
     List<String> locales() {
@@ -97,11 +100,6 @@ final class WikiLocalization {
         }
         matcher.appendTail(result);
         return result.toString();
-    }
-
-    private static Map<String, String> parseFlatJson(String source, Path file) {
-        JsonCursor cursor = new JsonCursor(source, file);
-        return cursor.parseObject();
     }
 
     static final class MissingWikiTranslationException extends IllegalStateException {

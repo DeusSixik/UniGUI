@@ -53,6 +53,34 @@ final class CleanroomGlScenePlatform implements GlScenePlatform, GlScenePlatform
     private GlStateManager.CullFace cullFace;
 
     /**
+     * @param surface baked atlas geometry @return surface for the indexed renderer
+     */
+    private static Surface convert(LegacyBlockModels.Surface surface) {
+        return new Surface(surface.mesh(), surface.material(), null, false, false);
+    }
+
+    /**
+     * @param node        vanilla model owner
+     * @param partialTick fraction of the current game tick
+     * @return whether the model was available and rendered
+     */
+    static boolean draw(SceneNode node, float partialTick) {
+        if (node instanceof ItemNode item) {
+            Object stack = item.nativeItem(CleanroomScene.PLATFORM);
+            return stack != null && CleanroomSceneContent.drawItem(stack, item.display());
+        }
+        if (node instanceof EntityNode entity) {
+            Object handle = entity.nativeEntity(CleanroomScene.PLATFORM);
+            return handle != null && CleanroomSceneContent.drawEntity(handle, entity, partialTick);
+        }
+        if (node instanceof BlockNode block) {
+            Object state = block.nativeState(CleanroomScene.PLATFORM);
+            return state != null && CleanroomSceneContent.drawBlockEntity(state, partialTick);
+        }
+        return false;
+    }
+
+    /**
      * {@inheritDoc}
      */
     @Override
@@ -120,13 +148,6 @@ final class CleanroomGlScenePlatform implements GlScenePlatform, GlScenePlatform
     public List<Surface> section(StructureNode structure, StructureNode.Section section, boolean lit) {
         return (lit ? litBlocks : blocks).section(structure, section).stream()
                 .map(CleanroomGlScenePlatform::convert).toList();
-    }
-
-    /**
-     * @param surface baked atlas geometry @return surface for the indexed renderer
-     */
-    private static Surface convert(LegacyBlockModels.Surface surface) {
-        return new Surface(surface.mesh(), surface.material(), null, false, false);
     }
 
     /**
@@ -198,27 +219,6 @@ final class CleanroomGlScenePlatform implements GlScenePlatform, GlScenePlatform
             GlStateManager.popMatrix();
             GlStateManager.matrixMode(mode);
         }
-    }
-
-    /**
-     * @param node        vanilla model owner
-     * @param partialTick fraction of the current game tick
-     * @return whether the model was available and rendered
-     */
-    static boolean draw(SceneNode node, float partialTick) {
-        if (node instanceof ItemNode item) {
-            Object stack = item.nativeItem(CleanroomScene.PLATFORM);
-            return stack != null && CleanroomSceneContent.drawItem(stack, item.display());
-        }
-        if (node instanceof EntityNode entity) {
-            Object handle = entity.nativeEntity(CleanroomScene.PLATFORM);
-            return handle != null && CleanroomSceneContent.drawEntity(handle, entity, partialTick);
-        }
-        if (node instanceof BlockNode block) {
-            Object state = block.nativeState(CleanroomScene.PLATFORM);
-            return state != null && CleanroomSceneContent.drawBlockEntity(state, partialTick);
-        }
-        return false;
     }
 
     /**

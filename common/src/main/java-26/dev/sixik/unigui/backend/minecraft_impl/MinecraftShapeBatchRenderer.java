@@ -36,74 +36,12 @@ final class MinecraftShapeBatchRenderer implements AutoCloseable {
      */
     private float pixelsPerUnit = 1.0f;
 
-    /**
-     * Рендерит batch однотонных примитивов.
-     *
-     * @param pixelsPerUnit физических пикселей на единицу координат (масштаб GUI или масштаб target'а);
-     *                      по нему считается ширина сглаживающей бахромы путей ровно в один пиксель
-     */
-    boolean render(UniGuiGraphics graphics, DrawBatch batch, boolean renderingToPremultipliedTarget,
-                   float pixelsPerUnit) {
-        if (graphics == null || batch == null || batch.size() == 0) return false;
-        this.pixelsPerUnit = Float.isFinite(pixelsPerUnit) && pixelsPerUnit > 0.0f ? pixelsPerUnit : 1.0f;
-        Object[] rawCommands = batch.commandElements();
-        int commandCount = batch.size();
-        for (int i = 0; i < commandCount; i++) {
-            DrawCommand command = (DrawCommand) rawCommands[i];
-            if (command == null || !supports(command.type())) return false;
-        }
-        if (sdfRenderer.shouldRender(batch)
-                && sdfRenderer.render(graphics, batch, renderingToPremultipliedTarget)) {
-            return true;
-        }
-
-        try {
-            Object buffer = MinecraftBufferCompat.begin(UiPrimitive.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-            Matrix4f basePose = graphics.pose().last().pose();
-            for (int i = 0; i < commandCount; i++) {
-                DrawCommand command = (DrawCommand) rawCommands[i];
-                Matrix4f matrix = MinecraftTransform.commandMatrix(basePose, command);
-                append(buffer, matrix, command);
-            }
-            MinecraftBufferCompat.drawColor(buffer,
-                    MinecraftUiBlend.straight(renderingToPremultipliedTarget, batch.blendMode()));
-            return true;
-        } catch (Throwable failure) {
-            LOGGER.error("UniGUI shape batch failed; falling back to legacy primitive rendering", failure);
-            return false;
-        }
-    }
-
-    @Override
-    public void close() {
-        sdfRenderer.close();
-    }
-
-    void sdfRuntimeStatsEnabled(boolean enabled) {
-        sdfRenderer.runtimeStatsEnabled(enabled);
-    }
-
-    MinecraftSdfShapeRenderer.SdfRuntimeStats consumeSdfRuntimeStats() {
-        return sdfRenderer.consumeRuntimeStats();
-    }
-
     static boolean supports(DrawCommandType type) {
         return type == DrawCommandType.RECT
                 || type == DrawCommandType.ROUNDED_RECT
                 || type == DrawCommandType.LINE
                 || type == DrawCommandType.CIRCLE
                 || type == DrawCommandType.PATH;
-    }
-
-    private int append(Object buffer, Matrix4f matrix, DrawCommand command) {
-        return switch (command.type()) {
-            case RECT -> appendRect(buffer, matrix, command.bounds(), command.paint());
-            case ROUNDED_RECT -> appendRoundedRect(buffer, matrix, command);
-            case LINE -> appendLineCommand(buffer, matrix, command);
-            case CIRCLE -> appendCircle(buffer, matrix, command);
-            case PATH -> appendPath(buffer, matrix, command);
-            default -> 0;
-        };
     }
 
     private static int appendRect(Object buffer, Matrix4f matrix, RectView bounds, Paint paint) {
@@ -196,115 +134,6 @@ final class MinecraftShapeBatchRenderer implements AutoCloseable {
         return paint.isStroke()
                 ? strokeClosed(buffer, matrix, outline, paint)
                 : fillFan(buffer, matrix, outline, cx, cy, paint.color());
-    }
-
-    /**
-     * Строит сглаженные вершины пути (ImGui-style AA: бахрома шириной ровно в один физический пиксель).
-     */
-    private int appendPath(Object buffer, Matrix4f matrix, DrawCommand command) {
-        VectorPath path = command.path();
-        if (path == null || path.isEmpty()) return 0;
-        RectView bounds = command.bounds();
-        float fringe = fringeWidth(matrix);
-        float pixelsPerLocalUnit = fringe > 0.0f ? 1.0f / fringe : pixelsPerUnit;
-        colorSink.begin(buffer, matrix, command.paint().color());
-        FloatPoints points = new FloatPoints(32);
-        int vertices = 0;
-        float currentX = bounds.x();
-        float currentY = bounds.y();
-        float startX = currentX;
-        float startY = currentY;
-
-        Object[] rawPathElements = path.elementElements();
-        for (int i = 0, size = path.size(); i < size; i++) {
-            VectorPath.Element element = (VectorPath.Element) rawPathElements[i];
-            switch (element.verb()) {
-                case MOVE_TO -> {
-                    vertices += flushPath(points, command.paint(), false, fringe);
-                    points.clear();
-                    currentX = bounds.x() + element.x1();
-                    currentY = bounds.y() + element.y1();
-                    startX = currentX;
-                    startY = currentY;
-                    points.add(currentX, currentY);
-                }
-                case LINE_TO -> {
-                    currentX = bounds.x() + element.x1();
-                    currentY = bounds.y() + element.y1();
-                    points.add(currentX, currentY);
-                }
-                case QUADRATIC_TO -> {
-                    float controlX = bounds.x() + element.x1();
-                    float controlY = bounds.y() + element.y1();
-                    float nextX = bounds.x() + element.x2();
-                    float nextY = bounds.y() + element.y2();
-                    int segments = quadraticSegments(currentX, currentY, controlX, controlY,
-                            nextX, nextY, pixelsPerLocalUnit);
-                    for (int segmentIndex = 1; segmentIndex <= segments; segmentIndex++) {
-                        float t = segmentIndex / (float) segments;
-                        points.add(quadratic(currentX, controlX, nextX, t),
-                                quadratic(currentY, controlY, nextY, t));
-                    }
-                    currentX = nextX;
-                    currentY = nextY;
-                }
-                case CUBIC_TO -> {
-                    float controlX1 = bounds.x() + element.x1();
-                    float controlY1 = bounds.y() + element.y1();
-                    float controlX2 = bounds.x() + element.x2();
-                    float controlY2 = bounds.y() + element.y2();
-                    float nextX = bounds.x() + element.x3();
-                    float nextY = bounds.y() + element.y3();
-                    int segments = cubicSegments(currentX, currentY, controlX1, controlY1,
-                            controlX2, controlY2, nextX, nextY, pixelsPerLocalUnit);
-                    for (int segmentIndex = 1; segmentIndex <= segments; segmentIndex++) {
-                        float t = segmentIndex / (float) segments;
-                        points.add(cubic(currentX, controlX1, controlX2, nextX, t),
-                                cubic(currentY, controlY1, controlY2, nextY, t));
-                    }
-                    currentX = nextX;
-                    currentY = nextY;
-                }
-                case CLOSE -> {
-                    if (points.size() > 0 && (currentX != startX || currentY != startY)) {
-                        points.add(startX, startY);
-                    }
-                    vertices += flushPath(points, command.paint(), true, fringe);
-                    points.clear();
-                    currentX = startX;
-                    currentY = startY;
-                }
-            }
-        }
-        return vertices + flushPath(points, command.paint(), false, fringe);
-    }
-
-    /**
-     * Отправляет накопленный подконтур через AA-тесселятор: заливка выпуклая, обводка с miter-стыками.
-     */
-    private int flushPath(FloatPoints points, Paint paint, boolean closed, float fringe) {
-        if (points.size() < 2) return 0;
-        if (paint.isStroke()) {
-            return pathAntiAliasing.stroke(points.values, points.size(), closed,
-                    positiveThickness(paint.strokeWidth()), fringe, colorSink);
-        }
-        if (points.size() < 3) return 0;
-        return pathAntiAliasing.fillConvex(points.values, points.size(), fringe, colorSink);
-    }
-
-    /**
-     * Возвращает ширину одного физического пикселя в локальных единицах команды.
-     *
-     * <p>{@code fringe = 1 / (pixelsPerUnit * sqrt(|det M2x2|))}, где {@code M2x2} — линейная часть
-     * итоговой матрицы команды (pose, UI-scale, transform). Так бахрома остаётся ровно в один пиксель
-     * при любом масштабе.</p>
-     *
-     * @return ширина пикселя или {@code 0}, если масштаб вырожден (AA отключается)
-     */
-    private float fringeWidth(Matrix4f matrix) {
-        float determinant = Math.abs(matrix.m00() * matrix.m11() - matrix.m01() * matrix.m10());
-        float scale = pixelsPerUnit * (float) Math.sqrt(determinant);
-        return scale > 1.0e-6f && Float.isFinite(scale) ? 1.0f / scale : 0.0f;
     }
 
     /**
@@ -530,6 +359,177 @@ final class MinecraftShapeBatchRenderer implements AutoCloseable {
 
     private static int channel(float value) {
         return Math.max(0, Math.min(255, Math.round(value * 255.0f)));
+    }
+
+    /**
+     * Рендерит batch однотонных примитивов.
+     *
+     * @param pixelsPerUnit физических пикселей на единицу координат (масштаб GUI или масштаб target'а);
+     *                      по нему считается ширина сглаживающей бахромы путей ровно в один пиксель
+     */
+    boolean render(UniGuiGraphics graphics, DrawBatch batch, boolean renderingToPremultipliedTarget,
+                   float pixelsPerUnit) {
+        if (graphics == null || batch == null || batch.size() == 0) return false;
+        this.pixelsPerUnit = Float.isFinite(pixelsPerUnit) && pixelsPerUnit > 0.0f ? pixelsPerUnit : 1.0f;
+        Object[] rawCommands = batch.commandElements();
+        int commandCount = batch.size();
+        for (int i = 0; i < commandCount; i++) {
+            DrawCommand command = (DrawCommand) rawCommands[i];
+            if (command == null || !supports(command.type())) return false;
+        }
+        if (sdfRenderer.shouldRender(batch)
+                && sdfRenderer.render(graphics, batch, renderingToPremultipliedTarget)) {
+            return true;
+        }
+
+        try {
+            Object buffer = MinecraftBufferCompat.begin(UiPrimitive.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+            Matrix4f basePose = graphics.pose().last().pose();
+            for (int i = 0; i < commandCount; i++) {
+                DrawCommand command = (DrawCommand) rawCommands[i];
+                Matrix4f matrix = MinecraftTransform.commandMatrix(basePose, command);
+                append(buffer, matrix, command);
+            }
+            MinecraftBufferCompat.drawColor(buffer,
+                    MinecraftUiBlend.straight(renderingToPremultipliedTarget, batch.blendMode()));
+            return true;
+        } catch (Throwable failure) {
+            LOGGER.error("UniGUI shape batch failed; falling back to legacy primitive rendering", failure);
+            return false;
+        }
+    }
+
+    @Override
+    public void close() {
+        sdfRenderer.close();
+    }
+
+    void sdfRuntimeStatsEnabled(boolean enabled) {
+        sdfRenderer.runtimeStatsEnabled(enabled);
+    }
+
+    MinecraftSdfShapeRenderer.SdfRuntimeStats consumeSdfRuntimeStats() {
+        return sdfRenderer.consumeRuntimeStats();
+    }
+
+    private int append(Object buffer, Matrix4f matrix, DrawCommand command) {
+        return switch (command.type()) {
+            case RECT -> appendRect(buffer, matrix, command.bounds(), command.paint());
+            case ROUNDED_RECT -> appendRoundedRect(buffer, matrix, command);
+            case LINE -> appendLineCommand(buffer, matrix, command);
+            case CIRCLE -> appendCircle(buffer, matrix, command);
+            case PATH -> appendPath(buffer, matrix, command);
+            default -> 0;
+        };
+    }
+
+    /**
+     * Строит сглаженные вершины пути (ImGui-style AA: бахрома шириной ровно в один физический пиксель).
+     */
+    private int appendPath(Object buffer, Matrix4f matrix, DrawCommand command) {
+        VectorPath path = command.path();
+        if (path == null || path.isEmpty()) return 0;
+        RectView bounds = command.bounds();
+        float fringe = fringeWidth(matrix);
+        float pixelsPerLocalUnit = fringe > 0.0f ? 1.0f / fringe : pixelsPerUnit;
+        colorSink.begin(buffer, matrix, command.paint().color());
+        FloatPoints points = new FloatPoints(32);
+        int vertices = 0;
+        float currentX = bounds.x();
+        float currentY = bounds.y();
+        float startX = currentX;
+        float startY = currentY;
+
+        Object[] rawPathElements = path.elementElements();
+        for (int i = 0, size = path.size(); i < size; i++) {
+            VectorPath.Element element = (VectorPath.Element) rawPathElements[i];
+            switch (element.verb()) {
+                case MOVE_TO -> {
+                    vertices += flushPath(points, command.paint(), false, fringe);
+                    points.clear();
+                    currentX = bounds.x() + element.x1();
+                    currentY = bounds.y() + element.y1();
+                    startX = currentX;
+                    startY = currentY;
+                    points.add(currentX, currentY);
+                }
+                case LINE_TO -> {
+                    currentX = bounds.x() + element.x1();
+                    currentY = bounds.y() + element.y1();
+                    points.add(currentX, currentY);
+                }
+                case QUADRATIC_TO -> {
+                    float controlX = bounds.x() + element.x1();
+                    float controlY = bounds.y() + element.y1();
+                    float nextX = bounds.x() + element.x2();
+                    float nextY = bounds.y() + element.y2();
+                    int segments = quadraticSegments(currentX, currentY, controlX, controlY,
+                            nextX, nextY, pixelsPerLocalUnit);
+                    for (int segmentIndex = 1; segmentIndex <= segments; segmentIndex++) {
+                        float t = segmentIndex / (float) segments;
+                        points.add(quadratic(currentX, controlX, nextX, t),
+                                quadratic(currentY, controlY, nextY, t));
+                    }
+                    currentX = nextX;
+                    currentY = nextY;
+                }
+                case CUBIC_TO -> {
+                    float controlX1 = bounds.x() + element.x1();
+                    float controlY1 = bounds.y() + element.y1();
+                    float controlX2 = bounds.x() + element.x2();
+                    float controlY2 = bounds.y() + element.y2();
+                    float nextX = bounds.x() + element.x3();
+                    float nextY = bounds.y() + element.y3();
+                    int segments = cubicSegments(currentX, currentY, controlX1, controlY1,
+                            controlX2, controlY2, nextX, nextY, pixelsPerLocalUnit);
+                    for (int segmentIndex = 1; segmentIndex <= segments; segmentIndex++) {
+                        float t = segmentIndex / (float) segments;
+                        points.add(cubic(currentX, controlX1, controlX2, nextX, t),
+                                cubic(currentY, controlY1, controlY2, nextY, t));
+                    }
+                    currentX = nextX;
+                    currentY = nextY;
+                }
+                case CLOSE -> {
+                    if (points.size() > 0 && (currentX != startX || currentY != startY)) {
+                        points.add(startX, startY);
+                    }
+                    vertices += flushPath(points, command.paint(), true, fringe);
+                    points.clear();
+                    currentX = startX;
+                    currentY = startY;
+                }
+            }
+        }
+        return vertices + flushPath(points, command.paint(), false, fringe);
+    }
+
+    /**
+     * Отправляет накопленный подконтур через AA-тесселятор: заливка выпуклая, обводка с miter-стыками.
+     */
+    private int flushPath(FloatPoints points, Paint paint, boolean closed, float fringe) {
+        if (points.size() < 2) return 0;
+        if (paint.isStroke()) {
+            return pathAntiAliasing.stroke(points.values, points.size(), closed,
+                    positiveThickness(paint.strokeWidth()), fringe, colorSink);
+        }
+        if (points.size() < 3) return 0;
+        return pathAntiAliasing.fillConvex(points.values, points.size(), fringe, colorSink);
+    }
+
+    /**
+     * Возвращает ширину одного физического пикселя в локальных единицах команды.
+     *
+     * <p>{@code fringe = 1 / (pixelsPerUnit * sqrt(|det M2x2|))}, где {@code M2x2} — линейная часть
+     * итоговой матрицы команды (pose, UI-scale, transform). Так бахрома остаётся ровно в один пиксель
+     * при любом масштабе.</p>
+     *
+     * @return ширина пикселя или {@code 0}, если масштаб вырожден (AA отключается)
+     */
+    private float fringeWidth(Matrix4f matrix) {
+        float determinant = Math.abs(matrix.m00() * matrix.m11() - matrix.m01() * matrix.m10());
+        float scale = pixelsPerUnit * (float) Math.sqrt(determinant);
+        return scale > 1.0e-6f && Float.isFinite(scale) ? 1.0f / scale : 0.0f;
     }
 
     /**

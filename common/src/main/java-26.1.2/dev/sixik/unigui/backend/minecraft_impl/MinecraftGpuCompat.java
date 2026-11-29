@@ -3,11 +3,7 @@ package dev.sixik.unigui.backend.minecraft_impl;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.opengl.GlStateManager;
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.ColorTargetState;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.pipeline.TextureTarget;
+import com.mojang.blaze3d.pipeline.*;
 import com.mojang.blaze3d.platform.DestFactor;
 import com.mojang.blaze3d.platform.SourceFactor;
 import com.mojang.blaze3d.shaders.UniformType;
@@ -18,12 +14,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.textures.TextureFormat;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.ByteBufferBuilder;
-import com.mojang.blaze3d.vertex.MeshData;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
-import com.mojang.blaze3d.vertex.VertexFormatElement;
+import com.mojang.blaze3d.vertex.*;
 import dev.sixik.unigui.impl.render.SceneMeshData;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
@@ -44,17 +35,19 @@ import java.util.function.Supplier;
  * <p>Остальной рендер линейки 26.x (src/main/java-26) общий и обращается к этим API только через этот класс.</p>
  */
 final class MinecraftGpuCompat {
-    /** @return the GPU terrain path on a supporting device, or null for the section renderer */
-    static SceneTerrainGpu terrainOcclusion() {
-        return null;
-    }
-
     /**
      * Аддитивное смешивание: {@code rgb += src.rgb*a}, alpha насыщается.
      */
     static final BlendFunction ADDITIVE = new BlendFunction(SourceFactor.SRC_ALPHA, DestFactor.ONE, SourceFactor.ONE, DestFactor.ONE);
 
     private MinecraftGpuCompat() {
+    }
+
+    /**
+     * @return the GPU terrain path on a supporting device, or null for the section renderer
+     */
+    static SceneTerrainGpu terrainOcclusion() {
+        return null;
     }
 
     // --- Сборка вершин ---------------------------------------------------------------------------------------

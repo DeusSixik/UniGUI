@@ -6,14 +6,11 @@ import dev.sixik.unigui.api.core.FramePhase;
 import dev.sixik.unigui.api.input.InputHandle;
 import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.layout.LayoutContext;
-import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.MutableQuat;
+import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.MutableVec3;
+import dev.sixik.unigui.api.scene.*;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.api.scene.BlockNode;
-import dev.sixik.unigui.api.scene.EntityNode;
-import dev.sixik.unigui.api.scene.ItemNode;
-import dev.sixik.unigui.api.scene.SceneNode;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftClientCompat;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftParticleEmitter;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftScene;
@@ -30,25 +27,25 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FurnaceBlock;
-import dev.sixik.unigui.api.scene.ScenePlatform;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
-/** Проверяет ввод и восстановление состояния Java-туториала. */
+/**
+ * Проверяет ввод и восстановление состояния Java-туториала.
+ */
 final class SceneTutorialDemoTest {
-    /** Допуск учитывает округление float при интерполяции и переводе позиции курсора во время. */
+    /**
+     * Допуск учитывает округление float при интерполяции и переводе позиции курсора во время.
+     */
     private static final float EPS = 1e-5f;
 
-    /** Загружает ванильные реестры блоков и предметов без запуска окна Minecraft. */
+    /**
+     * Загружает ванильные реестры блоков и предметов без запуска окна Minecraft.
+     */
     @BeforeAll
     static void bootstrap() {
         SharedConstants.tryDetectVersion();
@@ -56,7 +53,9 @@ final class SceneTutorialDemoTest {
         ScenePlatform.install(MinecraftScene.PLATFORM);
     }
 
-    /** Проверяет одинаковый промежуточный кадр при прямой и обратной перемотке. */
+    /**
+     * Проверяет одинаковый промежуточный кадр при прямой и обратной перемотке.
+     */
     @Test
     void scrub_backwards_restoresVisibilityPoseAndCaption() {
         Harness h = new Harness();
@@ -92,7 +91,9 @@ final class SceneTutorialDemoTest {
         assertEquals("Place a chest", h.caption.text());
     }
 
-    /** Проверяет реальный ввод в ползунок и кнопки повтора и паузы. */
+    /**
+     * Проверяет реальный ввод в ползунок и кнопки повтора и паузы.
+     */
     @Test
     void controls_dragAndReplay_keepClockAndSceneInSync() {
         Harness h = new Harness();
@@ -125,7 +126,9 @@ final class SceneTutorialDemoTest {
         assertEquals(0.5f, h.slider.value(), EPS);
     }
 
-    /** Проверяет остановку на конечном кадре и повтор с начала после окончания. */
+    /**
+     * Проверяет остановку на конечном кадре и повтор с начала после окончания.
+     */
     @Test
     void playback_atEnd_stopsAndCanStartAgain() {
         Harness h = new Harness();
@@ -140,7 +143,9 @@ final class SceneTutorialDemoTest {
         assertFalse(h.hopper.visible());
     }
 
-    /** Checks floor construction, bounce, ignition, dissolve and replay through the tutorial controls. */
+    /**
+     * Checks floor construction, bounce, ignition, dissolve and replay through the tutorial controls.
+     */
     @Test
     void furnace_seekAndReplay_restorePositionsFireAndDissolve() {
         var sequence = SceneFurnaceTutorial.create();
@@ -337,7 +342,9 @@ final class SceneTutorialDemoTest {
         assertTrue(firstTile.visible());
     }
 
-    /** Проверяет переход назад по отметкам, обновление карточки и паузу на выбранном кадре. */
+    /**
+     * Проверяет переход назад по отметкам, обновление карточки и паузу на выбранном кадре.
+     */
     @Test
     void checkpoint_click_seeksAndKeepsItsExplanationVisible() {
         Harness h = new Harness();
@@ -371,6 +378,7 @@ final class SceneTutorialDemoTest {
 
     /**
      * Проверяет совмещение центров кнопок с координатами их времени на ползунке.
+     *
      * @param width ширина окна в логических пикселях.
      */
     @ParameterizedTest
@@ -391,40 +399,69 @@ final class SceneTutorialDemoTest {
         assertEquals(width == 320 ? "2" : "Hopper", h.checkpoints[1].text());
     }
 
-    /** Создаёт виджет с настоящей раскладкой и маршрутизацией событий. */
+    /**
+     * Создаёт виджет с настоящей раскладкой и маршрутизацией событий.
+     */
     private static final class Harness {
-        /** Корневой виджет проверяемого туториала. */
+        /**
+         * Корневой виджет проверяемого туториала.
+         */
         private final SceneTutorialPlayer demo = new SceneTutorialPlayer(SceneTutorialDemo.hopperSequence());
-        /** Обработчик ввода для корневого дерева. */
+        /**
+         * Обработчик ввода для корневого дерева.
+         */
         private final InputHandle input;
-        /** Ползунок, значение которого измеряется в секундах. */
+        /**
+         * Ползунок, значение которого измеряется в секундах.
+         */
         private final Slider slider;
-        /** Поясняющая подпись текущего этапа. */
+        /**
+         * Поясняющая подпись текущего этапа.
+         */
         private final Label caption;
-        /** Дополнительный текст карточки этапа. */
+        /**
+         * Дополнительный текст карточки этапа.
+         */
         private final Label details;
-        /** Счётчик активного этапа. */
+        /**
+         * Счётчик активного этапа.
+         */
         private final Label step;
-        /** Кнопка паузы и продолжения. */
+        /**
+         * Кнопка паузы и продолжения.
+         */
         private final Button play;
-        /** Кнопка повтора. */
+        /**
+         * Кнопка повтора.
+         */
         private final Button replay;
-        /** Кнопки переходов в порядке времени. */
+        /**
+         * Кнопки переходов в порядке времени.
+         */
         private final Button[] checkpoints;
-        /** Узел воронки. */
+        /**
+         * Узел воронки.
+         */
         private final BlockNode hopper;
-        /** Узел движущегося слитка. */
+        /**
+         * Узел движущегося слитка.
+         */
         private final ItemNode item;
-        /** Номер последнего тестового кадра. */
+        /**
+         * Номер последнего тестового кадра.
+         */
         private int frame;
 
-        /** Размещает туториал на холсте 480 на 270 логических пикселей. */
+        /**
+         * Размещает туториал на холсте 480 на 270 логических пикселей.
+         */
         private Harness() {
             this(480);
         }
 
         /**
          * Размещает туториал на холсте заданной ширины и высотой 270 пикселей.
+         *
          * @param width ширина холста в единицах UI.
          */
         private Harness(int width) {
@@ -450,13 +487,16 @@ final class SceneTutorialDemoTest {
             item = nodes.stream().filter(ItemNode.class::isInstance).map(ItemNode.class::cast).findFirst().orElseThrow();
         }
 
-        /** Продвигает реальный tick виджета на 0,25 секунды. */
+        /**
+         * Продвигает реальный tick виджета на 0,25 секунды.
+         */
         private void tick() {
             demo.tick(new FrameContext(++frame, 0.25f, 0, FramePhase.ANIMATION));
         }
 
         /**
          * Нажимает и отпускает основную кнопку мыши в центре виджета.
+         *
          * @param widget цель клика после layout.
          */
         private void click(Widget widget) {

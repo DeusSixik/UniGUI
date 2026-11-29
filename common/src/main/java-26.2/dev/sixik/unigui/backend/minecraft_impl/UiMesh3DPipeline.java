@@ -23,6 +23,46 @@ final class UiMesh3DPipeline {
      * This backend uses the original scene mesh pipeline.
      */
     static final boolean SUPPORTS_SURFACE_EFFECTS = false;
+    /**
+     * std140 блок матриц, света и материала.
+     */
+    private static final BindGroupLayout SCENE = BindGroupLayout.builder()
+            .withUniform("SceneMesh", UniformType.UNIFORM_BUFFER).build();
+    /**
+     * Матрицы экземпляров, общие для одного вызова GPU.
+     */
+    private static final BindGroupLayout INSTANCES = BindGroupLayout.builder()
+            .withUniform("SceneInstances", UniformType.UNIFORM_BUFFER).build();
+    /**
+     * Привязка текстуры в варианте с UV.
+     */
+    private static final BindGroupLayout SAMPLER = BindGroupLayouts.SAMPLER0;
+    /**
+     * Пайплайн мешей без текстуры.
+     */
+    private static final UiCustomPipeline SOLID = create(false, false);
+    /**
+     * Пайплайн мешей с текстурой.
+     */
+    private static final UiCustomPipeline TEXTURED = create(true, false);
+    /**
+     * Инстансированный пайплайн без текстуры.
+     */
+    private static final UiCustomPipeline INSTANCED_SOLID = create(false, true);
+    /**
+     * Инстансированный пайплайн с текстурой.
+     */
+    private static final UiCustomPipeline INSTANCED_TEXTURED = create(true, true);
+    /**
+     * Depth-tested wireframe edges.
+     */
+    private static final UiCustomPipeline WIRE_TESTED = createWire(true);
+    /**
+     * Wireframe edges drawn over the whole scene.
+     */
+    private static final UiCustomPipeline WIRE_OVERLAY = createWire(false);
+    private UiMesh3DPipeline() {
+    }
 
     /**
      * This backend has no surface cache to trim.
@@ -60,49 +100,6 @@ final class UiMesh3DPipeline {
      * @param glint selected vanilla glint animation
      */
     static void writeGlintUv(ByteBuffer out, SceneNativeLayer.Glint glint) {
-    }
-
-    /**
-     * std140 блок матриц, света и материала.
-     */
-    private static final BindGroupLayout SCENE = BindGroupLayout.builder()
-            .withUniform("SceneMesh", UniformType.UNIFORM_BUFFER).build();
-    /**
-     * Матрицы экземпляров, общие для одного вызова GPU.
-     */
-    private static final BindGroupLayout INSTANCES = BindGroupLayout.builder()
-            .withUniform("SceneInstances", UniformType.UNIFORM_BUFFER).build();
-    /**
-     * Привязка текстуры в варианте с UV.
-     */
-    private static final BindGroupLayout SAMPLER = BindGroupLayouts.SAMPLER0;
-    /**
-     * Пайплайн мешей без текстуры.
-     */
-    private static final UiCustomPipeline SOLID = create(false, false);
-    /**
-     * Пайплайн мешей с текстурой.
-     */
-    private static final UiCustomPipeline TEXTURED = create(true, false);
-    /**
-     * Инстансированный пайплайн без текстуры.
-     */
-    private static final UiCustomPipeline INSTANCED_SOLID = create(false, true);
-    /**
-     * Инстансированный пайплайн с текстурой.
-     */
-    private static final UiCustomPipeline INSTANCED_TEXTURED = create(true, true);
-
-    /**
-     * Depth-tested wireframe edges.
-     */
-    private static final UiCustomPipeline WIRE_TESTED = createWire(true);
-    /**
-     * Wireframe edges drawn over the whole scene.
-     */
-    private static final UiCustomPipeline WIRE_OVERLAY = createWire(false);
-
-    private UiMesh3DPipeline() {
     }
 
     /**

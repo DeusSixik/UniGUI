@@ -12,17 +12,29 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
-/** Binds the shared OpenGL scene passes to Minecraft 1.20.1 and 1.21.1. */
+/**
+ * Binds the shared OpenGL scene passes to Minecraft 1.20.1 and 1.21.1.
+ */
 final class MinecraftGlScenePlatform implements GlScenePlatform, GlScenePlatform.State {
-    /** Resolves texture handles using the UI backend's cache. */
+    /**
+     * Resolves texture handles using the UI backend's cache.
+     */
     private final Function<TextureHandle, MinecraftGuiRenderBackend.TextureBinding> textures;
-    /** Submits accumulated GUI geometry. */
+    /**
+     * Submits accumulated GUI geometry.
+     */
     private final Runnable flushGui;
-    /** Vanilla and scene-lit block caches. */
+    /**
+     * Vanilla and scene-lit block caches.
+     */
     private final LegacySceneBlockMeshes blocks = new LegacySceneBlockMeshes(false);
-    /** Separate bake cache without vanilla directional shading. */
+    /**
+     * Separate bake cache without vanilla directional shading.
+     */
     private LegacySceneBlockMeshes litBlocks;
-    /** Native model capture and compatibility drawers. */
+    /**
+     * Native model capture and compatibility drawers.
+     */
     private LegacySceneFeatures features;
 
     /**
@@ -34,7 +46,9 @@ final class MinecraftGlScenePlatform implements GlScenePlatform, GlScenePlatform
         this.flushGui = flushGui;
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public Target output(RenderTarget output) {
         if (!(output instanceof MinecraftRenderTarget target) || !target.options().useDepth()
@@ -44,7 +58,9 @@ final class MinecraftGlScenePlatform implements GlScenePlatform, GlScenePlatform
         return target;
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public Texture texture(TextureHandle handle) {
         var texture = textures.apply(handle);
@@ -58,25 +74,41 @@ final class MinecraftGlScenePlatform implements GlScenePlatform, GlScenePlatform
         return new Texture(id, texture.flipY(), texture.premultipliedAlpha(), texture.options());
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
-    public State state() { return this; }
+    public State state() {
+        return this;
+    }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
-    public void flush() { flushGui.run(); }
+    public void flush() {
+        flushGui.run();
+    }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
-    public void invalidate() { BufferUploader.invalidate(); }
+    public void invalidate() {
+        BufferUploader.invalidate();
+    }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public List<Surface> block(Object state, boolean lit) {
         return blockCache(lit).single((net.minecraft.world.level.block.state.BlockState) state);
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public List<Surface> section(StructureNode node, StructureNode.Section section, boolean lit) {
         return blockCache(lit).section(node, section);
@@ -92,113 +124,183 @@ final class MinecraftGlScenePlatform implements GlScenePlatform, GlScenePlatform
         return litBlocks;
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
-    public ScenePlatform scenePlatform() { return MinecraftScene.PLATFORM; }
+    public ScenePlatform scenePlatform() {
+        return MinecraftScene.PLATFORM;
+    }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public boolean hasModel(SceneNode node) {
         return !(node instanceof BlockNode block) || MinecraftScene.blockEntity(block) != null;
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public List<Surface> capture(SceneNode node, float partialTick) {
         return features().capture(node, partialTick);
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public void drawNative(SceneNode[] nodes, int count, Target target, Camera3D camera, MutableMat4 view,
                            float scaleX, float scaleY, float partialTick) {
         features().render(nodes, count, (MinecraftRenderTarget) target, camera, view, scaleX, scaleY, partialTick);
     }
 
-    /** @return reusable native drawer */
+    /**
+     * @return reusable native drawer
+     */
     private LegacySceneFeatures features() {
         if (features == null) features = new LegacySceneFeatures();
         return features;
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public void endFrame(Consumer<Mesh3D> retire) {
         if (features != null) features.endFrame(retire);
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
-    public GlSceneSprites particles() { return new LegacySceneParticles(this); }
+    public GlSceneSprites particles() {
+        return new LegacySceneParticles(this);
+    }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
-    public void activeTexture(int unit) { RenderSystem.activeTexture(unit); }
+    public void activeTexture(int unit) {
+        RenderSystem.activeTexture(unit);
+    }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
-    public void bindTexture(int texture) { RenderSystem.bindTexture(texture); }
+    public void bindTexture(int texture) {
+        RenderSystem.bindTexture(texture);
+    }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public void depthTest(boolean enabled) {
         if (enabled) RenderSystem.enableDepthTest();
         else RenderSystem.disableDepthTest();
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
-    public void depthMask(boolean write) { RenderSystem.depthMask(write); }
+    public void depthMask(boolean write) {
+        RenderSystem.depthMask(write);
+    }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
-    public void depthFunc(int fn) { RenderSystem.depthFunc(fn); }
+    public void depthFunc(int fn) {
+        RenderSystem.depthFunc(fn);
+    }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public void cull(boolean enabled) {
         if (enabled) RenderSystem.enableCull();
         else RenderSystem.disableCull();
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public void blend(boolean enabled) {
         if (enabled) RenderSystem.enableBlend();
         else RenderSystem.disableBlend();
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public void blendFuncSeparate(int src, int dst, int srcAlpha, int dstAlpha) {
         RenderSystem.blendFuncSeparate(src, dst, srcAlpha, dstAlpha);
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
-    public void colorMask(boolean r, boolean g, boolean b, boolean a) { RenderSystem.colorMask(r, g, b, a); }
+    public void colorMask(boolean r, boolean g, boolean b, boolean a) {
+        RenderSystem.colorMask(r, g, b, a);
+    }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
-    public void viewport(int x, int y, int w, int h) { RenderSystem.viewport(x, y, w, h); }
+    public void viewport(int x, int y, int w, int h) {
+        RenderSystem.viewport(x, y, w, h);
+    }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
-    public void scissor(int x, int y, int w, int h) { RenderSystem.enableScissor(x, y, w, h); }
+    public void scissor(int x, int y, int w, int h) {
+        RenderSystem.enableScissor(x, y, w, h);
+    }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
-    public void disableScissor() { RenderSystem.disableScissor(); }
+    public void disableScissor() {
+        RenderSystem.disableScissor();
+    }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
-    public int samplerDepth() { return MinecraftTextureSamplerState.depth(); }
+    public int samplerDepth() {
+        return MinecraftTextureSamplerState.depth();
+    }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
-    public void applySampler(int unit, TextureOptions options) { MinecraftTextureSamplerState.apply(unit, options); }
+    public void applySampler(int unit, TextureOptions options) {
+        MinecraftTextureSamplerState.apply(unit, options);
+    }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
-    public void restoreSamplers(int depth) { MinecraftTextureSamplerState.restoreTo(depth); }
+    public void restoreSamplers(int depth) {
+        MinecraftTextureSamplerState.restoreTo(depth);
+    }
 }

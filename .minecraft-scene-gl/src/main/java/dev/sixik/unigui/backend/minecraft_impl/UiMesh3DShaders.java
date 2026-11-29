@@ -28,6 +28,28 @@ final class UiMesh3DShaders {
      */
     static final int INSTANCE_BYTES = MAX_INSTANCES * SceneMeshData.CLIP_BYTES;
     /**
+     * Size of the surface block in bytes.
+     */
+    static final int SURFACE_BYTES = 192 + SceneMeshData.EFFECT_BYTES;
+    /**
+     * Shared std140 local light records, including spotlight projection and shadow data.
+     */
+    static final String LOCAL_LIGHT_UNIFORMS = """
+            struct SceneLocalLight {
+                vec4 positionRange;
+                vec4 radiance;
+                vec4 directionOuter;
+                vec4 coneSlots;
+                vec4 maskUv;
+                vec4 shadowSettings;
+                mat4 projection;
+            };
+            layout(std140) uniform SceneLocalLights {
+                ivec4 LocalLightCount;
+                SceneLocalLight LocalLights[%d];
+            };
+            """.formatted(MAX_LOCAL_LIGHTS);
+    /**
      * Shared std140 uniform block for vertex and fragment stages.
      */
     private static final String UNIFORMS = """
@@ -58,11 +80,6 @@ final class UiMesh3DShaders {
                 vec4 SurfaceClock;
             };
             """;
-    /**
-     * Size of the surface block in bytes.
-     */
-    static final int SURFACE_BYTES = 192 + SceneMeshData.EFFECT_BYTES;
-
     /**
      * Transforms local positions to clip space and normals to world coordinates.
      */
@@ -118,7 +135,6 @@ final class UiMesh3DShaders {
                 vertexColor = Color * Tint;
             }
             """;
-
     /**
      * Applies alpha and lighting after resolving the base color.
      */
@@ -137,7 +153,6 @@ final class UiMesh3DShaders {
                 fragColor = vec4(clamp(rgb, 0.0, 1.0) * alpha, alpha);
             }
             """;
-
     /**
      * Fragment stage interface declarations.
      */
@@ -149,7 +164,6 @@ final class UiMesh3DShaders {
             out vec4 fragColor;
             
             """;
-
     /**
      * Inputs for surface functions and sampling the orthographic shadow map.
      */
@@ -158,7 +172,6 @@ final class UiMesh3DShaders {
             in vec3 worldPosition;
             in vec3 shadowPosition;
             """;
-
     /**
      * Shader functions available to custom surface code. For a local axis coordinate x and bounds a and b,
      * the normalized coordinate is {@code clamp((x - a) / (b - a), 0, 1)}. Flat axes map to the midpoint.
@@ -198,7 +211,6 @@ final class UiMesh3DShaders {
                 return edgeWidth > 0.0 ? 1.0 - smoothstep(0.0, edgeWidth, remaining) : 0.0;
             }
             """;
-
     /**
      * Rows of the native texture matrix transform homogeneous UV into the scrollable glint coordinates.
      */
@@ -208,7 +220,6 @@ final class UiMesh3DShaders {
                 return vec2(dot(GlintU.xyz, p), dot(GlintV.xyz, p));
             }
             """;
-
     /**
      * Tests receiver depth against nine neighboring texels. Reverse depth maps light clip Z to
      * {@code 0.5 - 0.5*z}. A caster is closer to the light if its stored depth is greater than the receiver's.
@@ -235,26 +246,6 @@ final class UiMesh3DShaders {
                 return 1.0 - SurfaceSettings.y * occluded / 9.0;
             }
             """;
-
-    /**
-     * Shared std140 local light records, including spotlight projection and shadow data.
-     */
-    static final String LOCAL_LIGHT_UNIFORMS = """
-            struct SceneLocalLight {
-                vec4 positionRange;
-                vec4 radiance;
-                vec4 directionOuter;
-                vec4 coneSlots;
-                vec4 maskUv;
-                vec4 shadowSettings;
-                mat4 projection;
-            };
-            layout(std140) uniform SceneLocalLights {
-                ivec4 LocalLightCount;
-                SceneLocalLight LocalLights[%d];
-            };
-            """.formatted(MAX_LOCAL_LIGHTS);
-
     /**
      * Accumulates direct diffuse light. With distance d, range r and normalized direction l from the
      * fragment to the light, the weight is max(0, 1 - d/r)^2 times max(0, dot(normal, l)).

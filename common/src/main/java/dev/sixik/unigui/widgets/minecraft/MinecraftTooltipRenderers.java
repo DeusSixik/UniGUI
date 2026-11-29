@@ -95,7 +95,7 @@ public final class MinecraftTooltipRenderers {
      * конвертируется клиентской фабрикой мода).
      */
     public static WidgetRender acceptsGrid(List<ItemStack> stacks,
-                                               Supplier<TooltipComponent> componentSupplier) {
+                                           Supplier<TooltipComponent> componentSupplier) {
         return acceptsGrid(stacks, null, componentSupplier);
     }
 
@@ -109,7 +109,7 @@ public final class MinecraftTooltipRenderers {
      *            image-блок строго после первой текстовой строки)
      */
     public static WidgetRender acceptsGrid(List<ItemStack> stacks, String tag,
-                                               Supplier<TooltipComponent> componentSupplier) {
+                                           Supplier<TooltipComponent> componentSupplier) {
         List<ItemStack> fixed = stacks == null ? List.of() : List.copyOf(stacks);
         return WidgetRender.of(Tooltip.class, (draw, tooltip) -> {
             if (fixed.isEmpty()) return;

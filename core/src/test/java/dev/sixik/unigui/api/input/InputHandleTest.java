@@ -1,13 +1,7 @@
 package dev.sixik.unigui.api.input;
 
 import dev.sixik.unigui.api.core.UIContext;
-import dev.sixik.unigui.api.event.KeyPressedEvent;
-import dev.sixik.unigui.api.event.KeyReleasedEvent;
-import dev.sixik.unigui.api.event.PointerPressedEvent;
-import dev.sixik.unigui.api.event.RoutedEventDispatcher;
-import dev.sixik.unigui.api.event.ScrollEvent;
-import dev.sixik.unigui.api.event.TextInputEvent;
-import dev.sixik.unigui.api.event.WidgetEvent;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.input.DefaultHoverManager;
 import org.junit.jupiter.api.Test;
@@ -17,11 +11,23 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class InputHandleTest {
+    private static Widget widget(List<WidgetEvent> events) {
+        return (Widget) Proxy.newProxyInstance(Widget.class.getClassLoader(), new Class<?>[]{Widget.class}, (proxy, method, args) -> {
+            if (method.getName().equals("handle")) {
+                events.add((WidgetEvent) args[0]);
+                return null;
+            }
+            if (method.getName().equals("children")) return List.of();
+            if (method.getName().equals("parent")) return null;
+            if (method.getName().equals("enabled") || method.getName().equals("visible")) return true;
+            if (method.getName().equals("focusable")) return true;
+            return null;
+        });
+    }
+
     @Test
     void keyPressAndRelease_updatesKeyboardAndFocusedWidget() {
         Fixture fixture = new Fixture();
@@ -34,8 +40,8 @@ class InputHandleTest {
         assertTrue(fixture.keyboard.wasPressed(KeyCodes.A));
         assertTrue(fixture.keyboard.wasReleased(KeyCodes.A));
         assertEquals(2, fixture.events.size());
-        assertTrue(fixture.events.get(0) instanceof KeyPressedEvent);
-        assertTrue(fixture.events.get(1) instanceof KeyReleasedEvent);
+        assertInstanceOf(KeyPressedEvent.class, fixture.events.get(0));
+        assertInstanceOf(KeyReleasedEvent.class, fixture.events.get(1));
     }
 
     @Test
@@ -46,8 +52,8 @@ class InputHandleTest {
         assertFalse(input.pointerPressed(14.0f, 9.0f, 0, PointerButton.PRIMARY));
         assertFalse(input.pointerScrolled(14.0f, 9.0f, 0.0f, 1.0f, KeyModifiers.SHIFT, 0));
 
-        assertTrue(fixture.events.get(1) instanceof PointerPressedEvent);
-        assertTrue(fixture.events.get(2) instanceof ScrollEvent);
+        assertInstanceOf(PointerPressedEvent.class, fixture.events.get(1));
+        assertInstanceOf(ScrollEvent.class, fixture.events.get(2));
         ScrollEvent scroll = (ScrollEvent) fixture.events.get(2);
         assertEquals(KeyModifiers.SHIFT, scroll.modifiers());
         assertEquals(4.0f, scroll.localX(), 0.0f);
@@ -62,8 +68,8 @@ class InputHandleTest {
         assertTrue(fixture.input().keyTyped('a', KeyCodes.A, 0, 0));
 
         assertEquals(2, fixture.events.size());
-        assertTrue(fixture.events.get(0) instanceof KeyPressedEvent);
-        assertTrue(fixture.events.get(1) instanceof TextInputEvent);
+        assertInstanceOf(KeyPressedEvent.class, fixture.events.get(0));
+        assertInstanceOf(TextInputEvent.class, fixture.events.get(1));
         assertEquals('a', ((TextInputEvent) fixture.events.get(1)).codePoint());
     }
 
@@ -71,16 +77,16 @@ class InputHandleTest {
         private final List<WidgetEvent> events = new ArrayList<>();
         private final KeyboardState keyboard = new KeyboardState();
         private final Widget target = widget(events);
-        private boolean consumeKeyPress;
-        private final RoutedEventDispatcher dispatcher = event -> {
-            events.add(event);
-            return consumeKeyPress && event instanceof KeyPressedEvent;
-        };
         private final FocusManager focus = new FocusManager() {
             @Override
             public Widget focusedWidget() {
                 return target;
             }
+        };
+        private boolean consumeKeyPress;
+        private final RoutedEventDispatcher dispatcher = event -> {
+            events.add(event);
+            return consumeKeyPress && event instanceof KeyPressedEvent;
         };
         private final UIContext context = (UIContext) Proxy.newProxyInstance(
                 UIContext.class.getClassLoader(), new Class<?>[]{UIContext.class}, (proxy, method, args) -> switch (method.getName()) {
@@ -88,7 +94,8 @@ class InputHandleTest {
                     case "keyboard" -> keyboard;
                     case "focusManager" -> focus;
                     case "hoverManager" -> new DefaultHoverManager();
-                    case "hitTester" -> (HitTester) (root, x, y) -> Optional.of(new HitTestResult(target, x, y, x - 10.0f, y - 5.0f));
+                    case "hitTester" ->
+                            (HitTester) (root, x, y) -> Optional.of(new HitTestResult(target, x, y, x - 10.0f, y - 5.0f));
                     case "capturedPointer" -> null;
                     default -> null;
                 });
@@ -96,19 +103,5 @@ class InputHandleTest {
         private InputHandle input() {
             return new InputHandle(target, context);
         }
-    }
-
-    private static Widget widget(List<WidgetEvent> events) {
-        return (Widget) Proxy.newProxyInstance(Widget.class.getClassLoader(), new Class<?>[]{Widget.class}, (proxy, method, args) -> {
-            if (method.getName().equals("handle")) {
-                events.add((WidgetEvent) args[0]);
-                return null;
-            }
-            if (method.getName().equals("children")) return List.of();
-            if (method.getName().equals("parent")) return null;
-            if (method.getName().equals("enabled") || method.getName().equals("visible")) return true;
-            if (method.getName().equals("focusable")) return true;
-            return null;
-        });
     }
 }

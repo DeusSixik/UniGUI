@@ -11,10 +11,24 @@ import dev.sixik.unigui.xaml.schema.TypeInfo;
  * виджетов бэкенда и модов работает без единой строки регистрации в коде.
  */
 public final class ServiceTestContributor implements SchemaContributor {
-    /** Пространство имён тестового «мода». */
+    /**
+     * Пространство имён тестового «мода».
+     */
     public static final String NAMESPACE = "urn:unigui-test:service";
 
-    /** Виджет тестового «мода». */
+    @Override
+    public void contribute(Schema schema) {
+        schema.define(NAMESPACE, "ServiceBadge", () -> TypeInfo.of(new UiName(NAMESPACE, "ServiceBadge", "svc"),
+                        ServiceBadge.class, ServiceBadge::new)
+                .describe("Service Badge", "Test", "Declared through ServiceLoader.")
+                .property("importance", Converters.FLOAT, ServiceBadge::importance,
+                        ServiceBadge::importance, dev.sixik.unigui.xaml.schema.Meta.category("Behavior"))
+                .build());
+    }
+
+    /**
+     * Виджет тестового «мода».
+     */
     public static final class ServiceBadge extends TextWidget {
         private float importance;
 
@@ -26,15 +40,5 @@ public final class ServiceTestContributor implements SchemaContributor {
             this.importance = importance;
             return this;
         }
-    }
-
-    @Override
-    public void contribute(Schema schema) {
-        schema.define(NAMESPACE, "ServiceBadge", () -> TypeInfo.of(new UiName(NAMESPACE, "ServiceBadge", "svc"),
-                        ServiceBadge.class, ServiceBadge::new)
-                .describe("Service Badge", "Test", "Declared through ServiceLoader.")
-                .property("importance", Converters.FLOAT, ServiceBadge::importance,
-                        ServiceBadge::importance, dev.sixik.unigui.xaml.schema.Meta.category("Behavior"))
-                .build());
     }
 }

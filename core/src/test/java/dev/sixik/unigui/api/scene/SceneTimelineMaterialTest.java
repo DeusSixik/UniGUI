@@ -5,19 +5,20 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
-/** Checks timed surface effects without requiring a graphics device. */
+/**
+ * Checks timed surface effects without requiring a graphics device.
+ */
 final class SceneTimelineMaterialTest {
-    /** All sampled integer and half-second values in these tests are exact floats. */
+    /**
+     * All sampled integer and half-second values in these tests are exact floats.
+     */
     private static final float EXACT = 0f;
 
-    /** Verifies that replacing or rewinding a group clip preserves independent base properties. */
+    /**
+     * Verifies that replacing or rewinding a group clip preserves independent base properties.
+     */
     @Test
     void materialEffect_sharedClip_restoresSurfacesAndVisibilityOnSeek() {
         var furnace = new SceneNode();
@@ -66,7 +67,9 @@ final class SceneTimelineMaterialTest {
         assertEquals(List.of(furnace, child), visible);
     }
 
-    /** Checks local shader time and a final frame that stays frozen during further samples. */
+    /**
+     * Checks local shader time and a final frame that stays frozen during further samples.
+     */
     @Test
     void materialEffect_stageHold_freezesLocalElapsedAndShaderTime() {
         var node = new SceneNode();
@@ -91,7 +94,9 @@ final class SceneTimelineMaterialTest {
         assertNull(node.materialEffect());
     }
 
-    /** Verifies overlap precedence and the release of restoring clips at their exclusive end. */
+    /**
+     * Verifies overlap precedence and the release of restoring clips at their exclusive end.
+     */
     @Test
     void materialEffect_overlappingClips_usesLatestApplicableStartAndInsertion() {
         var node = new SceneNode();
@@ -110,7 +115,9 @@ final class SceneTimelineMaterialTest {
         assertNull(node.materialEffect());
     }
 
-    /** Rejects invalid intervals or targets before registering any part of a clip. */
+    /**
+     * Rejects invalid intervals or targets before registering any part of a clip.
+     */
     @Test
     void materialEffect_invalidArguments_leaveTimelineUnchanged() {
         var timeline = new SceneTimeline();

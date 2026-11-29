@@ -1,33 +1,13 @@
 package dev.sixik.unigui.backend.minecraft_impl;
 
-import dev.sixik.unigui.api.scene.BlockNode;
-import dev.sixik.unigui.api.scene.EntityNode;
-import dev.sixik.unigui.api.scene.ItemNode;
-import dev.sixik.unigui.api.scene.StructureNode;
-import dev.sixik.unigui.api.math.Aabb;
-import dev.sixik.unigui.api.math.ColorView;
-import dev.sixik.unigui.api.math.Frustum3D;
-import dev.sixik.unigui.api.math.MutableMat4;
-import dev.sixik.unigui.api.math.MutableVec3;
+import dev.sixik.unigui.api.debug.ProfileScope;
+import dev.sixik.unigui.api.debug.UiProfiler;
+import dev.sixik.unigui.api.math.*;
 import dev.sixik.unigui.api.render.RenderTarget;
 import dev.sixik.unigui.api.render.Scene3DRenderer;
-import dev.sixik.unigui.api.scene.AmbientLight;
-import dev.sixik.unigui.api.scene.Camera3D;
-import dev.sixik.unigui.api.scene.FogVolume;
-import dev.sixik.unigui.api.scene.Material;
-import dev.sixik.unigui.api.scene.Mesh3D;
-import dev.sixik.unigui.api.scene.Scene;
-import dev.sixik.unigui.api.scene.SceneNode;
-import dev.sixik.unigui.api.scene.SceneMaterialEffect;
-import dev.sixik.unigui.api.scene.SceneWireframe;
+import dev.sixik.unigui.api.scene.*;
 import dev.sixik.unigui.impl.render.SceneMeshData;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL13;
-import org.lwjgl.opengl.GL15;
-import org.lwjgl.opengl.GL20;
-import org.lwjgl.opengl.GL30;
-import org.lwjgl.opengl.GL31;
-import org.lwjgl.opengl.GL32;
+import org.lwjgl.opengl.*;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 
@@ -81,10 +61,6 @@ public final class GlSceneRenderer implements Scene3DRenderer, AutoCloseable {
      */
     private final LinkedHashMap<Mesh3D, GpuMesh> meshes = new LinkedHashMap<>(32, 0.75f, true);
     /**
-     * Reusable graph traversal callback.
-     */
-    private final Consumer<SceneNode> collect = this::collect;
-    /**
      * Local lights and persistent shadow maps for this renderer.
      */
     private final GlSceneLighting lighting;
@@ -108,6 +84,34 @@ public final class GlSceneRenderer implements Scene3DRenderer, AutoCloseable {
      * Cached surface programs, including failed user shader variants.
      */
     private final LinkedHashMap<SurfaceProgram, Integer> surfaces = new LinkedHashMap<>(16, .75f, true);
+    /**
+     * View frustum of the current camera.
+     */
+    private final Frustum3D frustum = new Frustum3D();
+    /**
+     * View matrix used for translucency sorting.
+     */
+    private final MutableMat4 view = new MutableMat4();
+    /**
+     * Projection matrix multiplied by the view matrix.
+     */
+    private final MutableMat4 viewProjection = new MutableMat4();
+    /**
+     * World matrix of the current node.
+     */
+    private final MutableMat4 world = new MutableMat4();
+    /**
+     * Matrix mapping local coordinates of the current node to clip space.
+     */
+    private final MutableMat4 clip = new MutableMat4();
+    /**
+     * Camera position in world coordinates.
+     */
+    private final MutableVec3 eye = new MutableVec3();
+    /**
+     * Program IDs indexed by texturing and instancing flags.
+     */
+    private final int[] programs = new int[4];
     /**
      * Scene and partial tick used by the current light depth callback.
      */
@@ -145,37 +149,9 @@ public final class GlSceneRenderer implements Scene3DRenderer, AutoCloseable {
      */
     private int modelCount;
     /**
-     * View frustum of the current camera.
-     */
-    private final Frustum3D frustum = new Frustum3D();
-    /**
-     * View matrix used for translucency sorting.
-     */
-    private final MutableMat4 view = new MutableMat4();
-    /**
-     * Projection matrix multiplied by the view matrix.
-     */
-    private final MutableMat4 viewProjection = new MutableMat4();
-    /**
-     * World matrix of the current node.
-     */
-    private final MutableMat4 world = new MutableMat4();
-    /**
-     * Matrix mapping local coordinates of the current node to clip space.
-     */
-    private final MutableMat4 clip = new MutableMat4();
-    /**
-     * Camera position in world coordinates.
-     */
-    private final MutableVec3 eye = new MutableVec3();
-    /**
      * Disables distant model selection for an orthographic pass.
      */
     private boolean orthographic;
-    /**
-     * Program IDs indexed by texturing and instancing flags.
-     */
-    private final int[] programs = new int[4];
     /**
      * Reusable draw commands.
      */
@@ -184,6 +160,10 @@ public final class GlSceneRenderer implements Scene3DRenderer, AutoCloseable {
      * Number of draw commands in the current pass.
      */
     private int drawCount;
+    /**
+     * Reusable graph traversal callback.
+     */
+    private final Consumer<SceneNode> collect = this::collect;
     /**
      * Whether layer sorting is required.
      */
@@ -212,6 +192,78 @@ public final class GlSceneRenderer implements Scene3DRenderer, AutoCloseable {
     }
 
     /**
+     * Restores a uniform buffer binding used by the preceding GL pass.
+     *
+     * @param index  binding point index
+     * @param buffer buffer name, or zero for an empty binding
+     * @param offset range start in bytes
+     * @param size   range length in bytes, or zero when binding the entire buffer
+     */
+    private static void restoreUniformBinding(int index, int buffer, long offset, long size) {
+        if (size > 0) GL30.glBindBufferRange(GL31.GL_UNIFORM_BUFFER, index, buffer, offset, size);
+        else GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, index, buffer);
+    }
+
+    /**
+     * Encloses the two local bounds by taking the minimum and maximum of each axis.
+     *
+     * @param a existing bounds, or null
+     * @param b additional bounds, or null
+     * @return the combined local bounds, or null when both are absent
+     */
+    private static Aabb union(Aabb a, Aabb b) {
+        if (a == null) return b;
+        if (b == null) return a;
+        return new Aabb(Math.min(a.minX(), b.minX()), Math.min(a.minY(), b.minY()), Math.min(a.minZ(), b.minZ()),
+                Math.max(a.maxX(), b.maxX()), Math.max(a.maxY(), b.maxY()), Math.max(a.maxZ(), b.maxZ()));
+    }
+
+    /**
+     * @param argb edge color
+     * @return unlit opaque material whose tint is the edge color
+     */
+    private static Material wireMaterial(int argb) {
+        return new Material(argb, null, Material.Shading.UNLIT, Material.AlphaMode.OPAQUE, 0, Material.Culling.NONE);
+    }
+
+    /**
+     * Compiles the variant and assigns shared UBO bindings and sampler units.
+     *
+     * @param key immutable surface shader inputs
+     * @return linked name or zero on compilation failure
+     */
+    private static int linkSurface(SurfaceProgram key) {
+        int id;
+        try {
+            id = GlScenePrograms.link(UiMesh3DShaders.surfaceVertex(150, key.shadow),
+                    UiMesh3DShaders.surfaceFragment(150, key.textured, key.shadow, key.receiver, key.nativeCutout,
+                            false, key.glint, key.local, key.masks, key.spots, key.source),
+                    "Position", "UV0", "Color", "Normal");
+        } catch (IllegalStateException failure) {
+            if (key.source == null) throw failure;
+            System.getLogger(GlSceneRenderer.class.getName()).log(System.Logger.Level.WARNING,
+                    "Cannot compile a UniGUI scene material effect", failure);
+            return 0;
+        }
+        GlScenePrograms.block(id, "SceneMesh", UNIFORM_BINDING);
+        GlScenePrograms.block(id, "SceneSurface", SURFACE_BINDING);
+        if (key.local) GlScenePrograms.block(id, "SceneLocalLights", GlSceneLighting.BINDING);
+        GL20.glUseProgram(id);
+        GlSceneLighting.linkSamplers(id, key.masks, key.spots);
+        return id;
+    }
+
+    /**
+     * Clamps a background color component to the range writable to a texture.
+     *
+     * @param value color channel value
+     * @return value clamped to [0, 1]
+     */
+    private static float channel(float value) {
+        return Float.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
+    }
+
+    /**
      * {@inheritDoc}
      */
     @Override
@@ -226,6 +278,15 @@ public final class GlSceneRenderer implements Scene3DRenderer, AutoCloseable {
     @Override
     public void render(RenderTarget target, Scene scene, Camera3D camera, float viewportWidth, float viewportHeight,
                        ColorView clearColor, float partialTick, Highlight highlight) {
+        render(target, scene, camera, viewportWidth, viewportHeight, clearColor, partialTick, highlight, UiProfiler.NOOP);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public void render(RenderTarget target, Scene scene, Camera3D camera, float viewportWidth, float viewportHeight,
+                       ColorView clearColor, float partialTick, Highlight highlight, UiProfiler profiler) {
         GlScenePlatform.Target output = platform.output(target);
         platform.flush();
         camera.viewProjection(cameraClip);
@@ -233,11 +294,15 @@ public final class GlSceneRenderer implements Scene3DRenderer, AutoCloseable {
         camera.position(eye);
         orthographic = camera.orthographic();
         try {
-            renderTarget(output, scene, camera, viewportWidth, viewportHeight, clearColor, partialTick, highlight);
-            while (meshes.size() > Math.max(drawCount, CACHE_SIZE)) {
-                var oldest = meshes.entrySet().iterator();
-                oldest.next().getValue().close();
-                oldest.remove();
+            renderTarget(output, scene, camera, viewportWidth, viewportHeight, clearColor, partialTick, highlight, profiler);
+            if (meshes.size() > Math.max(drawCount, CACHE_SIZE)) {
+                try (ProfileScope ignored = profiler.scope("Scene3D.meshCacheMaintenance")) {
+                    while (meshes.size() > Math.max(drawCount, CACHE_SIZE)) {
+                        var oldest = meshes.entrySet().iterator();
+                        oldest.next().getValue().close();
+                        oldest.remove();
+                    }
+                }
             }
         } finally {
             clearDraws();
@@ -261,9 +326,11 @@ public final class GlSceneRenderer implements Scene3DRenderer, AutoCloseable {
      * @param color       background color without premultiplied alpha
      * @param partialTick fractional tick for vanilla animations
      * @param highlight   optional independent highlight
+     * @param profiler    active viewport CPU profiler
      */
     private void renderTarget(GlScenePlatform.Target target, Scene scene, Camera3D camera,
-                              float width, float height, ColorView color, float partialTick, Highlight highlight) {
+                              float width, float height, ColorView color, float partialTick, Highlight highlight,
+                              UiProfiler profiler) {
         var shaderState = GlSceneState.capture(gl);
         int depthFunction = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
         int drawFramebuffer = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
@@ -293,13 +360,21 @@ public final class GlSceneRenderer implements Scene3DRenderer, AutoCloseable {
                 relightVanilla = false;
                 wire = scene.wireframe();
                 gl.activeTexture(GL13.GL_TEXTURE0);
-                lighting.prepare(scene, target, this::drawShadowMap);
+                try (ProfileScope ignored = profiler.scope("Scene3D.shadows")) {
+                    lighting.prepare(scene, target, this::drawShadowMap);
+                }
                 relightVanilla = lighting.hasLights() || scene.directionalLight() != null
                         || !AmbientLight.WHITE.equals(scene.ambientLight());
-                frustum.set(viewProjection.set(cameraClip));
-                scene.visitVisible(frustum, collect);
-                if (highlight != null) addDraw(null, highlight.mesh(), highlight.material(), highlight, null);
-                if (sort) Arrays.sort(draws, 0, drawCount, ORDER);
+                try (ProfileScope ignored = profiler.scope("Scene3D.collectGeometry")) {
+                    frustum.set(viewProjection.set(cameraClip));
+                    scene.visitVisible(frustum, collect);
+                    if (highlight != null) addDraw(null, highlight.mesh(), highlight.material(), highlight, null);
+                }
+                if (sort) {
+                    try (ProfileScope ignored = profiler.scope("Scene3D.sortDraws")) {
+                        Arrays.sort(draws, 0, drawCount, ORDER);
+                    }
+                }
                 target.bind();
                 gl.disableScissor();
                 gl.depthMask(true);
@@ -322,35 +397,53 @@ public final class GlSceneRenderer implements Scene3DRenderer, AutoCloseable {
                 ByteBuffer bytes = stack.malloc(Math.max(SceneMeshData.UNIFORM_BYTES, UiMesh3DShaders.INSTANCE_BYTES));
                 if (wire != null && !wire.shaded()) {
                     // Edges only: every edge stays visible, hidden ones included, and no surface is filled.
-                    for (int i = 0; i < drawCount; i++) {
-                        if (draws[i].highlight != null) draw(scene, target, scaleX, scaleY, bytes, i, i + 1);
+                    try (ProfileScope ignored = profiler.scope("Scene3D.submitWireframe")) {
+                        for (int i = 0; i < drawCount; i++) {
+                            if (draws[i].highlight != null) draw(scene, target, scaleX, scaleY, bytes, i, i + 1);
+                        }
+                        drawWire(scene, scaleX, scaleY, bytes, false);
                     }
-                    drawWire(scene, scaleX, scaleY, bytes, false);
                     return;
                 }
-                lighting.bind();
-                draw(scene, target, scaleX, scaleY, bytes, 0, opaqueEnd);
+                try (ProfileScope ignored = profiler.scope("Scene3D.submitMeshes")) {
+                    lighting.bind();
+                    draw(scene, target, scaleX, scaleY, bytes, 0, opaqueEnd);
+                }
                 if (modelCount != 0) {
                     lighting.unbind();
                     for (int i = 0; i < bindings.capacity(); i++) {
                         restoreUniformBinding(i, bindings.get(i), offsets.get(i), sizes.get(i));
                     }
                     GL15.glBindBuffer(GL31.GL_UNIFORM_BUFFER, uniformBuffer);
-                    platform.drawNative(models, modelCount, target, camera, view, scaleX, scaleY, partialTick);
+                    try (ProfileScope ignored = profiler.scope("Scene3D.submitVanillaModels")) {
+                        platform.drawNative(models, modelCount, target, camera, view, scaleX, scaleY, partialTick);
+                    }
                 }
                 gl.depthTest(true);
                 gl.depthFunc(GL11.GL_LEQUAL);
                 gl.cull(false);
                 gl.activeTexture(GL13.GL_TEXTURE0);
                 if (modelCount != 0) lighting.bind();
-                draw(scene, target, scaleX, scaleY, bytes, opaqueEnd, drawCount);
-                if (particles != null) particles.render(overlay, target, camera, width, height, pixelsWide, pixelsHigh);
-                fog.render(overlay, target, viewProjection, camera, scene.materialTime(), lighting,
-                        width, height, pixelsWide, pixelsHigh);
+                if (opaqueEnd < drawCount) {
+                    try (ProfileScope ignored = profiler.scope("Scene3D.submitTranslucent")) {
+                        draw(scene, target, scaleX, scaleY, bytes, opaqueEnd, drawCount);
+                    }
+                }
+                if (particles != null) {
+                    try (ProfileScope ignored = profiler.scope("Scene3D.submitParticles")) {
+                        particles.render(overlay, target, camera, width, height, pixelsWide, pixelsHigh);
+                    }
+                }
+                try (ProfileScope ignored = profiler.scope("Scene3D.submitFog")) {
+                    fog.render(overlay, target, viewProjection, camera, scene.materialTime(), lighting,
+                            width, height, pixelsWide, pixelsHigh);
+                }
                 if (wire != null) {
-                    target.bind();
-                    gl.scissor(0, target.height() - pixelsHigh, pixelsWide, pixelsHigh);
-                    drawWire(scene, scaleX, scaleY, bytes, true);
+                    try (ProfileScope ignored = profiler.scope("Scene3D.submitWireframe")) {
+                        target.bind();
+                        gl.scissor(0, target.height() - pixelsHigh, pixelsWide, pixelsHigh);
+                        drawWire(scene, scaleX, scaleY, bytes, true);
+                    }
                 }
             } finally {
                 wire = null;
@@ -412,19 +505,6 @@ public final class GlSceneRenderer implements Scene3DRenderer, AutoCloseable {
         for (int i = 0; i < drawCount; i++) draws[i].clear();
         drawCount = 0;
         sort = false;
-    }
-
-    /**
-     * Restores a uniform buffer binding used by the preceding GL pass.
-     *
-     * @param index  binding point index
-     * @param buffer buffer name, or zero for an empty binding
-     * @param offset range start in bytes
-     * @param size   range length in bytes, or zero when binding the entire buffer
-     */
-    private static void restoreUniformBinding(int index, int buffer, long offset, long size) {
-        if (size > 0) GL30.glBindBufferRange(GL31.GL_UNIFORM_BUFFER, index, buffer, offset, size);
-        else GL30.glBindBufferBase(GL31.GL_UNIFORM_BUFFER, index, buffer);
     }
 
     /**
@@ -511,20 +591,6 @@ public final class GlSceneRenderer implements Scene3DRenderer, AutoCloseable {
             }
         }
         return bounds;
-    }
-
-    /**
-     * Encloses the two local bounds by taking the minimum and maximum of each axis.
-     *
-     * @param a existing bounds, or null
-     * @param b additional bounds, or null
-     * @return the combined local bounds, or null when both are absent
-     */
-    private static Aabb union(Aabb a, Aabb b) {
-        if (a == null) return b;
-        if (b == null) return a;
-        return new Aabb(Math.min(a.minX(), b.minX()), Math.min(a.minY(), b.minY()), Math.min(a.minZ(), b.minZ()),
-                Math.max(a.maxX(), b.maxX()), Math.max(a.maxY(), b.maxY()), Math.max(a.maxZ(), b.maxZ()));
     }
 
     /**
@@ -734,14 +800,6 @@ public final class GlSceneRenderer implements Scene3DRenderer, AutoCloseable {
     }
 
     /**
-     * @param argb edge color
-     * @return unlit opaque material whose tint is the edge color
-     */
-    private static Material wireMaterial(int argb) {
-        return new Material(argb, null, Material.Shading.UNLIT, Material.AlphaMode.OPAQUE, 0, Material.Culling.NONE);
-    }
-
-    /**
      * Counts consecutive instances of the same mesh with matching material and depth write state.
      *
      * @param start index of the first instance
@@ -837,51 +895,6 @@ public final class GlSceneRenderer implements Scene3DRenderer, AutoCloseable {
     }
 
     /**
-     * Compiles the variant and assigns shared UBO bindings and sampler units.
-     *
-     * @param key immutable surface shader inputs
-     * @return linked name or zero on compilation failure
-     */
-    private static int linkSurface(SurfaceProgram key) {
-        int id;
-        try {
-            id = GlScenePrograms.link(UiMesh3DShaders.surfaceVertex(150, key.shadow),
-                    UiMesh3DShaders.surfaceFragment(150, key.textured, key.shadow, key.receiver, key.nativeCutout,
-                            false, key.glint, key.local, key.masks, key.spots, key.source),
-                    "Position", "UV0", "Color", "Normal");
-        } catch (IllegalStateException failure) {
-            if (key.source == null) throw failure;
-            System.getLogger(GlSceneRenderer.class.getName()).log(System.Logger.Level.WARNING,
-                    "Cannot compile a UniGUI scene material effect", failure);
-            return 0;
-        }
-        GlScenePrograms.block(id, "SceneMesh", UNIFORM_BINDING);
-        GlScenePrograms.block(id, "SceneSurface", SURFACE_BINDING);
-        if (key.local) GlScenePrograms.block(id, "SceneLocalLights", GlSceneLighting.BINDING);
-        GL20.glUseProgram(id);
-        GlSceneLighting.linkSamplers(id, key.masks, key.spots);
-        return id;
-    }
-
-    /**
-     * Identifies an advanced GL program.
-     *
-     * @param textured     whether the material has a texture
-     * @param shadow       reverse-depth caster pass
-     * @param receiver     directional shadow lookup
-     * @param local        local light lookup
-     * @param glint        foil overlay
-     * @param nativeCutout alpha cutoff on a blended vanilla layer
-     * @param masks        number of projected images
-     * @param spots        number of spotlight depth textures
-     * @param source       optional GLSL source
-     */
-    private record SurfaceProgram(boolean textured, boolean shadow, boolean receiver,
-                                  boolean local, boolean glint, boolean nativeCutout, int masks, int spots,
-                                  String source) {
-    }
-
-    /**
      * Finds or links the required OpenGL 3.2 shader program.
      *
      * @param textured  whether texture sampling is required
@@ -900,16 +913,6 @@ public final class GlSceneRenderer implements Scene3DRenderer, AutoCloseable {
             programs[slot] = program;
         }
         return programs[slot];
-    }
-
-    /**
-     * Clamps a background color component to the range writable to a texture.
-     *
-     * @param value color channel value
-     * @return value clamped to [0, 1]
-     */
-    private static float channel(float value) {
-        return Float.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
     }
 
     /**
@@ -940,6 +943,24 @@ public final class GlSceneRenderer implements Scene3DRenderer, AutoCloseable {
         if (uniforms != 0) GL15.glDeleteBuffers(uniforms);
         uniforms = 0;
         platform.close();
+    }
+
+    /**
+     * Identifies an advanced GL program.
+     *
+     * @param textured     whether the material has a texture
+     * @param shadow       reverse-depth caster pass
+     * @param receiver     directional shadow lookup
+     * @param local        local light lookup
+     * @param glint        foil overlay
+     * @param nativeCutout alpha cutoff on a blended vanilla layer
+     * @param masks        number of projected images
+     * @param spots        number of spotlight depth textures
+     * @param source       optional GLSL source
+     */
+    private record SurfaceProgram(boolean textured, boolean shadow, boolean receiver,
+                                  boolean local, boolean glint, boolean nativeCutout, int masks, int spots,
+                                  String source) {
     }
 
     /**

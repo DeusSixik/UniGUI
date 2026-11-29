@@ -6,12 +6,12 @@ import dev.sixik.unigui.api.event.SelectionChangedEvent;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.text.TextRun;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.cleanroom.backend.CleanroomGuiRenderBackend;
 import dev.sixik.unigui.cleanroom.backend.MinecraftFonts;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.interaction.SearchableGridPickerWidget;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.init.Items;
@@ -22,12 +22,7 @@ import net.minecraft.util.NonNullList;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.fml.common.registry.ForgeRegistries;
 
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.*;
 
 /**
  * Compact Minecraft item selector backed by the generic searchable grid picker.
@@ -60,6 +55,33 @@ public class MinecraftItemPickerWidget extends SearchableGridPickerWidget<Minecr
             reloadFromRegistry();
         } else {
             items(List.of());
+        }
+    }
+
+    private static void addVariants(List<ItemEntry> entries, Item item) {
+        ResourceLocation id = item.getRegistryName();
+        NonNullList<ItemStack> variants = NonNullList.create();
+        try {
+            item.getSubItems(CreativeTabs.SEARCH, variants);
+        } catch (RuntimeException | LinkageError ignored) {
+            variants.clear();
+        }
+        if (variants.isEmpty()) {
+            entries.add(new ItemEntry(id, item));
+            return;
+        }
+        for (ItemStack variant : variants) {
+            if (variant == null || variant.isEmpty() || variant.getItem() != item) continue;
+            ItemEntry entry = new ItemEntry(id, item, variant.getMetadata(), variant.getTagCompound());
+            if (!entries.contains(entry)) entries.add(entry);
+        }
+    }
+
+    private static String safeDisplayName(ItemStack stack) {
+        try {
+            return stack.getDisplayName();
+        } catch (RuntimeException | LinkageError ignored) {
+            return "";
         }
     }
 
@@ -110,25 +132,6 @@ public class MinecraftItemPickerWidget extends SearchableGridPickerWidget<Minecr
             registryItems.clear();
         }
         return items(registryItems);
-    }
-
-    private static void addVariants(List<ItemEntry> entries, Item item) {
-        ResourceLocation id = item.getRegistryName();
-        NonNullList<ItemStack> variants = NonNullList.create();
-        try {
-            item.getSubItems(CreativeTabs.SEARCH, variants);
-        } catch (RuntimeException | LinkageError ignored) {
-            variants.clear();
-        }
-        if (variants.isEmpty()) {
-            entries.add(new ItemEntry(id, item));
-            return;
-        }
-        for (ItemStack variant : variants) {
-            if (variant == null || variant.isEmpty() || variant.getItem() != item) continue;
-            ItemEntry entry = new ItemEntry(id, item, variant.getMetadata(), variant.getTagCompound());
-            if (!entries.contains(entry)) entries.add(entry);
-        }
     }
 
     public MinecraftItemPickerWidget items(Collection<ItemEntry> entries) {
@@ -278,14 +281,6 @@ public class MinecraftItemPickerWidget extends SearchableGridPickerWidget<Minecr
     private ItemStack stackFor(ItemEntry entry) {
         if (entry == null) return ItemStack.EMPTY;
         return stackCache.computeIfAbsent(entry, ItemEntry::stack);
-    }
-
-    private static String safeDisplayName(ItemStack stack) {
-        try {
-            return stack.getDisplayName();
-        } catch (RuntimeException | LinkageError ignored) {
-            return "";
-        }
     }
 
     /**

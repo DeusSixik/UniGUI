@@ -11,20 +11,6 @@ import dev.sixik.unigui.backend.shared.PointerBlockers;
  * @param <S> screen type; {@code GuiScreen} in the game, anything in tests
  */
 public final class CleanroomPointerBlockers<S> {
-    /**
-     * Decides whether the pointer at the given screen position is covered by an overlay.
-     */
-    @FunctionalInterface
-    public interface Blocker<S> {
-        /**
-         * @param screen screen below the overlay
-         * @param mouseX pointer X in scaled GUI pixels of that screen
-         * @param mouseY pointer Y in scaled GUI pixels of that screen
-         * @return {@code true} if the overlay covers the point
-         */
-        boolean blocksPointer(S screen, double mouseX, double mouseY);
-    }
-
     private final PointerBlockers<S> delegate = new PointerBlockers<>();
 
     /**
@@ -48,5 +34,19 @@ public final class CleanroomPointerBlockers<S> {
      */
     public void clear() {
         delegate.clear();
+    }
+
+    /**
+     * Decides whether the pointer at the given screen position is covered by an overlay.
+     */
+    @FunctionalInterface
+    public interface Blocker<S> {
+        /**
+         * @param screen screen below the overlay
+         * @param mouseX pointer X in scaled GUI pixels of that screen
+         * @param mouseY pointer Y in scaled GUI pixels of that screen
+         * @return {@code true} if the overlay covers the point
+         */
+        boolean blocksPointer(S screen, double mouseX, double mouseY);
     }
 }

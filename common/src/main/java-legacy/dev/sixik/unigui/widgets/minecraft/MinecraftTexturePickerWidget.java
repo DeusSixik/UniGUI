@@ -11,24 +11,20 @@ import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.render.TexturePlacement;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.text.TextRun;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftFonts;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftTextureHandle;
+import dev.sixik.unigui.widgets.display.TextureWidget;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.interaction.SearchableGridPickerWidget;
-import dev.sixik.unigui.widgets.display.TextureWidget;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import java.util.Collection;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.*;
 
 /**
  * Compact Minecraft texture selector backed by the generic searchable grid picker.
@@ -59,6 +55,17 @@ public class MinecraftTexturePickerWidget extends SearchableGridPickerWidget<Min
         } else {
             textures(List.of());
         }
+    }
+
+    private static String shortTexturePath(ResourceLocation id) {
+        String path = id == null ? "" : id.getPath();
+        if (path.startsWith("textures/")) {
+            path = path.substring("textures/".length());
+        }
+        if (path.endsWith(".png")) {
+            path = path.substring(0, path.length() - ".png".length());
+        }
+        return path;
     }
 
     @Override
@@ -254,17 +261,6 @@ public class MinecraftTexturePickerWidget extends SearchableGridPickerWidget<Min
             }
         }
         return null;
-    }
-
-    private static String shortTexturePath(ResourceLocation id) {
-        String path = id == null ? "" : id.getPath();
-        if (path.startsWith("textures/")) {
-            path = path.substring("textures/".length());
-        }
-        if (path.endsWith(".png")) {
-            path = path.substring(0, path.length() - ".png".length());
-        }
-        return path;
     }
 
     public record TextureEntry(ResourceLocation id, MinecraftTextureHandle texture) {

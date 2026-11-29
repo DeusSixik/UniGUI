@@ -1,20 +1,12 @@
 package dev.sixik.unigui.backend.minecraft_impl;
 
-import org.openjdk.jmh.annotations.Benchmark;
-import org.openjdk.jmh.annotations.BenchmarkMode;
-import org.openjdk.jmh.annotations.Fork;
-import org.openjdk.jmh.annotations.Measurement;
-import org.openjdk.jmh.annotations.Mode;
-import org.openjdk.jmh.annotations.OutputTimeUnit;
-import org.openjdk.jmh.annotations.Param;
-import org.openjdk.jmh.annotations.Scope;
-import org.openjdk.jmh.annotations.Setup;
-import org.openjdk.jmh.annotations.State;
-import org.openjdk.jmh.annotations.Warmup;
+import org.openjdk.jmh.annotations.*;
 
 import java.util.concurrent.TimeUnit;
 
-/** Measures depth sorting of a section-sized fluid surface as the camera turns. */
+/**
+ * Measures depth sorting of a section-sized fluid surface as the camera turns.
+ */
 @State(Scope.Thread)
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.MICROSECONDS)
@@ -22,17 +14,27 @@ import java.util.concurrent.TimeUnit;
 @Measurement(iterations = 3, time = 1)
 @Fork(1)
 public class SceneQuadOrderBenchmark {
-    /** Yaw step from the preceding camera view, in degrees. */
+    /**
+     * Horizontal view coefficients for one complete sequence of camera poses.
+     */
+    private final double[] x = new double[1440], z = new double[1440];
+    /**
+     * Yaw step from the preceding camera view, in degrees.
+     */
     @Param({"1.25", "137"})
     public double yawStep;
-    /** Fluid index ordering carried over between frames. */
+    /**
+     * Fluid index ordering carried over between frames.
+     */
     private SceneQuadOrder order;
-    /** Horizontal view coefficients for one complete sequence of camera poses. */
-    private final double[] x = new double[1440], z = new double[1440];
-    /** Index of the next camera pose. */
+    /**
+     * Index of the next camera pose.
+     */
     private int frame;
 
-    /** Builds two layers of quads over a 16 by 16 section and prepares the camera path. */
+    /**
+     * Builds two layers of quads over a 16 by 16 section and prepares the camera path.
+     */
     @Setup
     public void setup() {
         var builder = new SceneBlockMeshes.MeshBuilder(0, 0, 0);

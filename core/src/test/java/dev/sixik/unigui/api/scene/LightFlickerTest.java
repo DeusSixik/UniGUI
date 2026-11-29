@@ -5,19 +5,20 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
-/** Tests fire flicker sampling independently of the renderer. */
+/**
+ * Tests fire flicker sampling independently of the renderer.
+ */
 class LightFlickerTest {
-    /** Warm point light matching the demo, with range in scene units. */
+    /**
+     * Warm point light matching the demo, with range in scene units.
+     */
     private static final PointLight BASE = new PointLight(0xFF9E55, 1.65f, 3f);
 
-    /** Checks the initial sample and its reproducibility after seeking through a flare. */
+    /**
+     * Checks the initial sample and its reproducibility after seeking through a flare.
+     */
     @Test
     void sample_seekBack_restoresIntensityAndTint() {
         var flicker = LightFlicker.fire(42);
@@ -33,7 +34,9 @@ class LightFlickerTest {
         assertNotEquals(initial, LightFlicker.fire(87).sample(BASE, 0));
     }
 
-    /** Verifies there is no step in the intensity across a noise cell boundary. */
+    /**
+     * Verifies there is no step in the intensity across a noise cell boundary.
+     */
     @Test
     void sample_noiseBoundary_blendsBetweenSamples() {
         var flicker = LightFlicker.fire(42);
@@ -43,7 +46,9 @@ class LightFlickerTest {
         assertEquals(left.intensity(), right.intensity(), 1e-4f);
     }
 
-    /** Checks that spot animation preserves the cone and its borrowed resources. */
+    /**
+     * Checks that spot animation preserves the cone and its borrowed resources.
+     */
     @Test
     void sample_spotLight_preservesGeometryAndBindings() {
         var mask = new SimpleTextureHandle("test:mask", 8, 8);
@@ -57,7 +62,9 @@ class LightFlickerTest {
         assertSame(shadows, animated.shadows());
     }
 
-    /** Checks disabled lights and prevents float overflow when a bright preset flares. */
+    /**
+     * Checks disabled lights and prevents float overflow when a bright preset flares.
+     */
     @Test
     void sample_extremeIntensity_preservesDisabledAndSaturates() {
         var flicker = LightFlicker.fire(42);

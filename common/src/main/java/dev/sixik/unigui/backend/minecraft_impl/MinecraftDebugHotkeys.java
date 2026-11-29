@@ -26,7 +26,9 @@ import dev.sixik.unigui.impl.debug.DebugHotkeys;
  * логика матчинга покрыта {@code DebugHotkeysSelfTest} без запуска игры.</p>
  */
 public final class MinecraftDebugHotkeys {
-    /** Шаг изменения scale дебаг-оверлея за одно нажатие. */
+    /**
+     * Шаг изменения scale дебаг-оверлея за одно нажатие.
+     */
     public static final float SCALE_STEP = DebugHotkeys.SCALE_STEP;
 
     private MinecraftDebugHotkeys() {
@@ -35,11 +37,11 @@ public final class MinecraftDebugHotkeys {
     /**
      * Применяет отладочный хоткей, если нажатие ему соответствует.
      *
-     * @param context контекст экрана; хоткеи применяются только к {@link DefaultUIContext}
-     * @param keyCode GLFW key code
+     * @param context   контекст экрана; хоткеи применяются только к {@link DefaultUIContext}
+     * @param keyCode   GLFW key code
      * @param modifiers GLFW modifier bitmask ({@code GLFW_MOD_CONTROL} и т.п.)
-     * @param pressed {@code true} для keyPressed, {@code false} для keyReleased;
-     *                действие выполняется один раз на нажатие, без auto-repeat
+     * @param pressed   {@code true} для keyPressed, {@code false} для keyReleased;
+     *                  действие выполняется один раз на нажатие, без auto-repeat
      * @return {@code true}, если нажатие поглощено хоткеем
      */
     public static boolean handle(UIContext context,
@@ -52,7 +54,7 @@ public final class MinecraftDebugHotkeys {
      *
      * <p>Нужно экрану, чтобы поглощать auto-repeat нажатия, не дёргая тоггл по второму разу.</p>
      *
-     * @param keyCode GLFW key code
+     * @param keyCode   GLFW key code
      * @param modifiers GLFW modifier bitmask
      * @return {@code true}, если нажатие соответствует отладочному хоткею
      */

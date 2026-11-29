@@ -12,13 +12,15 @@ import java.util.Arrays;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/** Verifies the CPU-side layouts consumed by the terrain compute shaders. */
+/**
+ * Verifies the CPU-side layouts consumed by the terrain compute shaders.
+ */
 final class TerrainIndirectDataTest {
     /**
      * Verifies dimension rounding and verifies that partial edge tiles survive every reduction.
      *
-     * @param width depth width in pixels
-     * @param height depth height in pixels
+     * @param width    depth width in pixels
+     * @param height   depth height in pixels
      * @param expected expected width, height and offset triples
      */
     @ParameterizedTest
@@ -32,7 +34,9 @@ final class TerrainIndirectDataTest {
         assertArrayEquals(values, Arrays.copyOf(layout, values.length));
     }
 
-    /** Verifies std430 offsets and the units of the indirect firstIndex and baseVertex fields. */
+    /**
+     * Verifies std430 offsets and the units of the indirect firstIndex and baseVertex fields.
+     */
     @Test
     void writeCandidate_nonzeroOffsets_alignsBoundsAndDrawRange() {
         var mesh = new Mesh3D(new float[]{-2, 1, 2, 4, 3, 7, 3, -1, 0}, null, null, null, new int[]{0, 1, 2});

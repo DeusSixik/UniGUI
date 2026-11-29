@@ -1,10 +1,5 @@
 package dev.sixik.unigui.backend.minecraft_impl;
 
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.item.ItemStack;
-import dev.sixik.unigui.api.scene.EntityNode;
-import dev.sixik.unigui.api.scene.ItemNode;
-import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import com.mojang.blaze3d.ProjectionType;
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -12,21 +7,22 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.sixik.unigui.api.math.MutableMat4;
 import dev.sixik.unigui.api.math.MutableQuat;
 import dev.sixik.unigui.api.math.MutableVec3;
-import dev.sixik.unigui.api.scene.Camera3D;
-import dev.sixik.unigui.api.scene.Mesh3D;
-import dev.sixik.unigui.api.scene.SceneNode;
+import dev.sixik.unigui.api.scene.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ProjectionMatrixBuffer;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.fog.FogRenderer;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -139,7 +135,7 @@ final class SceneVanillaFeatures implements AutoCloseable {
     /**
      * Collects sprites using the scene camera and the emitter's absolute playback time.
      *
-     * @param emitter visible emitter
+     * @param emitter    visible emitter
      * @param cameraView world-to-camera transform
      */
     void submit(MinecraftParticleEmitter emitter, MutableMat4 cameraView) {
@@ -159,7 +155,8 @@ final class SceneVanillaFeatures implements AutoCloseable {
 
     /**
      * Emits the entity's model commands using the active pose.
-     * @param node source of the model and head rotation
+     *
+     * @param node    source of the model and head rotation
      * @param storage receives vanilla feature submissions
      * @return whether render state was available and submitted
      */
@@ -204,7 +201,8 @@ final class SceneVanillaFeatures implements AutoCloseable {
 
     /**
      * Emits the item layers using the active pose.
-     * @param node source of the stack and display context
+     *
+     * @param node    source of the stack and display context
      * @param storage receives vanilla feature submissions
      * @return whether the resolved item contributed a model
      */
@@ -219,7 +217,8 @@ final class SceneVanillaFeatures implements AutoCloseable {
 
     /**
      * Captures a native item or entity in node-local coordinates for both scene passes.
-     * @param node source item or entity participating in scene lighting or using a material effect
+     *
+     * @param node   source item or entity participating in scene lighting or using a material effect
      * @param retire drops GPU buffers when cached geometry is replaced
      * @return local surfaces, or an empty list when vanilla should handle the node
      */
@@ -266,7 +265,7 @@ final class SceneVanillaFeatures implements AutoCloseable {
      *
      * @param target scene color and depth
      * @param camera camera supplying clip planes and projection mode
-     * @param width active viewport width in pixels
+     * @param width  active viewport width in pixels
      * @param height active viewport height in pixels
      */
     void renderSoftParticles(UiGpu.Target target, Camera3D camera, float width, float height) {

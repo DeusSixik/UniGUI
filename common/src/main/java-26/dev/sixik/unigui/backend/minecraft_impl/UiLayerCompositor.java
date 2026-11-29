@@ -33,11 +33,17 @@ import java.util.List;
  */
 final class UiLayerCompositor {
     private static final UniGuiLogger LOGGER = UniGuiRuntime.logger(UiLayerCompositor.class);
-    /** Доля площади слоя, начиная с которой слой отдаётся целиком, без копирования. */
+    /**
+     * Доля площади слоя, начиная с которой слой отдаётся целиком, без копирования.
+     */
     private static final float WHOLE_PAGE_AREA_FRACTION = 0.35f;
-    /** Предел страниц на кадр; дальше слои склеиваются (возможен неверный порядок с ванильными элементами). */
+    /**
+     * Предел страниц на кадр; дальше слои склеиваются (возможен неверный порядок с ванильными элементами).
+     */
     private static final int MAX_PAGES_PER_FRAME = 48;
-    /** Отступ между прямоугольниками в атласе, в пикселях. */
+    /**
+     * Отступ между прямоугольниками в атласе, в пикселях.
+     */
     private static final int ATLAS_PADDING = 1;
 
     private static final List<LayerTexture> PAGES = new ArrayList<>();

@@ -10,12 +10,7 @@ import dev.sixik.unigui.backend.shared.LegacySceneQuads;
 import net.minecraft.client.renderer.BufferBuilder;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.OpenGlHelper;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL13;
-import org.lwjgl.opengl.GL14;
-import org.lwjgl.opengl.GL15;
-import org.lwjgl.opengl.GL20;
-import org.lwjgl.opengl.GL30;
+import org.lwjgl.opengl.*;
 import org.lwjgl.system.MemoryStack;
 
 import java.nio.FloatBuffer;
@@ -138,6 +133,13 @@ public final class CleanroomSceneCapture implements Mat4View {
     }
 
     /**
+     * @param r red @param g green @param b blue @param a opacity @return packed ARGB
+     */
+    private static int pack(float r, float g, float b, float a) {
+        return Math.round(a * 255) << 24 | Math.round(r * 255) << 16 | Math.round(g * 255) << 8 | Math.round(b * 255);
+    }
+
+    /**
      * @param buffer completed vertex stream in the original quad order
      */
     private void read(BufferBuilder buffer) {
@@ -209,13 +211,6 @@ public final class CleanroomSceneCapture implements Mat4View {
     @Override
     public double get(int row, int column) {
         return matrix.get(4 * column + row);
-    }
-
-    /**
-     * @param r red @param g green @param b blue @param a opacity @return packed ARGB
-     */
-    private static int pack(float r, float g, float b, float a) {
-        return Math.round(a * 255) << 24 | Math.round(r * 255) << 16 | Math.round(g * 255) << 8 | Math.round(b * 255);
     }
 
     /**

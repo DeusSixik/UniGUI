@@ -16,6 +16,18 @@ public final class MapCanvasSelfTest {
         System.out.println("MapCanvasSelfTest passed");
     }
 
+    private static void assertClose(float expected, float actual, String message) {
+        if (Math.abs(expected - actual) > EPSILON) {
+            throw new AssertionError(message + ": expected " + expected + ", got " + actual);
+        }
+    }
+
+    private static void assertTrue(boolean value, String message) {
+        if (!value) {
+            throw new AssertionError(message);
+        }
+    }
+
     private void run() {
         projectionBuilderMapsWorldToMap();
         markerWidgetArrangesThroughAnchorLayer();
@@ -176,17 +188,5 @@ public final class MapCanvasSelfTest {
         // Без куллинга было бы 129 + 129 = 258 линий.
         assertTrue(lines > 0 && lines <= 16,
                 "grid should emit only visible lines, got " + lines);
-    }
-
-    private static void assertClose(float expected, float actual, String message) {
-        if (Math.abs(expected - actual) > EPSILON) {
-            throw new AssertionError(message + ": expected " + expected + ", got " + actual);
-        }
-    }
-
-    private static void assertTrue(boolean value, String message) {
-        if (!value) {
-            throw new AssertionError(message);
-        }
     }
 }

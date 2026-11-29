@@ -1,5 +1,6 @@
 package dev.sixik.unigui.impl.core;
 
+import dev.sixik.unigui.api.input.MouseCapture;
 import dev.sixik.unigui.api.core.UIContext;
 import dev.sixik.unigui.api.core.UIScaleProvider;
 import dev.sixik.unigui.api.core.UiDispatcher;
@@ -48,6 +49,8 @@ public final class DefaultUIContext implements UIContext {
     private final UiDebugCounters debugCounters;
     private final DebugOverlaySettings debugOverlaySettings = new DebugOverlaySettings();
     private final Map<Integer, Widget> pointerCaptures = new HashMap<>();
+    /** Relative mouse controller installed by the owning screen, if available. */
+    private MouseCapture mouseCapture;
     private int debugFlags;
 
     public DefaultUIContext() {
@@ -168,6 +171,23 @@ public final class DefaultUIContext implements UIContext {
     @Override
     public ClipboardService clipboard() {
         return clipboard;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public MouseCapture mouseCapture() {
+        return mouseCapture;
+    }
+
+    /**
+     * Installs the screen cursor controller and releases the previous controller if it was active.
+     *
+     * @param capture screen controller, or null to detach it
+     */
+    public void mouseCapture(MouseCapture capture) {
+        if (mouseCapture == capture) return;
+        if (mouseCapture != null) mouseCapture.cancel();
+        mouseCapture = capture;
     }
 
     @Override

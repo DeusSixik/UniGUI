@@ -1,6 +1,5 @@
 package dev.sixik.unigui.tests;
 
-import dev.sixik.unigui.backend.minecraft_impl.MinecraftClientCompat;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.MutableUIScaleProvider;
@@ -15,15 +14,12 @@ import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.render.UiRenderPolicy;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.backend.minecraft_impl.MinecraftClientCompat;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftClipboardService;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftWidgetScreen;
 import dev.sixik.unigui.impl.core.DefaultUIContext;
 import dev.sixik.unigui.impl.widget.WidgetBase;
-import dev.sixik.unigui.widgets.containers.Box;
-import dev.sixik.unigui.widgets.containers.HBox;
-import dev.sixik.unigui.widgets.containers.ScrollView;
-import dev.sixik.unigui.widgets.containers.StackPanel;
-import dev.sixik.unigui.widgets.containers.VBox;
+import dev.sixik.unigui.widgets.containers.*;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.display.Sparkline;
 import dev.sixik.unigui.widgets.feedback.ProgressBar;
@@ -60,12 +56,16 @@ public final class ComplexUiDemo {
     private ComplexUiDemo() {
     }
 
-    /** Ставит demo-экран в очередь рендера Minecraft. */
+    /**
+     * Ставит demo-экран в очередь рендера Minecraft.
+     */
     public static void openDemo() {
         Minecraft.getInstance().execute(ComplexUiDemo::openDemoClient);
     }
 
-    /** Открывает demo-экран; метод вызывается на render thread. */
+    /**
+     * Открывает demo-экран; метод вызывается на render thread.
+     */
     public static void openDemoClient() {
         DefaultUIContext context = new DefaultUIContext(new MinecraftClipboardService())
                 .scaleProvider(SCALE);
@@ -347,29 +347,6 @@ public final class ComplexUiDemo {
         return new PanelColumn(width);
     }
 
-    private static final class PanelColumn {
-        private final Box shell;
-        private final VBox column;
-
-        private PanelColumn(float width) {
-            shell = panelBox(PANEL);
-            shell.layout(style -> style.size(width, LayoutConstraints.AUTO)
-                    .flexGrow(0.0f).flexShrink(1.0f));
-            column = new VBox();
-            column.spacing(7.0f);
-            column.layout(style -> style.margin(9.0f).flexGrow(1.0f).flexShrink(1.0f));
-            shell.addChild(column);
-        }
-
-        private void addChild(Widget child) {
-            column.addChild(child);
-        }
-
-        private Widget widget() {
-            return shell;
-        }
-    }
-
     private static Box panelBox(MutableColor background) {
         Box box = new Box();
         box.themeEnabled(false);
@@ -414,7 +391,32 @@ public final class ComplexUiDemo {
         return MutableColor.rgba(r, g, b, a);
     }
 
-    /** Canvas с сеткой и множеством примитивов для проверки shape batching. */
+    private static final class PanelColumn {
+        private final Box shell;
+        private final VBox column;
+
+        private PanelColumn(float width) {
+            shell = panelBox(PANEL);
+            shell.layout(style -> style.size(width, LayoutConstraints.AUTO)
+                    .flexGrow(0.0f).flexShrink(1.0f));
+            column = new VBox();
+            column.spacing(7.0f);
+            column.layout(style -> style.margin(9.0f).flexGrow(1.0f).flexShrink(1.0f));
+            shell.addChild(column);
+        }
+
+        private void addChild(Widget child) {
+            column.addChild(child);
+        }
+
+        private Widget widget() {
+            return shell;
+        }
+    }
+
+    /**
+     * Canvas с сеткой и множеством примитивов для проверки shape batching.
+     */
     private static final class LoadGrid extends WidgetBase {
         private float phase;
 

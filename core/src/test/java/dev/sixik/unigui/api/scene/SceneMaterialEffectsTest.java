@@ -6,12 +6,11 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.stream.Stream;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
-/** Verifies that each preset can be configured without changing the shared defaults. */
+/**
+ * Verifies that each preset can be configured without changing the shared defaults.
+ */
 class SceneMaterialEffectsTest {
     /**
      * Enumerates the preset names and their public factory results.
@@ -29,7 +28,7 @@ class SceneMaterialEffectsTest {
     /**
      * Checks that tuning a preset preserves its embedded pipeline and supports seeking.
      *
-     * @param name stable shader path suffix
+     * @param name   stable shader path suffix
      * @param preset factory default
      */
     @ParameterizedTest

@@ -1,11 +1,7 @@
 package dev.sixik.unigui.impl.style;
 
 import dev.sixik.unigui.api.math.MutableColor;
-import dev.sixik.unigui.api.style.MutableStyle;
-import dev.sixik.unigui.api.style.StyleDefinition;
-import dev.sixik.unigui.api.style.StyleKeys;
-import dev.sixik.unigui.api.style.StylePack;
-import dev.sixik.unigui.api.style.WidgetState;
+import dev.sixik.unigui.api.style.*;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -23,7 +19,7 @@ class DefaultStylePackTest {
         assertEquals(0x4C / 255.0f, checkedBackground.r(), 0.00001f);
 
         pack.put(StyleDefinition.of("toggle.override", new MutableStyle()
-                .put(StyleKeys.TEXT_COLOR, new MutableColor().set(0, 0, 0, 1.0f)))
+                        .put(StyleKeys.TEXT_COLOR, new MutableColor().set(0, 0, 0, 1.0f)))
                 .target("ToggleButton"));
 
         var customized = pack.resolveStyleFor("ToggleButton", "", java.util.List.of());

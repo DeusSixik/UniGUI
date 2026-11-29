@@ -2,12 +2,7 @@ package dev.sixik.unigui.backend.minecraft_impl;
 
 import dev.sixik.unigui.api.math.Aabb;
 import dev.sixik.unigui.api.math.MutableMat4;
-import dev.sixik.unigui.api.scene.AmbientLight;
-import dev.sixik.unigui.api.scene.DirectionalLight;
-import dev.sixik.unigui.api.scene.DirectionalShadows;
-import dev.sixik.unigui.api.scene.Scene;
-import dev.sixik.unigui.api.scene.SceneNode;
-import dev.sixik.unigui.api.scene.StructureNode;
+import dev.sixik.unigui.api.scene.*;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.BeforeAll;
@@ -15,19 +10,24 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
-/** Verifies native scene capture policy for material and directional-shadow passes. */
+/**
+ * Verifies native scene capture policy for material and directional-shadow passes.
+ */
 final class MinecraftScene3DRendererTest {
-    /** Initializes vanilla registries before constructing native block mesh caches. */
+    /**
+     * Initializes vanilla registries before constructing native block mesh caches.
+     */
     @BeforeAll
     static void bootstrap() {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
     }
-    /** Ensures opt-in terrain does not cache shadows from unrelated or animated scene geometry. */
+
+    /**
+     * Ensures opt-in terrain does not cache shadows from unrelated or animated scene geometry.
+     */
     @Test
     void hasStaticTerrainCaster_requiresOneTerrainRootWithoutChildren() {
         StructureNode terrain = new StructureNode();
@@ -45,7 +45,9 @@ final class MinecraftScene3DRendererTest {
         assertFalse(MinecraftScene3DRenderer.hasStaticTerrainCaster(scene));
     }
 
-    /** Receiver-side changes can shade with the same directional depth map. */
+    /**
+     * Receiver-side changes can shade with the same directional depth map.
+     */
     @Test
     void terrainShadowKey_afterColorChanges_reusesDepthMap() {
         StructureNode terrain = new StructureNode().setTerrainRendering(true);
@@ -66,7 +68,9 @@ final class MinecraftScene3DRendererTest {
         assertTrue(key.matches(terrain, meshes, 5, colorLight, newBias, new MutableMat4()));
     }
 
-    /** Verifies invalidation for the other depth-map inputs, independently of scene redraw revisions. */
+    /**
+     * Verifies invalidation for the other depth-map inputs, independently of scene redraw revisions.
+     */
     @Test
     void terrainShadowKey_afterCasterOrProjectionChanges_requiresNewDepthMap() {
         StructureNode terrain = new StructureNode().setTerrainRendering(true);
@@ -96,6 +100,7 @@ final class MinecraftScene3DRendererTest {
         terrain.setTopVisibleY(7);
         assertFalse(key.matches(terrain, meshes, 5, light, settings, scratch));
     }
+
     /**
      * Keeps supported native models on the shadow-aware surface path after an effect ends.
      *

@@ -1,10 +1,10 @@
 package dev.sixik.unigui.tests;
 
-import net.minecraft.world.item.ItemStack;
 import dev.sixik.unigui.widgets.minecraft.MinecraftDemoCompat;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /**
  * Создаёт ванильный стек для демонстрации старых версий.
@@ -34,7 +34,7 @@ final class SceneDemoItems {
     /**
      * Создаёт стек для предпросмотра, модель разрешается по предмету.
      *
-     * @param item ванильный предмет.
+     * @param item  ванильный предмет.
      * @param model путь модели для совместимости с загрузкой в 26.x.
      * @return стек для отрисовки в сцене.
      */
@@ -43,7 +43,7 @@ final class SceneDemoItems {
     }
 
     /**
-     * @param item vanilla item
+     * @param item  vanilla item
      * @param model vanilla item model path
      * @return demo stack
      */

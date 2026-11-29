@@ -6,7 +6,9 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ItemLike;
 
-/** Concise factory entry points for Minecraft-backed UniGUI widgets. */
+/**
+ * Concise factory entry points for Minecraft-backed UniGUI widgets.
+ */
 public final class MinecraftWidgets {
     private MinecraftWidgets() {
     }

@@ -1,11 +1,7 @@
 package dev.sixik.unigui.tests;
 
 import dev.sixik.unigui.api.animation.AnimationEasing;
-import dev.sixik.unigui.api.scene.BlockNode;
-import dev.sixik.unigui.api.scene.EntityNode;
-import dev.sixik.unigui.api.scene.ItemNode;
-import dev.sixik.unigui.api.scene.SceneNode;
-import dev.sixik.unigui.api.scene.SceneTimeline;
+import dev.sixik.unigui.api.scene.*;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftClientCompat;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftEntityActions;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftParticleEmitter;
@@ -22,7 +18,7 @@ import net.minecraft.world.level.block.FurnaceBlock;
 import java.util.ArrayList;
 import java.util.List;
 
-import static dev.sixik.unigui.demo.ui.scene.SceneFurnaceTutorial.*;
+import static dev.sixik.unigui.demo.ui.scene.SceneFurnaceTutorial.createWithIgnition;
 import static dev.sixik.unigui.tests.SceneTutorialDemo.icon;
 
 /**
@@ -89,8 +85,8 @@ public final class SceneFurnaceTutorial {
      * Attaches fire to the furnace opening and binds the particle sources to ignition time.
      *
      * @param ignition stage whose time zero marks ignition
-     * @param furnace   parent in furnace block coordinates
-     * @param smoke     sources supplied as the floor tiles are created
+     * @param furnace  parent in furnace block coordinates
+     * @param smoke    sources supplied as the floor tiles are created
      */
     private static void addIgnitionParticles(SceneTimeline ignition, SceneNode furnace, List<MinecraftParticleEmitter> smoke) {
         var flame = new MinecraftParticleEmitter(ParticleTypes.FLAME, 0, 1.65, 12)

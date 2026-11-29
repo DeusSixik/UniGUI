@@ -33,7 +33,9 @@ public record ChunkPreviewData(
         long generationMs,
         List<StructureNode.SectionUpdate> sections
 ) {
-    /** Copies the list of sections before the snapshot is handed to the client thread. */
+    /**
+     * Copies the list of sections before the snapshot is handed to the client thread.
+     */
     public ChunkPreviewData {
         sections = List.copyOf(sections);
     }

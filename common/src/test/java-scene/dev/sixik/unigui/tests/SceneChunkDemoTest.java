@@ -2,10 +2,10 @@ package dev.sixik.unigui.tests;
 
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.FramePhase;
-import dev.sixik.unigui.api.input.InputHandle;
-import dev.sixik.unigui.api.input.KeyCodes;
+import dev.sixik.unigui.api.input.*;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableRect;
+import dev.sixik.unigui.api.math.MutableVec2;
 import dev.sixik.unigui.api.math.MutableVec3;
 import dev.sixik.unigui.api.scene.ScenePlatform;
 import dev.sixik.unigui.api.scene.StructureNode;
@@ -14,6 +14,7 @@ import dev.sixik.unigui.backend.minecraft_impl.ChunkPreviewData;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftScene;
 import dev.sixik.unigui.impl.core.DefaultUIContext;
 import dev.sixik.unigui.widgets.rendering.RenderToTexture;
+import dev.sixik.unigui.widgets.rendering.Scene3D;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.block.Blocks;
@@ -22,12 +23,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Verifies UI state, seed parsing, chunk mesh population, and WASD camera movement
@@ -39,6 +35,13 @@ final class SceneChunkDemoTest {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         ScenePlatform.install(MinecraftScene.PLATFORM);
+    }
+
+    private static void assertNotEqualsVec(MutableVec3 a, MutableVec3 b) {
+        float dx = Math.abs(a.x() - b.x());
+        float dy = Math.abs(a.y() - b.y());
+        float dz = Math.abs(a.z() - b.z());
+        assertTrue(dx + dy + dz > 1e-4f, "Expected camera position to change after WASD movement");
     }
 
     @Test
@@ -80,6 +83,8 @@ final class SceneChunkDemoTest {
         assertNotNull(firstNode);
         assertTrue(demo.viewport().scene().roots().contains(firstNode));
         assertEquals(RenderToTexture.UpdateMode.ON_CHANGE, demo.viewport().updateMode());
+        assertEquals(Scene3D.MouseCaptureMode.TOGGLE, demo.viewport().mouseCaptureMode());
+        assertEquals(PointerButton.SECONDARY, demo.viewport().mouseCaptureButton());
         assertTrue(firstNode.terrainRendering());
         assertTrue(firstNode.occlusionCulling());
         assertEquals(Blocks.GRASS_BLOCK.defaultBlockState(), firstNode.block(-15, -15, -15));
@@ -114,6 +119,34 @@ final class SceneChunkDemoTest {
         assertNotEqualsVec(before, after);
     }
 
+    /**
+     * Wheel events still change flight speed when the cursor is locked and outside the viewport.
+     */
+    @Test
+    void capturedMouseWheel_adjustsFlightSpeed() {
+        SceneChunkDemo demo = new SceneChunkDemo(true, false);
+        DefaultUIContext ui = new DefaultUIContext();
+        demo.setUiContextInternal(ui);
+        demo.measure(new LayoutContext(800, 480));
+        demo.arrange(new MutableRect(0, 0, 800, 480));
+        MouseCapture capture = new MouseCapture(demo, ui, new CaptureDevice());
+        ui.mouseCapture(capture);
+
+        Scene3D viewport = demo.viewport();
+        var bounds = viewport.layoutBounds();
+        var input = new InputHandle(demo, ui);
+        assertTrue(input.pointerPressed(bounds.x() + bounds.width() / 2, bounds.y() + bounds.height() / 2,
+                0, PointerButton.SECONDARY));
+        assertTrue(viewport.mouseCaptured());
+        float initialSpeed = viewport.flySpeed();
+
+        assertTrue(capture.scroll(-10, -10, 0, 1, KeyModifiers.CONTROL));
+        assertEquals(initialSpeed * 1.2f, viewport.flySpeed(), 0.0001f);
+        assertTrue(capture.scroll(-10, -10, 0, -1, KeyModifiers.CONTROL));
+        assertEquals(initialSpeed, viewport.flySpeed(), 0.0001f);
+        assertTrue(viewport.mouseCaptured());
+    }
+
     @Test
     void parseSeedSupportsNumericAndStringSeeds() {
         assertEquals(1234567890123L, SceneChunkDemo.parseSeed(" 1234567890123 "));
@@ -131,10 +164,46 @@ final class SceneChunkDemoTest {
         assertArrayEquals(new int[]{3, 3}, SceneChunkDemo.parseZoneSize("invalid"));
     }
 
-    private static void assertNotEqualsVec(MutableVec3 a, MutableVec3 b) {
-        float dx = Math.abs(a.x() - b.x());
-        float dy = Math.abs(a.y() - b.y());
-        float dz = Math.abs(a.z() - b.z());
-        assertTrue(dx + dy + dz > 1e-4f, "Expected camera position to change after WASD movement");
+    /**
+     * Stand-in for a focused window for tests that exercise scroll routing.
+     */
+    private static final class CaptureDevice implements MouseCapture.Device {
+        /**
+         * Tracks whether the test window owns the cursor.
+         */
+        private boolean locked;
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public boolean lock() {
+            locked = true;
+            return true;
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public void unlock() {
+            locked = false;
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public boolean locked() {
+            return locked;
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public void read(MutableVec2 out) {
+            out.set(0);
+        }
     }
 }

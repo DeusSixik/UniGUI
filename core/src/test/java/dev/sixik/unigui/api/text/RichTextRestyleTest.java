@@ -10,21 +10,13 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
-/** Пересборка RichText без потери inline-контента: mapTextRuns, withFont, slice, TextWidget.font и отладка маркеров. */
+/**
+ * Пересборка RichText без потери inline-контента: mapTextRuns, withFont, slice, TextWidget.font и отладка маркеров.
+ */
 class RichTextRestyleTest {
     private static final float EPS = 0.001f;
-
-    @AfterEach
-    void cleanup() {
-        InlineMarkers.unregister("key");
-        InlineMarkers.unresolvedListener(null);
-    }
 
     private static RichText withIcon() {
         return RichText.builder()
@@ -32,6 +24,12 @@ class RichTextRestyleTest {
                 .icon("i", new SimpleTextureHandle("t", 8, 8), 8.0f)
                 .append("B")
                 .build();
+    }
+
+    @AfterEach
+    void cleanup() {
+        InlineMarkers.unregister("key");
+        InlineMarkers.unresolvedListener(null);
     }
 
     @Test

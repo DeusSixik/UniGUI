@@ -47,13 +47,12 @@ final class SceneNativeMeshes {
      */
     private final BiFunction<RenderType, Style, SceneNativeLayer> textures;
     /**
+     * Commands for the current node, kept in the order emitted by vanilla.
+     */
+    private final ArrayList<SubmitNode> commands = new ArrayList<>();    /**
      * Model reload generation and client world of the retained snapshots.
      */
     private WeakReference<Object> models = new WeakReference<>(null), level = models;
-    /**
-     * Commands for the current node, kept in the order emitted by vanilla.
-     */
-    private final ArrayList<SubmitNode> commands = new ArrayList<>();
     /**
      * Receives drained commands without allocating a new callback for each phase.
      */
@@ -62,10 +61,6 @@ final class SceneNativeMeshes {
      * Drains each vanilla phase into the working command list.
      */
     private final Consumer<FeatureRenderPhase<?>> drain = phase -> phase.sortInto(append);
-    /**
-     * Isolated vanilla storage drained after every node.
-     */
-    private SubmitNodeStorage storage = new SubmitNodeStorage();
     /**
      * Pose of the model submit, including vanilla renderer transforms in scene units.
      */
@@ -79,10 +74,13 @@ final class SceneNativeMeshes {
      */
     private final ArrayList<Layer> layers = new ArrayList<>();
     /**
+     * Isolated vanilla storage drained after every node.
+     */
+    private SubmitNodeStorage storage = new SubmitNodeStorage();
+    /**
      * Whether a submission requires the complete node to use the vanilla renderer.
      */
     private boolean unsupported;
-
     /**
      * Creates a mesh cache scoped to the owning scene renderer.
      *
@@ -101,6 +99,72 @@ final class SceneNativeMeshes {
     SceneNativeMeshes(Consumer<Mesh3D> retire, BiFunction<RenderType, Style, SceneNativeLayer> textures) {
         this.retire = retire;
         this.textures = textures;
+    }
+
+    /**
+     * Reads the exact atlas or entity skin plus any second glint texture.
+     *
+     * @param type  layer to resolve
+     * @param style whether the layer requires a separate foil binding
+     * @return texture bindings, or null if required textures are missing
+     */
+    private static SceneNativeLayer resolveTextures(RenderType type, Style style) {
+        UiTextureBinding base = null;
+        UiTextureBinding foil = null;
+        for (var texture : type.prepare().textures()) {
+            if (texture.name().equals("Sampler0") || (style.integratedGlint() && texture.name().equals("GlintSampler"))) {
+                var view = texture.textureView();
+                var binding = new UiTextureBinding(view, texture.sampler(), false, false, TextureOptions.defaults(), view);
+                if (texture.name().equals("Sampler0")) base = binding;
+                else foil = binding;
+            }
+        }
+        return base == null || (style.integratedGlint() && foil == null) ? null : new SceneNativeLayer(base, foil, style);
+    }
+
+    /**
+     * @param type native material and topology
+     * @return scene behavior for a supported pipeline, or null to retain vanilla rendering
+     */
+    private static Style style(RenderType type) {
+        if (type == null) return null;
+        var pipeline = type.pipeline();
+        if (pipeline == RenderPipelines.ENTITY_SOLID || pipeline == RenderPipelines.ENTITY_CUTOUT_CULL
+                || pipeline == RenderPipelines.ENTITY_CUTOUT || pipeline == RenderPipelines.ENTITY_TRANSLUCENT
+                || pipeline == RenderPipelines.ENTITY_TRANSLUCENT_CULL || pipeline == RenderPipelines.ITEM_CUTOUT
+                || pipeline == RenderPipelines.ITEM_TRANSLUCENT) return Style.STANDARD;
+        if (pipeline == RenderPipelines.ARMOR_CUTOUT_NO_CULL || pipeline == RenderPipelines.ENTITY_CUTOUT_Z_OFFSET
+                || pipeline == RenderPipelines.WOLF_ARMOR_CRACKS) return Style.OFFSET;
+        if (pipeline == RenderPipelines.ENTITY_SOLID_Z_OFFSET_FORWARD) return Style.OFFSET_FORWARD;
+        if (pipeline == RenderPipelines.ARMOR_DECAL_CUTOUT_NO_CULL) return Style.DECAL;
+        if (pipeline == RenderPipelines.ENTITY_TRANSLUCENT_EMISSIVE || pipeline == RenderPipelines.EYES)
+            return Style.EMISSIVE;
+        if (pipeline == RenderPipelines.ITEM_CUTOUT_GLINT || pipeline == RenderPipelines.ITEM_TRANSLUCENT_GLINT) {
+            return Style.ITEM_GLINT;
+        }
+        if (pipeline == RenderPipelines.ENTITY_SOLID_GLINT) return Style.ENTITY_GLINT;
+        if (pipeline == RenderPipelines.ARMOR_CUTOUT_NO_CULL_GLINT) return Style.ARMOR_GLINT;
+        if (type == RenderTypes.trimmedArmorGlint()) return Style.ARMOR_GLINT_OVERLAY;
+        if (type == RenderTypes.patternedShieldGlint()) return Style.ENTITY_GLINT_OVERLAY;
+        return null;
+    }
+
+    /**
+     * @param type     layer whose shader may define an alpha cutoff
+     * @param fallback cutoff for shaders without an explicit define
+     * @return the normalized alpha cutoff
+     */
+    private static float alphaCutoff(RenderType type, float fallback) {
+        String value = type.pipeline().getShaderDefines().values().get("ALPHA_CUTOUT");
+        if (value != null) {
+            try {
+                float cutoff = Float.parseFloat(value);
+                if (cutoff >= 0 && cutoff <= 1) return cutoff;
+            } catch (NumberFormatException ignored) {
+                // A preprocessor expression cannot be used as a Java float.
+            }
+        }
+        return fallback;
     }
 
     /**
@@ -184,27 +248,6 @@ final class SceneNativeMeshes {
     }
 
     /**
-     * Reads the exact atlas or entity skin plus any second glint texture.
-     *
-     * @param type  layer to resolve
-     * @param style whether the layer requires a separate foil binding
-     * @return texture bindings, or null if required textures are missing
-     */
-    private static SceneNativeLayer resolveTextures(RenderType type, Style style) {
-        UiTextureBinding base = null;
-        UiTextureBinding foil = null;
-        for (var texture : type.prepare().textures()) {
-            if (texture.name().equals("Sampler0") || (style.integratedGlint() && texture.name().equals("GlintSampler"))) {
-                var view = texture.textureView();
-                var binding = new UiTextureBinding(view, texture.sampler(), false, false, TextureOptions.defaults(), view);
-                if (texture.name().equals("Sampler0")) base = binding;
-                else foil = binding;
-            }
-        }
-        return base == null || (style.integratedGlint() && foil == null) ? null : new SceneNativeLayer(base, foil, style);
-    }
-
-    /**
      * Reads one vanilla submission. Special render commands and projected foil retain their native pipeline.
      *
      * @param submit native feature command
@@ -228,31 +271,6 @@ final class SceneNativeMeshes {
      */
     private void release(Capture capture) {
         for (var surface : capture.surfaces()) retire.accept(surface.mesh());
-    }
-
-    /**
-     * Stores one fully converted node.
-     *
-     * @param keys     exact submission snapshots, or null for dynamic UV mappings
-     * @param surfaces ordered textured meshes owned by the entry
-     */
-    private record Capture(List<SceneNativeMeshKey> keys, List<SceneBlockMeshes.Surface> surfaces) {
-        /**
-         * Checks the texture lifetime and every ordered submission, including the model's current part poses.
-         *
-         * @param commands newly submitted vanilla model and item layers
-         * @return whether the stored local geometry is still current
-         */
-        boolean matches(List<SubmitNode> commands) {
-            if (keys == null || keys.size() != commands.size()) return false;
-            for (int i = 0; i < surfaces.size(); i++) {
-                if (!surfaces.get(i).nativeLayer().isOpen()) return false;
-            }
-            for (int i = 0; i < keys.size(); i++) {
-                if (!keys.get(i).matches(commands.get(i))) return false;
-            }
-            return true;
-        }
     }
 
     /**
@@ -300,33 +318,6 @@ final class SceneNativeMeshes {
     }
 
     /**
-     * @param type native material and topology
-     * @return scene behavior for a supported pipeline, or null to retain vanilla rendering
-     */
-    private static Style style(RenderType type) {
-        if (type == null) return null;
-        var pipeline = type.pipeline();
-        if (pipeline == RenderPipelines.ENTITY_SOLID || pipeline == RenderPipelines.ENTITY_CUTOUT_CULL
-                || pipeline == RenderPipelines.ENTITY_CUTOUT || pipeline == RenderPipelines.ENTITY_TRANSLUCENT
-                || pipeline == RenderPipelines.ENTITY_TRANSLUCENT_CULL || pipeline == RenderPipelines.ITEM_CUTOUT
-                || pipeline == RenderPipelines.ITEM_TRANSLUCENT) return Style.STANDARD;
-        if (pipeline == RenderPipelines.ARMOR_CUTOUT_NO_CULL || pipeline == RenderPipelines.ENTITY_CUTOUT_Z_OFFSET
-                || pipeline == RenderPipelines.WOLF_ARMOR_CRACKS) return Style.OFFSET;
-        if (pipeline == RenderPipelines.ENTITY_SOLID_Z_OFFSET_FORWARD) return Style.OFFSET_FORWARD;
-        if (pipeline == RenderPipelines.ARMOR_DECAL_CUTOUT_NO_CULL) return Style.DECAL;
-        if (pipeline == RenderPipelines.ENTITY_TRANSLUCENT_EMISSIVE || pipeline == RenderPipelines.EYES)
-            return Style.EMISSIVE;
-        if (pipeline == RenderPipelines.ITEM_CUTOUT_GLINT || pipeline == RenderPipelines.ITEM_TRANSLUCENT_GLINT) {
-            return Style.ITEM_GLINT;
-        }
-        if (pipeline == RenderPipelines.ENTITY_SOLID_GLINT) return Style.ENTITY_GLINT;
-        if (pipeline == RenderPipelines.ARMOR_CUTOUT_NO_CULL_GLINT) return Style.ARMOR_GLINT;
-        if (type == RenderTypes.trimmedArmorGlint()) return Style.ARMOR_GLINT_OVERLAY;
-        if (type == RenderTypes.patternedShieldGlint()) return Style.ENTITY_GLINT_OVERLAY;
-        return null;
-    }
-
-    /**
      * @param type native texture and alpha layer
      * @return accumulated quads for this layer, with zero positional offset
      */
@@ -340,6 +331,31 @@ final class SceneNativeMeshes {
     }
 
     /**
+     * Stores one fully converted node.
+     *
+     * @param keys     exact submission snapshots, or null for dynamic UV mappings
+     * @param surfaces ordered textured meshes owned by the entry
+     */
+    private record Capture(List<SceneNativeMeshKey> keys, List<SceneBlockMeshes.Surface> surfaces) {
+        /**
+         * Checks the texture lifetime and every ordered submission, including the model's current part poses.
+         *
+         * @param commands newly submitted vanilla model and item layers
+         * @return whether the stored local geometry is still current
+         */
+        boolean matches(List<SubmitNode> commands) {
+            if (keys == null || keys.size() != commands.size()) return false;
+            for (int i = 0; i < surfaces.size(); i++) {
+                if (!surfaces.get(i).nativeLayer().isOpen()) return false;
+            }
+            for (int i = 0; i < keys.size(); i++) {
+                if (!keys.get(i).matches(commands.get(i))) return false;
+            }
+            return true;
+        }
+    }
+
+    /**
      * @param type     vanilla layer and texture lookup key
      * @param style    scene render behavior
      * @param vertices accumulated consecutive quads
@@ -347,21 +363,5 @@ final class SceneNativeMeshes {
     private record Layer(RenderType type, Style style, SceneBlockMeshes.MeshBuilder vertices) {
     }
 
-    /**
-     * @param type     layer whose shader may define an alpha cutoff
-     * @param fallback cutoff for shaders without an explicit define
-     * @return the normalized alpha cutoff
-     */
-    private static float alphaCutoff(RenderType type, float fallback) {
-        String value = type.pipeline().getShaderDefines().values().get("ALPHA_CUTOUT");
-        if (value != null) {
-            try {
-                float cutoff = Float.parseFloat(value);
-                if (cutoff >= 0 && cutoff <= 1) return cutoff;
-            } catch (NumberFormatException ignored) {
-                // A preprocessor expression cannot be used as a Java float.
-            }
-        }
-        return fallback;
-    }
+
 }

@@ -3,17 +3,12 @@ package dev.sixik.unigui.backend.minecraft_impl;
 import com.mojang.blaze3d.opengl.GlSampler;
 import com.mojang.blaze3d.opengl.GlStateManager;
 import com.mojang.blaze3d.opengl.GlTexture;
-import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.textures.GpuSampler;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL15;
-import org.lwjgl.opengl.GL20;
-import org.lwjgl.opengl.GL30;
-import org.lwjgl.opengl.GL33;
+import org.lwjgl.opengl.*;
 
 import java.nio.ByteBuffer;
 import java.util.IdentityHashMap;
@@ -36,69 +31,9 @@ final class UiGl {
     private static final Map<GpuTexture, FramebufferEntry> FRAMEBUFFERS = new IdentityHashMap<>();
     private static final Map<VertexFormat, ImmediateArray> IMMEDIATE_ARRAYS = new IdentityHashMap<>();
     private static final Session SESSION = new Session();
+    private static ByteBuffer quadIndexBuffer;
 
     private UiGl() {
-    }
-
-    /**
-     * Состояние GL, которое нужно вернуть после прямой отрисовки.
-     */
-    static final class Session {
-        private int program;
-        private int vertexArray;
-        private int arrayBuffer;
-        /** Состояние сохранено через glGet (запасной путь, если сбросить кеш программы vanilla нельзя). */
-        private boolean queried;
-        private boolean active;
-    }
-
-    /**
-     * Сброс кеша программы {@code GlCommandEncoder.lastProgram}.
-     *
-     * <p>{@code glGetInteger} при каждой отрисовке синхронизирует драйвер с GPU, и под нагрузкой это давало
-     * пики кадра. Vanilla 26.1 перед каждой отрисовкой сам привязывает VAO и буферы, а программу пропускает,
-     * только если она совпадает с {@code lastProgram}. Поэтому вместо сохранения и восстановления состояния
-     * достаточно сбросить этот кеш: следующий проход vanilla привяжет свою программу заново.</p>
-     */
-    private static final class ProgramCacheReset {
-        private static final java.lang.reflect.Field ENCODER_LAST_PROGRAM;
-        private static final Object ENCODER;
-
-        static {
-            java.lang.reflect.Field field = null;
-            Object encoder = null;
-            try {
-                Object device = com.mojang.blaze3d.systems.RenderSystem.getDevice();
-                java.lang.reflect.Field backendField = com.mojang.blaze3d.systems.GpuDevice.class.getDeclaredField("backend");
-                backendField.setAccessible(true);
-                Object backend = backendField.get(device);
-                java.lang.reflect.Field encoderField = backend.getClass().getDeclaredField("encoder");
-                encoderField.setAccessible(true);
-                encoder = encoderField.get(backend);
-                field = encoder.getClass().getDeclaredField("lastProgram");
-                field.setAccessible(true);
-            } catch (ReflectiveOperationException | RuntimeException unavailable) {
-                field = null;
-                encoder = null;
-            }
-            ENCODER_LAST_PROGRAM = field;
-            ENCODER = encoder;
-        }
-
-        /** {@code -Dunigui.gl.queryState=true} возвращает старый путь с glGet (для сравнения и на всякий случай). */
-        private static final boolean FORCE_QUERY = Boolean.getBoolean("unigui.gl.queryState");
-
-        static boolean available() {
-            return ENCODER_LAST_PROGRAM != null && !FORCE_QUERY;
-        }
-
-        static void reset() {
-            try {
-                ENCODER_LAST_PROGRAM.set(ENCODER, null);
-            } catch (IllegalAccessException impossible) {
-                throw new IllegalStateException(impossible);
-            }
-        }
     }
 
     /**
@@ -220,8 +155,6 @@ final class UiGl {
         }
     }
 
-    private static ByteBuffer quadIndexBuffer;
-
     private static ByteBuffer quadIndices(int vertexCount) {
         int quads = vertexCount / 4;
         int bytes = quads * 6 * Integer.BYTES;
@@ -287,6 +220,70 @@ final class UiGl {
         }
     }
 
+    /**
+     * Состояние GL, которое нужно вернуть после прямой отрисовки.
+     */
+    static final class Session {
+        private int program;
+        private int vertexArray;
+        private int arrayBuffer;
+        /**
+         * Состояние сохранено через glGet (запасной путь, если сбросить кеш программы vanilla нельзя).
+         */
+        private boolean queried;
+        private boolean active;
+    }
+
+    /**
+     * Сброс кеша программы {@code GlCommandEncoder.lastProgram}.
+     *
+     * <p>{@code glGetInteger} при каждой отрисовке синхронизирует драйвер с GPU, и под нагрузкой это давало
+     * пики кадра. Vanilla 26.1 перед каждой отрисовкой сам привязывает VAO и буферы, а программу пропускает,
+     * только если она совпадает с {@code lastProgram}. Поэтому вместо сохранения и восстановления состояния
+     * достаточно сбросить этот кеш: следующий проход vanilla привяжет свою программу заново.</p>
+     */
+    private static final class ProgramCacheReset {
+        private static final java.lang.reflect.Field ENCODER_LAST_PROGRAM;
+        private static final Object ENCODER;
+        /**
+         * {@code -Dunigui.gl.queryState=true} возвращает старый путь с glGet (для сравнения и на всякий случай).
+         */
+        private static final boolean FORCE_QUERY = Boolean.getBoolean("unigui.gl.queryState");
+
+        static {
+            java.lang.reflect.Field field = null;
+            Object encoder = null;
+            try {
+                Object device = com.mojang.blaze3d.systems.RenderSystem.getDevice();
+                java.lang.reflect.Field backendField = com.mojang.blaze3d.systems.GpuDevice.class.getDeclaredField("backend");
+                backendField.setAccessible(true);
+                Object backend = backendField.get(device);
+                java.lang.reflect.Field encoderField = backend.getClass().getDeclaredField("encoder");
+                encoderField.setAccessible(true);
+                encoder = encoderField.get(backend);
+                field = encoder.getClass().getDeclaredField("lastProgram");
+                field.setAccessible(true);
+            } catch (ReflectiveOperationException | RuntimeException unavailable) {
+                field = null;
+                encoder = null;
+            }
+            ENCODER_LAST_PROGRAM = field;
+            ENCODER = encoder;
+        }
+
+        static boolean available() {
+            return ENCODER_LAST_PROGRAM != null && !FORCE_QUERY;
+        }
+
+        static void reset() {
+            try {
+                ENCODER_LAST_PROGRAM.set(ENCODER, null);
+            } catch (IllegalAccessException impossible) {
+                throw new IllegalStateException(impossible);
+            }
+        }
+    }
+
     private record FramebufferEntry(GpuTexture texture, int id) {
     }
 
@@ -308,12 +305,16 @@ final class UiGl {
         }
     }
 
-    /** Константы GL 1.3, чтобы не тянуть весь класс ради двух значений. */
+    /**
+     * Константы GL 1.3, чтобы не тянуть весь класс ради двух значений.
+     */
     private static final class GL13Constants {
         private static final int TEXTURE0 = 0x84C0;
     }
 
-    /** Константы GL 1.2. */
+    /**
+     * Константы GL 1.2.
+     */
     private static final class GL12Constants {
         private static final int TEXTURE_BASE_LEVEL = 0x813C;
         private static final int TEXTURE_MAX_LEVEL = 0x813D;

@@ -12,11 +12,11 @@ import dev.sixik.unigui.api.render.TextureHandle;
 import dev.sixik.unigui.api.style.Style;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.Visibility;
-import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.cleanroom.backend.CleanroomGuiRenderBackend;
 import dev.sixik.unigui.impl.text.TextEngine;
 import dev.sixik.unigui.widgets.WidgetStyles;
 import dev.sixik.unigui.widgets.containers.Box;
+import dev.sixik.unigui.xaml.XamlProperty;
 
 import java.util.Objects;
 

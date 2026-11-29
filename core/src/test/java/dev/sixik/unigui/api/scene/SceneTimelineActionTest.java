@@ -4,17 +4,32 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
-/** Verifies action placement, retiming and seeking independently of Minecraft. */
+/**
+ * Verifies action placement, retiming and seeking independently of Minecraft.
+ */
 final class SceneTimelineActionTest {
-    /** Covers rounding of nonbinary timeline seconds converted to normalized phase. */
+    /**
+     * Covers rounding of nonbinary timeline seconds converted to normalized phase.
+     */
     private static final float EPSILON = 1e-6f;
 
-    /** The clock samples a finite interval and resets at each repeat, including rounded boundaries. */
+    /**
+     * Runs the same sampled pose path the renderer calls for a fresh frame.
+     *
+     * @param node node containing the last sampled action
+     * @return value written by the test pose, or -1 if no pose writes it
+     */
+    private static float readPose(EntityNode node) {
+        float[] state = {-1};
+        node.sampleNativeAnimation(state);
+        return state[0];
+    }
+
+    /**
+     * The clock samples a finite interval and resets at each repeat, including rounded boundaries.
+     */
     @ParameterizedTest
     @CsvSource({"0.99, -1", "1.0, 0", "1.075, 0.5", "1.15, 0", "1.225, 0.5", "1.3, -1"})
     void action_retimedRepeats_sampleAbsolutePhase(float seconds, float expected) {
@@ -37,7 +52,9 @@ final class SceneTimelineActionTest {
         assertEquals(expected, readPose(node), EPSILON);
     }
 
-    /** Active overlays are sorted by start time and expire back to the previous active action. */
+    /**
+     * Active overlays are sorted by start time and expire back to the previous active action.
+     */
     @Test
     void action_overlaps_useLatestStartAndRestoreBaseAtEnd() {
         var node = new EntityNode("minecraft:zombie");
@@ -62,12 +79,15 @@ final class SceneTimelineActionTest {
         assertEquals(0, readPose(node), EPSILON);
     }
 
-    /** Invalid timings, clips and track targets fail before changing the timeline. */
+    /**
+     * Invalid timings, clips and track targets fail before changing the timeline.
+     */
     @Test
     void action_invalidArguments_areRejected() {
         var timeline = new SceneTimeline();
         var track = timeline.track(new EntityNode("minecraft:zombie"));
-        EntityActionClip.PoseSampler<Object> sampler = (state, phase) -> {};
+        EntityActionClip.PoseSampler<Object> sampler = (state, phase) -> {
+        };
         var clip = new EntityActionClip<>(1, Object.class, sampler);
         assertThrows(IllegalArgumentException.class, () -> new EntityActionClip<>(Float.NaN, Object.class, sampler));
         assertThrows(IllegalArgumentException.class, () -> new EntityActionClip<>(0, Object.class, sampler));
@@ -79,17 +99,5 @@ final class SceneTimelineActionTest {
         assertThrows(IllegalArgumentException.class, () -> track.action(Float.MAX_VALUE, clip));
         assertThrows(IllegalArgumentException.class, () -> timeline.track(new SceneNode()).action(0, clip));
         assertEquals(0, timeline.duration(), EPSILON);
-    }
-
-    /**
-     * Runs the same sampled pose path the renderer calls for a fresh frame.
-     *
-     * @param node node containing the last sampled action
-     * @return value written by the test pose, or -1 if no pose writes it
-     */
-    private static float readPose(EntityNode node) {
-        float[] state = {-1};
-        node.sampleNativeAnimation(state);
-        return state[0];
     }
 }

@@ -8,7 +8,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Запоминает прозрачность предмета UniGUI при добавлении в GUI (Minecraft 26.1), см. {@link UiItemAlpha}. */
+/**
+ * Запоминает прозрачность предмета UniGUI при добавлении в GUI (Minecraft 26.1), см. {@link UiItemAlpha}.
+ */
 @Mixin(GuiRenderState.class)
 public abstract class MixinGuiItemAlphaCapture {
     @Inject(method = "addItem", at = @At("HEAD"))

@@ -40,6 +40,8 @@ public final class SceneGizmoDemo extends Box {
      * Переключатель свободной камеры.
      */
     private final Checkbox flyMode = new Checkbox("Spectator Camera");
+    /** Enables toggled relative mouse look in spectator mode. */
+    private final Checkbox lockMouse = new Checkbox("Lock mouse");
     /**
      * Короткая подсказка для активной камеры.
      */
@@ -105,6 +107,13 @@ public final class SceneGizmoDemo extends Box {
         flyMode.layout(style -> style.height(22).flexShrink(0));
         flyMode.onCheckedChanged(event -> setFlyMode(event.newValue()));
         toolbar.addChild(flyMode);
+        lockMouse.layout(style -> style.height(22).flexShrink(0));
+        lockMouse.onCheckedChanged(event -> {
+            viewport.mouseCaptureMode(event.newValue() ? Scene3D.MouseCaptureMode.TOGGLE : Scene3D.MouseCaptureMode.NONE);
+            updateHelp();
+            focusViewport();
+        });
+        toolbar.addChild(lockMouse);
         setFlyMode(false);
 
         VBox column = new VBox();
@@ -169,11 +178,19 @@ public final class SceneGizmoDemo extends Box {
     private void setFlyMode(boolean enabled) {
         finishDrag();
         viewport.cameraMode(enabled ? Scene3D.CameraMode.FLY : Scene3D.CameraMode.ORBIT);
-        if (enabled) {
-            focusViewport();
-            help.text("WASD to fly · Space / Shift to rise or descend · Ctrl to boost · Right-drag to look");
-        } else {
+        lockMouse.enabled(enabled);
+        if (enabled) focusViewport();
+        updateHelp();
+    }
+
+    /** Updates the viewport controls hint for the current camera and mouse settings. */
+    private void updateHelp() {
+        if (viewport.cameraMode() == Scene3D.CameraMode.ORBIT) {
             help.text("Drag away from the gizmo to orbit · Scroll to zoom");
+        } else if (viewport.mouseCaptureMode() == Scene3D.MouseCaptureMode.TOGGLE) {
+            help.text("WASD to fly · Space / Shift to rise or descend · Right-click to lock · Esc to release");
+        } else {
+            help.text("WASD to fly · Space / Shift to rise or descend · Ctrl to boost · Right-drag to look");
         }
     }
 

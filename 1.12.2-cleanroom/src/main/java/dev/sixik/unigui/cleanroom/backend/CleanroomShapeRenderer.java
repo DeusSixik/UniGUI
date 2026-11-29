@@ -32,6 +32,14 @@ final class CleanroomShapeRenderer {
     }
 
     /**
+     * Render target colors are stored bottom row first and must be drawn with V flipped.
+     */
+    private static boolean flipsV(TextureHandle texture) {
+        return texture != null && texture.nativeHandle() instanceof CleanroomRenderTarget.ColorTextureHandle target
+                && target.flipY();
+    }
+
+    /**
      * Draws a batch of {@code RECT}, {@code ROUNDED_RECT}, {@code LINE}, {@code CIRCLE} and {@code PATH} commands.
      *
      * @param batch batch with a common blend mode
@@ -86,14 +94,6 @@ final class CleanroomShapeRenderer {
         tessellator.flipV(flipsV(command.texture()));
         tessellator.append(command, host.opacity());
         draw(command.paint().blendMode(), command.texture());
-    }
-
-    /**
-     * Render target colors are stored bottom row first and must be drawn with V flipped.
-     */
-    private static boolean flipsV(TextureHandle texture) {
-        return texture != null && texture.nativeHandle() instanceof CleanroomRenderTarget.ColorTextureHandle target
-                && target.flipY();
     }
 
     private float pixelsPerUnit() {

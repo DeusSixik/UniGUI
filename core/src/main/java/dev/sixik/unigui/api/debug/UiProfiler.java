@@ -1,5 +1,6 @@
 package dev.sixik.unigui.api.debug;
 
+import dev.sixik.unigui.api.core.UIContext;
 import dev.sixik.unigui.api.docs.AiDoc;
 
 @AiDoc(
@@ -21,6 +22,17 @@ import dev.sixik.unigui.api.docs.AiDoc;
                         """))
 public interface UiProfiler {
     UiProfiler NOOP = name -> ProfileScope.NOOP;
+
+    /**
+     * Selects the profiler for optional render instrumentation.
+     *
+     * @param context UI context that owns the render work, or null for detached content
+     * @return the context profiler while a profiling flag is active, or the shared no-op profiler
+     */
+    static UiProfiler active(UIContext context) {
+        return context == null || (context.debugFlags() & (DebugFlags.PROFILER_OVERLAY | DebugFlags.TRACY_PROFILER)) == 0
+                ? NOOP : context.profiler();
+    }
 
     default void beginFrame(long frameIndex) {
     }

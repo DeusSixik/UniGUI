@@ -8,13 +8,7 @@ import dev.sixik.unigui.api.render.DrawList;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.render.DefaultRenderContext;
 import dev.sixik.unigui.widgets.display.Label;
-import dev.sixik.unigui.widgets.graph.node.HeaderModule;
-import dev.sixik.unigui.widgets.graph.node.NodeBuilder;
-import dev.sixik.unigui.widgets.graph.node.NodeType;
-import dev.sixik.unigui.widgets.graph.node.PortRowModule;
-import dev.sixik.unigui.widgets.graph.node.PortType;
-import dev.sixik.unigui.widgets.graph.node.PortTypeRegistry;
-import dev.sixik.unigui.widgets.graph.node.WidgetModule;
+import dev.sixik.unigui.widgets.graph.node.*;
 import dev.sixik.unigui.widgets.interaction.TextArea;
 import dev.sixik.unigui.widgets.interaction.TextField;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,17 +17,32 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class NodeGraphModularTest {
     private static final float EPS = 1.0e-3f;
 
     private NodeGraph graph;
+
+    private static void assertSameRegion(NodeGraphRegion expected, NodeGraphRegion actual) {
+        assertSame(expected, actual);
+    }
+
+    private static float maxTurnDegrees(float[] points, int count) {
+        double worst = 0.0;
+        for (int i = 2; i < count; i++) {
+            double ax = points[(i - 1) * 2] - points[(i - 2) * 2];
+            double ay = points[(i - 1) * 2 + 1] - points[(i - 2) * 2 + 1];
+            double bx = points[i * 2] - points[(i - 1) * 2];
+            double by = points[i * 2 + 1] - points[(i - 1) * 2 + 1];
+            double la = Math.hypot(ax, ay);
+            double lb = Math.hypot(bx, by);
+            if (la < 0.7 || lb < 0.7) continue; // субпиксельные отрезки не видны и угла не имеют
+            double cos = Math.max(-1.0, Math.min(1.0, (ax * bx + ay * by) / (la * lb)));
+            worst = Math.max(worst, Math.toDegrees(Math.acos(cos)));
+        }
+        return (float) worst;
+    }
 
     @BeforeEach
     void setUp() {
@@ -311,7 +320,7 @@ class NodeGraphModularTest {
         assertNotNull(first);
         assertEquals("math.add", first.typeId());
         assertEquals(10.0f, first.x(), EPS);
-        assertFalse(first.id().equals(second.id()));
+        assertNotEquals(first.id(), second.id());
         assertNull(graph.spawn("missing", 0.0f, 0.0f));
         assertEquals(2, graph.items().size());
     }
@@ -346,10 +355,6 @@ class NodeGraphModularTest {
 
         assertNull(graph.region("r1"));
         assertEquals(List.of("ADDED", "REMOVED"), kinds);
-    }
-
-    private static void assertSameRegion(NodeGraphRegion expected, NodeGraphRegion actual) {
-        assertTrue(expected == actual);
     }
 
     @Test
@@ -558,22 +563,6 @@ class NodeGraphModularTest {
         assertTrue(map.toScreenX(0.0f) >= 100.0f);
         assertTrue(map.toScreenX(1000.0f) <= 260.0f);
         assertTrue(map.toScreenY(500.0f) <= 300.0f);
-    }
-
-    private static float maxTurnDegrees(float[] points, int count) {
-        double worst = 0.0;
-        for (int i = 2; i < count; i++) {
-            double ax = points[(i - 1) * 2] - points[(i - 2) * 2];
-            double ay = points[(i - 1) * 2 + 1] - points[(i - 2) * 2 + 1];
-            double bx = points[i * 2] - points[(i - 1) * 2];
-            double by = points[i * 2 + 1] - points[(i - 1) * 2 + 1];
-            double la = Math.hypot(ax, ay);
-            double lb = Math.hypot(bx, by);
-            if (la < 0.7 || lb < 0.7) continue; // субпиксельные отрезки не видны и угла не имеют
-            double cos = Math.max(-1.0, Math.min(1.0, (ax * bx + ay * by) / (la * lb)));
-            worst = Math.max(worst, Math.toDegrees(Math.acos(cos)));
-        }
-        return (float) worst;
     }
 
     @Test

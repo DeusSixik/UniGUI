@@ -1,14 +1,6 @@
 package dev.sixik.unigui.xaml;
 
-import dev.sixik.unigui.xaml.edit.DocumentSource;
-import dev.sixik.unigui.xaml.edit.Edit;
-import dev.sixik.unigui.xaml.edit.EditHistory;
-import dev.sixik.unigui.xaml.edit.EditorSession;
-import dev.sixik.unigui.xaml.edit.Edits;
-import dev.sixik.unigui.xaml.edit.Hierarchy;
-import dev.sixik.unigui.xaml.edit.Inspector;
-import dev.sixik.unigui.xaml.edit.NodePath;
-import dev.sixik.unigui.xaml.edit.SessionChange;
+import dev.sixik.unigui.xaml.edit.*;
 import dev.sixik.unigui.xaml.format.XamlFormat;
 import dev.sixik.unigui.xaml.load.XamlLoadException;
 import dev.sixik.unigui.xaml.schema.ValueKind;
@@ -20,13 +12,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 final class EditorSessionTest {
     private static String idOf(UiNode node) {
@@ -34,6 +20,10 @@ final class EditorSessionTest {
     }
 
     // ------------------------------------------------------------------ сессия: контракты прежнего редактора
+
+    private static Hierarchy.Row byId(List<Hierarchy.Row> rows, String id) {
+        return rows.stream().filter(row -> row.id().equals(id)).findFirst().orElseThrow();
+    }
 
     @Test
     void parseFailurePreservesTheLastValidDocument() {
@@ -189,6 +179,8 @@ final class EditorSessionTest {
         assertTrue(session.diagnostics(EditorSession.Channel.VALIDATION).isEmpty());
     }
 
+    // ------------------------------------------------------------------ правки
+
     @Test
     void deletingTheSelectedNodeClearsTheSelection() {
         EditorSession session = EditorSession.create("<VBox><Label id=\"a\"/><Label id=\"b\"/></VBox>");
@@ -199,8 +191,6 @@ final class EditorSessionTest {
         assertEquals(1, session.document().root().children().size() - 1);
         assertEquals("a", idOf(session.document().root().children().get(0)));
     }
-
-    // ------------------------------------------------------------------ правки
 
     @Test
     void continuousChangesToOnePropertyAreOneUndoStep() {
@@ -316,6 +306,8 @@ final class EditorSessionTest {
         assertEquals(6, session.undoCount());
     }
 
+    // ------------------------------------------------------------------ иерархия
+
     @Test
     void historyIsBoundedAndClearable() {
         EditHistory history = new EditHistory(3);
@@ -331,8 +323,6 @@ final class EditorSessionTest {
         assertTrue(history.undo().isEmpty() && history.redo().isEmpty());
         assertThrows(IllegalArgumentException.class, () -> new EditHistory(0));
     }
-
-    // ------------------------------------------------------------------ иерархия
 
     @Test
     void hierarchyListsEveryNodeAndEachPathResolvesBackToItsNode() {
@@ -367,10 +357,6 @@ final class EditorSessionTest {
         assertEquals(document.root(), Hierarchy.parentOf(document, byId(rows, "title").node()).orElseThrow());
         assertTrue(Hierarchy.parentOf(document, document.root()).isEmpty());
         assertTrue(Hierarchy.parentOf(document, byId(rows, "inner").node()).isEmpty());
-    }
-
-    private static Hierarchy.Row byId(List<Hierarchy.Row> rows, String id) {
-        return rows.stream().filter(row -> row.id().equals(id)).findFirst().orElseThrow();
     }
 
     @Test

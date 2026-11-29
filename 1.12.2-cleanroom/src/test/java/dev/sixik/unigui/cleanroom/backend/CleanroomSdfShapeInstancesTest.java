@@ -13,10 +13,7 @@ import org.junit.jupiter.api.Test;
 import java.nio.FloatBuffer;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class CleanroomSdfShapeInstancesTest {
     private static final float EPS = 1.0e-4f;
@@ -31,6 +28,26 @@ class CleanroomSdfShapeInstancesTest {
     private static final int FLAGS = 28;
 
     private final float[] scratch = new float[2];
+
+    private static DrawCommand rect(float x, float y, float w, float h, boolean stroke) {
+        return command(DrawCommandType.RECT, x, y, w, h, stroke);
+    }
+
+    private static DrawCommand rounded(float x, float y, float w, float h, float radius) {
+        return command(DrawCommandType.ROUNDED_RECT, x, y, w, h, false).radius(radius);
+    }
+
+    private static DrawCommand command(DrawCommandType type, float x, float y, float w, float h, boolean stroke) {
+        MutableColor color = new MutableColor(0.25f, 0.5f, 0.75f, 1.0f);
+        return new DrawCommand(type).bounds(new MutableRect(x, y, w, h))
+                .paint(stroke ? Paint.stroke(color, 1.0f) : Paint.fill(color));
+    }
+
+    private static float[] slice(float[] data, int from, int count) {
+        float[] result = new float[count];
+        System.arraycopy(data, from, result, 0, count);
+        return result;
+    }
 
     @Test
     void supports_onlyDistanceFieldShapes() {
@@ -184,25 +201,5 @@ class CleanroomSdfShapeInstancesTest {
         assertEquals(34, FLOATS);
         assertEquals(List.of(3, 3, 3, 3, 4, 4, 2, 2, 2, 2, 2, 4).size(),
                 SdfShapeShaderSources.INSTANCED_ATTRIBUTE_COMPONENTS.length);
-    }
-
-    private static DrawCommand rect(float x, float y, float w, float h, boolean stroke) {
-        return command(DrawCommandType.RECT, x, y, w, h, stroke);
-    }
-
-    private static DrawCommand rounded(float x, float y, float w, float h, float radius) {
-        return command(DrawCommandType.ROUNDED_RECT, x, y, w, h, false).radius(radius);
-    }
-
-    private static DrawCommand command(DrawCommandType type, float x, float y, float w, float h, boolean stroke) {
-        MutableColor color = new MutableColor(0.25f, 0.5f, 0.75f, 1.0f);
-        return new DrawCommand(type).bounds(new MutableRect(x, y, w, h))
-                .paint(stroke ? Paint.stroke(color, 1.0f) : Paint.fill(color));
-    }
-
-    private static float[] slice(float[] data, int from, int count) {
-        float[] result = new float[count];
-        System.arraycopy(data, from, result, 0, count);
-        return result;
     }
 }

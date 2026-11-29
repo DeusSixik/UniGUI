@@ -1,7 +1,5 @@
 package dev.sixik.unigui.backend.minecraft_impl;
 
-import java.nio.ByteBuffer;
-
 import com.mojang.blaze3d.pipeline.ColorTargetState;
 import com.mojang.blaze3d.pipeline.DepthStencilState;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
@@ -15,6 +13,8 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.resources.Identifier;
 
+import java.nio.ByteBuffer;
+
 /**
  * Пайплайны мешей Minecraft 26.1.2 со старым описанием формата и ресурсов.
  */
@@ -23,6 +23,41 @@ final class UiMesh3DPipeline {
      * This backend uses the original scene mesh pipeline.
      */
     static final boolean SUPPORTS_SURFACE_EFFECTS = false;
+    /**
+     * Проходы без текстуры.
+     */
+    private static final Variants SOLID = new Variants(false, false);
+    /**
+     * Проходы с UV и сэмплером.
+     */
+    private static final Variants TEXTURED = new Variants(true, false);
+    /**
+     * Инстансированный пайплайн без текстуры.
+     */
+    private static final Variants INSTANCED_SOLID = new Variants(false, true);
+    /**
+     * Инстансированный пайплайн с текстурой.
+     */
+    private static final Variants INSTANCED_TEXTURED = new Variants(true, true);
+    /**
+     * Shared GLSL of both wireframe pipelines.
+     */
+    private static final Identifier WIRE_SHADER = Identifier.fromNamespaceAndPath("unigui", "scene_mesh_wire");
+    /**
+     * Supplies the plain mesh vertex stage and the tint-only fragment stage of the wireframe.
+     */
+    private static final ShaderSource WIRE_SOURCE = wireSource();
+    /**
+     * Depth-tested wireframe edges.
+     */
+    private static final RenderPipeline WIRE_TESTED = buildWire(true);
+    /**
+     * Wireframe edges drawn over the whole scene.
+     */
+    private static final RenderPipeline WIRE_OVERLAY = buildWire(false);
+
+    private UiMesh3DPipeline() {
+    }
 
     /**
      * This backend has no surface cache to trim.
@@ -60,43 +95,6 @@ final class UiMesh3DPipeline {
      * @param glint selected vanilla glint animation
      */
     static void writeGlintUv(ByteBuffer out, SceneNativeLayer.Glint glint) {
-    }
-
-    /**
-     * Проходы без текстуры.
-     */
-    private static final Variants SOLID = new Variants(false, false);
-    /**
-     * Проходы с UV и сэмплером.
-     */
-    private static final Variants TEXTURED = new Variants(true, false);
-    /**
-     * Инстансированный пайплайн без текстуры.
-     */
-    private static final Variants INSTANCED_SOLID = new Variants(false, true);
-    /**
-     * Инстансированный пайплайн с текстурой.
-     */
-    private static final Variants INSTANCED_TEXTURED = new Variants(true, true);
-
-    /**
-     * Shared GLSL of both wireframe pipelines.
-     */
-    private static final Identifier WIRE_SHADER = Identifier.fromNamespaceAndPath("unigui", "scene_mesh_wire");
-    /**
-     * Supplies the plain mesh vertex stage and the tint-only fragment stage of the wireframe.
-     */
-    private static final ShaderSource WIRE_SOURCE = wireSource();
-    /**
-     * Depth-tested wireframe edges.
-     */
-    private static final RenderPipeline WIRE_TESTED = buildWire(true);
-    /**
-     * Wireframe edges drawn over the whole scene.
-     */
-    private static final RenderPipeline WIRE_OVERLAY = buildWire(false);
-
-    private UiMesh3DPipeline() {
     }
 
     /**

@@ -3,13 +3,7 @@ package dev.sixik.unigui.cleanroom.backend;
 import dev.sixik.unigui.api.render.TextureFilter;
 import dev.sixik.unigui.api.render.TextureOptions;
 import dev.sixik.unigui.api.render.TextureWrap;
-import org.lwjgl.opengl.GL;
-import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL12;
-import org.lwjgl.opengl.GL13;
-import org.lwjgl.opengl.GL14;
-import org.lwjgl.opengl.GL30;
-import org.lwjgl.opengl.GL33;
+import org.lwjgl.opengl.*;
 
 /**
  * Applies {@link TextureOptions} (filters, wrap) to textures for the duration of a draw and takes them back.
@@ -36,6 +30,73 @@ final class CleanroomSamplerState {
     private int[] units = new int[4];
     private boolean[] asSampler = new boolean[4];
     private int[] saved = new int[16];
+
+    /**
+     * Writes the options into the parameters of the texture bound on unit 0. Used for textures UniGUI owns, whose
+     * defaults (nearest, clamp to edge) must also hold when no sampler is bound.
+     *
+     * @param options sampling options, {@code null} means defaults
+     */
+    static void applyToBoundTexture(TextureOptions options) {
+        TextureOptions normalized = options == null ? TextureOptions.defaults() : options;
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, minFilter(normalized));
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, magFilter(normalized.magFilter()));
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, wrap(normalized.wrapS()));
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, wrap(normalized.wrapT()));
+    }
+
+    /**
+     * Generates the mipmap chain of the texture bound on unit 0.
+     */
+    static void generateMipmaps() {
+        GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D);
+    }
+
+    /**
+     * GL minification filter. A mipmap filter on a texture without mipmaps makes it incomplete (black), so it is
+     * only used when the options ask for mipmaps; otherwise the base filter of the same kind is used.
+     *
+     * @param options sampling options
+     * @return {@code GL_*} filter constant
+     */
+    static int minFilter(TextureOptions options) {
+        TextureFilter filter = options.minFilter() == null ? TextureFilter.NEAREST : options.minFilter();
+        if (!options.mipmaps()) {
+            return switch (filter) {
+                case NEAREST, NEAREST_MIPMAP_NEAREST -> GL11.GL_NEAREST;
+                case LINEAR, LINEAR_MIPMAP_LINEAR -> GL11.GL_LINEAR;
+            };
+        }
+        return switch (filter) {
+            case NEAREST -> GL11.GL_NEAREST;
+            case LINEAR -> GL11.GL_LINEAR;
+            case NEAREST_MIPMAP_NEAREST -> GL11.GL_NEAREST_MIPMAP_NEAREST;
+            case LINEAR_MIPMAP_LINEAR -> GL11.GL_LINEAR_MIPMAP_LINEAR;
+        };
+    }
+
+    /**
+     * @param filter magnification filter; mipmap variants are meaningless here and map to their base filter
+     * @return {@code GL_*} filter constant
+     */
+    static int magFilter(TextureFilter filter) {
+        return switch (filter == null ? TextureFilter.NEAREST : filter) {
+            case NEAREST, NEAREST_MIPMAP_NEAREST -> GL11.GL_NEAREST;
+            case LINEAR, LINEAR_MIPMAP_LINEAR -> GL11.GL_LINEAR;
+        };
+    }
+
+    /**
+     * @param wrap wrap mode, {@code null} means clamp to edge
+     * @return {@code GL_*} wrap constant
+     */
+    static int wrap(TextureWrap wrap) {
+        return switch (wrap == null ? TextureWrap.CLAMP_TO_EDGE : wrap) {
+            case CLAMP_TO_EDGE -> GL12.GL_CLAMP_TO_EDGE;
+            case REPEAT -> GL11.GL_REPEAT;
+            case MIRRORED_REPEAT -> GL14.GL_MIRRORED_REPEAT;
+        };
+    }
 
     /**
      * Applies the options to the texture bound on unit 0.
@@ -127,27 +188,6 @@ final class CleanroomSamplerState {
         saved = java.util.Arrays.copyOf(saved, saved.length * 2);
     }
 
-    /**
-     * Writes the options into the parameters of the texture bound on unit 0. Used for textures UniGUI owns, whose
-     * defaults (nearest, clamp to edge) must also hold when no sampler is bound.
-     *
-     * @param options sampling options, {@code null} means defaults
-     */
-    static void applyToBoundTexture(TextureOptions options) {
-        TextureOptions normalized = options == null ? TextureOptions.defaults() : options;
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, minFilter(normalized));
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, magFilter(normalized.magFilter()));
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, wrap(normalized.wrapS()));
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, wrap(normalized.wrapT()));
-    }
-
-    /**
-     * Generates the mipmap chain of the texture bound on unit 0.
-     */
-    static void generateMipmaps() {
-        GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D);
-    }
-
     private int sampler(TextureOptions options) {
         int key = options.packed();
         int existing = samplers[key];
@@ -171,52 +211,6 @@ final class CleanroomSamplerState {
             samplerObjectsChecked = true;
         }
         return samplerObjects;
-    }
-
-    /**
-     * GL minification filter. A mipmap filter on a texture without mipmaps makes it incomplete (black), so it is
-     * only used when the options ask for mipmaps; otherwise the base filter of the same kind is used.
-     *
-     * @param options sampling options
-     * @return {@code GL_*} filter constant
-     */
-    static int minFilter(TextureOptions options) {
-        TextureFilter filter = options.minFilter() == null ? TextureFilter.NEAREST : options.minFilter();
-        if (!options.mipmaps()) {
-            return switch (filter) {
-                case NEAREST, NEAREST_MIPMAP_NEAREST -> GL11.GL_NEAREST;
-                case LINEAR, LINEAR_MIPMAP_LINEAR -> GL11.GL_LINEAR;
-            };
-        }
-        return switch (filter) {
-            case NEAREST -> GL11.GL_NEAREST;
-            case LINEAR -> GL11.GL_LINEAR;
-            case NEAREST_MIPMAP_NEAREST -> GL11.GL_NEAREST_MIPMAP_NEAREST;
-            case LINEAR_MIPMAP_LINEAR -> GL11.GL_LINEAR_MIPMAP_LINEAR;
-        };
-    }
-
-    /**
-     * @param filter magnification filter; mipmap variants are meaningless here and map to their base filter
-     * @return {@code GL_*} filter constant
-     */
-    static int magFilter(TextureFilter filter) {
-        return switch (filter == null ? TextureFilter.NEAREST : filter) {
-            case NEAREST, NEAREST_MIPMAP_NEAREST -> GL11.GL_NEAREST;
-            case LINEAR, LINEAR_MIPMAP_LINEAR -> GL11.GL_LINEAR;
-        };
-    }
-
-    /**
-     * @param wrap wrap mode, {@code null} means clamp to edge
-     * @return {@code GL_*} wrap constant
-     */
-    static int wrap(TextureWrap wrap) {
-        return switch (wrap == null ? TextureWrap.CLAMP_TO_EDGE : wrap) {
-            case CLAMP_TO_EDGE -> GL12.GL_CLAMP_TO_EDGE;
-            case REPEAT -> GL11.GL_REPEAT;
-            case MIRRORED_REPEAT -> GL14.GL_MIRRORED_REPEAT;
-        };
     }
 
 }

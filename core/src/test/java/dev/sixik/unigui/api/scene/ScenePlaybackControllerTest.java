@@ -5,17 +5,20 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
-/** Tests transport commands using exact binary fractions of a second. */
+/**
+ * Tests transport commands using exact binary fractions of a second.
+ */
 final class ScenePlaybackControllerTest {
-    /** The times used here are exactly representable as floats. */
+    /**
+     * The times used here are exactly representable as floats.
+     */
     private static final float EXACT = 0f;
 
-    /** Advances only while playing and resumes at the same time after a pause. */
+    /**
+     * Advances only while playing and resumes at the same time after a pause.
+     */
     @Test
     void play_afterPause_resumesFromCurrentTime() {
         var samples = new ArrayList<Float>();
@@ -34,7 +37,9 @@ final class ScenePlaybackControllerTest {
         assertEquals(List.of(0.25f, 0.375f), samples);
     }
 
-    /** Allows scrubbing in either state and reapplies the same frame after a preset changes. */
+    /**
+     * Allows scrubbing in either state and reapplies the same frame after a preset changes.
+     */
     @Test
     void seek_duringPlaybackAndPause_samplesAndKeepsState() {
         var samples = new ArrayList<Float>();
@@ -51,7 +56,9 @@ final class ScenePlaybackControllerTest {
         assertEquals(List.of(0.75f, 0.75f, 0f, 2f), samples);
     }
 
-    /** Samples the final frame once, then restarts only when replay is requested. */
+    /**
+     * Samples the final frame once, then restarts only when replay is requested.
+     */
     @Test
     void replay_afterEnd_resamplesZeroAndStarts() {
         var samples = new ArrayList<Float>();
@@ -71,7 +78,9 @@ final class ScenePlaybackControllerTest {
         assertEquals(List.of(0f, 0.25f, 0.375f, 0f), samples);
     }
 
-    /** Applies a static frame on replay and rejects nonfinite times. */
+    /**
+     * Applies a static frame on replay and rejects nonfinite times.
+     */
     @Test
     void replay_zeroDuration_samplesWithoutAdvancing() {
         var samples = new ArrayList<Float>();

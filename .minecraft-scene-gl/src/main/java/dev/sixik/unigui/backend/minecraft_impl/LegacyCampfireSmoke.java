@@ -42,6 +42,53 @@ public class LegacyCampfireSmoke extends SceneNode {
     }
 
     /**
+     * Builds paths using the modern campfire smoke's size, lifespan, near-zero gravity, and
+     * lateral drift. The horizontal velocity changes by a small signed amount per tick.
+     * Each position advances by its current velocity in blocks per tick. At tick {@code t},
+     * alpha is {@code max(0, 0.9 - 0.015 * max(0, t - (lifetime - 60)))}, where {@code lifetime}
+     * is the length of the path in ticks. The closing sample is transparent.
+     *
+     * @return paths with positions in blocks and normalized UV and color components
+     */
+    private static Frame[][] bakePaths() {
+        var random = new Random(0x5CE9E);
+        Frame[][] paths = new Frame[12][];
+        for (int i = 0; i < paths.length; i++) {
+            double x = signed(random, 0.14), y = signed(random, 0.14), z = signed(random, 0.14);
+            double vx = 0.003 + signed(random, 0.003);
+            double vy = signed(random, 0.003) + random.nextFloat() / 500.0;
+            double vz = 0.003 + signed(random, 0.003);
+            int lifetime = 80 + random.nextInt(50);
+            float size = (0.3f + random.nextFloat() * 0.3f) * 0.9f;
+            Frame[] frames = new Frame[lifetime + 1];
+            for (int tick = 0; tick <= lifetime; tick++) {
+                float opacity = Math.max(0, 0.9f - 0.015f * Math.max(0, tick - (lifetime - 60)));
+                frames[tick] = new Frame((float) x, (float) y, (float) z, size, 0, 0, 0, 1, 1,
+                        0.52f, 0.50f, 0.48f, opacity);
+                vx += signed(random, 0.0002);
+                vy -= 0.000003;
+                vz += signed(random, 0.0002);
+                x += vx;
+                y += vy;
+                z += vz;
+            }
+            paths[i] = frames;
+        }
+        return paths;
+    }
+
+    /**
+     * Maps {@code u} from [0, 1) to {@code (2 * u - 1) * range}.
+     *
+     * @param random source of uniform samples u
+     * @param range  maximum absolute offset in blocks or blocks per tick
+     * @return signed offset
+     */
+    private static double signed(Random random, double range) {
+        return (2 * random.nextDouble() - 1) * range;
+    }
+
+    /**
      * Sets the time used to sample the precomputed smoke paths.
      *
      * @param time absolute time in seconds on the ignition timeline
@@ -88,52 +135,5 @@ public class LegacyCampfireSmoke extends SceneNode {
      */
     Frame[] path(int seed) {
         return PATHS[seed - 1];
-    }
-
-    /**
-     * Builds paths using the modern campfire smoke's size, lifespan, near-zero gravity, and
-     * lateral drift. The horizontal velocity changes by a small signed amount per tick.
-     * Each position advances by its current velocity in blocks per tick. At tick {@code t},
-     * alpha is {@code max(0, 0.9 - 0.015 * max(0, t - (lifetime - 60)))}, where {@code lifetime}
-     * is the length of the path in ticks. The closing sample is transparent.
-     *
-     * @return paths with positions in blocks and normalized UV and color components
-     */
-    private static Frame[][] bakePaths() {
-        var random = new Random(0x5CE9E);
-        Frame[][] paths = new Frame[12][];
-        for (int i = 0; i < paths.length; i++) {
-            double x = signed(random, 0.14), y = signed(random, 0.14), z = signed(random, 0.14);
-            double vx = 0.003 + signed(random, 0.003);
-            double vy = signed(random, 0.003) + random.nextFloat() / 500.0;
-            double vz = 0.003 + signed(random, 0.003);
-            int lifetime = 80 + random.nextInt(50);
-            float size = (0.3f + random.nextFloat() * 0.3f) * 0.9f;
-            Frame[] frames = new Frame[lifetime + 1];
-            for (int tick = 0; tick <= lifetime; tick++) {
-                float opacity = Math.max(0, 0.9f - 0.015f * Math.max(0, tick - (lifetime - 60)));
-                frames[tick] = new Frame((float) x, (float) y, (float) z, size, 0, 0, 0, 1, 1,
-                        0.52f, 0.50f, 0.48f, opacity);
-                vx += signed(random, 0.0002);
-                vy -= 0.000003;
-                vz += signed(random, 0.0002);
-                x += vx;
-                y += vy;
-                z += vz;
-            }
-            paths[i] = frames;
-        }
-        return paths;
-    }
-
-    /**
-     * Maps {@code u} from [0, 1) to {@code (2 * u - 1) * range}.
-     *
-     * @param random source of uniform samples u
-     * @param range  maximum absolute offset in blocks or blocks per tick
-     * @return signed offset
-     */
-    private static double signed(Random random, double range) {
-        return (2 * random.nextDouble() - 1) * range;
     }
 }

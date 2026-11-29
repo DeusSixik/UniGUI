@@ -9,99 +9,17 @@ import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.display.TextWidget;
 import dev.sixik.unigui.widgets.interaction.Button;
-import dev.sixik.unigui.xaml.schema.Converters;
-import dev.sixik.unigui.xaml.schema.LoadContext;
-import dev.sixik.unigui.xaml.schema.Meta;
-import dev.sixik.unigui.xaml.schema.PropertyInfo;
-import dev.sixik.unigui.xaml.schema.Schema;
-import dev.sixik.unigui.xaml.schema.SlotInfo;
-import dev.sixik.unigui.xaml.schema.TypeInfo;
-import dev.sixik.unigui.xaml.schema.ValueKind;
+import dev.sixik.unigui.xaml.schema.*;
 import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 final class SchemaTest {
     private static final LoadContext CONTEXT = LoadContext.DEFAULT;
 
     // ------------------------------------------------------------------ тестовые виджеты
-
-    enum Tone {INFO, WARNING}
-
-    public static class Badge extends TextWidget {
-        private float importance;
-        private boolean active;
-        private Tone tone = Tone.INFO;
-        private final MutableColor accent = new MutableColor();
-
-        private float importance() {
-            return importance;
-        }
-
-        @XamlProperty(value = "importance", category = "Behavior", defaultValue = "0", description = "Sort priority.")
-        public Badge importance(float importance) {
-            this.importance = importance;
-            return this;
-        }
-
-        public boolean active() {
-            return active;
-        }
-
-        @XamlProperty(value = "active", category = "Behavior", defaultValue = "false")
-        public Badge active(boolean active) {
-            this.active = active;
-            return this;
-        }
-
-        @XamlProperty(value = "tone", category = "Content", defaultValue = "info")
-        public Badge tone(Tone tone) {
-            this.tone = tone == null ? Tone.INFO : tone;
-            return this;
-        }
-
-        public Tone tone() {
-            return tone;
-        }
-
-        @XamlProperty(value = "accent", category = "Appearance", defaultValue = "#FFFFFFFF")
-        public Badge accent(MutableColor accent) {
-            this.accent.set(accent);
-            return this;
-        }
-
-        /** Тип параметра не поддержан: атрибут должен быть молча пропущен, а не ронять сканер. */
-        @XamlProperty("unsupported")
-        public Badge unsupported(Object value) {
-            return this;
-        }
-    }
-
-    public static class LoudBadge extends Badge {
-        boolean activeCalled;
-
-        /** Переопределение без аннотации: свойство должно остаться, а вызов — прийти в этот метод. */
-        @Override
-        public Badge active(boolean active) {
-            activeCalled = true;
-            return super.active(active);
-        }
-
-        /** Аннотация потомка перекрывает аннотацию предка. */
-        @Override
-        @XamlProperty(value = "importance", category = "Appearance", defaultValue = "99")
-        public Badge importance(float importance) {
-            return super.importance(importance * 2);
-        }
-    }
 
     private static <T extends Widget> TypeInfo<T> typeOf(Class<T> type, java.util.function.Supplier<T> factory) {
         return TypeInfo.of(UiName.of("T"), type, factory).build();
@@ -111,7 +29,9 @@ final class SchemaTest {
         return type.property(name).orElseThrow(() -> new AssertionError("missing property " + name));
     }
 
-    // ------------------------------------------------------------------ сканер аннотаций
+    private static TypeInfo<?> builtIn(String name) {
+        return Schema.builtIns().type(name).orElseThrow();
+    }
 
     @Test
     void scannerExposesAnnotatedSettersWithTypedMetadata() {
@@ -143,6 +63,8 @@ final class SchemaTest {
         assertEquals(Tone.WARNING, badge.tone());
     }
 
+    // ------------------------------------------------------------------ сканер аннотаций
+
     @Test
     void invalidValuesFailWithAClearException() {
         TypeInfo<Badge> type = typeOf(Badge.class, Badge::new);
@@ -173,8 +95,6 @@ final class SchemaTest {
         assertEquals(6.0f, importance.get(badge), "subclass override doubles the value");
     }
 
-    // ------------------------------------------------------------------ наследование метаданных
-
     @Test
     void manualPropertyKeepsMetadataOfTheAnnotationItOverrides() {
         TypeInfo<Badge> type = TypeInfo.of(UiName.of("Badge"), Badge.class, Badge::new)
@@ -202,6 +122,8 @@ final class SchemaTest {
         assertEquals("Sort priority.", importance.description(), "unset fields still fall back");
     }
 
+    // ------------------------------------------------------------------ наследование метаданных
+
     @Test
     void bindableRequiresAnExistingPropertyAndRecordsTheValueType() {
         TypeInfo<Badge> type = TypeInfo.of(UiName.of("Badge"), Badge.class, Badge::new).bindable("importance").build();
@@ -221,10 +143,9 @@ final class SchemaTest {
                 .slot(SlotInfo.many("Children", (parent, child) -> parent.addChild(child), ""));
         assertThrows(IllegalArgumentException.class,
                 () -> builder.slot(SlotInfo.many("Children", (parent, child) -> parent.addChild(child), "")));
-        assertThrows(IllegalArgumentException.class, () -> SlotInfo.many("A.B", (parent, child) -> { }, ""));
+        assertThrows(IllegalArgumentException.class, () -> SlotInfo.many("A.B", (parent, child) -> {
+        }, ""));
     }
-
-    // ------------------------------------------------------------------ реестр
 
     @Test
     void definitionsAreLazyAndBuiltExactlyOnce() {
@@ -253,6 +174,8 @@ final class SchemaTest {
         assertTrue(schema.type("NoSuchWidget").isEmpty());
     }
 
+    // ------------------------------------------------------------------ реестр
+
     @Test
     void emptyNamespaceAndUiNamespaceSeeTheSameTypes() {
         Schema schema = Schema.builtIns();
@@ -276,12 +199,6 @@ final class SchemaTest {
         assertThrows(IllegalArgumentException.class, () -> schema.alias("Border", "Box"));
         assertThrows(IllegalArgumentException.class, () -> schema.alias("Fresh", "Missing"));
         assertThrows(IllegalArgumentException.class, () -> schema.alias("Label", "Box"), "alias may not shadow a type");
-    }
-
-    // ------------------------------------------------------------------ портированные типы
-
-    private static TypeInfo<?> builtIn(String name) {
-        return Schema.builtIns().type(name).orElseThrow();
     }
 
     @Test
@@ -320,6 +237,8 @@ final class SchemaTest {
         property(type, "onClick").apply(button, "save", context);
         assertEquals(ValueKind.BINDING_OR_ACTION, property(type, "onClick").kind());
     }
+
+    // ------------------------------------------------------------------ портированные типы
 
     @Test
     @SuppressWarnings("unchecked")
@@ -394,5 +313,80 @@ final class SchemaTest {
         assertThrows(IllegalArgumentException.class, () -> Converters.BOOLEAN.convert("perhaps", CONTEXT));
         assertThrows(IllegalArgumentException.class, () -> Converters.INSETS.convert("1 2 3", CONTEXT));
         assertNull(Converters.forType(Thread.class, false), "unsupported types yield null, not an exception");
+    }
+
+    enum Tone {INFO, WARNING}
+
+    public static class Badge extends TextWidget {
+        private final MutableColor accent = new MutableColor();
+        private float importance;
+        private boolean active;
+        private Tone tone = Tone.INFO;
+
+        private float importance() {
+            return importance;
+        }
+
+        @XamlProperty(value = "importance", category = "Behavior", defaultValue = "0", description = "Sort priority.")
+        public Badge importance(float importance) {
+            this.importance = importance;
+            return this;
+        }
+
+        public boolean active() {
+            return active;
+        }
+
+        @XamlProperty(value = "active", category = "Behavior", defaultValue = "false")
+        public Badge active(boolean active) {
+            this.active = active;
+            return this;
+        }
+
+        @XamlProperty(value = "tone", category = "Content", defaultValue = "info")
+        public Badge tone(Tone tone) {
+            this.tone = tone == null ? Tone.INFO : tone;
+            return this;
+        }
+
+        public Tone tone() {
+            return tone;
+        }
+
+        @XamlProperty(value = "accent", category = "Appearance", defaultValue = "#FFFFFFFF")
+        public Badge accent(MutableColor accent) {
+            this.accent.set(accent);
+            return this;
+        }
+
+        /**
+         * Тип параметра не поддержан: атрибут должен быть молча пропущен, а не ронять сканер.
+         */
+        @XamlProperty("unsupported")
+        public Badge unsupported(Object value) {
+            return this;
+        }
+    }
+
+    public static class LoudBadge extends Badge {
+        boolean activeCalled;
+
+        /**
+         * Переопределение без аннотации: свойство должно остаться, а вызов — прийти в этот метод.
+         */
+        @Override
+        public Badge active(boolean active) {
+            activeCalled = true;
+            return super.active(active);
+        }
+
+        /**
+         * Аннотация потомка перекрывает аннотацию предка.
+         */
+        @Override
+        @XamlProperty(value = "importance", category = "Appearance", defaultValue = "99")
+        public Badge importance(float importance) {
+            return super.importance(importance * 2);
+        }
     }
 }

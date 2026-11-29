@@ -1,11 +1,7 @@
 package dev.sixik.unigui.xaml;
 
 import dev.sixik.unigui.widgets.display.Label;
-import dev.sixik.unigui.xaml.component.Args;
-import dev.sixik.unigui.xaml.component.ComponentDefinition;
-import dev.sixik.unigui.xaml.component.ComponentInstance;
-import dev.sixik.unigui.xaml.component.Components;
-import dev.sixik.unigui.xaml.component.ParamType;
+import dev.sixik.unigui.xaml.component.*;
 import dev.sixik.unigui.xaml.load.XamlLoadException;
 import dev.sixik.unigui.xaml.logic.GraphFunction;
 import dev.sixik.unigui.xaml.logic.GraphFunctions;
@@ -15,14 +11,36 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 final class GraphLogicTest {
+    private static final String COUNTER_CONTRACT = """
+            <Param Name="Count" Type="int" Default="0"/>
+            <Param Name="Title" Type="string" Default="Start"/>
+            <Event Name="Add" Direction="In" Args="amount:int"/>
+            <Event Name="Done" Direction="Out" Args="total:int"/>""";
+    private static final String COUNTER_GRAPH = """
+            <Node Id="onAdd" Type="Event.Add"/>
+            <Node Id="get" Type="Param.Get" Name="Count"/>
+            <Node Id="sum" Type="Math.Add"/>
+            <Node Id="set" Type="Param.Set" Name="Count"/>
+            <Node Id="after" Type="Param.Get" Name="Count"/>
+            <Node Id="raise" Type="Raise.Done"/>
+            <Wire From="onAdd.then" To="set.exec"/>
+            <Wire From="get.value" To="sum.a"/>
+            <Wire From="onAdd.amount" To="sum.b"/>
+            <Wire From="sum.result" To="set.value"/>
+            <Wire From="set.then" To="raise.exec"/>
+            <Wire From="after.value" To="raise.total"/>""";
     private final List<String> components = new ArrayList<>();
     private final List<String> functions = new ArrayList<>();
+
+    private static String component(String name, String contract, String graph) {
+        return "<Component x:Name=\"" + name + "\" xmlns:x=\"https://unigui.dev/xaml\">\n"
+                + "<Component.Contract>\n" + contract + "\n</Component.Contract>\n"
+                + "<Label id=\"label\" text=\"body\"/>\n"
+                + "<Component.Graph>\n" + graph + "\n</Component.Graph>\n</Component>";
+    }
 
     @AfterEach
     void cleanUp() {
@@ -39,33 +57,6 @@ final class GraphLogicTest {
         GraphFunctions.register(function);
         functions.add(function.name());
     }
-
-    private static String component(String name, String contract, String graph) {
-        return "<Component x:Name=\"" + name + "\" xmlns:x=\"https://unigui.dev/xaml\">\n"
-                + "<Component.Contract>\n" + contract + "\n</Component.Contract>\n"
-                + "<Label id=\"label\" text=\"body\"/>\n"
-                + "<Component.Graph>\n" + graph + "\n</Component.Graph>\n</Component>";
-    }
-
-    private static final String COUNTER_CONTRACT = """
-            <Param Name="Count" Type="int" Default="0"/>
-            <Param Name="Title" Type="string" Default="Start"/>
-            <Event Name="Add" Direction="In" Args="amount:int"/>
-            <Event Name="Done" Direction="Out" Args="total:int"/>""";
-
-    private static final String COUNTER_GRAPH = """
-            <Node Id="onAdd" Type="Event.Add"/>
-            <Node Id="get" Type="Param.Get" Name="Count"/>
-            <Node Id="sum" Type="Math.Add"/>
-            <Node Id="set" Type="Param.Set" Name="Count"/>
-            <Node Id="after" Type="Param.Get" Name="Count"/>
-            <Node Id="raise" Type="Raise.Done"/>
-            <Wire From="onAdd.then" To="set.exec"/>
-            <Wire From="get.value" To="sum.a"/>
-            <Wire From="onAdd.amount" To="sum.b"/>
-            <Wire From="sum.result" To="set.value"/>
-            <Wire From="set.then" To="raise.exec"/>
-            <Wire From="after.value" To="raise.total"/>""";
 
     // ------------------------------------------------------------------ исполнение
 
@@ -114,7 +105,9 @@ final class GraphLogicTest {
         assertEquals(List.of(10), done, "sum was recomputed after Count became 5"); // 5 + 5
     }
 
-    /** Раньше поведение делилось между нодами одного типа, и вторая Param.Set писала в параметр первой. */
+    /**
+     * Раньше поведение делилось между нодами одного типа, и вторая Param.Set писала в параметр первой.
+     */
     @Test
     void twoNodesOfTheSameTypeKeepTheirOwnSettings() {
         register("g:twins", component("TwinBox", """
@@ -326,6 +319,6 @@ final class GraphLogicTest {
         register("g:plain", component("PlainBox", "<Param Name=\"Title\" Type=\"string\"/>", ""));
         ComponentDefinition definition = Components.find("g:plain").orElseThrow();
         assertTrue(definition.graph().isEmpty());
-        assertFalse(Xaml.component("g:plain").create().widget() == null);
+        assertNotNull(Xaml.component("g:plain").create().widget());
     }
 }

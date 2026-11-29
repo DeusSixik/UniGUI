@@ -2,227 +2,438 @@ package dev.sixik.unigui.tests;
 
 import dev.sixik.unigui.api.animation.AnimatedProperty;
 import dev.sixik.unigui.api.animation.AnimationEasing;
-import dev.sixik.unigui.api.animation.TransitionSpec;
 import dev.sixik.unigui.api.animation.TransformOrigin;
-import dev.sixik.unigui.api.core.InvalidationFlags;
-import dev.sixik.unigui.api.core.FrameContext;
-import dev.sixik.unigui.api.core.FramePhase;
-import dev.sixik.unigui.api.core.MutableUIScaleProvider;
-import dev.sixik.unigui.api.core.UIScaleProvider;
-import dev.sixik.unigui.api.core.UnityLikeUIScaleProvider;
+import dev.sixik.unigui.api.animation.TransitionSpec;
+import dev.sixik.unigui.api.core.*;
 import dev.sixik.unigui.api.editor.CommandChangedEvent;
 import dev.sixik.unigui.api.editor.CommandManager;
 import dev.sixik.unigui.api.editor.EditorCommand;
 import dev.sixik.unigui.api.editor.KeyBinding;
-import dev.sixik.unigui.api.event.ContextMenuItemSelectedEvent;
-import dev.sixik.unigui.api.event.ExpandedChangedEvent;
-import dev.sixik.unigui.api.event.EventPhase;
-import dev.sixik.unigui.api.event.FocusGainedEvent;
-import dev.sixik.unigui.api.event.FocusLostEvent;
-import dev.sixik.unigui.api.event.KeyPressedEvent;
-import dev.sixik.unigui.api.event.PointerEnteredEvent;
-import dev.sixik.unigui.api.event.PointerExitedEvent;
-import dev.sixik.unigui.api.event.PointerMovedEvent;
-import dev.sixik.unigui.api.event.PointerPressedEvent;
-import dev.sixik.unigui.api.event.PointerReleasedEvent;
-import dev.sixik.unigui.api.event.ScrollEvent;
-import dev.sixik.unigui.api.event.SearchChangedEvent;
-import dev.sixik.unigui.api.event.SelectionChangedEvent;
-import dev.sixik.unigui.api.event.SliderValueChangedEvent;
-import dev.sixik.unigui.api.event.TableCellEditCancelledEvent;
-import dev.sixik.unigui.api.event.TableCellEditCommittedEvent;
-import dev.sixik.unigui.api.event.TableCellEditStartedEvent;
-import dev.sixik.unigui.api.event.TableColumnMovedEvent;
-import dev.sixik.unigui.api.event.TableColumnResizedEvent;
-import dev.sixik.unigui.api.event.TableSortChangedEvent;
-import dev.sixik.unigui.api.event.TextInputEvent;
-import dev.sixik.unigui.api.layout.Alignment;
-import dev.sixik.unigui.api.layout.Align;
-import dev.sixik.unigui.api.layout.EdgeInsets;
-import dev.sixik.unigui.api.layout.LayoutConstraints;
-import dev.sixik.unigui.api.layout.LayoutContext;
-import dev.sixik.unigui.api.layout.LayoutStyle;
-import dev.sixik.unigui.api.layout.Justify;
-import dev.sixik.unigui.api.layout.Overflow;
-import dev.sixik.unigui.api.layout.PositionType;
-import dev.sixik.unigui.api.layout.SizeValue;
-import dev.sixik.unigui.api.input.FocusDirection;
-import dev.sixik.unigui.api.input.KeyCodes;
-import dev.sixik.unigui.api.input.KeyModifiers;
-import dev.sixik.unigui.api.input.MouseCursor;
-import dev.sixik.unigui.api.input.PointerButton;
-import dev.sixik.unigui.api.input.TextEditorModel;
+import dev.sixik.unigui.api.event.*;
+import dev.sixik.unigui.api.input.*;
+import dev.sixik.unigui.api.layout.*;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.MutableRect;
-import dev.sixik.unigui.api.render.DrawCommand;
-import dev.sixik.unigui.api.render.DrawCommandType;
-import dev.sixik.unigui.api.render.DrawList;
-import dev.sixik.unigui.api.render.ImageFit;
-import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderBackend;
-import dev.sixik.unigui.api.render.RenderContext;
-import dev.sixik.unigui.api.render.RenderTarget;
-import dev.sixik.unigui.api.render.shaders.ShaderDrawOptions;
-import dev.sixik.unigui.api.render.shaders.ShaderHandle;
-import dev.sixik.unigui.api.render.shaders.ShaderProviders;
-import dev.sixik.unigui.api.render.shaders.ShaderSource;
-import dev.sixik.unigui.api.render.shaders.ShaderUniforms;
-import dev.sixik.unigui.api.render.SimpleTextureHandle;
-import dev.sixik.unigui.api.render.TexturePlacement;
+import dev.sixik.unigui.api.render.*;
+import dev.sixik.unigui.api.render.shaders.*;
 import dev.sixik.unigui.api.selection.SelectionMode;
 import dev.sixik.unigui.api.sort.SortDirection;
-import dev.sixik.unigui.api.style.MutableStyle;
-import dev.sixik.unigui.api.style.Style;
-import dev.sixik.unigui.api.style.MutableTheme;
-import dev.sixik.unigui.api.style.StyleAnimationIds;
-import dev.sixik.unigui.api.style.StyleKey;
-import dev.sixik.unigui.api.style.StyleIds;
-import dev.sixik.unigui.api.style.StylePropertyTween;
-import dev.sixik.unigui.api.style.StylePack;
-import dev.sixik.unigui.api.style.StyleDefinition;
-import dev.sixik.unigui.api.style.StyleAnimationDefinition;
-import dev.sixik.unigui.api.style.StyleKeys;
-import dev.sixik.unigui.api.style.StyleKeyRegistry;
-import dev.sixik.unigui.api.style.StylePackResult;
-import dev.sixik.unigui.api.style.StylePackXml;
-import dev.sixik.unigui.api.style.ThemeTokens;
-import dev.sixik.unigui.api.style.WidgetState;
-import dev.sixik.unigui.api.style.TreeDisclosureStyle;
-import dev.sixik.unigui.api.style.TreeRowStyle;
-import dev.sixik.unigui.api.text.TextOverflowMode;
-import dev.sixik.unigui.api.text.FontFace;
-import dev.sixik.unigui.api.text.FontMetrics;
-import dev.sixik.unigui.api.text.InlineContentResolvers;
-import dev.sixik.unigui.api.text.InlineContentSpan;
-import dev.sixik.unigui.api.text.RichText;
-import dev.sixik.unigui.api.text.TextRun;
-import dev.sixik.unigui.api.text.TextTransform;
-import dev.sixik.unigui.api.widget.CheckboxState;
-import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.api.widget.Visibility;
-import dev.sixik.unigui.api.widget.render.WidgetRenderRegistry;
+import dev.sixik.unigui.api.style.*;
+import dev.sixik.unigui.api.text.*;
 import dev.sixik.unigui.api.virtualization.FixedRowVirtualizer;
 import dev.sixik.unigui.api.virtualization.VirtualRange;
-import dev.sixik.unigui.backend.minecraft_impl.MinecraftGuiRenderBackend;
+import dev.sixik.unigui.api.widget.CheckboxState;
+import dev.sixik.unigui.api.widget.Visibility;
+import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.api.widget.render.WidgetRender;
+import dev.sixik.unigui.api.widget.render.WidgetRenderRegistry;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftFontFace;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftFonts;
-import dev.sixik.unigui.widgets.minecraft.MinecraftItemPickerWidget;
-import dev.sixik.unigui.widgets.minecraft.MinecraftPreviewWidget;
+import dev.sixik.unigui.backend.minecraft_impl.MinecraftGuiRenderBackend;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftTextureHandle;
-import dev.sixik.unigui.widgets.minecraft.MinecraftTexturePickerWidget;
-import dev.sixik.unigui.widgets.minecraft.MinecraftWidgets;
+import dev.sixik.unigui.impl.core.DefaultUIContext;
 import dev.sixik.unigui.impl.input.TransformHitTester;
 import dev.sixik.unigui.impl.render.DefaultRenderContext;
 import dev.sixik.unigui.impl.render.ScissorStack;
 import dev.sixik.unigui.impl.render.SimpleDrawBatcher;
+import dev.sixik.unigui.impl.style.DefaultTheme;
 import dev.sixik.unigui.impl.text.AwtFontFace;
 import dev.sixik.unigui.impl.text.SdfGlyph;
 import dev.sixik.unigui.impl.text.TextEngine;
-import dev.sixik.unigui.impl.core.DefaultUIContext;
-import dev.sixik.unigui.impl.style.DefaultTheme;
-import dev.sixik.unigui.widgets.navigation.Accordion;
-import dev.sixik.unigui.widgets.interaction.Button;
-import dev.sixik.unigui.widgets.navigation.Breadcrumb;
-import dev.sixik.unigui.widgets.navigation.BreadcrumbItem;
-import dev.sixik.unigui.widgets.containers.Box;
-import dev.sixik.unigui.widgets.navigation.Carousel;
-import dev.sixik.unigui.widgets.interaction.Checkbox;
-import dev.sixik.unigui.widgets.interaction.CodeDiagnostic;
-import dev.sixik.unigui.widgets.interaction.CodeEditor;
-import dev.sixik.unigui.widgets.interaction.CodeLanguagePreset;
-import dev.sixik.unigui.widgets.interaction.CodeToken;
-import dev.sixik.unigui.widgets.interaction.CodeTokenizationContext;
-import dev.sixik.unigui.widgets.interaction.CompletionItem;
-import dev.sixik.unigui.widgets.interaction.TokenStyle;
-import dev.sixik.unigui.widgets.interaction.ComboBox;
-import dev.sixik.unigui.widgets.feedback.ContextMenu;
-import dev.sixik.unigui.widgets.containers.DockPanel;
-import dev.sixik.unigui.widgets.docking.DockArea;
-import dev.sixik.unigui.widgets.docking.DockDropIntent;
-import dev.sixik.unigui.widgets.docking.DockLayoutSnapshotCodec;
-import dev.sixik.unigui.widgets.docking.DockLayoutSnapshot;
-import dev.sixik.unigui.widgets.docking.DockPane;
-import dev.sixik.unigui.widgets.docking.DockPaneKind;
-import dev.sixik.unigui.widgets.containers.DockSide;
-import dev.sixik.unigui.widgets.docking.DockingRoot;
-import dev.sixik.unigui.widgets.interaction.DropDownBox;
-import dev.sixik.unigui.widgets.interaction.IconButton;
-import dev.sixik.unigui.widgets.navigation.ExpandablePanel;
-import dev.sixik.unigui.widgets.navigation.Menu;
-import dev.sixik.unigui.widgets.navigation.MenuBar;
-import dev.sixik.unigui.widgets.containers.GridBox;
-import dev.sixik.unigui.widgets.containers.HBox;
-import dev.sixik.unigui.widgets.display.Chart;
-import dev.sixik.unigui.widgets.display.Label;
-import dev.sixik.unigui.widgets.display.Separator;
-import dev.sixik.unigui.widgets.feedback.LoadingIndicator;
-import dev.sixik.unigui.widgets.graph.GraphView;
-import dev.sixik.unigui.widgets.graph.NodeGraph;
-import dev.sixik.unigui.widgets.graph.NodeGraphConnection;
-import dev.sixik.unigui.widgets.graph.NodeGraphConnectionValidation;
-import dev.sixik.unigui.widgets.graph.NodeGraphItem;
-import dev.sixik.unigui.widgets.graph.NodeGraphSnapshot;
-import dev.sixik.unigui.widgets.graph.NodeGraphPortKind;
-import dev.sixik.unigui.widgets.graph.NodeGraphPortRef;
-import dev.sixik.unigui.widgets.graph.NodeGraphPortSide;
-import dev.sixik.unigui.widgets.feedback.NotificationView;
-import dev.sixik.unigui.widgets.interaction.NumberField;
+import dev.sixik.unigui.widgets.containers.*;
 import dev.sixik.unigui.widgets.core.Orientation;
-import dev.sixik.unigui.widgets.feedback.OverlayLayer;
-import dev.sixik.unigui.widgets.navigation.PageView;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
-import dev.sixik.unigui.widgets.containers.PanelRowWidget;
-import dev.sixik.unigui.widgets.interaction.PasswordField;
-import dev.sixik.unigui.widgets.feedback.Popup;
-import dev.sixik.unigui.widgets.feedback.ProgressBar;
-import dev.sixik.unigui.widgets.interaction.RadioButton;
-import dev.sixik.unigui.widgets.interaction.RadioGroup;
-import dev.sixik.unigui.widgets.interaction.SearchField;
-import dev.sixik.unigui.widgets.containers.SettingRow;
-import dev.sixik.unigui.widgets.containers.ScrollView;
-import dev.sixik.unigui.widgets.interaction.Slider;
-import dev.sixik.unigui.widgets.feedback.Spinner;
-import dev.sixik.unigui.widgets.containers.SplitPanel;
-import dev.sixik.unigui.widgets.containers.StackPanel;
-import dev.sixik.unigui.widgets.navigation.TabControl;
-import dev.sixik.unigui.widgets.display.Text;
-import dev.sixik.unigui.widgets.display.TextBlock;
-import dev.sixik.unigui.widgets.interaction.TextArea;
-import dev.sixik.unigui.widgets.interaction.TextField;
-import dev.sixik.unigui.widgets.interaction.TextInput;
-import dev.sixik.unigui.widgets.display.TextWidget;
-import dev.sixik.unigui.widgets.display.TextureWidget;
-import dev.sixik.unigui.widgets.feedback.Tooltip;
-import dev.sixik.unigui.widgets.display.RichTextView;
-import dev.sixik.unigui.widgets.feedback.Toast;
-import dev.sixik.unigui.widgets.interaction.ToggleButton;
-import dev.sixik.unigui.widgets.interaction.ToggleSwitch;
-import dev.sixik.unigui.widgets.navigation.TreeView;
-import dev.sixik.unigui.widgets.navigation.TreeList;
-import dev.sixik.unigui.widgets.navigation.TreeViewNode;
-import dev.sixik.unigui.widgets.containers.VBox;
+import dev.sixik.unigui.widgets.core.Widgets;
 import dev.sixik.unigui.widgets.data.VirtualListView;
 import dev.sixik.unigui.widgets.data.VirtualTableView;
-import dev.sixik.unigui.widgets.core.Widgets;
-import dev.sixik.unigui.widgets.feedback.WindowWidget;
-import dev.sixik.unigui.widgets.containers.WrapPanel;
-import dev.sixik.unigui.api.widget.render.WidgetRender;
+import dev.sixik.unigui.widgets.display.*;
+import dev.sixik.unigui.widgets.docking.*;
+import dev.sixik.unigui.widgets.feedback.*;
+import dev.sixik.unigui.widgets.graph.*;
+import dev.sixik.unigui.widgets.interaction.*;
+import dev.sixik.unigui.widgets.minecraft.MinecraftItemPickerWidget;
+import dev.sixik.unigui.widgets.minecraft.MinecraftPreviewWidget;
+import dev.sixik.unigui.widgets.minecraft.MinecraftTexturePickerWidget;
+import dev.sixik.unigui.widgets.minecraft.MinecraftWidgets;
+import dev.sixik.unigui.widgets.navigation.*;
+import dev.sixik.unigui.widgets.world.WorldCanvas;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
-import java.util.List;
 
-import dev.sixik.unigui.widgets.interaction.ScrollBar;
-import dev.sixik.unigui.widgets.display.Sparkline;
-import dev.sixik.unigui.widgets.interaction.ToggleToolButton;
-import dev.sixik.unigui.widgets.interaction.ToolButton;
-import dev.sixik.unigui.widgets.world.WorldCanvas;
-import dev.sixik.unigui.widgets.navigation.ToolBar;
+import java.util.List;
 
 public final class BasicControlsSelfTest {
     public static void main(String[] args) {
         new BasicControlsSelfTest().run();
+    }
+
+    private static boolean hasLoneClearText(DrawList drawList) {
+        for (DrawCommand command : drawList.commands()) {
+            if (command.type() != DrawCommandType.TEXT) continue;
+            String rendered = command.richText() != null ? command.richText().plainText() : command.text();
+            if ("x".equals(rendered)) return true;
+        }
+        return false;
+    }
+
+    private static int countClearGlyphLines(DrawList drawList) {
+        int lines = 0;
+        for (DrawCommand command : drawList.commands()) {
+            if (command.type() != DrawCommandType.LINE) continue;
+            // Зона очистки — правые 20px поля; текст/каретка левее.
+            if (command.bounds().x() >= 100.0f) lines++;
+        }
+        return lines;
+    }
+
+    private static void tickFrames(ScrollBar bar, int frames) {
+        for (int i = 0; i < frames; i++) {
+            bar.tick(new FrameContext(i, 1.0f / 60.0f, 0.0f, FramePhase.ANIMATION));
+        }
+    }
+
+    private static boolean lastFillColor(DrawList drawList, float r, float g, float b, float a) {
+        int last = -1;
+        java.util.List<DrawCommand> commands = drawList.commands();
+        for (int i = 0; i < commands.size(); i++) {
+            DrawCommand command = commands.get(i);
+            if (command.paint() != null && !command.paint().isStroke()
+                    && near(command.paint().color().r(), r)
+                    && near(command.paint().color().g(), g)
+                    && near(command.paint().color().b(), b)
+                    && near(command.paint().color().a(), a)) {
+                last = i;
+            }
+        }
+        if (last < 0) return false;
+        // State fill must come after the base fill (theme color first).
+        for (int i = last + 1; i < commands.size(); i++) {
+            DrawCommand command = commands.get(i);
+            if (command.type() == DrawCommandType.ROUNDED_RECT && command.paint() != null
+                    && !command.paint().isStroke()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static int fillIndex(DrawList drawList, float r, float g, float b, float a) {
+        java.util.List<DrawCommand> commands = drawList.commands();
+        for (int i = 0; i < commands.size(); i++) {
+            DrawCommand command = commands.get(i);
+            if (command.paint() != null && !command.paint().isStroke()
+                    && near(command.paint().color().r(), r)
+                    && near(command.paint().color().g(), g)
+                    && near(command.paint().color().b(), b)
+                    && near(command.paint().color().a(), a)) {
+                return i;
+            }
+        }
+        return Integer.MAX_VALUE;
+    }
+
+    private static int textureIndex(DrawList drawList, String id) {
+        java.util.List<DrawCommand> commands = drawList.commands();
+        for (int i = 0; i < commands.size(); i++) {
+            DrawCommand command = commands.get(i);
+            if (command.type() == DrawCommandType.TEXTURE && command.texture() != null
+                    && id.equals(command.texture().id())) {
+                return i;
+            }
+        }
+        return Integer.MAX_VALUE;
+    }
+
+    private static String lastTextureId(DrawList drawList) {
+        String last = "";
+        for (DrawCommand command : drawList.commands()) {
+            if (command.type() == DrawCommandType.TEXTURE && command.texture() != null) {
+                last = command.texture().id();
+            }
+        }
+        return last;
+    }
+
+    private static boolean hasStrokeWithColor(DrawList drawList, dev.sixik.unigui.api.math.ColorView color,
+                                              float x, float y, float width, float height) {
+        for (DrawCommand command : drawList.commands()) {
+            if (command.type() == DrawCommandType.ROUNDED_RECT && command.paint().isStroke()
+                    && near(command.bounds().x(), x) && near(command.bounds().y(), y)
+                    && near(command.bounds().width(), width) && near(command.bounds().height(), height)
+                    && near(command.paint().color().r(), color.r())
+                    && near(command.paint().color().g(), color.g())
+                    && near(command.paint().color().b(), color.b())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean noStrokeWithColor(DrawList drawList, dev.sixik.unigui.api.math.ColorView color) {
+        for (DrawCommand command : drawList.commands()) {
+            if (command.type() == DrawCommandType.ROUNDED_RECT && command.paint().isStroke()
+                    && near(command.paint().color().r(), color.r())
+                    && near(command.paint().color().g(), color.g())
+                    && near(command.paint().color().b(), color.b())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static int countCaretRects(DrawList drawList) {
+        int count = 0;
+        for (DrawCommand command : drawList.commands()) {
+            if (command.type() == DrawCommandType.RECT && !command.paint().isStroke()
+                    && near(command.bounds().width(), 2.0f)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static Label testDockContent(String text) {
+        Label label = new Label(text);
+        label.layout(style -> style.size(90.0f, 18.0f).flexGrow(1).flexShrink(1.0f));
+        return label;
+    }
+
+    private static float optionTextX(DrawList drawList, String text) {
+        for (DrawCommand command : drawList.commands()) {
+            if (command.type() != DrawCommandType.TEXT) continue;
+            String rendered = command.richText() != null ? command.richText().plainText() : command.text();
+            if (text.equals(rendered)) return command.bounds().x();
+        }
+        return Float.NaN;
+    }
+
+    private static boolean near(float value, float expected, float epsilon) {
+        return Math.abs(value - expected) <= epsilon;
+    }
+
+    private static String rect(dev.sixik.unigui.api.math.RectView bounds) {
+        return "(" + bounds.x() + "," + bounds.y() + "," + bounds.width() + "," + bounds.height() + ")";
+    }
+
+    private static String size(Widget widget) {
+        return "(" + widget.desiredSize().width() + "," + widget.desiredSize().height() + ")";
+    }
+
+    private static boolean isLight(dev.sixik.unigui.api.math.ColorView color) {
+        return color.r() > 0.5f && color.g() > 0.5f && color.b() > 0.5f;
+    }
+
+    private static String color(dev.sixik.unigui.api.math.ColorView color) {
+        return "(" + color.r() + "," + color.g() + "," + color.b() + "," + color.a() + ")";
+    }
+
+    private static boolean hasSelectedPill(DrawList drawList, Widget host) {
+        float hostLeft = host.layoutBounds().x();
+        float hostRight = hostLeft + host.layoutBounds().width();
+        for (DrawCommand command : drawList.commands()) {
+            if (command.type() != DrawCommandType.ROUNDED_RECT
+                    || command.paint() == null
+                    || command.paint().isStroke()) continue;
+            ColorView color = command.paint().color();
+            if (color == null
+                    || !near(color.r(), 0.149f)
+                    || !near(color.g(), 0.251f)
+                    || !near(color.b(), 0.369f)) continue;
+            dev.sixik.unigui.api.math.RectView bounds = command.bounds();
+            if (bounds.x() > hostLeft + 1.0f
+                    && bounds.x() + bounds.width() < hostRight - 1.0f) return true;
+        }
+        return false;
+    }
+
+    private static DrawList renderTree(TreeView tree) {
+        tree.measure(new LayoutContext(220.0f, 200.0f));
+        tree.arrange(new MutableRect(0.0f, 0.0f, 220.0f, tree.desiredSize().height()));
+        DrawList drawList = new DrawList();
+        tree.render(new DefaultRenderContext(drawList));
+        return drawList;
+    }
+
+    private static float textCommandX(DrawList drawList, String text) {
+        for (DrawCommand command : drawList.commands()) {
+            if (text.equals(command.text())) return command.bounds().x();
+        }
+        return -1.0f;
+    }
+
+    private static int firstCommandIndex(DrawList drawList, DrawCommandType type, int startIndex) {
+        for (int i = Math.max(0, startIndex); i < drawList.commands().size(); i++) {
+            if (drawList.commands().get(i).type() == type) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static int lastCommandIndex(DrawList drawList, DrawCommandType type) {
+        for (int i = drawList.commands().size() - 1; i >= 0; i--) {
+            if (drawList.commands().get(i).type() == type) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static boolean hasCommand(DrawList drawList, DrawCommandType type) {
+        return drawList.commands().stream().anyMatch(command -> command.type() == type);
+    }
+
+    private static long countCommands(DrawList drawList, DrawCommandType type) {
+        return drawList.commands().stream().filter(command -> command.type() == type).count();
+    }
+
+    private static PanelWidget overflowPanel(Overflow overflow) {
+        PanelWidget panel = new PanelWidget();
+        panel.layout(style -> style.overflow(overflow));
+        panel.addChild(solidTestBox());
+        panel.applyQueuedMutations();
+        panel.arrange(new MutableRect(0.0f, 0.0f, 80.0f, 40.0f));
+        return panel;
+    }
+
+    private static Box solidTestBox() {
+        Box box = new Box();
+        box.themeEnabled(false);
+        box.backgroundVisible(true);
+        box.background().set(0.25f, 0.50f, 0.75f, 1.0f);
+        return box;
+    }
+
+    private static float firstCircleX(DrawList drawList) {
+        for (DrawCommand command : drawList.commands()) {
+            if (command.type() == DrawCommandType.CIRCLE) return command.bounds().x();
+        }
+        return -1.0f;
+    }
+
+    private static int countSwitchThumbRects(DrawList drawList, float size) {
+        int count = 0;
+        for (DrawCommand command : drawList.commands()) {
+            if (command.type() == DrawCommandType.RECT
+                    && command.paint() != null
+                    && !command.paint().isStroke()
+                    && near(command.bounds().width(), size)
+                    && near(command.bounds().height(), size)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static boolean hasText(DrawList drawList, String text) {
+        return drawList.commands().stream().anyMatch(command -> text.equals(command.text()));
+    }
+
+    /**
+     * Считает disclosure-шевроны дерева по цвету {@code --text-lo}.
+     *
+     * <p>Иконки папки и файла рисуются {@code --text-mid}, поэтому в счёт не попадают.</p>
+     *
+     * @param drawList список команд отрисовки
+     * @return число stroke-отрезков шеврона
+     */
+    private static int countTreeChevrons(DrawList drawList) {
+        int lines = 0;
+        for (DrawCommand command : drawList.commands()) {
+            if (command.type() != DrawCommandType.LINE) continue;
+            if (command.paint() == null || !command.paint().isStroke()) continue;
+            if (!near(command.paint().color().r(), 0.373f)) continue;
+            lines++;
+        }
+        return lines;
+    }
+
+    private static long countTextCommands(DrawList drawList) {
+        return drawList.commands().stream().filter(command -> command.type() == DrawCommandType.TEXT).count();
+    }
+
+    private static int textCommandIndex(DrawList drawList, String text, int startIndex) {
+        for (int i = Math.max(0, startIndex); i < drawList.commands().size(); i++) {
+            if (text.equals(drawList.commands().get(i).text())) {
+                return i;
+            }
+        }
+        return Integer.MAX_VALUE;
+    }
+
+    private static boolean hasFillColor(DrawList drawList, float r, float g, float b, float a) {
+        return countFillColor(drawList, r, g, b, a) > 0;
+    }
+
+    private static int countFillColor(DrawList drawList, float r, float g, float b, float a) {
+        int count = 0;
+        for (DrawCommand command : drawList.commands()) {
+            if (command.paint() != null && !command.paint().isStroke()
+                    && near(command.paint().color().r(), r)
+                    && near(command.paint().color().g(), g)
+                    && near(command.paint().color().b(), b)
+                    && near(command.paint().color().a(), a)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static int countStrokeColor(DrawList drawList, float r, float g, float b, float a) {
+        int count = 0;
+        for (DrawCommand command : drawList.commands()) {
+            if (command.paint() != null && command.paint().isStroke()
+                    && near(command.paint().color().r(), r)
+                    && near(command.paint().color().g(), g)
+                    && near(command.paint().color().b(), b)
+                    && near(command.paint().color().a(), a)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static java.util.Set<String> docTitles(DrawList drawList) {
+        java.util.Set<String> titles = new java.util.LinkedHashSet<>();
+        for (DrawCommand command : drawList.commands()) {
+            if (command.type() != DrawCommandType.TEXT) continue;
+            String text = command.richText() != null ? command.richText().plainText() : command.text();
+            if (text != null && text.matches("Doc \\d+")) {
+                titles.add(text);
+            }
+        }
+        return titles;
+    }
+
+    private static float maxCircleWidth(DrawList drawList) {
+        float max = 0.0f;
+        for (DrawCommand command : drawList.commands()) {
+            if (command.type() == DrawCommandType.CIRCLE) {
+                max = Math.max(max, command.bounds().width());
+            }
+        }
+        return max;
+    }
+
+    private static boolean hasTokenText(String text, List<CodeToken> tokens, String value) {
+        return tokens.stream()
+                .filter(token -> token.startIndex() >= 0 && token.endIndex() <= text.length())
+                .anyMatch(token -> value.equals(text.substring(token.startIndex(), token.endIndex())));
+    }
+
+    private static boolean near(float left, float right) {
+        return Math.abs(left - right) < 0.01f;
+    }
+
+    private static boolean hasFlag(int flags, int flag) {
+        return (flags & flag) == flag;
+    }
+
+    private static void expect(boolean condition, String message) {
+        if (!condition) {
+            throw new AssertionError(message);
+        }
     }
 
     private void run() {
@@ -547,9 +758,9 @@ public final class BasicControlsSelfTest {
                         && styledInline.spans().size() == inline.spans().size()
                         && styledInline.spans().get(1) == inline.spans().get(1)
                         && styledInline.textRuns().stream().allMatch(run -> near(run.pixelSize(), 6.0f)
-                                && near(run.tracking(), 0.5f)
-                                && run.transform() == TextTransform.UPPERCASE
-                                && run.text().equals(run.text().toUpperCase(java.util.Locale.ROOT))),
+                        && near(run.tracking(), 0.5f)
+                        && run.transform() == TextTransform.UPPERCASE
+                        && run.text().equals(run.text().toUpperCase(java.util.Locale.ROOT))),
                 "RichText style overrides should update text runs and preserve inline spans");
 
         RichTextView inlineView = new RichTextView(inline);
@@ -846,10 +1057,10 @@ public final class BasicControlsSelfTest {
         AutoCloseable registration = ShaderProviders.register(handle ->
                 handle.id().equals("memory:shaders/inline")
                         ? java.util.Optional.of(ShaderSource.fragment(handle.id(), """
-                                #version 150
-                                out vec4 fragColor;
-                                void main(){ fragColor = vec4(1.0); }
-                                """))
+                        #version 150
+                        out vec4 fragColor;
+                        void main(){ fragColor = vec4(1.0); }
+                        """))
                         : java.util.Optional.empty());
         try {
             expect(ShaderProviders.resolve(ShaderHandle.resource("memory:shaders/inline")).isPresent(),
@@ -1191,7 +1402,9 @@ public final class BasicControlsSelfTest {
         editor.render(new DefaultRenderContext(tokenDrawList));
         expect(hasFillColor(tokenDrawList, 0.1f, 0.9f, 0.2f, 1.0f),
                 "CodeEditor tokenizer should render syntax token colors");
-        editor.tokenizer(context -> { throw new IllegalStateException("tokenizer failed"); });
+        editor.tokenizer(context -> {
+            throw new IllegalStateException("tokenizer failed");
+        });
         DrawList failedTokenizerDrawList = new DrawList();
         editor.render(new DefaultRenderContext(failedTokenizerDrawList));
 
@@ -1435,18 +1648,6 @@ public final class BasicControlsSelfTest {
                 "Widgets factories should expose toolbar primitives");
     }
 
-
-
-
-
-
-
-
-
-
-
-
-
     private void testPasswordAndSearchFields() {
         PasswordField passwordField = new PasswordField("secret");
         passwordField.arrange(new MutableRect(0.0f, 0.0f, 120.0f, 18.0f));
@@ -1512,25 +1713,6 @@ public final class BasicControlsSelfTest {
                 "SearchField clear zone should render a hover background");
         expect(!hasLoneClearText(hoveredSearchDrawList) && countClearGlyphLines(hoveredSearchDrawList) == 2,
                 "SearchField clear button should draw a two-stroke cross, not the letter x");
-    }
-
-    private static boolean hasLoneClearText(DrawList drawList) {
-        for (DrawCommand command : drawList.commands()) {
-            if (command.type() != DrawCommandType.TEXT) continue;
-            String rendered = command.richText() != null ? command.richText().plainText() : command.text();
-            if ("x".equals(rendered)) return true;
-        }
-        return false;
-    }
-
-    private static int countClearGlyphLines(DrawList drawList) {
-        int lines = 0;
-        for (DrawCommand command : drawList.commands()) {
-            if (command.type() != DrawCommandType.LINE) continue;
-            // Зона очистки — правые 20px поля; текст/каретка левее.
-            if (command.bounds().x() >= 100.0f) lines++;
-        }
-        return lines;
     }
 
     private void testTexturedFieldBackgroundNotBuried() {
@@ -1935,6 +2117,7 @@ public final class BasicControlsSelfTest {
                         && invalid.diagnosticMessages().stream().anyMatch(message -> message.contains("background.color")),
                 "StylePack XML editor parsing should report unknown properties and invalid values");
     }
+
     private void testStyleInheritanceAndScopes() {
         DefaultUIContext uiContext = new DefaultUIContext();
         Box root = new Box();
@@ -2424,7 +2607,7 @@ public final class BasicControlsSelfTest {
 
         expect(near(top.layoutBounds().height(), 20.0f), "VBox should honor preferred height");
         expect(near(centered.layoutBounds().x(), 20.0f) && near(centered.layoutBounds().y(), 29.0f)
-                       && near(centered.layoutBounds().width(), 60.0f) && near(centered.layoutBounds().height(), 10.0f),
+                        && near(centered.layoutBounds().width(), 60.0f) && near(centered.layoutBounds().height(), 10.0f),
                 "VBox should apply margin and center alignment inside the child slot");
         expect(near(collapsed.layoutBounds().x(), 7.0f) && near(collapsed.layoutBounds().width(), 9.0f),
                 "VBox should skip collapsed children during layout");
@@ -3055,12 +3238,6 @@ public final class BasicControlsSelfTest {
         expect(near(bar.visualThickness(), 3.0f), "Pointer exit should collapse the thumb back to idle");
     }
 
-    private static void tickFrames(ScrollBar bar, int frames) {
-        for (int i = 0; i < frames; i++) {
-            bar.tick(new FrameContext(i, 1.0f / 60.0f, 0.0f, FramePhase.ANIMATION));
-        }
-    }
-
     private void testTextFieldModernChrome() {
         TextField field = new TextField();
         expect(near(field.background().r(), 0.08f)
@@ -3222,68 +3399,6 @@ public final class BasicControlsSelfTest {
                 "Hover texture should render over the hover fill");
     }
 
-    private static boolean lastFillColor(DrawList drawList, float r, float g, float b, float a) {
-        int last = -1;
-        java.util.List<DrawCommand> commands = drawList.commands();
-        for (int i = 0; i < commands.size(); i++) {
-            DrawCommand command = commands.get(i);
-            if (command.paint() != null && !command.paint().isStroke()
-                    && near(command.paint().color().r(), r)
-                    && near(command.paint().color().g(), g)
-                    && near(command.paint().color().b(), b)
-                    && near(command.paint().color().a(), a)) {
-                last = i;
-            }
-        }
-        if (last < 0) return false;
-        // State fill must come after the base fill (theme color first).
-        for (int i = last + 1; i < commands.size(); i++) {
-            DrawCommand command = commands.get(i);
-            if (command.type() == DrawCommandType.ROUNDED_RECT && command.paint() != null
-                    && !command.paint().isStroke()) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private static int fillIndex(DrawList drawList, float r, float g, float b, float a) {
-        java.util.List<DrawCommand> commands = drawList.commands();
-        for (int i = 0; i < commands.size(); i++) {
-            DrawCommand command = commands.get(i);
-            if (command.paint() != null && !command.paint().isStroke()
-                    && near(command.paint().color().r(), r)
-                    && near(command.paint().color().g(), g)
-                    && near(command.paint().color().b(), b)
-                    && near(command.paint().color().a(), a)) {
-                return i;
-            }
-        }
-        return Integer.MAX_VALUE;
-    }
-
-    private static int textureIndex(DrawList drawList, String id) {
-        java.util.List<DrawCommand> commands = drawList.commands();
-        for (int i = 0; i < commands.size(); i++) {
-            DrawCommand command = commands.get(i);
-            if (command.type() == DrawCommandType.TEXTURE && command.texture() != null
-                    && id.equals(command.texture().id())) {
-                return i;
-            }
-        }
-        return Integer.MAX_VALUE;
-    }
-
-    private static String lastTextureId(DrawList drawList) {
-        String last = "";
-        for (DrawCommand command : drawList.commands()) {
-            if (command.type() == DrawCommandType.TEXTURE && command.texture() != null) {
-                last = command.texture().id();
-            }
-        }
-        return last;
-    }
-
     private void testTextFieldCaretBlink() {
         TextField field = new TextField();
         field.arrange(new MutableRect(0.0f, 0.0f, 200.0f, 36.0f));
@@ -3301,44 +3416,6 @@ public final class BasicControlsSelfTest {
         DrawList shownAgain = new DrawList();
         field.render(new DefaultRenderContext(shownAgain));
         expect(countCaretRects(shownAgain) == 1, "Caret should return in the next blink period");
-    }
-
-    private static boolean hasStrokeWithColor(DrawList drawList, dev.sixik.unigui.api.math.ColorView color,
-                                              float x, float y, float width, float height) {
-        for (DrawCommand command : drawList.commands()) {
-            if (command.type() == DrawCommandType.ROUNDED_RECT && command.paint().isStroke()
-                    && near(command.bounds().x(), x) && near(command.bounds().y(), y)
-                    && near(command.bounds().width(), width) && near(command.bounds().height(), height)
-                    && near(command.paint().color().r(), color.r())
-                    && near(command.paint().color().g(), color.g())
-                    && near(command.paint().color().b(), color.b())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean noStrokeWithColor(DrawList drawList, dev.sixik.unigui.api.math.ColorView color) {
-        for (DrawCommand command : drawList.commands()) {
-            if (command.type() == DrawCommandType.ROUNDED_RECT && command.paint().isStroke()
-                    && near(command.paint().color().r(), color.r())
-                    && near(command.paint().color().g(), color.g())
-                    && near(command.paint().color().b(), color.b())) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private static int countCaretRects(DrawList drawList) {
-        int count = 0;
-        for (DrawCommand command : drawList.commands()) {
-            if (command.type() == DrawCommandType.RECT && !command.paint().isStroke()
-                    && near(command.bounds().width(), 2.0f)) {
-                count++;
-            }
-        }
-        return count;
     }
 
     private void testScrollViewNestedWheelLockAndOptOut() {
@@ -4557,12 +4634,6 @@ public final class BasicControlsSelfTest {
         uxContext.routedEvents().dispatch(new PointerReleasedEvent(uxRoot, 160.0f, 40.0f, 160.0f, 40.0f, 0, PointerButton.PRIMARY));
     }
 
-    private static Label testDockContent(String text) {
-        Label label = new Label(text);
-        label.layout(style -> style.size(90.0f, 18.0f).flexGrow(1).flexShrink(1.0f));
-        return label;
-    }
-
     private void testNodeGraphPhaseOneContracts() {
         DefaultUIContext uiContext = new DefaultUIContext();
         NodeGraph graph = Widgets.nodeGraph()
@@ -4609,7 +4680,7 @@ public final class BasicControlsSelfTest {
         popup.arrangeInHost(new MutableRect(0.0f, 0.0f, 300.0f, 180.0f));
         expect(near(popup.layoutBounds().x(), button.layoutBounds().x())
                         && near(popup.layoutBounds().y(), button.layoutBounds().y()
-                                + button.layoutBounds().height() * 0.5f + 4.0f),
+                        + button.layoutBounds().height() * 0.5f + 4.0f),
                 "Popup should anchor to the visual scaled child bounds without scaling the popup itself");
         graph.viewport(10.0f, 20.0f, 2.0f);
         graph.arrange(new MutableRect(0.0f, 0.0f, 300.0f, 180.0f));
@@ -4977,7 +5048,7 @@ public final class BasicControlsSelfTest {
                 .movable(false);
         hidden.addPort("in", NodeGraphPortKind.INPUT, NodeGraphPortSide.LEFT, 0.5f).visible(false);
         NodeGraphConnection connection = graph.addConnection("item-link",
-                new NodeGraphPortRef("input", "out"), new NodeGraphPortRef("machine", "in"))
+                        new NodeGraphPortRef("input", "out"), new NodeGraphPortRef("machine", "in"))
                 .type("item");
         graph.selectItem(input).selectItem(machine, true);
         graph.selectConnection(connection);
@@ -5969,27 +6040,6 @@ public final class BasicControlsSelfTest {
                         + " scroll " + overlayOptions.scrollY() + " max " + overlayOptions.maxScrollY());
     }
 
-    private static float optionTextX(DrawList drawList, String text) {
-        for (DrawCommand command : drawList.commands()) {
-            if (command.type() != DrawCommandType.TEXT) continue;
-            String rendered = command.richText() != null ? command.richText().plainText() : command.text();
-            if (text.equals(rendered)) return command.bounds().x();
-        }
-        return Float.NaN;
-    }
-
-    private static boolean near(float value, float expected, float epsilon) {
-        return Math.abs(value - expected) <= epsilon;
-    }
-
-    private static String rect(dev.sixik.unigui.api.math.RectView bounds) {
-        return "(" + bounds.x() + "," + bounds.y() + "," + bounds.width() + "," + bounds.height() + ")";
-    }
-
-    private static String size(Widget widget) {
-        return "(" + widget.desiredSize().width() + "," + widget.desiredSize().height() + ")";
-    }
-
     private void testPressedButtonTextColorRestoresAfterRelease() {
         DefaultUIContext uiContext = new DefaultUIContext();
         Button button = new Button("Press me");
@@ -6023,14 +6073,6 @@ public final class BasicControlsSelfTest {
         button.clearCustomTextColor();
         expect(!button.hasCustomTextColor(),
                 "clearCustomTextColor should hand the text color back to the theme");
-    }
-
-    private static boolean isLight(dev.sixik.unigui.api.math.ColorView color) {
-        return color.r() > 0.5f && color.g() > 0.5f && color.b() > 0.5f;
-    }
-
-    private static String color(dev.sixik.unigui.api.math.ColorView color) {
-        return "(" + color.r() + "," + color.g() + "," + color.b() + "," + color.a() + ")";
     }
 
     private void testDropDownBoxContentHostFitsArbitraryContent() {
@@ -6077,25 +6119,6 @@ public final class BasicControlsSelfTest {
                         + " scroll=" + rect(box.contentScroll().layoutBounds())
                         + " popup=" + rect(box.dropDownPopup().layoutBounds())
                         + " rows=" + kids);
-    }
-
-    private static boolean hasSelectedPill(DrawList drawList, Widget host) {
-        float hostLeft = host.layoutBounds().x();
-        float hostRight = hostLeft + host.layoutBounds().width();
-        for (DrawCommand command : drawList.commands()) {
-            if (command.type() != DrawCommandType.ROUNDED_RECT
-                    || command.paint() == null
-                    || command.paint().isStroke()) continue;
-            ColorView color = command.paint().color();
-            if (color == null
-                    || !near(color.r(), 0.149f)
-                    || !near(color.g(), 0.251f)
-                    || !near(color.b(), 0.369f)) continue;
-            dev.sixik.unigui.api.math.RectView bounds = command.bounds();
-            if (bounds.x() > hostLeft + 1.0f
-                    && bounds.x() + bounds.width() < hostRight - 1.0f) return true;
-        }
-        return false;
     }
 
     private void testTabControlContracts() {
@@ -6410,21 +6433,6 @@ public final class BasicControlsSelfTest {
                         && countCommands(plainDrawList, DrawCommandType.TEXTURE) == 0,
                 "TreeIconMode.NONE and noIcon should drop folder glyphs without drawing a texture");
         tree.iconMode(TreeView.TreeIconMode.FOLDERS);
-    }
-
-    private static DrawList renderTree(TreeView tree) {
-        tree.measure(new LayoutContext(220.0f, 200.0f));
-        tree.arrange(new MutableRect(0.0f, 0.0f, 220.0f, tree.desiredSize().height()));
-        DrawList drawList = new DrawList();
-        tree.render(new DefaultRenderContext(drawList));
-        return drawList;
-    }
-
-    private static float textCommandX(DrawList drawList, String text) {
-        for (DrawCommand command : drawList.commands()) {
-            if (text.equals(command.text())) return command.bounds().x();
-        }
-        return -1.0f;
     }
 
     private void testLoadingIndicatorContracts() {
@@ -6910,181 +6918,6 @@ public final class BasicControlsSelfTest {
         numberField.value(99.0d);
         expect(numberField.value() == 10.0d, "NumberField should clamp programmatic value to max");
         expect(numberChanges.count >= 2 && numberChanges.lastNumber == 10.0d, "NumberField should emit value changed events");
-    }
-
-    private static int firstCommandIndex(DrawList drawList, DrawCommandType type, int startIndex) {
-        for (int i = Math.max(0, startIndex); i < drawList.commands().size(); i++) {
-            if (drawList.commands().get(i).type() == type) {
-                return i;
-            }
-        }
-        return -1;
-    }
-
-    private static int lastCommandIndex(DrawList drawList, DrawCommandType type) {
-        for (int i = drawList.commands().size() - 1; i >= 0; i--) {
-            if (drawList.commands().get(i).type() == type) {
-                return i;
-            }
-        }
-        return -1;
-    }
-
-    private static boolean hasCommand(DrawList drawList, DrawCommandType type) {
-        return drawList.commands().stream().anyMatch(command -> command.type() == type);
-    }
-
-    private static long countCommands(DrawList drawList, DrawCommandType type) {
-        return drawList.commands().stream().filter(command -> command.type() == type).count();
-    }
-
-    private static PanelWidget overflowPanel(Overflow overflow) {
-        PanelWidget panel = new PanelWidget();
-        panel.layout(style -> style.overflow(overflow));
-        panel.addChild(solidTestBox());
-        panel.applyQueuedMutations();
-        panel.arrange(new MutableRect(0.0f, 0.0f, 80.0f, 40.0f));
-        return panel;
-    }
-
-    private static Box solidTestBox() {
-        Box box = new Box();
-        box.themeEnabled(false);
-        box.backgroundVisible(true);
-        box.background().set(0.25f, 0.50f, 0.75f, 1.0f);
-        return box;
-    }
-
-    private static float firstCircleX(DrawList drawList) {
-        for (DrawCommand command : drawList.commands()) {
-            if (command.type() == DrawCommandType.CIRCLE) return command.bounds().x();
-        }
-        return -1.0f;
-    }
-
-    private static int countSwitchThumbRects(DrawList drawList, float size) {
-        int count = 0;
-        for (DrawCommand command : drawList.commands()) {
-            if (command.type() == DrawCommandType.RECT
-                    && command.paint() != null
-                    && !command.paint().isStroke()
-                    && near(command.bounds().width(), size)
-                    && near(command.bounds().height(), size)) {
-                count++;
-            }
-        }
-        return count;
-    }
-
-    private static boolean hasText(DrawList drawList, String text) {
-        return drawList.commands().stream().anyMatch(command -> text.equals(command.text()));
-    }
-
-    /**
-     * Считает disclosure-шевроны дерева по цвету {@code --text-lo}.
-     *
-     * <p>Иконки папки и файла рисуются {@code --text-mid}, поэтому в счёт не попадают.</p>
-     *
-     * @param drawList список команд отрисовки
-     * @return число stroke-отрезков шеврона
-     */
-    private static int countTreeChevrons(DrawList drawList) {
-        int lines = 0;
-        for (DrawCommand command : drawList.commands()) {
-            if (command.type() != DrawCommandType.LINE) continue;
-            if (command.paint() == null || !command.paint().isStroke()) continue;
-            if (!near(command.paint().color().r(), 0.373f)) continue;
-            lines++;
-        }
-        return lines;
-    }
-
-    private static long countTextCommands(DrawList drawList) {
-        return drawList.commands().stream().filter(command -> command.type() == DrawCommandType.TEXT).count();
-    }
-
-
-    private static int textCommandIndex(DrawList drawList, String text, int startIndex) {
-        for (int i = Math.max(0, startIndex); i < drawList.commands().size(); i++) {
-            if (text.equals(drawList.commands().get(i).text())) {
-                return i;
-            }
-        }
-        return Integer.MAX_VALUE;
-    }
-
-    private static boolean hasFillColor(DrawList drawList, float r, float g, float b, float a) {
-        return countFillColor(drawList, r, g, b, a) > 0;
-    }
-
-    private static int countFillColor(DrawList drawList, float r, float g, float b, float a) {
-        int count = 0;
-        for (DrawCommand command : drawList.commands()) {
-            if (command.paint() != null && !command.paint().isStroke()
-                    && near(command.paint().color().r(), r)
-                    && near(command.paint().color().g(), g)
-                    && near(command.paint().color().b(), b)
-                    && near(command.paint().color().a(), a)) {
-                count++;
-            }
-        }
-        return count;
-    }
-
-    private static int countStrokeColor(DrawList drawList, float r, float g, float b, float a) {
-        int count = 0;
-        for (DrawCommand command : drawList.commands()) {
-            if (command.paint() != null && command.paint().isStroke()
-                    && near(command.paint().color().r(), r)
-                    && near(command.paint().color().g(), g)
-                    && near(command.paint().color().b(), b)
-                    && near(command.paint().color().a(), a)) {
-                count++;
-            }
-        }
-        return count;
-    }
-
-    private static java.util.Set<String> docTitles(DrawList drawList) {
-        java.util.Set<String> titles = new java.util.LinkedHashSet<>();
-        for (DrawCommand command : drawList.commands()) {
-            if (command.type() != DrawCommandType.TEXT) continue;
-            String text = command.richText() != null ? command.richText().plainText() : command.text();
-            if (text != null && text.matches("Doc \\d+")) {
-                titles.add(text);
-            }
-        }
-        return titles;
-    }
-
-    private static float maxCircleWidth(DrawList drawList) {
-        float max = 0.0f;
-        for (DrawCommand command : drawList.commands()) {
-            if (command.type() == DrawCommandType.CIRCLE) {
-                max = Math.max(max, command.bounds().width());
-            }
-        }
-        return max;
-    }
-
-    private static boolean hasTokenText(String text, List<CodeToken> tokens, String value) {
-        return tokens.stream()
-                .filter(token -> token.startIndex() >= 0 && token.endIndex() <= text.length())
-                .anyMatch(token -> value.equals(text.substring(token.startIndex(), token.endIndex())));
-    }
-
-    private static boolean near(float left, float right) {
-        return Math.abs(left - right) < 0.01f;
-    }
-
-    private static boolean hasFlag(int flags, int flag) {
-        return (flags & flag) == flag;
-    }
-
-    private static void expect(boolean condition, String message) {
-        if (!condition) {
-            throw new AssertionError(message);
-        }
     }
 
     private static final class FixedTextMetricsBackend implements RenderBackend {

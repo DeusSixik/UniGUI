@@ -38,13 +38,13 @@ public final class LegacySceneCapture {
      */
     private static final String HOVER = System.getProperty("unigui.debug.hover", "");
     /**
-     * Число отрисованных кадров после открытия демонстрации.
-     */
-    private static int frames;
-    /**
      * Optional time to let an animated capture play before reading the framebuffer, in nanoseconds.
      */
     private static final long PLAY_NANOS = Long.getLong("unigui.debug.scenePlaybackMillis", 0L) * 1_000_000L;
+    /**
+     * Число отрисованных кадров после открытия демонстрации.
+     */
+    private static int frames;
     /**
      * Timestamp of the first demo frame, in nanoseconds.
      */

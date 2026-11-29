@@ -33,7 +33,7 @@
                  borderWidth="2"
                  radius="14"
                  flexGrow="0"
-                 flexShrink="0" />
+                 flexShrink="0"/>
 
             <VBox id="headerText"
                   rowGap="2"
@@ -47,7 +47,7 @@
                        color="#EAF4FFFF"
                        height="18"
                        flexGrow="0"
-                       flexShrink="0" />
+                       flexShrink="0"/>
 
                 <TextBlock id="body"
                            text="Experimental energy core dashboard"
@@ -56,7 +56,7 @@
                            wrap="true"
                            overflowMode="clip"
                            flexGrow="0"
-                           flexShrink="0" />
+                           flexShrink="0"/>
             </VBox>
 
             <Checkbox id="strict"
@@ -65,14 +65,14 @@
                       width="120"
                       height="20"
                       flexGrow="0"
-                      flexShrink="0" />
+                      flexShrink="0"/>
         </HBox>
 
         <Box id="headerDivider"
              height="1"
              background="#33475CBF"
              flexGrow="0"
-             flexShrink="0" />
+             flexShrink="0"/>
 
         <WrapPanel id="metricCards"
                    rowGap="8"
@@ -100,7 +100,7 @@
                            color="#9BD9FFFF"
                            height="16"
                            flexGrow="0"
-                           flexShrink="0" />
+                           flexShrink="0"/>
 
                     <TextBlock text="Core heat is stable but needs monitoring during burst phase."
                                color="#B9C7D9FF"
@@ -109,7 +109,7 @@
                                wrap="true"
                                overflowMode="clip"
                                flexGrow="0"
-                               flexShrink="0" />
+                               flexShrink="0"/>
 
                     <ProgressBar id="temperatureBar"
                                  min="0"
@@ -118,7 +118,7 @@
                                  height="10"
                                  fillColor="#FFB454FF"
                                  flexGrow="0"
-                                 flexShrink="0" />
+                                 flexShrink="0"/>
                 </VBox>
             </Box>
 
@@ -142,7 +142,7 @@
                            color="#9BD9FFFF"
                            height="16"
                            flexGrow="0"
-                           flexShrink="0" />
+                           flexShrink="0"/>
 
                     <TextBlock text="Output buffer is charging from residual plasma flow."
                                color="#B9C7D9FF"
@@ -151,7 +151,7 @@
                                wrap="true"
                                overflowMode="clip"
                                flexGrow="0"
-                               flexShrink="0" />
+                               flexShrink="0"/>
 
                     <ProgressBar id="energyBar"
                                  min="0"
@@ -160,7 +160,7 @@
                                  height="10"
                                  fillColor="#52D273FF"
                                  flexGrow="0"
-                                 flexShrink="0" />
+                                 flexShrink="0"/>
                 </VBox>
             </Box>
 
@@ -184,7 +184,7 @@
                            color="#9BD9FFFF"
                            height="16"
                            flexGrow="0"
-                           flexShrink="0" />
+                           flexShrink="0"/>
 
                     <TextBlock text="Fuel rods are at partial capacity. Replace after cycle."
                                color="#B9C7D9FF"
@@ -193,7 +193,7 @@
                                wrap="true"
                                overflowMode="clip"
                                flexGrow="0"
-                               flexShrink="0" />
+                               flexShrink="0"/>
 
                     <ProgressBar id="fuelBar"
                                  min="0"
@@ -202,7 +202,7 @@
                                  height="10"
                                  fillColor="#F2D25BFF"
                                  flexGrow="0"
-                                 flexShrink="0" />
+                                 flexShrink="0"/>
                 </VBox>
             </Box>
 
@@ -226,7 +226,7 @@
                            color="#9BD9FFFF"
                            height="16"
                            flexGrow="0"
-                           flexShrink="0" />
+                           flexShrink="0"/>
 
                     <TextBlock text="Deflector grid holds strong under current load."
                                color="#B9C7D9FF"
@@ -235,7 +235,7 @@
                                wrap="true"
                                overflowMode="clip"
                                flexGrow="0"
-                               flexShrink="0" />
+                               flexShrink="0"/>
 
                     <ProgressBar id="shieldBar"
                                  min="0"
@@ -244,7 +244,7 @@
                                  height="10"
                                  fillColor="#66A9FFFF"
                                  flexGrow="0"
-                                 flexShrink="0" />
+                                 flexShrink="0"/>
                 </VBox>
             </Box>
         </WrapPanel>
@@ -277,7 +277,7 @@
                            width="90"
                            height="16"
                            flexGrow="0"
-                           flexShrink="0" />
+                           flexShrink="0"/>
 
                     <Slider id="amount"
                             min="0"
@@ -287,7 +287,7 @@
                             width="300"
                             height="16"
                             flexGrow="0"
-                            flexShrink="0" />
+                            flexShrink="0"/>
 
                     <Label id="powerValue"
                            text="42%"
@@ -295,7 +295,7 @@
                            width="36"
                            height="16"
                            flexGrow="0"
-                           flexShrink="0" />
+                           flexShrink="0"/>
                 </HBox>
 
                 <ProgressBar id="meter"
@@ -305,7 +305,7 @@
                              height="10"
                              fillColor="#52D273FF"
                              flexGrow="0"
-                             flexShrink="0" />
+                             flexShrink="0"/>
 
                 <HBox id="controlsRow"
                       rowGap="8"
@@ -318,22 +318,22 @@
                     <Button id="apply"
                             text="Apply"
                             width="86"
-                            height="24" />
+                            height="24"/>
 
                     <ToggleButton id="autoTune"
                                   text="Auto Tune"
                                   width="110"
-                                  height="24" />
+                                  height="24"/>
 
                     <Button id="cycle"
                             text="Cycle"
                             width="86"
-                            height="24" />
+                            height="24"/>
 
                     <Button id="close"
                             text="Close"
                             width="86"
-                            height="24" />
+                            height="24"/>
                 </HBox>
             </VBox>
         </Box>
@@ -360,7 +360,7 @@
                        color="#93A9C9FF"
                        height="16"
                        flexGrow="0"
-                       flexShrink="0" />
+                       flexShrink="0"/>
 
                 <TextBlock id="logText"
                            text="Core initialized. Coolant pressure normalized. Safe mode enabled. Waiting for operator command."
@@ -370,7 +370,7 @@
                            wrap="true"
                            overflowMode="clip"
                            flexGrow="0"
-                           flexShrink="0" />
+                           flexShrink="0"/>
             </VBox>
         </Box>
 
@@ -379,6 +379,6 @@
                color="#75D7FFFF"
                height="18"
                flexGrow="0"
-               flexShrink="0" />
+               flexShrink="0"/>
     </VBox>
 </Box>

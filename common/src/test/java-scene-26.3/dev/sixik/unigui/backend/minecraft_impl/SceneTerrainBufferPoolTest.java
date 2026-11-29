@@ -7,20 +7,17 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayDeque;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 
-/** Tests the page lifetime against a controllable GPU fence queue. */
+/**
+ * Tests the page lifetime against a controllable GPU fence queue.
+ */
 final class SceneTerrainBufferPoolTest {
-    /** Retirement batches both spans into one fence and neither can be reused before completion. */
+    /**
+     * Retirement batches both spans into one fence and neither can be reused before completion.
+     */
     @Test
     void finishFrame_overlappingDraws_recyclesAlignedRangesAfterOneFence() {
         GpuDevice device = mock(GpuDevice.class);

@@ -4,9 +4,7 @@ import dev.sixik.unigui.xaml.edit.Anchoring;
 import dev.sixik.unigui.xaml.edit.EditorSession;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 final class AnchoringTest {
     private static final String STACK =
@@ -39,7 +37,7 @@ final class AnchoringTest {
         assertTrue(Anchoring.anchor(session, child(session), "end", "center"));
         assertEquals("end", Anchoring.alignment(session, child(session), true));
         assertEquals("center", Anchoring.alignment(session, child(session), false));
-        assertEquals(1, session.undoCount() - 0, "setting an anchor is one step");
+        assertEquals(1, session.undoCount(), "setting an anchor is one step");
 
         assertTrue(Anchoring.move(session, child(session), 10.0f, 6.0f));
         assertEquals("10 -6 -2 4", child(session).attributeText("margin", ""),

@@ -19,6 +19,20 @@ public abstract class MinecraftRendererPlatformHook {
         }
     };
 
+    public static void set(MinecraftRendererPlatformHook hook) {
+        MinecraftRendererPlatformHook.instance = hook;
+    }
+
+    public static void renderByItemImpl(ItemStack itemStack, ItemDisplayContext itemDisplayContext,
+                                        PoseStack poseStack, MultiBufferSource multiBufferSource,
+                                        int i, int j) {
+        instance.renderByItem(itemStack, itemDisplayContext, poseStack, multiBufferSource, i, j);
+    }
+
+    public static boolean hasCustomItemRendererImpl(ItemStack itemStack) {
+        return itemStack != null && !itemStack.isEmpty() && instance.hasCustomItemRenderer(itemStack);
+    }
+
     /**
      * Рисует предмет со своим рендером средствами платформы. По умолчанию ничего не делает.
      */
@@ -29,19 +43,5 @@ public abstract class MinecraftRendererPlatformHook {
 
     protected boolean hasCustomItemRenderer(ItemStack itemStack) {
         return false;
-    }
-
-    public static void set(MinecraftRendererPlatformHook hook) {
-        MinecraftRendererPlatformHook.instance = hook;
-    }
-
-    public static void renderByItemImpl(ItemStack itemStack, ItemDisplayContext itemDisplayContext,
-                                    PoseStack poseStack, MultiBufferSource multiBufferSource,
-                                    int i, int j) {
-        instance.renderByItem(itemStack, itemDisplayContext, poseStack, multiBufferSource, i, j);
-    }
-
-    public static boolean hasCustomItemRendererImpl(ItemStack itemStack) {
-        return itemStack != null && !itemStack.isEmpty() && instance.hasCustomItemRenderer(itemStack);
     }
 }

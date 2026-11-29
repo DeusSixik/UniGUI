@@ -7,13 +7,7 @@ import dev.sixik.unigui.widgets.interaction.Button;
 import dev.sixik.unigui.xaml.bind.XamlBindingContext;
 import dev.sixik.unigui.xaml.bind.XamlCommandRegistry;
 import dev.sixik.unigui.xaml.bind.XamlMutableObservableValue;
-import dev.sixik.unigui.xaml.component.Args;
-import dev.sixik.unigui.xaml.component.ComponentDefinition;
-import dev.sixik.unigui.xaml.component.ComponentEvent;
-import dev.sixik.unigui.xaml.component.ComponentHost;
-import dev.sixik.unigui.xaml.component.ComponentInstance;
-import dev.sixik.unigui.xaml.component.Components;
-import dev.sixik.unigui.xaml.component.Contract;
+import dev.sixik.unigui.xaml.component.*;
 import dev.sixik.unigui.xaml.format.XamlFormat;
 import dev.sixik.unigui.xaml.load.LoadOptions;
 import dev.sixik.unigui.xaml.load.XamlLoadException;
@@ -24,12 +18,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 final class ComponentTest {
     private static final String CARD = """
@@ -52,19 +41,30 @@ final class ComponentTest {
 
     private final List<String> registered = new ArrayList<>();
 
+    private static void assertRejected(String contract, String body, String fragment, int line) {
+        String source = "<Component x:Name=\"Bad\" xmlns:x=\"https://unigui.dev/xaml\">\n"
+                + "<Component.Contract>\n" + contract + "\n</Component.Contract>\n" + body + "</Component>";
+        XamlLoadException failure = assertThrows(XamlLoadException.class,
+                () -> ComponentDefinition.parse("t:bad", source), fragment);
+        assertTrue(failure.getMessage().contains(fragment), "message was: " + failure.getMessage());
+        if (line > 0) {
+            assertEquals(line, failure.diagnostics().get(0).line(), "line of: " + failure.getMessage());
+        }
+    }
+
     private ComponentDefinition register(String id, String source) {
         ComponentDefinition definition = Components.register(id, source);
         registered.add(id);
         return definition;
     }
 
+    // ------------------------------------------------------------------ контракт
+
     @AfterEach
     void cleanUp() {
         registered.forEach(Components::unregister);
         registered.clear();
     }
-
-    // ------------------------------------------------------------------ контракт
 
     @Test
     void contractIsReadFromTheDocument() {
@@ -78,17 +78,6 @@ final class ComponentTest {
         assertEquals(Contract.Direction.OUT, contract.event("Buy").orElseThrow().direction());
         assertTrue(contract.event("Invalidate").orElseThrow().coalesce());
         assertEquals("ProductId", contract.event("Buy").orElseThrow().args().get(0).name());
-    }
-
-    private static void assertRejected(String contract, String body, String fragment, int line) {
-        String source = "<Component x:Name=\"Bad\" xmlns:x=\"https://unigui.dev/xaml\">\n"
-                + "<Component.Contract>\n" + contract + "\n</Component.Contract>\n" + body + "</Component>";
-        XamlLoadException failure = assertThrows(XamlLoadException.class,
-                () -> ComponentDefinition.parse("t:bad", source), fragment);
-        assertTrue(failure.getMessage().contains(fragment), "message was: " + failure.getMessage());
-        if (line > 0) {
-            assertEquals(line, failure.diagnostics().get(0).line(), "line of: " + failure.getMessage());
-        }
     }
 
     @Test
@@ -189,7 +178,8 @@ final class ComponentTest {
         IllegalArgumentException wrongWay = assertThrows(IllegalArgumentException.class,
                 () -> card.send("Buy", Args.empty()));
         assertTrue(wrongWay.getMessage().contains("outgoing"), wrongWay.getMessage());
-        assertThrows(IllegalArgumentException.class, () -> card.onEvent("Invalidate", args -> { }));
+        assertThrows(IllegalArgumentException.class, () -> card.onEvent("Invalidate", args -> {
+        }));
         assertThrows(IllegalArgumentException.class, () -> card.emit("Invalidate", Args.empty()));
         assertThrows(IllegalArgumentException.class, () -> card.send("Nope", Args.empty()));
         assertThrows(IllegalArgumentException.class, () -> card.send("Rename", Args.of("name", "x")),

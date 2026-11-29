@@ -2,11 +2,7 @@ package dev.sixik.unigui.widgets.graph;
 
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableRect;
-import dev.sixik.unigui.widgets.graph.node.NodeBuilder;
-import dev.sixik.unigui.widgets.graph.node.NodeType;
-import dev.sixik.unigui.widgets.graph.node.PortType;
-import dev.sixik.unigui.widgets.graph.node.ValueEditor;
-import dev.sixik.unigui.widgets.graph.node.ValueEditors;
+import dev.sixik.unigui.widgets.graph.node.*;
 import dev.sixik.unigui.widgets.interaction.NumberField;
 import dev.sixik.unigui.widgets.interaction.TextField;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,16 +12,16 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class NodeGraphValuesTest {
     private NodeGraph graph;
+
+    private static List<String> track(ValueEditor editor) {
+        List<String> notifications = new ArrayList<>();
+        editor.onChange(() -> notifications.add(editor.serialize()));
+        return notifications;
+    }
 
     @BeforeEach
     void setUp() {
@@ -47,12 +43,6 @@ class NodeGraphValuesTest {
                 .input("plain", "Plain", "number")
                 .output("out", "Out", "vec3")
                 .build()));
-    }
-
-    private static List<String> track(ValueEditor editor) {
-        List<String> notifications = new ArrayList<>();
-        editor.onChange(() -> notifications.add(editor.serialize()));
-        return notifications;
     }
 
     // ---- редакторы ----
@@ -219,7 +209,7 @@ class NodeGraphValuesTest {
         graph.measure(new LayoutContext(900.0f, 700.0f));
 
         ((TextField) node.editor("name").widget()).text("typed");
-        ((NumberField) ((dev.sixik.unigui.widgets.containers.HBox) node.editor("pos").widget())
+        ((NumberField) node.editor("pos").widget()
                 .children().get(1)).value(42.0);
 
         assertEquals("typed", values.get(0));

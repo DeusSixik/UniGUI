@@ -16,11 +16,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.lwjgl.opengl.GL11;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Draws Minecraft's own item, entity and tooltip renderers inside the UniGUI frame.
@@ -32,11 +28,11 @@ import java.util.Set;
  * broken modded item) is logged once, the matrix stack is unwound, and the item is skipped from then on.</p>
  */
 final class CleanroomVanillaDraw {
-    private static final Logger LOGGER = LogManager.getLogger("unigui");
     /**
      * The size of an item sprite in vanilla GUI units.
      */
     static final float ITEM_SIZE = 16.0f;
+    private static final Logger LOGGER = LogManager.getLogger("unigui");
     private static final Set<Item> BROKEN_ITEMS = Collections.newSetFromMap(new IdentityHashMap<>());
 
     private CleanroomVanillaDraw() {

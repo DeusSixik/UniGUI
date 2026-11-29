@@ -12,16 +12,24 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
 
-/** Откладывает vanilla tooltip, чтобы screen-overlay не перекрывал их. */
+/**
+ * Откладывает vanilla tooltip, чтобы screen-overlay не перекрывал их.
+ */
 @Mixin(GuiGraphics.class)
 public abstract class MixinGuiGraphicsTooltipOrder implements DeferredMinecraftTooltips {
     @Unique
     private static final Field unigui$tooltipStackField = unigui$findTooltipStackField();
+    /**
+     * Приватный vanilla-метод ищется по сигнатуре, а не через {@code @Shadow}: так он находится при любых маппингах
+     * (в production Forge он называется {@code m_280497_}) и не ломает загрузку миксина.
+     */
+    @Unique
+    private static final Method unigui$renderTooltipInternal = unigui$findRenderTooltipInternal();
     @Unique
     private final List<UniGuiDeferredTooltip> unigui$deferredTooltips = new ArrayList<>();
     @Unique
@@ -29,12 +37,36 @@ public abstract class MixinGuiGraphicsTooltipOrder implements DeferredMinecraftT
     @Unique
     private boolean unigui$replayingTooltips;
 
-    /**
-     * Приватный vanilla-метод ищется по сигнатуре, а не через {@code @Shadow}: так он находится при любых маппингах
-     * (в production Forge он называется {@code m_280497_}) и не ломает загрузку миксина.
-     */
     @Unique
-    private static final Method unigui$renderTooltipInternal = unigui$findRenderTooltipInternal();
+    private static Method unigui$findRenderTooltipInternal() {
+        for (Method method : GuiGraphics.class.getDeclaredMethods()) {
+            Class<?>[] types = method.getParameterTypes();
+            if (method.getReturnType() != void.class || types.length != 5) continue;
+            if (types[0] != Font.class || types[1] != List.class || types[2] != int.class
+                    || types[3] != int.class || types[4] != ClientTooltipPositioner.class) continue;
+            try {
+                method.setAccessible(true);
+                return method;
+            } catch (RuntimeException ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    @Unique
+    private static Field unigui$findTooltipStackField() {
+        for (Field field : GuiGraphics.class.getDeclaredFields()) {
+            if (field.getType() != ItemStack.class) continue;
+            try {
+                field.setAccessible(true);
+                return field;
+            } catch (RuntimeException ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
 
     @Inject(method = "renderTooltipInternal", at = @At("HEAD"), cancellable = true)
     private void unigui$deferTooltip(Font font,
@@ -80,23 +112,6 @@ public abstract class MixinGuiGraphicsTooltipOrder implements DeferredMinecraftT
     }
 
     @Unique
-    private static Method unigui$findRenderTooltipInternal() {
-        for (Method method : GuiGraphics.class.getDeclaredMethods()) {
-            Class<?>[] types = method.getParameterTypes();
-            if (method.getReturnType() != void.class || types.length != 5) continue;
-            if (types[0] != Font.class || types[1] != List.class || types[2] != int.class
-                    || types[3] != int.class || types[4] != ClientTooltipPositioner.class) continue;
-            try {
-                method.setAccessible(true);
-                return method;
-            } catch (RuntimeException ignored) {
-                return null;
-            }
-        }
-        return null;
-    }
-
-    @Unique
     private void unigui$invokeRenderTooltipInternal(UniGuiDeferredTooltip tooltip) {
         if (unigui$renderTooltipInternal == null) return;
         try {
@@ -105,20 +120,6 @@ public abstract class MixinGuiGraphicsTooltipOrder implements DeferredMinecraftT
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("Cannot replay deferred tooltip", e);
         }
-    }
-
-    @Unique
-    private static Field unigui$findTooltipStackField() {
-        for (Field field : GuiGraphics.class.getDeclaredFields()) {
-            if (field.getType() != ItemStack.class) continue;
-            try {
-                field.setAccessible(true);
-                return field;
-            } catch (RuntimeException ignored) {
-                return null;
-            }
-        }
-        return null;
     }
 
     @Unique

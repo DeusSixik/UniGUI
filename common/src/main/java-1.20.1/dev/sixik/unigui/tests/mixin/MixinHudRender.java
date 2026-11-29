@@ -10,7 +10,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** HUD hook для Minecraft 1.20.1. */
+/**
+ * HUD hook для Minecraft 1.20.1.
+ */
 @Mixin(Gui.class)
 public abstract class MixinHudRender {
     /**

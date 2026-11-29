@@ -9,26 +9,46 @@ import java.nio.ByteBuffer;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/** Gives each scene pass an exclusive uniform buffer until its last draw has completed. */
+/**
+ * Gives each scene pass an exclusive uniform buffer until its last draw has completed.
+ */
 final class SceneUniformStream implements AutoCloseable {
-    /** Number of buffers kept for reuse across passes. */
+    /**
+     * Number of buffers kept for reuse across passes.
+     */
     private static final int BUFFER_COUNT = 3;
-    /** Smallest reusable buffer size in bytes. */
+    /**
+     * Smallest reusable buffer size in bytes.
+     */
     private static final int MIN_BYTES = 4096;
-    /** GPU debug label for both pooled and temporary allocations. */
+    /**
+     * GPU debug label for both pooled and temporary allocations.
+     */
     private static final Supplier<String> LABEL = () -> "UniGUI scene uniforms";
-    /** Device supplier resolved on the render thread when uploading. */
+    /**
+     * Device supplier resolved on the render thread when uploading.
+     */
     private final Supplier<GpuDevice> device;
-    /** Schedules work after preceding GPU commands have completed. */
+    /**
+     * Schedules work after preceding GPU commands have completed.
+     */
     private final Consumer<Runnable> afterGpu;
-    /** Reusable slots backed by lazily allocated buffers. */
+    /**
+     * Reusable slots backed by lazily allocated buffers.
+     */
     private final Slot[] slots = new Slot[BUFFER_COUNT];
-    /** Slot leased to the current pass, until all its draws have been submitted. */
+    /**
+     * Slot leased to the current pass, until all its draws have been submitted.
+     */
     private Slot active;
-    /** Whether the stream has been disposed. Busy slots close when their fence signals. */
+    /**
+     * Whether the stream has been disposed. Busy slots close when their fence signals.
+     */
     private boolean closed;
 
-    /** Creates a stream backed by Minecraft's render-thread fence queue. */
+    /**
+     * Creates a stream backed by Minecraft's render-thread fence queue.
+     */
     SceneUniformStream() {
         this(RenderSystem::getDevice, RenderSystem::queueFencedTask);
     }
@@ -36,7 +56,7 @@ final class SceneUniformStream implements AutoCloseable {
     /**
      * Creates a stream using a device and a completion queue.
      *
-     * @param device returns the active GPU device
+     * @param device   returns the active GPU device
      * @param afterGpu schedules a callback on the render thread after all preceding draws complete
      */
     SceneUniformStream(Supplier<GpuDevice> device, Consumer<Runnable> afterGpu) {
@@ -51,7 +71,7 @@ final class SceneUniformStream implements AutoCloseable {
      *
      * @param data uniform data from position to limit
      * @return GPU range owned by this pass through its final draw
-     * @throws IllegalStateException if called after close or before submitting the preceding pass
+     * @throws IllegalStateException    if called after close or before submitting the preceding pass
      * @throws IllegalArgumentException if there are no bytes to upload
      */
     GpuBufferSlice upload(ByteBuffer data) {
@@ -96,14 +116,18 @@ final class SceneUniformStream implements AutoCloseable {
         return available;
     }
 
-    /** Queues buffer recycling after the pass's last draw has been submitted. */
+    /**
+     * Queues buffer recycling after the pass's last draw has been submitted.
+     */
     void finishPass() {
         if (active == null) return;
         afterGpu.accept(active);
         active = null;
     }
 
-    /** Closes idle slots immediately and lets pending fences close the busy ones. */
+    /**
+     * Closes idle slots immediately and lets pending fences close the busy ones.
+     */
     @Override
     public void close() {
         closed = true;
@@ -113,28 +137,42 @@ final class SceneUniformStream implements AutoCloseable {
         }
     }
 
-    /** One buffer lease, also used as the fence callback to avoid allocating a task per pass. */
+    /**
+     * One buffer lease, also used as the fence callback to avoid allocating a task per pass.
+     */
     private final class Slot implements Runnable {
-        /** True for retained slots, false for one-pass overflow buffers. */
+        /**
+         * True for retained slots, false for one-pass overflow buffers.
+         */
         private final boolean pooled;
-        /** Current allocation, or null when the slot has no GPU storage. */
+        /**
+         * Current allocation, or null when the slot has no GPU storage.
+         */
         private GpuBuffer buffer;
-        /** Whether a pooled slot may still be referenced by queued commands. */
+        /**
+         * Whether a pooled slot may still be referenced by queued commands.
+         */
         private boolean busy;
 
-        /** @param pooled whether this slot is kept for reuse after completion */
+        /**
+         * @param pooled whether this slot is kept for reuse after completion
+         */
         private Slot(boolean pooled) {
             this.pooled = pooled;
         }
 
-        /** Closes the allocation and clears its reference. */
+        /**
+         * Closes the allocation and clears its reference.
+         */
         private void closeBuffer() {
             if (buffer == null) return;
             buffer.close();
             buffer = null;
         }
 
-        /** Recycles or closes the allocation once preceding GPU commands have completed. */
+        /**
+         * Recycles or closes the allocation once preceding GPU commands have completed.
+         */
         @Override
         public void run() {
             busy = false;

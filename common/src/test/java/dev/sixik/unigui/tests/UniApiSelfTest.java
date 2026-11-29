@@ -1,9 +1,9 @@
 package dev.sixik.unigui.tests;
 
+import dev.sixik.unigui.api.render.UiRenderPolicy;
+import dev.sixik.unigui.api.resource.UniResources;
 import dev.sixik.unigui.api.screen.UniRenderLayer;
 import dev.sixik.unigui.api.screen.UniScreen;
-import dev.sixik.unigui.api.resource.UniResources;
-import dev.sixik.unigui.api.render.UiRenderPolicy;
 import dev.sixik.unigui.widgets.containers.Box;
 
 public final class UniApiSelfTest {

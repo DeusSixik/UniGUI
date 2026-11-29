@@ -14,73 +14,113 @@ import dev.sixik.unigui.api.scene.Material;
 import dev.sixik.unigui.api.scene.Mesh3D;
 import dev.sixik.unigui.api.scene.StructureNode;
 import dev.sixik.unigui.impl.render.SceneMeshData;
-import org.lwjgl.opengl.ARBComputeShader;
-import org.lwjgl.opengl.ARBShaderImageLoadStore;
-import org.lwjgl.opengl.GL;
-import org.lwjgl.opengl.GL11C;
-import org.lwjgl.opengl.GL13C;
-import org.lwjgl.opengl.GL15C;
-import org.lwjgl.opengl.GL20C;
-import org.lwjgl.opengl.GL30C;
-import org.lwjgl.opengl.GL32C;
-import org.lwjgl.opengl.GL33C;
-import org.lwjgl.opengl.GL43C;
+import org.lwjgl.opengl.*;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 
 import java.lang.ref.WeakReference;
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
-/** OpenGL Hi-Z culling for the static opaque block batches of a 26.3 terrain preview. */
+/**
+ * OpenGL Hi-Z culling for the static opaque block batches of a 26.3 terrain preview.
+ */
 final class GpuTerrainOcclusion implements SceneTerrainGpu {
-    /** Maximum combined bytes of the extra resident vertex and index buffers. */
+    /**
+     * Maximum combined bytes of the extra resident vertex and index buffers.
+     */
     private static final long GEOMETRY_BUDGET = 256L * 1024 * 1024;
-    /** Target maximum vertex plus index bytes per material batch, unless one section mesh alone is larger. */
+    /**
+     * Target maximum vertex plus index bytes per material batch, unless one section mesh alone is larger.
+     */
     private static final int PAGE_BYTES = 64 * 1024 * 1024;
-    /** Compute workgroup size in the X direction for section commands. */
+    /**
+     * Compute workgroup size in the X direction for section commands.
+     */
     private static final int CULL_GROUP = 64;
-    /** Compute workgroup width and height for the depth reducer. */
+    /**
+     * Compute workgroup width and height for the depth reducer.
+     */
     private static final int REDUCE_GROUP = 8;
-    /** Cached uniforms and programs for reduction and visibility. */
+    /**
+     * Cached uniforms and programs for reduction and visibility.
+     */
     private final ReduceProgram reduce;
     private final CullProgram cull;
-    /** Previous GL SSBO bindings restored after dispatch. */
+    /**
+     * Previous GL SSBO bindings restored after dispatch.
+     */
     private final int[] storageBindings = new int[4];
-    /** Indexed storage binding offsets and lengths in bytes. */
+    /**
+     * Indexed storage binding offsets and lengths in bytes.
+     */
     private final long[] storageOffsets = new long[4], storageLengths = new long[4];
-    /** Pyramid width, height and start offset in cells, repeated for each level. */
+    /**
+     * Pyramid width, height and start offset in cells, repeated for each level.
+     */
     private final int[] pyramid = new int[TerrainIndirectData.MAX_LEVELS * 3];
-    /** Cached terrain identity, or null before the first bake. */
+    /**
+     * Cached terrain identity, or null before the first bake.
+     */
     private WeakReference<StructureNode> owner;
-    /** Block geometry revision used by the most recent preparation. */
+    /**
+     * Block geometry revision used by the most recent preparation.
+     */
     private long revision;
-    /** Block cache whose material/shading mode produced the current batch. */
+    /**
+     * Block cache whose material/shading mode produced the current batch.
+     */
     private SceneBlockMeshes source;
-    /** Resource generation used by the current meshes. */
+    /**
+     * Resource generation used by the current meshes.
+     */
     private long resourceRevision;
-    /** GPU pages matched by material and spatial region across revisions. */
+    /**
+     * GPU pages matched by material and spatial region across revisions.
+     */
     private Map<TerrainPackingPlan.PageKey, GpuPage> pages = Map.of();
-    /** Batches visible to the scene renderer. */
+    /**
+     * Batches visible to the scene renderer.
+     */
     private List<Batch> batches = List.of();
-    /** Compute input buffers in the same order as batches. */
+    /**
+     * Compute input buffers in the same order as batches.
+     */
     private List<GpuBuffer> candidates = List.of();
-    /** Sections that still contain geometry needing the ordinary color renderer. */
+    /**
+     * Sections that still contain geometry needing the ordinary color renderer.
+     */
     private List<StructureNode.Section> unbatched = List.of();
-    /** Sections whose opaque geometry was included in the current batches. */
+    /**
+     * Sections whose opaque geometry was included in the current batches.
+     */
     private Set<StructureNode.Section> packedOpaque = Set.of();
-    /** Scratch hierarchy in reversed window-depth values. */
+    /**
+     * Scratch hierarchy in reversed window-depth values.
+     */
     private int depthBuffer;
-    /** Number of floats currently allocated for the hierarchy. */
+    /**
+     * Number of floats currently allocated for the hierarchy.
+     */
     private int depthCapacity;
-    /** Whether the prior indirect commands have been initialized by the cull pass. */
+    /**
+     * Whether the prior indirect commands have been initialized by the cull pass.
+     */
     private boolean hasSeed;
+
+    /**
+     * Takes ownership of the two linked programs.
+     *
+     * @param reduceProgram depth reducer program ID
+     * @param cullProgram   candidate culling program ID
+     */
+    private GpuTerrainOcclusion(int reduceProgram, int cullProgram) {
+        reduce = new ReduceProgram(reduceProgram, uniform(reduceProgram, "Source"), uniform(reduceProgram, "Destination"));
+        cull = new CullProgram(cullProgram, uniform(cullProgram, "Clip"), uniform(cullProgram, "ViewSize"),
+                uniform(cullProgram, "TargetSize"), uniform(cullProgram, "Count"), uniform(cullProgram, "Levels"),
+                uniform(cullProgram, "Pyramid[0]"));
+    }
 
     /**
      * Attempts to compile the compute programs on OpenGL, with the ordinary section path as a fallback.
@@ -108,19 +148,106 @@ final class GpuTerrainOcclusion implements SceneTerrainGpu {
     }
 
     /**
-     * Takes ownership of the two linked programs.
+     * Uploads one material page and initializes its independent indirect draw ranges.
      *
-     * @param reduceProgram depth reducer program ID
-     * @param cullProgram candidate culling program ID
+     * @param page geometry and buffer sizes selected for a region
+     * @return uploaded page with an empty seed command buffer
      */
-    private GpuTerrainOcclusion(int reduceProgram, int cullProgram) {
-        reduce = new ReduceProgram(reduceProgram, uniform(reduceProgram, "Source"), uniform(reduceProgram, "Destination"));
-        cull = new CullProgram(cullProgram, uniform(cullProgram, "Clip"), uniform(cullProgram, "ViewSize"),
-                uniform(cullProgram, "TargetSize"), uniform(cullProgram, "Count"), uniform(cullProgram, "Levels"),
-                uniform(cullProgram, "Pyramid[0]"));
+    private static GpuPage packPage(TerrainPackingPlan.Page page) {
+        List<Mesh3D> group = page.meshes();
+        int commandBytes = group.size() * TerrainIndirectData.COMMAND_BYTES;
+        int candidateBytes = group.size() * TerrainIndirectData.CANDIDATE_BYTES;
+        ByteBuffer staging = MemoryUtil.memAlloc(Math.max(Math.max(page.vertexBytes(), page.indexBytes()), candidateBytes));
+        GpuBuffer vertices = null, indices = null, bounds = null, seed = null, late = null;
+        try {
+            var device = RenderSystem.getDevice();
+            for (Mesh3D mesh : group) SceneMeshData.writeVertices(mesh, staging);
+            staging.flip();
+            vertices = device.createBuffer(() -> "UniGUI terrain vertices", GpuBuffer.USAGE_VERTEX, staging);
+            staging.clear();
+            for (Mesh3D mesh : group) SceneMeshData.writeIndices(mesh, staging);
+            staging.flip();
+            indices = device.createBuffer(() -> "UniGUI terrain indices", GpuBuffer.USAGE_INDEX, staging);
+            staging.clear();
+            int first = 0, base = 0;
+            for (Mesh3D mesh : group) {
+                TerrainIndirectData.writeCandidate(staging, mesh, first, base);
+                first += mesh.indexCount();
+                base += mesh.vertexCount();
+            }
+            staging.flip();
+            bounds = device.createBuffer(() -> "UniGUI terrain candidates", GpuBuffer.USAGE_COPY_DST, staging);
+            staging.clear();
+            for (int offset = 0; offset < commandBytes; offset += Integer.BYTES) staging.putInt(0);
+            staging.flip();
+            seed = device.createBuffer(() -> "UniGUI terrain seed draws", GpuBuffer.USAGE_INDIRECT_PARAMETERS, staging);
+            late = device.createBuffer(() -> "UniGUI terrain late draws", GpuBuffer.USAGE_INDIRECT_PARAMETERS, commandBytes);
+            return new GpuPage(page, new Batch(page.key().region().material(), vertices.slice(), indices, seed, late, group.size()), bounds);
+        } catch (RuntimeException | Error failure) {
+            if (vertices != null) vertices.close();
+            if (indices != null) indices.close();
+            if (bounds != null) bounds.close();
+            if (seed != null) seed.close();
+            if (late != null) late.close();
+            throw failure;
+        } finally {
+            MemoryUtil.memFree(staging);
+        }
     }
 
-    /** {@inheritDoc} */
+    /**
+     * Binds a RenderPearl buffer to a compute binding point.
+     *
+     * @param binding shader binding index
+     * @param buffer  RenderPearl OpenGL buffer
+     */
+    private static void bindStorage(int binding, GpuBuffer buffer) {
+        GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, binding, ((GlBuffer) buffer).handle());
+    }
+
+    /**
+     * Builds a compute-only GLSL program.
+     *
+     * @param source compute shader source
+     * @return linked GL program
+     * @throws IllegalStateException if the driver rejects compilation or linking
+     */
+    private static int compile(String source) {
+        int shader = GL20C.glCreateShader(GL43C.GL_COMPUTE_SHADER);
+        int program = 0;
+        try {
+            GL20C.glShaderSource(shader, source);
+            GL20C.glCompileShader(shader);
+            if (GL20C.glGetShaderi(shader, GL20C.GL_COMPILE_STATUS) == GL11C.GL_FALSE) {
+                throw new IllegalStateException(GL20C.glGetShaderInfoLog(shader));
+            }
+            program = GL20C.glCreateProgram();
+            GL20C.glAttachShader(program, shader);
+            GL20C.glLinkProgram(program);
+            if (GL20C.glGetProgrami(program, GL20C.GL_LINK_STATUS) == GL11C.GL_FALSE) {
+                throw new IllegalStateException(GL20C.glGetProgramInfoLog(program));
+            }
+            return program;
+        } catch (RuntimeException | Error failure) {
+            if (program != 0) GL20C.glDeleteProgram(program);
+            throw failure;
+        } finally {
+            GL20C.glDeleteShader(shader);
+        }
+    }
+
+    /**
+     * @param program linked GL compute program
+     * @param name    GLSL uniform name
+     * @return uniform location in the active program
+     */
+    private static int uniform(int program, String name) {
+        return GL20C.glGetUniformLocation(program, name);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public List<Batch> prepare(StructureNode structure, SceneBlockMeshes meshes) {
         long geometryRevision = structure.blockGeometryRevision();
@@ -220,10 +347,10 @@ final class GpuTerrainOcclusion implements SceneTerrainGpu {
     /**
      * Records the source of the currently published draw lists.
      *
-     * @param structure terrain owning the geometry
-     * @param meshes source mesh cache
+     * @param structure        terrain owning the geometry
+     * @param meshes           source mesh cache
      * @param geometryRevision current block geometry revision
-     * @param resources current model resource generation
+     * @param resources        current model resource generation
      */
     private void rememberInputs(StructureNode structure, SceneBlockMeshes meshes, long geometryRevision, long resources) {
         if (owner == null || !owner.refersTo(structure)) owner = new WeakReference<>(structure);
@@ -232,67 +359,25 @@ final class GpuTerrainOcclusion implements SceneTerrainGpu {
         resourceRevision = resources;
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public List<StructureNode.Section> unbatchedSections() {
         return unbatched;
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public boolean packsOpaque(StructureNode.Section section) {
         return packedOpaque.contains(section);
     }
 
     /**
-     * Uploads one material page and initializes its independent indirect draw ranges.
-     *
-     * @param page geometry and buffer sizes selected for a region
-     * @return uploaded page with an empty seed command buffer
+     * {@inheritDoc}
      */
-    private static GpuPage packPage(TerrainPackingPlan.Page page) {
-        List<Mesh3D> group = page.meshes();
-        int commandBytes = group.size() * TerrainIndirectData.COMMAND_BYTES;
-        int candidateBytes = group.size() * TerrainIndirectData.CANDIDATE_BYTES;
-        ByteBuffer staging = MemoryUtil.memAlloc(Math.max(Math.max(page.vertexBytes(), page.indexBytes()), candidateBytes));
-        GpuBuffer vertices = null, indices = null, bounds = null, seed = null, late = null;
-        try {
-            var device = RenderSystem.getDevice();
-            for (Mesh3D mesh : group) SceneMeshData.writeVertices(mesh, staging);
-            staging.flip();
-            vertices = device.createBuffer(() -> "UniGUI terrain vertices", GpuBuffer.USAGE_VERTEX, staging);
-            staging.clear();
-            for (Mesh3D mesh : group) SceneMeshData.writeIndices(mesh, staging);
-            staging.flip();
-            indices = device.createBuffer(() -> "UniGUI terrain indices", GpuBuffer.USAGE_INDEX, staging);
-            staging.clear();
-            int first = 0, base = 0;
-            for (Mesh3D mesh : group) {
-                TerrainIndirectData.writeCandidate(staging, mesh, first, base);
-                first += mesh.indexCount();
-                base += mesh.vertexCount();
-            }
-            staging.flip();
-            bounds = device.createBuffer(() -> "UniGUI terrain candidates", GpuBuffer.USAGE_COPY_DST, staging);
-            staging.clear();
-            for (int offset = 0; offset < commandBytes; offset += Integer.BYTES) staging.putInt(0);
-            staging.flip();
-            seed = device.createBuffer(() -> "UniGUI terrain seed draws", GpuBuffer.USAGE_INDIRECT_PARAMETERS, staging);
-            late = device.createBuffer(() -> "UniGUI terrain late draws", GpuBuffer.USAGE_INDIRECT_PARAMETERS, commandBytes);
-            return new GpuPage(page, new Batch(page.key().region().material(), vertices.slice(), indices, seed, late, group.size()), bounds);
-        } catch (RuntimeException | Error failure) {
-            if (vertices != null) vertices.close();
-            if (indices != null) indices.close();
-            if (bounds != null) bounds.close();
-            if (seed != null) seed.close();
-            if (late != null) late.close();
-            throw failure;
-        } finally {
-            MemoryUtil.memFree(staging);
-        }
-    }
-
-    /** {@inheritDoc} */
     @Override
     public void cull(UiGpu.Target target, Mat4View clip, float width, float height) {
         int program = GL11C.glGetInteger(GL20C.GL_CURRENT_PROGRAM);
@@ -389,16 +474,8 @@ final class GpuTerrainOcclusion implements SceneTerrainGpu {
     }
 
     /**
-     * Binds a RenderPearl buffer to a compute binding point.
-     *
-     * @param binding shader binding index
-     * @param buffer RenderPearl OpenGL buffer
+     * {@inheritDoc}
      */
-    private static void bindStorage(int binding, GpuBuffer buffer) {
-        GL30C.glBindBufferBase(GL43C.GL_SHADER_STORAGE_BUFFER, binding, ((GlBuffer) buffer).handle());
-    }
-
-    /** {@inheritDoc} */
     @Override
     public void draw(RenderPass pass, Batch batch, boolean seed) {
         if (seed && !hasSeed) return;
@@ -407,7 +484,9 @@ final class GpuTerrainOcclusion implements SceneTerrainGpu {
         pass.drawIndexedIndirect((seed ? batch.previous() : batch.late()).slice(), batch.count());
     }
 
-    /** Retires the old geometry after the graphics queue finishes using its commands. */
+    /**
+     * Retires the old geometry after the graphics queue finishes using its commands.
+     */
     private void retireBatches() {
         retireReplacedPages(Map.of());
         pages = Map.of();
@@ -430,7 +509,9 @@ final class GpuTerrainOcclusion implements SceneTerrainGpu {
         }
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public void close() {
         retireBatches();
@@ -440,68 +521,36 @@ final class GpuTerrainOcclusion implements SceneTerrainGpu {
     }
 
     /**
-     * Builds a compute-only GLSL program.
-     *
-     * @param source compute shader source
-     * @return linked GL program
-     * @throws IllegalStateException if the driver rejects compilation or linking
+     * @param id          GL program ID
+     * @param source      source level uniform location
+     * @param destination destination level uniform location
      */
-    private static int compile(String source) {
-        int shader = GL20C.glCreateShader(GL43C.GL_COMPUTE_SHADER);
-        int program = 0;
-        try {
-            GL20C.glShaderSource(shader, source);
-            GL20C.glCompileShader(shader);
-            if (GL20C.glGetShaderi(shader, GL20C.GL_COMPILE_STATUS) == GL11C.GL_FALSE) {
-                throw new IllegalStateException(GL20C.glGetShaderInfoLog(shader));
-            }
-            program = GL20C.glCreateProgram();
-            GL20C.glAttachShader(program, shader);
-            GL20C.glLinkProgram(program);
-            if (GL20C.glGetProgrami(program, GL20C.GL_LINK_STATUS) == GL11C.GL_FALSE) {
-                throw new IllegalStateException(GL20C.glGetProgramInfoLog(program));
-            }
-            return program;
-        } catch (RuntimeException | Error failure) {
-            if (program != 0) GL20C.glDeleteProgram(program);
-            throw failure;
-        } finally {
-            GL20C.glDeleteShader(shader);
-        }
+    private record ReduceProgram(int id, int source, int destination) {
     }
 
     /**
-     * @param program linked GL compute program
-     * @param name GLSL uniform name
-     * @return uniform location in the active program
+     * @param id         GL program ID
+     * @param clip       canonical local-to-clip matrix uniform location
+     * @param viewSize   scene viewport dimensions uniform location
+     * @param targetSize attachment dimensions uniform location
+     * @param count      candidate count uniform location
+     * @param levels     level count uniform location
+     * @param pyramid    level layout uniform location
      */
-    private static int uniform(int program, String name) {
-        return GL20C.glGetUniformLocation(program, name);
+    private record CullProgram(int id, int clip, int viewSize, int targetSize, int count, int levels, int pyramid) {
     }
-
-    /** @param id GL program ID
-     *  @param source source level uniform location
-     *  @param destination destination level uniform location */
-    private record ReduceProgram(int id, int source, int destination) {}
-
-    /** @param id GL program ID
-     *  @param clip canonical local-to-clip matrix uniform location
-     *  @param viewSize scene viewport dimensions uniform location
-     *  @param targetSize attachment dimensions uniform location
-     *  @param count candidate count uniform location
-     *  @param levels level count uniform location
-     *  @param pyramid level layout uniform location */
-    private record CullProgram(int id, int clip, int viewSize, int targetSize, int count, int levels, int pyramid) {}
 
     /**
      * Owns the buffers for one retained page of packed geometry.
      *
-     * @param plan mesh identities for reuse checks
-     * @param batch vertex, index and indirect draw buffers
+     * @param plan       mesh identities for reuse checks
+     * @param batch      vertex, index and indirect draw buffers
      * @param candidates bounds and index ranges read by the culling shader
      */
     private record GpuPage(TerrainPackingPlan.Page plan, Batch batch, GpuBuffer candidates) {
-        /** Releases the page after its last GPU use. */
+        /**
+         * Releases the page after its last GPU use.
+         */
         private void close() {
             batch.vertices().buffer().close();
             batch.indices().close();

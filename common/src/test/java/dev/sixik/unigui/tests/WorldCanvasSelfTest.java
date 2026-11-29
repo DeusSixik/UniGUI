@@ -21,6 +21,18 @@ public final class WorldCanvasSelfTest {
         System.out.println("WorldCanvasSelfTest passed");
     }
 
+    private static void assertClose(float expected, float actual, String message) {
+        if (Math.abs(expected - actual) > EPSILON) {
+            throw new AssertionError(message + ": expected " + expected + ", got " + actual);
+        }
+    }
+
+    private static void assertTrue(boolean value, String message) {
+        if (!value) {
+            throw new AssertionError(message);
+        }
+    }
+
     private void run() {
         projectionUsesCanvasOriginAndViewportOffset();
         anchorsArrangeAsFixedSizeScreenWidgets();
@@ -291,18 +303,6 @@ public final class WorldCanvasSelfTest {
         assertTrue(ribbon.cacheRebuilds() == 0 && ribbon.cacheHits() == 1,
                 "offscreen ribbon should hit sentinel cache, rebuilds="
                         + ribbon.cacheRebuilds() + " hits=" + ribbon.cacheHits());
-    }
-
-    private static void assertClose(float expected, float actual, String message) {
-        if (Math.abs(expected - actual) > EPSILON) {
-            throw new AssertionError(message + ": expected " + expected + ", got " + actual);
-        }
-    }
-
-    private static void assertTrue(boolean value, String message) {
-        if (!value) {
-            throw new AssertionError(message);
-        }
     }
 
     private static final class ChangeCapture {

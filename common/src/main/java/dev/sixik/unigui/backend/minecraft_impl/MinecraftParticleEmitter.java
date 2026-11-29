@@ -1,13 +1,6 @@
 package dev.sixik.unigui.backend.minecraft_impl;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.docs.WikiThrows;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.scene.SceneNode;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -207,30 +200,6 @@ public final class MinecraftParticleEmitter extends SceneNode {
     }
 
     /**
-     * Configures soft, camera-facing particle billboards. If the opaque surface is at view distance
-     * {@code s} and the sprite is at {@code p}, alpha is multiplied by
-     * {@code smoothstep(0, fadeDistance, s - p) * opacity}. Clear depth leaves alpha at its configured opacity.
-     *
-     * @param fadeDistance positive separation in scene blocks along the view axis
-     * @param widthScale   positive multiplier for the sprite's native width
-     * @param heightScale  positive multiplier for the sprite's native height
-     * @param opacity      alpha multiplier, between zero and one inclusive
-     */
-    public record SoftParticles(float fadeDistance, float widthScale, float heightScale, float opacity) {
-        /**
-         * Validates the depth transition and billboard settings.
-         *
-         * @throws IllegalArgumentException if an argument is nonfinite or outside its range
-         */
-        public SoftParticles {
-            if (!Float.isFinite(fadeDistance) || fadeDistance <= 0 || !Float.isFinite(widthScale) || widthScale <= 0
-                    || !Float.isFinite(heightScale) || heightScale <= 0 || !(opacity >= 0 && opacity <= 1)) {
-                throw new IllegalArgumentException("Invalid soft particle settings");
-            }
-        }
-    }
-
-    /**
      * @return exclusive upper index of births at the current sample
      */
     int emissionLimit() {
@@ -256,6 +225,30 @@ public final class MinecraftParticleEmitter extends SceneNode {
      */
     double age(int index) {
         return seconds - schedule.birth(index);
+    }
+
+    /**
+     * Configures soft, camera-facing particle billboards. If the opaque surface is at view distance
+     * {@code s} and the sprite is at {@code p}, alpha is multiplied by
+     * {@code smoothstep(0, fadeDistance, s - p) * opacity}. Clear depth leaves alpha at its configured opacity.
+     *
+     * @param fadeDistance positive separation in scene blocks along the view axis
+     * @param widthScale   positive multiplier for the sprite's native width
+     * @param heightScale  positive multiplier for the sprite's native height
+     * @param opacity      alpha multiplier, between zero and one inclusive
+     */
+    public record SoftParticles(float fadeDistance, float widthScale, float heightScale, float opacity) {
+        /**
+         * Validates the depth transition and billboard settings.
+         *
+         * @throws IllegalArgumentException if an argument is nonfinite or outside its range
+         */
+        public SoftParticles {
+            if (!Float.isFinite(fadeDistance) || fadeDistance <= 0 || !Float.isFinite(widthScale) || widthScale <= 0
+                    || !Float.isFinite(heightScale) || heightScale <= 0 || !(opacity >= 0 && opacity <= 1)) {
+                throw new IllegalArgumentException("Invalid soft particle settings");
+            }
+        }
     }
 
     /**

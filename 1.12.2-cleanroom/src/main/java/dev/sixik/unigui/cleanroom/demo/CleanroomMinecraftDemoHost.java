@@ -1,20 +1,15 @@
 package dev.sixik.unigui.cleanroom.demo;
 
+import dev.sixik.unigui.api.scene.BlockNode;
+import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.backend.shared.LegacyFurnaceDemo;
+import dev.sixik.unigui.demo.ui.minecraft.DemoMinecraftHost;
 import dev.sixik.unigui.demo.ui.scene.SceneShowcase;
 import dev.sixik.unigui.demo.ui.scene.SceneTutorialPlayer;
-import dev.sixik.unigui.api.scene.BlockNode;
-import dev.sixik.unigui.backend.shared.LegacyFurnaceDemo;
+import dev.sixik.unigui.widgets.feedback.OverlayLayer;
+import dev.sixik.unigui.widgets.minecraft.*;
 import net.minecraft.block.BlockFurnace;
 import net.minecraft.block.BlockStoneBrick;
-import net.minecraft.util.EnumFacing;
-import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.demo.ui.minecraft.DemoMinecraftHost;
-import dev.sixik.unigui.widgets.feedback.OverlayLayer;
-import dev.sixik.unigui.widgets.minecraft.MinecraftBlockPreviewWidget;
-import dev.sixik.unigui.widgets.minecraft.MinecraftEntityPreviewWidget;
-import dev.sixik.unigui.widgets.minecraft.MinecraftItemPreviewWidget;
-import dev.sixik.unigui.widgets.minecraft.MinecraftItemTooltip;
-import dev.sixik.unigui.widgets.minecraft.MinecraftWidgets;
 import net.minecraft.client.Minecraft;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Enchantments;
@@ -22,6 +17,7 @@ import net.minecraft.init.Items;
 import net.minecraft.init.PotionTypes;
 import net.minecraft.item.ItemStack;
 import net.minecraft.potion.PotionUtils;
+import net.minecraft.util.EnumFacing;
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.fml.common.registry.EntityEntry;
 import net.minecraftforge.fml.common.registry.ForgeRegistries;
@@ -33,6 +29,35 @@ import java.util.function.Consumer;
  * Maps the version-neutral samples of the demo gallery to Minecraft 1.12.2 items, blocks and entities.
  */
 public final class CleanroomMinecraftDemoHost implements DemoMinecraftHost {
+    private static MinecraftEntityPreviewWidget entityPreview(String label, String id) {
+        EntityEntry entry = ForgeRegistries.ENTITIES.getValue(new ResourceLocation(id));
+        return entry == null ? null : MinecraftWidgets.entityPreview(label, entry);
+    }
+
+    private static ItemStack stack(SampleItem item) {
+        return switch (item) {
+            case DIAMOND -> new ItemStack(Items.DIAMOND);
+            case IRON_INGOT -> new ItemStack(Items.IRON_INGOT);
+            case WORN_PICKAXE -> {
+                ItemStack worn = new ItemStack(Items.DIAMOND_PICKAXE);
+                worn.setItemDamage(900);
+                yield worn;
+            }
+            case HEALING_POTION ->
+                    PotionUtils.addPotionToItemStack(new ItemStack(Items.POTIONITEM), PotionTypes.HEALING);
+            case BOW -> new ItemStack(Items.BOW);
+            case EMERALD -> new ItemStack(Items.EMERALD);
+            case ENCHANTED_SWORD -> {
+                ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+                sword.addEnchantment(Enchantments.SHARPNESS, 3);
+                yield sword;
+            }
+            case CLOCK -> new ItemStack(Items.CLOCK);
+            case COMPASS -> new ItemStack(Items.COMPASS);
+            case CHEST -> new ItemStack(Blocks.CHEST);
+        };
+    }
+
     @Override
     public String platform() {
         return "Minecraft 1.12.2";
@@ -125,34 +150,5 @@ public final class CleanroomMinecraftDemoHost implements DemoMinecraftHost {
     @Override
     public Widget texturePicker(OverlayLayer overlay) {
         return MinecraftWidgets.texturePicker().overlayLayer(overlay);
-    }
-
-    private static MinecraftEntityPreviewWidget entityPreview(String label, String id) {
-        EntityEntry entry = ForgeRegistries.ENTITIES.getValue(new ResourceLocation(id));
-        return entry == null ? null : MinecraftWidgets.entityPreview(label, entry);
-    }
-
-    private static ItemStack stack(SampleItem item) {
-        return switch (item) {
-            case DIAMOND -> new ItemStack(Items.DIAMOND);
-            case IRON_INGOT -> new ItemStack(Items.IRON_INGOT);
-            case WORN_PICKAXE -> {
-                ItemStack worn = new ItemStack(Items.DIAMOND_PICKAXE);
-                worn.setItemDamage(900);
-                yield worn;
-            }
-            case HEALING_POTION ->
-                    PotionUtils.addPotionToItemStack(new ItemStack(Items.POTIONITEM), PotionTypes.HEALING);
-            case BOW -> new ItemStack(Items.BOW);
-            case EMERALD -> new ItemStack(Items.EMERALD);
-            case ENCHANTED_SWORD -> {
-                ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-                sword.addEnchantment(Enchantments.SHARPNESS, 3);
-                yield sword;
-            }
-            case CLOCK -> new ItemStack(Items.CLOCK);
-            case COMPASS -> new ItemStack(Items.COMPASS);
-            case CHEST -> new ItemStack(Blocks.CHEST);
-        };
     }
 }

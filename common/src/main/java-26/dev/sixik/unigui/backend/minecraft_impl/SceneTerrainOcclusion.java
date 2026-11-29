@@ -1,10 +1,6 @@
 package dev.sixik.unigui.backend.minecraft_impl;
 
-import dev.sixik.unigui.api.math.Aabb;
-import dev.sixik.unigui.api.math.Mat4View;
-import dev.sixik.unigui.api.math.MutableMat4;
-import dev.sixik.unigui.api.math.MutableVec3;
-import dev.sixik.unigui.api.math.Vec3View;
+import dev.sixik.unigui.api.math.*;
 import dev.sixik.unigui.api.scene.Scene;
 import dev.sixik.unigui.api.scene.StructureNode;
 import net.minecraft.world.level.block.RenderShape;
@@ -15,34 +11,65 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.WeakHashMap;
 
-/** Finds terrain sections that a perspective camera could see through connected non-opaque cells. */
+/**
+ * Finds terrain sections that a perspective camera could see through connected non-opaque cells.
+ */
 final class SceneTerrainOcclusion {
-    /** Bounds the dense section grid, including empty sections between occupied ones. */
+    /**
+     * Bounds the dense section grid, including empty sections between occupied ones.
+     */
     private static final int MAX_SECTIONS = 32 * 32 * 32;
-    /** Bounds the near-plane safety scan to this many cells per axis. */
+    /**
+     * Bounds the near-plane safety scan to this many cells per axis.
+     */
     private static final int MAX_NEAR_SPAN = 4;
-    /** Margin in local block units for rounding at near-plane cell boundaries. */
+    /**
+     * Margin in local block units for rounding at near-plane cell boundaries.
+     */
     private static final double CLIP_MARGIN = 1e-5;
-    /** The cache does not retain a structure or its scene after the viewport releases it. */
+    /**
+     * The cache does not retain a structure or its scene after the viewport releases it.
+     */
     private final WeakHashMap<StructureNode, GridCache> grids = new WeakHashMap<>();
-    /** Cached flood fills for section identity and revision, even when the scene grid changes. */
+    /**
+     * Cached flood fills for section identity and revision, even when the scene grid changes.
+     */
     private final WeakHashMap<StructureNode.Section, SectionCache> sections = new WeakHashMap<>();
-    /** Shared voxel flood-fill workspace used on the render thread. */
+    /**
+     * Shared voxel flood-fill workspace used on the render thread.
+     */
     private final TerrainSectionLinks.Builder builder = new TerrainSectionLinks.Builder();
-    /** World-to-structure affine transform. */
+    /**
+     * World-to-structure affine transform.
+     */
     private final MutableMat4 inverseWorld = new MutableMat4();
-    /** Canonical clip space to structure-local homogeneous coordinates. */
+    /**
+     * Canonical clip space to structure-local homogeneous coordinates.
+     */
     private final MutableMat4 inverseClip = new MutableMat4();
-    /** Camera position in structure-local block units. */
+    /**
+     * Camera position in structure-local block units.
+     */
     private final MutableVec3 cameraLocal = new MutableVec3();
+
+    /**
+     * Accepts only full opaque model blocks as occluders. Other cells can connect sections.
+     *
+     * @param value platform block state or null for air
+     * @return true if the cell can block a visibility path
+     */
+    static boolean isOpaque(Object value) {
+        return value instanceof BlockState state && state.isSolidRender()
+                && state.getRenderShape() == RenderShape.MODEL && state.getFluidState().isEmpty();
+    }
 
     /**
      * Resolves a conservative visible set for a camera with a valid origin inside the terrain.
      *
-     * @param structure terrain with opaque models that occupy their entire cell
-     * @param world structure-local to world transform
+     * @param structure      terrain with opaque models that occupy their entire cell
+     * @param world          structure-local to world transform
      * @param viewProjection world to canonical clip space, with near depth at -1
-     * @param eye world-space perspective camera position
+     * @param eye            world-space perspective camera position
      * @return cached visibility, or null when frustum-only rendering is required
      */
     Grid visible(StructureNode structure, Mat4View world, Mat4View viewProjection, Vec3View eye) {
@@ -77,8 +104,8 @@ final class SceneTerrainOcclusion {
      * {@code P * V} is viewProjection, {@code M} is world, and {@code w} is the result's homogeneous component.
      * If it touches a solid cell, clipping could expose disconnected geometry behind that cell.
      *
-     * @param grid section data used to check cells in the near-plane volume
-     * @param world local-to-world matrix
+     * @param grid           section data used to check cells in the near-plane volume
+     * @param world          local-to-world matrix
      * @param viewProjection world-to-clip matrix
      * @return true if the segment from the eye to any near-plane point stays in non-opaque cells
      */
@@ -96,9 +123,12 @@ final class SceneTerrainOcclusion {
                 double y = inverseClip.transformComponent(1, sx, sy, -1, 1) / w;
                 double z = inverseClip.transformComponent(2, sx, sy, -1, 1) / w;
                 if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) return false;
-                minX = Math.min(minX, x); maxX = Math.max(maxX, x);
-                minY = Math.min(minY, y); maxY = Math.max(maxY, y);
-                minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z);
+                minX = Math.min(minX, x);
+                maxX = Math.max(maxX, x);
+                minY = Math.min(minY, y);
+                maxY = Math.max(maxY, y);
+                minZ = Math.min(minZ, z);
+                maxZ = Math.max(maxZ, z);
             }
         }
         if (maxX - minX >= MAX_NEAR_SPAN - 1 || maxY - minY >= MAX_NEAR_SPAN - 1
@@ -127,9 +157,12 @@ final class SceneTerrainOcclusion {
         for (StructureNode.Section section : source) {
             if (section.minBlockY() > topY) continue;
             int x = section.minBlockX() >> 4, y = section.minBlockY() >> 4, z = section.minBlockZ() >> 4;
-            minX = Math.min(minX, x); maxX = Math.max(maxX, x);
-            minY = Math.min(minY, y); maxY = Math.max(maxY, y);
-            minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z);
+            minX = Math.min(minX, x);
+            maxX = Math.max(maxX, x);
+            minY = Math.min(minY, y);
+            maxY = Math.max(maxY, y);
+            minZ = Math.min(minZ, z);
+            maxZ = Math.max(maxZ, z);
         }
         if (minX > maxX) return null;
         int width = maxX - minX + 1, height = maxY - minY + 1, depth = maxZ - minZ + 1;
@@ -148,77 +181,91 @@ final class SceneTerrainOcclusion {
      * Retrieves voxel connectivity and builds it on demand when geometry or the cutoff changes.
      *
      * @param section occupied section, or null for open air
-     * @param topY inclusive visible Y in block units
+     * @param topY    inclusive visible Y in block units
      * @return links for this revision
      */
     private TerrainSectionLinks links(StructureNode.Section section, int topY) {
         if (section == null) return TerrainSectionLinks.OPEN;
         int lastLayer = (int) Math.min(15L, (long) topY - section.minBlockY());
         SectionCache cached = sections.get(section);
-        if (cached != null && cached.revision == section.revision() && cached.lastLayer == lastLayer) return cached.links;
+        if (cached != null && cached.revision == section.revision() && cached.lastLayer == lastLayer)
+            return cached.links;
         var links = builder.build(section, lastLayer);
         sections.put(section, new SectionCache(section.revision(), lastLayer, links));
         return links;
     }
 
     /**
-     * Accepts only full opaque model blocks as occluders. Other cells can connect sections.
-     *
-     * @param value platform block state or null for air
-     * @return true if the cell can block a visibility path
+     * @param scene    weak owner identity
+     * @param revision revision of scene content when the grid was populated
+     * @param grid     section grid, or null when it would exceed the capacity
      */
-    static boolean isOpaque(Object value) {
-        return value instanceof BlockState state && state.isSolidRender()
-                && state.getRenderShape() == RenderShape.MODEL && state.getFluidState().isEmpty();
+    private record GridCache(WeakReference<Scene> scene, long revision, Grid grid) {
     }
 
     /**
-     * @param scene weak owner identity
-     * @param revision revision of scene content when the grid was populated
-     * @param grid section grid, or null when it would exceed the capacity
+     * @param revision  section geometry revision
+     * @param lastLayer last eligible local Y, inclusive
+     * @param links     open voxel connectivity
      */
-    private record GridCache(WeakReference<Scene> scene, long revision, Grid grid) {}
+    private record SectionCache(long revision, int lastLayer, TerrainSectionLinks links) {
+    }
 
     /**
-     * @param revision section geometry revision
-     * @param lastLayer last eligible local Y, inclusive
-     * @param links open voxel connectivity
+     * Dense local grid and allocation-free traversal state for one structure.
      */
-    private record SectionCache(long revision, int lastLayer, TerrainSectionLinks links) {}
-
-    /** Dense local grid and allocation-free traversal state for one structure. */
     final class Grid {
-        /** First section on each axis in structure-local section coordinates. */
+        /**
+         * First section on each axis in structure-local section coordinates.
+         */
         private final int minX, minY, minZ;
-        /** Section count along each axis and the size of one horizontal plane. */
+        /**
+         * Section count along each axis and the size of one horizontal plane.
+         */
         private final int width, height, depth, plane;
-        /** Inclusive visible layer in block units. */
+        /**
+         * Inclusive visible layer in block units.
+         */
         private final int topY;
-        /** Sections in Y/Z/X order, with null indicating empty space. */
+        /**
+         * Sections in Y/Z/X order, with null indicating empty space.
+         */
         private final StructureNode.Section[] contents;
-        /** Per-grid references to lazily resolved connectivity, indexed the same way as contents. */
+        /**
+         * Per-grid references to lazily resolved connectivity, indexed the same way as contents.
+         */
         private final TerrainSectionLinks[] connectivity;
-        /** One bit for each visited entrance face. */
+        /**
+         * One bit for each visited entrance face.
+         */
         private final byte[] arrived;
-        /** One bit for each exit face queued from this section. */
+        /**
+         * One bit for each exit face queued from this section.
+         */
         private final byte[] sent;
-        /** Marks reached sections and adjacent sections whose models can overhang. */
+        /**
+         * Marks reached sections and adjacent sections whose models can overhang.
+         */
         private final boolean[] keep;
-        /** Queue of packed section indices and incoming faces. */
+        /**
+         * Queue of packed section indices and incoming faces.
+         */
         private final int[] queue;
-        /** Start section and its open face mask for the most recent visibility traversal. */
+        /**
+         * Start section and its open face mask for the most recent visibility traversal.
+         */
         private int lastStart = -1, lastExits;
 
         /**
          * Preallocates traversal storage sized to one visit per section and entrance face.
          *
-         * @param minX minimum section X
-         * @param minY minimum section Y
-         * @param minZ minimum section Z
-         * @param width section count along X
+         * @param minX   minimum section X
+         * @param minY   minimum section Y
+         * @param minZ   minimum section Z
+         * @param width  section count along X
          * @param height section count along Y
-         * @param depth section count along Z
-         * @param topY inclusive visible block Y
+         * @param depth  section count along Z
+         * @param topY   inclusive visible block Y
          */
         private Grid(int minX, int minY, int minZ, int width, int height, int depth, int topY) {
             this.minX = minX;
@@ -286,7 +333,7 @@ final class SceneTerrainOcclusion {
          * can enter any opening on the opposite face. A straight ray moves monotonically along each
          * axis, so traversal may move out from the start or stay on its plane along that axis.
          *
-         * @param start index of the camera section
+         * @param start      index of the camera section
          * @param startExits mask of faces connected to the camera cell
          */
         private void traverse(int start, int startExits) {
