@@ -15,6 +15,7 @@
             <option value="$PROJECT_DIR$/core" />
             <option value="$PROJECT_DIR$/demo" />
             <option value="$PROJECT_DIR$/editor" />
+            <option value="$PROJECT_DIR$/editor-kit" />
             <option value="$PROJECT_DIR$/fabric" />
             <option value="$PROJECT_DIR$/forge" />
             <option value="$PROJECT_DIR$/neoforge" />

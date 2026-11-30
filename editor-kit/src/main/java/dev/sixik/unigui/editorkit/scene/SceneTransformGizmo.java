@@ -283,6 +283,7 @@ public final class SceneTransformGizmo {
      * Parameters of the active transform gesture, or null.
      */
     private Drag drag;
+
     /**
      * Connects the gizmo to the camera and scene redraw requests.
      *
@@ -291,6 +292,7 @@ public final class SceneTransformGizmo {
     public SceneTransformGizmo(Scene3D viewport) {
         this(viewport, false);
     }
+
     /**
      * Creates handles whose visual changes refresh an independently drawn overlay.
      *

@@ -5,10 +5,12 @@ import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.display.Label;
+import dev.sixik.unigui.widgets.display.Separator;
 import dev.sixik.unigui.widgets.docking.DockTheme;
 import dev.sixik.unigui.widgets.docking.DockingRoot;
 import dev.sixik.unigui.widgets.feedback.ContextMenu;
 import dev.sixik.unigui.widgets.interaction.Button;
+import dev.sixik.unigui.widgets.interaction.Checkbox;
 import dev.sixik.unigui.widgets.interaction.NumberField;
 
 /**
@@ -111,6 +113,15 @@ public interface EditorTheme {
     }
 
     /**
+     * Styles the header and activation checkbox of an inspector component.
+     *
+     * @param header     background surface behind the component controls
+     * @param activation optional checkbox that controls component activity
+     */
+    default void styleInspectorHeader(Box header, Checkbox activation) {
+    }
+
+    /**
      * Creates a numeric input with the theme's control appearance.
      *
      * @return new field ready to configure and bind
@@ -174,5 +185,34 @@ public interface EditorTheme {
         button.onClick(event -> action.run());
         menu.item(button);
         button.layout(style -> style.width(width));
+    }
+
+    /**
+     * Adds a divider between groups of popup items.
+     *
+     * @param menu  owning menu
+     * @param width row width in UI units
+     */
+    default void addMenuSeparator(ContextMenu menu, float width) {
+        Separator separator = new Separator();
+        separator.color().setArgb(0xFF505050);
+        menu.separator(separator);
+        separator.layout(style -> style.width(Math.max(0, width - 4)));
+    }
+
+    /**
+     * Adds a trigger for a cascading popup submenu.
+     *
+     * @param menu    owning menu
+     * @param text    submenu label
+     * @param enabled whether the submenu can open
+     * @param width   row width in UI units
+     * @param submenu popup to attach to the row
+     */
+    default void addSubmenu(ContextMenu menu, String text, boolean enabled, float width, ContextMenu submenu) {
+        Button button = new Button(text + "  ▶");
+        button.enabled(enabled);
+        button.layout(style -> style.size(width, 20).flexGrow(0).flexShrink(0));
+        menu.submenu(button, submenu);
     }
 }

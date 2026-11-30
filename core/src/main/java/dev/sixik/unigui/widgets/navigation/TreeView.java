@@ -890,6 +890,15 @@ public class TreeView extends LinearBox {
         }
     }
 
+    /**
+     * Controls whether clicking a branch row toggles its expansion.
+     *
+     * @return whether to toggle the branch in addition to selecting it
+     */
+    protected boolean toggleExpansionOnRowClick() {
+        return true;
+    }
+
     @AiDoc(summary = "Row button component rendering an individual tree node line.")
     public static final class TreeRowButton extends Button {
         private final TreeView tree;
@@ -909,7 +918,7 @@ public class TreeView extends LinearBox {
             onClick(event -> {
                 // Клик по неселектабельному узлу (заголовок группы) не должен сбрасывать текущий выбор.
                 if (node.selectable()) tree.select(node);
-                if (node.hasChildren()) {
+                if (node.hasChildren() && tree.toggleExpansionOnRowClick()) {
                     node.toggleExpanded();
                 }
             });

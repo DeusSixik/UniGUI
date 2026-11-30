@@ -19,14 +19,12 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class SceneEditorViewportTest {
-    /** Tolerance for float screen projection and unprojection in scene units. */
+    /**
+     * Tolerance for float screen projection and unprojection in scene units.
+     */
     private static final float EPSILON = 1e-4f;
 
     @Test
@@ -110,14 +108,16 @@ class SceneEditorViewportTest {
         assertEquals(2, preview.scene().roots().get(0).position(new MutableVec3()).x(), EPSILON);
     }
 
-    /** Owns one scene and a viewport mounted at a nonzero origin. */
+    /**
+     * Owns one scene and a viewport mounted at a nonzero origin.
+     */
     private static final class Fixture {
         final SceneNode node = new SceneNode();
         final Scene scene = new Scene().addRoot(node);
+        final Scene3D viewport = new Scene3D(scene);
         final EditorHistory history = new EditorHistory(8);
         final EditorSelection<SceneNode> selection = new EditorSelection<>();
         final DefaultUIContext ui = new DefaultUIContext();
-        final Scene3D viewport = new Scene3D(scene);
         final SceneEditorViewport<SceneNode> editor;
         final InputHandle input;
         float endX;

@@ -21,8 +21,11 @@ import dev.sixik.unigui.widgets.feedback.WindowWidget;
 import dev.sixik.unigui.widgets.interaction.Button;
 import dev.sixik.unigui.widgets.interaction.TextArea;
 import dev.sixik.unigui.widgets.interaction.TextInput;
+import dev.sixik.unigui.widgets.navigation.Menu;
+import dev.sixik.unigui.widgets.navigation.MenuItem;
 
 import java.util.*;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -40,17 +43,22 @@ import java.util.function.Supplier;
  * }</pre>
  */
 @AiDoc(summary = "Docked editor shell with named panes, command menus and keyboard shortcuts.",
-        purpose = "Register each pane with a stable ID and a factory that gets the shared OverlayLayer. Register actions in CommandManager, then reference the IDs from menus or invoke them from toolbar widgets. A shell creates pane content once and retains it across preset changes. Mount root() in a UniScreen. The Window menu reopens registered panes.",
-        related = {"EditorLayout", "EditorTheme", "EditorInspector", "TerrainEditorScreen"},
+        purpose = "Register each pane with a stable ID and a factory that gets the shared OverlayLayer. Use Builder.menu(name, menu -> ...) to add command IDs, actions, separators and cascading submenus. Register shortcuts in CommandManager. The Window menu reopens registered panes and also displays entries configured by the application. A shell retains pane content across preset changes. Mount root() in a UniScreen.",
+        related = {"Menu", "MenuItem", "EditorLayout", "EditorTheme", "EditorInspector", "EditorProject", "TerrainEditorScreen"},
         examples = @AiDoc.Example(title = "Create a docked workspace", code = EditorShell.EXAMPLE))
 @WikiPage(title = "EditorShell", slug = "editor-shell", category = "<key:editor.kit.category>",
         summary = "<key:editor.kit.editor-shell.summary>", order = 10)
 @WikiSection(title = "<key:wiki.section.overview.title>", markdown = "<key:editor.kit.editor-shell.overview>", order = 10)
+@WikiSection(title = "<key:editor.kit.editor-shell.menus.title>",
+        markdown = "<key:editor.kit.editor-shell.menus>", order = 20)
 @WikiLink(label = "EditorLayout", target = "page:editor-layout")
+@WikiLink(label = "Menu", target = "page:menu")
 @WikiLink(label = "EditorTheme", target = "page:editor-theme")
 @WikiLink(label = "EditorInspector", target = "page:editor-inspector")
+@WikiLink(label = "EditorProject", target = "page:editor-project")
 @WikiLink(label = "Terrain Editor Demo", target = "page:terrain-editor-demo")
 @WikiExample(title = "Create a docked workspace", code = EditorShell.EXAMPLE)
+@WikiExample(title = "<key:editor.kit.editor-shell.menus.example>", code = EditorShell.MENU_EXAMPLE, order = 20)
 public final class EditorShell {
     /**
      * Shared documentation example with two panes and a keyboard command.
@@ -70,7 +78,20 @@ public final class EditorShell {
             Widget root = shell.root();
             """;
     /**
-     * Reserved top-level menu that reopens registered panels.
+     * Example of grouping actions and linking commands to a menu bar.
+     */
+    static final String MENU_EXAMPLE = """
+            EditorShell shell = EditorShell.builder().commands(commands)
+                    .menu("File", menu -> menu.command("save")
+                            .separator()
+                            .action("Close Editor", this::closeEditor))
+                    .menu("Edit", "undo", "redo")
+                    .menu("Window", menu -> menu.submenu("Layouts", layouts -> layouts
+                            .action("Reset Layout", this::resetLayout)))
+                    .build();
+            """;
+    /**
+     * Top-level menu that automatically lists registered panels.
      */
     private static final String WINDOW_MENU = "Window";
     /**
@@ -90,9 +111,9 @@ public final class EditorShell {
      */
     private final Map<String, Supplier<DockLayoutSnapshot>> layouts;
     /**
-     * Command IDs under each top-level menu.
+     * Snapshot of the items under each top-level menu.
      */
-    private final Map<String, List<String>> menus = new LinkedHashMap<>();
+    private final Map<String, List<MenuItem>> menus = new LinkedHashMap<>();
     /**
      * Root to mount in the hosting screen.
      */
@@ -110,9 +131,14 @@ public final class EditorShell {
      */
     private final EditorWorkspace workspace = new EditorWorkspace(dock, overlay);
     /**
+     * Most recently opened top-level menu for this shell.
+     */
+    private ContextMenu openedMenu;
+    /**
      * Last applied preset, or empty while using an unnamed layout.
      */
     private String currentLayout = "";
+
     /**
      * Creates the panels and assembles the editor root.
      *
@@ -123,7 +149,7 @@ public final class EditorShell {
         theme = builder.theme;
         panels = List.copyOf(builder.panels.values());
         layouts = new LinkedHashMap<>(builder.layouts);
-        builder.menus.forEach((name, ids) -> menus.put(name, List.copyOf(ids)));
+        builder.menus.forEach((name, menu) -> menus.put(name, menu.copy().items()));
         menus.putIfAbsent(WINDOW_MENU, List.of());
         for (Panel panel : panels) {
             Widget content = panel.content.apply(overlay);
@@ -315,26 +341,69 @@ public final class EditorShell {
     }
 
     /**
-     * Builds a menu from current command labels, key bindings and availability.
+     * Builds a menu using the current command labels, shortcuts, availability and check state.
      *
      * @param name top-level menu label
      * @return unattached popup menu
      */
-    public ContextMenu buildMenu(String name) {
-        ContextMenu menu = new ContextMenu();
-        theme.styleMenu(menu);
+    @WikiMethod(order = 50, summary = "<key:editor.kit.editor-shell.menus.build>")
+    @WikiReturn("<key:editor.kit.editor-shell.menus.popup>")
+    @AiDoc(order = 50, summary = "Builds the requested editor menu from its configuration and current commands.")
+    public ContextMenu buildMenu(@WikiParameter(description = "<key:editor.kit.editor-shell.menus.name>") String name) {
+        ContextMenu menu = newPopupMenu();
         float width = theme.menuWidth();
         if (WINDOW_MENU.equals(name)) {
             for (Panel panel : panels) {
                 theme.addMenuItem(menu, panel.title, "", true, width, () -> openPanel(panel.id));
             }
-        } else {
-            for (String id : menus.getOrDefault(name, List.of())) {
-                commands.command(id).ifPresent(command -> theme.addMenuItem(menu, command.label(),
-                        command.shortcutText(), command.enabled(), width, command::run));
+        }
+        addMenuItems(menu, menus.getOrDefault(name, List.of()), width);
+        return menu;
+    }
+
+    /**
+     * Creates a fresh popup styled by the active editor theme.
+     *
+     * @return empty popup
+     */
+    private ContextMenu newPopupMenu() {
+        ContextMenu menu = new ContextMenu();
+        theme.styleMenu(menu);
+        return menu;
+    }
+
+    /**
+     * Builds the configured rows and separates consecutive groups of available entries.
+     *
+     * @param popup popup receiving the rows
+     * @param items menu item definitions in display order
+     * @param width row width in UI units
+     */
+    private void addMenuItems(ContextMenu popup, List<MenuItem> items, float width) {
+        boolean separatorPending = popup.itemCount() > 0;
+        for (MenuItem item : items) {
+            if (item.kind() == MenuItem.Kind.SEPARATOR) {
+                separatorPending = popup.itemCount() > 0;
+                continue;
+            }
+            if (item.kind() == MenuItem.Kind.COMMAND
+                    && (item.commandId().isEmpty() || commands.command(item.commandId()).isEmpty())) continue;
+            if (separatorPending) {
+                theme.addMenuSeparator(popup, width);
+                separatorPending = false;
+            }
+            String label = item.resolvedLabel(commands);
+            boolean enabled = item.resolvedEnabled(commands);
+            if (item.kind() == MenuItem.Kind.SUBMENU) {
+                ContextMenu submenu = newPopupMenu();
+                if (item.submenu() != null) addMenuItems(submenu, item.submenu().items(), width);
+                theme.addSubmenu(popup, label, enabled && submenu.itemCount() > 0, width, submenu);
+            } else {
+                if (item.resolvedChecked(commands)) label = "✓ " + label;
+                theme.addMenuItem(popup, label, item.resolvedShortcutText(commands), enabled, width,
+                        () -> item.activate(commands));
             }
         }
-        return menu;
     }
 
     /**
@@ -345,6 +414,8 @@ public final class EditorShell {
      */
     public void openMenu(String name, RectView anchor) {
         ContextMenu menu = buildMenu(name);
+        if (openedMenu != null) openedMenu.close();
+        openedMenu = menu;
         overlay.addOverlay(menu);
         overlay.applyQueuedMutations();
         menu.openAt(anchor.x(), anchor.y() + anchor.height() + 2.0f);
@@ -465,9 +536,9 @@ public final class EditorShell {
          */
         private final Map<String, Supplier<DockLayoutSnapshot>> layouts = new LinkedHashMap<>();
         /**
-         * Menu labels and their command IDs in display order.
+         * Mutable menu definitions in display order.
          */
-        private final Map<String, List<String>> menus = new LinkedHashMap<>();
+        private final Map<String, Menu> menus = new LinkedHashMap<>();
         /**
          * Widgets before the first menu.
          */
@@ -573,13 +644,42 @@ public final class EditorShell {
          * @param name displayed menu label
          * @param ids  command IDs in menu order
          * @return this builder
+         * @throws IllegalArgumentException if the name is blank
          */
         public Builder menu(String name, String... ids) {
-            if (name == null || name.isBlank() || WINDOW_MENU.equals(name) && ids.length > 0) {
-                throw new IllegalArgumentException("Invalid editor menu: " + name);
-            }
-            menus.computeIfAbsent(name, key -> new ArrayList<>()).addAll(List.of(ids));
+            List<String> commands = List.of(ids);
+            return menu(name, menu -> commands.forEach(menu::command));
+        }
+
+        /**
+         * Creates or extends a top-level menu in the order of its first declaration.
+         * Window includes the registered panels before the configured items.
+         *
+         * @param name      displayed menu label
+         * @param configure adds actions, command IDs, separators or submenus
+         * @return this builder
+         * @throws IllegalArgumentException if the name is blank
+         * @throws NullPointerException     if the configuration callback is null
+         */
+        @AiDoc(summary = "Configures a top-level editor menu and appends to an existing menu of the same name.")
+        public Builder menu(String name, Consumer<Menu> configure) {
+            if (name == null || name.isBlank()) throw new IllegalArgumentException("Invalid editor menu: " + name);
+            Objects.requireNonNull(configure, "configure").accept(menus.computeIfAbsent(name, Menu::new));
             return this;
+        }
+
+        /**
+         * Appends the entries of an existing menu definition under its label.
+         * The shell copies the menu when built.
+         *
+         * @param menu menu model to include
+         * @return this builder
+         * @throws NullPointerException if the menu is null
+         */
+        @AiDoc(summary = "Includes an existing Menu definition in the editor menu bar.")
+        public Builder menu(Menu menu) {
+            List<MenuItem> entries = List.copyOf(Objects.requireNonNull(menu, "menu").items());
+            return menu(menu.label(), target -> entries.forEach(target::item));
         }
 
         /**

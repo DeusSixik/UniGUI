@@ -29,7 +29,6 @@ import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.graph.NodeGraph;
 import dev.sixik.unigui.widgets.graph.NodeGraphItem;
 import dev.sixik.unigui.widgets.interaction.Button;
-import dev.sixik.unigui.widgets.interaction.NumberField;
 import dev.sixik.unigui.widgets.rendering.Scene3D;
 
 import java.util.List;
@@ -79,6 +78,7 @@ public final class TerrainEditorScreen {
         commands.register("restore", "Restore Output", () -> graph.transact("Restore Output",
                 () -> graph.addItem(TerrainGraph.output()))).enabledWhen(() -> graph.item(TerrainGraph.OUTPUT) == null);
         commands.register("camera", "Reset Camera", preview::resetCamera);
+        Button close = EditorTheme.unity().toolbarButton("Close Demo");
         EditorShell shell = EditorShell.builder().title("Terrain Editor").commands(commands)
                 .menu("Edit", "undo", "redo")
                 .menu("Graph", "frame", "restore")
@@ -87,10 +87,13 @@ public final class TerrainEditorScreen {
                 .panel(new EditorShell.Panel("inspector", "Inspector", EditorWorkspace.Slot.RIGHT, overlay -> inspector))
                 .layout("Default", () -> new EditorLayout().center("preview").bottom(0.44f, "graph")
                         .right(0.26f, "inspector").build())
+                .menuBarTrailing(owner -> close)
                 .toolbar(EditorShell.Toolbar.LEFT, owner -> commandButton(owner, "frame", "Frame Graph"))
                 .toolbar(EditorShell.Toolbar.LEFT, owner -> commandButton(owner, "camera", "Reset Camera"))
                 .build();
-        return new UniScreen("UniGUI Terrain Editor", shell.root(), new DefaultUIContext());
+        UniScreen screen = new UniScreen("UniGUI Terrain Editor", shell.root(), new DefaultUIContext());
+        close.onClick(event -> screen.closeGui());
+        return screen;
     }
 
     /**
@@ -100,13 +103,16 @@ public final class TerrainEditorScreen {
      * @return inspector panel containing the current node's settings
      */
     private static VBox inspector(NodeGraph graph) {
-        EditorInspector<NodeGraphItem> noise = new EditorInspector<>();
-        VBox noiseSection = noise.section("Noise");
-        property(noise, noiseSection, "seed", "Seed", -1000000, 1000000, 1);
-        property(noise, noiseSection, "frequency", "Frequency", 0.025, 0.3, 0.005);
-        property(noise, noiseSection, "amplitude", "Amplitude", 0, 12, 0.25);
-        EditorInspector<NodeGraphItem> scale = new EditorInspector<>();
-        property(scale, scale.section("Height Scale"), "multiplier", "Multiplier", 0, 3, 0.05);
+        EditorInspector<NodeGraphItem> noise = EditorInspector.<NodeGraphItem>builder()
+                .section("Noise", section -> {
+                    property(section, "seed", "Seed", -1000000, 1000000, 1);
+                    property(section, "frequency", "Frequency", 0.025, 0.3, 0.005);
+                    property(section, "amplitude", "Amplitude", 0, 12, 0.25);
+                })
+                .build();
+        EditorInspector<NodeGraphItem> scale = EditorInspector.<NodeGraphItem>builder()
+                .section("Height Scale", section -> property(section, "multiplier", "Multiplier", 0, 3, 0.05))
+                .build();
 
         VBox panel = new VBox();
         panel.layout(style -> style.widthPercent(100).padding(10));
@@ -149,7 +155,6 @@ public final class TerrainEditorScreen {
     /**
      * Adds a numeric inspector field bound to the corresponding inline node editor.
      *
-     * @param inspector inspector owning the binding
      * @param section destination section
      * @param id port parameter ID
      * @param label field caption
@@ -157,12 +162,12 @@ public final class TerrainEditorScreen {
      * @param max maximum input value
      * @param step keyboard and drag step in parameter units
      */
-    private static void property(EditorInspector<NodeGraphItem> inspector, VBox section, String id,
+    private static void property(EditorInspector.SectionBuilder<NodeGraphItem> section, String id,
                                  String label, double min, double max, double step) {
-        NumberField field = EditorTheme.unity().numberField().range(min, max).step(step);
-        field.layout(style -> style.widthPercent(57));
-        inspector.addProperty(section, new EditorInspector.Property<>(label, node -> TerrainGraph.number(node, id),
-                (node, value) -> node.value(id, value)), EditorInspector.numberField(field));
+        section.number(label, node -> TerrainGraph.number(node, id), (node, value) -> node.value(id, value), field -> {
+            field.range(min, max).step(step);
+            field.layout(style -> style.widthPercent(57));
+        });
     }
 
     /**

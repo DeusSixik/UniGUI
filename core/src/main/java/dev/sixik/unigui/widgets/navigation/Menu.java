@@ -13,7 +13,11 @@ import dev.sixik.unigui.api.docs.WikiSection;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Consumer;
 
 /** Lightweight top-level or nested menu model used by {@link MenuBar}. */
 @AiDoc(summary = "Hierarchical menu model containing actions, commands, submenus, and separators for MenuBar.")
@@ -178,6 +182,51 @@ public final class Menu {
             Menu submenu
     ) {
         return item(MenuItem.submenu(submenu));
+    }
+
+    /**
+     * Builds a nested menu in place and appends it to this menu.
+     *
+     * @param label submenu label
+     * @param configure adds items to the submenu
+     * @return this menu
+     * @throws NullPointerException if the configuration callback is null
+     */
+    @AiDoc(summary = "Builds and appends a labeled submenu using a configuration callback.")
+    @WikiMethod(summary = "<key:menu.method.submenuConfigure>")
+    @WikiReturn("<key:menu.return.this>")
+    public Menu submenu(
+            @WikiParameter(description = "<key:menu.param.label>") String label,
+            @WikiParameter(description = "<key:menu.param.configure>") Consumer<Menu> configure) {
+        Menu child = new Menu(label);
+        Objects.requireNonNull(configure, "configure").accept(child);
+        return submenu(child);
+    }
+
+    /**
+     * Copies the menu structure and item options while retaining action callbacks and command IDs.
+     *
+     * @return independent copy of this menu and its submenus
+     * @throws IllegalArgumentException if a submenu refers to an ancestor
+     */
+    @AiDoc(summary = "Copies a menu and its submenus, retaining callback and command references.")
+    public Menu copy() {
+        return copy(new HashSet<>());
+    }
+
+    /**
+     * Copies a menu on the current path through the submenu tree.
+     *
+     * @param ancestors menus already being copied on this path
+     * @return copy of the menu
+     * @throws IllegalArgumentException if this menu is already on the path
+     */
+    Menu copy(Set<Menu> ancestors) {
+        if (!ancestors.add(this)) throw new IllegalArgumentException("Cyclic submenu: " + label);
+        Menu copy = new Menu(id, label);
+        for (MenuItem item : items) copy.item(item.copy(ancestors));
+        ancestors.remove(this);
+        return copy;
     }
 
         @AiDoc(summary = "Clears all items from this menu.")

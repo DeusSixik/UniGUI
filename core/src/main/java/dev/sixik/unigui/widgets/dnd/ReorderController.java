@@ -119,6 +119,8 @@ public final class ReorderController {
     private final MutableColor indicatorColor = new MutableColor(0.30f, 0.60f, 1.0f, 1.0f);
     private Orientation orientation = Orientation.VERTICAL;
     private Predicate<Widget> itemFilter = widget -> widget.visibility() != Visibility.COLLAPSED;
+    /** Optional validation of the proposed insertion, shared by preview and drop. */
+    private Predicate<ReorderEvent> reorderRule;
     private boolean acceptAll = true;
     private boolean internalOnly;
     private boolean autoApply = true;
@@ -241,6 +243,18 @@ public final class ReorderController {
     }
 
     /**
+     * Restricts which insertions can be previewed and applied.
+     *
+     * @param rule receives the proposed source and destination indices, or null to allow every insertion
+     * @return this controller
+     */
+    @AiDoc(summary = "Rejects a proposed reorder before showing its insertion indicator or applying the drop.")
+    public ReorderController reorderWhen(Predicate<ReorderEvent> rule) {
+        reorderRule = rule;
+        return this;
+    }
+
+    /**
      * Внешний вид линии вставки.
      *
      * @param color     цвет линии
@@ -332,6 +346,7 @@ public final class ReorderController {
         if (!accepts(session)) return;
 
         Insertion insertion = insertion(session);
+        if (reorderRule != null && !reorderRule.test(reorderEvent(session, insertion))) return;
         if (!insertion.noop()) {
             showIndicator(session, insertion.raw());
         }
@@ -345,15 +360,26 @@ public final class ReorderController {
 
         Insertion insertion = insertion(session);
         if (insertion.noop()) return;
+        ReorderEvent reorder = reorderEvent(session, insertion);
+        if (reorderRule != null && !reorderRule.test(reorder)) return;
 
         if (insertion.item() != null && autoApply && container instanceof PanelWidget panel) {
             panel.removeChild(insertion.item());
             panel.insertChild(insertion.to(), insertion.item());
             panel.applyQueuedMutations();
         }
-        ReorderEvent reorder = new ReorderEvent(container, session.payload(), insertion.item(),
-                insertion.from(), insertion.to());
         for (Consumer<ReorderEvent> listener : List.copyOf(listeners)) listener.accept(reorder);
+    }
+
+    /**
+     * Describes an insertion in container child coordinates.
+     *
+     * @param session active drag
+     * @param insertion proposed item and indices
+     * @return reorder proposal or result
+     */
+    private ReorderEvent reorderEvent(DragSession session, Insertion insertion) {
+        return new ReorderEvent(container, session.payload(), insertion.item(), insertion.from(), insertion.to());
     }
 
     private boolean accepts(DragSession session) {
@@ -409,39 +435,43 @@ public final class ReorderController {
     private void showIndicator(DragSession session, int rawIndex) {
         RectView containerBounds = container.layoutBounds();
         List<Widget> children = container.children();
-        List<Widget> eligible = new ArrayList<>();
-        for (Widget child : children) {
-            if (itemFilter.test(child)) eligible.add(child);
+        RectView previous = null;
+        RectView next = null;
+        for (int index = 0; index < children.size(); index++) {
+            Widget child = children.get(index);
+            if (!itemFilter.test(child)) continue;
+            if (index == rawIndex - 1) {
+                previous = child.layoutBounds();
+            } else if (index >= rawIndex) {
+                next = child.layoutBounds();
+                break;
+            }
         }
 
         if (orientation == Orientation.VERTICAL) {
             float lineY;
-            if (eligible.isEmpty()) {
+            if (previous == null && next == null) {
                 lineY = containerBounds.y() + containerBounds.height() * 0.5f;
-            } else if (rawIndex <= 0) {
-                lineY = eligible.get(0).layoutBounds().y();
-            } else if (rawIndex >= eligible.size()) {
-                lineY = eligible.get(eligible.size() - 1).layoutBounds().bottom();
+            } else if (previous == null) {
+                lineY = next.y();
+            } else if (next == null) {
+                lineY = previous.bottom();
             } else {
-                RectView prev = eligible.get(rawIndex - 1).layoutBounds();
-                RectView next = eligible.get(rawIndex).layoutBounds();
-                lineY = (prev.bottom() + next.y()) * 0.5f;
+                lineY = (previous.bottom() + next.y()) * 0.5f;
             }
             float x = containerBounds.x() + indicatorInset;
             float width = Math.max(0.0f, containerBounds.width() - indicatorInset * 2.0f);
             session.showIndicator(x, lineY - indicatorThickness * 0.5f, width, indicatorThickness, indicatorColor);
         } else {
             float lineX;
-            if (eligible.isEmpty()) {
+            if (previous == null && next == null) {
                 lineX = containerBounds.x() + containerBounds.width() * 0.5f;
-            } else if (rawIndex <= 0) {
-                lineX = eligible.get(0).layoutBounds().x();
-            } else if (rawIndex >= eligible.size()) {
-                lineX = eligible.get(eligible.size() - 1).layoutBounds().right();
+            } else if (previous == null) {
+                lineX = next.x();
+            } else if (next == null) {
+                lineX = previous.right();
             } else {
-                RectView prev = eligible.get(rawIndex - 1).layoutBounds();
-                RectView next = eligible.get(rawIndex).layoutBounds();
-                lineX = (prev.right() + next.x()) * 0.5f;
+                lineX = (previous.right() + next.x()) * 0.5f;
             }
             float y = containerBounds.y() + indicatorInset;
             float height = Math.max(0.0f, containerBounds.height() - indicatorInset * 2.0f);

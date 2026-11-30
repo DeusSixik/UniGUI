@@ -56,6 +56,7 @@ public final class SceneTransformHistory<T extends SceneNode> {
      */
     private Runnable restored = () -> {
     };
+
     /**
      * Creates a transform history using local quaternions for orientation.
      *

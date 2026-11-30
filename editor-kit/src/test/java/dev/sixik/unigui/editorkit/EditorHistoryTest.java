@@ -5,10 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class EditorHistoryTest {
     @Test
@@ -37,9 +34,15 @@ class EditorHistoryTest {
         EditorHistory history = new EditorHistory(2);
         AtomicBoolean available = new AtomicBoolean(true);
         AtomicInteger value = new AtomicInteger(2);
-        history.recordApplied(() -> { throw new AssertionError("Oldest edit was retained"); }, () -> {});
+        history.recordApplied(() -> {
+            throw new AssertionError("Oldest edit was retained");
+        }, () -> {
+        });
         history.recordApplied(() -> value.set(1), () -> value.set(2));
-        history.recordApplied(() -> { throw new AssertionError("Target was deleted"); }, () -> {}, available::get);
+        history.recordApplied(() -> {
+            throw new AssertionError("Target was deleted");
+        }, () -> {
+        }, available::get);
         available.set(false);
 
         assertTrue(history.undo());
@@ -53,7 +56,10 @@ class EditorHistoryTest {
     @Test
     void failedActionLeavesTheCursorAtTheOriginalEntry() {
         EditorHistory history = new EditorHistory(1);
-        history.recordApplied(() -> history.recordApplied(() -> {}, () -> {}), () -> {});
+        history.recordApplied(() -> history.recordApplied(() -> {
+        }, () -> {
+        }), () -> {
+        });
 
         assertThrows(IllegalStateException.class, history::undo);
         assertTrue(history.canUndo());

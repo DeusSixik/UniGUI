@@ -1,36 +1,25 @@
 package dev.sixik.unigui.demo.ui.unity;
 
-import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.editor.CommandManager;
 import dev.sixik.unigui.api.editor.EditorCommand;
-import dev.sixik.unigui.api.event.PointerExitedEvent;
-import dev.sixik.unigui.api.event.PointerMovedEvent;
 import dev.sixik.unigui.api.event.PointerPressedEvent;
-import dev.sixik.unigui.api.input.PointerButton;
-import dev.sixik.unigui.api.layout.Align;
-import dev.sixik.unigui.api.layout.Overflow;
-import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.MutableVec3;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.scene.FogVolume;
 import dev.sixik.unigui.api.scene.Scene;
 import dev.sixik.unigui.api.scene.SceneNode;
-import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.demo.ui.minecraft.DemoMinecraft;
 import dev.sixik.unigui.demo.ui.minecraft.DemoMinecraftHost.SceneElementKind;
 import dev.sixik.unigui.editorkit.EditorHierarchy;
 import dev.sixik.unigui.editorkit.EditorSelection;
 import dev.sixik.unigui.editorkit.HierarchyDrag;
-import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.LinearBox;
-import dev.sixik.unigui.widgets.containers.ScrollView;
 import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.dnd.DragPayload;
 import dev.sixik.unigui.widgets.feedback.ContextMenu;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.feedback.WindowWidget;
 import dev.sixik.unigui.widgets.interaction.Button;
-import dev.sixik.unigui.widgets.interaction.TextInput;
 import dev.sixik.unigui.widgets.navigation.TreeView;
 import dev.sixik.unigui.widgets.navigation.TreeViewNode;
 
@@ -57,19 +46,6 @@ import static dev.sixik.unigui.demo.ui.unity.UnityInspectorScreen.PASTE;
  * </ul>
  */
 public class UnityEditorHierarchyView extends LinearBox {
-    /**
-     * Width of the visibility eye gutter column to the left of the tree.
-     */
-    private static final float EYE_GUTTER_WIDTH = 16.0f;
-    /**
-     * Color of the insertion line between siblings.
-     */
-    private static final MutableColor INDICATOR_LINE = MutableColor.rgba(0.24f, 0.51f, 0.97f, 1.0f);
-    /**
-     * Color of the drop highlight over a parent row.
-     */
-    private static final MutableColor HOVER_DROP = MutableColor.rgba(0.24f, 0.51f, 0.97f, 0.35f);
-
     public enum GameObjectType {
         SCENE,
         EMPTY,
@@ -118,10 +94,6 @@ public class UnityEditorHierarchyView extends LinearBox {
     /** Drag-and-drop binding for scene objects and imported prefabs. */
     private final HierarchyDrag<UnitySceneObject> drag;
     /**
-     * Input that filters the displayed hierarchy.
-     */
-    private final TextInput searchInput = new TextInput("");
-    /**
      * Opens the scene mutation menu when edits are allowed.
      */
     private final UnityCreateButton createButton = new UnityCreateButton();
@@ -153,10 +125,6 @@ public class UnityEditorHierarchyView extends LinearBox {
      * Receives changes made through the visibility column.
      */
     private Consumer<UnitySceneObject> visibilityListener;
-    /**
-     * Row alongside the pointer when it is over the visibility gutter.
-     */
-    private TreeView.TreeRowButton eyeGutterRow;
     /**
      * Next placement slot for a newly created mesh.
      */
@@ -199,58 +167,16 @@ public class UnityEditorHierarchyView extends LinearBox {
         spacing(0.0f);
         layout(style -> style.sizePercent(100.0f, 100.0f).flexGrow(1.0f).flexShrink(1.0f));
 
-        // 1. Top bar: create button and search bar
-        HBox topBar = new HBox();
-        topBar.spacing(4.0f);
-        topBar.layout(style -> style.widthPercent(100.0f).height(24.0f)
-                .padding(4.0f, 2.0f, 4.0f, 2.0f).alignItems(Align.CENTER)
-                .flexGrow(0.0f).flexShrink(0.0f));
-
         createButton.onClick(e -> openCreateMenu(createButton));
-        topBar.addChild(createButton);
-
-        searchInput.placeholder("Search...");
-        UnityStyles.styleTextInput(searchInput);
-        searchInput.layout(style -> style.flexGrow(1.0f).height(20.0f));
-        searchInput.onTextChanged(event -> {
-            setEyeGutterRow(null);
-            hierarchy.filter(event.newText());
+        hierarchy.addToolbarWidget(createButton);
+        hierarchy.editableWhen(() -> editable);
+        hierarchy.activeState(UnitySceneObject::visible, (object, active) -> {
+            object.setVisible(active);
+            if (visibilityListener != null) visibilityListener.accept(object);
         });
-        topBar.addChild(searchInput);
-
-        addChild(topBar);
-        addChild(UnityStyles.separatorLine());
-
-        // 2. Configure TreeView with Unity styling
-        UnityStyles.styleTreeView(treeView);
-        // Tree spans the full scrollable width without shrinking so a narrow panel scrolls along X.
-        // Uses widthPercent instead of flexGrow: a growing child measured with an unconstrained width
-        // would resolve to 0 content width, leaving nothing to scroll.
-        treeView.layout(style -> style.widthPercent(100.0f).flexGrow(0.0f).flexShrink(0.0f));
-
-        hierarchy.secondarySelectionColor(UnityStyles.SELECTION_BLUE);
-        hierarchy.rowAdornment((draw, row) -> {
-            UnitySceneObject object = hierarchy.item(row.node());
-            if (object != null && (!object.visible() || row.hovered() || row == eyeGutterRow)) {
-                RectView b = row.layoutBounds();
-                float eyeSize = 10.0f;
-                float eyeX = b.x() - EYE_GUTTER_WIDTH + (EYE_GUTTER_WIDTH - eyeSize) * 0.5f;
-                float eyeY = b.y() + (b.height() - eyeSize) * 0.5f;
-                UnityIcons.drawEyeIcon(draw, eyeX, eyeY, eyeSize,
-                        object.visible() ? UnityStyles.TEXT_PRIMARY : UnityStyles.TEXT_MUTED);
-            }
-        });
-
-        // Left eye gutter column acting as content left padding: column and tree scroll together,
-        // and hovering the gutter opposite a row also reveals that row's visibility eye.
-        HBox scrollContent = new HBox();
-        scrollContent.spacing(0.0f);
-        scrollContent.layout(style -> style.widthPercent(100.0f).minHeightPercent(100.0f)
-                .padding(EYE_GUTTER_WIDTH, 0.0f, 0.0f, 0.0f)
-                .flexGrow(0.0f).flexShrink(0.0f));
-        drag = new HierarchyDrag<>(hierarchy, scrollContent, () -> editable,
-                (source, destination) -> moveObject(source, destination.parent(), destination.sibling(),
-                        destination.after()), INDICATOR_LINE, HOVER_DROP);
+        hierarchy.onContextMenu(this::openHierarchyMenu);
+        drag = hierarchy.drag((source, destination) -> moveObject(source, destination.parent(),
+                destination.sibling(), destination.after()));
         drag.externalDrop(new HierarchyDrag.ExternalDrop<>() {
             @Override
             public boolean accepts(DragPayload payload, HierarchyDrag.Drop<UnitySceneObject> destination) {
@@ -265,68 +191,7 @@ public class UnityEditorHierarchyView extends LinearBox {
                 }
             }
         });
-        scrollContent.on(PointerMovedEvent.TYPE, e -> {
-            if (e.rootX() < treeView.layoutBounds().x()) {
-                updateEyeGutterRow(e.rootY());
-            } else {
-                setEyeGutterRow(null);
-            }
-        });
-        scrollContent.on(PointerPressedEvent.TYPE, e -> {
-            if (!editable) return;
-            if (e.button() == PointerButton.SECONDARY && !e.isCancelled()) {
-                openHierarchyMenu(e);
-                return;
-            }
-            if (e.button() != PointerButton.PRIMARY || e.rootX() >= treeView.layoutBounds().x()) return;
-            updateEyeGutterRow(e.rootY());
-            if (eyeGutterRow == null) return;
-            UnitySceneObject object = eyeGutterRow.node().userData(UnitySceneObject.class);
-            if (object == null) return;
-            object.setVisible(!object.visible());
-            refreshObject(object);
-            if (visibilityListener != null) visibilityListener.accept(object);
-            e.cancel();
-        });
-        scrollContent.on(PointerExitedEvent.TYPE, e -> setEyeGutterRow(null));
-        scrollContent.addChild(treeView);
-
-        ScrollView scroll = new ScrollView(scrollContent);
-        scroll.overlayScrollBars(false);
-        scroll.scrollStep(18.0f);
-        scroll.scrollbarGap(2.0f);
-        scroll.scrollbarTrackColor().set(UnityStyles.BORDER_DEFAULT);
-        scroll.scrollbarThumbColor().set(UnityStyles.TEXT_MUTED);
-        scroll.verticalScrollBar().thumbHoverColor().set(UnityStyles.TEXT_PRIMARY);
-        scroll.horizontalScrollBar().thumbHoverColor().set(UnityStyles.TEXT_PRIMARY);
-        scroll.layout(style -> style.sizePercent(100.0f, 100.0f).flexGrow(1.0f).flexShrink(1.0f)
-                .overflowX(Overflow.AUTO).overflowY(Overflow.AUTO));
-        addChild(scroll);
-    }
-
-    /**
-     * Row opposite the pointer when hovering over the eye gutter column so its visibility eye is shown too.
-     */
-    private void updateEyeGutterRow(float rootY) {
-        TreeView.TreeRowButton found = null;
-        for (TreeViewNode node : treeView.visibleNodes()) {
-            if (node.rowButton() instanceof TreeView.TreeRowButton row) {
-                RectView b = row.layoutBounds();
-                if (rootY >= b.y() && rootY < b.y() + b.height()) {
-                    found = row;
-                    break;
-                }
-            }
-        }
-        setEyeGutterRow(found);
-    }
-
-    private void setEyeGutterRow(TreeView.TreeRowButton row) {
-        if (eyeGutterRow == row) return;
-        TreeView.TreeRowButton previous = eyeGutterRow;
-        eyeGutterRow = row;
-        if (previous != null) previous.invalidate(InvalidationFlags.VISUAL);
-        if (row != null) row.invalidate(InvalidationFlags.VISUAL);
+        addChild(hierarchy.panel());
     }
 
     /**
@@ -334,12 +199,6 @@ public class UnityEditorHierarchyView extends LinearBox {
      */
     private void saveExpansion() {
         hierarchy.rememberExpansion();
-    }
-
-    /** Rebuilds the model projection and discards the previous gutter hover. */
-    private void rebuildTree() {
-        setEyeGutterRow(null);
-        hierarchy.rebuild();
     }
 
     /**
@@ -441,7 +300,7 @@ public class UnityEditorHierarchyView extends LinearBox {
         attach(object, parent);
         for (SceneNode node : suffix) attach(node, parent);
         if (parent instanceof UnitySceneObject editableParent) hierarchy.expand(editableParent);
-        rebuildTree();
+        hierarchy.rebuild();
         return true;
     }
 
@@ -515,12 +374,10 @@ public class UnityEditorHierarchyView extends LinearBox {
      * Selects the row under the pointer before opening its actions. Empty space targets the scene root.
      *
      * @param event secondary press in the tree
+     * @param object model item under the pointer, or null over the scene root or empty space
      */
-    private void openHierarchyMenu(PointerPressedEvent event) {
-        Widget target = event.target();
-        while (target != null && !(target instanceof TreeView.TreeRowButton)) target = target.parent();
-        TreeView.TreeRowButton row = (TreeView.TreeRowButton) target;
-        UnitySceneObject object = row == null ? null : row.node().userData(UnitySceneObject.class);
+    private void openHierarchyMenu(PointerPressedEvent event, UnitySceneObject object) {
+        if (!editable) return;
         if (object == null || !hierarchy.selected(object)) selectObject(object);
         openObjectMenu(event.rootX(), event.rootY());
         event.cancel();
@@ -644,7 +501,7 @@ public class UnityEditorHierarchyView extends LinearBox {
         }
         attach(object, parent);
         if (parent instanceof UnitySceneObject editableParent) hierarchy.expand(editableParent);
-        rebuildTree();
+        hierarchy.rebuild();
         selectObject(object);
     }
 
@@ -662,7 +519,7 @@ public class UnityEditorHierarchyView extends LinearBox {
         if (kind == UnityLight.Kind.DIRECTIONAL) object.setPosition(0, 3, 0);
         else positionNewRoot(object, kind == UnityLight.Kind.SPOT ? 2.5f : 1.5f);
         attach(object, null);
-        rebuildTree();
+        hierarchy.rebuild();
         selectObject(object);
     }
 
@@ -679,7 +536,7 @@ public class UnityEditorHierarchyView extends LinearBox {
         UnitySceneObject object = UnitySceneObject.fog(uniqueObjectName(baseName), shape);
         positionNewRoot(object, 0.5f);
         attach(object, null);
-        rebuildTree();
+        hierarchy.rebuild();
         selectObject(object);
     }
 
@@ -735,7 +592,7 @@ public class UnityEditorHierarchyView extends LinearBox {
         for (UnitySceneObject object : removed) object.detach();
         UnitySceneObject next = parent instanceof UnitySceneObject object && object.scene() == scene ? object : null;
         setSelection(next == null ? List.of() : List.of(next), next);
-        rebuildTree();
+        hierarchy.rebuild();
         selectObject(next);
         return true;
     }
@@ -861,7 +718,6 @@ public class UnityEditorHierarchyView extends LinearBox {
         int savedMeshSlot = nextMeshSlot;
         return () -> {
             nextMeshSlot = savedMeshSlot;
-            setEyeGutterRow(null);
             hierarchy.restoreExpansion(savedExpansion);
             hierarchy.replaceSelection(saved.items(), saved.active());
             if (saved.active() == null) hierarchy.clear(sceneSelected);
@@ -901,7 +757,7 @@ public class UnityEditorHierarchyView extends LinearBox {
      */
     void selectFromViewport(UnitySceneObject object, boolean additive) {
         if (object != null) {
-            if (hierarchy.row(object) == null) searchInput.text("");
+            if (hierarchy.row(object) == null) hierarchy.filter("");
             hierarchy.select(object, additive);
         } else if (!additive) {
             hierarchy.clear(false);
@@ -916,7 +772,7 @@ public class UnityEditorHierarchyView extends LinearBox {
     void selectObject(SceneNode node) {
         if (node != null && (!(node instanceof UnitySceneObject) || node.scene() != scene)) return;
         UnitySceneObject object = (UnitySceneObject) node;
-        if (object != null && hierarchy.row(object) == null) searchInput.text("");
+        if (object != null && hierarchy.row(object) == null) hierarchy.filter("");
         hierarchy.select(object, false);
     }
 

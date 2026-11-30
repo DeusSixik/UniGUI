@@ -16,6 +16,7 @@ import dev.sixik.unigui.widgets.docking.DockTheme;
 import dev.sixik.unigui.widgets.docking.DockingRoot;
 import dev.sixik.unigui.widgets.feedback.ContextMenu;
 import dev.sixik.unigui.widgets.interaction.Button;
+import dev.sixik.unigui.widgets.interaction.Checkbox;
 import dev.sixik.unigui.widgets.interaction.NumberField;
 
 /**
@@ -72,9 +73,9 @@ final class UnityEditorTheme implements EditorTheme {
     private static final WidgetRender MENU_ROW = WidgetRender.of(MenuRow.class, (draw, row) -> {
         RectView bounds = row.layoutBounds();
         if (bounds.width() <= 0 || bounds.height() <= 0) return;
-        boolean hovered = row.enabled() && row.hovered();
+        boolean highlighted = row.enabled() && (row.hovered() || row.submenu != null && row.submenu.opened());
         boolean pressed = row.enabled() && row.pressed();
-        if (pressed || hovered) {
+        if (pressed || highlighted) {
             draw.roundedRectFilled(bounds.x(), bounds.y(), bounds.width(), bounds.height(), 2,
                     pressed ? PRESSED : SELECTION);
         }
@@ -85,7 +86,7 @@ final class UnityEditorTheme implements EditorTheme {
             float height = TextEngine.measureTextHeight(draw.context(), row.shortcut);
             TextEngine.drawInline(draw, row.shortcut, x + width - shortcutWidth,
                     bounds.y() + Math.max(0, bounds.height() - height) * 0.5f, shortcutWidth, height,
-                    Paint.fill(hovered || pressed ? BRIGHT_TEXT : MUTED_TEXT));
+                    Paint.fill(highlighted || pressed ? BRIGHT_TEXT : MUTED_TEXT));
             width = Math.max(0, width - shortcutWidth - 8);
         }
         if (width <= 0) return;
@@ -93,7 +94,7 @@ final class UnityEditorTheme implements EditorTheme {
         float height = TextEngine.measureTextHeight(draw.context(), label);
         draw.pushTextClip(x, bounds.y(), width, bounds.height());
         try {
-            ColorView color = !row.enabled() ? MUTED_TEXT : hovered || pressed ? BRIGHT_TEXT : TEXT;
+            ColorView color = !row.enabled() ? MUTED_TEXT : highlighted || pressed ? BRIGHT_TEXT : TEXT;
             TextEngine.drawInline(draw, label, x, bounds.y() + Math.max(0, bounds.height() - height) * 0.5f,
                     width, height, Paint.fill(color));
         } finally {
@@ -105,6 +106,23 @@ final class UnityEditorTheme implements EditorTheme {
      * Keeps construction internal to the preset.
      */
     private UnityEditorTheme() {
+    }
+
+    /**
+     * Creates a themed menu row with a trailing shortcut or submenu marker.
+     *
+     * @param text     item label
+     * @param shortcut trailing text
+     * @param enabled  whether the row accepts input
+     * @param submenu  popup whose open state highlights this row, or null for an action
+     * @return button ready to add to a popup
+     */
+    private static MenuRow menuRow(String text, String shortcut, boolean enabled, ContextMenu submenu) {
+        MenuRow button = new MenuRow(text, shortcut, submenu);
+        button.themeEnabled(false);
+        button.enabled(enabled);
+        button.renderer(MENU_ROW);
+        return button;
     }
 
     /**
@@ -220,6 +238,17 @@ final class UnityEditorTheme implements EditorTheme {
      * {@inheritDoc}
      */
     @Override
+    public void styleInspectorHeader(Box header, Checkbox activation) {
+        header.themeEnabled(false).backgroundVisible(true).borderVisible(true).borderWidth(0.5f);
+        header.background().setArgb(0xFF3E3E3E);
+        header.borderColor().set(BORDER);
+        activation.boxSize(12).checkSize(8);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
     public NumberField numberField() {
         NumberField field = new NumberField();
         field.themeEnabled(false);
@@ -280,13 +309,20 @@ final class UnityEditorTheme implements EditorTheme {
     @Override
     public void addMenuItem(ContextMenu menu, String text, String shortcut, boolean enabled, float width,
                             Runnable action) {
-        MenuRow button = new MenuRow(text, shortcut);
-        button.themeEnabled(false);
-        button.enabled(enabled);
-        button.renderer(MENU_ROW);
+        MenuRow button = menuRow(text, shortcut, enabled, null);
         button.onClick(event -> action.run());
         menu.item(button);
         button.layout(style -> style.size(width, 19).flexGrow(0).flexShrink(0));
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public void addSubmenu(ContextMenu menu, String text, boolean enabled, float width, ContextMenu submenu) {
+        MenuRow button = menuRow(text, "▶", enabled, submenu);
+        button.layout(style -> style.size(width, 19).flexGrow(0).flexShrink(0));
+        menu.submenu(button, submenu);
     }
 
     /**
@@ -297,16 +333,22 @@ final class UnityEditorTheme implements EditorTheme {
          * Keyboard shortcut displayed at the trailing edge, or empty.
          */
         private final RichText shortcut;
+        /**
+         * Submenu opened from this row, or null when the row executes an action.
+         */
+        private final ContextMenu submenu;
 
         /**
          * Stores the display title and optional shortcut for one action.
          *
          * @param text     action label
          * @param shortcut shortcut label, or null or empty for none
+         * @param submenu  popup whose open state highlights the row, or null for an action
          */
-        MenuRow(String text, String shortcut) {
+        MenuRow(String text, String shortcut, ContextMenu submenu) {
             super(text);
             this.shortcut = RichText.plain(shortcut == null ? "" : shortcut);
+            this.submenu = submenu;
         }
     }
 }

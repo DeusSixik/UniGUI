@@ -2,6 +2,7 @@ package dev.sixik.unigui.demo.basic.main_demo;
 
 import dev.sixik.unigui.demo.ui.RetroTerminalScreen;
 import dev.sixik.unigui.demo.ui.editor.UiEditorScreen;
+import dev.sixik.unigui.demo.ui.editor.UiLayoutDemoScreen;
 import dev.sixik.unigui.demo.ui.interactive.space_ship_minigame.SolarNavigationScreen;
 import dev.sixik.unigui.demo.ui.terrain.TerrainEditorScreen;
 import dev.sixik.unigui.demo.ui.unity.UnityInspectorScreen;
@@ -16,7 +17,8 @@ final class DemoAppsCategory extends DemoCategory {
             new Control("retro-terminal", "Retro Terminal", "Explore a CRT-style command terminal with interactive output and post-processing."),
             new Control("unity", "Unity", "Open a Unity-inspired editor interface with hierarchy, scene, project, and inspector panels."),
             new Control("ui-editor", "UI Editor", "Edit a XAML interface: hierarchy, widget palette, property inspector, live preview, XAML text and problems, with undo and save."),
-            new Control("terrain-editor", "Terrain Editor", "Connect terrain nodes and edit their parameters while the 3D landscape updates.")
+            new Control("terrain-editor", "Terrain Editor", "Connect terrain nodes and edit their parameters while the 3D landscape updates."),
+            new Control("ui-layout-editor", "UI Layout Editor", "Add and remove widgets in a hierarchy and see the layout update in Preview.")
     );
 
     @Override
@@ -42,6 +44,7 @@ final class DemoAppsCategory extends DemoCategory {
             case "unity" -> addLauncher(root, "Unity", CONTROLS.get(2).description(), UnityInspectorScreen::open);
             case "ui-editor" -> addLauncher(root, "UI Editor", CONTROLS.get(3).description(), UiEditorScreen::open);
             case "terrain-editor" -> addLauncher(root, "Terrain Editor", CONTROLS.get(4).description(), TerrainEditorScreen::open);
+            case "ui-layout-editor" -> addLauncher(root, "UI Layout Editor", CONTROLS.get(5).description(), UiLayoutDemoScreen::open);
             default -> root.addChild(samplePanel("Preview", "Interactive demo", label(controlId, UniGuiDemo.GalleryTemplate.TEXT_DARK), ""));
         }
     }

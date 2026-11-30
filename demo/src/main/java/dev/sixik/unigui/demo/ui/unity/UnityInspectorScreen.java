@@ -18,6 +18,7 @@ import dev.sixik.unigui.api.text.Fonts;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editorkit.EditorHistory;
 import dev.sixik.unigui.editorkit.EditorLayout;
+import dev.sixik.unigui.editorkit.EditorProject;
 import dev.sixik.unigui.editorkit.EditorSelection;
 import dev.sixik.unigui.editorkit.EditorShell;
 import dev.sixik.unigui.editorkit.EditorWorkspace.Slot;
@@ -179,10 +180,13 @@ public final class UnityInspectorScreen {
         registerCommands(views);
         EditorShell shell = EditorShell.builder()
                 .commands(views.commands)
-                .shortcutScope(widget -> widget != views.project)
+                .shortcutScope(widget -> !(widget instanceof EditorProject<?>))
                 .title("Unity 2022.3 - SampleScene - PC, Mac & Linux Standalone <DX11>")
-                .menu("File").menu("Edit", UNDO, REDO, COPY, PASTE, DUPLICATE, DELETE)
-                .menu("Assets").menu("GameObject").menu("Component").menu("Window").menu("Help")
+                .menu("File", menu -> menu.action("Close Demo", closeAction))
+                .menu("Edit", menu -> menu.command(UNDO).command(REDO).separator()
+                        .command(COPY).command(PASTE).command(DUPLICATE).separator().command(DELETE))
+                .menu("Assets", UnityEditorProjectView::buildAssetsMenu)
+                .menu("GameObject").menu("Component").menu("Window").menu("Help")
                 .panel(new EditorShell.Panel("scene", "Scene", Slot.CENTER, 0.5f, UnityIcons.SCENE_TAB_ICON, true,
                         overlay -> views.scene = new UnityEditorSceneView(views.sceneGraph,
                                 views.sceneGraph.roots().get(0), views.selection, views.transforms, (object, additive) -> {
@@ -197,10 +201,12 @@ public final class UnityInspectorScreen {
                                 overlay, views.selection, views.commands)))
                 .panel(new EditorShell.Panel("inspector", "Inspector", Slot.RIGHT, 0.30f, UnityIcons.INSPECTOR_TAB_ICON, true,
                         overlay -> views.inspector = new UnityInspectorPanel(overlay,
-                                object -> views.hierarchy.refreshObject(object))))
+                                object -> views.hierarchy.refreshObject(object), views.transforms)))
                 .panel(new EditorShell.Panel("project", "Project", Slot.BOTTOM, 0.35f, UnityIcons.PROJECT_TAB_ICON, true,
-                        overlay -> views.project = new UnityEditorProjectView(overlay,
-                                new UnityPrefabStore(prefabDirectory))))
+                        overlay -> {
+                            views.project = new UnityEditorProjectView(overlay, new UnityPrefabStore(prefabDirectory));
+                            return views.project.browser();
+                        }))
                 .panel(new EditorShell.Panel("console", "Console", Slot.BOTTOM, 0.35f, UnityIcons.CONSOLE_TAB_ICON, true,
                         overlay -> views.console = new UnityEditorConsoleView()))
                 .layout("Default", UnityInspectorScreen::defaultLayout)
@@ -212,7 +218,6 @@ public final class UnityInspectorScreen {
                 .toolbar(EditorShell.Toolbar.RIGHT, UnityInspectorScreen::layoutButton)
                 .build();
 
-        views.inspector.useTransformHistory(views.transforms);
         views.selection.subscribe(selection -> {
             views.project.clearPrefabSelection();
             views.inspector.setTargetObjects(selection.items(), selection.active());
@@ -222,6 +227,7 @@ public final class UnityInspectorScreen {
         views.scene.onPlacePrefab(views.hierarchy::placePrefab);
         views.project.connectPrefabs(views.hierarchy::selectedObject, views.hierarchy::draggedObject,
                 views.inspector::showPrefab, prefab -> views.hierarchy.placePrefab(prefab, null));
+        views.project.registerCommands(views.commands);
         Widget root = shell.root();
         root.on(KeyPressedEvent.TYPE, event -> handleSceneShortcut(event, views));
         return root;

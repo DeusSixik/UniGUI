@@ -76,6 +76,8 @@ public final class ContextMenu extends Box implements OverlayHostAware {
     private final List<ContextMenu> itemSubmenus = new ObjectArrayList<>();
     private ContextMenu parentMenu;
     private ContextMenu openSubmenu;
+    /** Parent row used to position this popup while it is open as a submenu. */
+    private Button submenuAnchor;
     private boolean open;
     /**
      * Слой, из которого меню убрало себя при закрытии; {@code null}, если меню в слое или не было в слое.
@@ -433,6 +435,10 @@ public final class ContextMenu extends Box implements OverlayHostAware {
         if (open && selectedItemIndex < 0 && !itemButtons.isEmpty()) {
             selectedItemIndex = 0;
         }
+        if (submenuAnchor != null) {
+            submenuAnchor.invalidate(InvalidationFlags.VISUAL);
+            if (!open) submenuAnchor = null;
+        }
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
     }
@@ -551,7 +557,7 @@ public final class ContextMenu extends Box implements OverlayHostAware {
     }
 
     @Override
-        @AiDoc(summary = "Arranges the menu within host boundaries, flipping placement if screen edges are exceeded.")
+        @AiDoc(summary = "Positions the menu within host bounds and opens a submenu on the left when the right edge has insufficient space.")
     @WikiMethod(summary = "<key:context.menu.method.arrangeInHost>")
     public void arrangeInHost(
             @WikiParameter(description = "<key:context.menu.param.hostBounds>")
@@ -563,14 +569,33 @@ public final class ContextMenu extends Box implements OverlayHostAware {
         }
         float width = desiredSize().width();
         float height = desiredSize().height();
-        float placedX = Math.max(hostBounds.x(), Math.min(x, hostBounds.x() + Math.max(0.0f, hostBounds.width() - width)));
-        float placedY = Math.max(hostBounds.y(), Math.min(y, hostBounds.y() + Math.max(0.0f, hostBounds.height() - height)));
+        float preferredX = submenuAnchor == null ? x : submenuX(hostBounds, width);
+        float preferredY = submenuAnchor == null ? y : submenuAnchor.layoutBounds().y();
+        float placedX = Math.max(hostBounds.x(),
+                Math.min(preferredX, hostBounds.x() + Math.max(0.0f, hostBounds.width() - width)));
+        float placedY = Math.max(hostBounds.y(),
+                Math.min(preferredY, hostBounds.y() + Math.max(0.0f, hostBounds.height() - height)));
         mutableLayoutBounds().set(placedX, placedY, width, height);
         itemsHost.arrange(new MutableRect(
                 placedX + padding.left(),
                 placedY + padding.top(),
                 Math.max(0.0f, width - padding.horizontal()),
                 Math.max(0.0f, height - padding.vertical())));
+    }
+
+    /**
+     * Positions the submenu against the parent's outer edge so the pointer can cross directly into it.
+     * Use the right edge when possible and the side with more space when the right edge is too close.
+     *
+     * @param hostBounds available area in root UI units
+     * @param width measured submenu width in UI units
+     * @return preferred X position in root UI units, before clamping to the host
+     */
+    private float submenuX(RectView hostBounds, float width) {
+        RectView parent = parentMenu.layoutBounds();
+        float rightSpace = hostBounds.right() - parent.right();
+        float leftSpace = parent.x() - hostBounds.x();
+        return rightSpace < width && leftSpace > rightSpace ? parent.x() - width : parent.right();
     }
 
     private void moveSelection(int delta) {
@@ -592,17 +617,16 @@ public final class ContextMenu extends Box implements OverlayHostAware {
 
     private boolean openSubmenu(int index) {
         ContextMenu submenu = submenuAt(index);
-        if (submenu == null || index < 0 || index >= itemButtons.size()) return false;
+        if (submenu == null || !itemButtons.get(index).enabled()) return false;
         if (openSubmenu != null && openSubmenu != submenu) {
             openSubmenu.close();
         }
         openSubmenu = submenu;
         submenu.parentMenu = this;
+        submenu.submenuAnchor = itemButtons.get(index);
         submenu.closeOnOutsideClick(closeOnOutsideClick);
         ensureSubmenuOverlay(submenu);
-        Button anchor = itemButtons.get(index);
-        submenu.openAt(anchor.layoutBounds().x() + anchor.layoutBounds().width() + 4.0f,
-                anchor.layoutBounds().y());
+        submenu.open();
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return true;
     }

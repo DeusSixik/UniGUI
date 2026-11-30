@@ -35,6 +35,7 @@ public final class EditorHistory {
      * Whether an edit action is currently running.
      */
     private boolean applying;
+
     /**
      * Creates an empty history with a retention limit.
      *

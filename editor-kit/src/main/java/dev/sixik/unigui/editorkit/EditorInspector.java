@@ -3,20 +3,20 @@ package dev.sixik.unigui.editorkit;
 import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.event.FocusLostEvent;
 import dev.sixik.unigui.api.layout.Align;
+import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.utils.reactive.SignalSubscription;
+import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.display.Label;
+import dev.sixik.unigui.widgets.dnd.ReorderController;
 import dev.sixik.unigui.widgets.interaction.NumberField;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.function.BiConsumer;
-import java.util.function.BiFunction;
-import java.util.function.Consumer;
-import java.util.function.Function;
+import java.util.function.*;
 
 /**
  * Binds editable fields and custom sections to a shared selection. A property reads every selected item
@@ -25,29 +25,39 @@ import java.util.function.Function;
  * @param <T> inspected model item
  */
 @AiDoc(summary = "Typed properties and custom sections for editor selections.",
-        purpose = "Describe a property with a label, getter and optional setter. Bind it to a Field adapter or use the built-in numberField adapter. Use observe(selection) to follow a shared selection and close the returned subscription on disposal. refresh() reads the model after external changes. A focus edit can begin a model transaction with onBeginEdit and finish on focus loss or finishEdit().",
+        purpose = "Use builder() to configure sections, themed numeric fields, custom controls, and an optional shared selection. Use refresh() after external model changes. Use onBeginEdit to group focused edits into a model transaction.",
+        criticalRules = {"Each field or widget factory creates a fresh instance for each build.",
+                "Close the inspector when discarding it to release a selection supplied to the builder. Close subscriptions returned by observe(selection) separately.",
+                "A null property setter makes the field read-only. Writable fields apply edits to all selected items."},
         related = {"EditorSelection", "EditorHistory", "TerrainEditorScreen"},
-        examples = @AiDoc.Example(title = "Bind a numeric property", code = EditorInspector.EXAMPLE))
+        examples = @AiDoc.Example(title = "Build an Inspector with a numeric field", code = EditorInspector.EXAMPLE))
 @WikiPage(title = "EditorInspector", slug = "editor-inspector", category = "<key:editor.kit.category>",
         summary = "<key:editor.kit.editor-inspector.summary>", order = 60)
 @WikiSection(title = "<key:wiki.section.overview.title>", markdown = "<key:editor.kit.editor-inspector.overview>", order = 10)
+@WikiSection(title = "<key:editor.kit.editor-inspector.builder.title>",
+        markdown = "<key:editor.kit.editor-inspector.builder.body>", order = 20)
+@WikiSection(title = "<key:editor.kit.editor-inspector.custom-section.title>",
+        markdown = "<key:editor.kit.editor-inspector.custom-section.body>", order = 30)
 @WikiLink(label = "EditorSelection", target = "page:editor-selection")
+@WikiLink(label = "InspectorComponent", target = "page:inspector-component")
 @WikiLink(label = "EditorHistory", target = "page:editor-history")
 @WikiLink(label = "Terrain Editor Demo", target = "page:terrain-editor-demo")
-@WikiExample(title = "Bind a numeric property", code = EditorInspector.EXAMPLE)
-public final class EditorInspector<T> {
+@WikiExample(title = "<key:editor.kit.editor-inspector.builder.example>", code = EditorInspector.EXAMPLE)
+public final class EditorInspector<T> implements AutoCloseable {
     /**
      * Shared documentation example binding a node's existing port value.
      */
     static final String EXAMPLE = """
-            EditorInspector<NodeGraphItem> inspector = new EditorInspector<>();
-            VBox section = inspector.section("Height Scale");
-            inspector.addProperty(section, new EditorInspector.Property<>("Multiplier",
-                    node -> ((Number) node.value("multiplier")).doubleValue(),
-                    (node, value) -> node.value("multiplier", value)),
-                    EditorInspector.numberField(EditorTheme.unity().numberField().range(0, 3).step(0.05)));
-            SignalSubscription subscription = inspector.observe(selection);
-            // Call subscription.close() when the inspector is discarded.
+            EditorInspector<NodeGraphItem> inspector = EditorInspector.<NodeGraphItem>builder()
+                    .selection(selection)
+                    .section("Height Scale", section -> section.number("Multiplier",
+                            node -> ((Number) node.value("multiplier")).doubleValue(),
+                            (node, value) -> node.value("multiplier", value),
+                            field -> field.range(0, 3).step(0.05)))
+                    .customSection(() -> new Label("Changes apply to all selected nodes."))
+                    .build();
+            host.addChild(inspector.content());
+            screen.onClose(inspector::close);
             """;
     /**
      * Standard layout for sections. Editors can also mount bound fields in their own UI.
@@ -70,9 +80,22 @@ public final class EditorInspector<T> {
      */
     private EditorSelection.State<T> selection = new EditorSelection.State<>(List.of(), null);
     /**
+     * Subscription owned by the inspector when the builder supplies a selection.
+     */
+    private SignalSubscription managedSelection;
+    /**
      * Global editing permission for bound properties.
      */
     private boolean editable = true;
+    /**
+     * Whether component headers support drag reordering and move commands.
+     */
+    private boolean reorderComponents = true;
+    /**
+     * Receives successful component moves after the view order has changed.
+     */
+    private Consumer<ComponentMove> componentMoved = move -> {
+    };
     /**
      * Guards against edit notifications emitted while writing display values.
      */
@@ -89,12 +112,14 @@ public final class EditorInspector<T> {
      * Starts an application transaction around a grouped field edit.
      */
     private BiFunction<Widget, List<T>, Runnable> beginEdit = (field, targets) -> null;
+
     /**
      * Creates an empty inspector using the default editor theme.
      */
     public EditorInspector() {
         this(EditorTheme.unity());
     }
+
     /**
      * Creates an empty inspector with custom section and property captions.
      *
@@ -104,6 +129,30 @@ public final class EditorInspector<T> {
         this.theme = Objects.requireNonNull(theme, "theme");
         content.spacing(8.0f);
         content.layout(style -> style.widthPercent(100.0f).flexGrow(1.0f));
+        ReorderController.attach(content).accepts(InspectorComponent.DRAG_TYPE).internalOnly(true)
+                .accepts(payload -> {
+                    InspectorComponent component = payload.data(InspectorComponent.class);
+                    return component != null && canDrag(component);
+                })
+                .itemFilter(widget -> widget instanceof InspectorComponent && widget.visibility() == Visibility.VISIBLE)
+                .indicator(MutableColor.fromArgb(0xFF3B78D8), 2, 6)
+                .reorderWhen(event -> event.item() instanceof InspectorComponent component
+                        && canMoveComponent(component, event.fromIndex(), event.toIndex()))
+                .autoApply(false)
+                .onReorder(event -> applyComponentMove((InspectorComponent) event.item(), event.fromIndex(), event.toIndex()));
+    }
+
+    /**
+     * Starts an inspector definition with the default editor theme.
+     *
+     * @param <T> inspected model item type
+     * @return an empty builder
+     */
+    @WikiMethod(order = 5, summary = "<key:editor.kit.editor-inspector.builder.method>")
+    @WikiReturn("<key:editor.kit.editor-inspector.builder.return>")
+    @AiDoc(order = 5, summary = "Configures theme, selection, sections and fields before building an inspector.")
+    public static <T> Builder<T> builder() {
+        return new Builder<>();
     }
 
     /**
@@ -186,7 +235,148 @@ public final class EditorInspector<T> {
      * @param section custom section to add to the inspector
      */
     public void addSection(Widget section) {
+        if (section instanceof InspectorComponent component) component.attach(this);
         content.addChild(section);
+    }
+
+    /**
+     * Inserts a component into an existing inspector while retaining native behavior.
+     *
+     * @param index     position among all direct children of the inspector
+     * @param component live component to add
+     */
+    public void insertComponent(int index, InspectorComponent component) {
+        component.attach(this);
+        content.insertChild(index, component);
+    }
+
+    /**
+     * Enables component reordering through both header drags and move commands.
+     *
+     * @param allowed whether components may be moved when the inspector is editable
+     */
+    @AiDoc(summary = "Enables or disables native inspector component reordering at runtime.")
+    public void reorderComponents(boolean allowed) {
+        if (reorderComponents == allowed) return;
+        reorderComponents = allowed;
+        updateComponents();
+    }
+
+    /**
+     * Registers a listener for successful component moves.
+     *
+     * @param listener receives the moved component and absolute child indices
+     */
+    @AiDoc(summary = "Reports completed component moves so the application can persist the order.")
+    public void onComponentMoved(Consumer<ComponentMove> listener) {
+        componentMoved = Objects.requireNonNull(listener, "listener");
+    }
+
+    /**
+     * Exposes the inspector's editing permission to component controls.
+     *
+     * @return whether inspector components may be edited
+     */
+    boolean componentEditing() {
+        return editable;
+    }
+
+    /**
+     * Checks both the editing and reordering settings.
+     *
+     * @return whether inspector components may be reordered
+     */
+    boolean componentReordering() {
+        return editable && reorderComponents && content.enabled();
+    }
+
+    /**
+     * Checks the current move source.
+     *
+     * @param component source component
+     * @return whether it can start a gesture in this inspector
+     */
+    boolean canDrag(InspectorComponent component) {
+        return componentReordering() && component.parent() == content && !component.pinned()
+                && component.enabled() && component.visibility() == Visibility.VISIBLE;
+    }
+
+    /**
+     * Finds the next visible component within the current reorder range.
+     *
+     * @param component source component
+     * @param direction -1 for up or 1 for down
+     * @return destination child index or -1
+     */
+    int componentDestination(InspectorComponent component, int direction) {
+        if ((direction != -1 && direction != 1) || !canDrag(component)) return -1;
+        List<Widget> children = content.children();
+        for (int index = children.indexOf(component) + direction; index >= 0 && index < children.size();
+             index += direction) {
+            if (!(children.get(index) instanceof InspectorComponent neighbor) || neighbor.pinned()) break;
+            if (neighbor.visibility() == Visibility.VISIBLE) return index;
+        }
+        return -1;
+    }
+
+    /**
+     * Applies a move to the adjacent visible component.
+     *
+     * @param component source component
+     * @param direction -1 for up or 1 for down
+     * @return whether the move was applied
+     */
+    boolean moveComponent(InspectorComponent component, int direction) {
+        int destination = componentDestination(component, direction);
+        if (destination < 0) return false;
+        return applyComponentMove(component, content.children().indexOf(component), destination);
+    }
+
+    /**
+     * Validates a reorder in full child indices, including hidden barriers.
+     *
+     * @param component source component
+     * @param from      original child index
+     * @param to        destination after removing the source
+     * @return whether every crossed entry is an unpinned component
+     */
+    private boolean canMoveComponent(InspectorComponent component, int from, int to) {
+        List<Widget> children = content.children();
+        if (!canDrag(component) || from < 0 || from >= children.size() || children.get(from) != component
+                || to < 0 || to >= children.size() || from == to) return false;
+        for (int index = Math.min(from, to); index <= Math.max(from, to); index++) {
+            if (!(children.get(index) instanceof InspectorComponent crossed) || crossed.pinned()) return false;
+        }
+        return true;
+    }
+
+    /**
+     * Applies an approved move and notifies the application.
+     *
+     * @param component source component
+     * @param from      original child index
+     * @param to        destination after removing the source
+     * @return whether the move still applied after finishing the current edit
+     */
+    private boolean applyComponentMove(InspectorComponent component, int from, int to) {
+        finishEdit();
+        content.applyQueuedMutations();
+        if (!canMoveComponent(component, from, to)) return false;
+        content.removeChild(component);
+        content.insertChild(to, component);
+        content.applyQueuedMutations();
+        componentMoved.accept(new ComponentMove(component, from, to));
+        return true;
+    }
+
+    /**
+     * Updates component permissions when editing or reorder configuration changes.
+     */
+    private void updateComponents() {
+        content.applyQueuedMutations();
+        for (Widget child : content.children()) {
+            if (child instanceof InspectorComponent component) component.updateEditing();
+        }
     }
 
     /**
@@ -291,6 +481,7 @@ public final class EditorInspector<T> {
         if (editable == allowed) return;
         finishEdit();
         editable = allowed;
+        updateComponents();
         refresh();
     }
 
@@ -334,6 +525,22 @@ public final class EditorInspector<T> {
      */
     public boolean ownsField(Widget widget) {
         return inputs.contains(widget);
+    }
+
+    /**
+     * Detaches the selection supplied to the builder and commits any pending edit.
+     * Call this when discarding the inspector. Subscriptions from {@link #observe(EditorSelection)}
+     * are owned by their callers.
+     */
+    @Override
+    @WikiMethod(order = 60, summary = "<key:editor.kit.editor-inspector.close>")
+    @AiDoc(order = 60, summary = "Detaches the builder-supplied selection and commits the active edit.")
+    public void close() {
+        if (managedSelection != null) {
+            managedSelection.close();
+            managedSelection = null;
+        }
+        finishEdit();
     }
 
     /**
@@ -407,6 +614,315 @@ public final class EditorInspector<T> {
          * @param listener receives the value the user applied
          */
         void onEdit(Consumer<V> listener);
+    }
+
+    /**
+     * Reports one committed inspector component move.
+     *
+     * @param component moved widget
+     * @param fromIndex previous index among all direct inspector children
+     * @param toIndex   new index among all direct inspector children
+     */
+    public record ComponentMove(InspectorComponent component, int fromIndex, int toIndex) {
+    }
+
+    /**
+     * Defines the layout and initial behavior of an inspector. Each build creates an independent view.
+     *
+     * @param <T> inspected model item type
+     */
+    public static final class Builder<T> {
+        /**
+         * Section factories in their display order.
+         */
+        private final List<Consumer<EditorInspector<T>>> sections = new ArrayList<>();
+        /**
+         * Theme used for section headings and standard controls.
+         */
+        private EditorTheme theme = EditorTheme.unity();
+        /**
+         * Optional shared selection observed by each built view.
+         */
+        private EditorSelection<T> selection;
+        /**
+         * Initial permission to write property values.
+         */
+        private boolean editable = true;
+        /**
+         * Initial reorder permission for native components.
+         */
+        private boolean reorderComponents = true;
+        /**
+         * Callback for native component moves.
+         */
+        private Consumer<ComponentMove> componentMoved = move -> {
+        };
+        /**
+         * Starts an optional transaction for the field and its selected targets.
+         */
+        private BiFunction<Widget, List<T>, Runnable> beginEdit = (field, targets) -> null;
+
+        /**
+         * Creates an empty inspector definition.
+         */
+        private Builder() {
+        }
+
+        /**
+         * Sets the appearance for headings, property captions and numeric inputs.
+         *
+         * @param theme theme used to create controls
+         * @return this builder
+         * @throws NullPointerException if the theme is null
+         */
+        public Builder<T> theme(EditorTheme theme) {
+            this.theme = Objects.requireNonNull(theme, "theme");
+            return this;
+        }
+
+        /**
+         * Connects each built inspector to a shared selection. The inspector releases its subscription on close.
+         *
+         * @param selection shared selection, or null to set targets manually
+         * @return this builder
+         */
+        public Builder<T> selection(EditorSelection<T> selection) {
+            this.selection = selection;
+            return this;
+        }
+
+        /**
+         * Sets the initial editing permission across all bound properties.
+         *
+         * @param allowed whether writable properties initially accept edits
+         * @return this builder
+         */
+        public Builder<T> editable(boolean allowed) {
+            editable = allowed;
+            return this;
+        }
+
+        /**
+         * Configures native component reordering for the built inspector.
+         *
+         * @param allowed whether components may swap order
+         * @return this builder
+         */
+        public Builder<T> reorderComponents(boolean allowed) {
+            reorderComponents = allowed;
+            return this;
+        }
+
+        /**
+         * Registers a callback for completed component moves.
+         *
+         * @param listener receives the component and its old and new child indices
+         * @return this builder
+         */
+        public Builder<T> onComponentMoved(Consumer<ComponentMove> listener) {
+            componentMoved = Objects.requireNonNull(listener, "listener");
+            return this;
+        }
+
+        /**
+         * Configures the transaction callback for focused field edits.
+         *
+         * @param handler receives the field and selected targets and returns an optional commit action
+         * @return this builder
+         * @throws NullPointerException if the handler is null
+         * @see EditorInspector#onBeginEdit(BiFunction)
+         */
+        public Builder<T> onBeginEdit(BiFunction<Widget, List<T>, Runnable> handler) {
+            beginEdit = Objects.requireNonNull(handler, "handler");
+            return this;
+        }
+
+        /**
+         * Adds a labeled section with property rows and custom widgets.
+         *
+         * @param title     section caption
+         * @param configure callback that declares the contents of this section
+         * @return this builder
+         * @throws NullPointerException if the title or configuration callback is null
+         */
+        public Builder<T> section(String title, Consumer<SectionBuilder<T>> configure) {
+            Objects.requireNonNull(title, "title");
+            SectionBuilder<T> section = new SectionBuilder<>();
+            Objects.requireNonNull(configure, "configure").accept(section);
+            var rows = List.copyOf(section.rows);
+            sections.add(inspector -> {
+                VBox container = inspector.section(title);
+                rows.forEach(row -> row.accept(inspector, container));
+            });
+            return this;
+        }
+
+        /**
+         * Adds a native component with typed property rows and optional body widgets.
+         *
+         * @param title     visible component caption
+         * @param configure customizes header, activation, folding and pinning for each built component
+         * @param body      declares the property rows and widgets inside the component
+         * @return this builder
+         */
+        public Builder<T> component(String title, Consumer<InspectorComponent> configure,
+                                    Consumer<SectionBuilder<T>> body) {
+            Objects.requireNonNull(title, "title");
+            Objects.requireNonNull(configure, "configure");
+            SectionBuilder<T> section = new SectionBuilder<>();
+            Objects.requireNonNull(body, "body").accept(section);
+            var rows = List.copyOf(section.rows);
+            return customSection(inspector -> {
+                InspectorComponent component = new InspectorComponent(title, inspector.theme);
+                configure.accept(component);
+                rows.forEach(row -> row.accept(inspector, component.contentHost()));
+                return component;
+            });
+        }
+
+        /**
+         * Adds a component with the default header and behavior.
+         *
+         * @param title visible component caption
+         * @param body  declares the property rows and widgets inside the component
+         * @return this builder
+         */
+        public Builder<T> component(String title, Consumer<SectionBuilder<T>> body) {
+            return component(title, component -> {
+            }, body);
+        }
+
+        /**
+         * Adds an application widget as a complete section.
+         *
+         * @param factory creates a fresh unattached widget for each build
+         * @return this builder
+         * @throws NullPointerException if the factory is null
+         */
+        public Builder<T> customSection(Supplier<? extends Widget> factory) {
+            Objects.requireNonNull(factory, "factory");
+            return customSection(inspector -> factory.get());
+        }
+
+        /**
+         * Adds a custom section that can bind fields in its own layout to the inspector being built.
+         *
+         * @param factory creates a fresh unattached widget and may bind its controls through the inspector
+         * @return this builder
+         * @throws NullPointerException if the factory is null
+         */
+        public Builder<T> customSection(Function<EditorInspector<T>, ? extends Widget> factory) {
+            Objects.requireNonNull(factory, "factory");
+            sections.add(inspector -> inspector.addSection(Objects.requireNonNull(factory.apply(inspector), "section widget")));
+            return this;
+        }
+
+        /**
+         * Creates the inspector, its widgets and any configured selection binding.
+         *
+         * @return a fresh inspector. Mount its {@link EditorInspector#content()} in the panel
+         */
+        public EditorInspector<T> build() {
+            EditorSelection<T> source = selection;
+            EditorInspector<T> inspector = new EditorInspector<>(theme);
+            inspector.editable(editable);
+            inspector.reorderComponents(reorderComponents);
+            inspector.onComponentMoved(componentMoved);
+            inspector.onBeginEdit(beginEdit);
+            List.copyOf(sections).forEach(section -> section.accept(inspector));
+            if (source != null) {
+                // Run the first model read before registering a listener that would outlive a failed build.
+                inspector.setTargets(source.state());
+                inspector.managedSelection = source.subscribe(state -> {
+                    if (!state.equals(inspector.selection)) inspector.setTargets(state);
+                });
+            }
+            return inspector;
+        }
+    }
+
+    /**
+     * Defines the rows and widgets in one labeled section.
+     *
+     * @param <T> inspected model item type
+     */
+    public static final class SectionBuilder<T> {
+        /**
+         * Row factories in their display order.
+         */
+        private final List<BiConsumer<EditorInspector<T>, VBox>> rows = new ArrayList<>();
+
+        /**
+         * Creates an empty section definition.
+         */
+        private SectionBuilder() {
+        }
+
+        /**
+         * Binds a model property to an application-supplied field adapter.
+         *
+         * @param property typed property descriptor
+         * @param factory  creates a fresh adapter and widget for each build
+         * @param <V>      property value type
+         * @return this section builder
+         * @throws NullPointerException if the property or factory is null
+         */
+        public <V> SectionBuilder<T> property(Property<T, V> property, Supplier<? extends Field<V>> factory) {
+            Objects.requireNonNull(property, "property");
+            Objects.requireNonNull(factory, "factory");
+            rows.add((inspector, section) -> inspector.addProperty(section, property,
+                    Objects.requireNonNull(factory.get(), "property field")));
+            return this;
+        }
+
+        /**
+         * Adds a numeric property with the theme's default input configuration.
+         *
+         * @param label property caption
+         * @param read  reads the numeric value from a selected item
+         * @param write updates the value on each selected item, or null for a read-only property
+         * @return this section builder
+         * @throws NullPointerException if the label or getter is null
+         */
+        public SectionBuilder<T> number(String label, Function<T, Double> read, BiConsumer<T, Double> write) {
+            return number(label, read, write, field -> {
+            });
+        }
+
+        /**
+         * Adds a themed numeric property with an optional setter.
+         *
+         * @param label     property caption
+         * @param read      reads the numeric value from a selected item
+         * @param write     updates the value on each selected item, or null for a read-only property
+         * @param configure adjusts the range, step, layout or other options of each new number field
+         * @return this section builder
+         * @throws NullPointerException if the label, getter or configuration callback is null
+         */
+        public SectionBuilder<T> number(String label, Function<T, Double> read, BiConsumer<T, Double> write,
+                                        Consumer<NumberField> configure) {
+            Property<T, Double> property = new Property<>(label, read, write);
+            Objects.requireNonNull(configure, "configure");
+            rows.add((inspector, section) -> {
+                NumberField field = inspector.theme.numberField();
+                configure.accept(field);
+                inspector.addProperty(section, property, numberField(field));
+            });
+            return this;
+        }
+
+        /**
+         * Inserts an application widget alongside the property rows in this section.
+         *
+         * @param factory creates a fresh unattached widget for each build
+         * @return this section builder
+         * @throws NullPointerException if the factory is null
+         */
+        public SectionBuilder<T> widget(Supplier<? extends Widget> factory) {
+            Objects.requireNonNull(factory, "factory");
+            rows.add((inspector, section) -> section.addChild(Objects.requireNonNull(factory.get(), "section widget")));
+            return this;
+        }
     }
 
     /**

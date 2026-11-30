@@ -14,6 +14,7 @@ import dev.sixik.unigui.api.editor.CommandManager;
 import dev.sixik.unigui.api.editor.EditorCommand;
 
 import java.util.Optional;
+import java.util.Set;
 
 /** Lightweight menu item model used by {@link MenuBar}. */
 @AiDoc(summary = "Menu item model representing an action, command, visual separator, or cascading submenu.")
@@ -243,37 +244,84 @@ public final class MenuItem {
         return this;
     }
 
-    String resolvedLabel(CommandManager manager) {
+    /**
+     * Resolves the label from the item, submenu or registered command.
+     *
+     * @param manager command registry, or null if unavailable
+     * @return current display label
+     */
+    public String resolvedLabel(CommandManager manager) {
         if (!label.isEmpty()) return label;
         if (kind == Kind.SUBMENU && submenu != null) return submenu.label();
         Optional<EditorCommand> command = command(manager);
         return command.map(EditorCommand::label).orElse(commandId.isEmpty() ? "Item" : commandId);
     }
 
-    boolean resolvedEnabled(CommandManager manager) {
+    /**
+     * Checks item availability, including the linked command or submenu.
+     *
+     * @param manager command registry, or null if unavailable
+     * @return whether the item may be activated
+     */
+    public boolean resolvedEnabled(CommandManager manager) {
         if (!enabled || kind == Kind.SEPARATOR) return false;
         if (kind == Kind.COMMAND) return command(manager).map(EditorCommand::enabled).orElse(false);
         if (kind == Kind.SUBMENU) return submenu != null && !submenu.items().isEmpty();
         return true;
     }
 
-    boolean resolvedChecked(CommandManager manager) {
+    /**
+     * Resolves the item's check mark, including the linked command's current state.
+     *
+     * @param manager command registry, or null if unavailable
+     * @return whether the item is checked
+     */
+    public boolean resolvedChecked(CommandManager manager) {
         if (checked) return true;
         return kind == Kind.COMMAND && command(manager).map(EditorCommand::checked).orElse(false);
     }
 
-    String resolvedShortcutText(CommandManager manager) {
+    /**
+     * Resolves the shortcut shown next to an item.
+     *
+     * @param manager command registry, or null if unavailable
+     * @return item override, command shortcut, or empty text
+     */
+    public String resolvedShortcutText(CommandManager manager) {
         if (!shortcutText.isEmpty()) return shortcutText;
         return command(manager).map(EditorCommand::shortcutText).orElse("");
     }
 
-    void activate(CommandManager manager) {
+    /**
+     * Runs an enabled action or executes its currently registered command.
+     *
+     * @param manager command registry, or null for standalone actions
+     */
+    public void activate(CommandManager manager) {
         if (!resolvedEnabled(manager)) return;
         if (kind == Kind.COMMAND) {
             if (manager != null && !commandId.isEmpty()) manager.execute(commandId);
         } else if (kind == Kind.ACTION) {
             action.run();
         }
+    }
+
+    /**
+     * Copies item options and duplicates its submenu if present.
+     *
+     * @param ancestors menus already being copied on the current path
+     * @return independent item configuration
+     */
+    MenuItem copy(Set<Menu> ancestors) {
+        MenuItem copy = new MenuItem(kind);
+        copy.label = label;
+        copy.commandId = commandId;
+        copy.action = action;
+        copy.submenu = submenu == null ? null : submenu.copy(ancestors);
+        copy.enabled = enabled;
+        copy.checked = checked;
+        copy.shortcutText = shortcutText;
+        return copy;
     }
 
     private Optional<EditorCommand> command(CommandManager manager) {

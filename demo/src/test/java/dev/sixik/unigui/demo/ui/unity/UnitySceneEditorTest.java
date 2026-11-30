@@ -16,6 +16,7 @@ import dev.sixik.unigui.api.scene.ItemNode;
 import dev.sixik.unigui.api.screen.UniScreen;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.api.widget.Visibility;
+import dev.sixik.unigui.editorkit.EditorProject;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.demo.ui.minecraft.DemoMinecraft;
 import dev.sixik.unigui.demo.ui.minecraft.DemoMinecraftHost;
@@ -285,6 +286,33 @@ class UnitySceneEditorTest {
         assertTrue(descendants(fixture.inspector, UnityComponentSection.class).contains(added));
         assertEquals(List.of("Transform", "Mesh Renderer"), visibleSections(fixture.inspector).stream()
                 .map(UnityComponentSection::title).toList());
+    }
+
+    /** Verifies menu moves in the Unity demo and that Play restores the Inspector order. */
+    @Test
+    void inspector_moveCommands_keepTransformPinnedAndRestorePlayOrder() {
+        Fixture fixture = layout();
+        fixture.tree.select(fixture.tree.roots().get(0).child(1).child(0));
+        addComponent(fixture, "Rotator");
+        addComponent(fixture, "Light");
+        List<UnityComponentSection> sections = visibleSections(fixture.inspector);
+        UnityComponentSection transform = sections.get(0);
+        UnityComponentSection mesh = sections.get(1);
+        UnityComponentSection light = sections.get(2);
+        UnityComponentSection rotator = sections.get(3);
+        assertTrue(transform.pinned());
+        assertFalse(mesh.canMove(-1));
+
+        light.menuButton().click();
+        fixture.chooseOpenMenuItem("Move Up");
+        assertEquals(List.of(transform, light, mesh, rotator), visibleSections(fixture.inspector));
+
+        fixture.button("▶").click();
+        light.menuButton().click();
+        fixture.chooseOpenMenuItem("Move Down");
+        assertEquals(List.of(transform, mesh, light, rotator), visibleSections(fixture.inspector));
+        fixture.button("▶").click();
+        assertEquals(List.of(transform, light, mesh, rotator), visibleSections(fixture.inspector));
     }
 
     /**
@@ -756,6 +784,8 @@ class UnitySceneEditorTest {
         fixture.button("▶").click();
         assertTrue(pause.enabled());
         pause.click();
+        fixture.clickEye(cubeRow);
+        assertTrue(cube.visible());
         fixture.rightClick(cubeRow);
         assertFalse(descendants(fixture.root, ContextMenu.class).stream().anyMatch(ContextMenu::opened));
         assertFalse(descendants(fixture.hierarchy, UnityCreateButton.class).get(0).enabled());
@@ -771,12 +801,16 @@ class UnitySceneEditorTest {
         assertEquals(x, cube.position(new MutableVec3()).x(), EPSILON);
 
         pause.click();
+        fixture.clickEye(cubeRow);
+        assertFalse(cube.visible());
+        assertSame(cubeRow, fixture.tree.selectedNode());
         fixture.tree.select(cubeRow);
         fields.get(0).value(5);
         assertEquals(5, cube.position(new MutableVec3()).x(), EPSILON);
         pause.click();
         fixture.button("▶").click();
         assertFalse(pause.enabled());
+        assertTrue(cube.visible());
         assertEquals(x, cube.position(new MutableVec3()).x(), EPSILON);
         fields.get(0).value(4);
         assertEquals(4, cube.position(new MutableVec3()).x(), EPSILON);
@@ -938,6 +972,73 @@ class UnitySceneEditorTest {
         afterDelete.openPrefabs();
         assertFalse(descendants(afterDelete.projectPanel(), Label.class).stream()
                 .anyMatch(label -> label.text().endsWith(".prefab")));
+    }
+
+    /**
+     * Creates a sample asset via the Assets submenu and renames it with Project's F2 shortcut.
+     * @param directory empty project directory supplied by JUnit
+     */
+    @Test
+    void assetsMenu_createAndRename_usesTheDockedProjectBrowser(@TempDir Path directory) {
+        Fixture fixture = layout(UnityInspectorScreen.createScreen(directory));
+        assertTrue(fixture.projectPanel() instanceof EditorProject<?>);
+        var context = ((WidgetBase) fixture.root).uiContext();
+
+        fixture.clickAt(fixture.button("Assets"), PointerButton.PRIMARY);
+        fixture.relayout();
+        fixture.chooseOpenMenuItem("Create");
+        fixture.relayout();
+        fixture.clickAt(fixture.button("Folder"), PointerButton.PRIMARY);
+        context.dispatcher().drain();
+        TextInput initialRename = descendants(fixture.projectPanel(), TextInput.class).stream()
+                .filter(input -> "New Folder".equals(input.text())).findFirst().orElseThrow();
+        initialRename.text("Models");
+        assertTrue(fixture.pressKey(KeyCodes.ENTER, 0));
+        fixture.relayout();
+        assertNotNull(fixture.assetLabel("Models"));
+
+        assertTrue(fixture.pressKey(KeyCodes.F2, 0));
+        context.dispatcher().drain();
+        TextInput secondRename = descendants(fixture.projectPanel(), TextInput.class).stream()
+                .filter(input -> "Models".equals(input.text())).findFirst().orElseThrow();
+        secondRename.text("Meshes");
+        assertTrue(fixture.pressKey(KeyCodes.ENTER, 0));
+        fixture.relayout();
+        assertNotNull(fixture.assetLabel("Meshes"));
+    }
+
+    /**
+     * Deletes a Shift range after Ctrl deselects one prefab and checks the persisted results.
+     * @param directory empty project directory supplied by JUnit
+     */
+    @Test
+    void projectSelection_shiftAndCtrlDeleteTheSelectedPrefabFiles(@TempDir Path directory) throws Exception {
+        Fixture fixture = layout(UnityInspectorScreen.createScreen(directory));
+        TreeViewNode props = fixture.tree.roots().get(0).child(1);
+        for (int index = 0; index < 3; index++) {
+            fixture.rightClick(props);
+            fixture.chooseOpenMenuItem("Save as Prefab");
+        }
+        fixture.openPrefabs();
+        fixture.clickAt(fixture.assetLabel("Props 1.prefab"), PointerButton.PRIMARY);
+        fixture.relayout();
+        fixture.input.keyPressed(KeyCodes.LEFT_SHIFT, 0, KeyModifiers.SHIFT);
+        fixture.clickAt(fixture.assetLabel("Props.prefab"), PointerButton.PRIMARY);
+        fixture.input.keyReleased(KeyCodes.LEFT_SHIFT, 0, 0);
+        fixture.relayout();
+        var browser = (EditorProject<?>) fixture.projectPanel();
+        assertEquals(3, browser.selectedItems().size());
+
+        fixture.input.keyPressed(KeyCodes.LEFT_CONTROL, 0, KeyModifiers.CONTROL);
+        fixture.clickAt(fixture.assetLabel("Props 2.prefab"), PointerButton.PRIMARY);
+        fixture.input.keyReleased(KeyCodes.LEFT_CONTROL, 0, 0);
+        assertEquals(2, browser.selectedItems().size());
+        assertTrue(fixture.pressKey(KeyCodes.DELETE, 0));
+        assertTrue(browser.selectedItems().isEmpty());
+        assertEquals(3, fixture.viewport.scene().roots().size());
+        assertEquals(List.of("Props 2"), new UnityPrefabStore(directory).load(file -> {
+            throw new AssertionError(file);
+        }).stream().map(UnityPrefab::name).toList());
     }
 
     /** @return the laid-out screen with a pointer router and handles to its actual panels */
@@ -1150,6 +1251,19 @@ class UnitySceneEditorTest {
             float x = bounds.x() + bounds.width() / 2, y = bounds.y() + bounds.height() / 2;
             input.pointerPressed(x, y, 0, PointerButton.SECONDARY);
             input.pointerReleased(x, y, 0, PointerButton.SECONDARY);
+        }
+
+        /**
+         * Toggles the row's Active eye through the hierarchy panel.
+         *
+         * @param row object row targeted by the click
+         */
+        void clickEye(TreeViewNode row) {
+            relayout();
+            RectView bounds = row.rowButton().layoutBounds();
+            float x = bounds.x() - 8, y = bounds.y() + bounds.height() * 0.5f;
+            input.pointerPressed(x, y, 0, PointerButton.PRIMARY);
+            input.pointerReleased(x, y, 0, PointerButton.PRIMARY);
         }
 
         /** Updates widget bounds and applies queued mutations. */

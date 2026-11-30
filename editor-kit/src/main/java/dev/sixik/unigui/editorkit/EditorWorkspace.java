@@ -52,6 +52,7 @@ public final class EditorWorkspace {
      * Registered pane widgets used when restoring a layout.
      */
     private final Map<String, DockPane> panes = new LinkedHashMap<>();
+
     /**
      * Prepares a dock and overlay for the editor.
      *

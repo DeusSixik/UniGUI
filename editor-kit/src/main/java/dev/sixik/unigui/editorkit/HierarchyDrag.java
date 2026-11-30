@@ -8,8 +8,10 @@ import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.dnd.*;
 import dev.sixik.unigui.widgets.navigation.TreeViewNode;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -18,11 +20,17 @@ import java.util.function.BooleanSupplier;
  * @param <T> application model item
  */
 @AiDoc(summary = "Reparenting and drop callbacks for editor hierarchy rows.",
-        purpose = "Provide a Moves adapter to validate and apply model moves. Each drop supplies the destination parent, sibling and insertion side. Register externalDrop to accept other payloads such as assets.",
+        purpose = "Provide a Moves adapter to validate and apply model moves. Use enabled(boolean) for a runtime toggle and enabledWhen for an additional mode condition. Register externalDrop to accept other payloads such as assets.",
         related = {"EditorHierarchy"})
 @WikiPage(title = "HierarchyDrag", slug = "hierarchy-drag", category = "<key:editor.kit.category>",
         summary = "<key:editor.kit.hierarchy-drag.summary>", order = 80)
 @WikiSection(title = "<key:wiki.section.overview.title>", markdown = "<key:editor.kit.hierarchy-drag.overview>", order = 10)
+@WikiExample(title = "<key:editor.kit.hierarchy-drag.toggle.example>", code = """
+        var drag = hierarchy.drag(modelMoves);
+        drag.enabledWhen(() -> !locked);
+        drag.enabled(false);
+        drag.enabled(true);
+        """)
 @WikiLink(label = "EditorHierarchy", target = "page:editor-hierarchy")
 public final class HierarchyDrag<T> {
     /**
@@ -54,9 +62,22 @@ public final class HierarchyDrag<T> {
      */
     private final ColorView parentColor;
     /**
+     * Hierarchy-owned drag sessions that can be cancelled from the feature switch.
+     */
+    private final Set<DragSession> activeDrags = new HashSet<>();
+    /**
+     * Manual switch for dragging rows and accepting drops.
+     */
+    private boolean enabled = true;
+    /**
+     * Additional mode condition for the feature.
+     */
+    private BooleanSupplier enabledWhen = () -> true;
+    /**
      * Optional handler for external payloads.
      */
     private ExternalDrop<T> external;
+
     /**
      * Wires drag sources and drop events for this hierarchy. Install once per projection.
      *
@@ -74,13 +95,99 @@ public final class HierarchyDrag<T> {
         this.moves = Objects.requireNonNull(moves, "moves");
         this.lineColor = Objects.requireNonNull(lineColor, "lineColor");
         this.parentColor = Objects.requireNonNull(parentColor, "parentColor");
-        hierarchy.onRowCreated(row -> DragController.attach(row).dragged(row)
-                .filter(event -> editable.getAsBoolean() && moves.canDrag(hierarchy.item(row.node())))
-                .threshold(4.0f).payload(() -> DragPayload.of(row.node().text(), ROW_TYPE, row.node().text(), row.node()))
+        hierarchy.addRowCreatedListener(row -> DragController.attach(row).dragged(row)
+                .filter(event -> canDrag(hierarchy.item(row.node())))
+                .threshold(4.0f).payload(() -> createPayload(row.node()))
+                .onDragStart(session -> {
+                    activeDrags.add(session);
+                    if (!enabled()) session.cancel();
+                })
+                .onDragMove(session -> {
+                    if (!enabled()) session.cancel();
+                })
+                .onDragEnd(end -> activeDrags.remove(end.session()))
                 .ghost(DragGhost.text()));
         dropHost.on(DragOverEvent.TYPE, this::over);
         dropHost.on(DragDropEvent.TYPE, this::drop);
         dropHost.on(DragLeaveEvent.TYPE, event -> event.session().clearIndicator());
+    }
+
+    /**
+     * Returns whether this binding currently permits drag-and-drop.
+     *
+     * @return whether the manual switch, mode condition and hierarchy edit gate all allow it
+     */
+    @WikiMethod(order = 11, summary = "<key:editor.kit.hierarchy-drag.enabled>")
+    @WikiReturn("<key:editor.kit.hierarchy-drag.enabled.return>")
+    @AiDoc(order = 11, summary = "Returns whether the switch, mode condition and hierarchy edit gate allow dragging.")
+    public boolean enabled() {
+        return enabled && enabledWhen.getAsBoolean() && editable.getAsBoolean();
+    }
+
+    /**
+     * Enables or disables row drags and incoming drops without reinstalling the binding.
+     * Disabling cancels active row drags from this hierarchy.
+     *
+     * @param enabled whether drag-and-drop is enabled by the caller
+     * @return this binding for further configuration
+     */
+    @WikiMethod(order = 12, summary = "<key:editor.kit.hierarchy-drag.toggle>")
+    @WikiReturn("<key:editor.kit.hierarchy-drag.return.self>")
+    @AiDoc(order = 12, summary = "Toggles drag-and-drop independently of Active, cancelling active row drags when disabled.")
+    public HierarchyDrag<T> enabled(
+            @WikiParameter(name = "enabled", description = "<key:editor.kit.hierarchy-drag.toggle.value>")
+            boolean enabled) {
+        this.enabled = enabled;
+        if (!enabled) cancelActiveDrags();
+        return this;
+    }
+
+    /**
+     * Adds a live permission check specific to drag-and-drop.
+     * The condition is checked as gestures start, update and resolve their destination.
+     *
+     * @param condition returns true when drag-and-drop is allowed by the editor mode
+     * @return this binding for further configuration
+     * @throws NullPointerException if the condition is null
+     */
+    @WikiMethod(order = 13, summary = "<key:editor.kit.hierarchy-drag.condition>")
+    @WikiReturn("<key:editor.kit.hierarchy-drag.return.self>")
+    @AiDoc(order = 13, summary = "Adds a live drag-and-drop condition, independent of Active.")
+    public HierarchyDrag<T> enabledWhen(
+            @WikiParameter(name = "condition", description = "<key:editor.kit.hierarchy-drag.condition.value>")
+            BooleanSupplier condition) {
+        enabledWhen = Objects.requireNonNull(condition, "condition");
+        if (!enabled()) cancelActiveDrags();
+        return this;
+    }
+
+    /**
+     * Cancels the current row drags, whose completion removes them from the set.
+     */
+    private void cancelActiveDrags() {
+        for (DragSession session : List.copyOf(activeDrags)) session.cancel();
+    }
+
+    /**
+     * Checks both hierarchy permission and the item's source rule.
+     *
+     * @param item candidate source item, or null for an invalid row
+     * @return whether the item may be dragged currently
+     */
+    private boolean canDrag(T item) {
+        return item != null && enabled() && moves.canDrag(item);
+    }
+
+    /**
+     * Resolves a payload after the drag threshold, when permissions may have changed since the press.
+     *
+     * @param row pressed row
+     * @return row's drag payload, or null when the row can no longer be dragged
+     */
+    private DragPayload createPayload(TreeViewNode row) {
+        T item = hierarchy.item(row);
+        return canDrag(item) && hierarchy.row(item) == row
+                ? DragPayload.of(row.text(), ROW_TYPE, row.text(), row) : null;
     }
 
     /**
@@ -98,10 +205,11 @@ public final class HierarchyDrag<T> {
      * Looks up a local row payload for use by another panel.
      *
      * @param payload drag data
-     * @return dragged item, or null if this hierarchy does not own the row
+     * @return draggable item, or null if the row is no longer owned by this hierarchy or dragging is disabled
      */
     public T draggedItem(DragPayload payload) {
-        return hierarchy.item(sourceRow(payload));
+        T item = hierarchy.item(sourceRow(payload));
+        return canDrag(item) ? item : null;
     }
 
     /**
@@ -140,7 +248,7 @@ public final class HierarchyDrag<T> {
      * @return approved destination and overlay geometry, or null when rejected
      */
     private Target<T> resolve(DragSession session) {
-        if (!editable.getAsBoolean()) return null;
+        if (!enabled()) return null;
         DragPayload payload = session.payload();
         TreeViewNode sourceRow = sourceRow(payload);
         T source = hierarchy.item(sourceRow);

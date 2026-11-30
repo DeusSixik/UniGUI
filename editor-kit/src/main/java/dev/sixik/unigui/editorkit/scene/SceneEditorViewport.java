@@ -148,6 +148,7 @@ public final class SceneEditorViewport<T extends SceneNode> extends Box {
      * Y coordinate of the background press in widget units.
      */
     private float pressY;
+
     /**
      * Installs editor interaction on an unattached viewport. The widget takes ownership of the
      * viewport's canvas overlay and uses its existing camera controls and render configuration.

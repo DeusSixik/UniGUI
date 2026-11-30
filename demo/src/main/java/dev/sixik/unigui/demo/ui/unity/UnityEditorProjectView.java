@@ -1,1607 +1,601 @@
 package dev.sixik.unigui.demo.ui.unity;
 
-import dev.sixik.unigui.api.core.InvalidationFlags;
-import dev.sixik.unigui.api.event.FocusLostEvent;
-import dev.sixik.unigui.api.event.KeyPressedEvent;
-import dev.sixik.unigui.api.event.PointerEnteredEvent;
-import dev.sixik.unigui.api.event.PointerExitedEvent;
-import dev.sixik.unigui.api.event.PointerPressedEvent;
-import dev.sixik.unigui.api.event.PointerReleasedEvent;
+import dev.sixik.unigui.api.editor.CommandManager;
 import dev.sixik.unigui.api.event.EventPhase;
+import dev.sixik.unigui.api.event.KeyPressedEvent;
 import dev.sixik.unigui.api.input.KeyCodes;
-import dev.sixik.unigui.api.input.PointerButton;
-import dev.sixik.unigui.api.layout.Align;
-import dev.sixik.unigui.api.layout.Alignment;
-import dev.sixik.unigui.api.layout.FlexWrap;
-import dev.sixik.unigui.api.math.RectView;
-import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.style.StyleKeys;
-import dev.sixik.unigui.api.style.TreeDisclosureStyle;
-import dev.sixik.unigui.api.style.TreeRowStyle;
-import dev.sixik.unigui.api.text.TextOverflowMode;
-import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.widgets.containers.Box;
-import dev.sixik.unigui.widgets.containers.HBox;
-import dev.sixik.unigui.widgets.containers.LinearBox;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
-import dev.sixik.unigui.widgets.containers.ScrollView;
-import dev.sixik.unigui.widgets.containers.SplitPanel;
-import dev.sixik.unigui.widgets.containers.VBox;
-import dev.sixik.unigui.widgets.core.Orientation;
-import dev.sixik.unigui.widgets.display.CanvasWidget;
-import dev.sixik.unigui.widgets.display.Label;
-import dev.sixik.unigui.widgets.dnd.DragController;
-import dev.sixik.unigui.widgets.dnd.DragDropEvent;
-import dev.sixik.unigui.widgets.dnd.DragGhost;
-import dev.sixik.unigui.widgets.dnd.DragOverEvent;
+import dev.sixik.unigui.api.input.KeyModifiers;
+import dev.sixik.unigui.api.render.UiIcon;
+import dev.sixik.unigui.editorkit.EditorProject;
+import dev.sixik.unigui.editorkit.EditorTheme;
 import dev.sixik.unigui.widgets.dnd.DragPayload;
 import dev.sixik.unigui.widgets.feedback.ContextMenu;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
-import dev.sixik.unigui.widgets.feedback.Tooltip;
-import dev.sixik.unigui.widgets.interaction.Button;
-import dev.sixik.unigui.widgets.interaction.ScrollBar;
-import dev.sixik.unigui.widgets.interaction.Slider;
 import dev.sixik.unigui.widgets.interaction.TextInput;
-import dev.sixik.unigui.widgets.navigation.TreeView;
-import dev.sixik.unigui.widgets.navigation.TreeViewNode;
+import dev.sixik.unigui.widgets.navigation.Menu;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-/**
- * Unity Editor-style Project panel:
- * <ul>
- *   <li>Folders are always shown first and sorted alphabetically;</li>
- *   <li>Two-column asset browser with a left TreeView and a SplitPanel divider;</li>
- *   <li>Full-featured context menu for both the left tree and right asset pane;</li>
- *   <li>F2 hotkey for quick inline renaming in both the tree and the grid;</li>
- *   <li>Grid and list file views, breadcrumbs, search, and overflow tooltips.</li>
- * </ul>
- */
-public class UnityEditorProjectView extends LinearBox {
-    /**
-     * Project folder containing persisted prefab assets.
-     */
-    private static final String PREFABS = "Prefabs";
-    private final HBox breadcrumbsBar = new HBox();
-    private final Label statusLabel = new Label("2 items");
-    private final TreeView folderTreeView = new TreeView();
-    private final VBox assetContent = new VBox();
-    /**
-     * Search field reset when saving and revealing a new prefab.
-     */
-    private final TextInput searchInput = new TextInput("");
-
-    private static final float LIST_THRESHOLD = 0.04f;
-    private static final float MIN_ICON_SIZE = 32.0f;
-    private static final float MAX_ICON_SIZE = 96.0f;
-    private static final float LIST_ROW_HEIGHT = 18.0f;
-    private float iconScale = 0.45f;
-    private String searchQuery = "";
-    private final Map<String, List<AssetItem>> folderContents = new HashMap<>();
-    private final Map<String, TreeViewNode> treeNodes = new HashMap<>();
-    private final Tooltip assetTooltip = new Tooltip();
-    private OverlayLayer rootOverlay;
-
-    private TreeViewNode assetsRootNode;
-    private TreeViewNode packagesRootNode;
-
-    private String currentFolder = "Scenes";
-    private String selectedAsset = "fwf";
-    private String renamingAsset = null;
-    private ContextMenu activeContextMenu = null;
-    /**
-     * Backing store for the managed prefab folder.
-     */
-    private final UnityPrefabStore prefabStore;
-    /**
-     * Templates keyed by their labels in the prefab folder.
-     */
-    private final Map<String, UnityPrefab> prefabs = new HashMap<>();
-    /**
-     * Last selected prefab sent to the Inspector, or null.
-     */
-    private UnityPrefab previewedPrefab;
-    /**
-     * Receives changes to the asset preview.
-     */
-    private Consumer<UnityPrefab> onPrefabSelected = prefab -> {
-    };
-    /**
-     * Places the asset at its saved position in the shared graph.
-     */
-    private Consumer<UnityPrefab> onPlacePrefab = prefab -> {
-    };
-    /**
-     * Resolves the current scene selection when using Create Prefab.
-     */
+/** Connects the shared Project browser to the Unity demo's virtual assets and persisted prefabs. */
+final class UnityEditorProjectView implements EditorProject.Model<UnityEditorProjectView.Entry>,
+        EditorProject.Edits<UnityEditorProjectView.Entry> {
+    /** Theme for application actions added to the Project menus. */
+    private final EditorTheme theme = EditorTheme.unity();
+    /** Prefab storage supplied by the demo screen. */
+    private final UnityPrefabStore store;
+    /** Folder containing real prefab assets. */
+    private final Entry prefabs = new Entry(null, "Prefabs", "folder");
+    /** Initial folder displayed when the demo opens. */
+    private final Entry scenes = new Entry(null, "Scenes", "folder");
+    /** Demo asset root and its editable virtual folders. */
+    private final Entry assets = folder("Assets",
+            folder("Materials", new Entry(null, "GroundGrid.mat", "material"),
+                    new Entry(null, "PlayerMaterial.mat", "material")),
+            prefabs, scenes,
+            folder("Scripts", new Entry(null, "CameraController.cs", "script"),
+                    new Entry(null, "GameManager.cs", "script"), new Entry(null, "PlayerController.cs", "script")),
+            folder("Settings", new Entry(null, "ProjectSettings.asset", "script")),
+            folder("Textures", new Entry(null, "GridTexture.png", "texture"),
+                    new Entry(null, "SkyboxTexture.png", "texture")),
+            folder("TutorialInfo", new Entry(null, "Readme.asset", "script")));
+    /** Sample package root. */
+    private final Entry packages = folder("Packages", new Entry(null, "UniGUI.core", "package"),
+            new Entry(null, "UniGUI.docking", "package"));
+    /** Standard browser mounted in the Project dock. */
+    private final EditorProject<Entry> browser;
+    /** Resolves the scene object for Create Prefab. */
     private Supplier<UnitySceneObject> selectedObject = () -> null;
-    /**
-     * Resolves a drag from the editor's Hierarchy.
-     */
+    /** Resolves dragged scene objects from the Hierarchy. */
     private Function<DragPayload, UnitySceneObject> sourceObject = payload -> null;
-    /**
-     * Whether the editor permits saving, renaming or deleting prefab assets.
-     */
+    /** Sends the active prefab to the Inspector. */
+    private Consumer<UnityPrefab> preview = prefab -> {};
+    /** Places a prefab instance using the editor's scene actions. */
+    private Consumer<UnityPrefab> place = prefab -> {};
+    /** True when saving, renaming or deleting persisted assets is allowed. */
     private boolean assetWrites = true;
-    /**
-     * Whether the scene accepts new prefab instances.
-     */
+    /** True when prefab instances can be added to the scene. */
     private boolean sceneEditable = true;
-    /**
-     * Error message shown in the Project status bar, or null.
-     */
-    private String prefabError;
-
-    public record AssetItem(String name, String type, String icon) {
-        public AssetItem(String name, String type) {
-            this(name, type, "");
-        }
-    }
-
-    public UnityEditorProjectView() {
-        this(null);
-    }
-
-    public UnityEditorProjectView(OverlayLayer rootOverlay) {
-        this(rootOverlay, new UnityPrefabStore(UnityPrefabStore.DEFAULT_DIRECTORY));
-    }
 
     /**
-     * Opens the Project panel backed by the given prefab folder.
+     * Builds the reusable browser and loads the initial asset model.
      *
-     * @param rootOverlay shell overlay for menus and tooltips
-     * @param prefabStore persistent storage for managed assets
+     * @param overlay shell overlay for Project menus
+     * @param store storage used for real prefab assets
      */
-    UnityEditorProjectView(OverlayLayer rootOverlay, UnityPrefabStore prefabStore) {
-        super(Orientation.VERTICAL);
-        this.rootOverlay = rootOverlay;
-        this.prefabStore = prefabStore;
-        spacing(0.0f);
-        focusable(true);
-        layout(style -> style.sizePercent(100.0f, 100.0f).flexGrow(1.0f).flexShrink(1.0f));
+    UnityEditorProjectView(OverlayLayer overlay, UnityPrefabStore store) {
+        this.store = Objects.requireNonNull(store, "store");
+        scenes.add(new Entry(scenes, "fwf", "folder"));
+        scenes.add(new Entry(scenes, "SampleScene", "scene"));
 
-        UnityStyles.styleTooltip(assetTooltip);
-        assetTooltip.offset(0.0f, 4.0f);
-        assetTooltip.visible(false);
-        if (rootOverlay != null) {
-            rootOverlay.addOverlay(assetTooltip);
-        }
-
-        initSampleData();
-        loadPrefabs();
-        on(DragOverEvent.TYPE, event -> {
-            if (event.phase() != EventPhase.CAPTURE && assetWrites && sourceObject.apply(event.payload()) != null) {
-                event.accept(this);
-            }
-        });
-        on(DragDropEvent.TYPE, event -> {
-            UnitySceneObject object = sourceObject.apply(event.payload());
-            if (object == null || !assetWrites) return;
-            savePrefab(object);
-            event.cancel();
-        });
-
-        // 1. Top bar: Breadcrumbs and search
-        HBox topBar = new HBox();
-        topBar.spacing(6.0f);
-        topBar.layout(style -> style.widthPercent(100.0f).height(24.0f)
-                .padding(6.0f, 2.0f, 6.0f, 2.0f).alignItems(Align.CENTER)
-                .flexGrow(0.0f).flexShrink(0.0f));
-
-        UnityCreateButton createBtn = new UnityCreateButton();
-        createBtn.onClick(e -> openCreateMenu(createBtn));
-        topBar.addChild(createBtn);
-
-        breadcrumbsBar.spacing(0.0f);
-        breadcrumbsBar.layout(style -> style.height(20.0f).alignItems(Align.CENTER).flexGrow(0.0f).flexShrink(0.0f));
-        topBar.addChild(breadcrumbsBar);
-
-        Box spacer = new Box();
-        spacer.themeEnabled(false);
-        spacer.layout(style -> style.flexGrow(1.0f).height(1.0f));
-        topBar.addChild(spacer);
-
-        searchInput.placeholder("Search...");
-        UnityStyles.styleTextInput(searchInput);
-        searchInput.layout(style -> style.width(140.0f).height(20.0f));
-        searchInput.onTextChanged(e -> {
-            searchQuery = e.newText() == null ? "" : e.newText().trim().toLowerCase();
-            loadFolder(currentFolder);
-        });
-        topBar.addChild(searchInput);
-
-        addChild(topBar);
-        addChild(UnityStyles.separatorLine());
-
-        // 2. Configure TreeView for the folder tree
-        folderTreeView.style(style -> style
-                .put(StyleKeys.TREE_ROW_HEIGHT, UnityStyles.ROW_HEIGHT)
-                .put(StyleKeys.TREE_ROW_STYLE, TreeRowStyle.FULL_WIDTH)
-                .put(StyleKeys.TREE_DISCLOSURE_STYLE, TreeDisclosureStyle.TRIANGLE)
-                .put(StyleKeys.TREE_ROW_RADIUS, 0.0f)
-                .put(StyleKeys.TREE_ROW_INSET_X, 0.0f)
-                .put(StyleKeys.TREE_ROW_INSET_Y, 0.0f)
-                .put(StyleKeys.TREE_INDENT_WIDTH, 14.0f)
-                .put(StyleKeys.TREE_FOLDER_FILL_ENABLED, true)
-                .put(StyleKeys.TREE_SELECTED_COLOR, UnityStyles.SELECTION_BLUE)
-                .put(StyleKeys.TREE_HOVER_COLOR, UnityStyles.BG_HEADER_HOVER)
-                .put(StyleKeys.TREE_TEXT_COLOR, UnityStyles.TEXT_PRIMARY)
-                .put(StyleKeys.TREE_SELECTED_TEXT_COLOR, UnityStyles.TEXT_BOLD)
-                .put(StyleKeys.TREE_DISABLED_TEXT_COLOR, UnityStyles.TEXT_MUTED)
-                .put(StyleKeys.TREE_DISCLOSURE_COLOR, UnityStyles.TEXT_MUTED)
-                .put(StyleKeys.TREE_ICON_COLOR, UnityStyles.TEXT_PRIMARY));
-        folderTreeView.layout(style -> style.widthPercent(100.0f));
-        buildFolderTree();
-
-        folderTreeView.onSelectionChanged(e -> {
-            TreeViewNode selected = folderTreeView.selectedNode();
-            if (selected != null) {
-                loadFolder(selected.text());
-            }
-        });
-
-        // Right-click context menu on a TreeView row
-        folderTreeView.on(PointerPressedEvent.TYPE, e -> {
-            if (e.button() == PointerButton.SECONDARY) {
-                Widget target = e.target();
-                while (target != null && !(target instanceof TreeView.TreeRowButton)) {
-                    target = target.parent();
-                }
-                if (target instanceof TreeView.TreeRowButton row) {
-                    folderTreeView.select(row.node());
-                    openProjectContextMenu(e.rootX(), e.rootY(), row.node(), null);
-                    e.cancel();
-                }
-            }
-        });
-
-        // F2 and Delete shortcuts for TreeView
-        folderTreeView.on(KeyPressedEvent.TYPE, e -> {
-            if (e.phase() == EventPhase.CAPTURE || e.target() instanceof TextInput) return;
-            if (e.keyCode() == KeyCodes.F2) {
-                TreeViewNode selected = folderTreeView.selectedNode();
-                if (selected != null) {
-                    startRenamingTreeNode(selected);
-                    e.cancel();
-                }
-            } else if (e.keyCode() == KeyCodes.DELETE) {
-                TreeViewNode selected = folderTreeView.selectedNode();
-                if (selected != null) {
-                    deleteFolderNode(selected);
-                    e.cancel();
-                }
-            }
-        });
-
-        ScrollView folderScroll = new ScrollView(folderTreeView);
-        folderScroll.overlayScrollBars(false);
-        folderScroll.layout(style -> style.sizePercent(100.0f, 100.0f));
-
-        // 3. Asset grid on the right
-        assetContent.spacing(0.0f);
-        assetContent.layout(style -> style.widthPercent(100.0f).flexGrow(0.0f).flexShrink(0.0f));
-        ScrollView gridScroll = new ScrollView(assetContent);
-        gridScroll.overlayScrollBars(false);
-        gridScroll.scrollStep(24.0f);
-        gridScroll.scrollbarGap(2.0f);
-        gridScroll.scrollbarTrackColor().set(UnityStyles.BORDER_DEFAULT);
-        gridScroll.scrollbarThumbColor().set(UnityStyles.TEXT_MUTED);
-        gridScroll.verticalScrollBar().thumbHoverColor().set(UnityStyles.TEXT_PRIMARY);
-        gridScroll.layout(style -> style.sizePercent(100.0f, 100.0f));
-
-        // Clicking empty space clears selection; right-clicking opens the context menu
-        gridScroll.on(PointerPressedEvent.TYPE, e -> {
-            if (e.phase() == EventPhase.CAPTURE) return;
-            if (e.button() == PointerButton.PRIMARY && !e.isCancelled() && selectedAsset != null) {
-                for (Widget w = e.target(); w != null; w = w.parent()) {
-                    if (w instanceof ScrollBar) return;
-                }
-                selectedAsset = null;
-                renamingAsset = null;
-                loadFolder(currentFolder);
-            } else if (e.button() == PointerButton.SECONDARY && !e.isCancelled()) {
-                openProjectContextMenu(e.rootX(), e.rootY(), null, null);
-                e.cancel();
-            }
-        });
-
-        // 4. SplitPanel with draggable divider between folder tree and asset grid
-        SplitPanel splitPanel = new SplitPanel(folderScroll, gridScroll);
-        splitPanel.orientation(Orientation.HORIZONTAL);
-        splitPanel.splitRatio(0.24f);
-        splitPanel.minFirstSize(80.0f);
-        splitPanel.minSecondSize(120.0f);
-        splitPanel.splitterThickness(4.0f);
-        splitPanel.layout(style -> style.widthPercent(100.0f).flexGrow(1.0f).flexShrink(1.0f));
-
-        splitPanel.splitter().backgroundVisible(true);
-        splitPanel.splitter().background().set(UnityStyles.BORDER_DEFAULT);
-        splitPanel.splitter().handleColor().set(UnityStyles.BORDER_SUBTLE);
-
-        addChild(splitPanel);
-        addChild(UnityStyles.separatorLine());
-
-        // 5. Bottom status bar
-        HBox statusBar = new HBox();
-        statusBar.spacing(8.0f);
-        statusBar.layout(style -> style.widthPercent(100.0f).height(18.0f)
-                .padding(6.0f, 0.0f, 6.0f, 0.0f).alignItems(Align.CENTER)
-                .flexGrow(0.0f).flexShrink(0.0f));
-
-        statusLabel.color(UnityStyles.TEXT_MUTED);
-        statusLabel.layout(style -> style.height(18.0f));
-        statusBar.addChild(statusLabel);
-
-        Box statusSpacer = new Box();
-        statusSpacer.themeEnabled(false);
-        statusSpacer.layout(style -> style.flexGrow(1.0f).height(1.0f));
-        statusBar.addChild(statusSpacer);
-
-        Slider sizeSlider = new Slider();
-        sizeSlider.themeEnabled(false);
-        sizeSlider.min(0.0f);
-        sizeSlider.max(1.0f);
-        sizeSlider.value(iconScale);
-        sizeSlider.trackColor().set(UnityStyles.BORDER_SUBTLE);
-        sizeSlider.fillColor().set(UnityStyles.BORDER_SUBTLE);
-        sizeSlider.knobColor().set(UnityStyles.TEXT_MUTED);
-        sizeSlider.layout(style -> style.width(72.0f).height(14.0f).flexGrow(0.0f).flexShrink(0.0f));
-        sizeSlider.onValueChanged(e -> {
-            iconScale = e.newValue();
-            loadFolder(currentFolder);
-        });
-        statusBar.addChild(sizeSlider);
-
-        addChild(statusBar);
-
-        // Project panel-level hotkeys
-        on(KeyPressedEvent.TYPE, e -> {
-            if (e.phase() == EventPhase.CAPTURE || e.target() instanceof TextInput) return;
-            if (e.keyCode() == KeyCodes.F2) {
-                if (selectedAsset != null) {
-                    AssetItem item = findAssetByName(selectedAsset);
-                    if (item != null) {
-                        startRenamingAsset(item);
-                        e.cancel();
+        String loadError = loadPrefabs();
+        browser = new EditorProject<>(Entry.class, this, overlay)
+                .createMenu(this::populateCreateMenu)
+                .contextMenu(this::populateContextMenu)
+                .edits(this)
+                .onSelectionChanged(item -> preview.accept(prefab(item)))
+                .dragPayload(item -> {
+                    UnityPrefab template = item.prefab;
+                    return sceneEditable && template != null
+                            ? DragPayload.of(template.id().toString(), UnityPrefab.DRAG_TYPE, template.name(), template)
+                            : null;
+                })
+                .externalDrop(new EditorProject.ExternalDrop<>() {
+                    /** {@inheritDoc} */
+                    @Override
+                    public boolean accepts(Entry folder, DragPayload payload) {
+                        return assetWrites && sourceObject.apply(payload) != null;
                     }
-                } else if (folderTreeView.selectedNode() != null) {
-                    startRenamingTreeNode(folderTreeView.selectedNode());
-                    e.cancel();
-                }
-            } else if (e.keyCode() == KeyCodes.DELETE) {
-                if (selectedAsset != null) {
-                    AssetItem item = findAssetByName(selectedAsset);
-                    if (item != null) {
-                        deleteAsset(item);
-                        e.cancel();
-                    }
-                }
-            }
-        });
 
-        // Select "Scenes" by default
-        TreeViewNode scenesNode = treeNodes.get("Scenes");
-        if (scenesNode != null) {
-            folderTreeView.select(scenesNode);
-        } else {
-            loadFolder("Scenes");
-        }
+                    /** {@inheritDoc} */
+                    @Override
+                    public void drop(Entry folder, DragPayload payload) {
+                        savePrefab(sourceObject.apply(payload));
+                    }
+                });
+        browser.openFolder(scenes);
+        browser.select(scenes.children.get(0));
+        browser.statusMessage(loadError);
+    }
+
+    /** @return the reusable widget mounted in the Project dock */
+    EditorProject<Entry> browser() {
+        return browser;
     }
 
     /**
-     * Connects Project assets to the scene editor.
+     * Connects the browser to the other editor panes.
      *
-     * @param selectedObject   retrieves the selected scene node for the Create command
-     * @param sourceObject     validates a Hierarchy drag and retrieves the node
-     * @param onPrefabSelected updates the Inspector preview
-     * @param onPlacePrefab    adds a new instance to the shared scene
+     * @param selectedObject current active scene object
+     * @param sourceObject validates a Hierarchy drag and resolves the source object
+     * @param preview updates the Inspector's prefab preview
+     * @param place adds a prefab instance to the scene
      */
     void connectPrefabs(Supplier<UnitySceneObject> selectedObject, Function<DragPayload, UnitySceneObject> sourceObject,
-                        Consumer<UnityPrefab> onPrefabSelected, Consumer<UnityPrefab> onPlacePrefab) {
+                        Consumer<UnityPrefab> preview, Consumer<UnityPrefab> place) {
         this.selectedObject = selectedObject;
         this.sourceObject = sourceObject;
-        this.onPrefabSelected = onPrefabSelected;
-        this.onPlacePrefab = onPlacePrefab;
+        this.preview = preview;
+        this.place = place;
     }
 
     /**
-     * Enables asset writes in Edit mode and instance placement when the scene is editable.
+     * Updates editing permissions as Edit, Play and Pause change.
      *
-     * @param assetWrites   whether saving, renaming and deleting prefabs is allowed
-     * @param sceneEditable whether prefab instances can be added
+     * @param assetWrites whether real prefab files can be changed
+     * @param sceneEditable whether prefab instances can be placed
      */
     void setPrefabAccess(boolean assetWrites, boolean sceneEditable) {
         this.assetWrites = assetWrites;
         this.sceneEditable = sceneEditable;
-        if (!assetWrites && PREFABS.equals(currentFolder) && renamingAsset != null) {
-            renamingAsset = null;
-            loadFolder(currentFolder);
-        }
+        if (!assetWrites && browser.folder() == prefabs) browser.refresh();
     }
 
-    /**
-     * @return whether the current mode permits writing asset files
-     */
+    /** @return whether prefab saving is available in the current mode */
     boolean canSavePrefabs() {
         return assetWrites;
     }
 
     /**
-     * Saves a prefab and reveals it immediately in Assets/Prefabs.
+     * Saves the object and reveals its new entry in Assets/Prefabs.
      *
      * @param object scene subtree to capture, or null if nothing is selected
      */
     void savePrefab(UnitySceneObject object) {
         if (!assetWrites || object == null || object.scene() == null) return;
-        String filename = generateUniqueAssetName(folderContents.get(PREFABS), object.name() + UnityPrefabStore.EXTENSION);
+        String filename = uniqueName(prefabs, object.name() + UnityPrefabStore.EXTENSION);
         try {
             UnityPrefab prefab = UnityPrefab.capture(prefabName(filename), object);
-            prefabStore.save(prefab);
-            addPrefabEntry(prefab, filename);
-            prefabError = null;
-            if (!PREFABS.equals(currentFolder)) loadFolder(PREFABS);
-            if (!searchQuery.isEmpty()) searchInput.text("");
-            selectedAsset = filename;
-            loadFolder(PREFABS);
+            store.save(prefab);
+            Entry entry = addPrefab(prefab, filename);
+            browser.statusMessage(null);
+            browser.refresh();
+            browser.filter("");
+            browser.select(entry);
         } catch (IOException failure) {
-            reportPrefabError("Could not save prefab", failure);
+            reportError("Could not save prefab", failure);
         }
     }
 
-    /**
-     * Clears the Project highlight and preview when the editor selects a scene object.
-     */
+    /** Clears a prefab selection when the scene or Hierarchy takes over the Inspector. */
     void clearPrefabSelection() {
-        if (previewedPrefab == null) return;
-        selectedAsset = null;
-        renamingAsset = null;
-        loadFolder(currentFolder);
+        if (prefab(browser.selected()) != null) browser.select(null);
     }
 
     /**
-     * Loads persisted prefabs before building the folder browser.
+     * Registers commands shared by the Assets menu and its Create submenu.
+     *
+     * @param commands shell command registry
      */
-    private void loadPrefabs() {
-        try {
-            for (UnityPrefab prefab : prefabStore.load(file -> prefabError = "Could not read " + file)) {
-                String name = generateUniqueAssetName(folderContents.get(PREFABS), prefab.name() + UnityPrefabStore.EXTENSION);
-                addPrefabEntry(prefab, name);
-            }
-        } catch (IOException failure) {
-            prefabError = "Could not open Assets/Prefabs: " + failure.getMessage();
+    void registerCommands(CommandManager commands) {
+        for (Creation creation : Creation.values()) {
+            commands.register(creation.id(), creation.label, () -> create(browser.folder(), creation))
+                    .enabledWhen(() -> canCreate(creation));
         }
-    }
-
-    /**
-     * Adds an asset and its visible browser entry.
-     *
-     * @param prefab   persisted template
-     * @param filename displayed name with the prefab extension
-     */
-    private void addPrefabEntry(UnityPrefab prefab, String filename) {
-        prefabs.put(filename, prefab);
-        folderContents.get(PREFABS).add(new AssetItem(filename, "prefab"));
-    }
-
-    /**
-     * Resolves a Prefabs folder item to a real template.
-     *
-     * @param item current asset entry, or null
-     * @return the template, or null for another asset kind
-     */
-    private UnityPrefab prefab(AssetItem item) {
-        return item != null && PREFABS.equals(currentFolder) && "prefab".equals(item.type())
-                ? prefabs.get(item.name()) : null;
-    }
-
-    /**
-     * Gets a display name without the optional prefab extension.
-     *
-     * @param filename entered name, with or without a suffix
-     * @return logical name of the asset
-     */
-    private static String prefabName(String filename) {
-        int stemLength = filename.length() - UnityPrefabStore.EXTENSION.length();
-        return stemLength >= 0 && filename.regionMatches(true, stemLength, UnityPrefabStore.EXTENSION, 0,
-                UnityPrefabStore.EXTENSION.length()) ? filename.substring(0, stemLength).strip() : filename;
-    }
-
-    /**
-     * Reports the reason a persistence operation could not finish.
-     *
-     * @param action  short description of the operation
-     * @param failure filesystem or serialization error
-     */
-    private void reportPrefabError(String action, IOException failure) {
-        prefabError = action + ": " + failure.getMessage();
-        loadFolder(currentFolder);
-    }
-
-    /**
-     * Sorts items so folders ALWAYS come first, and both folders and files
-     * are ordered case-insensitively alphabetically.
-     */
-    private void sortItems(List<AssetItem> items) {
-        if (items == null) return;
-        items.sort((a, b) -> {
-            boolean aFolder = "folder".equalsIgnoreCase(a.type());
-            boolean bFolder = "folder".equalsIgnoreCase(b.type());
-            if (aFolder != bFolder) {
-                return aFolder ? -1 : 1;
+        commands.register("assets.place", "Add to Scene", () -> placePrefab(prefab(browser.selected())))
+                .enabledWhen(() -> canPlace(prefab(browser.selected())));
+        commands.register("assets.rename", "Rename", browser::renameSelected)
+                .enabledWhen(browser::canRenameSelected);
+        commands.register("assets.delete", "Delete", browser::deleteSelected)
+                .enabledWhen(browser::canDeleteSelected);
+        commands.register("assets.copyPath", "Copy Path", () -> copyPath(
+                browser.selected() == null ? browser.folder() : browser.selected()));
+        commands.register("assets.refresh", "Refresh", browser::refresh);
+        browser.on(KeyPressedEvent.TYPE, event -> {
+            if (event.phase() == EventPhase.CAPTURE || event.target() instanceof TextInput) return;
+            if (event.keyCode() == KeyCodes.C && event.modifiers() == (KeyModifiers.ALT | KeyModifiers.CONTROL)) {
+                commands.execute("assets.copyPath");
+                event.cancel();
+            } else if (event.keyCode() == KeyCodes.R && event.modifiers() == KeyModifiers.CONTROL) {
+                commands.execute("assets.refresh");
+                event.cancel();
             }
-            return a.name().compareToIgnoreCase(b.name());
         });
     }
 
-    private void initSampleData() {
-        folderContents.put("Assets", new ArrayList<>(List.of(
-                new AssetItem("Materials", "folder"),
-                new AssetItem(PREFABS, "folder"),
-                new AssetItem("Scenes", "folder"),
-                new AssetItem("Scripts", "folder"),
-                new AssetItem("Settings", "folder"),
-                new AssetItem("Textures", "folder"),
-                new AssetItem("TutorialInfo", "folder")
-        )));
-        folderContents.put("Scenes", new ArrayList<>(List.of(
-                new AssetItem("fwf", "folder"),
-                new AssetItem("SampleScene", "scene")
-        )));
-        folderContents.put("fwf", new ArrayList<>());
-        folderContents.put("Settings", new ArrayList<>(List.of(
-                new AssetItem("ProjectSettings.asset", "script")
-        )));
-        folderContents.put("TutorialInfo", new ArrayList<>(List.of(
-                new AssetItem("Readme.asset", "script")
-        )));
-        folderContents.put("Scripts", new ArrayList<>(List.of(
-                new AssetItem("CameraController.cs", "script"),
-                new AssetItem("GameManager.cs", "script"),
-                new AssetItem("PlayerController.cs", "script")
-        )));
-        folderContents.put("Materials", new ArrayList<>(List.of(
-                new AssetItem("GroundGrid.mat", "material"),
-                new AssetItem("PlayerMaterial.mat", "material")
-        )));
-        folderContents.put(PREFABS, new ArrayList<>());
-        folderContents.put("Textures", new ArrayList<>(List.of(
-                new AssetItem("GridTexture.png", "texture"),
-                new AssetItem("SkyboxTexture.png", "texture")
-        )));
-        folderContents.put("Packages", new ArrayList<>(List.of(
-                new AssetItem("UniGUI.core", "package"),
-                new AssetItem("UniGUI.docking", "package")
-        )));
-
-        for (List<AssetItem> list : folderContents.values()) {
-            sortItems(list);
-        }
-    }
-
-    private void buildFolderTree() {
-        folderTreeView.clearRoots();
-        treeNodes.clear();
-
-        // Assets root
-        assetsRootNode = folderTreeView.addRoot("Assets");
-        assetsRootNode.expanded(true);
-        assetsRootNode.folder(true);
-        treeNodes.put("Assets", assetsRootNode);
-
-        List<String> assetFolders = new ArrayList<>(List.of(
-                "Materials", PREFABS, "Scenes", "Scripts", "Settings", "Textures", "TutorialInfo"
-        ));
-        Collections.sort(assetFolders, String.CASE_INSENSITIVE_ORDER);
-
-        for (String folder : assetFolders) {
-            TreeViewNode node = assetsRootNode.addChild(folder);
-            node.folder(true);
-            treeNodes.put(folder, node);
-
-            if ("Scenes".equals(folder)) {
-                node.expanded(true);
-                TreeViewNode fwfNode = node.addChild("fwf");
-                fwfNode.folder(true);
-                fwfNode.emptyFolder(true);
-                treeNodes.put("fwf", fwfNode);
-            } else if ("Settings".equals(folder) || "TutorialInfo".equals(folder)) {
-                node.emptyFolder(false);
-            }
-        }
-
-        // Packages root
-        packagesRootNode = folderTreeView.addRoot("Packages");
-        packagesRootNode.expanded(true);
-        packagesRootNode.folder(true);
-        treeNodes.put("Packages", packagesRootNode);
-    }
-
     /**
-     * Updates the breadcrumb bar to match the currently selected folder:
-     * - clicking a path segment navigates to that folder;
-     * - the current folder uses a brighter/bold style (TEXT_BOLD);
-     * - clicking a chevron arrow (&gt;) opens a dropdown of subfolders;
-     * - the active subfolder along the path is marked with a checkmark in a blue box.
-     */
-    private void updateBreadcrumbs(String folderName) {
-        breadcrumbsBar.clearChildren();
-
-        List<String> path = new ArrayList<>();
-        TreeViewNode node = treeNodes.get(folderName);
-        if (node != null) {
-            TreeViewNode cur = node;
-            while (cur != null) {
-                path.add(0, cur.text());
-                cur = cur.parent();
-            }
-        } else {
-            if (!"Assets".equalsIgnoreCase(folderName)) {
-                path.add("Assets");
-            }
-            path.add(folderName);
-        }
-
-        for (int i = 0; i < path.size(); i++) {
-            String seg = path.get(i);
-            boolean isLast = (i == path.size() - 1);
-            String nextChild = !isLast ? path.get(i + 1) : null;
-
-            Button segBtn = createBreadcrumbSegmentButton(seg, isLast);
-            breadcrumbsBar.addChild(segBtn);
-
-            List<String> subs = getSubfolders(seg);
-            if (!isLast || !subs.isEmpty()) {
-                Button chevronBtn = createBreadcrumbChevronButton(seg, nextChild);
-                breadcrumbsBar.addChild(chevronBtn);
-            }
-        }
-    }
-
-    private Button createBreadcrumbSegmentButton(String folderName, boolean isLast) {
-        UnityStyles.BreadcrumbSegmentButton btn = new UnityStyles.BreadcrumbSegmentButton(folderName, isLast);
-        btn.renderer(UnityStyles.BREADCRUMB_SEGMENT_RENDERER);
-        btn.layout(style -> style.height(20.0f).flexGrow(0.0f).flexShrink(0.0f));
-        btn.onClick(e -> {
-            loadFolder(folderName);
-            TreeViewNode node = treeNodes.get(folderName);
-            if (node != null) {
-                folderTreeView.silentSelect(node);
-            }
-        });
-        return btn;
-    }
-
-    private Button createBreadcrumbChevronButton(String parentFolder, String nextChild) {
-        Button btn = new Button();
-        btn.themeEnabled(false);
-        btn.renderer(UnityStyles.BREADCRUMB_CHEVRON_RENDERER);
-        btn.layout(style -> style.size(14.0f, 20.0f).flexGrow(0.0f).flexShrink(0.0f));
-        btn.onClick(e -> openBreadcrumbDropdown(btn, parentFolder, nextChild));
-        return btn;
-    }
-
-    private void openBreadcrumbDropdown(Button anchorBtn, String parentFolder, String currentChild) {
-        OverlayLayer overlay = resolveRootOverlay();
-        if (overlay == null) return;
-
-        if (activeContextMenu != null) {
-            activeContextMenu.close();
-            activeContextMenu = null;
-        }
-
-        List<String> subfolders = getSubfolders(parentFolder);
-        if (subfolders.isEmpty()) return;
-
-        RectView b = anchorBtn.layoutBounds();
-        float menuX = b.x();
-        float menuY = b.y() + b.height() + 2.0f;
-
-        float maxItemWidth = 120.0f;
-        for (String sub : subfolders) {
-            float textW = sub.length() * 7.5f + 40.0f;
-            if (textW > maxItemWidth) maxItemWidth = textW;
-        }
-        float menuWidth = Math.max(140.0f, maxItemWidth);
-
-        ContextMenu menu = new ContextMenu();
-        UnityStyles.styleContextMenu(menu);
-
-        for (String subfolder : subfolders) {
-            boolean isChecked = subfolder.equalsIgnoreCase(currentChild);
-            UnityStyles.addBreadcrumbDropdownItem(menu, subfolder, isChecked, menuWidth, () -> {
-                loadFolder(subfolder);
-                TreeViewNode subNode = treeNodes.get(subfolder);
-                if (subNode != null) {
-                    folderTreeView.silentSelect(subNode);
-                }
-            });
-        }
-
-        activeContextMenu = menu;
-        menu.openAt(menuX, menuY);
-        overlay.addOverlay(menu);
-    }
-
-    private List<String> getSubfolders(String parentFolder) {
-        Set<String> subfolderSet = new LinkedHashSet<>();
-        TreeViewNode node = treeNodes.get(parentFolder);
-        if (node != null) {
-            for (TreeViewNode child : node.children()) {
-                if (child.folder()) {
-                    subfolderSet.add(child.text());
-                }
-            }
-        }
-        List<AssetItem> items = folderContents.get(parentFolder);
-        if (items != null) {
-            for (AssetItem item : items) {
-                if ("folder".equalsIgnoreCase(item.type())) {
-                    subfolderSet.add(item.name());
-                }
-            }
-        }
-        List<String> list = new ArrayList<>(subfolderSet);
-        list.sort(String.CASE_INSENSITIVE_ORDER);
-        return list;
-    }
-
-    private void loadFolder(String folderName) {
-        hideAssetTooltip();
-        if (!folderName.equals(currentFolder)) {
-            selectedAsset = null;
-            renamingAsset = null;
-        }
-        this.currentFolder = folderName;
-        UnityPrefab chosen = prefab(findAssetByName(selectedAsset));
-        if (chosen != previewedPrefab) {
-            previewedPrefab = chosen;
-            onPrefabSelected.accept(chosen);
-        }
-        updateBreadcrumbs(folderName);
-        assetContent.clearChildren();
-
-        TreeViewNode treeNode = treeNodes.get(folderName);
-        if (treeNode != null && PREFABS.equals(folderName)) treeNode.emptyFolder(isFolderEmpty(folderName));
-        if (treeNode != null && folderTreeView.selectedNode() != treeNode) {
-            TreeViewNode cur = treeNode.parent();
-            while (cur != null) {
-                cur.expanded(true);
-                cur = cur.parent();
-            }
-            folderTreeView.silentSelect(treeNode);
-        }
-
-        List<AssetItem> items = new ArrayList<>();
-        for (AssetItem item : folderContents.getOrDefault(folderName, List.of())) {
-            if (searchQuery.isEmpty() || item.name().toLowerCase().contains(searchQuery)) {
-                items.add(item);
-            }
-        }
-        sortItems(items);
-        statusLabel.text(prefabError != null ? prefabError : items.size() + (items.size() == 1 ? " item" : " items"));
-
-        TextInput activeRenameInput = null;
-
-        if (iconScale <= LIST_THRESHOLD) {
-            for (AssetItem item : items) {
-                LinearBox row = createListRow(item);
-                assetContent.addChild(row);
-                if (item.name().equals(renamingAsset)) {
-                    activeRenameInput = findTextInput(row);
-                }
-            }
-        } else {
-            HBox flexGrid = new HBox();
-            flexGrid.spacing(8.0f);
-            flexGrid.layout(style -> style.widthPercent(100.0f).flexWrap(FlexWrap.WRAP).padding(8.0f, 6.0f, 8.0f, 6.0f));
-
-            float iconSize = MIN_ICON_SIZE + (MAX_ICON_SIZE - MIN_ICON_SIZE) * iconScale;
-            for (AssetItem item : items) {
-                LinearBox card = createAssetCard(item, iconSize);
-                flexGrid.addChild(card);
-                if (item.name().equals(renamingAsset)) {
-                    activeRenameInput = findTextInput(card);
-                }
-            }
-            if (activeRenameInput != null) flexGrid.applyQueuedMutations();
-            assetContent.addChild(flexGrid);
-        }
-
-        if (activeRenameInput != null && uiContext() != null) {
-            assetContent.applyQueuedMutations();
-            var context = uiContext();
-            TextInput input = activeRenameInput;
-            String name = renamingAsset;
-            // The context menu selects its command after running the callback.
-            context.dispatcher().executeNextFrame(() -> {
-                if (input.uiContext() == context && name.equals(renamingAsset)) {
-                    context.focusManager().requestFocus(input);
-                    input.selectAll();
-                }
-            });
-        }
-    }
-
-    private TextInput findTextInput(Widget root) {
-        if (root instanceof TextInput input) return input;
-        if (root instanceof PanelWidget panel) panel.applyQueuedMutations();
-        for (Widget child : root.children()) {
-            TextInput found = findTextInput(child);
-            if (found != null) return found;
-        }
-        return null;
-    }
-
-    private AssetItem findAssetByName(String name) {
-        if (name == null) return null;
-        List<AssetItem> items = folderContents.get(currentFolder);
-        if (items != null) {
-            for (AssetItem item : items) {
-                if (item.name().equalsIgnoreCase(name)) return item;
-            }
-        }
-        return null;
-    }
-
-    private void onAssetPressed(AssetItem item, boolean wasSelected) {
-        if (wasSelected && "folder".equals(item.type())) {
-            loadFolder(item.name());
-            TreeViewNode node = treeNodes.get(item.name());
-            if (node != null) {
-                folderTreeView.select(node);
-            }
-        } else {
-            selectedAsset = item.name();
-            loadFolder(currentFolder);
-        }
-    }
-
-    private LinearBox createListRow(AssetItem item) {
-        LinearBox row = new LinearBox(Orientation.HORIZONTAL);
-        row.themeEnabled(false);
-        row.borderVisible(false);
-        row.spacing(6.0f);
-        row.layout(style -> style.widthPercent(100.0f).height(LIST_ROW_HEIGHT)
-                .padding(6.0f, 1.0f, 6.0f, 1.0f).alignItems(Align.CENTER));
-
-        boolean selected = item.name().equals(selectedAsset);
-        row.backgroundVisible(selected);
-        if (selected) {
-            row.background().set(UnityStyles.SELECTION_BLUE);
-            row.radius(0.0f);
-        }
-
-        boolean emptyFolder = "folder".equals(item.type()) && isFolderEmpty(item.name());
-        CanvasWidget iconCanvas = new CanvasWidget();
-        iconCanvas.layout(style -> style.size(14.0f, 14.0f).flexGrow(0.0f).flexShrink(0.0f));
-        iconCanvas.onDraw(context -> {
-            DrawScope draw = new DrawScope(context, iconCanvas.transform(), iconCanvas.layoutBounds());
-            UnityIcons.drawProjectItemIcon(draw, item.type(), emptyFolder,
-                    iconCanvas.layoutBounds().x(), iconCanvas.layoutBounds().y(),
-                    iconCanvas.layoutBounds().width(), iconCanvas.layoutBounds().height());
-        });
-        row.addChild(iconCanvas);
-
-        if (item.name().equals(renamingAsset)) {
-            TextInput renameInput = new TextInput(item.name());
-            UnityStyles.styleTextInput(renameInput);
-            renameInput.layout(style -> style.width(180.0f).height(16.0f));
-            renameInput.on(KeyPressedEvent.TYPE, e -> {
-                if (e.keyCode() == KeyCodes.ENTER || e.keyCode() == KeyCodes.KEYPAD_ENTER) {
-                    commitRenameAsset(item, renameInput.text());
-                    e.cancel();
-                } else if (e.keyCode() == KeyCodes.ESCAPE) {
-                    renamingAsset = null;
-                    loadFolder(currentFolder);
-                    e.cancel();
-                }
-            });
-            renameInput.on(FocusLostEvent.TYPE, e -> {
-                if (item.name().equals(renamingAsset)) {
-                    commitRenameAsset(item, renameInput.text());
-                }
-            });
-            row.addChild(renameInput);
-        } else {
-            Label nameLbl = new Label(item.name());
-            nameLbl.color(selected ? UnityStyles.TEXT_BOLD : UnityStyles.TEXT_PRIMARY);
-            nameLbl.overflowMode(TextOverflowMode.ELLIPSIS);
-            nameLbl.layout(style -> style.flexGrow(1.0f).height(LIST_ROW_HEIGHT));
-            nameLbl.on(PointerEnteredEvent.TYPE, e -> {
-                if (nameLbl.isTextTruncated()) {
-                    showAssetTooltip(row, item.name());
-                }
-            });
-            nameLbl.on(PointerExitedEvent.TYPE, e -> hideAssetTooltip());
-            row.on(PointerExitedEvent.TYPE, e -> hideAssetTooltip());
-            row.addChild(nameLbl);
-        }
-
-        installAssetInput(row, item, selected);
-        return row;
-    }
-
-    private boolean isFolderEmpty(String folderName) {
-        List<AssetItem> items = folderContents.get(folderName);
-        return items == null || items.isEmpty();
-    }
-
-    private LinearBox createAssetCard(AssetItem item, float iconSize) {
-        float cardWidth = Math.max(56.0f, iconSize + 12.0f);
-        LinearBox card = new LinearBox(Orientation.VERTICAL);
-        card.themeEnabled(false);
-        card.borderVisible(false);
-        card.spacing(4.0f);
-        card.layout(style -> style.size(cardWidth, iconSize + 32.0f).padding(4.0f, 4.0f)
-                .alignItems(Align.CENTER).flexGrow(0.0f).flexShrink(0.0f));
-
-        boolean selected = item.name().equals(selectedAsset);
-        card.backgroundVisible(false);
-
-        boolean emptyFolder = "folder".equals(item.type()) && isFolderEmpty(item.name());
-        CanvasWidget iconCanvas = new CanvasWidget();
-        iconCanvas.layout(style -> style.size(iconSize, iconSize).flexGrow(0.0f).flexShrink(0.0f));
-        iconCanvas.onDraw(context -> {
-            DrawScope draw = new DrawScope(context, iconCanvas.transform(), iconCanvas.layoutBounds());
-            UnityIcons.drawProjectItemIcon(draw, item.type(), emptyFolder,
-                    iconCanvas.layoutBounds().x(), iconCanvas.layoutBounds().y(),
-                    iconCanvas.layoutBounds().width(), iconCanvas.layoutBounds().height());
-        });
-        card.addChild(iconCanvas);
-
-        if (item.name().equals(renamingAsset)) {
-            TextInput renameInput = new TextInput(item.name());
-            UnityStyles.styleTextInput(renameInput);
-            renameInput.layout(style -> style.size(cardWidth, 18.0f).alignSelf(Align.CENTER));
-            renameInput.on(KeyPressedEvent.TYPE, e -> {
-                if (e.keyCode() == KeyCodes.ENTER || e.keyCode() == KeyCodes.KEYPAD_ENTER) {
-                    commitRenameAsset(item, renameInput.text());
-                    e.cancel();
-                } else if (e.keyCode() == KeyCodes.ESCAPE) {
-                    renamingAsset = null;
-                    loadFolder(currentFolder);
-                    e.cancel();
-                }
-            });
-            renameInput.on(FocusLostEvent.TYPE, e -> {
-                if (item.name().equals(renamingAsset)) {
-                    commitRenameAsset(item, renameInput.text());
-                }
-            });
-            card.addChild(renameInput);
-        } else {
-            Label nameLbl = new Label(item.name());
-            nameLbl.textAlignment(Alignment.CENTER);
-            nameLbl.overflowMode(TextOverflowMode.ELLIPSIS);
-            float labelMax = cardWidth - 4.0f;
-            nameLbl.backgroundVisible(selected);
-            if (selected) {
-                nameLbl.background().set(UnityStyles.SELECTION_BLUE);
-                nameLbl.radius(3.0f);
-                nameLbl.color(UnityStyles.TEXT_BOLD);
-            } else {
-                nameLbl.color(UnityStyles.TEXT_PRIMARY);
-            }
-            nameLbl.layout(style -> style.padding(5.0f, 1.0f).maxWidth(labelMax).alignSelf(Align.CENTER));
-
-            // Full-name tooltip when text is truncated with an ellipsis
-            nameLbl.on(PointerEnteredEvent.TYPE, e -> {
-                if (nameLbl.isTextTruncated()) {
-                    showAssetTooltip(card, item.name());
-                }
-            });
-            nameLbl.on(PointerExitedEvent.TYPE, e -> hideAssetTooltip());
-            card.on(PointerExitedEvent.TYPE, e -> hideAssetTooltip());
-
-            card.addChild(nameLbl);
-        }
-
-        installAssetInput(card, item, selected);
-        return card;
-    }
-
-    /**
-     * Installs selection, context actions and prefab dragging on either browser layout.
+     * Adds the demo's live asset commands to the shell's top bar.
      *
-     * @param itemWidget asset card or list row
-     * @param item       represented asset
-     * @param selected   whether it was selected when rendered
+     * @param menu top-level Assets definition
      */
-    private void installAssetInput(LinearBox itemWidget, AssetItem item, boolean selected) {
-        UnityPrefab prefab = prefab(item);
-        boolean draggable = prefab != null && !item.name().equals(renamingAsset);
-        if (draggable) {
-            DragController.attach(itemWidget)
-                    .threshold(4.0f)
-                    .filter(event -> sceneEditable)
-                    .payload(() -> DragPayload.of(prefab.id().toString(), UnityPrefab.DRAG_TYPE, prefab.name(), prefab))
-                    .ghost(DragGhost.text());
-            itemWidget.on(PointerReleasedEvent.TYPE, event -> {
-                RectView area = itemWidget.layoutBounds();
-                if (event.phase() != EventPhase.CAPTURE && event.button() == PointerButton.PRIMARY && !event.isCancelled()
-                        && event.rootX() >= area.x() && event.rootX() < area.x() + area.width()
-                        && event.rootY() >= area.y() && event.rootY() < area.y() + area.height()) {
-                    onAssetPressed(item, selected);
-                    event.cancel();
-                }
-            });
-        }
-        itemWidget.on(PointerPressedEvent.TYPE, e -> {
-            if (e.phase() == EventPhase.CAPTURE || e.isCancelled() || item.name().equals(renamingAsset)) return;
-            if (uiContext() != null) uiContext().focusManager().requestFocus(UnityEditorProjectView.this);
-            if (e.button() == PointerButton.PRIMARY) {
-                if (!draggable) onAssetPressed(item, selected);
-                e.cancel();
-            } else if (e.button() == PointerButton.SECONDARY) {
-                selectedAsset = item.name();
-                loadFolder(currentFolder);
-                openProjectContextMenu(e.rootX(), e.rootY(), null, item);
-                e.cancel();
-            }
-        });
-
+    static void buildAssetsMenu(Menu menu) {
+        menu.submenu("Create", create -> {
+            for (Creation creation : Creation.values()) create.command(creation.id());
+        }).separator().command("assets.place").separator().command("assets.rename").command("assets.delete")
+                .command("assets.copyPath").command("assets.refresh");
     }
 
-    /**
-     * Opens the "+" (Create) button menu in the top bar.
-     */
-    private void openCreateMenu(Button triggerBtn) {
-        OverlayLayer overlay = resolveRootOverlay();
-        if (overlay == null) return;
-
-        if (activeContextMenu != null) {
-            activeContextMenu.close();
-            activeContextMenu = null;
-        }
-
-        RectView b = triggerBtn.layoutBounds();
-        float menuX = b.x();
-        float menuY = b.y() + b.height() + 2.0f;
-        float menuWidth = 150.0f;
-
-        ContextMenu menu = new ContextMenu();
-        UnityStyles.styleContextMenu(menu);
-
-        UnityStyles.addContextMenuItem(menu, "Folder", true, menuWidth, () -> createNewAsset("New Folder", "folder"));
-        UnityStyles.addContextMenuSeparator(menu, menuWidth);
-
-        UnityStyles.addContextMenuItem(menu, "C# Script", true, menuWidth, () -> createNewAsset("NewBehaviourScript.cs", "script"));
-        UnityStyles.addContextMenuItem(menu, "Shader", true, menuWidth, () -> createNewAsset("NewShader.shader", "script"));
-        UnityStyles.addContextMenuItem(menu, "Material", true, menuWidth, () -> createNewAsset("New Material.mat", "material"));
-        UnityStyles.addContextMenuSeparator(menu, menuWidth);
-
-        UnityStyles.addContextMenuItem(menu, "Scene", true, menuWidth, () -> createNewAsset("New Scene.unity", "scene"));
-        UnityStyles.addContextMenuItem(menu, "Prefab", assetWrites && selectedObject.get() != null, menuWidth,
-                () -> savePrefab(selectedObject.get()));
-        UnityStyles.addContextMenuItem(menu, "Audio Mixer", true, menuWidth, () -> createNewAsset("NewAudioMixer.mixer", "package"));
-
-        activeContextMenu = menu;
-        menu.openAt(menuX, menuY);
-        overlay.addOverlay(menu);
+    /** {@inheritDoc} */
+    @Override
+    public List<Entry> roots() {
+        return List.of(assets, packages);
     }
 
-    /**
-     * Full-featured right-click context menu for the Project window.
-     */
-    private void openProjectContextMenu(float menuX, float menuY, TreeViewNode treeNode, AssetItem assetItem) {
-        OverlayLayer overlay = resolveRootOverlay();
-        if (overlay == null) return;
+    /** {@inheritDoc} */
+    @Override
+    public List<Entry> children(Entry folder) {
+        return folder.children;
+    }
 
-        if (activeContextMenu != null) {
-            activeContextMenu.close();
-            activeContextMenu = null;
-        }
+    /** {@inheritDoc} */
+    @Override
+    public String label(Entry item) {
+        return item.name;
+    }
 
-        float menuWidth = 220.0f;
-        ContextMenu menu = new ContextMenu();
-        UnityStyles.styleContextMenu(menu);
+    /** {@inheritDoc} */
+    @Override
+    public boolean isFolder(Entry item) {
+        return item.children != null;
+    }
 
-        // Submenu: Create >
-        ContextMenu createSubmenu = new ContextMenu();
-        UnityStyles.styleContextMenu(createSubmenu);
-        float subWidth = 160.0f;
-        UnityStyles.addContextMenuItem(createSubmenu, "Folder", true, subWidth, () -> createNewAsset("New Folder", "folder"));
-        UnityStyles.addContextMenuSeparator(createSubmenu, subWidth);
-        UnityStyles.addContextMenuItem(createSubmenu, "C# Script", true, subWidth, () -> createNewAsset("NewBehaviourScript.cs", "script"));
-        UnityStyles.addContextMenuItem(createSubmenu, "Shader", true, subWidth, () -> createNewAsset("NewShader.shader", "script"));
-        UnityStyles.addContextMenuItem(createSubmenu, "Material", true, subWidth, () -> createNewAsset("New Material.mat", "material"));
-        UnityStyles.addContextMenuSeparator(createSubmenu, subWidth);
-        UnityStyles.addContextMenuItem(createSubmenu, "Scene", true, subWidth, () -> createNewAsset("New Scene.unity", "scene"));
-        UnityStyles.addContextMenuItem(createSubmenu, "Prefab", assetWrites && selectedObject.get() != null, subWidth,
-                () -> savePrefab(selectedObject.get()));
-        UnityStyles.addContextMenuItem(createSubmenu, "Audio Mixer", true, subWidth, () -> createNewAsset("NewAudioMixer.mixer", "package"));
+    /** {@inheritDoc} */
+    @Override
+    public UiIcon icon(Entry item) {
+        boolean empty = isFolder(item) && item.children.isEmpty();
+        return (draw, x, y, size, tint) -> UnityIcons.drawProjectItemIcon(draw, item.type, empty, x, y, size, size);
+    }
 
-        // 1. Create >
-        UnityStyles.addContextMenuSubmenu(menu, "Create", createSubmenu, menuWidth);
+    /** {@inheritDoc} */
+    @Override
+    public boolean canRename(Entry item) {
+        return item.parent != null && item != prefabs && (item.prefab == null || assetWrites);
+    }
 
-        UnityPrefab prefab = prefab(assetItem);
+    /** {@inheritDoc} */
+    @Override
+    public void rename(Entry item, String label) {
+        UnityPrefab prefab = item.prefab;
+        String stem = prefab == null ? label : prefabName(label);
+        String filename = prefab == null ? label : stem + UnityPrefabStore.EXTENSION;
+        if (stem.isBlank() || item.name.equals(filename) || nameTaken(item.parent, filename, item)) return;
         if (prefab != null) {
-            UnityStyles.addContextMenuItem(menu, "Add to Scene", sceneEditable, menuWidth, () -> {
-                if (sceneEditable) onPlacePrefab.accept(prefab);
-            });
-        }
-
-        // 2. Show in Explorer
-        UnityStyles.addContextMenuItem(menu, "Show in Explorer", true, menuWidth, () -> copyCurrentPathToClipboard(treeNode, assetItem));
-
-        // 3. Open
-        boolean canOpen = (treeNode != null) || (assetItem != null);
-        UnityStyles.addContextMenuItem(menu, "Open", canOpen, menuWidth, () -> {
-            if (treeNode != null) {
-                folderTreeView.select(treeNode);
-                loadFolder(treeNode.text());
-            } else if (assetItem != null && "folder".equalsIgnoreCase(assetItem.type())) {
-                loadFolder(assetItem.name());
-            }
-        });
-
-        // 4. Open Scene Additive
-        boolean isScene = assetItem != null && "scene".equalsIgnoreCase(assetItem.type());
-        UnityStyles.addContextMenuItem(menu, "Open Scene Additive", isScene, menuWidth, () -> {
-        });
-
-        // 5. Delete
-        boolean canDelete = assetItem != null ? canModifyAsset(assetItem) : canModifyFolder(treeNode);
-        UnityStyles.addContextMenuItem(menu, "Delete", canDelete, menuWidth, () -> {
-            if (assetItem != null) {
-                deleteAsset(assetItem);
-            } else if (treeNode != null) {
-                deleteFolderNode(treeNode);
-            }
-        });
-
-        // 6. Rename
-        boolean canRename = canDelete;
-        UnityStyles.addContextMenuItem(menu, "Rename", canRename, menuWidth, () -> {
-            if (assetItem != null) {
-                startRenamingAsset(assetItem);
-            } else if (treeNode != null) {
-                startRenamingTreeNode(treeNode);
-            }
-        });
-
-        // 7. Copy Path Alt+Ctrl+C
-        UnityStyles.addContextMenuItem(menu, "Copy Path", "Alt+Ctrl+C", true, menuWidth, () -> copyCurrentPathToClipboard(treeNode, assetItem));
-
-        UnityStyles.addContextMenuSeparator(menu, menuWidth);
-
-        // Group 2: Packages
-        UnityStyles.addContextMenuItem(menu, "View in Package Manager", false, menuWidth, () -> {
-        });
-        UnityStyles.addContextMenuItem(menu, "Create UPM Package...", false, menuWidth, () -> {
-        });
-        UnityStyles.addContextMenuItem(menu, "Import Asset Package...", true, menuWidth, () -> {
-        });
-        UnityStyles.addContextMenuItem(menu, "Export Asset Package...", true, menuWidth, () -> {
-        });
-        UnityStyles.addContextMenuItem(menu, "Export UPM Package...", false, menuWidth, () -> {
-        });
-
-        UnityStyles.addContextMenuSeparator(menu, menuWidth);
-
-        // Group 3: Assets
-        UnityStyles.addContextMenuItem(menu, "Import New Asset...", true, menuWidth, () -> {
-        });
-        UnityStyles.addContextMenuItem(menu, "Extract Material SubAsset", false, menuWidth, () -> {
-        });
-
-        UnityStyles.addContextMenuSeparator(menu, menuWidth);
-
-        // Group 4: References
-        UnityStyles.addContextMenuItem(menu, "Find References In Scene", false, menuWidth, () -> {
-        });
-        UnityStyles.addContextMenuItem(menu, "Find References In Project", true, menuWidth, () -> {
-        });
-        UnityStyles.addContextMenuItem(menu, "Select Dependencies", true, menuWidth, () -> {
-        });
-
-        UnityStyles.addContextMenuSeparator(menu, menuWidth);
-
-        // Group 5: Reimport & Refresh
-        UnityStyles.addContextMenuItem(menu, "Refresh", "Ctrl+R", true, menuWidth, () -> loadFolder(currentFolder));
-        UnityStyles.addContextMenuItem(menu, "Reimport", true, menuWidth, () -> loadFolder(currentFolder));
-        UnityStyles.addContextMenuItem(menu, "Reimport All", true, menuWidth, () -> loadFolder(currentFolder));
-
-        UnityStyles.addContextMenuSeparator(menu, menuWidth);
-
-        // Group 6: IDE / Schema
-        UnityStyles.addContextMenuItem(menu, "Open C# Project", true, menuWidth, () -> {
-        });
-        UnityStyles.addContextMenuItem(menu, "View in Import Activity Window", true, menuWidth, () -> {
-        });
-        UnityStyles.addContextMenuItem(menu, "Update UXML Schema", true, menuWidth, () -> {
-        });
-
-        UnityStyles.addContextMenuSeparator(menu, menuWidth);
-
-        // Group 7: Properties
-        UnityStyles.addContextMenuItem(menu, "Properties...", "Alt+P", true, menuWidth, () -> {
-        });
-
-        activeContextMenu = menu;
-        menu.openAt(menuX, menuY);
-        overlay.addOverlay(menu);
-    }
-
-    private void copyCurrentPathToClipboard(TreeViewNode treeNode, AssetItem assetItem) {
-        String path;
-        UnityPrefab prefab = prefab(assetItem);
-        if (prefab != null) {
-            path = prefabStore.path(prefab.id()).toString();
-        } else if (assetItem != null) {
-            path = "Assets/" + currentFolder + "/" + assetItem.name();
-        } else if (treeNode != null) {
-            path = buildNodePath(treeNode);
-        } else {
-            path = "Assets/" + currentFolder;
-        }
-        if (uiContext() != null && uiContext().clipboard() != null) {
-            uiContext().clipboard().setText(path);
-        }
-    }
-
-    private String buildNodePath(TreeViewNode node) {
-        StringBuilder sb = new StringBuilder(node.text());
-        TreeViewNode cur = node.parent();
-        while (cur != null) {
-            sb.insert(0, cur.text() + "/");
-            cur = cur.parent();
-        }
-        return sb.toString();
-    }
-
-    private void deleteAsset(AssetItem item) {
-        if (!canModifyAsset(item)) return;
-        UnityPrefab prefab = prefab(item);
-        if (prefab != null) {
+            UnityPrefab updated = prefab.renamed(stem);
             try {
-                prefabStore.delete(prefab);
-                prefabs.remove(item.name());
-                prefabError = null;
+                store.save(updated);
             } catch (IOException failure) {
-                reportPrefabError("Could not delete prefab", failure);
+                reportError("Could not rename prefab", failure);
+                return;
+            }
+            item.prefab = updated;
+            browser.statusMessage(null);
+        }
+        item.name = filename;
+        if (prefab != null && browser.selected() == item) preview.accept(item.prefab);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean canDelete(Entry item) {
+        return canRename(item);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void delete(Entry item) {
+        browser.statusMessage(null);
+        remove(item);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void deleteSelection(List<Entry> items) {
+        browser.statusMessage(null);
+        items.forEach(this::remove);
+    }
+
+    /**
+     * Deletes an entry after updating its backing file, if any.
+     *
+     * @param item approved entry, with fixed project roots excluded
+     */
+    private void remove(Entry item) {
+        if (item.prefab != null) {
+            try {
+                store.delete(item.prefab);
+            } catch (IOException failure) {
+                reportError("Could not delete prefab", failure);
                 return;
             }
         }
-        List<AssetItem> items = folderContents.get(currentFolder);
-        if (items != null) {
-            items.removeIf(i -> i.name().equalsIgnoreCase(item.name()));
-        }
-        if ("folder".equalsIgnoreCase(item.type())) {
-            folderContents.remove(item.name());
-            TreeViewNode node = treeNodes.remove(item.name());
-            if (node != null && node.parent() != null) {
-                node.parent().removeChild(node);
-            }
-        }
-        if (item.name().equals(selectedAsset)) {
-            selectedAsset = null;
-        }
-        loadFolder(currentFolder);
+        item.parent.children.remove(item);
     }
 
-    private void deleteFolderNode(TreeViewNode node) {
-        if (!canModifyFolder(node)) return;
-        String name = node.text();
-        folderContents.remove(name);
-        treeNodes.remove(name);
-        TreeViewNode parent = node.parent();
-        if (parent != null) {
-            parent.removeChild(node);
-            List<AssetItem> parentItems = folderContents.get(parent.text());
-            if (parentItems != null) {
-                parentItems.removeIf(i -> i.name().equalsIgnoreCase(name));
-            }
-            if (currentFolder.equals(name)) {
-                folderTreeView.select(parent);
-                loadFolder(parent.text());
-            } else {
-                loadFolder(currentFolder);
-            }
+    /**
+     * Populates the shared browser's Create menu for the requested folder.
+     *
+     * @param menu popup receiving the actions
+     * @param folder folder in which to create a virtual asset
+     */
+    private void populateCreateMenu(ContextMenu menu, Entry folder) {
+        for (Creation creation : Creation.values()) {
+            theme.addMenuItem(menu, creation.label, "", canCreate(creation), theme.menuWidth(),
+                    () -> create(folder, creation));
         }
     }
 
-    private void startRenamingTreeNode(TreeViewNode node) {
-        if (!canModifyFolder(node)) return;
-        folderTreeView.startEditing(node, UnityStyles::styleTextInput, newName -> {
-            renameFolderNode(node, newName);
-        });
-    }
-
-    private void renameFolderNode(TreeViewNode node, String newName) {
-        if (!canModifyFolder(node) || newName == null) return;
-        newName = newName.trim();
-        String oldName = node.text();
-        if (newName.isEmpty() || newName.equals(oldName) || PREFABS.equalsIgnoreCase(newName)) return;
-
-        TreeViewNode parent = node.parent();
-        if (parent != null) {
-            for (TreeViewNode sibling : parent.children()) {
-                if (sibling != node && sibling.text().equalsIgnoreCase(newName)) {
-                    return;
-                }
-            }
-            List<AssetItem> parentItems = folderContents.get(parent.text());
-            if (parentItems != null) {
-                for (int i = 0; i < parentItems.size(); i++) {
-                    AssetItem it = parentItems.get(i);
-                    if (it.name().equalsIgnoreCase(oldName)) {
-                        parentItems.set(i, new AssetItem(newName, it.type(), it.icon()));
-                        break;
-                    }
-                }
-                sortItems(parentItems);
-            }
-        }
-
-        List<AssetItem> contents = folderContents.remove(oldName);
-        if (contents != null) {
-            folderContents.put(newName, contents);
-        }
-
-        treeNodes.remove(oldName);
-        node.text(newName);
-        treeNodes.put(newName, node);
-
-        if (parent != null) {
-            sortTreeChildren(parent);
-        }
-
-        if (currentFolder.equals(oldName)) {
-            currentFolder = newName;
-        }
-        if (oldName.equals(selectedAsset)) {
-            selectedAsset = newName;
-        }
-
-        loadFolder(currentFolder);
-    }
-
-    private void sortTreeChildren(TreeViewNode parent) {
-        List<TreeViewNode> children = new ArrayList<>(parent.children());
-        children.sort((a, b) -> a.text().compareToIgnoreCase(b.text()));
-        for (int i = 0; i < children.size(); i++) {
-            TreeViewNode child = children.get(i);
-            int curIdx = parent.children().indexOf(child);
-            if (curIdx != i) {
-                parent.removeChild(child);
-                parent.insertChild(i, child);
-            }
-        }
-    }
-
-    private void startRenamingAsset(AssetItem item) {
-        if (item == null || !canModifyAsset(item)) return;
-        renamingAsset = item.name();
-        loadFolder(currentFolder);
-    }
-
-    private void commitRenameAsset(AssetItem oldItem, String newName) {
-        renamingAsset = null;
-        if (newName == null || !canModifyAsset(oldItem)) {
-            loadFolder(currentFolder);
-            return;
-        }
-        newName = newName.trim();
-        String oldName = oldItem.name();
-        UnityPrefab prefab = prefab(oldItem);
+    /**
+     * Adds Unity actions beside the standard Open, Rename and Delete entries.
+     *
+     * @param menu popup receiving the actions
+     * @param target entry or background that opened the menu
+     */
+    private void populateContextMenu(ContextMenu menu, EditorProject.Target<Entry> target) {
+        Entry item = target.item();
+        Entry folder = target.folder();
+        float width = theme.menuWidth();
+        ContextMenu create = new ContextMenu();
+        theme.styleMenu(create);
+        populateCreateMenu(create, folder);
+        theme.addSubmenu(menu, "Create", true, width, create);
+        UnityPrefab prefab = prefab(item);
         if (prefab != null) {
-            String displayName = prefabName(newName);
-            newName = displayName.isBlank() ? "" : displayName + UnityPrefabStore.EXTENSION;
+            theme.addMenuItem(menu, "Add to Scene", "", canPlace(prefab), width, () -> placePrefab(prefab));
         }
-        if (newName.isEmpty() || newName.equals(oldName)
-                || ("folder".equals(oldItem.type()) && PREFABS.equalsIgnoreCase(newName))) {
-            loadFolder(currentFolder);
+        Entry pathItem = item == null ? folder : item;
+        theme.addMenuItem(menu, "Show in Explorer", "", true, width, () -> copyPath(pathItem));
+        theme.addMenuItem(menu, "Copy Path", "Ctrl+Alt+C", true, width, () -> copyPath(pathItem));
+        theme.addMenuSeparator(menu, width);
+        theme.addMenuItem(menu, "Refresh", "Ctrl+R", true, width, browser::refresh);
+        theme.addMenuItem(menu, "Reimport", "", true, width, browser::refresh);
+        theme.addMenuItem(menu, "Reimport All", "", true, width, browser::refresh);
+    }
+
+    /**
+     * Checks whether a command can create the requested asset.
+     *
+     * @param creation type of asset to create
+     * @return whether a destination and, for a prefab, a writable source are available
+     */
+    private boolean canCreate(Creation creation) {
+        return browser.folder() != null && (creation != Creation.PREFAB || assetWrites && selectedObject.get() != null);
+    }
+
+    /**
+     * Creates a virtual asset in the folder or saves the selected object to Assets/Prefabs.
+     *
+     * @param folder destination for virtual assets
+     * @param creation asset kind and default name
+     */
+    private void create(Entry folder, Creation creation) {
+        if (folder == null || !canCreate(creation)) return;
+        if (creation == Creation.PREFAB) {
+            savePrefab(selectedObject.get());
             return;
         }
-
-        List<AssetItem> items = folderContents.get(currentFolder);
-        if (items != null) {
-            for (AssetItem sibling : items) {
-                if (!sibling.name().equalsIgnoreCase(oldName) && sibling.name().equalsIgnoreCase(newName)) {
-                    loadFolder(currentFolder);
-                    return;
-                }
-            }
-
-            if (prefab != null) {
-                UnityPrefab updated = prefab.renamed(prefabName(newName));
-                try {
-                    prefabStore.save(updated);
-                    prefabs.remove(oldName);
-                    prefabs.put(newName, updated);
-                    prefabError = null;
-                } catch (IOException failure) {
-                    reportPrefabError("Could not rename prefab", failure);
-                    return;
-                }
-            }
-
-            for (int i = 0; i < items.size(); i++) {
-                AssetItem it = items.get(i);
-                if (it.name().equalsIgnoreCase(oldName)) {
-                    items.set(i, new AssetItem(newName, it.type(), it.icon()));
-                    break;
-                }
-            }
-            sortItems(items);
-        }
-
-        if ("folder".equalsIgnoreCase(oldItem.type())) {
-            List<AssetItem> contents = folderContents.remove(oldName);
-            if (contents != null) {
-                folderContents.put(newName, contents);
-            }
-            TreeViewNode node = treeNodes.remove(oldName);
-            if (node != null) {
-                node.text(newName);
-                treeNodes.put(newName, node);
-                if (node.parent() != null) {
-                    sortTreeChildren(node.parent());
-                }
-            }
-            if (currentFolder.equals(oldName)) {
-                currentFolder = newName;
-            }
-        }
-
-        selectedAsset = newName;
-        loadFolder(currentFolder);
+        Entry entry = new Entry(folder, uniqueName(folder, creation.filename), creation.type);
+        folder.add(entry);
+        browser.refresh();
+        browser.select(entry);
+        browser.renameSelected();
     }
 
     /**
-     * Checks whether a folder can be renamed or deleted in this demo.
+     * Checks whether a prefab can be placed in the scene.
      *
-     * @param node folder row, or null
-     * @return true for folders outside the fixed project and prefab roots
+     * @param prefab target template or null
+     * @return whether the scene currently accepts the template
      */
-    private boolean canModifyFolder(TreeViewNode node) {
-        return node != null && node != assetsRootNode && node != packagesRootNode && node != treeNodes.get(PREFABS);
+    private boolean canPlace(UnityPrefab prefab) {
+        return sceneEditable && prefab != null;
     }
 
     /**
-     * Checks whether an entry can be renamed or deleted.
+     * Places a template if the scene accepts edits.
      *
-     * @param item file or folder entry
-     * @return true if this action is available in the current mode
+     * @param prefab target template or null
      */
-    private boolean canModifyAsset(AssetItem item) {
-        if ("folder".equals(item.type()) && PREFABS.equals(item.name())) return false;
-        return prefab(item) == null || assetWrites;
+    private void placePrefab(UnityPrefab prefab) {
+        if (canPlace(prefab)) place.accept(prefab);
     }
 
-    private void createNewAsset(String defaultName, String type) {
-        List<AssetItem> items = folderContents.computeIfAbsent(currentFolder, k -> new ArrayList<>());
+    /**
+     * Copies the real prefab path or the virtual project path.
+     *
+     * @param item target entry
+     */
+    private void copyPath(Entry item) {
+        var context = browser.uiContext();
+        if (item == null || context == null || context.clipboard() == null) return;
+        String path = item.prefab == null ? item.path() : store.path(item.prefab.id()).toString();
+        context.clipboard().setText(path);
+    }
 
-        String uniqueName = generateUniqueAssetName(items, defaultName);
-        AssetItem newItem = new AssetItem(uniqueName, type);
-        items.add(newItem);
-        sortItems(items);
-
-        if ("folder".equals(type)) {
-            folderContents.putIfAbsent(uniqueName, new ArrayList<>());
-            TreeViewNode parentNode = treeNodes.get(currentFolder);
-            if (parentNode != null) {
-                parentNode.emptyFolder(false);
-                TreeViewNode childNode = new TreeViewNode(uniqueName);
-                childNode.folder(true);
-                childNode.emptyFolder(true);
-
-                int insertIdx = 0;
-                while (insertIdx < parentNode.children().size() && parentNode.children().get(insertIdx).text().compareToIgnoreCase(uniqueName) < 0) {
-                    insertIdx++;
-                }
-                parentNode.insertChild(insertIdx, childNode);
-                treeNodes.put(uniqueName, childNode);
-                parentNode.expanded(true);
+    /**
+     * Reads persisted prefabs into the Project model.
+     *
+     * @return load error to show in the footer, or null
+     */
+    private String loadPrefabs() {
+        List<String> errors = new ArrayList<>();
+        try {
+            for (UnityPrefab prefab : store.load(file -> errors.add("Could not read " + file))) {
+                addPrefab(prefab, uniqueName(prefabs, prefab.name() + UnityPrefabStore.EXTENSION));
             }
-        }
-
-        selectedAsset = uniqueName;
-        renamingAsset = uniqueName;
-        loadFolder(currentFolder);
-    }
-
-    private String generateUniqueAssetName(List<AssetItem> items, String baseName) {
-        boolean exists = false;
-        for (AssetItem item : items) {
-            if (item.name().equalsIgnoreCase(baseName)) {
-                exists = true;
-                break;
-            }
-        }
-        if (!exists) return baseName;
-
-        String nameWithoutExt;
-        String ext;
-        int dot = baseName.lastIndexOf('.');
-        if (dot > 0) {
-            nameWithoutExt = baseName.substring(0, dot);
-            ext = baseName.substring(dot);
-        } else {
-            nameWithoutExt = baseName;
-            ext = "";
-        }
-
-        int index = 1;
-        while (true) {
-            String candidate = nameWithoutExt + " " + index + ext;
-            boolean candExists = false;
-            for (AssetItem item : items) {
-                if (item.name().equalsIgnoreCase(candidate)) {
-                    candExists = true;
-                    break;
-                }
-            }
-            if (!candExists) return candidate;
-            index++;
+            return errors.isEmpty() ? null : String.join(", ", errors);
+        } catch (IOException failure) {
+            return "Could not open Assets/Prefabs: " + failure.getMessage();
         }
     }
 
-    private OverlayLayer resolveRootOverlay() {
-        if (rootOverlay != null) {
-            ensureTooltipAttached(rootOverlay);
-            return rootOverlay;
-        }
-        OverlayLayer found = findRootOverlayLayer(this);
-        if (found != null) {
-            rootOverlay = found;
-            ensureTooltipAttached(rootOverlay);
-        }
-        return rootOverlay;
+    /**
+     * Adds a persisted template to the model.
+     *
+     * @param prefab stored template
+     * @param filename name displayed in the browser
+     * @return new prefab entry
+     */
+    private Entry addPrefab(UnityPrefab prefab, String filename) {
+        Entry entry = new Entry(prefabs, filename, "prefab");
+        entry.prefab = prefab;
+        prefabs.add(entry);
+        return entry;
     }
 
-    private void ensureTooltipAttached(OverlayLayer overlay) {
-        if (overlay != null && assetTooltip.parent() != overlay) {
-            if (assetTooltip.parent() instanceof OverlayLayer oldOverlay) {
-                oldOverlay.removeOverlay(assetTooltip);
-            }
-            overlay.addOverlay(assetTooltip);
+    /**
+     * Resolves the stored template from an asset entry.
+     *
+     * @param entry entry or null
+     * @return template or null for other asset types
+     */
+    private static UnityPrefab prefab(Entry entry) {
+        return entry == null ? null : entry.prefab;
+    }
+
+    /**
+     * Removes an optional prefab suffix from a display name.
+     *
+     * @param filename user-supplied name with or without a suffix
+     * @return logical prefab name
+     */
+    private static String prefabName(String filename) {
+        String extension = UnityPrefabStore.EXTENSION;
+        int stemLength = filename.length() - extension.length();
+        return stemLength >= 0 && filename.regionMatches(true, stemLength, extension, 0, extension.length())
+                ? filename.substring(0, stemLength).strip() : filename;
+    }
+
+    /**
+     * Reports a failed persistence operation in the Project footer.
+     *
+     * @param action description of the operation
+     * @param failure underlying error
+     */
+    private void reportError(String action, IOException failure) {
+        browser.statusMessage(action + ": " + failure.getMessage());
+    }
+
+    /**
+     * Generates a unique sibling name while preserving the file extension.
+     *
+     * @param folder destination folder
+     * @param base preferred filename
+     * @return available display name
+     */
+    private static String uniqueName(Entry folder, String base) {
+        if (!nameTaken(folder, base, null)) return base;
+        int dot = base.lastIndexOf('.');
+        String stem = dot > 0 ? base.substring(0, dot) : base;
+        String extension = dot > 0 ? base.substring(dot) : "";
+        for (int index = 1; ; index++) {
+            String candidate = stem + " " + index + extension;
+            if (!nameTaken(folder, candidate, null)) return candidate;
         }
     }
 
-    private void showAssetTooltip(Widget anchor, String text) {
-        OverlayLayer overlay = resolveRootOverlay();
-        if (overlay != null) {
-            ensureTooltipAttached(overlay);
-            assetTooltip.text(text);
-            assetTooltip.anchor(anchor);
-            assetTooltip.visible(true);
+    /**
+     * Checks whether a filename is already used within a single folder.
+     *
+     * @param folder parent folder
+     * @param name desired filename
+     * @param except existing entry ignored during rename, or null
+     * @return whether another entry uses the name, ignoring case
+     */
+    private static boolean nameTaken(Entry folder, String name, Entry except) {
+        return folder.children.stream().anyMatch(entry -> entry != except && entry.name.equalsIgnoreCase(name));
+    }
+
+    /**
+     * Constructs a sample folder and assigns its immediate children.
+     *
+     * @param name folder caption
+     * @param children initial contents
+     * @return unattached folder
+     */
+    private static Entry folder(String name, Entry... children) {
+        Entry folder = new Entry(null, name, "folder");
+        for (Entry child : children) folder.add(child);
+        return folder;
+    }
+
+    /** Stable model entry whose identity survives a rename. */
+    static final class Entry {
+        /** Parent folder, or null for a root or an unmounted sample entry. */
+        private Entry parent;
+        /** Current display name. */
+        private String name;
+        /** Asset type used to choose the Unity icon. */
+        private final String type;
+        /** Mutable child list for folders, or null for files. */
+        private final List<Entry> children;
+        /** Backing template for a real prefab, or null for a virtual entry. */
+        private UnityPrefab prefab;
+
+        /**
+         * Creates a browser entry.
+         *
+         * @param parent containing folder, or null
+         * @param name display name
+         * @param type asset kind
+         */
+        private Entry(Entry parent, String name, String type) {
+            this.parent = parent;
+            this.name = name;
+            this.type = type;
+            children = "folder".equals(type) ? new ArrayList<>() : null;
+        }
+
+        /**
+         * Attaches an entry to this folder.
+         *
+         * @param child entry to attach
+         */
+        private void add(Entry child) {
+            child.parent = this;
+            children.add(child);
+        }
+
+        /** @return virtual path rooted at Assets or Packages */
+        private String path() {
+            return parent == null ? name : parent.path() + "/" + name;
         }
     }
 
-    private void hideAssetTooltip() {
-        assetTooltip.visible(false);
-    }
+    /** Asset creation commands shared by the Project and Assets menus. */
+    private enum Creation {
+        /** Empty virtual folder. */
+        FOLDER("Folder", "New Folder", "folder"),
+        /** Sample C# script. */
+        SCRIPT("C# Script", "NewBehaviourScript.cs", "script"),
+        /** Sample shader. */
+        SHADER("Shader", "NewShader.shader", "script"),
+        /** Sample material. */
+        MATERIAL("Material", "New Material.mat", "material"),
+        /** Sample scene. */
+        SCENE("Scene", "New Scene.unity", "scene"),
+        /** Persistent template captured from a selected object. */
+        PREFAB("Prefab", null, null),
+        /** Sample audio mixer. */
+        AUDIO_MIXER("Audio Mixer", "NewAudioMixer.mixer", "package");
 
-    private static OverlayLayer findRootOverlayLayer(Widget start) {
-        OverlayLayer root = null;
-        Widget current = start;
-        while (current != null) {
-            if (current instanceof OverlayLayer layer) {
-                root = layer;
-            }
-            current = current.parent();
-        }
-        return root;
-    }
+        /** Label used in creation menus. */
+        private final String label;
+        /** Default display name for virtual entries. */
+        private final String filename;
+        /** Model type for virtual entries. */
+        private final String type;
 
-    @Override
-    public void dispose() {
-        if (rootOverlay != null) {
-            rootOverlay.removeOverlay(assetTooltip);
+        /**
+         * Defines a menu action and its virtual asset metadata.
+         *
+         * @param label menu caption
+         * @param filename filename, or null for a captured prefab
+         * @param type asset kind, or null for a captured prefab
+         */
+        Creation(String label, String filename, String type) {
+            this.label = label;
+            this.filename = filename;
+            this.type = type;
         }
-        assetTooltip.dispose();
-        super.dispose();
+
+        /** @return command ID shared by the Assets menu and the registry */
+        private String id() {
+            return "assets.create." + name();
+        }
     }
 }

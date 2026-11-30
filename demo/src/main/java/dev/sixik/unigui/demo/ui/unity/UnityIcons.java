@@ -880,15 +880,6 @@ public final class UnityIcons {
         draw.roundedRectFilled(cx - 3.5f, cy - size * 0.08f, 7.0f, size * 0.45f, 2.0f, UnityStyles.TEXT_PRIMARY);
     }
 
-    public static void drawEyeIcon(DrawScope draw, float x, float y, float size, ColorView color) {
-        float cx = x + size * 0.5f;
-        float cy = y + size * 0.5f;
-        float rx = size * 0.45f;
-        float ry = size * 0.25f;
-        draw.circleStroke(cx - rx, cy - ry, rx * 2.0f, ry * 2.0f, color, 1.0f);
-        draw.circleFilled(cx - 1.5f, cy - 1.5f, 3.0f, 3.0f, color);
-    }
-
     /**
      * Draws a folder icon for the Project View:
      * outlined (hollow inside) when empty, or filled when it contains assets.
