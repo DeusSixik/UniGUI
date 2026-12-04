@@ -26,7 +26,7 @@ public final class EditorCommand {
         this.title = builder.title;
         this.menu = builder.menu;
         this.order = builder.order;
-        this.shortcut = builder.shortcut;
+        this.shortcut = builder.shortcutLabel == null ? builder.shortcut : builder.shortcutLabel;
         this.binding = builder.shortcut.isBlank() ? null : EditorShortcut.parse(builder.shortcut);
         this.enabled = builder.enabled;
         this.action = builder.action;
@@ -99,6 +99,7 @@ public final class EditorCommand {
         private String menu = "";
         private int order;
         private String shortcut = "";
+        private String shortcutLabel;
         private Predicate<EditorContext> enabled = context -> true;
         private Consumer<EditorContext> action = context -> { };
 
@@ -146,6 +147,17 @@ public final class EditorCommand {
             String normalized = value == null ? "" : value.trim();
             if (!normalized.isEmpty()) EditorShortcut.parse(normalized); // опечатка находится сразу, а не при нажатии
             this.shortcut = normalized;
+            return this;
+        }
+
+        /**
+         * Sets the text displayed in the menu for a shortcut dispatched by an external command registry.
+         *
+         * @param label shortcut label, or null to display the shell binding
+         * @return this builder
+         */
+        public Builder shortcutLabel(String label) {
+            this.shortcutLabel = label;
             return this;
         }
 

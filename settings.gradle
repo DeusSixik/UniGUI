@@ -34,6 +34,7 @@ include 'demo'
 project(':demo').projectDir = file('demo')
 include 'editor'
 project(':editor').projectDir = file('editor')
+include 'editor-kit'
 
 /** Forge 26.1+ собирается ForgeGradle 7, а не Architectury Loom. */
 static boolean usesForgeGradle(String minecraftVersion, String moduleName) {

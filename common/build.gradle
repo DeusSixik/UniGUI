@@ -371,6 +371,8 @@ def documentation = sourceSets.create("documentation") {
     runtimeClasspath += sourceSets.main.runtimeClasspath
 }
 
+dependencies.add(documentation.runtimeOnlyConfigurationName, project(':editor-kit'))
+
 tasks.register("generateWiki", JavaExec) {
     group = "documentation"
     description = "Generates site-ready Markdown wiki pages from @WikiPage annotations."

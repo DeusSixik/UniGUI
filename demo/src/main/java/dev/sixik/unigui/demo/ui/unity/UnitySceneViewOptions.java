@@ -1,7 +1,7 @@
 package dev.sixik.unigui.demo.ui.unity;
 
-import dev.sixik.unigui.demo.ui.scene.SceneTransformGizmo.Pivot;
-import dev.sixik.unigui.demo.ui.scene.SceneTransformGizmo.Space;
+import dev.sixik.unigui.editorkit.scene.SceneTransformGizmo.Pivot;
+import dev.sixik.unigui.editorkit.scene.SceneTransformGizmo.Space;
 
 /**
  * Settings of the Scene view's top bar. They only change how the editor shows and edits the scene,

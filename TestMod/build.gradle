@@ -34,6 +34,7 @@ dependencies {
     common(project(path: ':core')) { transitive false }
     common(project(path: ':demo')) { transitive false }
     common(project(path: ':editor')) { transitive false }
+    common(project(path: ':editor-kit')) { transitive false }
     uniguiMod(project(path: "${versionProject.path}:fabric", configuration: 'namedElements')) { transitive false }
 }
 

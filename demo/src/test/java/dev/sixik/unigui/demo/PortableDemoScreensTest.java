@@ -15,6 +15,7 @@ import dev.sixik.unigui.demo.ui.SpannerRhythmMinigameScreen;
 import dev.sixik.unigui.demo.ui.SyncBatteryMinigameScreen;
 import dev.sixik.unigui.demo.ui.WireConnectionMinigameScreen;
 import dev.sixik.unigui.demo.ui.unity.UnityInspectorScreen;
+import dev.sixik.unigui.demo.ui.terrain.TerrainEditorScreen;
 import dev.sixik.unigui.demo.ui_tests.TestWidgetsScreen;
 import dev.sixik.unigui.demo.basic.main_demo.UniGuiDemo;
 import dev.sixik.unigui.widgets.containers.Box;
@@ -60,6 +61,7 @@ class PortableDemoScreensTest {
                 SyncBatteryMinigameScreen::createScreen,
                 WireConnectionMinigameScreen::createScreen,
                 UnityInspectorScreen::createScreen,
+                TerrainEditorScreen::createScreen,
                 UniGuiDemo::createScreen);
 
         for (Supplier<UniScreen> factory : factories) {

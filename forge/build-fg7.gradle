@@ -48,6 +48,7 @@ sourceSets {
                 *versionDirs(rootProject.file('common/src/main')),
                 rootProject.file('core/src/main/java'),
                 rootProject.file('editor/src/main/java'),
+                rootProject.file('editor-kit/src/main/java'),
                 rootProject.file('demo/src/main/java'),
         ]
         if (mcVersion != '26.3') {

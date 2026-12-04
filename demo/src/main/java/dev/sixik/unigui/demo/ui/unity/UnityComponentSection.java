@@ -1,612 +1,402 @@
 package dev.sixik.unigui.demo.ui.unity;
 
 import dev.sixik.unigui.api.core.FrameContext;
-import dev.sixik.unigui.api.core.InvalidationFlags;
-import dev.sixik.unigui.api.event.EventPhase;
 import dev.sixik.unigui.api.event.PointerEnteredEvent;
 import dev.sixik.unigui.api.event.PointerPressedEvent;
-import dev.sixik.unigui.api.event.PointerReleasedEvent;
 import dev.sixik.unigui.api.input.PointerButton;
-import dev.sixik.unigui.api.layout.Align;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.widget.CheckboxState;
-import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.api.widget.render.WidgetRender;
-import dev.sixik.unigui.widgets.containers.*;
-import dev.sixik.unigui.widgets.core.Orientation;
+import dev.sixik.unigui.editorkit.InspectorComponent;
+import dev.sixik.unigui.widgets.containers.PanelWidget;
 import dev.sixik.unigui.widgets.display.CanvasWidget;
-import dev.sixik.unigui.widgets.display.Label;
-import dev.sixik.unigui.widgets.dnd.DragController;
-import dev.sixik.unigui.widgets.dnd.DragPayload;
 import dev.sixik.unigui.widgets.feedback.ContextMenu;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.feedback.Tooltip;
 import dev.sixik.unigui.widgets.interaction.Button;
-import dev.sixik.unigui.widgets.interaction.Checkbox;
 
 import java.util.function.BiConsumer;
-import java.util.function.Consumer;
 
-/**
- * Unity Inspector component section with a header, foldout arrow,
- * active checkbox, icon, context menu tools and property body.
- */
-public class    UnityComponentSection extends LinearBox {
-    private final String title;
-    private final Box headerSurface = new Box();
-    private final HBox headerRow = new HBox();
-    private final CanvasWidget arrowCanvas = new CanvasWidget();
-    private final CanvasWidget iconCanvas;
-    private final Checkbox activeCheckbox;
-    private final Label titleLabel;
-    private final HBox tools = new HBox();
-    private final Button helpButton;
-    private final Button presetButton;
-    private final Button menuButton;
-    private final VBox contentHost = new VBox();
-    private final Box bottomLine;
-
+/** Adds the Unity demo's Help, Preset and context menu tools to the shared inspector component. */
+public class UnityComponentSection extends InspectorComponent {
+    /** Width of the context menu in UI units. */
+    private static final float MENU_WIDTH = 175;
+    /** Optional screen overlay for tooltips and menus. */
     private OverlayLayer overlayLayer;
+    /** Help control used as a tooltip anchor. */
+    private final Button helpButton;
+    /** Preset control in the header. */
+    private final Button presetButton;
+    /** Opens the optional component context menu. */
+    private final Button menuButton;
+    /** Currently opened or most recently used component context menu. */
     private ContextMenu contextMenu;
+    /** Tooltip for the help button. */
     private Tooltip helpTooltip;
-    private boolean wasMenuOpenOnPress = false;
-    private boolean menuOpenLastFrame = false;
-    private boolean draggable = true;
-    private DragController dragController;
-
-    private boolean expanded = true;
-    private Consumer<Boolean> onExpandChanged;
-    private Consumer<Boolean> onActiveChanged;
-    private Runnable onHelpClick;
-    private Runnable onPresetClick;
-    private Runnable onMenuClick;
-    private Runnable onResetClick;
-    private Runnable onMoveDownClick;
-    private Runnable onCopyClick;
-    private Runnable onFindReferencesClick;
-    private Runnable onPropertiesClick;
-    private Runnable onRemoveClick;
-    /** Whether the removal command is enabled in the component menu. */
+    /** Whether the current press dismissed the already open menu. */
+    private boolean closeOnRelease;
+    /** Menu state before the next outside press reaches the overlay. */
+    private boolean menuOpenLastFrame;
+    /** Whether the menu can remove this component. */
     private boolean removable = true;
-    /** Removal item created with the context menu. */
-    private Button removeMenuItem;
+    /** Optional help action. */
+    private Runnable helpAction = () -> {};
+    /** Optional preset action. */
+    private Runnable presetAction = () -> {};
+    /** Optional notification when the menu tool is clicked. */
+    private Runnable menuAction = () -> {};
+    /** Optional reset action. */
+    private Runnable resetAction;
+    /** Removes the model component, or null to remove the demo widget. */
+    private Runnable removeAction;
+    /** Optional action for Copy Component. */
+    private Runnable copyAction;
+    /** Optional replacement for the Move Down command. */
+    private Runnable moveDownAction;
+    /** Optional action for Find References. */
+    private Runnable findReferencesAction;
+    /** Optional action for the Properties item. */
+    private Runnable propertiesAction;
 
+    /**
+     * Creates the section with overlay discovery on first use.
+     *
+     * @param title component caption
+     * @param icon optional component icon
+     * @param hasEnableCheckbox whether to display its activation control
+     */
     public UnityComponentSection(String title, CanvasWidget icon, boolean hasEnableCheckbox) {
         this(title, icon, hasEnableCheckbox, null);
     }
 
+    /**
+     * Creates the section with custom Unity header tools.
+     *
+     * @param title component caption
+     * @param icon optional component icon
+     * @param hasEnableCheckbox whether to display its activation control
+     * @param overlayLayer optional overlay for context tools
+     */
     public UnityComponentSection(String title, CanvasWidget icon, boolean hasEnableCheckbox, OverlayLayer overlayLayer) {
-        super(Orientation.VERTICAL);
-        spacing(0.0f);
-        this.title = title != null ? title : "Component";
-        this.iconCanvas = icon;
+        super(title == null ? "Component" : title);
         this.overlayLayer = overlayLayer;
+        iconWidget(icon);
+        toggleable(hasEnableCheckbox);
+        if (hasEnableCheckbox) UnityStyles.styleCheckbox(activeCheckbox());
 
-        // Header surface
-        headerSurface.themeEnabled(false);
-        headerSurface.backgroundVisible(true);
-        headerSurface.background().set(UnityStyles.BG_HEADER);
-        headerSurface.borderVisible(true);
-        headerSurface.borderColor().set(UnityStyles.BORDER_SUBTLE);
-        headerSurface.borderWidth(0.5f);
-        headerSurface.layout(style -> style.widthPercent(100.0f).height(UnityStyles.COMPONENT_HEADER_HEIGHT)
-                .padding(8.0f, 0.0f, 6.0f, 0.0f)
-                .flexGrow(0.0f).flexShrink(0.0f));
-
-        headerRow.spacing(5.0f);
-        headerRow.layout(style -> style.sizePercent(100.0f, 100.0f)
-                .alignItems(Align.CENTER));
-
-        // Foldout arrow (compact, vertically elongated)
-        arrowCanvas.layout(style -> style.size(10.0f, UnityStyles.COMPONENT_HEADER_HEIGHT).flexGrow(0.0f).flexShrink(0.0f));
-        arrowCanvas.onDraw(context -> {
-            float x = arrowCanvas.layoutBounds().x();
-            float y = arrowCanvas.layoutBounds().y();
-            float height = arrowCanvas.layoutBounds().height();
-            float cx = x + 5.0f;
-            float cy = y + height * 0.5f;
-
-            context.pathClear();
-            if (expanded) {
-                // Down arrow
-                context.pathLineTo(cx - 3.5f, cy - 2.0f);
-                context.pathLineTo(cx + 3.5f, cy - 2.0f);
-                context.pathLineTo(cx, cy + 2.5f);
-            } else {
-                // Right arrow (taller and narrower)
-                context.pathLineTo(cx - 1.5f, cy - 4.0f);
-                context.pathLineTo(cx + 2.5f, cy);
-                context.pathLineTo(cx - 1.5f, cy + 4.0f);
-            }
-            context.pathFillConvex(UnityStyles.TEXT_PRIMARY);
+        helpButton = tool((draw, button) -> {
+            RectView bounds = button.layoutBounds();
+            UnityIcons.drawHelpQuestionMark(draw, bounds.x() + bounds.width() * 0.5f,
+                    bounds.y() + bounds.height() * 0.5f, 5, toolColor(button));
         });
-        arrowCanvas.on(PointerPressedEvent.TYPE, event -> {
-            if (event.button() == PointerButton.PRIMARY) {
-                toggle();
-                event.cancel();
+        helpButton.onClick(event -> helpAction.run());
+        helpButton.on(PointerEnteredEvent.TYPE, event -> ensureTooltip());
+
+        presetButton = tool((draw, button) -> {
+            RectView bounds = button.layoutBounds();
+            float x = bounds.x() + bounds.width() * 0.5f;
+            float y = bounds.y() + bounds.height() * 0.5f;
+            ColorView color = toolColor(button);
+            draw.addLine(x - 4.5f, y - 2.5f, x + 4.5f, y - 2.5f, color, 1.2f);
+            draw.circleFilled(x - 1.5f, y - 4, 3, 3, color);
+            draw.addLine(x - 4.5f, y + 2.5f, x + 4.5f, y + 2.5f, color, 1.2f);
+            draw.circleFilled(x + 1, y + 1, 3, 3, color);
+        });
+        presetButton.onClick(event -> presetAction.run());
+
+        menuButton = tool((draw, button) -> {
+            RectView bounds = button.layoutBounds();
+            float x = bounds.x() + bounds.width() * 0.5f - 1.2f;
+            float y = bounds.y() + bounds.height() * 0.5f - 1.2f;
+            ColorView color = toolColor(button);
+            for (int offset = -4; offset <= 4; offset += 4) draw.circleFilled(x, y + offset, 2.4f, 2.4f, color);
+        });
+        menuButton.on(PointerPressedEvent.TYPE, true, event -> {
+            if (event.currentTarget() == menuButton && event.button() == PointerButton.PRIMARY) {
+                closeOnRelease = menuOpenLastFrame || contextMenu != null && contextMenu.opened();
             }
         });
-
-        headerRow.addChild(arrowCanvas);
-
-        // Optional component enable checkbox (like Camera, Audio Listener).
-        // In Unity it sits right after the foldout arrow and before the icon.
-        if (hasEnableCheckbox) {
-            activeCheckbox = new Checkbox();
-            UnityStyles.styleCheckbox(activeCheckbox);
-            activeCheckbox.checked(true);
-            activeCheckbox.layout(style -> style.size(14.0f, UnityStyles.COMPONENT_HEADER_HEIGHT)
-                    .alignSelf(Align.CENTER).flexGrow(0.0f).flexShrink(0.0f));
-            activeCheckbox.onStateChanged(event -> {
-                boolean active = event.newState() == CheckboxState.CHECKED;
-                contentHost.opacity(active ? 1.0f : 0.5f);
-                contentHost.enabled(active);
-                if (onActiveChanged != null) {
-                    onActiveChanged.accept(active);
-                }
-            });
-            headerRow.addChild(activeCheckbox);
-        } else {
-            activeCheckbox = null;
-        }
-
-        // Component icon
-        if (iconCanvas != null) {
-            headerRow.addChild(iconCanvas);
-        }
-
-        // Component title
-        titleLabel = new Label(this.title);
-        titleLabel.color(UnityStyles.TEXT_BOLD);
-        titleLabel.layout(style -> style.height(UnityStyles.COMPONENT_HEADER_HEIGHT).flexGrow(0.0f).flexShrink(0.0f));
-        headerRow.addChild(titleLabel);
-
-        // Spacer before right-side tool buttons
-        Box spacer = new Box();
-        spacer.themeEnabled(false);
-        spacer.layout(style -> style.flexGrow(1.0f).height(1.0f));
-        headerRow.addChild(spacer);
-
-        // Right-side utility buttons: [?] help, preset sliders, 3-dot menu
-        tools.spacing(3.0f);
-        tools.layout(style -> style.height(UnityStyles.COMPONENT_HEADER_HEIGHT).alignItems(Align.CENTER));
-
-        helpButton = createHeaderToolButton((draw, btn) -> {
-            RectView bounds = btn.layoutBounds();
-            float cx = bounds.x() + bounds.width() * 0.5f;
-            float cy = bounds.y() + bounds.height() * 0.5f;
-            float size = 12.0f;
-            float r = size * 0.42f;
-            ColorView col = btn.hovered() ? UnityStyles.TEXT_PRIMARY : UnityStyles.TEXT_MUTED;
-            UnityIcons.drawHelpQuestionMark(draw, cx, cy, r, col);
-        }, () -> {
-            if (onHelpClick != null) onHelpClick.run();
-        });
-        helpButton.on(PointerEnteredEvent.TYPE, event -> ensureOverlays());
-
-        presetButton = createHeaderToolButton((draw, btn) -> {
-            RectView bounds = btn.layoutBounds();
-            float cx = bounds.x() + bounds.width() * 0.5f;
-            float cy = bounds.y() + bounds.height() * 0.5f;
-            float size = 12.0f;
-            float lw = size * 0.75f;
-            ColorView col = btn.hovered() ? UnityStyles.TEXT_PRIMARY : UnityStyles.TEXT_MUTED;
-            draw.addLine(cx - lw * 0.5f, cy - 2.5f, cx + lw * 0.5f, cy - 2.5f, col, 1.2f);
-            draw.circleFilled(cx - 1.5f, cy - 4.0f, 3.0f, 3.0f, col);
-            draw.addLine(cx - lw * 0.5f, cy + 2.5f, cx + lw * 0.5f, cy + 2.5f, col, 1.2f);
-            draw.circleFilled(cx + 1.0f, cy + 1.0f, 3.0f, 3.0f, col);
-        }, () -> {
-            if (onPresetClick != null) onPresetClick.run();
-        });
-
-        menuButton = createHeaderToolButton((draw, btn) -> {
-            RectView bounds = btn.layoutBounds();
-            float cx = bounds.x() + bounds.width() * 0.5f;
-            float cy = bounds.y() + bounds.height() * 0.5f;
-            float r = 1.2f;
-            ColorView col = btn.hovered() ? UnityStyles.TEXT_PRIMARY : UnityStyles.TEXT_MUTED;
-            draw.circleFilled(cx - r, cy - 4.0f - r, r * 2.0f, r * 2.0f, col);
-            draw.circleFilled(cx - r, cy - r, r * 2.0f, r * 2.0f, col);
-            draw.circleFilled(cx - r, cy + 4.0f - r, r * 2.0f, r * 2.0f, col);
-        }, null);
-
         menuButton.onClick(event -> {
-            ensureOverlays();
-            if (contextMenu != null) {
-                if (!wasMenuOpenOnPress) {
-                    // ContextMenu.close() removes the menu from its OverlayLayer, so a menu that was closed once
-                    // has to be put back before it can be opened again.
-                    attachContextMenu();
-                    RectView b = menuButton.layoutBounds();
-                    float menuWidth = 175.0f;
-                    float menuX = b.x() + b.width() - menuWidth;
-                    float menuY = b.y() + b.height() + 2.0f;
-                    contextMenu.openAt(menuX, menuY);
-                }
-                wasMenuOpenOnPress = false;
+            if (closeOnRelease) {
+                if (contextMenu != null) contextMenu.close();
+            } else {
+                openContextMenu();
             }
-            if (onMenuClick != null) onMenuClick.run();
+            closeOnRelease = false;
+            menuAction.run();
         });
 
-        menuButton.on(PointerPressedEvent.TYPE, event -> {
-            if (event.phase() == EventPhase.BUBBLE && event.button() == PointerButton.PRIMARY) {
-                // OverlayLayer closes an open menu on any outside press before the event reaches this button, so
-                // opened() is already false here. The state of the previous frame says whether this press is the
-                // one that closed it: then the click must not open the menu again (toggle behaviour).
-                wasMenuOpenOnPress = menuOpenLastFrame || (contextMenu != null && contextMenu.opened());
-            }
-        });
-
-        tools.addChild(helpButton);
-        tools.addChild(presetButton);
-        tools.addChild(menuButton);
-        headerRow.addChild(tools);
-
-        headerSurface.addChild(headerRow);
-
-        // 1. Drag-and-drop section reordering by header:
-        // Register FIRST so the drag gesture handles pointer events before the header click
-        // and cleanly consumes PointerReleasedEvent when a drag finishes.
-        dragController = DragController.attach(headerSurface)
-                .dragged(this)
-                .payload(() -> DragPayload.of(this.title, "unity.component", this.title, this))
-                .lockGhostAxis(Orientation.VERTICAL)
-                .threshold(4.0f)
-                .filter(event -> {
-                    if (!draggable) return false;
-                    Widget target = event.target();
-                    if (target == activeCheckbox || isDescendantOf(target, activeCheckbox)) return false;
-                    if (target == tools || isDescendantOf(target, tools)) return false;
-                    if (target == arrowCanvas || isDescendantOf(target, arrowCanvas)) return false;
-                    return true;
-                });
-
-        // 2. Clicking the free header area toggles expansion on release (when not dragging)
-        headerSurface.on(PointerReleasedEvent.TYPE, event -> {
-            if (event.phase() == EventPhase.CAPTURE) return;
-            if (event.button() != PointerButton.PRIMARY) return;
-            if (event.isCancelled()) return;
-            if (dragController != null && dragController.dragging()) return;
-
-            Widget target = event.target();
-            if (target == activeCheckbox || isDescendantOf(target, activeCheckbox)) return;
-            if (target == tools || isDescendantOf(target, tools)) return;
-            if (target == arrowCanvas || isDescendantOf(target, arrowCanvas)) return;
-
-            toggle();
-            event.cancel();
-        });
-
-        // Properties container
-        contentHost.spacing(3.0f);
-        contentHost.layout(style -> style.widthPercent(100.0f)
-                .padding(8.0f, 4.0f, 8.0f, 4.0f)
-                .flexGrow(0.0f).flexShrink(0.0f));
-
-        bottomLine = UnityStyles.separatorLine();
-
-        addChild(headerSurface);
-        addChild(contentHost);
-        addChild(bottomLine);
-
-        if (this.overlayLayer != null) {
-            setupTooltip();
-            setupContextMenu();
-        }
+        headerWidget(helpButton);
+        headerWidget(presetButton);
+        headerWidget(menuButton);
+        if (overlayLayer != null) ensureTooltip();
     }
 
+    /** {@inheritDoc} */
     @Override
     public void tick(FrameContext frame) {
         super.tick(frame);
-        // Input arrives between frames, so this is the menu state from before the next press.
         menuOpenLastFrame = contextMenu != null && contextMenu.opened();
     }
 
-    /** Puts the context menu back into the overlay layer if closing it took it out. */
-    private void attachContextMenu() {
-        if (overlayLayer != null && contextMenu != null && contextMenu.parent() != overlayLayer) {
-            overlayLayer.addOverlay(contextMenu);
-        }
-    }
-
-    private static boolean isDescendantOf(Widget child, Widget ancestor) {
-        if (child == null || ancestor == null) return false;
-        Widget current = child;
-        while (current != null) {
-            if (current == ancestor) return true;
-            current = current.parent();
-        }
-        return false;
-    }
-
-    private static Button createHeaderToolButton(BiConsumer<DrawScope, Button> iconRenderer, Runnable onClick) {
-        Button btn = new Button();
-        btn.themeEnabled(false);
-        btn.boxVisualEnabled(false);
-        btn.focusRingVisible(false);
-        btn.focusable(false);
-        btn.layout(style -> style.size(16.0f, 16.0f).alignSelf(Align.CENTER).flexGrow(0.0f).flexShrink(0.0f));
-
-        btn.renderer(WidgetRender.of(Button.class, (draw, b) -> {
-            RectView bounds = b.layoutBounds();
-            float x = bounds.x();
-            float y = bounds.y();
-            float w = bounds.width();
-            float h = bounds.height();
-            if (w <= 0.0f || h <= 0.0f) return;
-
-            if (b.pressed()) {
-                draw.roundedRectFilled(x, y, w, h, 2.0f, UnityStyles.BG_WORKSPACE);
-            } else if (b.hovered()) {
-                draw.roundedRectFilled(x, y, w, h, 2.0f, UnityStyles.BG_HEADER_HOVER);
+    /**
+     * Creates a compact icon tool.
+     *
+     * @param icon renderer for the icon and its current visual state
+     * @return button ready to receive an action
+     */
+    private static Button tool(BiConsumer<DrawScope, Button> icon) {
+        Button button = new Button();
+        button.themeEnabled(false);
+        button.boxVisualEnabled(false);
+        button.focusRingVisible(false);
+        button.focusable(false);
+        button.layout(style -> style.size(16, 16).flexShrink(0));
+        button.renderer(WidgetRender.of(Button.class, (draw, current) -> {
+            RectView bounds = current.layoutBounds();
+            if (current.pressed() || current.hovered()) {
+                draw.roundedRectFilled(bounds.x(), bounds.y(), bounds.width(), bounds.height(), 2,
+                        current.pressed() ? UnityStyles.BG_WORKSPACE : UnityStyles.BG_HEADER_HOVER);
             }
-
-            iconRenderer.accept(draw, b);
+            icon.accept(draw, current);
         }));
-
-        if (onClick != null) {
-            btn.onClick(e -> onClick.run());
-        }
-
-        return btn;
+        return button;
     }
 
-    public void addPropertyRow(Widget row) {
-        contentHost.addChild(row);
+    /**
+     * Resolves the icon tint for a utility button.
+     *
+     * @param button utility control being drawn
+     * @return foreground color of the icon
+     */
+    private static ColorView toolColor(Button button) {
+        return button.hovered() ? UnityStyles.TEXT_PRIMARY : UnityStyles.TEXT_MUTED;
     }
 
-    public VBox contentHost() {
-        return contentHost;
-    }
-
-    public boolean expanded() {
-        return expanded;
-    }
-
-    public UnityComponentSection expanded(boolean expanded) {
-        if (this.expanded == expanded) return this;
-        this.expanded = expanded;
-        contentHost.visibility(expanded ? Visibility.VISIBLE : Visibility.COLLAPSED);
-        arrowCanvas.invalidate(InvalidationFlags.VISUAL);
-        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
-        if (onExpandChanged != null) {
-            onExpandChanged.accept(expanded);
-        }
-        return this;
-    }
-
-    public UnityComponentSection toggle() {
-        return expanded(!expanded);
-    }
-
-    public UnityComponentSection onExpandChanged(Consumer<Boolean> listener) {
-        this.onExpandChanged = listener;
-        return this;
-    }
-
-    public Checkbox activeCheckbox() {
-        return activeCheckbox;
-    }
-
-    public Button helpButton() {
-        return helpButton;
-    }
-
-    public Button presetButton() {
-        return presetButton;
-    }
-
-    public Button menuButton() {
-        return menuButton;
-    }
-
-    public UnityComponentSection onHelp(Runnable action) {
-        this.onHelpClick = action;
-        return this;
-    }
-
-    public UnityComponentSection onPreset(Runnable action) {
-        this.onPresetClick = action;
-        return this;
-    }
-
-    public UnityComponentSection onMenu(Runnable action) {
-        this.onMenuClick = action;
-        return this;
-    }
-
-    public UnityComponentSection onActiveChanged(Consumer<Boolean> listener) {
-        this.onActiveChanged = listener;
-        return this;
-    }
-
-    public String title() {
-        return title;
-    }
-
-    public UnityComponentSection overlayLayer(OverlayLayer overlayLayer) {
-        if (this.overlayLayer == overlayLayer) return this;
-        this.overlayLayer = overlayLayer;
-        if (overlayLayer != null) {
-            setupTooltip();
-            setupContextMenu();
-        }
-        return this;
-    }
-
-    private void ensureOverlays() {
-        if (overlayLayer == null) {
-            OverlayLayer found = findOverlayLayer(this);
-            if (found != null) {
-                overlayLayer(found);
+    /** Resolves the overlay from the mounted section when none was supplied. */
+    private void resolveOverlay() {
+        if (overlayLayer != null) return;
+        for (Widget parent = parent(); parent != null; parent = parent.parent()) {
+            if (parent instanceof OverlayLayer overlay) {
+                overlayLayer = overlay;
+                return;
             }
-        } else {
-            setupTooltip();
-            setupContextMenu();
         }
     }
 
-    private static OverlayLayer findOverlayLayer(Widget start) {
-        Widget current = start;
-        while (current != null) {
-            if (current instanceof OverlayLayer layer) return layer;
-            current = current.parent();
-        }
-        return null;
-    }
-
-    private void setupTooltip() {
-        if (overlayLayer == null || helpButton == null || helpTooltip != null) return;
-        helpTooltip = new Tooltip(helpButton, "Open Reference for " + title);
+    /** Creates and attaches the tool's tooltip once an overlay is available. */
+    private void ensureTooltip() {
+        resolveOverlay();
+        if (overlayLayer == null || helpTooltip != null) return;
+        helpTooltip = new Tooltip(helpButton, "Open Reference for " + title());
         UnityStyles.styleTooltip(helpTooltip);
         overlayLayer.addOverlay(helpTooltip);
     }
 
-    private void setupContextMenu() {
-        if (overlayLayer == null || contextMenu != null) return;
+    /** Builds a new context menu using the current native reorder permissions. */
+    private void openContextMenu() {
+        resolveOverlay();
+        if (overlayLayer == null) return;
+        if (contextMenu != null && contextMenu.opened()) contextMenu.close();
         contextMenu = new ContextMenu();
         UnityStyles.styleContextMenu(contextMenu);
-
-        float menuWidth = 175.0f;
-        UnityStyles.addContextMenuItem(contextMenu, "Reset", true, menuWidth, () -> {
-            if (onResetClick != null) onResetClick.run();
+        menuItem("Reset", true, resetAction);
+        UnityStyles.addContextMenuSeparator(contextMenu, MENU_WIDTH);
+        menuItem("Move to Front", false, null);
+        menuItem("Move to Back", false, null);
+        menuItem("Move Up", canMove(-1), () -> move(-1));
+        menuItem("Move Down", canMove(1), () -> {
+            if (!canMove(1)) return;
+            if (moveDownAction == null) move(1);
+            else moveDownAction.run();
         });
-        UnityStyles.addContextMenuSeparator(contextMenu, menuWidth);
-        UnityStyles.addContextMenuItem(contextMenu, "Move to Front", false, menuWidth, null);
-        UnityStyles.addContextMenuItem(contextMenu, "Move to Back", false, menuWidth, null);
-        UnityStyles.addContextMenuItem(contextMenu, "Move Up", false, menuWidth, null);
-        UnityStyles.addContextMenuItem(contextMenu, "Move Down", true, menuWidth, () -> {
-            if (onMoveDownClick != null) {
-                onMoveDownClick.run();
-            } else {
-                moveDown();
-            }
+        menuItem("Copy Component", true, copyAction);
+        menuItem("Paste Component As New", false, null);
+        menuItem("Paste Component Values", false, null);
+        UnityStyles.addContextMenuSeparator(contextMenu, MENU_WIDTH);
+        menuItem("Find References In Scene", true, findReferencesAction);
+        UnityStyles.addContextMenuSeparator(contextMenu, MENU_WIDTH);
+        menuItem("Properties...", true, propertiesAction);
+        menuItem("Remove Component", removable, () -> {
+            if (!removable) return;
+            if (removeAction == null) removeSelf();
+            else removeAction.run();
         });
-        UnityStyles.addContextMenuItem(contextMenu, "Copy Component", true, menuWidth, () -> {
-            if (onCopyClick != null) onCopyClick.run();
-        });
-        UnityStyles.addContextMenuItem(contextMenu, "Paste Component As New", false, menuWidth, null);
-        UnityStyles.addContextMenuItem(contextMenu, "Paste Component Values", false, menuWidth, null);
-        UnityStyles.addContextMenuSeparator(contextMenu, menuWidth);
-        UnityStyles.addContextMenuItem(contextMenu, "Find References In Scene", true, menuWidth, () -> {
-            if (onFindReferencesClick != null) onFindReferencesClick.run();
-        });
-        UnityStyles.addContextMenuSeparator(contextMenu, menuWidth);
-        UnityStyles.addContextMenuItem(contextMenu, "Properties...", true, menuWidth, () -> {
-            if (onPropertiesClick != null) onPropertiesClick.run();
-        });
-        removeMenuItem = UnityStyles.addContextMenuItem(contextMenu, "Remove Component", removable, menuWidth, () -> {
-            if (onRemoveClick != null) {
-                onRemoveClick.run();
-            } else {
-                removeSelf();
-            }
-        });
-
+        RectView bounds = menuButton.layoutBounds();
         overlayLayer.addOverlay(contextMenu);
+        overlayLayer.applyQueuedMutations();
+        contextMenu.openAt(bounds.right() - MENU_WIDTH, bounds.bottom() + 2);
     }
 
-    public void moveDown() {
-        Widget p = parent();
-        if (p instanceof PanelWidget panel) {
-            int idx = panel.children().indexOf(this);
-            if (idx >= 0 && idx < panel.children().size() - 2) {
-                panel.removeChild(this);
-                panel.insertChild(idx + 1, this);
-                panel.applyQueuedMutations();
-                panel.invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
-            }
-        }
+    /**
+     * Adds a row to the component's context menu.
+     *
+     * @param text row label
+     * @param enabled whether the row can be clicked
+     * @param action optional callback
+     */
+    private void menuItem(String text, boolean enabled, Runnable action) {
+        UnityStyles.addContextMenuItem(contextMenu, text, enabled, MENU_WIDTH, action);
     }
 
-    public void removeSelf() {
-        if (contextMenu != null && overlayLayer != null) {
-            contextMenu.close();
-            overlayLayer.removeChild(contextMenu);
-        }
-        if (helpTooltip != null && overlayLayer != null) {
-            overlayLayer.removeChild(helpTooltip);
-        }
-        Widget p = parent();
-        if (p instanceof PanelWidget panel) {
-            panel.removeChild(this);
-            panel.applyQueuedMutations();
-            panel.invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
-        } else {
-            visibility(Visibility.COLLAPSED);
-        }
+    /**
+     * Adds an application control to the property body.
+     *
+     * @param row unattached property widget
+     */
+    public void addPropertyRow(Widget row) {
+        contentHost().addChild(row);
     }
 
-    /** Reattaches the help tooltip when the Inspector restores a removed component. */
-    void restoreHelpTooltip() {
-        if (helpTooltip != null && overlayLayer != null && helpTooltip.parent() != overlayLayer) {
-            overlayLayer.addOverlay(helpTooltip);
-        }
+    /** @return the button opening the component context menu */
+    public Button menuButton() {
+        return menuButton;
     }
 
+    /** @return the Help header control */
+    public Button helpButton() {
+        return helpButton;
+    }
+
+    /** @return the Preset header control */
+    public Button presetButton() {
+        return presetButton;
+    }
+
+    /** @return the latest built context menu, or null before first opening */
     public ContextMenu contextMenu() {
         return contextMenu;
     }
 
+    /** @return the help tooltip, or null before an overlay is available */
     public Tooltip helpTooltip() {
         return helpTooltip;
     }
 
-    public UnityComponentSection onReset(Runnable action) {
-        this.onResetClick = action;
-        return this;
+    /**
+     * Configures whether the component menu may remove this section.
+     *
+     * @param allowed true to allow removal
+     */
+    void removable(boolean allowed) {
+        removable = allowed;
     }
 
+    /**
+     * Sets the model removal action.
+     *
+     * @param action removes the model component, or null to remove only the demo widget
+     * @return this section
+     */
     public UnityComponentSection onRemove(Runnable action) {
-        this.onRemoveClick = action;
+        removeAction = action;
         return this;
     }
 
     /**
-     * Sets whether this section can be removed from its menu.
-     * @param removable true for optional components
+     * Sets the Help action.
+     *
+     * @param action help callback
+     * @return this section
      */
-    void removable(boolean removable) {
-        this.removable = removable;
-        if (removeMenuItem != null) removeMenuItem.enabled(removable);
+    public UnityComponentSection onHelp(Runnable action) {
+        helpAction = action == null ? () -> {} : action;
+        return this;
     }
 
+    /**
+     * Sets the Preset action.
+     *
+     * @param action preset callback
+     * @return this section
+     */
+    public UnityComponentSection onPreset(Runnable action) {
+        presetAction = action == null ? () -> {} : action;
+        return this;
+    }
+
+    /**
+     * Sets the notification for the menu button.
+     *
+     * @param action notified on click
+     * @return this section
+     */
+    public UnityComponentSection onMenu(Runnable action) {
+        menuAction = action == null ? () -> {} : action;
+        return this;
+    }
+
+    /**
+     * Sets the Reset context action.
+     *
+     * @param action reset callback
+     * @return this section
+     */
+    public UnityComponentSection onReset(Runnable action) {
+        resetAction = action;
+        return this;
+    }
+
+    /**
+     * Sets the Copy context action.
+     *
+     * @param action copy callback
+     * @return this section
+     */
     public UnityComponentSection onCopy(Runnable action) {
-        this.onCopyClick = action;
+        copyAction = action;
         return this;
     }
 
+    /**
+     * Sets the Move Down context action.
+     *
+     * @param action callback used when moving down is allowed, or null to use the native move
+     * @return this section
+     */
     public UnityComponentSection onMoveDown(Runnable action) {
-        this.onMoveDownClick = action;
+        moveDownAction = action;
         return this;
     }
 
+    /**
+     * Sets the Find References context action.
+     *
+     * @param action callback that finds scene references
+     * @return this section
+     */
     public UnityComponentSection onFindReferences(Runnable action) {
-        this.onFindReferencesClick = action;
+        findReferencesAction = action;
         return this;
     }
 
+    /**
+     * Sets the Properties context action.
+     *
+     * @param action callback for the properties command
+     * @return this section
+     */
     public UnityComponentSection onProperties(Runnable action) {
-        this.onPropertiesClick = action;
+        propertiesAction = action;
         return this;
     }
 
-    public boolean isDraggable() {
-        return draggable;
-    }
-
-    public UnityComponentSection draggable(boolean draggable) {
-        this.draggable = draggable;
-        if (dragController != null) {
-            dragController.enabled(draggable);
+    /** Removes this demo section and dismisses its associated overlays. */
+    public void removeSelf() {
+        if (contextMenu != null) contextMenu.close();
+        if (helpTooltip != null && overlayLayer != null) overlayLayer.removeOverlay(helpTooltip);
+        if (parent() instanceof PanelWidget panel) {
+            panel.removeChild(this);
+            panel.applyQueuedMutations();
         }
-        return this;
     }
 
-    public DragController dragController() {
-        return dragController;
+    /** Reattaches the tooltip when the Inspector restores a previously removed component. */
+    void restoreHelpTooltip() {
+        if (helpTooltip != null && overlayLayer != null && helpTooltip.parent() != overlayLayer) {
+            overlayLayer.addOverlay(helpTooltip);
+        }
     }
 }

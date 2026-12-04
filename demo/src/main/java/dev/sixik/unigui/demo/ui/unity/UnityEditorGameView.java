@@ -5,6 +5,7 @@ import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.MutableVec3;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.scene.Scene;
+import dev.sixik.unigui.editorkit.scene.SceneEditorViewport;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.LinearBox;
 import dev.sixik.unigui.widgets.core.Orientation;
@@ -58,10 +59,11 @@ public class UnityEditorGameView extends LinearBox {
 
     UnityEditorGameView(Scene scene) {
         super(Orientation.VERTICAL);
-        viewport = new Scene3D(scene).cameraControls(false);
+        viewport = SceneEditorViewport.fixedPreview(scene, preview -> {
+            preview.camera().setPerspective((float) Math.toRadians(45.0), 0.05f, 128.0f);
+            preview.orbit().setOrbit(new MutableVec3(0, 0.55f, 0), 8.0f, -0.28, 0.3);
+        });
         viewport.clearColor().set(0.09f, 0.105f, 0.135f, 1.0f);
-        viewport.camera().setPerspective((float) Math.toRadians(45.0), 0.05f, 128.0f);
-        viewport.orbit().setOrbit(new MutableVec3(0, 0.55f, 0), 8.0f, -0.28, 0.3);
         viewport.layout(style -> style.widthPercent(100.0f).height(0.0f).flexGrow(1.0f));
         spacing(0.0f);
         layout(style -> style.sizePercent(100.0f, 100.0f).flexGrow(1.0f).flexShrink(1.0f));

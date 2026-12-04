@@ -16,6 +16,7 @@ import dev.sixik.unigui.api.math.MutableVec3;
 import dev.sixik.unigui.api.render.ImageFit;
 import dev.sixik.unigui.api.scene.BlockNode;
 import dev.sixik.unigui.api.scene.StructureNode;
+import dev.sixik.unigui.editorkit.scene.SceneTransformGizmo;
 import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.VBox;

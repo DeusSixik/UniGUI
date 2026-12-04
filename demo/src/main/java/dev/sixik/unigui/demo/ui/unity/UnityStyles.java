@@ -6,9 +6,6 @@ import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.style.StyleKeys;
-import dev.sixik.unigui.api.style.TreeDisclosureStyle;
-import dev.sixik.unigui.api.style.TreeRowStyle;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.render.WidgetRender;
 import dev.sixik.unigui.impl.text.TextEngine;
@@ -18,7 +15,6 @@ import dev.sixik.unigui.widgets.display.Separator;
 import dev.sixik.unigui.widgets.feedback.ContextMenu;
 import dev.sixik.unigui.widgets.feedback.Tooltip;
 import dev.sixik.unigui.widgets.interaction.*;
-import dev.sixik.unigui.widgets.navigation.TreeView;
 
 /**
  * Color palette and styles inspired by the Unity Dark Theme (Unity 2020 / 2022+).
@@ -434,28 +430,6 @@ public final class UnityStyles {
             draw.popClip();
         }
     });
-
-    /**
-     * Styles a TreeView with Unity's compact hierarchy/project layout.
-     */
-    public static void styleTreeView(TreeView tree) {
-        if (tree == null) return;
-        tree.style(style -> style
-                .put(StyleKeys.TREE_ROW_HEIGHT, ROW_HEIGHT)
-                .put(StyleKeys.TREE_ROW_STYLE, TreeRowStyle.FULL_WIDTH)
-                .put(StyleKeys.TREE_DISCLOSURE_STYLE, TreeDisclosureStyle.TRIANGLE)
-                .put(StyleKeys.TREE_ROW_RADIUS, 0.0f)
-                .put(StyleKeys.TREE_ROW_INSET_X, 0.0f)
-                .put(StyleKeys.TREE_ROW_INSET_Y, 0.0f)
-                .put(StyleKeys.TREE_INDENT_WIDTH, 14.0f)
-                .put(StyleKeys.TREE_SELECTED_COLOR, SELECTION_BLUE)
-                .put(StyleKeys.TREE_HOVER_COLOR, BG_HEADER_HOVER)
-                .put(StyleKeys.TREE_TEXT_COLOR, TEXT_PRIMARY)
-                .put(StyleKeys.TREE_SELECTED_TEXT_COLOR, TEXT_BOLD)
-                .put(StyleKeys.TREE_DISABLED_TEXT_COLOR, TEXT_MUTED)
-                .put(StyleKeys.TREE_DISCLOSURE_COLOR, TEXT_MUTED)
-                .put(StyleKeys.TREE_ICON_COLOR, TEXT_PRIMARY));
-    }
 
     /**
      * Styles a popup context menu using Unity Dark Theme colors.

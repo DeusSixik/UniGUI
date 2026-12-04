@@ -23,7 +23,7 @@ public final class DefaultFocusManager implements FocusManager {
 
     @Override
     public void requestFocus(Widget widget) {
-        if (widget != null && (widget.visibility() != Visibility.VISIBLE || !widget.enabled() || !widget.focusable())) return;
+        if (widget != null && (!widget.focusable() || !focusPathEnabled(widget))) return;
         if (focusedWidget == widget) return;
 
         Widget previous = focusedWidget;
@@ -35,6 +35,19 @@ public final class DefaultFocusManager implements FocusManager {
         if (widget != null) {
             widget.handle(new FocusGainedEvent(widget, previous));
         }
+    }
+
+    /**
+     * Checks whether keyboard focus can reach the widget through its ancestors.
+     *
+     * @param widget focus candidate
+     * @return whether its entire path is visible and enabled
+     */
+    private static boolean focusPathEnabled(Widget widget) {
+        for (Widget ancestor = widget; ancestor != null; ancestor = ancestor.parent()) {
+            if (!ancestor.enabled() || ancestor.visibility() != Visibility.VISIBLE) return false;
+        }
+        return true;
     }
 
     @Override
@@ -109,8 +122,8 @@ public final class DefaultFocusManager implements FocusManager {
 
     private static void collectFocusable(Widget widget, List<IndexedWidget> output, int[] index) {
         int currentIndex = index[0]++;
-        if (widget.visibility() != Visibility.VISIBLE) return;
-        if (widget.enabled() && widget.focusable()) {
+        if (widget.visibility() != Visibility.VISIBLE || !widget.enabled()) return;
+        if (widget.focusable()) {
             output.add(new IndexedWidget(widget, currentIndex));
         }
         for (Widget child : widget.children()) {

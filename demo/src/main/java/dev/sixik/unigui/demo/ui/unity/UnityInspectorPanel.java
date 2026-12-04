@@ -6,15 +6,16 @@ import dev.sixik.unigui.api.layout.Alignment;
 import dev.sixik.unigui.api.layout.Overflow;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.MutableVec3;
-import dev.sixik.unigui.api.math.Vec3View;
 import dev.sixik.unigui.api.scene.FogVolume;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.editorkit.EditorInspector;
+import dev.sixik.unigui.editorkit.EditorSelection;
+import dev.sixik.unigui.editorkit.scene.SceneTransformHistory;
 import dev.sixik.unigui.widgets.containers.*;
 import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.display.CanvasWidget;
 import dev.sixik.unigui.widgets.display.Label;
-import dev.sixik.unigui.widgets.dnd.ReorderController;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.interaction.*;
 import dev.sixik.unigui.api.widget.CheckboxState;
@@ -74,7 +75,8 @@ public class UnityInspectorPanel extends LinearBox {
 
     // Inspector state
     private boolean locked = false;
-    private final VBox scrollContent = new VBox();
+    /** Root for the builder's retained component sections and their reorder controller. */
+    private final VBox scrollContent;
     private TextInput objectNameInput;
     private CanvasWidget objectIcon;
     private UnityEditorHierarchyView.GameObjectType targetType = UnityEditorHierarchyView.GameObjectType.CAMERA;
@@ -91,6 +93,9 @@ public class UnityInspectorPanel extends LinearBox {
      * Every selected scene node edited together, including the active one.
      */
     private List<UnitySceneObject> targets = List.of();
+    /** Typed property bindings for the Unity-styled Transform section. */
+    private final EditorInspector<UnitySceneObject> transforms;
+
     /**
      * Light component, shown when every target is a light.
      */
@@ -139,18 +144,6 @@ public class UnityInspectorPanel extends LinearBox {
      */
     private final Label emptySelection = new Label("Select an object in Hierarchy or Scene");
     /**
-     * Controls for the local position in scene units.
-     */
-    private UnityPropertyRows.VectorFields positionFields;
-    /**
-     * Controls for the local Euler angles in degrees.
-     */
-    private UnityPropertyRows.VectorFields rotationFields;
-    /**
-     * Controls for the local scale factors.
-     */
-    private UnityPropertyRows.VectorFields scaleFields;
-    /**
      * Buffer reused to refresh the three transform rows.
      */
     private final MutableVec3 transformValue = new MutableVec3();
@@ -176,7 +169,7 @@ public class UnityInspectorPanel extends LinearBox {
     private UnityPrefab selectedPrefab;
 
     public UnityInspectorPanel(OverlayLayer overlayLayer) {
-        this(overlayLayer, null);
+        this(overlayLayer, null, null);
     }
 
     /**
@@ -184,8 +177,10 @@ public class UnityInspectorPanel extends LinearBox {
      *
      * @param overlayLayer   overlay for component menus
      * @param onObjectEdited scene edit callback, or null for the standalone component demo
+     * @param history transform history shared with the scene viewport, or null for the standalone demo
      */
-    UnityInspectorPanel(OverlayLayer overlayLayer, Consumer<UnitySceneObject> onObjectEdited) {
+    UnityInspectorPanel(OverlayLayer overlayLayer, Consumer<UnitySceneObject> onObjectEdited,
+                        SceneTransformHistory<UnitySceneObject> history) {
         super(Orientation.VERTICAL);
         this.overlayLayer = overlayLayer;
         this.onObjectEdited = onObjectEdited;
@@ -193,7 +188,30 @@ public class UnityInspectorPanel extends LinearBox {
         layout(style -> style.widthPercent(100.0f).heightPercent(100.0f)
                 .flexGrow(1.0f).flexShrink(1.0f));
 
-        // 1. Scrollable inspector area
+        var builder = EditorInspector.<UnitySceneObject>builder()
+                .customSection(this::buildGameObjectHeader)
+                .customSection(UnityStyles::separatorLine)
+                .customSection(this::buildTransformComponent);
+        if (history != null) {
+            builder.onBeginEdit((field, objects) -> {
+                var edit = history.begin(objects);
+                return edit::commit;
+            });
+        }
+        if (onObjectEdited != null) {
+            builder.customSection(this::buildMeshComponent)
+                    .customSection(this::buildLightComponent)
+                    .customSection(this::buildRotatorComponent)
+                    .customSection(this::buildEffectComponent)
+                    .customSection(this::buildFogComponent)
+                    .customSection(this::buildComponentPickerButton);
+        } else {
+            builder.customSection(this::buildCameraComponent)
+                    .customSection(this::buildAudioListenerComponent)
+                    .customSection(this::buildAddComponentButton);
+        }
+        transforms = builder.build();
+        scrollContent = transforms.content();
         scrollContent.spacing(0.0f);
         scrollContent.layout(style -> style.widthPercent(100.0f)
                 .padding(0.0f, 0.0f, 0.0f, 16.0f)
@@ -203,27 +221,6 @@ public class UnityInspectorPanel extends LinearBox {
         emptySelection.wrap(true);
         emptySelection.layout(style -> style.widthPercent(100.0f).padding(8.0f));
         emptySelection.visibility(Visibility.COLLAPSED);
-        buildGameObjectHeader();
-        buildTransformComponent();
-        if (onObjectEdited != null) {
-            // Scene objects only show the components they really have; the rest come from Add Component.
-            buildMeshComponent();
-            buildLightComponent();
-            buildRotatorComponent();
-            buildEffectComponent();
-            buildFogComponent();
-            buildComponentPickerButton();
-        } else {
-            buildCameraComponent();
-            buildAudioListenerComponent();
-            buildAddComponentButton();
-        }
-        ReorderController.attach(scrollContent)
-                .accepts("unity.component")
-                .orientation(Orientation.VERTICAL)
-                .indicator(UnityStyles.BORDER_INPUT_FOCUS, 2.0f, 6.0f)
-                .itemFilter(child -> editable && child instanceof UnityComponentSection sec && sec.isDraggable());
-
         VBox inspectorContent = new VBox();
         inspectorContent.spacing(0.0f);
         inspectorContent.layout(style -> style.widthPercent(100.0f).flexShrink(0.0f));
@@ -275,9 +272,11 @@ public class UnityInspectorPanel extends LinearBox {
     }
 
     /**
-     * GameObject header (blue cube icon, active toggle, "Main Camera" name, Static, Tag, Layer).
+     * Creates the GameObject controls.
+     *
+     * @return header with the active toggle, name, Static, Tag and Layer
      */
-    private void buildGameObjectHeader() {
+    private VBox buildGameObjectHeader() {
         VBox goHeader = new VBox();
         goHeader.spacing(4.0f);
         goHeader.layout(style -> style.widthPercent(100.0f)
@@ -389,23 +388,23 @@ public class UnityInspectorPanel extends LinearBox {
         goHeader.addChild(row1);
         goHeader.addChild(row2);
 
-        scrollContent.addChild(goHeader);
-        scrollContent.addChild(UnityStyles.separatorLine());
+        return goHeader;
     }
 
     /**
      * Transform component (Position, Rotation, Scale).
+     * @param inspector owner of the axis bindings
+     * @return retained Transform component with three axis rows
      */
-    private void buildTransformComponent() {
+    private UnityComponentSection buildTransformComponent(EditorInspector<UnitySceneObject> inspector) {
         transformSection = new UnityComponentSection("Transform", UnityIcons.transformAxes(14.0f), false, overlayLayer);
-        transformSection.draggable(false);
+        transformSection.pinned(true);
         transformSection.removable(false);
-        scrollContent.addChild(transformSection);
         if (onObjectEdited != null) {
-            positionFields = addVector("Position", 0, (object, out) -> object.position(out), UnitySceneObject::setPosition);
-            rotationFields = addVector("Rotation", 0, UnitySceneObject::angles, UnitySceneObject::setAngles);
-            scaleFields = addVector("Scale", 1, (object, out) -> object.scale(out), UnitySceneObject::setScale);
-            return;
+            addVector(inspector, "Position", 0, UnitySceneObject::position, UnitySceneObject::setPosition);
+            addVector(inspector, "Rotation", 0, UnitySceneObject::angles, UnitySceneObject::setAngles);
+            addVector(inspector, "Scale", 1, UnitySceneObject::scale, UnitySceneObject::setScale);
+            return transformSection;
         }
 
         // Position: X [0], Y [0], Z [0]
@@ -440,16 +439,18 @@ public class UnityInspectorPanel extends LinearBox {
                 null, null, null
         ));
 
+        return transformSection;
     }
 
     /**
      * Light component: type, color, intensity and the range and cone of local lights. Edits apply to every
      * selected light; values that differ between them show a dash.
+     *
+     * @return retained Light component
      */
-    private void buildLightComponent() {
+    private UnityComponentSection buildLightComponent() {
         lightSection = new UnityComponentSection("Light", UnityIcons.gameObjectIcon(14.0f,
                 () -> UnityEditorHierarchyView.GameObjectType.LIGHT), true, overlayLayer);
-        lightSection.draggable(false);
         lightSection.onActiveChanged(active -> editComponents(target -> {
             if (target.light() != null) target.setComponentEnabled(UnitySceneObject.Component.LIGHT, active);
         }));
@@ -540,15 +541,15 @@ public class UnityInspectorPanel extends LinearBox {
         lightSection.addPropertyRow(lightShadowSizeRow);
 
         lightSection.visibility(Visibility.COLLAPSED);
-        scrollContent.addChild(lightSection);
+        return lightSection;
     }
 
     /**
      * Mesh Renderer component: the primitive shape the object draws.
+     * @return retained Mesh Renderer component
      */
-    private void buildMeshComponent() {
+    private UnityComponentSection buildMeshComponent() {
         meshSection = new UnityComponentSection("Mesh Renderer", UnityIcons.gameObjectCube(14.0f), true, overlayLayer);
-        meshSection.draggable(false);
         meshSection.onActiveChanged(active -> editComponents(target -> {
             if (target.meshShape() != null)
                 target.setComponentEnabled(UnitySceneObject.Component.MESH_RENDERER, active);
@@ -573,15 +574,15 @@ public class UnityInspectorPanel extends LinearBox {
         shapeRow.addChild(meshShape);
         meshSection.addPropertyRow(shapeRow);
         meshSection.visibility(Visibility.COLLAPSED);
-        scrollContent.addChild(meshSection);
+        return meshSection;
     }
 
     /**
      * Rotator component: a small script that spins the object around its local Y axis in Play mode.
+     * @return retained Rotator component
      */
-    private void buildRotatorComponent() {
+    private UnityComponentSection buildRotatorComponent() {
         rotatorSection = new UnityComponentSection("Rotator", UnityIcons.transformAxes(14.0f), true, overlayLayer);
-        rotatorSection.draggable(false);
         rotatorSection.onActiveChanged(active -> editComponents(target -> {
             if (!Float.isNaN(target.rotatorSpeed()))
                 target.setComponentEnabled(UnitySceneObject.Component.ROTATOR, active);
@@ -598,15 +599,15 @@ public class UnityInspectorPanel extends LinearBox {
         hint.layout(style -> style.widthPercent(100.0f).height(UnityStyles.ROW_HEIGHT));
         rotatorSection.addPropertyRow(hint);
         rotatorSection.visibility(Visibility.COLLAPSED);
-        scrollContent.addChild(rotatorSection);
+        return rotatorSection;
     }
 
     /**
      * Material Effect component: a ready-made surface shader with its color, strength and loop length.
+     * @return retained Material Effect component
      */
-    private void buildEffectComponent() {
+    private UnityComponentSection buildEffectComponent() {
         effectSection = new UnityComponentSection("Material Effect", UnityIcons.presetIcon(14.0f), true, overlayLayer);
-        effectSection.draggable(false);
         effectSection.onRemove(() -> editComponents(target -> target.setMaterialEffectSettings(null)));
         effectSection.onActiveChanged(active -> editComponents(target -> {
             if (target.materialEffectSettings() != null) {
@@ -639,17 +640,17 @@ public class UnityInspectorPanel extends LinearBox {
         effectPeriod.onValueChanged(event -> editEffects(effect -> effect.withPeriod((float) event.newValue())));
         effectSection.addPropertyRow(fieldRow("Loop (s)", effectPeriod));
         effectSection.visibility(Visibility.COLLAPSED);
-        scrollContent.addChild(effectSection);
+        return effectSection;
     }
 
     /**
      * Fog Volume component: shape, haze color, density, edge softness, drifting noise and spotlight scattering.
      * The volume fills the object's local box from -1 to 1 or the sphere inside it, so Transform scale sets its size.
+     * @return retained Fog Volume component
      */
-    private void buildFogComponent() {
+    private UnityComponentSection buildFogComponent() {
         fogSection = new UnityComponentSection("Fog Volume", UnityIcons.gameObjectIcon(14.0f,
                 () -> UnityEditorHierarchyView.GameObjectType.FOG_VOLUME), true, overlayLayer);
-        fogSection.draggable(false);
         fogSection.onRemove(() -> editComponents(target -> target.setFog(null)));
         fogSection.onActiveChanged(active -> editComponents(target -> {
             if (target.fog() != null) target.setComponentEnabled(UnitySceneObject.Component.FOG_VOLUME, active);
@@ -697,7 +698,7 @@ public class UnityInspectorPanel extends LinearBox {
         hint.layout(style -> style.widthPercent(100.0f));
         fogSection.addPropertyRow(hint);
         fogSection.visibility(Visibility.COLLAPSED);
-        scrollContent.addChild(fogSection);
+        return fogSection;
     }
 
     /**
@@ -819,17 +820,15 @@ public class UnityInspectorPanel extends LinearBox {
         if (section.activeCheckbox() == null) return;
         boolean first = targetObject.componentEnabled(component);
         boolean mixed = targets.stream().anyMatch(t -> t.componentEnabled(component) != first);
-        section.activeCheckbox().silentState(mixed ? CheckboxState.INDETERMINATE
+        section.activeState(mixed ? CheckboxState.INDETERMINATE
                 : first ? CheckboxState.CHECKED : CheckboxState.UNCHECKED);
-        boolean on = mixed || first;
-        section.contentHost().opacity(on ? 1.0f : 0.5f);
-        section.contentHost().enabled(on);
     }
 
     /**
      * Add Component button that opens the searchable component list for the selection.
+     * @return container holding the scene component picker button
      */
-    private void buildComponentPickerButton() {
+    private VBox buildComponentPickerButton() {
         VBox bottomHost = new VBox();
         bottomHost.layout(style -> style.widthPercent(100.0f)
                 .padding(10.0f, 0.0f, 10.0f, 0.0f)
@@ -840,7 +839,7 @@ public class UnityInspectorPanel extends LinearBox {
         addComponentButton.layout(style -> style.size(230.0f, 26.0f).align(Alignment.CENTER, Alignment.CENTER));
         addComponentButton.onClick(event -> openComponentPicker());
         bottomHost.addChild(addComponentButton);
-        scrollContent.addChild(bottomHost);
+        return bottomHost;
     }
 
     /**
@@ -1168,8 +1167,9 @@ public class UnityInspectorPanel extends LinearBox {
     /**
      * Camera component with full settings, FOV slider, color picker,
      * warning HelpBox, and Command Buffers section.
+     * @return retained Camera component for the component demo
      */
-    private void buildCameraComponent() {
+    private UnityComponentSection buildCameraComponent() {
         cameraSection = new UnityComponentSection("Camera", UnityIcons.cameraIcon(14.0f), true, overlayLayer);
 
         // Clear Flags
@@ -1311,13 +1311,14 @@ public class UnityInspectorPanel extends LinearBox {
         // Command Buffers Foldout
         cameraSection.addPropertyRow(UnityPropertyRows.commandBuffersBlock(cameraCheckpoints::add));
 
-        scrollContent.addChild(cameraSection);
+        return cameraSection;
     }
 
     /**
      * Audio Listener component.
+     * @return retained Audio Listener component for the component demo
      */
-    private void buildAudioListenerComponent() {
+    private UnityComponentSection buildAudioListenerComponent() {
         audioListenerSection = new UnityComponentSection("Audio Listener", UnityIcons.audioListenerIcon(14.0f), true, overlayLayer);
 
         // Audio Listener has no default parameters, status only
@@ -1326,13 +1327,14 @@ public class UnityInspectorPanel extends LinearBox {
         hint.layout(style -> style.height(UnityStyles.ROW_HEIGHT).padding(2.0f, 0.0f));
         audioListenerSection.addPropertyRow(hint);
 
-        scrollContent.addChild(audioListenerSection);
+        return audioListenerSection;
     }
 
     /**
      * Add Component button at the bottom of the inspector.
+     * @return container holding the component demo's Add Component button
      */
-    private void buildAddComponentButton() {
+    private VBox buildAddComponentButton() {
         VBox bottomHost = new VBox();
         bottomHost.spacing(6.0f);
         bottomHost.layout(style -> style.widthPercent(100.0f)
@@ -1360,11 +1362,11 @@ public class UnityInspectorPanel extends LinearBox {
             extraComp.addPropertyRow(prop);
             // Insert before the Add Component button
             scrollContent.applyQueuedMutations();
-            scrollContent.insertChild(scrollContent.children().size() - 1, extraComp);
+            transforms.insertComponent(scrollContent.children().size() - 1, extraComp);
         });
 
         bottomHost.addChild(addComponentBtn);
-        scrollContent.addChild(bottomHost);
+        return bottomHost;
     }
 
     private void notifyPositionChanged() {
@@ -1420,6 +1422,7 @@ public class UnityInspectorPanel extends LinearBox {
         boolean changed = targetObject != active;
         targetObject = active;
         targets = List.copyOf(next);
+        transforms.setTargets(new EditorSelection.State<>(targets, active));
         if (changed && selectedPrefab == null) refreshPreview();
         boolean selected = active != null;
         scrollContent.visibility(selected ? Visibility.VISIBLE : Visibility.COLLAPSED);
@@ -1442,7 +1445,6 @@ public class UnityInspectorPanel extends LinearBox {
         } finally {
             loadingTarget = false;
         }
-        refreshTransform(active);
         refreshComponents();
     }
 
@@ -1468,62 +1470,72 @@ public class UnityInspectorPanel extends LinearBox {
      * @param object scene object edited by the gizmo
      */
     void refreshTransform(UnitySceneObject object) {
-        if (object == null || !targets.contains(object) || positionFields == null) return;
-        showVector(positionFields, (target, out) -> target.position(out));
-        showVector(rotationFields, UnitySceneObject::angles);
-        showVector(scaleFields, (target, out) -> target.scale(out));
+        if (object != null && targets.contains(object)) transforms.refresh();
+    }
+
+    /** @return whether a field has an edit waiting to be committed */
+    boolean hasPendingTransformEdit() {
+        return transforms.hasPendingEdit();
+    }
+
+    /** Commits all numeric changes made in the current field interaction as one edit. */
+    void finishTransformEdit() {
+        transforms.finishEdit();
     }
 
     /**
-     * Shows one Transform row, with a dash on each axis whose value differs between the targets.
-     *
-     * @param fields row inputs
-     * @param read   reads the property of one object
+     * @param target keyboard event target
+     * @return whether the target is a bound Transform field
      */
-    private void showVector(UnityPropertyRows.VectorFields fields, VectorRead read) {
-        MutableVec3 first = read.get(targetObject, new MutableVec3());
-        boolean mixedX = false, mixedY = false, mixedZ = false;
-        for (UnitySceneObject target : targets) {
-            Vec3View value = read.get(target, transformValue);
-            mixedX |= value.x() != first.x();
-            mixedY |= value.y() != first.y();
-            mixedZ |= value.z() != first.z();
-        }
-        if (targets.size() < 2) {
-            fields.set(first);
-            return;
-        }
-        showNumber(fields.x(), first.x(), mixedX);
-        showNumber(fields.y(), first.y(), mixedY);
-        showNumber(fields.z(), first.z(), mixedZ);
+    boolean isTransformField(Widget target) {
+        return transforms.ownsField(target);
     }
 
     /**
      * Binds the three inputs to a vector property of the selected node.
      *
+     * @param inspector owner of the axis bindings
      * @param label   row label
      * @param initial initial value on each axis before a scene object is selected
+     * @param read reads the current local property
      * @param apply   applies all components in the property's own units
-     * @return editable inputs for the row
      */
-    private UnityPropertyRows.VectorFields addVector(String label, float initial, VectorRead read, VectorEdit apply) {
+    private void addVector(EditorInspector<UnitySceneObject> inspector, String label, float initial,
+                           VectorRead read, VectorEdit apply) {
         UnityPropertyRows.VectorFields fields = UnityPropertyRows.vectorFields(label, initial, initial, initial);
-        NumberField[] axes = {fields.x(), fields.y(), fields.z()};
-        for (int i = 0; i < 3; i++) {
-            int axis = i;
-            axes[i].onValueChanged(event -> {
-                float value = (float) event.newValue();
-                if (!editable || targetObject == null || !Float.isFinite(value)) return;
-                // Each object keeps its own values on the other axes.
-                for (UnitySceneObject target : targets) {
-                    MutableVec3 current = read.get(target, new MutableVec3());
-                    apply.set(target, axis == 0 ? value : current.x(), axis == 1 ? value : current.y(),
-                            axis == 2 ? value : current.z());
-                }
-            });
-        }
+        bindAxis(inspector, label + " X", fields.x(), 0, read, apply);
+        bindAxis(inspector, label + " Y", fields.y(), 1, read, apply);
+        bindAxis(inspector, label + " Z", fields.z(), 2, read, apply);
         transformSection.addPropertyRow(fields.row());
-        return fields;
+    }
+
+    /**
+     * @param inspector owner of the field binding
+     * @param label property name including the axis
+     * @param field styled Unity input
+     * @param axis component index, 0 for X, 1 for Y, 2 for Z
+     * @param read reads the complete vector
+     * @param apply writes the changed component and preserves the other two
+     */
+    private void bindAxis(EditorInspector<UnitySceneObject> inspector, String label, NumberField field, int axis,
+                          VectorRead read, VectorEdit apply) {
+        inspector.bind(new EditorInspector.Property<>(label, object -> {
+            MutableVec3 current = read.get(object, transformValue);
+            return (double) switch (axis) {
+                case 0 -> current.x();
+                case 1 -> current.y();
+                default -> current.z();
+            };
+        }, (object, number) -> {
+            float value = number.floatValue();
+            if (!Float.isFinite(value)) return;
+            MutableVec3 current = read.get(object, transformValue);
+            apply.set(object, axis == 0 ? value : current.x(), axis == 1 ? value : current.y(),
+                    axis == 2 ? value : current.z());
+        }), EditorInspector.numberField(field, value -> {
+            if (value.targetCount() == 1) field.silentValue(value.value());
+            else if (value.targetCount() > 1) showNumber(field, value.value(), value.mixed());
+        }));
     }
 
     /**
@@ -1562,6 +1574,7 @@ public class UnityInspectorPanel extends LinearBox {
      */
     void setEditable(boolean editable) {
         this.editable = editable;
+        transforms.editable(editable);
         scrollContent.enabled(editable);
     }
 

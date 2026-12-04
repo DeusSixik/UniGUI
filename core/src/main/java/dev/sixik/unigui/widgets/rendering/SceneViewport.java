@@ -3,6 +3,7 @@ package dev.sixik.unigui.widgets.rendering;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.MutableVec2;
 import dev.sixik.unigui.api.math.RectView;
+import dev.sixik.unigui.api.math.Transform;
 import dev.sixik.unigui.api.render.ImageFit;
 import dev.sixik.unigui.api.render.TexturePlacement;
 
@@ -109,6 +110,73 @@ final class SceneViewport {
     }
 
     /**
+     * Inverts the texture placement for a pointer captured by a canvas tool. The mapping uses
+     * {@code canvasX = (u + nx * uWidth) * width / passWidth * canvasWidth}, where {@code nx}
+     * is the pointer's fraction across the placed image and {@code u} and {@code uWidth}
+     * describe that image's UV interval. The vertical axis uses the corresponding V values.
+     *
+     * @param x widget-local X in UI units
+     * @param y widget-local Y in UI units
+     * @param out mapped point in logical canvas units
+     * @param allowOutside whether to extrapolate outside the visible canvas for a captured drag
+     * @return true if the point could be mapped
+     */
+    boolean toOverlayCanvas(float x, float y, MutableVec2 out, boolean allowOutside) {
+        if (fit == ImageFit.STRETCH && canvasWidth == bounds.width() && canvasHeight == bounds.height()
+                && Math.abs(passWidth - width) <= 1.0f && Math.abs(passHeight - height) <= 1.0f) {
+            if (!allowOutside && !(x >= 0 && x <= canvasWidth && y >= 0 && y <= canvasHeight)) return false;
+            if (!Float.isFinite(x) || !Float.isFinite(y)) return false;
+            out.set(x, y);
+            return true;
+        }
+        if (!(placement.width() > 0 && placement.height() > 0 && passWidth > 0 && passHeight > 0)) return false;
+        float imageX = x + (bounds.x() - placement.x());
+        float imageY = y + (bounds.y() - placement.y());
+        // Multiply by the canvas units per UI unit to preserve exact coordinates at 1:1 scale.
+        float cx = placement.u() * width / passWidth * canvasWidth
+                + imageX * (canvasWidth / placement.width()) * (width / passWidth) * placement.uWidth();
+        float cy = placement.v() * height / passHeight * canvasHeight
+                + imageY * (canvasHeight / placement.height()) * (height / passHeight) * placement.vHeight();
+        if (!allowOutside && !(imageX >= 0 && imageX <= placement.width() && imageY >= 0
+                && imageY <= placement.height() && cx >= 0 && cx <= canvasWidth && cy >= 0 && cy <= canvasHeight)) {
+            return false;
+        }
+        if (allowOutside && (!Float.isFinite(cx) || !Float.isFinite(cy))) return false;
+        out.set(cx, cy);
+        return true;
+    }
+
+    /**
+     * Maps overlay commands from canvas coordinates into layout coordinates and clips them to the
+     * visible part of the pass. For X, {@code layoutX = x0 + sx * canvasX}, with
+     * {@code x0 = placement.x - u * placement.width / uWidth} and
+     * {@code sx = (placement.width / uWidth) * (passWidth / width) / canvasWidth}.
+     * The Y transform uses the corresponding height and V values.
+     *
+     * @param transform output with canvas origin and scale in layout units
+     * @param clip output intersection of the placed image and the canvas in layout coordinates
+     * @return true when the mapped canvas has a visible area
+     */
+    boolean overlayGeometry(Transform transform, MutableRect clip) {
+        if (!(placement.width() > 0 && placement.height() > 0 && passWidth > 0 && passHeight > 0)) return false;
+        float imageWidth = placement.width() / placement.uWidth();
+        float imageHeight = placement.height() / placement.vHeight();
+        float x = placement.x() - placement.u() * imageWidth;
+        float y = placement.y() - placement.v() * imageHeight;
+        float drawnWidth = imageWidth * (passWidth / width);
+        float drawnHeight = imageHeight * (passHeight / height);
+        float left = Math.max(x, placement.x());
+        float top = Math.max(y, placement.y());
+        float clipWidth = Math.min(x + drawnWidth, placement.x() + placement.width()) - left;
+        float clipHeight = Math.min(y + drawnHeight, placement.y() + placement.height()) - top;
+        if (!(clipWidth > 0 && clipHeight > 0)) return false;
+        transform.position().set(x, y);
+        transform.scale().set(drawnWidth / canvasWidth, drawnHeight / canvasHeight);
+        clip.set(left, top, clipWidth, clipHeight);
+        return true;
+    }
+
+    /**
      * Maps a canvas point through UVs to layout coordinates.
      *
      * @param x canvas X.
@@ -164,5 +232,14 @@ final class SceneViewport {
      */
     float canvasHeight() {
         return canvasHeight;
+    }
+
+    /**
+     * Reads the logical canvas width.
+     *
+     * @return width in UI units
+     */
+    float canvasWidth() {
+        return canvasWidth;
     }
 }
