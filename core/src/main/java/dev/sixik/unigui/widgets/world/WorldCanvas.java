@@ -1,29 +1,11 @@
 package dev.sixik.unigui.widgets.world;
 
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.UIContext;
-import dev.sixik.unigui.api.event.Event;
-import dev.sixik.unigui.api.event.EventListener;
-import dev.sixik.unigui.api.event.EventPhase;
-import dev.sixik.unigui.api.event.EventSubscription;
-import dev.sixik.unigui.api.event.PointerEvent;
-import dev.sixik.unigui.api.event.PointerMovedEvent;
-import dev.sixik.unigui.api.event.PointerPressedEvent;
-import dev.sixik.unigui.api.event.PointerReleasedEvent;
-import dev.sixik.unigui.api.event.RoutableWidgetEvent;
-import dev.sixik.unigui.api.event.ScrollEvent;
-import dev.sixik.unigui.api.event.ViewportChangedEvent;
+import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.input.KeyModifiers;
 import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.layout.LayoutContext;
@@ -35,11 +17,11 @@ import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.viewport.Viewport2D;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
-import dev.sixik.unigui.impl.widget.WidgetBase;
-
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
 import java.util.Collections;
 import java.util.List;
 
@@ -131,8 +113,6 @@ public class WorldCanvas extends WidgetBase {
 
     public static final float DEFAULT_PREFERRED_WIDTH = 320.0f;
     public static final float DEFAULT_PREFERRED_HEIGHT = 240.0f;
-
-    private Viewport2D viewport = new Viewport2D();
     /**
      * Screen-space виджеты, привязанные к world-space точкам.
      */
@@ -145,7 +125,7 @@ public class WorldCanvas extends WidgetBase {
     private final List<WorldLayer> worldLayersView = Collections.unmodifiableList(worldLayers);
     private final ObjectArrayList<Widget> children = new ObjectArrayList<>();
     private final List<Widget> childrenView = Collections.unmodifiableList(children);
-
+    private Viewport2D viewport = new Viewport2D();
     /*
      * Снапшот слоёв нужен для горячего цикла render: структура меняется редко,
      * а обходить массив дешевле, чем каждый кадр создавать iterator.
@@ -165,6 +145,42 @@ public class WorldCanvas extends WidgetBase {
     private float preferredHeight = DEFAULT_PREFERRED_HEIGHT;
     private PanDragState panDrag;
 
+    private static float sanitizeSize(float value) {
+        return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
+    }
+
+    /**
+     * Проверяет, требует ли ребёнок повторного измерения.
+     *
+     * <p>Смотрится агрегированный subtree-флаг, а не только собственный флаг
+     * виджета: изменение текста во вложенном лейбле маркера тоже должно
+     * пересчитать размер. Якорь, ни разу не измеренный (desired size нулевой
+     * без явного screenSize) или с висящим layout-флагом, нельзя каллить:
+     * его размер ещё неизвестен, а пропуск measure закрепит неверную оценку.</p>
+     */
+    private static boolean hasPendingLayout(Widget child) {
+        if (child == null) return true;
+        return InvalidationFlags.has(child.subtreeInvalidationFlags(), InvalidationFlags.LAYOUT);
+    }
+
+    private static boolean hasKnownSize(AnchorWidget anchor, Widget child) {
+        if (anchor == null) return false;
+        if (anchor.screenWidth() >= 0.0f && anchor.screenHeight() >= 0.0f) return true;
+        if (child == null) return false;
+        float desiredWidth = anchor.screenWidth() >= 0.0f ? anchor.screenWidth() : child.desiredSize().width();
+        float desiredHeight = anchor.screenHeight() >= 0.0f ? anchor.screenHeight() : child.desiredSize().height();
+        return desiredWidth > 0.0f && desiredHeight > 0.0f;
+    }
+
+    private static float positiveOr(float value, float fallback) {
+        return Float.isFinite(value) && value > 0.0f ? value : fallback;
+    }
+
+    private static boolean rectsIntersect(float ax, float ay, float aw, float ah,
+                                          float bx, float by, float bw, float bh) {
+        return ax + aw >= bx && bx + bw >= ax && ay + ah >= by && by + bh >= ay;
+    }
+
     /**
      * Возвращает живую модель viewport'а.
      *
@@ -175,7 +191,7 @@ public class WorldCanvas extends WidgetBase {
      *
      * @return текущий {@link Viewport2D}
      */
-        @AiDoc(summary = "Returns the active 2D viewport model.")
+    @AiDoc(summary = "Returns the active 2D viewport model.")
     @WikiMethod(summary = "<key:world.canvas.method.viewportGet>")
     @WikiReturn("<key:world.canvas.return.viewport>")
     public Viewport2D viewport() {
@@ -192,7 +208,7 @@ public class WorldCanvas extends WidgetBase {
      * @param viewport новая модель viewport'а
      * @return этот canvas для fluent-настройки
      */
-        @AiDoc(summary = "Sets the 2D pan and zoom viewport model.")
+    @AiDoc(summary = "Sets the 2D pan and zoom viewport model.")
     @WikiMethod(summary = "<key:world.canvas.method.viewportModel>")
     @WikiReturn("<key:world.canvas.return.this>")
     public WorldCanvas viewport(
@@ -219,7 +235,7 @@ public class WorldCanvas extends WidgetBase {
      * @param y смещение по Y в screen-space
      * @return этот canvas для fluent-настройки
      */
-        @AiDoc(summary = "Sets viewport center coordinates while maintaining current zoom.")
+    @AiDoc(summary = "Sets viewport center coordinates while maintaining current zoom.")
     @WikiMethod(summary = "<key:world.canvas.method.viewportCoords>")
     @WikiReturn("<key:world.canvas.return.this>")
     public WorldCanvas viewport(
@@ -237,12 +253,12 @@ public class WorldCanvas extends WidgetBase {
      * <p>{@code zoom} автоматически приводится к текущему диапазону
      * {@link #zoomRange(float, float)}.</p>
      *
-     * @param x screen-space смещение по X
-     * @param y screen-space смещение по Y
+     * @param x    screen-space смещение по X
+     * @param y    screen-space смещение по Y
      * @param zoom масштаб мира относительно экрана
      * @return этот canvas для fluent-настройки
      */
-        @AiDoc(summary = "Sets viewport center coordinates and zoom level simultaneously.")
+    @AiDoc(summary = "Sets viewport center coordinates and zoom level simultaneously.")
     @WikiMethod(summary = "<key:world.canvas.method.viewportCoordsZoom>")
     @WikiReturn("<key:world.canvas.return.this>")
     public WorldCanvas viewport(
@@ -271,7 +287,7 @@ public class WorldCanvas extends WidgetBase {
      * @param maxZoom максимальный zoom, не меньше {@code minZoom}
      * @return этот canvas для fluent-настройки
      */
-        @AiDoc(summary = "Sets the allowed minimum and maximum zoom scale bounds.")
+    @AiDoc(summary = "Sets the allowed minimum and maximum zoom scale bounds.")
     @WikiMethod(summary = "<key:world.canvas.method.zoomRange>")
     @WikiReturn("<key:world.canvas.return.this>")
     public WorldCanvas zoomRange(
@@ -296,13 +312,13 @@ public class WorldCanvas extends WidgetBase {
      * <p>Сами по себе границы только сохраняются в {@link Viewport2D}. Чтобы
      * реально зажимать pan/zoom внутри них, включи {@link #clampToWorldBounds(boolean)}.</p>
      *
-     * @param x левая граница мира
-     * @param y верхняя граница мира
-     * @param width ширина мира
+     * @param x      левая граница мира
+     * @param y      верхняя граница мира
+     * @param width  ширина мира
      * @param height высота мира
      * @return этот canvas для fluent-настройки
      */
-        @AiDoc(summary = "Sets the rectangular world bounds constraining camera movement.")
+    @AiDoc(summary = "Sets the rectangular world bounds constraining camera movement.")
     @WikiMethod(summary = "<key:world.canvas.method.worldBounds>")
     @WikiReturn("<key:world.canvas.return.this>")
     public WorldCanvas worldBounds(
@@ -326,7 +342,7 @@ public class WorldCanvas extends WidgetBase {
      *
      * @return этот canvas для fluent-настройки
      */
-        @AiDoc(summary = "Clears world boundaries allowing infinite camera panning.")
+    @AiDoc(summary = "Clears world boundaries allowing infinite camera panning.")
     @WikiMethod(summary = "<key:world.canvas.method.clearWorldBounds>")
     @WikiReturn("<key:world.canvas.return.this>")
     public WorldCanvas clearWorldBounds() {
@@ -344,7 +360,7 @@ public class WorldCanvas extends WidgetBase {
      * @return этот canvas для fluent-настройки
      */
     @XamlProperty(value = "clampToWorldBounds", category = "Behavior", defaultValue = "false", description = "Whether pan/zoom is constrained to configured world bounds.")
-        @AiDoc(summary = "Enables or disables clamping of camera pan within world boundaries.")
+    @AiDoc(summary = "Enables or disables clamping of camera pan within world boundaries.")
     @WikiMethod(summary = "<key:world.canvas.method.clampToWorldBounds>")
     @WikiReturn("<key:world.canvas.return.this>")
     public WorldCanvas clampToWorldBounds(
@@ -365,7 +381,7 @@ public class WorldCanvas extends WidgetBase {
      *
      * @return слой якорей этого canvas'а
      */
-        @AiDoc(summary = "Returns the AnchorLayer managing world-pinned UI widgets.")
+    @AiDoc(summary = "Returns the AnchorLayer managing world-pinned UI widgets.")
     @WikiMethod(summary = "<key:world.canvas.method.anchorLayer>")
     @WikiReturn("<key:world.canvas.return.anchorLayer>")
     public AnchorLayer anchorLayer() {
@@ -377,7 +393,7 @@ public class WorldCanvas extends WidgetBase {
      *
      * @return неизменяемое представление слоёв мира
      */
-        @AiDoc(summary = "Returns an unmodifiable list of all registered world rendering layers.")
+    @AiDoc(summary = "Returns an unmodifiable list of all registered world rendering layers.")
     @WikiMethod(summary = "<key:world.canvas.method.worldLayers>")
     @WikiReturn("<key:world.canvas.return.worldLayers>")
     public List<WorldLayer> worldLayers() {
@@ -394,7 +410,7 @@ public class WorldCanvas extends WidgetBase {
      * @param layer слой для добавления
      * @return этот canvas для fluent-настройки
      */
-        @AiDoc(summary = "Registers a new world rendering layer.")
+    @AiDoc(summary = "Registers a new world rendering layer.")
     @WikiMethod(summary = "<key:world.canvas.method.addWorldLayer>")
     @WikiReturn("<key:world.canvas.return.this>")
     public WorldCanvas addWorldLayer(
@@ -414,7 +430,7 @@ public class WorldCanvas extends WidgetBase {
      * @param layer слой для удаления
      * @return этот canvas для fluent-настройки
      */
-        @AiDoc(summary = "Removes a registered world rendering layer.")
+    @AiDoc(summary = "Removes a registered world rendering layer.")
     @WikiMethod(summary = "<key:world.canvas.method.removeWorldLayer>")
     @WikiReturn("<key:world.canvas.return.this>")
     public WorldCanvas removeWorldLayer(
@@ -435,7 +451,7 @@ public class WorldCanvas extends WidgetBase {
      *
      * @return этот canvas для fluent-настройки
      */
-        @AiDoc(summary = "Clears all registered world rendering layers.")
+    @AiDoc(summary = "Clears all registered world rendering layers.")
     @WikiMethod(summary = "<key:world.canvas.method.clearWorldLayers>")
     @WikiReturn("<key:world.canvas.return.this>")
     public WorldCanvas clearWorldLayers() {
@@ -451,7 +467,7 @@ public class WorldCanvas extends WidgetBase {
      *
      * @return {@code true}, если world layers и anchors режутся по layout bounds
      */
-        @AiDoc(summary = "Returns true if canvas rendering is clipped to widget layout bounds.")
+    @AiDoc(summary = "Returns true if canvas rendering is clipped to widget layout bounds.")
     @WikiMethod(summary = "<key:world.canvas.method.clippingEnabledGet>")
     @WikiReturn("<key:world.canvas.return.flag>")
     public boolean clippingEnabled() {
@@ -468,7 +484,7 @@ public class WorldCanvas extends WidgetBase {
      * @return этот canvas для fluent-настройки
      */
     @XamlProperty(value = "clippingEnabled", category = "Behavior", defaultValue = "true", description = "Whether world layers and anchors are clipped to canvas bounds.")
-        @AiDoc(summary = "Enables or disables clipping of rendering to widget layout bounds.")
+    @AiDoc(summary = "Enables or disables clipping of rendering to widget layout bounds.")
     @WikiMethod(summary = "<key:world.canvas.method.clippingEnabledSet>")
     @WikiReturn("<key:world.canvas.return.this>")
     public WorldCanvas clippingEnabled(
@@ -486,7 +502,7 @@ public class WorldCanvas extends WidgetBase {
      *
      * @return {@code true}, если canvas реагирует на {@link #panButton()}
      */
-        @AiDoc(summary = "Returns true if mouse dragging can pan the camera viewport.")
+    @AiDoc(summary = "Returns true if mouse dragging can pan the camera viewport.")
     @WikiMethod(summary = "<key:world.canvas.method.panningEnabledGet>")
     @WikiReturn("<key:world.canvas.return.flag>")
     public boolean panningEnabled() {
@@ -500,7 +516,7 @@ public class WorldCanvas extends WidgetBase {
      * @return этот canvas для fluent-настройки
      */
     @XamlProperty(value = "panningEnabled", category = "Behavior", defaultValue = "true", description = "Whether pointer drag can pan the viewport.")
-        @AiDoc(summary = "Enables or disables pointer dragging to pan the viewport.")
+    @AiDoc(summary = "Enables or disables pointer dragging to pan the viewport.")
     @WikiMethod(summary = "<key:world.canvas.method.panningEnabledSet>")
     @WikiReturn("<key:world.canvas.return.this>")
     public WorldCanvas panningEnabled(
@@ -516,7 +532,7 @@ public class WorldCanvas extends WidgetBase {
      *
      * @return {@code true}, если zoom жестом разрешён
      */
-        @AiDoc(summary = "Returns true if mouse wheel zooming is enabled.")
+    @AiDoc(summary = "Returns true if mouse wheel zooming is enabled.")
     @WikiMethod(summary = "<key:world.canvas.method.zoomEnabledGet>")
     @WikiReturn("<key:world.canvas.return.flag>")
     public boolean zoomEnabled() {
@@ -530,7 +546,7 @@ public class WorldCanvas extends WidgetBase {
      * @return этот canvas для fluent-настройки
      */
     @XamlProperty(value = "zoomEnabled", category = "Behavior", defaultValue = "true", description = "Whether Ctrl-wheel zoom gestures are enabled.")
-        @AiDoc(summary = "Enables or disables mouse wheel zooming.")
+    @AiDoc(summary = "Enables or disables mouse wheel zooming.")
     @WikiMethod(summary = "<key:world.canvas.method.zoomEnabledSet>")
     @WikiReturn("<key:world.canvas.return.this>")
     public WorldCanvas zoomEnabled(
@@ -546,7 +562,7 @@ public class WorldCanvas extends WidgetBase {
      *
      * @return {@code true}, если scroll двигает viewport
      */
-        @AiDoc(summary = "Returns true if mouse wheel scrolling pans the camera.")
+    @AiDoc(summary = "Returns true if mouse wheel scrolling pans the camera.")
     @WikiMethod(summary = "<key:world.canvas.method.wheelPanningEnabledGet>")
     @WikiReturn("<key:world.canvas.return.flag>")
     public boolean wheelPanningEnabled() {
@@ -562,7 +578,7 @@ public class WorldCanvas extends WidgetBase {
      * @return этот canvas для fluent-настройки
      */
     @XamlProperty(value = "wheelPanningEnabled", category = "Behavior", defaultValue = "true", description = "Whether wheel gestures pan the viewport.")
-        @AiDoc(summary = "Enables or disables mouse wheel scrolling to pan the camera.")
+    @AiDoc(summary = "Enables or disables mouse wheel scrolling to pan the camera.")
     @WikiMethod(summary = "<key:world.canvas.method.wheelPanningEnabledSet>")
     @WikiReturn("<key:world.canvas.return.this>")
     public WorldCanvas wheelPanningEnabled(
@@ -578,7 +594,7 @@ public class WorldCanvas extends WidgetBase {
      *
      * @return {@code true}, если scroll внутри hovered canvas отменяется
      */
-        @AiDoc(summary = "Returns true if mouse wheel events are consumed when hovered over this canvas.")
+    @AiDoc(summary = "Returns true if mouse wheel events are consumed when hovered over this canvas.")
     @WikiMethod(summary = "<key:world.canvas.method.consumeWheelWhileHoveredGet>")
     @WikiReturn("<key:world.canvas.return.flag>")
     public boolean consumeWheelWhileHovered() {
@@ -595,7 +611,7 @@ public class WorldCanvas extends WidgetBase {
      * @return этот canvas для fluent-настройки
      */
     @XamlProperty(value = "consumeWheelWhileHovered", category = "Behavior", defaultValue = "true", description = "Whether wheel events are consumed while the canvas is hovered.")
-        @AiDoc(summary = "Sets whether mouse wheel events are swallowed when hovered.")
+    @AiDoc(summary = "Sets whether mouse wheel events are swallowed when hovered.")
     @WikiMethod(summary = "<key:world.canvas.method.consumeWheelWhileHoveredSet>")
     @WikiReturn("<key:world.canvas.return.this>")
     public WorldCanvas consumeWheelWhileHovered(
@@ -611,7 +627,7 @@ public class WorldCanvas extends WidgetBase {
      *
      * @return шаг pan в screen-space пикселях
      */
-        @AiDoc(summary = "Returns the distance panned per wheel scroll click.")
+    @AiDoc(summary = "Returns the distance panned per wheel scroll click.")
     @WikiMethod(summary = "<key:world.canvas.method.wheelPanStepGet>")
     @WikiReturn("<key:world.canvas.return.step>")
     public float wheelPanStep() {
@@ -625,7 +641,7 @@ public class WorldCanvas extends WidgetBase {
      * @return этот canvas для fluent-настройки
      */
     @XamlProperty(value = "wheelPanStep", category = "Behavior", defaultValue = "32", description = "Viewport pan distance applied per wheel delta unit.")
-        @AiDoc(summary = "Sets the distance panned per wheel scroll click.")
+    @AiDoc(summary = "Sets the distance panned per wheel scroll click.")
     @WikiMethod(summary = "<key:world.canvas.method.wheelPanStepSet>")
     @WikiReturn("<key:world.canvas.return.this>")
     public WorldCanvas wheelPanStep(
@@ -641,7 +657,7 @@ public class WorldCanvas extends WidgetBase {
      *
      * @return множитель зума на один шаг колеса
      */
-        @AiDoc(summary = "Returns the zoom multiplier applied per wheel tick.")
+    @AiDoc(summary = "Returns the zoom multiplier applied per wheel tick.")
     @WikiMethod(summary = "<key:world.canvas.method.zoomStepGet>")
     @WikiReturn("<key:world.canvas.return.step>")
     public float zoomStep() {
@@ -657,7 +673,7 @@ public class WorldCanvas extends WidgetBase {
      * @return этот canvas для fluent-настройки
      */
     @XamlProperty(value = "zoomStep", category = "Behavior", defaultValue = "1.1", description = "Multiplicative zoom factor applied per wheel delta unit.")
-        @AiDoc(summary = "Sets the zoom multiplier applied per wheel tick.")
+    @AiDoc(summary = "Sets the zoom multiplier applied per wheel tick.")
     @WikiMethod(summary = "<key:world.canvas.method.zoomStepSet>")
     @WikiReturn("<key:world.canvas.return.this>")
     public WorldCanvas zoomStep(
@@ -673,7 +689,7 @@ public class WorldCanvas extends WidgetBase {
      *
      * @return текущая кнопка pan
      */
-        @AiDoc(summary = "Returns the mouse pointer button used to drag and pan.")
+    @AiDoc(summary = "Returns the mouse pointer button used to drag and pan.")
     @WikiMethod(summary = "<key:world.canvas.method.panButtonGet>")
     @WikiReturn("<key:world.canvas.return.panButton>")
     public PointerButton panButton() {
@@ -687,7 +703,7 @@ public class WorldCanvas extends WidgetBase {
      * @return этот canvas для fluent-настройки
      */
     @XamlProperty(value = "panButton", category = "Behavior", defaultValue = "primary", description = "Pointer button that starts drag panning.")
-        @AiDoc(summary = "Sets the mouse pointer button used to drag and pan.")
+    @AiDoc(summary = "Sets the mouse pointer button used to drag and pan.")
     @WikiMethod(summary = "<key:world.canvas.method.panButtonSet>")
     @WikiReturn("<key:world.canvas.return.this>")
     public WorldCanvas panButton(
@@ -703,7 +719,7 @@ public class WorldCanvas extends WidgetBase {
      *
      * @return preferred ширина в screen-space пикселях
      */
-        @AiDoc(summary = "Returns the preferred layout width of the canvas.")
+    @AiDoc(summary = "Returns the preferred layout width of the canvas.")
     @WikiMethod(summary = "<key:world.canvas.method.preferredWidthGet>")
     @WikiReturn("<key:world.canvas.return.dimension>")
     public float preferredWidth() {
@@ -717,7 +733,7 @@ public class WorldCanvas extends WidgetBase {
      * @return этот canvas для fluent-настройки
      */
     @XamlProperty(value = "preferredWidth", category = "Layout", defaultValue = "320", description = "Intrinsic canvas width before layout constraints are applied.")
-        @AiDoc(summary = "Sets the preferred layout width of the canvas.")
+    @AiDoc(summary = "Sets the preferred layout width of the canvas.")
     @WikiMethod(summary = "<key:world.canvas.method.preferredWidthSet>")
     @WikiReturn("<key:world.canvas.return.this>")
     public WorldCanvas preferredWidth(
@@ -736,7 +752,7 @@ public class WorldCanvas extends WidgetBase {
      *
      * @return preferred высота в screen-space пикселях
      */
-        @AiDoc(summary = "Returns the preferred layout height of the canvas.")
+    @AiDoc(summary = "Returns the preferred layout height of the canvas.")
     @WikiMethod(summary = "<key:world.canvas.method.preferredHeightGet>")
     @WikiReturn("<key:world.canvas.return.dimension>")
     public float preferredHeight() {
@@ -750,7 +766,7 @@ public class WorldCanvas extends WidgetBase {
      * @return этот canvas для fluent-настройки
      */
     @XamlProperty(value = "preferredHeight", category = "Layout", defaultValue = "240", description = "Intrinsic canvas height before layout constraints are applied.")
-        @AiDoc(summary = "Sets the preferred layout height of the canvas.")
+    @AiDoc(summary = "Sets the preferred layout height of the canvas.")
     @WikiMethod(summary = "<key:world.canvas.method.preferredHeightSet>")
     @WikiReturn("<key:world.canvas.return.this>")
     public WorldCanvas preferredHeight(
@@ -767,11 +783,11 @@ public class WorldCanvas extends WidgetBase {
     /**
      * Задаёт intrinsic-размер canvas'а для авто-компоновки.
      *
-     * @param width preferred ширина
+     * @param width  preferred ширина
      * @param height preferred высота
      * @return этот canvas для fluent-настройки
      */
-        @AiDoc(summary = "Sets the preferred width and height of the canvas simultaneously.")
+    @AiDoc(summary = "Sets the preferred width and height of the canvas simultaneously.")
     @WikiMethod(summary = "<key:world.canvas.method.preferredSize>")
     @WikiReturn("<key:world.canvas.return.this>")
     public WorldCanvas preferredSize(
@@ -792,7 +808,7 @@ public class WorldCanvas extends WidgetBase {
      * @param worldX X в координатах мира
      * @return X в root-space
      */
-        @AiDoc(summary = "Transforms a world X coordinate to screen root X coordinate space.")
+    @AiDoc(summary = "Transforms a world X coordinate to screen root X coordinate space.")
     @WikiMethod(summary = "<key:world.canvas.method.worldToRootX>")
     @WikiReturn("<key:world.canvas.return.coordinate>")
     public float worldToRootX(
@@ -808,7 +824,7 @@ public class WorldCanvas extends WidgetBase {
      * @param worldY Y в координатах мира
      * @return Y в root-space
      */
-        @AiDoc(summary = "Transforms a world Y coordinate to screen root Y coordinate space.")
+    @AiDoc(summary = "Transforms a world Y coordinate to screen root Y coordinate space.")
     @WikiMethod(summary = "<key:world.canvas.method.worldToRootY>")
     @WikiReturn("<key:world.canvas.return.coordinate>")
     public float worldToRootY(
@@ -824,7 +840,7 @@ public class WorldCanvas extends WidgetBase {
      * @param rootX X в координатах root UI
      * @return X в координатах мира
      */
-        @AiDoc(summary = "Transforms a screen root X coordinate back to world X coordinate space.")
+    @AiDoc(summary = "Transforms a screen root X coordinate back to world X coordinate space.")
     @WikiMethod(summary = "<key:world.canvas.method.rootToWorldX>")
     @WikiReturn("<key:world.canvas.return.coordinate>")
     public float rootToWorldX(
@@ -840,7 +856,7 @@ public class WorldCanvas extends WidgetBase {
      * @param rootY Y в координатах root UI
      * @return Y в координатах мира
      */
-        @AiDoc(summary = "Transforms a screen root Y coordinate back to world Y coordinate space.")
+    @AiDoc(summary = "Transforms a screen root Y coordinate back to world Y coordinate space.")
     @WikiMethod(summary = "<key:world.canvas.method.rootToWorldY>")
     @WikiReturn("<key:world.canvas.return.coordinate>")
     public float rootToWorldY(
@@ -858,7 +874,7 @@ public class WorldCanvas extends WidgetBase {
      * @param worldX X в координатах мира
      * @return X внутри canvas'а
      */
-        @AiDoc(summary = "Transforms a world X coordinate to widget local X coordinate space.")
+    @AiDoc(summary = "Transforms a world X coordinate to widget local X coordinate space.")
     @WikiMethod(summary = "<key:world.canvas.method.worldToLocalX>")
     @WikiReturn("<key:world.canvas.return.coordinate>")
     public float worldToLocalX(
@@ -874,7 +890,7 @@ public class WorldCanvas extends WidgetBase {
      * @param worldY Y в координатах мира
      * @return Y внутри canvas'а
      */
-        @AiDoc(summary = "Transforms a world Y coordinate to widget local Y coordinate space.")
+    @AiDoc(summary = "Transforms a world Y coordinate to widget local Y coordinate space.")
     @WikiMethod(summary = "<key:world.canvas.method.worldToLocalY>")
     @WikiReturn("<key:world.canvas.return.coordinate>")
     public float worldToLocalY(
@@ -890,7 +906,7 @@ public class WorldCanvas extends WidgetBase {
      * @param localX X внутри canvas'а
      * @return X в координатах мира
      */
-        @AiDoc(summary = "Transforms a widget local X coordinate back to world X coordinate space.")
+    @AiDoc(summary = "Transforms a widget local X coordinate back to world X coordinate space.")
     @WikiMethod(summary = "<key:world.canvas.method.localToWorldX>")
     @WikiReturn("<key:world.canvas.return.coordinate>")
     public float localToWorldX(
@@ -906,7 +922,7 @@ public class WorldCanvas extends WidgetBase {
      * @param localY Y внутри canvas'а
      * @return Y в координатах мира
      */
-        @AiDoc(summary = "Transforms a widget local Y coordinate back to world Y coordinate space.")
+    @AiDoc(summary = "Transforms a widget local Y coordinate back to world Y coordinate space.")
     @WikiMethod(summary = "<key:world.canvas.method.localToWorldY>")
     @WikiReturn("<key:world.canvas.return.coordinate>")
     public float localToWorldY(
@@ -1247,42 +1263,6 @@ public class WorldCanvas extends WidgetBase {
             emit(event);
         }
         return event;
-    }
-
-    private static float sanitizeSize(float value) {
-        return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
-    }
-
-    /**
-     * Проверяет, требует ли ребёнок повторного измерения.
-     *
-     * <p>Смотрится агрегированный subtree-флаг, а не только собственный флаг
-     * виджета: изменение текста во вложенном лейбле маркера тоже должно
-     * пересчитать размер. Якорь, ни разу не измеренный (desired size нулевой
-     * без явного screenSize) или с висящим layout-флагом, нельзя каллить:
-     * его размер ещё неизвестен, а пропуск measure закрепит неверную оценку.</p>
-     */
-    private static boolean hasPendingLayout(Widget child) {
-        if (child == null) return true;
-        return InvalidationFlags.has(child.subtreeInvalidationFlags(), InvalidationFlags.LAYOUT);
-    }
-
-    private static boolean hasKnownSize(AnchorWidget anchor, Widget child) {
-        if (anchor == null) return false;
-        if (anchor.screenWidth() >= 0.0f && anchor.screenHeight() >= 0.0f) return true;
-        if (child == null) return false;
-        float desiredWidth = anchor.screenWidth() >= 0.0f ? anchor.screenWidth() : child.desiredSize().width();
-        float desiredHeight = anchor.screenHeight() >= 0.0f ? anchor.screenHeight() : child.desiredSize().height();
-        return desiredWidth > 0.0f && desiredHeight > 0.0f;
-    }
-
-    private static float positiveOr(float value, float fallback) {
-        return Float.isFinite(value) && value > 0.0f ? value : fallback;
-    }
-
-    private static boolean rectsIntersect(float ax, float ay, float aw, float ah,
-                                          float bx, float by, float bw, float bh) {
-        return ax + aw >= bx && bx + bw >= ax && ay + ah >= by && by + bh >= ay;
     }
 
     private record PanDragState(

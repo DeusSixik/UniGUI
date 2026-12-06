@@ -1,11 +1,6 @@
 package dev.sixik.unigui.xaml.edit;
 
-import dev.sixik.unigui.xaml.UiContent;
-import dev.sixik.unigui.xaml.UiDocument;
-import dev.sixik.unigui.xaml.UiName;
-import dev.sixik.unigui.xaml.UiNode;
-import dev.sixik.unigui.xaml.UiProperty;
-import dev.sixik.unigui.xaml.UiValue;
+import dev.sixik.unigui.xaml.*;
 import dev.sixik.unigui.xaml.format.MarkupExtensions;
 import dev.sixik.unigui.xaml.schema.Schema;
 import dev.sixik.unigui.xaml.schema.TypeInfo;

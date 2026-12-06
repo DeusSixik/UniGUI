@@ -3,16 +3,7 @@ package dev.sixik.unigui.xaml.schema;
 import dev.sixik.unigui.widgets.interaction.Button;
 import dev.sixik.unigui.xaml.UiDocument;
 import dev.sixik.unigui.xaml.format.XamlFormat;
-import org.openjdk.jmh.annotations.Benchmark;
-import org.openjdk.jmh.annotations.BenchmarkMode;
-import org.openjdk.jmh.annotations.Fork;
-import org.openjdk.jmh.annotations.Measurement;
-import org.openjdk.jmh.annotations.Mode;
-import org.openjdk.jmh.annotations.OutputTimeUnit;
-import org.openjdk.jmh.annotations.Scope;
-import org.openjdk.jmh.annotations.Setup;
-import org.openjdk.jmh.annotations.State;
-import org.openjdk.jmh.annotations.Warmup;
+import org.openjdk.jmh.annotations.*;
 
 import java.util.concurrent.TimeUnit;
 
@@ -46,19 +37,25 @@ public class SchemaBenchmark {
         large = xml.append("</VBox>").toString();
     }
 
-    /** Регистрация всех встроенных типов: должна стоить копейки, схемы не строятся. */
+    /**
+     * Регистрация всех встроенных типов: должна стоить копейки, схемы не строятся.
+     */
     @Benchmark
     public Schema registerBuiltIns() {
         return Schema.builtIns();
     }
 
-    /** Поиск уже построенного типа. */
+    /**
+     * Поиск уже построенного типа.
+     */
     @Benchmark
     public TypeInfo<?> lookupBuiltType() {
         return schema.type("Button").orElseThrow();
     }
 
-    /** Разбор и применение одного свойства: сердце загрузки документа. */
+    /**
+     * Разбор и применение одного свойства: сердце загрузки документа.
+     */
     @Benchmark
     public Button applyCommonProperty() {
         Button instance = button.create();
@@ -66,7 +63,9 @@ public class SchemaBenchmark {
         return instance;
     }
 
-    /** Разбор документа на ~400 узлов в языково-нейтральное дерево (без создания виджетов). */
+    /**
+     * Разбор документа на ~400 узлов в языково-нейтральное дерево (без создания виджетов).
+     */
     @Benchmark
     public UiDocument parseLargeXaml() {
         return XamlFormat.INSTANCE.read(large);

@@ -3,21 +3,8 @@ package dev.sixik.unigui.widgets.data;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.UIContext;
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.event.Event;
-import dev.sixik.unigui.api.event.EventListener;
-import dev.sixik.unigui.api.event.EventPhase;
-import dev.sixik.unigui.api.event.EventSubscription;
-import dev.sixik.unigui.api.event.KeyPressedEvent;
-import dev.sixik.unigui.api.event.PointerPressedEvent;
-import dev.sixik.unigui.api.event.ScrollEvent;
-import dev.sixik.unigui.api.event.SelectionChangedEvent;
+import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.KeyModifiers;
 import dev.sixik.unigui.api.input.PointerButton;
@@ -42,17 +29,17 @@ import dev.sixik.unigui.api.virtualization.VirtualRange;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.api.widget.render.WidgetRender;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.containers.StackPanel;
 import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.interaction.ScrollBar;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
 import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
-import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectIterator;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -103,7 +90,7 @@ import java.util.function.IntFunction;
                         .gridCellHeight(144.0f)
                         .itemCount(entries.size())
                         .itemFactory(index -> createEntryCard(entries.get(index)));
-
+                
                 view.layout(style -> style
                         .padding(12.0f)
                         .columnGap(8.0f)
@@ -130,7 +117,7 @@ import java.util.function.IntFunction;
                                 .gridCellHeight(144.0f)
                                 .itemCount(entries.size())
                                 .itemFactory(index -> createEntryCard(entries.get(index)));
-
+                        
                         view.layout(style -> style
                                 .padding(12.0f)
                                 .columnGap(8.0f)
@@ -138,17 +125,10 @@ import java.util.function.IntFunction;
                         """))
 public class VirtualListView extends WidgetBase {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.VIRTUAL_LIST_VIEW;
-
-    public enum ViewMode {
-        GRID,
-        LIST
-    }
-
     private static final float SCROLLBAR_WIDTH = ScrollBar.DEFAULT_SIZE;
     private static final float SCROLLBAR_GAP = ScrollBar.DEFAULT_GAP;
     private static final MutableColor SELECTED_ROW_COLOR = new MutableColor(0.18f, 0.45f, 0.75f, 0.35f);
     private static final MutableColor ACTIVE_ROW_COLOR = new MutableColor(1.0f, 1.0f, 1.0f, 0.70f);
-
     private final ScrollBar verticalScrollBar = new ScrollBar().orientation(Orientation.VERTICAL);
     private final FixedRowVirtualizer virtualizer = new FixedRowVirtualizer();
     private final IndexSelectionModel selection = new IndexSelectionModel();
@@ -165,11 +145,27 @@ public class VirtualListView extends WidgetBase {
     private int gridColumns = 1;
     private int activeIndex = -1;
     private int pendingActiveIndex = -1;
+    private int itemCount;
 
     public VirtualListView() {
         focusable(true);
         verticalScrollBar.setParentInternal(this);
         verticalScrollBar.onValueChanged(event -> scrollTo(event.newValue()));
+    }
+
+    private static void detachItem(Widget item) {
+        if (item instanceof WidgetBase base) {
+            base.setParentInternal(null);
+            base.setUiContextInternal(null);
+        }
+    }
+
+    private static float sanitizePositive(Float value, float fallback) {
+        return value != null && Float.isFinite(value) ? Math.max(1.0f, value) : fallback;
+    }
+
+    private static float sanitizeNonNegative(Float value, float fallback) {
+        return value != null && Float.isFinite(value) ? Math.max(0.0f, value) : fallback;
     }
 
     @Override
@@ -307,8 +303,6 @@ public class VirtualListView extends WidgetBase {
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
     }
-
-    private int itemCount;
 
     private void syncVirtualizerConfiguration() {
         virtualizer.overscan(overscan());
@@ -747,11 +741,6 @@ public class VirtualListView extends WidgetBase {
         }
     }
 
-    public enum RenderPhase {
-        BACKGROUND,
-        FOREGROUND
-    }
-
     @Override
     public void handle(Event event) {
         super.handle(event);
@@ -1002,13 +991,6 @@ public class VirtualListView extends WidgetBase {
         }
     }
 
-    private static void detachItem(Widget item) {
-        if (item instanceof WidgetBase base) {
-            base.setParentInternal(null);
-            base.setUiContextInternal(null);
-        }
-    }
-
     private void updateVirtualizerViewport() {
         virtualizer.itemExtent(rowExtent());
         virtualizer.viewportExtent(Math.max(0.0f, layoutBounds().height() - effectivePadding().vertical()));
@@ -1158,11 +1140,13 @@ public class VirtualListView extends WidgetBase {
         }
     }
 
-    private static float sanitizePositive(Float value, float fallback) {
-        return value != null && Float.isFinite(value) ? Math.max(1.0f, value) : fallback;
+    public enum ViewMode {
+        GRID,
+        LIST
     }
 
-    private static float sanitizeNonNegative(Float value, float fallback) {
-        return value != null && Float.isFinite(value) ? Math.max(0.0f, value) : fallback;
+    public enum RenderPhase {
+        BACKGROUND,
+        FOREGROUND
     }
 }

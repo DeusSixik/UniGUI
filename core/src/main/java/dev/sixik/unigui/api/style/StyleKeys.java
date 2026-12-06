@@ -584,6 +584,46 @@ public final class StyleKeys {
     public static final StyleKey<AnimationEasing> TRANSITION_EASING =
             StyleKey.of(StyleIds.Key.TRANSITION_EASING, AnimationEasing.class);
 
+    /*
+     * Цвета подсветки CodeEditor по видам токенов (TokenKind). Значение по умолчанию берётся из CodeTheme.DARK.
+     */
+    public static final StyleKey<ColorView> CODE_TOKEN_KEYWORD = StyleKey.of(StyleIds.Key.CODE_TOKEN_KEYWORD, ColorView.class);
+    public static final StyleKey<ColorView> CODE_TOKEN_STRING = StyleKey.of(StyleIds.Key.CODE_TOKEN_STRING, ColorView.class);
+    public static final StyleKey<ColorView> CODE_TOKEN_NUMBER = StyleKey.of(StyleIds.Key.CODE_TOKEN_NUMBER, ColorView.class);
+    public static final StyleKey<ColorView> CODE_TOKEN_COMMENT = StyleKey.of(StyleIds.Key.CODE_TOKEN_COMMENT, ColorView.class);
+    public static final StyleKey<ColorView> CODE_TOKEN_CONSTANT = StyleKey.of(StyleIds.Key.CODE_TOKEN_CONSTANT, ColorView.class);
+    public static final StyleKey<ColorView> CODE_TOKEN_OPERATOR = StyleKey.of(StyleIds.Key.CODE_TOKEN_OPERATOR, ColorView.class);
+    public static final StyleKey<ColorView> CODE_TOKEN_PUNCTUATION = StyleKey.of(StyleIds.Key.CODE_TOKEN_PUNCTUATION, ColorView.class);
+    public static final StyleKey<ColorView> CODE_TOKEN_TAG = StyleKey.of(StyleIds.Key.CODE_TOKEN_TAG, ColorView.class);
+    public static final StyleKey<ColorView> CODE_TOKEN_ATTRIBUTE = StyleKey.of(StyleIds.Key.CODE_TOKEN_ATTRIBUTE, ColorView.class);
+    public static final StyleKey<ColorView> CODE_TOKEN_PROPERTY = StyleKey.of(StyleIds.Key.CODE_TOKEN_PROPERTY, ColorView.class);
+    public static final StyleKey<ColorView> CODE_TOKEN_ENTITY = StyleKey.of(StyleIds.Key.CODE_TOKEN_ENTITY, ColorView.class);
+    public static final StyleKey<ColorView> CODE_TOKEN_TYPE = StyleKey.of(StyleIds.Key.CODE_TOKEN_TYPE, ColorView.class);
+    public static final StyleKey<ColorView> CODE_TOKEN_FUNCTION = StyleKey.of(StyleIds.Key.CODE_TOKEN_FUNCTION, ColorView.class);
+
+    private static final java.util.Map<String, StyleKey<ColorView>> CODE_TOKEN_KEYS = java.util.Map.ofEntries(
+            java.util.Map.entry("keyword", CODE_TOKEN_KEYWORD),
+            java.util.Map.entry("string", CODE_TOKEN_STRING),
+            java.util.Map.entry("number", CODE_TOKEN_NUMBER),
+            java.util.Map.entry("comment", CODE_TOKEN_COMMENT),
+            java.util.Map.entry("constant", CODE_TOKEN_CONSTANT),
+            java.util.Map.entry("operator", CODE_TOKEN_OPERATOR),
+            java.util.Map.entry("punctuation", CODE_TOKEN_PUNCTUATION),
+            java.util.Map.entry("tag", CODE_TOKEN_TAG),
+            java.util.Map.entry("attribute", CODE_TOKEN_ATTRIBUTE),
+            java.util.Map.entry("property", CODE_TOKEN_PROPERTY),
+            java.util.Map.entry("entity", CODE_TOKEN_ENTITY),
+            java.util.Map.entry("type", CODE_TOKEN_TYPE),
+            java.util.Map.entry("function", CODE_TOKEN_FUNCTION));
+
     private StyleKeys() {
+    }
+
+    /**
+     * @param kind стандартный вид токена ({@code dev.sixik.unigui.widgets.interaction.TokenKind})
+     * @return ключ цвета этого вида или {@code null}, если вид не стандартный
+     */
+    public static StyleKey<ColorView> codeTokenColor(String kind) {
+        return kind == null ? null : CODE_TOKEN_KEYS.get(kind);
     }
 }

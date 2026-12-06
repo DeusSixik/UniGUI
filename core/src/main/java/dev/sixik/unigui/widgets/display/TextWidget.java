@@ -3,6 +3,7 @@ package dev.sixik.unigui.widgets.display;
 import dev.sixik.unigui.api.animation.TransitionSpec;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.layout.Alignment;
 import dev.sixik.unigui.api.layout.EdgeInsets;
 import dev.sixik.unigui.api.layout.LayoutContext;
@@ -11,39 +12,18 @@ import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.Transform;
-import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.render.ImageFit;
-import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderContext;
-import dev.sixik.unigui.api.render.SliceBorders;
-import dev.sixik.unigui.api.render.TextureFilter;
-import dev.sixik.unigui.api.render.TextureHandle;
-import dev.sixik.unigui.api.render.TexturePlacement;
-import dev.sixik.unigui.api.render.TextureWrap;
-import dev.sixik.unigui.api.text.FontFace;
-import dev.sixik.unigui.api.text.RichText;
-import dev.sixik.unigui.api.text.RichTextSpan;
-import dev.sixik.unigui.api.text.RichTextSpan;
-import dev.sixik.unigui.api.text.TextBrush;
-import dev.sixik.unigui.api.text.TextRun;
-import dev.sixik.unigui.api.text.TextOverflowMode;
+import dev.sixik.unigui.api.render.*;
+import dev.sixik.unigui.api.text.*;
 import dev.sixik.unigui.api.widget.Visibility;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.load.TextureResolution;
-import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.impl.text.TextEngine;
 import dev.sixik.unigui.impl.widget.WidgetBase;
-
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
+import dev.sixik.unigui.xaml.load.TextureResolution;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
 import java.util.List;
 import java.util.Objects;
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
 
 @AiDoc(
         summary = "Abstract foundation widget for text rendering components supporting plain strings, RichText, fonts, colors, and gradients.",
@@ -77,10 +57,13 @@ public class TextWidget extends WidgetBase {
 
     protected static final float APPROX_CHAR_WIDTH = TextEngine.APPROX_CHAR_WIDTH;
     protected static final float LINE_HEIGHT = TextEngine.LINE_HEIGHT;
-
+    private final MutableColor color = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
+    private final MutableColor background = new MutableColor(0.0f, 0.0f, 0.0f, 0.0f);
+    private final MutableColor backgroundTextureTint = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
+    private final MutableRect backgroundTextureSource = new MutableRect(0.0f, 0.0f, 1.0f, 1.0f);
+    private final MutableColor borderColor = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
     private String text = "";
     private RichText richText;
-    private final MutableColor color = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
     private boolean wrap = true;
     private TextOverflowMode overflowMode = TextOverflowMode.VISIBLE;
     private RichText ellipsisCacheSource;
@@ -95,17 +78,11 @@ public class TextWidget extends WidgetBase {
     private Object wrappedCacheBackend;
     private float wrappedCacheWidth = Float.NaN;
     private List<RichText> wrappedCacheLines = List.of();
-
-    private final MutableColor background = new MutableColor(0.0f, 0.0f, 0.0f, 0.0f);
     private boolean backgroundVisible;
     private boolean boxVisualEnabled = true;
     private TextureHandle backgroundTexture;
-    private final MutableColor backgroundTextureTint = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
-    private final MutableRect backgroundTextureSource = new MutableRect(0.0f, 0.0f, 1.0f, 1.0f);
     private ImageFit backgroundTextureFit = ImageFit.STRETCH;
     private SliceBorders sliceBorders = SliceBorders.ZERO;
-
-    private final MutableColor borderColor = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
     private boolean borderVisible;
     private float borderWidth = 1.0f;
     private float radius;
@@ -121,6 +98,66 @@ public class TextWidget extends WidgetBase {
     public TextWidget(String text) {
         this();
         text(text);
+    }
+
+    /**
+     * Обрезает однострочный текст под {@code availableWidth} и добавляет {@code ...}.
+     *
+     * <p>Пусть {@code fit} - число символов, помещающихся без многоточия, а {@code withDots} - число
+     * символов, после которых помещается и {@code ...}. Остаётся {@code min(fit - 1, withDots)} символов:
+     * на один меньше, чем просто влезло бы, и всегда с запасом под точки. Хвостовые пробелы перед
+     * многоточием убираются.</p>
+     */
+    private static RichText ellipsize(RenderContext context, RichText source, float availableWidth) {
+        String plain = source.plainText();
+        int length = plain.length();
+        int fit = largestPrefix(context, source, length, availableWidth, null);
+        int withDots = largestPrefix(context, source, length, availableWidth, "...");
+        int keep = Math.max(0, Math.min(fit - 1, withDots));
+        while (keep > 0 && Character.isWhitespace(plain.charAt(keep - 1))) keep--;
+        if (keep > 0 && Character.isHighSurrogate(plain.charAt(keep - 1))) keep--;
+
+        RichText head = source.slice(0, keep);
+        TextRun style = null;
+        for (TextRun run : head.textRuns()) style = run;
+        if (style == null) {
+            for (TextRun run : source.textRuns()) {
+                style = run;
+                break;
+            }
+        }
+        // Текст из одних inline-span'ов: иконки сохраняются, точки рисуются стилем по умолчанию.
+        if (style == null) return head.append(RichText.plain("..."));
+        return head.append(RichText.ofSpans(List.of(style.withText("..."))));
+    }
+
+    /**
+     * Наибольшее число символов префикса (с необязательным суффиксом), чья ширина не больше {@code limit}.
+     */
+    private static int largestPrefix(RenderContext context, RichText source, int length, float limit, String suffix) {
+        int low = 0;
+        int high = length;
+        while (low < high) {
+            int mid = (low + high + 1) >>> 1;
+            RichText candidate = source.slice(0, mid);
+            if (suffix != null) {
+                candidate = candidate.append(RichText.plain(suffix));
+            }
+            if (TextEngine.measureLineWidth(context, candidate) <= limit) {
+                low = mid;
+            } else {
+                high = mid - 1;
+            }
+        }
+        return low;
+    }
+
+    private static String normalize(String text) {
+        return text == null ? "" : text;
+    }
+
+    private static float effectiveScale(float scale) {
+        return Float.isFinite(scale) && Math.abs(scale) > 0.0001f ? Math.abs(scale) : 1.0f;
     }
 
     public String text() {
@@ -159,7 +196,9 @@ public class TextWidget extends WidgetBase {
         return this;
     }
 
-    /** Selects a face for the current plain text while preserving the normal TextWidget API. */
+    /**
+     * Selects a face for the current plain text while preserving the normal TextWidget API.
+     */
     @WikiMethod(
             title = "<key:text.widget.method.font.title>",
             summary = "<key:text.widget.method.font.summary>")
@@ -211,8 +250,8 @@ public class TextWidget extends WidgetBase {
     /**
      * Применяет линейный градиент ко всем текстовым run'ам текущего rich text.
      *
-     * @param startColor цвет начала градиента
-     * @param endColor цвет конца градиента
+     * @param startColor   цвет начала градиента
+     * @param endColor     цвет конца градиента
      * @param angleDegrees угол направления в градусах
      * @return этот widget для fluent-настройки
      */
@@ -913,56 +952,6 @@ public class TextWidget extends WidgetBase {
         return ellipsisCacheResult;
     }
 
-    /**
-     * Обрезает однострочный текст под {@code availableWidth} и добавляет {@code ...}.
-     *
-     * <p>Пусть {@code fit} - число символов, помещающихся без многоточия, а {@code withDots} - число
-     * символов, после которых помещается и {@code ...}. Остаётся {@code min(fit - 1, withDots)} символов:
-     * на один меньше, чем просто влезло бы, и всегда с запасом под точки. Хвостовые пробелы перед
-     * многоточием убираются.</p>
-     */
-    private static RichText ellipsize(RenderContext context, RichText source, float availableWidth) {
-        String plain = source.plainText();
-        int length = plain.length();
-        int fit = largestPrefix(context, source, length, availableWidth, null);
-        int withDots = largestPrefix(context, source, length, availableWidth, "...");
-        int keep = Math.max(0, Math.min(fit - 1, withDots));
-        while (keep > 0 && Character.isWhitespace(plain.charAt(keep - 1))) keep--;
-        if (keep > 0 && Character.isHighSurrogate(plain.charAt(keep - 1))) keep--;
-
-        RichText head = source.slice(0, keep);
-        TextRun style = null;
-        for (TextRun run : head.textRuns()) style = run;
-        if (style == null) {
-            for (TextRun run : source.textRuns()) {
-                style = run;
-                break;
-            }
-        }
-        // Текст из одних inline-span'ов: иконки сохраняются, точки рисуются стилем по умолчанию.
-        if (style == null) return head.append(RichText.plain("..."));
-        return head.append(RichText.ofSpans(List.of(style.withText("..."))));
-    }
-
-    /** Наибольшее число символов префикса (с необязательным суффиксом), чья ширина не больше {@code limit}. */
-    private static int largestPrefix(RenderContext context, RichText source, int length, float limit, String suffix) {
-        int low = 0;
-        int high = length;
-        while (low < high) {
-            int mid = (low + high + 1) >>> 1;
-            RichText candidate = source.slice(0, mid);
-            if (suffix != null) {
-                candidate = candidate.append(RichText.plain(suffix));
-            }
-            if (TextEngine.measureLineWidth(context, candidate) <= limit) {
-                low = mid;
-            } else {
-                high = mid - 1;
-            }
-        }
-        return low;
-    }
-
     private List<Segment> visibleSegments(RenderContext context) {
         EdgeInsets padding = layoutStyle().padding();
         float x = layoutBounds().x() + padding.left();
@@ -1002,9 +991,9 @@ public class TextWidget extends WidgetBase {
     }
 
     private Segment alignedSegment(RenderContext context, RichText drawText,
-                                             float x, float y, float width, float height,
-                                             Alignment horizontal, Alignment vertical,
-                                             Transform transform) {
+                                   float x, float y, float width, float height,
+                                   Alignment horizontal, Alignment vertical,
+                                   Transform transform) {
         if (drawText == null || drawText.isEmpty()) return null;
         float availableWidth = Math.max(0.0f, width);
         float availableHeight = Math.max(0.0f, height);
@@ -1019,10 +1008,6 @@ public class TextWidget extends WidgetBase {
         Transform scaled = transform().copy();
         scaled.scale().set(transform().scale().x() * scale, transform().scale().y() * scale);
         return scaled;
-    }
-
-    private static String normalize(String text) {
-        return text == null ? "" : text;
     }
 
     private float measuredTextWidth(LayoutContext context) {
@@ -1105,10 +1090,6 @@ public class TextWidget extends WidgetBase {
 
     private float scaledAvailableHeight() {
         return Math.max(0.0f, layoutBounds().height()) / effectiveScale(transform().scale().y());
-    }
-
-    private static float effectiveScale(float scale) {
-        return Float.isFinite(scale) && Math.abs(scale) > 0.0001f ? Math.abs(scale) : 1.0f;
     }
 
     record Segment(

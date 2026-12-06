@@ -19,10 +19,14 @@ import dev.sixik.unigui.api.widget.Widget;
         },
         related = {"OverlayLayer", "Popup", "ContextMenu"})
 public interface OverlayDismissable {
-    /** @return {@code true}, если оверлей сейчас показан */
+    /**
+     * @return {@code true}, если оверлей сейчас показан
+     */
     boolean isOpenOverlay();
 
-    /** @return {@code true}, если нажатие вне оверлея должно его закрывать */
+    /**
+     * @return {@code true}, если нажатие вне оверлея должно его закрывать
+     */
     boolean dismissOnOutsideClick();
 
     /**
@@ -31,6 +35,8 @@ public interface OverlayDismissable {
      */
     boolean isInteractionTarget(Widget target);
 
-    /** Закрывает оверлей. */
+    /**
+     * Закрывает оверлей.
+     */
     void dismiss();
 }

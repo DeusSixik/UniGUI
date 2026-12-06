@@ -4,12 +4,7 @@ import dev.sixik.unigui.api.core.UIContext;
 import dev.sixik.unigui.api.debug.DebugFlags;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.RectView;
-import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderContext;
-import dev.sixik.unigui.api.render.RenderTargetOptions;
-import dev.sixik.unigui.api.render.TextureFilter;
-import dev.sixik.unigui.api.render.TextureHandle;
+import dev.sixik.unigui.api.render.*;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.rendering.RenderToTexture;
 import dev.sixik.unigui.xaml.XamlWidget;
@@ -45,6 +40,20 @@ public final class CachedSubtreeWidget extends RenderToTexture {
     public CachedSubtreeWidget(Widget content) {
         this();
         content(content);
+    }
+
+    private static CachedSubtreeMissReason missReason(RenderReason reason) {
+        return switch (reason) {
+            case NONE -> CachedSubtreeMissReason.NONE;
+            case NO_TEXTURE -> CachedSubtreeMissReason.NO_TEXTURE;
+            case REQUESTED, EVERY_FRAME -> CachedSubtreeMissReason.MANUAL_DIRTY;
+            case RESIZED -> CachedSubtreeMissReason.RESIZED;
+            case TARGET_OPTIONS_CHANGED -> CachedSubtreeMissReason.TARGET_OPTIONS_CHANGED;
+            case BACKEND_CHANGED -> CachedSubtreeMissReason.BACKEND_CHANGED;
+            case OWN_LAYOUT_DIRTY -> CachedSubtreeMissReason.OWN_LAYOUT_DIRTY;
+            case OWN_TEXTURE_DIRTY -> CachedSubtreeMissReason.OWN_TEXTURE_DIRTY;
+            case CHILD_SUBTREE_DIRTY -> CachedSubtreeMissReason.CHILD_SUBTREE_DIRTY;
+        };
     }
 
     @Override
@@ -131,19 +140,5 @@ public final class CachedSubtreeWidget extends RenderToTexture {
         draw.rect(x, y, w, h, Paint.stroke(debugColor, 1.0f));
         draw.text("cache " + stateText, x + 3.0f, y + 3.0f, overlayWidth - 6.0f, 9.0f, Paint.fill(debugColor));
         draw.text(statsText, x + 3.0f, y + 13.0f, overlayWidth - 6.0f, 9.0f, Paint.fill(DEBUG_TEXT_COLOR));
-    }
-
-    private static CachedSubtreeMissReason missReason(RenderReason reason) {
-        return switch (reason) {
-            case NONE -> CachedSubtreeMissReason.NONE;
-            case NO_TEXTURE -> CachedSubtreeMissReason.NO_TEXTURE;
-            case REQUESTED, EVERY_FRAME -> CachedSubtreeMissReason.MANUAL_DIRTY;
-            case RESIZED -> CachedSubtreeMissReason.RESIZED;
-            case TARGET_OPTIONS_CHANGED -> CachedSubtreeMissReason.TARGET_OPTIONS_CHANGED;
-            case BACKEND_CHANGED -> CachedSubtreeMissReason.BACKEND_CHANGED;
-            case OWN_LAYOUT_DIRTY -> CachedSubtreeMissReason.OWN_LAYOUT_DIRTY;
-            case OWN_TEXTURE_DIRTY -> CachedSubtreeMissReason.OWN_TEXTURE_DIRTY;
-            case CHILD_SUBTREE_DIRTY -> CachedSubtreeMissReason.CHILD_SUBTREE_DIRTY;
-        };
     }
 }

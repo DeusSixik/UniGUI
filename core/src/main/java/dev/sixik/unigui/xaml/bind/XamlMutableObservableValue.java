@@ -39,6 +39,17 @@ public final class XamlMutableObservableValue<T> implements XamlObservableValue<
         return new XamlMutableObservableValue<>(name, valueType, value);
     }
 
+    private static <T> Class<T> requireType(Class<T> type) {
+        if (type == null) throw new IllegalArgumentException("XML binding value type must not be null");
+        return type;
+    }
+
+    private static String normalizeName(String name) {
+        String normalized = name == null ? "" : name.trim();
+        if (normalized.isEmpty()) throw new IllegalArgumentException("XML binding value name must not be blank");
+        return normalized;
+    }
+
     /**
      * {@inheritDoc}
      */
@@ -107,16 +118,5 @@ public final class XamlMutableObservableValue<T> implements XamlObservableValue<
                     + valueType.getSimpleName() + ", got " + value.getClass().getSimpleName());
         }
         return value;
-    }
-
-    private static <T> Class<T> requireType(Class<T> type) {
-        if (type == null) throw new IllegalArgumentException("XML binding value type must not be null");
-        return type;
-    }
-
-    private static String normalizeName(String name) {
-        String normalized = name == null ? "" : name.trim();
-        if (normalized.isEmpty()) throw new IllegalArgumentException("XML binding value name must not be blank");
-        return normalized;
     }
 }

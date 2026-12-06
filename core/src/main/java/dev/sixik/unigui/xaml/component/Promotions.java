@@ -25,33 +25,6 @@ import java.util.Optional;
  */
 public final class Promotions {
     /**
-     * Чем становится свойство.
-     */
-    public enum Kind {
-        /**
-         * Параметр: виден снаружи как свойство тега компонента.
-         */
-        PARAM("Param"),
-        /**
-         * Переменная: внутреннее состояние компонента.
-         */
-        VARIABLE("Var");
-
-        private final String element;
-
-        Kind(String element) {
-            this.element = element;
-        }
-
-        /**
-         * @return имя элемента контракта и расширения разметки
-         */
-        public String element() {
-            return element;
-        }
-    }
-
-    /**
      * Типы, в которые можно превратить свойство; порядок важен: первым берётся самый точный.
      */
     private static final List<ParamType> CANDIDATES = List.of(ParamType.BOOL, ParamType.INT, ParamType.FLOAT,
@@ -211,8 +184,6 @@ public final class Promotions {
                 : Edits.setProperty(node, null, UiName.of(property), new UiValue.Literal(defaultText)));
     }
 
-    // ------------------------------------------------------------------ внутреннее
-
     private static Optional<UiValue.Extension> extension(UiNode node, String property) {
         for (UiProperty candidate : node.properties()) {
             if (candidate.name().local().equals(property) && candidate.value() instanceof UiValue.Extension use
@@ -222,6 +193,8 @@ public final class Promotions {
         }
         return Optional.empty();
     }
+
+    // ------------------------------------------------------------------ внутреннее
 
     private static Optional<PropertyInfo<?, ?>> info(EditorSession session, UiNode node, String property) {
         TypeInfo<?> type = session.schema().type(node.type()).orElse(null);
@@ -274,5 +247,32 @@ public final class Promotions {
 
     private static String capitalize(String text) {
         return text.isEmpty() ? text : Character.toUpperCase(text.charAt(0)) + text.substring(1);
+    }
+
+    /**
+     * Чем становится свойство.
+     */
+    public enum Kind {
+        /**
+         * Параметр: виден снаружи как свойство тега компонента.
+         */
+        PARAM("Param"),
+        /**
+         * Переменная: внутреннее состояние компонента.
+         */
+        VARIABLE("Var");
+
+        private final String element;
+
+        Kind(String element) {
+            this.element = element;
+        }
+
+        /**
+         * @return имя элемента контракта и расширения разметки
+         */
+        public String element() {
+            return element;
+        }
     }
 }

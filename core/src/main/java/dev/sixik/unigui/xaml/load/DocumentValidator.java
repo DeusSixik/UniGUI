@@ -3,32 +3,15 @@ package dev.sixik.unigui.xaml.load;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.display.TextWidget;
 import dev.sixik.unigui.widgets.interaction.Button;
-import dev.sixik.unigui.xaml.SourceLocation;
-import dev.sixik.unigui.xaml.UiContent;
-import dev.sixik.unigui.xaml.UiDiagnostic;
-import dev.sixik.unigui.xaml.UiDocument;
-import dev.sixik.unigui.xaml.UiNode;
-import dev.sixik.unigui.xaml.UiParseException;
-import dev.sixik.unigui.xaml.UiProperty;
-import dev.sixik.unigui.xaml.UiValue;
-import dev.sixik.unigui.xaml.XamlNamespaces;
-import dev.sixik.unigui.xaml.format.MarkupExtensions;
-import dev.sixik.unigui.xaml.format.XamlFormat;
+import dev.sixik.unigui.xaml.*;
 import dev.sixik.unigui.xaml.component.ComponentDefinition;
 import dev.sixik.unigui.xaml.component.Contract;
+import dev.sixik.unigui.xaml.format.MarkupExtensions;
+import dev.sixik.unigui.xaml.format.XamlFormat;
 import dev.sixik.unigui.xaml.logic.GraphCompiler;
-import dev.sixik.unigui.xaml.schema.LoadContext;
-import dev.sixik.unigui.xaml.schema.PropertyInfo;
-import dev.sixik.unigui.xaml.schema.Schema;
-import dev.sixik.unigui.xaml.schema.SlotInfo;
-import dev.sixik.unigui.xaml.schema.TypeInfo;
+import dev.sixik.unigui.xaml.schema.*;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Проверяет документ по схеме, не создавая ни одного виджета.
@@ -53,32 +36,6 @@ public final class DocumentValidator {
     private Contract contract;
 
     /**
-     * Результат проверки.
-     *
-     * @param document    разобранный документ; {@code null}, если текст синтаксически некорректен
-     * @param diagnostics найденные проблемы в порядке обхода документа
-     */
-    public record Result(UiDocument document, List<UiDiagnostic> diagnostics) {
-        public Result {
-            diagnostics = List.copyOf(diagnostics);
-        }
-
-        /**
-         * @return {@code true}, если документ разобран и проблем нет
-         */
-        public boolean valid() {
-            return document != null && diagnostics.isEmpty();
-        }
-
-        /**
-         * @return {@code true}, если есть хотя бы одна проблема
-         */
-        public boolean hasDiagnostics() {
-            return !diagnostics.isEmpty();
-        }
-    }
-
-    /**
      * Создаёт строгий валидатор со встроенными расширениями.
      *
      * @param schema реестр типов
@@ -99,6 +56,21 @@ public final class DocumentValidator {
         this.schema = schema;
         this.extensions = extensions == null ? MarkupExtensionRegistry.DEFAULT : extensions;
         this.strictAttributes = strictAttributes;
+    }
+
+    private static boolean isComponentDocument(UiNode root) {
+        return root.type().local().equals("Component")
+                && (root.type().namespace().isEmpty() || root.type().namespace().equals(Schema.UI_NAMESPACE));
+    }
+
+    private static boolean isElementForm(UiProperty property) {
+        return property.form() == UiProperty.Form.ELEMENT || property.value() instanceof UiValue.Elements;
+    }
+
+    private static boolean isIdProperty(UiProperty property) {
+        return property.owner() == null
+                && ID_NAMES.contains(property.name().local())
+                && (property.name().namespace().isEmpty() || XamlNamespaces.isLanguage(property.name().namespace()));
     }
 
     /**
@@ -137,11 +109,6 @@ public final class DocumentValidator {
         return new Result(document, run.problems);
     }
 
-    private static boolean isComponentDocument(UiNode root) {
-        return root.type().local().equals("Component")
-                && (root.type().namespace().isEmpty() || root.type().namespace().equals(Schema.UI_NAMESPACE));
-    }
-
     /**
      * Проверяет документ компонента: контракт и структуру ({@link ComponentDefinition}), тело как обычное поддерево
      * виджетов (где разрешены {@code {Param}} и {@code {Raise}}) и граф в мягком режиме, допускающем недособранность.
@@ -175,14 +142,30 @@ public final class DocumentValidator {
         return problems;
     }
 
-    private static boolean isElementForm(UiProperty property) {
-        return property.form() == UiProperty.Form.ELEMENT || property.value() instanceof UiValue.Elements;
-    }
+    /**
+     * Результат проверки.
+     *
+     * @param document    разобранный документ; {@code null}, если текст синтаксически некорректен
+     * @param diagnostics найденные проблемы в порядке обхода документа
+     */
+    public record Result(UiDocument document, List<UiDiagnostic> diagnostics) {
+        public Result {
+            diagnostics = List.copyOf(diagnostics);
+        }
 
-    private static boolean isIdProperty(UiProperty property) {
-        return property.owner() == null
-                && ID_NAMES.contains(property.name().local())
-                && (property.name().namespace().isEmpty() || XamlNamespaces.isLanguage(property.name().namespace()));
+        /**
+         * @return {@code true}, если документ разобран и проблем нет
+         */
+        public boolean valid() {
+            return document != null && diagnostics.isEmpty();
+        }
+
+        /**
+         * @return {@code true}, если есть хотя бы одна проблема
+         */
+        public boolean hasDiagnostics() {
+            return !diagnostics.isEmpty();
+        }
     }
 
     private final class Run {
@@ -447,18 +430,6 @@ public final class DocumentValidator {
             return parent;
         }
 
-        /**
-         * Ошибка разбора стиля вместе с позицией: проверка собирает все проблемы, а не останавливается на первой.
-         */
-        private static final class StyleProblem extends RuntimeException {
-            private final SourceLocation at;
-
-            private StyleProblem(SourceLocation at, String message) {
-                super(message);
-                this.at = at;
-            }
-        }
-
         private void resource(UiNode entry, Map<String, String> entries, Map<String, StyleDef> styles) {
             if (entry.type().local().equals("Style") && (entry.type().namespace().isEmpty()
                     || entry.type().namespace().equals(Schema.UI_NAMESPACE))) {
@@ -529,13 +500,13 @@ public final class DocumentValidator {
             }
         }
 
-        // -------------------------------------------------------------- экран
-
         boolean isScreen(UiNode root) {
             return (root.type().namespace().isEmpty() || root.type().namespace().equals(Schema.UI_NAMESPACE))
                     && SCREEN_NAMES.contains(ScreenConfig.normalize(root.type().local()))
                     && !schema.contains(root.type());
         }
+
+        // -------------------------------------------------------------- экран
 
         void screen(UiNode node) {
             ResourceScope scope = resources(node, ResourceScope.EMPTY);
@@ -615,6 +586,18 @@ public final class DocumentValidator {
                 ScreenConfig.read(attributes);
             } catch (XamlLoadException failure) {
                 problems.addAll(failure.diagnostics());
+            }
+        }
+
+        /**
+         * Ошибка разбора стиля вместе с позицией: проверка собирает все проблемы, а не останавливается на первой.
+         */
+        private static final class StyleProblem extends RuntimeException {
+            private final SourceLocation at;
+
+            private StyleProblem(SourceLocation at, String message) {
+                super(message);
+                this.at = at;
             }
         }
     }

@@ -1,21 +1,13 @@
 package dev.sixik.unigui.widgets.containers;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiSection;
-
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.layout.LayoutConstraints;
-import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.api.style.Style;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
+import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.WidgetStyles;
 import dev.sixik.unigui.widgets.display.Label;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
 
 /**
  * Готовая card-like оболочка для небольших панелей интерфейса.
@@ -80,16 +72,6 @@ public class View extends Box {
     }
 
     /**
-     * Возвращает стандартный стиль поверхности карточки, уступающий стилям темы и экземпляра.
-     *
-     * @return стандартные значения оформления компонента {@code View}
-     */
-    @Override
-    protected Style defaultStyle() {
-        return WidgetStyles.View.DEFAULT;
-    }
-
-    /**
      * Создаёт view с заданным заголовком.
      *
      * @param title текст заголовка; {@code null} превращается в пустую строку
@@ -97,6 +79,16 @@ public class View extends Box {
     public View(String title) {
         this();
         title(title);
+    }
+
+    /**
+     * Возвращает стандартный стиль поверхности карточки, уступающий стилям темы и экземпляра.
+     *
+     * @return стандартные значения оформления компонента {@code View}
+     */
+    @Override
+    protected Style defaultStyle() {
+        return WidgetStyles.View.DEFAULT;
     }
 
     /**

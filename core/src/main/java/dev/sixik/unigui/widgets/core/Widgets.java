@@ -4,87 +4,19 @@ import dev.sixik.unigui.api.render.TextureHandle;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.caching.CachedSubtreeWidget;
-import dev.sixik.unigui.widgets.containers.Border;
-import dev.sixik.unigui.widgets.containers.Box;
-import dev.sixik.unigui.widgets.containers.DockPanel;
-import dev.sixik.unigui.widgets.containers.FlexBox;
-import dev.sixik.unigui.widgets.containers.GridBox;
-import dev.sixik.unigui.widgets.containers.HBox;
-import dev.sixik.unigui.widgets.containers.PanelRowWidget;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
-import dev.sixik.unigui.widgets.containers.ScrollView;
-import dev.sixik.unigui.widgets.containers.SettingRow;
-import dev.sixik.unigui.widgets.containers.SplitPanel;
-import dev.sixik.unigui.widgets.containers.StackPanel;
-import dev.sixik.unigui.widgets.containers.VBox;
-import dev.sixik.unigui.widgets.containers.View;
-import dev.sixik.unigui.widgets.containers.WrapPanel;
+import dev.sixik.unigui.widgets.containers.*;
 import dev.sixik.unigui.widgets.data.VirtualListView;
 import dev.sixik.unigui.widgets.data.VirtualTableView;
-import dev.sixik.unigui.widgets.display.CanvasWidget;
-import dev.sixik.unigui.widgets.display.Chart;
-import dev.sixik.unigui.widgets.display.ImageView;
-import dev.sixik.unigui.widgets.display.Label;
-import dev.sixik.unigui.widgets.display.Path;
-import dev.sixik.unigui.widgets.display.RichTextView;
-import dev.sixik.unigui.widgets.display.Separator;
-import dev.sixik.unigui.widgets.display.Shape;
-import dev.sixik.unigui.widgets.display.Sparkline;
-import dev.sixik.unigui.widgets.display.Text;
-import dev.sixik.unigui.widgets.display.TextBlock;
-import dev.sixik.unigui.widgets.display.TextureWidget;
-import dev.sixik.unigui.widgets.feedback.ContextMenu;
-import dev.sixik.unigui.widgets.feedback.LoadingIndicator;
-import dev.sixik.unigui.widgets.feedback.NotificationView;
-import dev.sixik.unigui.widgets.feedback.OverlayLayer;
-import dev.sixik.unigui.widgets.feedback.Popup;
-import dev.sixik.unigui.widgets.feedback.ProgressBar;
-import dev.sixik.unigui.widgets.feedback.Spinner;
-import dev.sixik.unigui.widgets.feedback.Toast;
-import dev.sixik.unigui.widgets.feedback.Tooltip;
-import dev.sixik.unigui.widgets.feedback.WindowWidget;
+import dev.sixik.unigui.widgets.display.*;
+import dev.sixik.unigui.widgets.feedback.*;
 import dev.sixik.unigui.widgets.graph.GraphView;
 import dev.sixik.unigui.widgets.graph.NodeGraph;
-import dev.sixik.unigui.widgets.interaction.Button;
-import dev.sixik.unigui.widgets.interaction.Checkbox;
-import dev.sixik.unigui.widgets.interaction.CodeEditor;
-import dev.sixik.unigui.widgets.interaction.ColorPicker;
-import dev.sixik.unigui.widgets.interaction.ComboBox;
-import dev.sixik.unigui.widgets.interaction.DatePicker;
-import dev.sixik.unigui.widgets.interaction.DropDownBox;
-import dev.sixik.unigui.widgets.interaction.IconButton;
-import dev.sixik.unigui.widgets.interaction.NumberField;
-import dev.sixik.unigui.widgets.interaction.PasswordField;
-import dev.sixik.unigui.widgets.interaction.RadioButton;
-import dev.sixik.unigui.widgets.interaction.RadioGroup;
-import dev.sixik.unigui.widgets.interaction.ScrollBar;
-import dev.sixik.unigui.widgets.interaction.SearchField;
-import dev.sixik.unigui.widgets.interaction.Slider;
-import dev.sixik.unigui.widgets.interaction.TextArea;
-import dev.sixik.unigui.widgets.interaction.TextField;
-import dev.sixik.unigui.widgets.interaction.TextInput;
-import dev.sixik.unigui.widgets.interaction.TimeSpanField;
-import dev.sixik.unigui.widgets.interaction.ToggleButton;
-import dev.sixik.unigui.widgets.interaction.ToggleSwitch;
-import dev.sixik.unigui.widgets.interaction.ToggleToolButton;
-import dev.sixik.unigui.widgets.interaction.ToolButton;
-import dev.sixik.unigui.widgets.interaction.TreeListPicker;
-import dev.sixik.unigui.widgets.interaction.XmlCodeEditor;
-import dev.sixik.unigui.widgets.navigation.Accordion;
-import dev.sixik.unigui.widgets.navigation.Breadcrumb;
-import dev.sixik.unigui.widgets.navigation.BreadcrumbItem;
-import dev.sixik.unigui.widgets.navigation.Carousel;
-import dev.sixik.unigui.widgets.navigation.ExpandablePanel;
-import dev.sixik.unigui.widgets.navigation.Menu;
-import dev.sixik.unigui.widgets.navigation.MenuBar;
-import dev.sixik.unigui.widgets.navigation.PageView;
-import dev.sixik.unigui.widgets.navigation.TabControl;
-import dev.sixik.unigui.widgets.navigation.ToolBar;
-import dev.sixik.unigui.widgets.navigation.TreeList;
-import dev.sixik.unigui.widgets.navigation.TreeView;
-import dev.sixik.unigui.widgets.navigation.TreeViewNode;
+import dev.sixik.unigui.widgets.interaction.*;
+import dev.sixik.unigui.widgets.navigation.*;
 
-/** Concise factory entry points for the built-in retained widgets. */
+/**
+ * Concise factory entry points for the built-in retained widgets.
+ */
 public final class Widgets {
     private Widgets() {
     }
@@ -201,12 +133,16 @@ public final class Widgets {
         return new Text(text);
     }
 
-    /** Generic display text; use label(...) for a focus-target caption. */
+    /**
+     * Generic display text; use label(...) for a focus-target caption.
+     */
     public static Text text(RichText text) {
         return new Text(text);
     }
 
-    /** Caption text that can be associated with a focus target via Label.focusTarget(...). */
+    /**
+     * Caption text that can be associated with a focus target via Label.focusTarget(...).
+     */
     public static Label label(String text) {
         return new Label(text);
     }

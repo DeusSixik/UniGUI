@@ -7,35 +7,14 @@ import dev.sixik.unigui.api.input.FocusManager;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
-
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
 import java.util.Comparator;
 import java.util.List;
 
 public final class DefaultFocusManager implements FocusManager {
     private static final float DIRECTION_EPSILON = 0.001f;
     private Widget focusedWidget;
-
-    @Override
-    public Widget focusedWidget() {
-        return focusedWidget;
-    }
-
-    @Override
-    public void requestFocus(Widget widget) {
-        if (widget != null && (!widget.focusable() || !focusPathEnabled(widget))) return;
-        if (focusedWidget == widget) return;
-
-        Widget previous = focusedWidget;
-        focusedWidget = widget;
-
-        if (previous != null) {
-            previous.handle(new FocusLostEvent(previous, widget));
-        }
-        if (widget != null) {
-            widget.handle(new FocusGainedEvent(widget, previous));
-        }
-    }
 
     /**
      * Checks whether keyboard focus can reach the widget through its ancestors.
@@ -48,76 +27,6 @@ public final class DefaultFocusManager implements FocusManager {
             if (!ancestor.enabled() || ancestor.visibility() != Visibility.VISIBLE) return false;
         }
         return true;
-    }
-
-    @Override
-    public boolean moveFocus(Widget root, int direction) {
-        if (root == null || direction == 0) return false;
-
-        Widget traversalRoot = traversalRoot(root);
-        List<IndexedWidget> indexed = new ObjectArrayList<>();
-        collectFocusable(traversalRoot, indexed, new int[]{0});
-        if (indexed.isEmpty()) {
-            clearFocus();
-            return false;
-        }
-
-        indexed.sort(Comparator
-                .comparingInt((IndexedWidget item) -> item.widget.focusOrder())
-                .thenComparingInt(item -> item.index));
-
-        int currentIndex = indexOf(indexed, focusedWidget);
-        int nextIndex;
-        if (currentIndex < 0) {
-            nextIndex = direction > 0 ? 0 : indexed.size() - 1;
-        } else {
-            nextIndex = Math.floorMod(currentIndex + (direction > 0 ? 1 : -1), indexed.size());
-        }
-        requestFocus(indexed.get(nextIndex).widget);
-        return true;
-    }
-
-    @Override
-    public boolean focusDirectional(Widget root, FocusDirection direction) {
-        if (root == null || direction == null) return false;
-
-        Widget traversalRoot = traversalRoot(root);
-        List<IndexedWidget> indexed = new ObjectArrayList<>();
-        collectFocusable(traversalRoot, indexed, new int[]{0});
-        if (indexed.isEmpty()) {
-            clearFocus();
-            return false;
-        }
-
-        Widget current = indexed.stream()
-                .map(IndexedWidget::widget)
-                .filter(widget -> widget == focusedWidget)
-                .findFirst()
-                .orElse(null);
-        IndexedWidget next = current == null
-                ? firstDirectionalCandidate(indexed, direction)
-                : bestDirectionalCandidate(indexed, current, direction);
-        if (next == null || next.widget == focusedWidget) {
-            return false;
-        }
-
-        requestFocus(next.widget);
-        return focusedWidget == next.widget;
-    }
-
-    private Widget traversalRoot(Widget fallbackRoot) {
-        Widget focused = focusedWidget;
-        Widget nearestScope = null;
-        while (focused != null) {
-            if (focused.focusScope()) {
-                nearestScope = focused;
-            }
-            if (focused == fallbackRoot) {
-                return nearestScope == null ? fallbackRoot : nearestScope;
-            }
-            focused = focused.parent();
-        }
-        return fallbackRoot;
     }
 
     private static void collectFocusable(Widget widget, List<IndexedWidget> output, int[] index) {
@@ -215,10 +124,102 @@ public final class DefaultFocusManager implements FocusManager {
         return bounds.y() + bounds.height() * 0.5f;
     }
 
+    @Override
+    public Widget focusedWidget() {
+        return focusedWidget;
+    }
+
+    @Override
+    public void requestFocus(Widget widget) {
+        if (widget != null && (!widget.focusable() || !focusPathEnabled(widget))) return;
+        if (focusedWidget == widget) return;
+
+        Widget previous = focusedWidget;
+        focusedWidget = widget;
+
+        if (previous != null) {
+            previous.handle(new FocusLostEvent(previous, widget));
+        }
+        if (widget != null) {
+            widget.handle(new FocusGainedEvent(widget, previous));
+        }
+    }
+
+    @Override
+    public boolean moveFocus(Widget root, int direction) {
+        if (root == null || direction == 0) return false;
+
+        Widget traversalRoot = traversalRoot(root);
+        List<IndexedWidget> indexed = new ObjectArrayList<>();
+        collectFocusable(traversalRoot, indexed, new int[]{0});
+        if (indexed.isEmpty()) {
+            clearFocus();
+            return false;
+        }
+
+        indexed.sort(Comparator
+                .comparingInt((IndexedWidget item) -> item.widget.focusOrder())
+                .thenComparingInt(item -> item.index));
+
+        int currentIndex = indexOf(indexed, focusedWidget);
+        int nextIndex;
+        if (currentIndex < 0) {
+            nextIndex = direction > 0 ? 0 : indexed.size() - 1;
+        } else {
+            nextIndex = Math.floorMod(currentIndex + (direction > 0 ? 1 : -1), indexed.size());
+        }
+        requestFocus(indexed.get(nextIndex).widget);
+        return true;
+    }
+
+    @Override
+    public boolean focusDirectional(Widget root, FocusDirection direction) {
+        if (root == null || direction == null) return false;
+
+        Widget traversalRoot = traversalRoot(root);
+        List<IndexedWidget> indexed = new ObjectArrayList<>();
+        collectFocusable(traversalRoot, indexed, new int[]{0});
+        if (indexed.isEmpty()) {
+            clearFocus();
+            return false;
+        }
+
+        Widget current = indexed.stream()
+                .map(IndexedWidget::widget)
+                .filter(widget -> widget == focusedWidget)
+                .findFirst()
+                .orElse(null);
+        IndexedWidget next = current == null
+                ? firstDirectionalCandidate(indexed, direction)
+                : bestDirectionalCandidate(indexed, current, direction);
+        if (next == null || next.widget == focusedWidget) {
+            return false;
+        }
+
+        requestFocus(next.widget);
+        return focusedWidget == next.widget;
+    }
+
+    private Widget traversalRoot(Widget fallbackRoot) {
+        Widget focused = focusedWidget;
+        Widget nearestScope = null;
+        while (focused != null) {
+            if (focused.focusScope()) {
+                nearestScope = focused;
+            }
+            if (focused == fallbackRoot) {
+                return nearestScope == null ? fallbackRoot : nearestScope;
+            }
+            focused = focused.parent();
+        }
+        return fallbackRoot;
+    }
+
     private record IndexedWidget(Widget widget, int index) {
     }
 
-    private record DirectionalScore(float primary, float minor, int focusOrder, int index) implements Comparable<DirectionalScore> {
+    private record DirectionalScore(float primary, float minor, int focusOrder,
+                                    int index) implements Comparable<DirectionalScore> {
         @Override
         public int compareTo(DirectionalScore other) {
             int primaryCompare = Float.compare(primary, other.primary);

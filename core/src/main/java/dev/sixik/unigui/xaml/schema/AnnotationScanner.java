@@ -6,17 +6,7 @@ import dev.sixik.unigui.xaml.XamlProperty;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
+import java.util.*;
 import java.util.function.Function;
 
 /**
@@ -29,6 +19,10 @@ import java.util.function.Function;
  * объявление предка.</p>
  */
 final class AnnotationScanner {
+    private static final Comparator<Method> STABLE_ORDER = Comparator
+            .comparing(Method::getName)
+            .thenComparing(method -> method.getParameterTypes().length == 0
+                    ? "" : method.getParameterTypes()[0].getName());
     /**
      * Что объявлено именно в этом классе, без учёта предков.
      */
@@ -38,18 +32,12 @@ final class AnnotationScanner {
             return declaredIn(type);
         }
     };
-
     private static final ClassValue<List<PropertyInfo<Widget, ?>>> CACHE = new ClassValue<>() {
         @Override
         protected List<PropertyInfo<Widget, ?>> computeValue(Class<?> type) {
             return List.copyOf(scanUncached(type));
         }
     };
-
-    private static final Comparator<Method> STABLE_ORDER = Comparator
-            .comparing(Method::getName)
-            .thenComparing(method -> method.getParameterTypes().length == 0
-                    ? "" : method.getParameterTypes()[0].getName());
 
     private AnnotationScanner() {
     }

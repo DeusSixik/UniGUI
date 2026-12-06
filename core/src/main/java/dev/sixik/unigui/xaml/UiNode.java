@@ -2,12 +2,7 @@ package dev.sixik.unigui.xaml;
 
 import dev.sixik.unigui.xaml.format.MarkupExtensions;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 
 /**
  * Элемент дерева разметки: тип, свойства и содержимое.
@@ -20,11 +15,11 @@ import java.util.Optional;
  * {@link #sameStructure(UiNode)}.</p>
  */
 public final class UiNode implements UiContent {
-    private UiName type;
-    private SourceLocation location = SourceLocation.UNKNOWN;
     private final Map<String, String> namespaces = new LinkedHashMap<>();
     private final List<UiProperty> properties = new ArrayList<>();
     private final List<UiContent> content = new ArrayList<>();
+    private UiName type;
+    private SourceLocation location = SourceLocation.UNKNOWN;
 
     /**
      * Создаёт узел указанного типа.
@@ -43,6 +38,81 @@ public final class UiNode implements UiContent {
      */
     public static UiNode of(String typeName) {
         return new UiNode(UiName.of(typeName));
+    }
+
+    private static boolean contentSame(List<UiContent> left, List<UiContent> right) {
+        List<UiContent> a = significant(left);
+        List<UiContent> b = significant(right);
+        if (a.size() != b.size()) return false;
+        for (int i = 0; i < a.size(); i++) {
+            UiContent x = a.get(i);
+            UiContent y = b.get(i);
+            if (x instanceof UiNode nx) {
+                if (!(y instanceof UiNode ny) || !nx.sameStructure(ny)) return false;
+            } else if (!x.equals(y)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Приводит содержимое к виду, пригодному для сравнения. Если рядом с текстом есть элементы или комментарии,
+     * пробельный текст между ними — форматирование и отбрасывается, а пробелы по краям значимого текста обрезаются.
+     * Текст без соседей-элементов сравнивается как есть.
+     */
+    private static List<UiContent> significant(List<UiContent> items) {
+        boolean structural = false;
+        for (UiContent item : items) {
+            if (!(item instanceof UiContent.Text)) {
+                structural = true;
+                break;
+            }
+        }
+        if (!structural) return items;
+        List<UiContent> result = new ArrayList<>(items.size());
+        for (UiContent item : items) {
+            if (item instanceof UiContent.Text text) {
+                if (!text.blank()) result.add(new UiContent.Text(text.value().trim()));
+            } else {
+                result.add(item);
+            }
+        }
+        return result;
+    }
+
+    private static boolean valueSame(UiValue left, UiValue right) {
+        if (left instanceof UiValue.Elements a && right instanceof UiValue.Elements b) {
+            return contentSame(a.content(), b.content());
+        }
+        if (left instanceof UiValue.Extension a && right instanceof UiValue.Extension b) {
+            if (!a.name().sameAs(b.name()) || a.positional().size() != b.positional().size()
+                    || !a.named().keySet().equals(b.named().keySet())) {
+                return false;
+            }
+            for (int i = 0; i < a.positional().size(); i++) {
+                if (!valueSame(a.positional().get(i), b.positional().get(i))) return false;
+            }
+            for (Map.Entry<String, UiValue> entry : a.named().entrySet()) {
+                if (!valueSame(entry.getValue(), b.named().get(entry.getKey()))) return false;
+            }
+            return true;
+        }
+        return left.equals(right);
+    }
+
+    private static UiValue copyValue(UiValue value) {
+        if (value instanceof UiValue.Elements elements) {
+            List<UiContent> copy = new ArrayList<>(elements.content().size());
+            for (UiContent item : elements.content()) copy.add(item instanceof UiNode node ? node.copy() : item);
+            return new UiValue.Elements(copy);
+        }
+        return value;
+    }
+
+    private static UiName require(UiName type) {
+        if (type == null) throw new IllegalArgumentException("node type must not be null");
+        return type;
     }
 
     /**
@@ -352,81 +422,6 @@ public final class UiNode implements UiContent {
             if (!left.sameKey(right) || !valueSame(left.value(), right.value())) return false;
         }
         return contentSame(content, other.content);
-    }
-
-    private static boolean contentSame(List<UiContent> left, List<UiContent> right) {
-        List<UiContent> a = significant(left);
-        List<UiContent> b = significant(right);
-        if (a.size() != b.size()) return false;
-        for (int i = 0; i < a.size(); i++) {
-            UiContent x = a.get(i);
-            UiContent y = b.get(i);
-            if (x instanceof UiNode nx) {
-                if (!(y instanceof UiNode ny) || !nx.sameStructure(ny)) return false;
-            } else if (!x.equals(y)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * Приводит содержимое к виду, пригодному для сравнения. Если рядом с текстом есть элементы или комментарии,
-     * пробельный текст между ними — форматирование и отбрасывается, а пробелы по краям значимого текста обрезаются.
-     * Текст без соседей-элементов сравнивается как есть.
-     */
-    private static List<UiContent> significant(List<UiContent> items) {
-        boolean structural = false;
-        for (UiContent item : items) {
-            if (!(item instanceof UiContent.Text)) {
-                structural = true;
-                break;
-            }
-        }
-        if (!structural) return items;
-        List<UiContent> result = new ArrayList<>(items.size());
-        for (UiContent item : items) {
-            if (item instanceof UiContent.Text text) {
-                if (!text.blank()) result.add(new UiContent.Text(text.value().trim()));
-            } else {
-                result.add(item);
-            }
-        }
-        return result;
-    }
-
-    private static boolean valueSame(UiValue left, UiValue right) {
-        if (left instanceof UiValue.Elements a && right instanceof UiValue.Elements b) {
-            return contentSame(a.content(), b.content());
-        }
-        if (left instanceof UiValue.Extension a && right instanceof UiValue.Extension b) {
-            if (!a.name().sameAs(b.name()) || a.positional().size() != b.positional().size()
-                    || !a.named().keySet().equals(b.named().keySet())) {
-                return false;
-            }
-            for (int i = 0; i < a.positional().size(); i++) {
-                if (!valueSame(a.positional().get(i), b.positional().get(i))) return false;
-            }
-            for (Map.Entry<String, UiValue> entry : a.named().entrySet()) {
-                if (!valueSame(entry.getValue(), b.named().get(entry.getKey()))) return false;
-            }
-            return true;
-        }
-        return left.equals(right);
-    }
-
-    private static UiValue copyValue(UiValue value) {
-        if (value instanceof UiValue.Elements elements) {
-            List<UiContent> copy = new ArrayList<>(elements.content().size());
-            for (UiContent item : elements.content()) copy.add(item instanceof UiNode node ? node.copy() : item);
-            return new UiValue.Elements(copy);
-        }
-        return value;
-    }
-
-    private static UiName require(UiName type) {
-        if (type == null) throw new IllegalArgumentException("node type must not be null");
-        return type;
     }
 
     @Override

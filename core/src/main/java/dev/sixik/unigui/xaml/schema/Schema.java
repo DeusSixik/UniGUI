@@ -1,19 +1,14 @@
 package dev.sixik.unigui.xaml.schema;
 
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.containers.PanelWidget;
 import dev.sixik.unigui.widgets.containers.ScrollView;
 import dev.sixik.unigui.xaml.UiName;
+import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.xaml.schema.builtin.BuiltInTypes;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
@@ -42,6 +37,8 @@ public final class Schema {
     private final Map<String, Entry> entries = new ConcurrentHashMap<>();
     private final Map<String, String> attached = new java.util.concurrent.ConcurrentHashMap<>();
     private final Map<String, String> aliases = new ConcurrentHashMap<>();
+    private volatile Map<Class<?>, TypeInfo<?>> classIndex;
+    private volatile int classIndexSize = -1;
 
     /**
      * Создаёт пустой реестр.
@@ -90,6 +87,42 @@ public final class Schema {
         return UiName.of(UI_NAMESPACE, local);
     }
 
+    private static <T extends Widget> Supplier<T> constructorFactory(Class<T> type) {
+        java.lang.reflect.Constructor<T> constructor;
+        try {
+            constructor = type.getDeclaredConstructor();
+        } catch (NoSuchMethodException failure) {
+            throw new IllegalArgumentException("Annotated widget " + type.getName()
+                    + " must have a no-arg constructor or an explicit factory", failure);
+        }
+        constructor.setAccessible(true);
+        return () -> {
+            try {
+                return constructor.newInstance();
+            } catch (ReflectiveOperationException failure) {
+                throw new IllegalStateException("Cannot instantiate annotated widget " + type.getName(), failure);
+            }
+        };
+    }
+
+    private static String categoryFor(Class<?> type) {
+        String packageName = type.getPackageName();
+        if (packageName.contains(".widgets.containers")) return "Containers";
+        if (packageName.contains(".widgets.display")) return "Display";
+        if (packageName.contains(".widgets.interaction")) return "Controls";
+        if (packageName.contains(".widgets.feedback")) return "Feedback";
+        return "Widgets";
+    }
+
+    private static String key(String namespace, String local) {
+        String ns = namespace == null || namespace.isEmpty() ? UI_NAMESPACE : namespace;
+        return ns + '\u0000' + local;
+    }
+
+    private static String local(String key) {
+        return key.substring(key.indexOf('\u0000') + 1);
+    }
+
     /**
      * Определяет встроенный тип.
      *
@@ -100,6 +133,13 @@ public final class Schema {
     public Schema define(String name, Supplier<TypeInfo<?>> definition) {
         return define(UI_NAMESPACE, name, definition);
     }
+
+    /**
+     * Находит тип по имени из документа.
+     *
+     * @param name имя с namespace; пустой namespace означает {@link #UI_NAMESPACE}
+     * @return схема типа, построенная при первом обращении
+     */
 
     /**
      * Определяет тип в произвольном пространстве имён.
@@ -168,33 +208,6 @@ public final class Schema {
         });
     }
 
-    private static <T extends Widget> Supplier<T> constructorFactory(Class<T> type) {
-        java.lang.reflect.Constructor<T> constructor;
-        try {
-            constructor = type.getDeclaredConstructor();
-        } catch (NoSuchMethodException failure) {
-            throw new IllegalArgumentException("Annotated widget " + type.getName()
-                    + " must have a no-arg constructor or an explicit factory", failure);
-        }
-        constructor.setAccessible(true);
-        return () -> {
-            try {
-                return constructor.newInstance();
-            } catch (ReflectiveOperationException failure) {
-                throw new IllegalStateException("Cannot instantiate annotated widget " + type.getName(), failure);
-            }
-        };
-    }
-
-    private static String categoryFor(Class<?> type) {
-        String packageName = type.getPackageName();
-        if (packageName.contains(".widgets.containers")) return "Containers";
-        if (packageName.contains(".widgets.display")) return "Display";
-        if (packageName.contains(".widgets.interaction")) return "Controls";
-        if (packageName.contains(".widgets.feedback")) return "Feedback";
-        return "Widgets";
-    }
-
     /**
      * Добавляет альтернативное имя для уже определённого встроенного типа.
      *
@@ -214,12 +227,6 @@ public final class Schema {
         return this;
     }
 
-    /**
-     * Находит тип по имени из документа.
-     *
-     * @param name имя с namespace; пустой namespace означает {@link #UI_NAMESPACE}
-     * @return схема типа, построенная при первом обращении
-     */
     /**
      * Объявляет attached-свойство: запись {@code Grid.Row="1"} на потомке означает свойство {@code gridRow} самого
      * потомка. Владелец ({@code Grid}) нужен только как читаемое имя, виджет с таким именем не обязателен.
@@ -283,9 +290,6 @@ public final class Schema {
         return Optional.empty();
     }
 
-    private volatile Map<Class<?>, TypeInfo<?>> classIndex;
-    private volatile int classIndexSize = -1;
-
     private Map<Class<?>, TypeInfo<?>> classIndex() {
         Map<Class<?>, TypeInfo<?>> current = classIndex;
         if (current != null && classIndexSize == entries.size()) return current;
@@ -334,15 +338,6 @@ public final class Schema {
         aliases.entrySet().stream().sorted(Map.Entry.comparingByKey())
                 .forEach(entry -> result.put(local(entry.getKey()), local(entry.getValue())));
         return Collections.unmodifiableMap(result);
-    }
-
-    private static String key(String namespace, String local) {
-        String ns = namespace == null || namespace.isEmpty() ? UI_NAMESPACE : namespace;
-        return ns + '\u0000' + local;
-    }
-
-    private static String local(String key) {
-        return key.substring(key.indexOf('\u0000') + 1);
     }
 
     /**

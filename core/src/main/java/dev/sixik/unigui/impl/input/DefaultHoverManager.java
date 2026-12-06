@@ -16,6 +16,19 @@ public final class DefaultHoverManager implements HoverManager {
     private float lastLocalY;
     private int lastPointerId;
 
+    private static boolean hoverable(Widget widget) {
+        return widget != null && widget.visibility() == Visibility.VISIBLE && widget.enabled();
+    }
+
+    private static void dispatch(Widget target, WidgetEvent event) {
+        UIContext context = target.uiContext();
+        if (context == null) {
+            target.handle(event);
+        } else {
+            context.routedEvents().dispatch(event);
+        }
+    }
+
     @Override
     public Widget hoveredWidget() {
         return hoveredWidget;
@@ -50,18 +63,5 @@ public final class DefaultHoverManager implements HoverManager {
         if (previous == null) return;
         hoveredWidget = null;
         dispatch(previous, new PointerExitedEvent(previous, lastRootX, lastRootY, lastLocalX, lastLocalY, lastPointerId));
-    }
-
-    private static boolean hoverable(Widget widget) {
-        return widget != null && widget.visibility() == Visibility.VISIBLE && widget.enabled();
-    }
-
-    private static void dispatch(Widget target, WidgetEvent event) {
-        UIContext context = target.uiContext();
-        if (context == null) {
-            target.handle(event);
-        } else {
-            context.routedEvents().dispatch(event);
-        }
     }
 }

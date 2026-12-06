@@ -12,13 +12,7 @@ import dev.sixik.unigui.xaml.schema.SchemaContributions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Короткий вход для загрузки XAML-документов в дерево виджетов.

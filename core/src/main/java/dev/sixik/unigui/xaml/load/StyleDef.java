@@ -1,11 +1,6 @@
 package dev.sixik.unigui.xaml.load;
 
-import dev.sixik.unigui.xaml.SourceLocation;
-import dev.sixik.unigui.xaml.UiName;
-import dev.sixik.unigui.xaml.UiNode;
-import dev.sixik.unigui.xaml.UiProperty;
-import dev.sixik.unigui.xaml.UiValue;
-import dev.sixik.unigui.xaml.XamlNamespaces;
+import dev.sixik.unigui.xaml.*;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,16 +33,6 @@ import java.util.function.BiFunction;
  * @param location   позиция в документе
  */
 public record StyleDef(String key, UiName targetType, String basedOn, List<Setter> setters, SourceLocation location) {
-    /**
-     * Одно значение свойства.
-     *
-     * @param name     имя свойства виджета
-     * @param value    значение: текст, привязка или команда
-     * @param location позиция в документе
-     */
-    public record Setter(String name, UiValue value, SourceLocation location) {
-    }
-
     public StyleDef {
         setters = List.copyOf(setters);
     }
@@ -138,5 +123,15 @@ public record StyleDef(String key, UiName targetType, String basedOn, List<Sette
             return key.text().trim();
         }
         return null;
+    }
+
+    /**
+     * Одно значение свойства.
+     *
+     * @param name     имя свойства виджета
+     * @param value    значение: текст, привязка или команда
+     * @param location позиция в документе
+     */
+    public record Setter(String name, UiValue value, SourceLocation location) {
     }
 }

@@ -1,17 +1,16 @@
 package dev.sixik.unigui.widgets.display;
 
-import dev.sixik.unigui.api.render.TextureHandle;
-import dev.sixik.unigui.xaml.XamlWidget;
-import dev.sixik.unigui.api.style.StyleIds;
 import dev.sixik.unigui.api.docs.AiDoc;
 import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
 import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
 import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.render.TextureHandle;
+import dev.sixik.unigui.api.style.StyleIds;
+import dev.sixik.unigui.xaml.XamlWidget;
 
-/** Совместимое имя {@link TextureWidget}; для нового кода предпочтителен {@link TextureWidget}. */
+/**
+ * Совместимое имя {@link TextureWidget}; для нового кода предпочтителен {@link TextureWidget}.
+ */
 @AiDoc(
         summary = "Texture display widget presenting static images, icons, or animated sprites with scale modes.",
         purpose = "Provides declarative image display widget extending TextureWidget.",

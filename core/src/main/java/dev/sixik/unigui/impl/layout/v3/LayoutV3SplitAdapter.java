@@ -1,30 +1,21 @@
 package dev.sixik.unigui.impl.layout.v3;
 
-import dev.sixik.unigui.api.layout.Align;
-import dev.sixik.unigui.api.layout.FlexDirection;
-import dev.sixik.unigui.api.layout.LayoutContext;
-import dev.sixik.unigui.api.layout.LayoutSize;
-import dev.sixik.unigui.api.layout.LayoutStyle;
-import dev.sixik.unigui.api.layout.PositionType;
-import dev.sixik.unigui.api.layout.SizeValue;
-import dev.sixik.unigui.api.layout.v3.LayoutInput;
-import dev.sixik.unigui.api.layout.v3.LayoutNode;
-import dev.sixik.unigui.api.layout.v3.LayoutNodeId;
-import dev.sixik.unigui.api.layout.v3.LayoutOutput;
-import dev.sixik.unigui.api.layout.v3.LayoutResult;
+import dev.sixik.unigui.api.layout.*;
+import dev.sixik.unigui.api.layout.v3.*;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.layout.SlotLayout;
-import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.containers.Splitter;
+import dev.sixik.unigui.widgets.core.Orientation;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
-import dev.sixik.unigui.widgets.containers.SplitPanel;
 
-/** V3-адаптер миграции для слотов панелей SplitPanel и абсолютной ручки разделителя. */
+/**
+ * V3-адаптер миграции для слотов панелей SplitPanel и абсолютной ручки разделителя.
+ */
 public final class LayoutV3SplitAdapter {
     private static final LayoutNodeId FIRST_ID = LayoutNodeId.of("first");
     private static final LayoutNodeId SECOND_ID = LayoutNodeId.of("second");

@@ -1,9 +1,8 @@
 package dev.sixik.unigui.xaml.bind;
 
-import dev.sixik.unigui.xaml.load.XamlLoadException;
-
 import dev.sixik.unigui.api.event.Event;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.xaml.load.XamlLoadException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -50,6 +49,12 @@ public final class XamlCommandRegistry {
      */
     public static XamlCommandRegistry none() {
         return NONE;
+    }
+
+    private static String normalizeName(String name) {
+        String normalized = name == null ? "" : name.trim();
+        if (normalized.isEmpty()) throw new IllegalArgumentException("XML command name must not be blank");
+        return normalized;
     }
 
     /**
@@ -122,11 +127,5 @@ public final class XamlCommandRegistry {
         command(name)
                 .orElseThrow(() -> new XamlLoadException("Unknown XML command '" + name + "'."))
                 .execute(source, event);
-    }
-
-    private static String normalizeName(String name) {
-        String normalized = name == null ? "" : name.trim();
-        if (normalized.isEmpty()) throw new IllegalArgumentException("XML command name must not be blank");
-        return normalized;
     }
 }

@@ -1,16 +1,8 @@
 package dev.sixik.unigui.widgets.map;
 
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
 import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.render.DrawScope;
@@ -20,12 +12,11 @@ import dev.sixik.unigui.api.render.TexturePlacement;
 import dev.sixik.unigui.api.viewport.Viewport2D;
 import dev.sixik.unigui.api.viewport.ViewportPoint;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.widgets.world.AnchorWidget;
 import dev.sixik.unigui.widgets.world.WorldCanvas;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import dev.sixik.unigui.widgets.interaction.Button;
 
 /**
  * Карточный/картографический виджет поверх {@link WorldCanvas}.
@@ -107,8 +98,6 @@ public class MapCanvas extends WorldCanvas {
 
     private static final float DEFAULT_MAP_WIDTH = 1024.0f;
     private static final float DEFAULT_MAP_HEIGHT = 512.0f;
-
-    private TextureHandle texture;
     private final MutableRect source = new MutableRect(0.0f, 0.0f, 1.0f, 1.0f);
     private final MutableColor tint = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
     private final MutableColor backgroundColor = new MutableColor(0.030f, 0.038f, 0.058f, 0.96f);
@@ -116,6 +105,7 @@ public class MapCanvas extends WorldCanvas {
     private final MutableColor borderColor = new MutableColor(0.30f, 0.42f, 0.68f, 0.82f);
     private final MutableColor gridColor = new MutableColor(0.22f, 0.32f, 0.48f, 0.28f);
     private final ObjectArrayList<MapMarkerHandle<?>> markers = new ObjectArrayList<>();
+    private TextureHandle texture;
     private MapProjection projection = MapProjection.identity();
     private float mapWidth = DEFAULT_MAP_WIDTH;
     private float mapHeight = DEFAULT_MAP_HEIGHT;
@@ -127,7 +117,7 @@ public class MapCanvas extends WorldCanvas {
     /**
      * Создает карту без texture с дефолтным размером {@code 1024 x 512}.
      */
-        @AiDoc(summary = "Constructs an empty MapCanvas with default 1024x512 map dimensions.")
+    @AiDoc(summary = "Constructs an empty MapCanvas with default 1024x512 map dimensions.")
     @WikiMethod(summary = "<key:map.canvas.method.ctorDefault>")
     public MapCanvas() {
         tint.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
@@ -146,7 +136,7 @@ public class MapCanvas extends WorldCanvas {
     /**
      * Создает карту с texture. Размер карты берется из texture.
      */
-        @AiDoc(summary = "Constructs a MapCanvas displaying the given texture with dimensions derived from the texture.")
+    @AiDoc(summary = "Constructs a MapCanvas displaying the given texture with dimensions derived from the texture.")
     @WikiMethod(summary = "<key:map.canvas.method.ctorTexture>")
     public MapCanvas(
             @WikiParameter(description = "<key:map.canvas.param.texture>")
@@ -162,7 +152,7 @@ public class MapCanvas extends WorldCanvas {
     /**
      * Создает карту с texture и явным размером в map-координатах.
      */
-        @AiDoc(summary = "Constructs a MapCanvas displaying a texture with explicit map width and height dimensions.")
+    @AiDoc(summary = "Constructs a MapCanvas displaying a texture with explicit map width and height dimensions.")
     @WikiMethod(summary = "<key:map.canvas.method.ctorTextureSize>")
     public MapCanvas(
             @WikiParameter(description = "<key:map.canvas.param.texture>")
@@ -177,11 +167,25 @@ public class MapCanvas extends WorldCanvas {
         mapSize(mapWidth, mapHeight);
     }
 
+    private static void attachMarkerAnchor(Widget widget, AnchorWidget anchor) {
+        if (widget instanceof MapMarker marker) {
+            marker.anchor(anchor);
+        }
+    }
+
+    private static float sanitizePositive(float value, float fallback) {
+        return Float.isFinite(value) && value > 0.0f ? value : fallback;
+    }
+
+    private static String normalizeId(String id) {
+        return id == null ? "" : id.trim();
+    }
+
     /**
      * Fluent override для установки готового viewport.
      */
     @Override
-        @AiDoc(summary = "Sets the 2D pan and zoom viewport model.")
+    @AiDoc(summary = "Sets the 2D pan and zoom viewport model.")
     @WikiMethod(summary = "<key:map.canvas.method.viewportModel>")
     @WikiReturn("<key:map.canvas.return.this>")
     public MapCanvas viewport(
@@ -196,7 +200,7 @@ public class MapCanvas extends WorldCanvas {
      * Fluent override для изменения pan offset без изменения zoom.
      */
     @Override
-        @AiDoc(summary = "Sets viewport center coordinates while maintaining current zoom.")
+    @AiDoc(summary = "Sets viewport center coordinates while maintaining current zoom.")
     @WikiMethod(summary = "<key:map.canvas.method.viewportCoords>")
     @WikiReturn("<key:map.canvas.return.this>")
     public MapCanvas viewport(
@@ -216,7 +220,7 @@ public class MapCanvas extends WorldCanvas {
      * масштаб map-координат в экранные пиксели.</p>
      */
     @Override
-        @AiDoc(summary = "Sets viewport center coordinates and zoom level simultaneously.")
+    @AiDoc(summary = "Sets viewport center coordinates and zoom level simultaneously.")
     @WikiMethod(summary = "<key:map.canvas.method.viewportCoordsZoom>")
     @WikiReturn("<key:map.canvas.return.this>")
     public MapCanvas viewport(
@@ -235,7 +239,7 @@ public class MapCanvas extends WorldCanvas {
      * Fluent override для ограничения zoom.
      */
     @Override
-        @AiDoc(summary = "Sets the allowed minimum and maximum zoom scale bounds.")
+    @AiDoc(summary = "Sets the allowed minimum and maximum zoom scale bounds.")
     @WikiMethod(summary = "<key:map.canvas.method.zoomRange>")
     @WikiReturn("<key:map.canvas.return.this>")
     public MapCanvas zoomRange(
@@ -250,10 +254,10 @@ public class MapCanvas extends WorldCanvas {
 
     /**
      * Fluent override для скорости wheel-pan.
-    */
+     */
     @Override
     @XamlProperty(value = "wheelPanStep", category = "Behavior", defaultValue = "32", description = "Viewport pan distance applied per wheel delta unit.")
-        @AiDoc(summary = "Sets the distance panned per mouse wheel click.")
+    @AiDoc(summary = "Sets the distance panned per mouse wheel click.")
     @WikiMethod(summary = "<key:map.canvas.method.wheelPanStep>")
     @WikiReturn("<key:map.canvas.return.this>")
     public MapCanvas wheelPanStep(
@@ -266,10 +270,10 @@ public class MapCanvas extends WorldCanvas {
 
     /**
      * Fluent override для шага Ctrl+wheel zoom.
-    */
+     */
     @Override
     @XamlProperty(value = "zoomStep", category = "Behavior", defaultValue = "1.1", description = "Multiplicative zoom factor applied per wheel delta unit.")
-        @AiDoc(summary = "Sets the zoom factor multiplier applied per mouse wheel step.")
+    @AiDoc(summary = "Sets the zoom factor multiplier applied per mouse wheel step.")
     @WikiMethod(summary = "<key:map.canvas.method.zoomStep>")
     @WikiReturn("<key:map.canvas.return.this>")
     public MapCanvas zoomStep(
@@ -283,7 +287,7 @@ public class MapCanvas extends WorldCanvas {
     /**
      * Texture, которая рисуется как поверхность карты; может быть {@code null}.
      */
-        @AiDoc(summary = "Returns the texture handle of the rendered map background.")
+    @AiDoc(summary = "Returns the texture handle of the rendered map background.")
     @WikiMethod(summary = "<key:map.canvas.method.textureGet>")
     @WikiReturn("<key:map.canvas.return.texture>")
     public TextureHandle texture() {
@@ -297,7 +301,7 @@ public class MapCanvas extends WorldCanvas {
      * {@link #mapColor()}.</p>
      */
     @XamlProperty(value = "texture", category = "Assets", defaultValue = "", description = "Texture resource id rendered as the map surface.")
-        @AiDoc(summary = "Sets the map background texture handle.")
+    @AiDoc(summary = "Sets the map background texture handle.")
     @WikiMethod(summary = "<key:map.canvas.method.textureSet>")
     @WikiReturn("<key:map.canvas.return.this>")
     public MapCanvas texture(
@@ -313,7 +317,7 @@ public class MapCanvas extends WorldCanvas {
     /**
      * UV/source rectangle texture. По умолчанию используется вся texture: {@code 0,0,1,1}.
      */
-        @AiDoc(summary = "Returns the normalized UV source rectangle of the map texture.")
+    @AiDoc(summary = "Returns the normalized UV source rectangle of the map texture.")
     @WikiMethod(summary = "<key:map.canvas.method.sourceGet>")
     @WikiReturn("<key:map.canvas.return.source>")
     public MutableRect source() {
@@ -323,7 +327,7 @@ public class MapCanvas extends WorldCanvas {
     /**
      * Задает UV/source rectangle texture.
      */
-        @AiDoc(summary = "Sets the normalized UV sub-region of the texture to display.")
+    @AiDoc(summary = "Sets the normalized UV sub-region of the texture to display.")
     @WikiMethod(summary = "<key:map.canvas.method.sourceSet>")
     @WikiReturn("<key:map.canvas.return.this>")
     public MapCanvas source(
@@ -343,7 +347,7 @@ public class MapCanvas extends WorldCanvas {
     /**
      * Tint для texture карты.
      */
-        @AiDoc(summary = "Returns the mutable tint color applied to the map texture.")
+    @AiDoc(summary = "Returns the mutable tint color applied to the map texture.")
     @WikiMethod(summary = "<key:map.canvas.method.tint>")
     @WikiReturn("<key:map.canvas.return.mutableColor>")
     public MutableColor tint() {
@@ -353,7 +357,7 @@ public class MapCanvas extends WorldCanvas {
     /**
      * Цвет фона всего виджета карты за пределами поверхности карты.
      */
-        @AiDoc(summary = "Returns the mutable background fill color rendered outside map bounds.")
+    @AiDoc(summary = "Returns the mutable background fill color rendered outside map bounds.")
     @WikiMethod(summary = "<key:map.canvas.method.backgroundColor>")
     @WikiReturn("<key:map.canvas.return.mutableColor>")
     public MutableColor backgroundColor() {
@@ -363,7 +367,7 @@ public class MapCanvas extends WorldCanvas {
     /**
      * Цвет поверхности карты, если texture не задана.
      */
-        @AiDoc(summary = "Returns the mutable fallback fill color used when no texture is loaded.")
+    @AiDoc(summary = "Returns the mutable fallback fill color used when no texture is loaded.")
     @WikiMethod(summary = "<key:map.canvas.method.mapColor>")
     @WikiReturn("<key:map.canvas.return.mutableColor>")
     public MutableColor mapColor() {
@@ -373,7 +377,7 @@ public class MapCanvas extends WorldCanvas {
     /**
      * Цвет рамки поверхности карты.
      */
-        @AiDoc(summary = "Returns the mutable border line color surrounding the map boundaries.")
+    @AiDoc(summary = "Returns the mutable border line color surrounding the map boundaries.")
     @WikiMethod(summary = "<key:map.canvas.method.borderColor>")
     @WikiReturn("<key:map.canvas.return.mutableColor>")
     public MutableColor borderColor() {
@@ -383,7 +387,7 @@ public class MapCanvas extends WorldCanvas {
     /**
      * Цвет debug/grid линий.
      */
-        @AiDoc(summary = "Returns the mutable line color of the coordinate grid overlay.")
+    @AiDoc(summary = "Returns the mutable line color of the coordinate grid overlay.")
     @WikiMethod(summary = "<key:map.canvas.method.gridColor>")
     @WikiReturn("<key:map.canvas.return.mutableColor>")
     public MutableColor gridColor() {
@@ -393,7 +397,7 @@ public class MapCanvas extends WorldCanvas {
     /**
      * Ширина карты в map-координатах.
      */
-        @AiDoc(summary = "Returns the width dimension of the map in map coordinate units.")
+    @AiDoc(summary = "Returns the width dimension of the map in map coordinate units.")
     @WikiMethod(summary = "<key:map.canvas.method.mapWidthGet>")
     @WikiReturn("<key:map.canvas.return.dimension>")
     public float mapWidth() {
@@ -403,7 +407,7 @@ public class MapCanvas extends WorldCanvas {
     /**
      * Высота карты в map-координатах.
      */
-        @AiDoc(summary = "Returns the height dimension of the map in map coordinate units.")
+    @AiDoc(summary = "Returns the height dimension of the map in map coordinate units.")
     @WikiMethod(summary = "<key:map.canvas.method.mapHeightGet>")
     @WikiReturn("<key:map.canvas.return.dimension>")
     public float mapHeight() {
@@ -417,7 +421,7 @@ public class MapCanvas extends WorldCanvas {
      * задает внутреннюю координатную систему карты. Например, texture 4096x2048
      * обычно удобно использовать как {@code mapSize(4096, 2048)}.</p>
      */
-        @AiDoc(summary = "Sets the dimensions of the map in map coordinate units.")
+    @AiDoc(summary = "Sets the dimensions of the map in map coordinate units.")
     @WikiMethod(summary = "<key:map.canvas.method.mapSize>")
     @WikiReturn("<key:map.canvas.return.this>")
     public MapCanvas mapSize(
@@ -439,7 +443,7 @@ public class MapCanvas extends WorldCanvas {
     /**
      * Проекция внешних world координат в координаты карты.
      */
-        @AiDoc(summary = "Returns the active MapProjection used for external coordinate conversion.")
+    @AiDoc(summary = "Returns the active MapProjection used for external coordinate conversion.")
     @WikiMethod(summary = "<key:map.canvas.method.projectionGet>")
     @WikiReturn("<key:map.canvas.return.projection>")
     public MapProjection projection() {
@@ -450,7 +454,7 @@ public class MapCanvas extends WorldCanvas {
      * Устанавливает проекцию для {@link #addProjectedMarkerWidget(String, float, float, Widget)}
      * и {@link #externalToMapX(float)} / {@link #externalToMapY(float)}.
      */
-        @AiDoc(summary = "Sets the coordinate projection converting world points to map space.")
+    @AiDoc(summary = "Sets the coordinate projection converting world points to map space.")
     @WikiMethod(summary = "<key:map.canvas.method.projectionSet>")
     @WikiReturn("<key:map.canvas.return.this>")
     public MapCanvas projection(
@@ -465,7 +469,7 @@ public class MapCanvas extends WorldCanvas {
     /**
      * Видимость фона всего canvas за пределами поверхности карты.
      */
-        @AiDoc(summary = "Returns true if the outer background canvas fill is rendered.")
+    @AiDoc(summary = "Returns true if the outer background canvas fill is rendered.")
     @WikiMethod(summary = "<key:map.canvas.method.backgroundVisibleGet>")
     @WikiReturn("<key:map.canvas.return.visible>")
     public boolean backgroundVisible() {
@@ -476,7 +480,7 @@ public class MapCanvas extends WorldCanvas {
      * Включает/выключает фон всего canvas за пределами поверхности карты.
      */
     @XamlProperty(value = "backgroundVisible", category = "Appearance", defaultValue = "true", description = "Whether the map canvas background is rendered behind the map surface.")
-        @AiDoc(summary = "Enables or disables outer canvas background rendering.")
+    @AiDoc(summary = "Enables or disables outer canvas background rendering.")
     @WikiMethod(summary = "<key:map.canvas.method.backgroundVisibleSet>")
     @WikiReturn("<key:map.canvas.return.this>")
     public MapCanvas backgroundVisible(
@@ -492,7 +496,7 @@ public class MapCanvas extends WorldCanvas {
     /**
      * Видимость рамки поверхности карты.
      */
-        @AiDoc(summary = "Returns true if the border rectangle around map boundaries is rendered.")
+    @AiDoc(summary = "Returns true if the border rectangle around map boundaries is rendered.")
     @WikiMethod(summary = "<key:map.canvas.method.mapBorderVisibleGet>")
     @WikiReturn("<key:map.canvas.return.visible>")
     public boolean mapBorderVisible() {
@@ -503,7 +507,7 @@ public class MapCanvas extends WorldCanvas {
      * Включает/выключает рамку поверхности карты.
      */
     @XamlProperty(value = "mapBorderVisible", category = "Appearance", defaultValue = "true", description = "Whether the map surface border is rendered.")
-        @AiDoc(summary = "Enables or disables the border outline around the map perimeter.")
+    @AiDoc(summary = "Enables or disables the border outline around the map perimeter.")
     @WikiMethod(summary = "<key:map.canvas.method.mapBorderVisibleSet>")
     @WikiReturn("<key:map.canvas.return.this>")
     public MapCanvas mapBorderVisible(
@@ -519,7 +523,7 @@ public class MapCanvas extends WorldCanvas {
     /**
      * Видимость встроенной grid-сетки карты.
      */
-        @AiDoc(summary = "Returns true if the overlay grid lines are rendered.")
+    @AiDoc(summary = "Returns true if the overlay grid lines are rendered.")
     @WikiMethod(summary = "<key:map.canvas.method.gridVisibleGet>")
     @WikiReturn("<key:map.canvas.return.visible>")
     public boolean gridVisible() {
@@ -530,7 +534,7 @@ public class MapCanvas extends WorldCanvas {
      * Включает/выключает встроенную grid-сетку.
      */
     @XamlProperty(value = "gridVisible", category = "Appearance", defaultValue = "true", description = "Whether the built-in map grid is rendered.")
-        @AiDoc(summary = "Enables or disables coordinate grid lines across the map.")
+    @AiDoc(summary = "Enables or disables coordinate grid lines across the map.")
     @WikiMethod(summary = "<key:map.canvas.method.gridVisibleSet>")
     @WikiReturn("<key:map.canvas.return.this>")
     public MapCanvas gridVisible(
@@ -546,7 +550,7 @@ public class MapCanvas extends WorldCanvas {
     /**
      * Размер клетки grid в map-координатах.
      */
-        @AiDoc(summary = "Returns the distance between grid lines in map units.")
+    @AiDoc(summary = "Returns the distance between grid lines in map units.")
     @WikiMethod(summary = "<key:map.canvas.method.gridSizeGet>")
     @WikiReturn("<key:map.canvas.return.dimension>")
     public float gridSize() {
@@ -557,7 +561,7 @@ public class MapCanvas extends WorldCanvas {
      * Задает размер клетки grid в map-координатах.
      */
     @XamlProperty(value = "gridSize", category = "Appearance", defaultValue = "128", description = "Map-space size of one rendered grid cell.")
-        @AiDoc(summary = "Sets the cell spacing distance for the coordinate grid overlay.")
+    @AiDoc(summary = "Sets the cell spacing distance for the coordinate grid overlay.")
     @WikiMethod(summary = "<key:map.canvas.method.gridSizeSet>")
     @WikiReturn("<key:map.canvas.return.this>")
     public MapCanvas gridSize(
@@ -578,7 +582,7 @@ public class MapCanvas extends WorldCanvas {
      * Если выключено, карту можно свободно двигать как бесконечный canvas.</p>
      */
     @XamlProperty(value = "clampToMapBounds", category = "Behavior", defaultValue = "false", description = "Whether pan/zoom is constrained to the map surface bounds.")
-        @AiDoc(summary = "Clamps pan navigation within the map area bounds.")
+    @AiDoc(summary = "Clamps pan navigation within the map area bounds.")
     @WikiMethod(summary = "<key:map.canvas.method.clampToMapBounds>")
     @WikiReturn("<key:map.canvas.return.this>")
     public MapCanvas clampToMapBounds(
@@ -597,7 +601,7 @@ public class MapCanvas extends WorldCanvas {
      * магазины, составные виджеты и т.п. Виджет останется screen-space элементом,
      * а позиция будет привязана к map-координате.</p>
      */
-        @AiDoc(summary = "Adds an arbitrary UI widget as a map marker at map coordinates.")
+    @AiDoc(summary = "Adds an arbitrary UI widget as a map marker at map coordinates.")
     @WikiMethod(summary = "<key:map.canvas.method.addMarkerWidget>")
     @WikiReturn("<key:map.canvas.return.markerHandle>")
     public <T extends Widget> MapMarkerHandle<T> addMarkerWidget(
@@ -624,7 +628,7 @@ public class MapCanvas extends WorldCanvas {
      * <p>Координаты проходят через {@link #projection()}. Используй этот метод,
      * если твои данные живут в координатах игры, а не в пикселях карты.</p>
      */
-        @AiDoc(summary = "Adds an arbitrary UI widget as a marker using external world coordinates projected to map space.")
+    @AiDoc(summary = "Adds an arbitrary UI widget as a marker using external world coordinates projected to map space.")
     @WikiMethod(summary = "<key:map.canvas.method.addProjectedMarkerWidget>")
     @WikiReturn("<key:map.canvas.return.markerHandle>")
     public <T extends Widget> MapMarkerHandle<T> addProjectedMarkerWidget(
@@ -644,7 +648,7 @@ public class MapCanvas extends WorldCanvas {
     /**
      * Добавляет {@link MapMarker} в координатах карты.
      */
-        @AiDoc(summary = "Adds a MapMarker shell at map coordinates.")
+    @AiDoc(summary = "Adds a MapMarker shell at map coordinates.")
     @WikiMethod(summary = "<key:map.canvas.method.addMarkerInstance>")
     @WikiReturn("<key:map.canvas.return.markerHandle>")
     public MapMarkerHandle<MapMarker> addMarker(
@@ -663,7 +667,7 @@ public class MapCanvas extends WorldCanvas {
     /**
      * Добавляет {@link MapMarker} во внешних world координатах через {@link #projection()}.
      */
-        @AiDoc(summary = "Adds a MapMarker shell using external world coordinates projected to map space.")
+    @AiDoc(summary = "Adds a MapMarker shell using external world coordinates projected to map space.")
     @WikiMethod(summary = "<key:map.canvas.method.addProjectedMarkerInstance>")
     @WikiReturn("<key:map.canvas.return.markerHandle>")
     public MapMarkerHandle<MapMarker> addProjectedMarker(
@@ -685,7 +689,7 @@ public class MapCanvas extends WorldCanvas {
      * <p>Если anchor был удален напрямую через {@link #anchorLayer()}, устаревший
      * handle будет автоматически вычищен из внутреннего списка маркеров.</p>
      */
-        @AiDoc(summary = "Finds an existing marker handle by its string identifier, or returns null if not found.")
+    @AiDoc(summary = "Finds an existing marker handle by its string identifier, or returns null if not found.")
     @WikiMethod(summary = "<key:map.canvas.method.marker>")
     @WikiReturn("<key:map.canvas.return.markerHandle>")
     public MapMarkerHandle<?> marker(
@@ -710,7 +714,7 @@ public class MapCanvas extends WorldCanvas {
     /**
      * Перемещает маркер в координатах карты.
      */
-        @AiDoc(summary = "Moves an existing marker to new map coordinates.")
+    @AiDoc(summary = "Moves an existing marker to new map coordinates.")
     @WikiMethod(summary = "<key:map.canvas.method.moveMarker>")
     @WikiReturn("<key:map.canvas.return.success>")
     public boolean moveMarker(
@@ -730,7 +734,7 @@ public class MapCanvas extends WorldCanvas {
     /**
      * Перемещает маркер во внешних world координатах через {@link #projection()}.
      */
-        @AiDoc(summary = "Moves an existing marker to new external world coordinates projected to map space.")
+    @AiDoc(summary = "Moves an existing marker to new external world coordinates projected to map space.")
     @WikiMethod(summary = "<key:map.canvas.method.moveProjectedMarker>")
     @WikiReturn("<key:map.canvas.return.success>")
     public boolean moveProjectedMarker(
@@ -750,7 +754,7 @@ public class MapCanvas extends WorldCanvas {
     /**
      * Удаляет маркер по id.
      */
-        @AiDoc(summary = "Removes a marker by its string identifier.")
+    @AiDoc(summary = "Removes a marker by its string identifier.")
     @WikiMethod(summary = "<key:map.canvas.method.removeMarker>")
     @WikiReturn("<key:map.canvas.return.success>")
     public boolean removeMarker(
@@ -769,7 +773,7 @@ public class MapCanvas extends WorldCanvas {
     /**
      * Переводит внешний world X в координату карты.
      */
-        @AiDoc(summary = "Converts an external world X coordinate to map X space using the current projection.")
+    @AiDoc(summary = "Converts an external world X coordinate to map X space using the current projection.")
     @WikiMethod(summary = "<key:map.canvas.method.externalToMapX>")
     @WikiReturn("<key:map.canvas.return.coordinate>")
     public float externalToMapX(
@@ -782,7 +786,7 @@ public class MapCanvas extends WorldCanvas {
     /**
      * Переводит внешний world Y в координату карты.
      */
-        @AiDoc(summary = "Converts an external world Y coordinate to map Y space using the current projection.")
+    @AiDoc(summary = "Converts an external world Y coordinate to map Y space using the current projection.")
     @WikiMethod(summary = "<key:map.canvas.method.externalToMapY>")
     @WikiReturn("<key:map.canvas.return.coordinate>")
     public float externalToMapY(
@@ -844,19 +848,5 @@ public class MapCanvas extends WorldCanvas {
             float gy = worldToRootY(y);
             draw.addLine(mapX, gy, mapX + mapW, gy, gridColor, 1.0f);
         }
-    }
-
-    private static void attachMarkerAnchor(Widget widget, AnchorWidget anchor) {
-        if (widget instanceof MapMarker marker) {
-            marker.anchor(anchor);
-        }
-    }
-
-    private static float sanitizePositive(float value, float fallback) {
-        return Float.isFinite(value) && value > 0.0f ? value : fallback;
-    }
-
-    private static String normalizeId(String id) {
-        return id == null ? "" : id.trim();
     }
 }

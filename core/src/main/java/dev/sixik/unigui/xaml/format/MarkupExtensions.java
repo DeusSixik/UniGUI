@@ -18,20 +18,6 @@ import java.util.Map;
  * с префиксом {@code {}}: {@code {}{не расширение}}.</p>
  */
 public final class MarkupExtensions {
-    /**
-     * Разрешает префикс namespace в URI во время разбора имён расширений.
-     */
-    @FunctionalInterface
-    public interface PrefixResolver {
-        /**
-         * Возвращает URI для префикса.
-         *
-         * @param prefix префикс; пустая строка — namespace по умолчанию
-         * @return URI или {@code null}, если префикс не объявлен
-         */
-        String resolve(String prefix);
-    }
-
     private MarkupExtensions() {
     }
 
@@ -141,6 +127,20 @@ public final class MarkupExtensions {
         int i = 0;
         while (i < text.length() && Character.isWhitespace(text.charAt(i))) i++;
         return i;
+    }
+
+    /**
+     * Разрешает префикс namespace в URI во время разбора имён расширений.
+     */
+    @FunctionalInterface
+    public interface PrefixResolver {
+        /**
+         * Возвращает URI для префикса.
+         *
+         * @param prefix префикс; пустая строка — namespace по умолчанию
+         * @return URI или {@code null}, если префикс не объявлен
+         */
+        String resolve(String prefix);
     }
 
     /**

@@ -2,41 +2,23 @@ package dev.sixik.unigui.widgets.display;
 
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.UIContext;
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.event.Event;
-import dev.sixik.unigui.api.event.EventListener;
-import dev.sixik.unigui.api.event.EventPhase;
-import dev.sixik.unigui.api.event.EventSubscription;
-import dev.sixik.unigui.api.event.PointerEvent;
-import dev.sixik.unigui.api.event.PointerExitedEvent;
-import dev.sixik.unigui.api.event.PointerMovedEvent;
-import dev.sixik.unigui.api.event.PointerPressedEvent;
-import dev.sixik.unigui.api.event.SparkPointClickEvent;
+import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.layout.Alignment;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.RectView;
-import dev.sixik.unigui.api.render.DrawMesh;
-import dev.sixik.unigui.api.render.DrawPoint;
-import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.render.DrawVertex;
-import dev.sixik.unigui.api.render.RenderContext;
+import dev.sixik.unigui.api.render.*;
 import dev.sixik.unigui.api.style.Style;
 import dev.sixik.unigui.api.style.StyleKeys;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.Visibility;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.WidgetStyles;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
 import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
@@ -139,6 +121,32 @@ public class Sparkline extends WidgetBase {
      */
     final FloatArrayList values = new FloatArrayList();
     /**
+     * Значения стиля, разрешённые на текущем проходе отрисовки.
+     */
+    final PlotPalette palette = new PlotPalette();
+    final OverridableColor lineColor = new OverridableColor(
+            new MutableColor(0.25f, 0.85f, 1.0f, 1.0f), this::repaint);
+    final OverridableColor fillColor = new OverridableColor(
+            new MutableColor(0.25f, 0.85f, 1.0f, 0.16f), this::repaint);
+    final OverridableColor pointColor = new OverridableColor(
+            new MutableColor(0.90f, 0.96f, 1.0f, 0.96f), this::repaint);
+    final OverridableColor hoveredPointColor = new OverridableColor(
+            new MutableColor(1.0f, 0.84f, 0.34f, 1.0f), this::repaint);
+    final OverridableColor labelColor = new OverridableColor(
+            new MutableColor(0.92f, 0.96f, 1.0f, 1.0f), this::repaint);
+    final OverridableColor tooltipBackground = new OverridableColor(
+            new MutableColor(0.025f, 0.030f, 0.040f, 0.96f), this::repaint);
+    final OverridableColor tooltipBorder = new OverridableColor(
+            new MutableColor(0.25f, 0.78f, 1.0f, 0.92f), this::repaint);
+    /**
+     * Цвет направляющей: цвет наведённой точки с пониженной непрозрачностью; обновляется на месте.
+     */
+    private final MutableColor guideColor = new MutableColor();
+    /**
+     * Полилинии участков для {@link DrawScope#addPolyline}; переиспользуются между пересчётами.
+     */
+    private final List<ObjectArrayList<DrawPoint>> runLines = new ObjectArrayList<>();
+    /**
      * Счётчик версий данных: растёт при каждой смене ряда и сбрасывает кэши.
      */
     int dataVersion;
@@ -162,51 +170,10 @@ public class Sparkline extends WidgetBase {
      * Число конечных значений в ряду.
      */
     int validCount;
-
-    /**
-     * Значения стиля, разрешённые на текущем проходе отрисовки.
-     */
-    final PlotPalette palette = new PlotPalette();
-
-    final OverridableColor lineColor = new OverridableColor(
-            new MutableColor(0.25f, 0.85f, 1.0f, 1.0f), this::repaint);
-    final OverridableColor fillColor = new OverridableColor(
-            new MutableColor(0.25f, 0.85f, 1.0f, 0.16f), this::repaint);
-    final OverridableColor pointColor = new OverridableColor(
-            new MutableColor(0.90f, 0.96f, 1.0f, 0.96f), this::repaint);
-    final OverridableColor hoveredPointColor = new OverridableColor(
-            new MutableColor(1.0f, 0.84f, 0.34f, 1.0f), this::repaint);
-    final OverridableColor labelColor = new OverridableColor(
-            new MutableColor(0.92f, 0.96f, 1.0f, 1.0f), this::repaint);
-    final OverridableColor tooltipBackground = new OverridableColor(
-            new MutableColor(0.025f, 0.030f, 0.040f, 0.96f), this::repaint);
-    final OverridableColor tooltipBorder = new OverridableColor(
-            new MutableColor(0.25f, 0.78f, 1.0f, 0.92f), this::repaint);
-
-    /**
-     * Цвет направляющей: цвет наведённой точки с пониженной непрозрачностью; обновляется на месте.
-     */
-    private final MutableColor guideColor = new MutableColor();
-
-    /**
-     * Явная настройка заливки; {@code null} — брать из стиля.
-     */
-    private Boolean fillVisibleOverride;
-    private PointMode pointMode = PointMode.EXTREMA;
-    private boolean pointLabelsVisible;
-    private PointLabelPlacement pointLabelPlacement = PointLabelPlacement.ABOVE;
-    private SparkPointRenderer pointRenderer;
-    private SparkPointLabelRenderer pointLabelRenderer;
-    private SparkPointTooltipRenderer pointTooltipRenderer;
-    private float preferredWidth;
-    private float preferredHeight;
-
     /**
      * Индекс наведённой точки или {@code -1}.
      */
     int hoveredIndex = -1;
-
-    // ---- кэш раскладки (пересчитывается при смене данных, размера или стиля) ----
     /**
      * Левый край области построения в координатах отрисовки.
      */
@@ -235,6 +202,20 @@ public class Sparkline extends WidgetBase {
      * {@code true}, если кэш точек соответствует ключу ниже.
      */
     boolean layoutValid;
+    /**
+     * Явная настройка заливки; {@code null} — брать из стиля.
+     */
+    private Boolean fillVisibleOverride;
+
+    // ---- кэш раскладки (пересчитывается при смене данных, размера или стиля) ----
+    private PointMode pointMode = PointMode.EXTREMA;
+    private boolean pointLabelsVisible;
+    private PointLabelPlacement pointLabelPlacement = PointLabelPlacement.ABOVE;
+    private SparkPointRenderer pointRenderer;
+    private SparkPointLabelRenderer pointLabelRenderer;
+    private SparkPointTooltipRenderer pointTooltipRenderer;
+    private float preferredWidth;
+    private float preferredHeight;
     private int keyVersion = -1;
     private float keyX;
     private float keyY;
@@ -256,10 +237,6 @@ public class Sparkline extends WidgetBase {
     private int[] runStart = new int[0];
     private int[] runEnd = new int[0];
     private int runCount;
-    /**
-     * Полилинии участков для {@link DrawScope#addPolyline}; переиспользуются между пересчётами.
-     */
-    private final List<ObjectArrayList<DrawPoint>> runLines = new ObjectArrayList<>();
     /**
      * Готовая сетка заливки под линией; строится при смене геометрии или цвета и переиспользуется между кадрами.
      * Команда рисования хранит ссылку на сетку и не изменяет её.
@@ -299,6 +276,16 @@ public class Sparkline extends WidgetBase {
         this.preferredHeight = positiveOr(preferredHeight, DEFAULT_PREFERRED_HEIGHT);
     }
 
+    static String formatValue(float value) {
+        return PlotSupport.formatValue(value);
+    }
+
+    private static float positiveOr(float value, float fallback) {
+        return Float.isFinite(value) && value > 0.0f ? value : fallback;
+    }
+
+    // ------------------------------------------------------------------ данные
+
     /**
      * Возвращает стандартное оформление компонента; уступает теме и локальным стилям.
      *
@@ -312,8 +299,6 @@ public class Sparkline extends WidgetBase {
     private void repaint() {
         invalidate(InvalidationFlags.VISUAL);
     }
-
-    // ------------------------------------------------------------------ данные
 
     @WikiMethod(
             title = "<key:sparkline.method.values.title>",
@@ -348,6 +333,8 @@ public class Sparkline extends WidgetBase {
         onValuesChanged();
         return this;
     }
+
+    // ------------------------------------------------------------------ цвета и настройки
 
     /**
      * Возвращает значения ряда.
@@ -394,8 +381,6 @@ public class Sparkline extends WidgetBase {
         dataMax = valid == 0 ? 1.0f : max;
         invalidate(InvalidationFlags.VISUAL);
     }
-
-    // ------------------------------------------------------------------ цвета и настройки
 
     @WikiMethod(
             title = "<key:sparkline.method.line_color.title>",
@@ -562,6 +547,8 @@ public class Sparkline extends WidgetBase {
         return this;
     }
 
+    // ------------------------------------------------------------------ раскладка
+
     @WikiMethod(title = "Set preferred sparkline size", summary = "Sets preferred width and height in UI pixels.", section = "Layout", sectionOrder = 40, order = 50)
     @WikiReturn("This sparkline for fluent configuration.")
     public Sparkline preferredSize(
@@ -576,8 +563,6 @@ public class Sparkline extends WidgetBase {
     public EventSubscription onPointClick(@WikiParameter(name = "listener", description = "Listener receiving the clicked point event.") EventListener<? super SparkPointClickEvent> listener) {
         return on(SparkPointClickEvent.TYPE, listener);
     }
-
-    // ------------------------------------------------------------------ раскладка
 
     @Override
     public void measure(LayoutContext context) {
@@ -679,6 +664,8 @@ public class Sparkline extends WidgetBase {
         return plotY + plotH - (value - scaleMin) / range * plotH;
     }
 
+    // ------------------------------------------------------------------ отрисовка
+
     /**
      * Приводит кэш раскладки в соответствие с данными, размером и стилем.
      *
@@ -752,8 +739,6 @@ public class Sparkline extends WidgetBase {
             for (int i = runStart[r]; i <= runEnd[r]; i++) line.add(points[i]);
         }
     }
-
-    // ------------------------------------------------------------------ отрисовка
 
     @Override
     public void render(RenderContext context) {
@@ -960,6 +945,8 @@ public class Sparkline extends WidgetBase {
         return text;
     }
 
+    // ------------------------------------------------------------------ события
+
     /**
      * Сообщает, нужно ли рисовать маркер точки.
      *
@@ -985,8 +972,6 @@ public class Sparkline extends WidgetBase {
         return (current >= previous && current >= next && (current > previous || current > next))
                 || (current <= previous && current <= next && (current < previous || current < next));
     }
-
-    // ------------------------------------------------------------------ события
 
     @Override
     public void handle(Event event) {
@@ -1129,14 +1114,6 @@ public class Sparkline extends WidgetBase {
         return result;
     }
 
-    static String formatValue(float value) {
-        return PlotSupport.formatValue(value);
-    }
-
-    private static float positiveOr(float value, float fallback) {
-        return Float.isFinite(value) && value > 0.0f ? value : fallback;
-    }
-
     public enum PointMode {
         NONE,
         EXTREMA,
@@ -1148,9 +1125,6 @@ public class Sparkline extends WidgetBase {
         CENTER,
         ABOVE,
         BELOW
-    }
-
-    public record SparkPoint(int index, float value, float x, float y, boolean renderable, boolean hovered) {
     }
 
     @FunctionalInterface
@@ -1166,5 +1140,8 @@ public class Sparkline extends WidgetBase {
     @FunctionalInterface
     public interface SparkPointTooltipRenderer {
         void render(DrawScope draw, SparkPoint point);
+    }
+
+    public record SparkPoint(int index, float value, float x, float y, boolean renderable, boolean hovered) {
     }
 }

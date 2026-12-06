@@ -1,10 +1,6 @@
 package dev.sixik.unigui.xaml.format;
 
-import dev.sixik.unigui.xaml.UiContent;
-import dev.sixik.unigui.xaml.UiDocument;
-import dev.sixik.unigui.xaml.UiNode;
-import dev.sixik.unigui.xaml.UiProperty;
-import dev.sixik.unigui.xaml.UiValue;
+import dev.sixik.unigui.xaml.*;
 
 import java.util.ArrayList;
 import java.util.List;

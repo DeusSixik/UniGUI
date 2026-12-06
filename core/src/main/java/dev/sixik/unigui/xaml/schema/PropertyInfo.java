@@ -66,6 +66,63 @@ public final class PropertyInfo<T extends Widget, V> {
         this.kind = resolved.kind() != null ? resolved.kind() : kindFor(this.name, converter);
     }
 
+    private static String firstNonBlank(String value, String fallback) {
+        return value == null || value.isBlank() ? fallback : value.trim();
+    }
+
+    private static String displayNameFor(String name) {
+        StringBuilder builder = new StringBuilder(name.length() + 4);
+        char previous = 0;
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            if (i > 0 && Character.isUpperCase(c) && Character.isLowerCase(previous)) builder.append(' ');
+            builder.append(i == 0 ? Character.toUpperCase(c) : c);
+            previous = c;
+        }
+        return builder.toString().replace('-', ' ').replace('_', ' ');
+    }
+
+    private static String categoryFor(String name) {
+        String lower = name.toLowerCase(Locale.ROOT);
+        if (lower.contains("texture") || lower.contains("background") || lower.contains("border")
+                || lower.contains("color") || lower.equals("radius") || lower.equals("tint")) {
+            return "Appearance";
+        }
+        if (lower.contains("width") || lower.contains("height") || lower.contains("padding")
+                || lower.contains("margin") || lower.contains("flex") || lower.contains("align")
+                || lower.contains("justify") || lower.contains("overflow") || lower.equals("x")
+                || lower.equals("y") || lower.equals("left") || lower.equals("top")
+                || lower.equals("right") || lower.equals("bottom") || lower.contains("gap")
+                || lower.equals("position")) {
+            return "Layout";
+        }
+        if (lower.contains("text") || lower.equals("wrap") || lower.contains("marquee")) return "Content";
+        if (lower.equals("value") || lower.equals("min") || lower.equals("max") || lower.equals("step")
+                || lower.contains("checked") || lower.equals("state") || lower.contains("enabled")) {
+            return "Behavior";
+        }
+        return "Common";
+    }
+
+    /**
+     * Тип редактора берётся из конвертера. Лишь для обычных строк ({@link Converters#STRING}) имя может
+     * подсказать, что это идентификатор ресурса или имя команды, потому что конвертер этого знать не может.
+     */
+    private static ValueKind kindFor(String name, ValueConverter<?> converter) {
+        if (converter != Converters.STRING) return converter.kind();
+        String lower = name.toLowerCase(Locale.ROOT);
+        if (!lower.equals("id") && (lower.contains("texture") || lower.contains("resource")
+                || lower.equals("item") || lower.equals("block") || lower.equals("entity")
+                || lower.equals("entitytype") || lower.endsWith("id"))) {
+            return ValueKind.RESOURCE_ID;
+        }
+        if (lower.contains("binding") || lower.contains("action") || lower.contains("command")
+                || lower.startsWith("on")) {
+            return ValueKind.BINDING_OR_ACTION;
+        }
+        return ValueKind.STRING;
+    }
+
     /**
      * @return имя свойства в документе
      */
@@ -224,6 +281,8 @@ public final class PropertyInfo<T extends Widget, V> {
         return new PropertyInfo<>(name, converter, setter, getter, bindingType, declared, newNotifier);
     }
 
+    // ------------------------------------------------------------------ вывод метаданных из имени
+
     /**
      * @return {@code true}, если виджет сообщает о правках пользователя и свойство можно привязать в обе стороны
      */
@@ -270,64 +329,5 @@ public final class PropertyInfo<T extends Widget, V> {
         ChangeNotifier<? super T> mergedNotifier = notifier != null ? notifier
                 : (ChangeNotifier<? super T>) previous.notifier;
         return new PropertyInfo<>(name, converter, setter, mergedGetter, mergedBinding, merged, mergedNotifier);
-    }
-
-    // ------------------------------------------------------------------ вывод метаданных из имени
-
-    private static String firstNonBlank(String value, String fallback) {
-        return value == null || value.isBlank() ? fallback : value.trim();
-    }
-
-    private static String displayNameFor(String name) {
-        StringBuilder builder = new StringBuilder(name.length() + 4);
-        char previous = 0;
-        for (int i = 0; i < name.length(); i++) {
-            char c = name.charAt(i);
-            if (i > 0 && Character.isUpperCase(c) && Character.isLowerCase(previous)) builder.append(' ');
-            builder.append(i == 0 ? Character.toUpperCase(c) : c);
-            previous = c;
-        }
-        return builder.toString().replace('-', ' ').replace('_', ' ');
-    }
-
-    private static String categoryFor(String name) {
-        String lower = name.toLowerCase(Locale.ROOT);
-        if (lower.contains("texture") || lower.contains("background") || lower.contains("border")
-                || lower.contains("color") || lower.equals("radius") || lower.equals("tint")) {
-            return "Appearance";
-        }
-        if (lower.contains("width") || lower.contains("height") || lower.contains("padding")
-                || lower.contains("margin") || lower.contains("flex") || lower.contains("align")
-                || lower.contains("justify") || lower.contains("overflow") || lower.equals("x")
-                || lower.equals("y") || lower.equals("left") || lower.equals("top")
-                || lower.equals("right") || lower.equals("bottom") || lower.contains("gap")
-                || lower.equals("position")) {
-            return "Layout";
-        }
-        if (lower.contains("text") || lower.equals("wrap") || lower.contains("marquee")) return "Content";
-        if (lower.equals("value") || lower.equals("min") || lower.equals("max") || lower.equals("step")
-                || lower.contains("checked") || lower.equals("state") || lower.contains("enabled")) {
-            return "Behavior";
-        }
-        return "Common";
-    }
-
-    /**
-     * Тип редактора берётся из конвертера. Лишь для обычных строк ({@link Converters#STRING}) имя может
-     * подсказать, что это идентификатор ресурса или имя команды, потому что конвертер этого знать не может.
-     */
-    private static ValueKind kindFor(String name, ValueConverter<?> converter) {
-        if (converter != Converters.STRING) return converter.kind();
-        String lower = name.toLowerCase(Locale.ROOT);
-        if (!lower.equals("id") && (lower.contains("texture") || lower.contains("resource")
-                || lower.equals("item") || lower.equals("block") || lower.equals("entity")
-                || lower.equals("entitytype") || lower.endsWith("id"))) {
-            return ValueKind.RESOURCE_ID;
-        }
-        if (lower.contains("binding") || lower.contains("action") || lower.contains("command")
-                || lower.startsWith("on")) {
-            return ValueKind.BINDING_OR_ACTION;
-        }
-        return ValueKind.STRING;
     }
 }

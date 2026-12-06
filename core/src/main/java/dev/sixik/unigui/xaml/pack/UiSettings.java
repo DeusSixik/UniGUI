@@ -8,11 +8,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.TreeMap;
+import java.util.*;
 
 /**
  * Настройки UI: плоский набор пар «ключ — значение» в {@code settings.xaml}.
@@ -59,6 +55,11 @@ public final class UiSettings {
             settings.problem = file.getFileName() + ": " + failure.getMessage();
         }
         return settings;
+    }
+
+    private static String escape(String value) {
+        return value.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;").replace(">", "&gt;")
+                .replace("\n", "&#10;");
     }
 
     /**
@@ -174,10 +175,5 @@ public final class UiSettings {
             Files.deleteIfExists(temp);
         }
         problem = "";
-    }
-
-    private static String escape(String value) {
-        return value.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;").replace(">", "&gt;")
-                .replace("\n", "&#10;");
     }
 }

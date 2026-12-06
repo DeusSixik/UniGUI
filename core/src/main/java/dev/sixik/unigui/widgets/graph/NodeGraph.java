@@ -20,8 +20,6 @@ import dev.sixik.unigui.api.widget.RenderedBoundsMapper;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.api.widget.render.WidgetRender;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.containers.StackPanel;
 import dev.sixik.unigui.widgets.feedback.ContextMenu;
@@ -30,6 +28,8 @@ import dev.sixik.unigui.widgets.graph.node.*;
 import dev.sixik.unigui.widgets.graph.runtime.GraphExecutor;
 import dev.sixik.unigui.widgets.graph.runtime.GraphIssue;
 import dev.sixik.unigui.widgets.graph.runtime.GraphModel;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 import java.util.*;
@@ -80,20 +80,16 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     private static final float RESIZE_HANDLE_SIZE = 10.0f;
     private static final float MIN_RESIZE_SIZE = 12.0f;
     private static final float DEFAULT_ITEM_CONTENT_PADDING = 0.0f;
-
+    private static final float COMMENT_ICON_ROOM = 22.0f;
+    private static final float COMMENT_MIN_WIDTH = 160.0f;
+    private static final float COMMENT_MAX_WIDTH = 320.0f;
+    private static final float COMMENT_PADDING = 6.0f;
+    private static final float DOUBLE_CLICK_DISTANCE = 6.0f;
     private final ObjectArrayList<NodeGraphItem> items = new ObjectArrayList<>();
     private final ObjectArrayList<NodeGraphItem> logicalItems = new ObjectArrayList<>();
     private final ObjectArrayList<NodeGraphConnection> connections = new ObjectArrayList<>();
     private final List<NodeGraphItem> itemsView = Collections.unmodifiableList(items);
     private final List<NodeGraphConnection> connectionsView = Collections.unmodifiableList(connections);
-    private NodeGraphItem[] itemSnapshot = new NodeGraphItem[0];
-    private NodeGraphItem[] logicalItemSnapshot = new NodeGraphItem[0];
-    private NodeGraphConnection[] connectionSnapshot = new NodeGraphConnection[0];
-    private boolean itemSnapshotDirty = true;
-    private boolean logicalItemSnapshotDirty = true;
-    private boolean connectionSnapshotDirty = true;
-    private List<Widget> childrenView = Collections.emptyList();
-    private boolean childrenViewDirty = true;
     private final MutableColor backgroundColor = new MutableColor(0.055f, 0.065f, 0.082f, 1.0f);
     private final MutableColor gridColor = new MutableColor(0.20f, 0.25f, 0.33f, 0.45f);
     private final MutableColor majorGridColor = new MutableColor(0.27f, 0.35f, 0.47f, 0.55f);
@@ -109,7 +105,6 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     private final MutableColor selectionBoxFillColor = new MutableColor(0.25f, 0.78f, 1.0f, 0.16f);
     private final MutableColor selectionBoxBorderColor = new MutableColor(0.25f, 0.78f, 1.0f, 0.80f);
     private final MutableColor resizeHandleColor = new MutableColor(0.25f, 0.78f, 1.0f, 0.95f);
-
     private final ObjectArrayList<NodeGraphRegion> regions = new ObjectArrayList<>();
     private final List<NodeGraphRegion> regionsView = Collections.unmodifiableList(regions);
     private final PortTypeRegistry portTypes = new PortTypeRegistry();
@@ -120,18 +115,25 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     private final MutableColor minimapBackgroundColor = new MutableColor(0.07f, 0.07f, 0.08f, 0.88f);
     private final MutableColor minimapBorderColor = new MutableColor(0.45f, 0.47f, 0.55f, 0.9f);
     private final MutableColor minimapViewportColor = new MutableColor(1.0f, 1.0f, 1.0f, 0.85f);
+    private final NodeGraphHistory history = new NodeGraphHistory(this);
+    private final ItemLayout itemLayout = new ItemLayout();
+    private final ItemPaint itemPaint = new ItemPaint();
+    private final float[] wirePoints = new float[NodeGraphWires.BUFFER_SIZE];
+    private final Viewport2D viewport = new Viewport2D();
+    private NodeGraphItem[] itemSnapshot = new NodeGraphItem[0];
+    private NodeGraphItem[] logicalItemSnapshot = new NodeGraphItem[0];
+    private NodeGraphConnection[] connectionSnapshot = new NodeGraphConnection[0];
+    private boolean itemSnapshotDirty = true;
+    private boolean logicalItemSnapshotDirty = true;
+    private boolean connectionSnapshotDirty = true;
+    private List<Widget> childrenView = Collections.emptyList();
+    private boolean childrenViewDirty = true;
     private boolean minimapEnabled;
     private float minimapWidth = 160.0f;
     private float minimapHeight = 100.0f;
     private float minimapMargin = 12.0f;
     private int nextItemId = 1;
     private int nextRegionId = 1;
-    private static final float COMMENT_ICON_ROOM = 22.0f;
-    private static final float COMMENT_MIN_WIDTH = 160.0f;
-    private static final float COMMENT_MAX_WIDTH = 320.0f;
-    private static final float COMMENT_PADDING = 6.0f;
-    private final NodeGraphHistory history = new NodeGraphHistory(this);
-    private static final float DOUBLE_CLICK_DISTANCE = 6.0f;
     private int doubleClickMillis = 350;
     private LongSupplier clock = System::currentTimeMillis;
     private String lastWireClickId = "";
@@ -145,13 +147,9 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     private NodeGraphClipboard clipboard = NodeGraphClipboard.EMPTY;
     private float lastPointerRootX = Float.NaN;
     private float lastPointerRootY = Float.NaN;
-    private final ItemLayout itemLayout = new ItemLayout();
-    private final ItemPaint itemPaint = new ItemPaint();
-    private final float[] wirePoints = new float[NodeGraphWires.BUFFER_SIZE];
     private int wireCount;
     private NodeGraphConnectionPolicy connectionPolicy = NodeGraphConnectionPolicy.DEFAULT;
     private NodeGraphSelectionMode selectionMode = NodeGraphSelectionMode.SINGLE;
-    private final Viewport2D viewport = new Viewport2D();
     private float gridSize = 24.0f;
     private boolean clippingEnabled = true;
     private boolean itemDraggingEnabled = true;
@@ -198,6 +196,112 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         resizeHandleColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         focusable(true);
         nodeTypes.register(RerouteModule.dataType()).register(RerouteModule.flowType());
+    }
+
+    private static void applyContentZoom(List<DrawCommand> commands, int fromIndex,
+                                         float pivotX, float pivotY, float zoom) {
+        if (commands == null || zoom == 1.0f) return;
+        int start = Math.max(0, fromIndex);
+        for (int i = start; i < commands.size(); i++) {
+            DrawCommand command = commands.get(i);
+            if (command == null) continue;
+            if (command.type() != DrawCommandType.POP_CLIP) {
+                // Drawn primitives, text, meshes, CUSTOM callbacks and clip rectangles
+                // all go through command.transform(), so compose node zoom there.
+                composeZoom(command, pivotX, pivotY, zoom);
+            }
+        }
+    }
+
+    private static void composeZoom(DrawCommand command, float pivotX, float pivotY, float zoom) {
+        MutableRect bounds = command.bounds();
+        Transform transform = command.transform();
+        float transformPivotX = bounds.x() + transform.pivot().x();
+        float transformPivotY = bounds.y() + transform.pivot().y();
+        transform.position().set(
+                transform.position().x() * zoom + (1.0f - zoom) * (pivotX - transformPivotX),
+                transform.position().y() * zoom + (1.0f - zoom) * (pivotY - transformPivotY));
+        transform.scale().set(transform.scale().x() * zoom, transform.scale().y() * zoom);
+    }
+
+    private static boolean hosts(NodeGraphItem item, Widget widget) {
+        List<Widget> hosted = item.hostedWidgets();
+        for (int i = 0, size = hosted.size(); i < size; i++) {
+            if (hosted.get(i) == widget) return true;
+        }
+        return false;
+    }
+
+    private static void addMenuItem(ContextMenu menu, String text, boolean enabled, Runnable action) {
+        menu.item(text, action);
+        if (!enabled) menu.itemButton(menu.itemCount() - 1).enabled(false);
+    }
+
+    private static MutableColor brighter(ColorView color) {
+        return new MutableColor(Math.min(1.0f, color.r() + 0.25f), Math.min(1.0f, color.g() + 0.25f),
+                Math.min(1.0f, color.b() + 0.25f), color.a());
+    }
+
+    private static void polygonPort(DrawScope draw, float x, float y, float radius,
+                                    ColorView color, ColorView hole, boolean filled, int corners) {
+        polygonPath(draw, x, y, radius, corners);
+        draw.pathFillConvex(filled ? color : hole);
+        if (!filled) {
+            polygonPath(draw, x, y, radius, corners);
+            draw.pathStroke(color, true, 1.5f);
+        }
+    }
+
+    private static void polygonPath(DrawScope draw, float x, float y, float radius, int corners) {
+        draw.pathClear();
+        // Ромб и треугольник направлены вправо, как стрелка вывода.
+        double start = corners == 3 ? 0.0 : Math.PI * 0.5;
+        for (int i = 0; i < corners; i++) {
+            double angle = start + Math.PI * 2.0 * i / corners;
+            draw.pathLineTo(x + (float) Math.cos(angle) * radius, y + (float) Math.sin(angle) * radius);
+        }
+    }
+
+    private static float positiveModulo(float value, float modulo) {
+        if (modulo <= 0.0f) return 0.0f;
+        float result = value % modulo;
+        return result < 0.0f ? result + modulo : result;
+    }
+
+    private static float distanceToSegment(float px, float py, float ax, float ay, float bx, float by) {
+        float dx = bx - ax;
+        float dy = by - ay;
+        float lengthSquared = dx * dx + dy * dy;
+        if (lengthSquared <= 0.0001f) {
+            float pointDx = px - ax;
+            float pointDy = py - ay;
+            return (float) Math.sqrt(pointDx * pointDx + pointDy * pointDy);
+        }
+        float t = ((px - ax) * dx + (py - ay) * dy) / lengthSquared;
+        t = Math.max(0.0f, Math.min(1.0f, t));
+        float nearestX = ax + t * dx;
+        float nearestY = ay + t * dy;
+        float pointDx = px - nearestX;
+        float pointDy = py - nearestY;
+        return (float) Math.sqrt(pointDx * pointDx + pointDy * pointDy);
+    }
+
+    private static boolean rectsIntersect(float ax, float ay, float aw, float ah,
+                                          float bx, float by, float bw, float bh) {
+        return ax <= bx + bw && ax + aw >= bx && ay <= by + bh && ay + ah >= by;
+    }
+
+    private static float sanitize(float value) {
+        return Float.isFinite(value) ? value : 0.0f;
+    }
+
+    private static float clamp(float value, float min, float max) {
+        if (max < min) return min;
+        return Math.max(min, Math.min(max, value));
+    }
+
+    private static float positiveOr(float value, float fallback) {
+        return Float.isFinite(value) && value > 0.0f ? value : fallback;
     }
 
     @AiDoc(summary = "Creates and places a new node item with the given ID, content widget, and canvas coordinates.")
@@ -2300,32 +2404,6 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         }
     }
 
-    private static void applyContentZoom(List<DrawCommand> commands, int fromIndex,
-                                         float pivotX, float pivotY, float zoom) {
-        if (commands == null || zoom == 1.0f) return;
-        int start = Math.max(0, fromIndex);
-        for (int i = start; i < commands.size(); i++) {
-            DrawCommand command = commands.get(i);
-            if (command == null) continue;
-            if (command.type() != DrawCommandType.POP_CLIP) {
-                // Drawn primitives, text, meshes, CUSTOM callbacks and clip rectangles
-                // all go through command.transform(), so compose node zoom there.
-                composeZoom(command, pivotX, pivotY, zoom);
-            }
-        }
-    }
-
-    private static void composeZoom(DrawCommand command, float pivotX, float pivotY, float zoom) {
-        MutableRect bounds = command.bounds();
-        Transform transform = command.transform();
-        float transformPivotX = bounds.x() + transform.pivot().x();
-        float transformPivotY = bounds.y() + transform.pivot().y();
-        transform.position().set(
-                transform.position().x() * zoom + (1.0f - zoom) * (pivotX - transformPivotX),
-                transform.position().y() * zoom + (1.0f - zoom) * (pivotY - transformPivotY));
-        transform.scale().set(transform.scale().x() * zoom, transform.scale().y() * zoom);
-    }
-
     @Override
     public void handle(Event event) {
         if (visibility() != Visibility.VISIBLE || !enabled()) return;
@@ -2446,14 +2524,6 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
             }
         }
         return null;
-    }
-
-    private static boolean hosts(NodeGraphItem item, Widget widget) {
-        List<Widget> hosted = item.hostedWidgets();
-        for (int i = 0, size = hosted.size(); i < size; i++) {
-            if (hosted.get(i) == widget) return true;
-        }
-        return false;
     }
 
     /**
@@ -2876,11 +2946,6 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         menu.submenu("Spread", spread);
         if (!canSpread) menu.itemButton(menu.itemCount() - 1).enabled(false);
         return menu;
-    }
-
-    private static void addMenuItem(ContextMenu menu, String text, boolean enabled, Runnable action) {
-        menu.item(text, action);
-        if (!enabled) menu.itemButton(menu.itemCount() - 1).enabled(false);
     }
 
     /**
@@ -3930,11 +3995,6 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         }
     }
 
-    private static MutableColor brighter(ColorView color) {
-        return new MutableColor(Math.min(1.0f, color.r() + 0.25f), Math.min(1.0f, color.g() + 0.25f),
-                Math.min(1.0f, color.b() + 0.25f), color.a());
-    }
-
     /**
      * Строит полилинию провода в {@code wirePoints}; возвращает {@code false}, если порт не найден.
      */
@@ -4030,26 +4090,6 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
                     draw.addCircle(x, y, radius, color, 16, 1.5f);
                 }
             }
-        }
-    }
-
-    private static void polygonPort(DrawScope draw, float x, float y, float radius,
-                                    ColorView color, ColorView hole, boolean filled, int corners) {
-        polygonPath(draw, x, y, radius, corners);
-        draw.pathFillConvex(filled ? color : hole);
-        if (!filled) {
-            polygonPath(draw, x, y, radius, corners);
-            draw.pathStroke(color, true, 1.5f);
-        }
-    }
-
-    private static void polygonPath(DrawScope draw, float x, float y, float radius, int corners) {
-        draw.pathClear();
-        // Ромб и треугольник направлены вправо, как стрелка вывода.
-        double start = corners == 3 ? 0.0 : Math.PI * 0.5;
-        for (int i = 0; i < corners; i++) {
-            double angle = start + Math.PI * 2.0 * i / corners;
-            draw.pathLineTo(x + (float) Math.cos(angle) * radius, y + (float) Math.sin(angle) * radius);
         }
     }
 
@@ -4205,12 +4245,6 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         }
     }
 
-    private static float positiveModulo(float value, float modulo) {
-        if (modulo <= 0.0f) return 0.0f;
-        float result = value % modulo;
-        return result < 0.0f ? result + modulo : result;
-    }
-
     protected <T extends Event> T dispatch(T event) {
         UIContext context = uiContext();
         if (context == null || !(event instanceof dev.sixik.unigui.api.event.WidgetEvent widgetEvent)) {
@@ -4293,48 +4327,12 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         return generated;
     }
 
-    private static float distanceToSegment(float px, float py, float ax, float ay, float bx, float by) {
-        float dx = bx - ax;
-        float dy = by - ay;
-        float lengthSquared = dx * dx + dy * dy;
-        if (lengthSquared <= 0.0001f) {
-            float pointDx = px - ax;
-            float pointDy = py - ay;
-            return (float) Math.sqrt(pointDx * pointDx + pointDy * pointDy);
-        }
-        float t = ((px - ax) * dx + (py - ay) * dy) / lengthSquared;
-        t = Math.max(0.0f, Math.min(1.0f, t));
-        float nearestX = ax + t * dx;
-        float nearestY = ay + t * dy;
-        float pointDx = px - nearestX;
-        float pointDy = py - nearestY;
-        return (float) Math.sqrt(pointDx * pointDx + pointDy * pointDy);
-    }
-
     private Rect lassoRect() {
         if (lassoState == null) return new Rect(0.0f, 0.0f, 0.0f, 0.0f);
         float x = Math.min(lassoState.startRootX, lassoState.endRootX);
         float y = Math.min(lassoState.startRootY, lassoState.endRootY);
         return new Rect(x, y, Math.abs(lassoState.endRootX - lassoState.startRootX),
                 Math.abs(lassoState.endRootY - lassoState.startRootY));
-    }
-
-    private static boolean rectsIntersect(float ax, float ay, float aw, float ah,
-                                          float bx, float by, float bw, float bh) {
-        return ax <= bx + bw && ax + aw >= bx && ay <= by + bh && ay + ah >= by;
-    }
-
-    private static float sanitize(float value) {
-        return Float.isFinite(value) ? value : 0.0f;
-    }
-
-    private static float clamp(float value, float min, float max) {
-        if (max < min) return min;
-        return Math.max(min, Math.min(max, value));
-    }
-
-    private static float positiveOr(float value, float fallback) {
-        return Float.isFinite(value) && value > 0.0f ? value : fallback;
     }
 
     private enum DragKind {
@@ -4344,6 +4342,114 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         REGION,
         REGION_RESIZE,
         MINIMAP
+    }
+
+    private static final class DragState {
+        private final DragKind kind;
+        private final NodeGraphItem item;
+        private final int pointerId;
+        private final float startRootX;
+        private final float startRootY;
+        private final float startX;
+        private final float startY;
+        private final float startWidth;
+        private final float startHeight;
+        private final float startViewportX;
+        private final float startViewportY;
+        /**
+         * Нода, к которой схлопнется выделение группы, если мышь отпустили без движения.
+         */
+        private NodeGraphItem collapseTo;
+        private NodeGraphRegion region;
+        private NodeGraphItem[] members = new NodeGraphItem[0];
+        private float[] memberStart = new float[0];
+        private NodeGraphRegion[] regionMembers = new NodeGraphRegion[0];
+        private float[] regionStart = new float[0];
+        private NodeGraphMinimap minimap;
+
+        private DragState(DragKind kind, NodeGraphItem item, int pointerId, float startRootX, float startRootY,
+                          float startX, float startY, float startWidth, float startHeight,
+                          float startViewportX, float startViewportY) {
+            this.kind = kind;
+            this.item = item;
+            this.pointerId = pointerId;
+            this.startRootX = startRootX;
+            this.startRootY = startRootY;
+            this.startX = startX;
+            this.startY = startY;
+            this.startWidth = startWidth;
+            this.startHeight = startHeight;
+            this.startViewportX = startViewportX;
+            this.startViewportY = startViewportY;
+        }
+    }
+
+    private static final class LassoState {
+        /**
+         * Ноды, выделенные до рамки при добавлении через Shift: они остаются выделенными.
+         */
+        private final java.util.Set<String> base = new java.util.LinkedHashSet<>();
+        private final int pointerId;
+        private final float startRootX;
+        private final float startRootY;
+        private float endRootX;
+        private float endRootY;
+
+        private LassoState(int pointerId, float startRootX, float startRootY, float endRootX, float endRootY) {
+            this.pointerId = pointerId;
+            this.startRootX = startRootX;
+            this.startRootY = startRootY;
+            this.endRootX = endRootX;
+            this.endRootY = endRootY;
+        }
+    }
+
+    private static final class ConnectionDragState {
+        private final String fromItemId;
+        private final String fromPortId;
+        private final int pointerId;
+        private final float startRootX;
+        private final float startRootY;
+        private float endRootX;
+        private float endRootY;
+        private NodeGraphPortRef target;
+        private boolean valid;
+        private String reason;
+
+        private ConnectionDragState(String fromItemId, String fromPortId, int pointerId,
+                                    float startRootX, float startRootY,
+                                    float endRootX, float endRootY,
+                                    boolean valid, String reason) {
+            this.fromItemId = fromItemId == null ? "" : fromItemId;
+            this.fromPortId = fromPortId == null ? "" : fromPortId;
+            this.pointerId = pointerId;
+            this.startRootX = startRootX;
+            this.startRootY = startRootY;
+            this.endRootX = endRootX;
+            this.endRootY = endRootY;
+            this.target = new NodeGraphPortRef("", "");
+            this.valid = valid;
+            this.reason = reason == null ? "" : reason;
+        }
+
+        private NodeGraphPortRef from() {
+            return new NodeGraphPortRef(fromItemId, fromPortId);
+        }
+    }
+
+    private record PortHit(NodeGraphItem item, NodeGraphPort port, float x, float y) {
+        private NodeGraphPortRef ref() {
+            return new NodeGraphPortRef(item.id(), port.id());
+        }
+    }
+
+    private record PortPoint(float x, float y) {
+    }
+
+    private record ConnectionTargetValidation(NodeGraphConnectionValidation validation) {
+    }
+
+    private record Rect(float x, float y, float width, float height) {
     }
 
     /**
@@ -4446,113 +4552,5 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         public float scale(float length) {
             return length * NodeGraph.this.zoom();
         }
-    }
-
-    private static final class DragState {
-        /**
-         * Нода, к которой схлопнется выделение группы, если мышь отпустили без движения.
-         */
-        private NodeGraphItem collapseTo;
-        private NodeGraphRegion region;
-        private NodeGraphItem[] members = new NodeGraphItem[0];
-        private float[] memberStart = new float[0];
-        private NodeGraphRegion[] regionMembers = new NodeGraphRegion[0];
-        private float[] regionStart = new float[0];
-        private NodeGraphMinimap minimap;
-        private final DragKind kind;
-        private final NodeGraphItem item;
-        private final int pointerId;
-        private final float startRootX;
-        private final float startRootY;
-        private final float startX;
-        private final float startY;
-        private final float startWidth;
-        private final float startHeight;
-        private final float startViewportX;
-        private final float startViewportY;
-
-        private DragState(DragKind kind, NodeGraphItem item, int pointerId, float startRootX, float startRootY,
-                          float startX, float startY, float startWidth, float startHeight,
-                          float startViewportX, float startViewportY) {
-            this.kind = kind;
-            this.item = item;
-            this.pointerId = pointerId;
-            this.startRootX = startRootX;
-            this.startRootY = startRootY;
-            this.startX = startX;
-            this.startY = startY;
-            this.startWidth = startWidth;
-            this.startHeight = startHeight;
-            this.startViewportX = startViewportX;
-            this.startViewportY = startViewportY;
-        }
-    }
-
-    private static final class LassoState {
-        /**
-         * Ноды, выделенные до рамки при добавлении через Shift: они остаются выделенными.
-         */
-        private final java.util.Set<String> base = new java.util.LinkedHashSet<>();
-        private final int pointerId;
-        private final float startRootX;
-        private final float startRootY;
-        private float endRootX;
-        private float endRootY;
-
-        private LassoState(int pointerId, float startRootX, float startRootY, float endRootX, float endRootY) {
-            this.pointerId = pointerId;
-            this.startRootX = startRootX;
-            this.startRootY = startRootY;
-            this.endRootX = endRootX;
-            this.endRootY = endRootY;
-        }
-    }
-
-    private static final class ConnectionDragState {
-        private final String fromItemId;
-        private final String fromPortId;
-        private final int pointerId;
-        private final float startRootX;
-        private final float startRootY;
-        private float endRootX;
-        private float endRootY;
-        private NodeGraphPortRef target;
-        private boolean valid;
-        private String reason;
-
-        private ConnectionDragState(String fromItemId, String fromPortId, int pointerId,
-                                    float startRootX, float startRootY,
-                                    float endRootX, float endRootY,
-                                    boolean valid, String reason) {
-            this.fromItemId = fromItemId == null ? "" : fromItemId;
-            this.fromPortId = fromPortId == null ? "" : fromPortId;
-            this.pointerId = pointerId;
-            this.startRootX = startRootX;
-            this.startRootY = startRootY;
-            this.endRootX = endRootX;
-            this.endRootY = endRootY;
-            this.target = new NodeGraphPortRef("", "");
-            this.valid = valid;
-            this.reason = reason == null ? "" : reason;
-        }
-
-        private NodeGraphPortRef from() {
-            return new NodeGraphPortRef(fromItemId, fromPortId);
-        }
-    }
-
-    private record PortHit(NodeGraphItem item, NodeGraphPort port, float x, float y) {
-        private NodeGraphPortRef ref() {
-            return new NodeGraphPortRef(item.id(), port.id());
-        }
-    }
-
-    private record PortPoint(float x, float y) {
-    }
-
-    private record ConnectionTargetValidation(NodeGraphConnectionValidation validation) {
-    }
-
-    private record Rect(float x, float y, float width, float height) {
     }
 }

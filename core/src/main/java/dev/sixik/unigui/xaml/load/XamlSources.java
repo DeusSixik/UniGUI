@@ -3,11 +3,7 @@ package dev.sixik.unigui.xaml.load;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.xaml.UiValue;
 
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Optional;
-import java.util.WeakHashMap;
+import java.util.*;
 
 /**
  * Запоминает, каким выражением свойство было задано в документе, чтобы живой виджет можно было сохранить обратно без

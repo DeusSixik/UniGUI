@@ -1,25 +1,11 @@
 package dev.sixik.unigui.xaml.snapshot;
 
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.xaml.UiDocument;
-import dev.sixik.unigui.xaml.UiName;
-import dev.sixik.unigui.xaml.UiNode;
-import dev.sixik.unigui.xaml.UiProperty;
-import dev.sixik.unigui.xaml.UiValue;
+import dev.sixik.unigui.xaml.*;
 import dev.sixik.unigui.xaml.load.XamlSources;
-import dev.sixik.unigui.xaml.schema.PropertyInfo;
-import dev.sixik.unigui.xaml.schema.Schema;
-import dev.sixik.unigui.xaml.schema.SlotInfo;
-import dev.sixik.unigui.xaml.schema.Template;
-import dev.sixik.unigui.xaml.schema.TypeInfo;
+import dev.sixik.unigui.xaml.schema.*;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 
 /**
  * Записывает живое дерево виджетов обратно в {@link UiDocument}.
@@ -49,6 +35,24 @@ public final class Snapshotter {
     }
 
     /**
+     * Записывает дерево, начиная с корня.
+     *
+     * @param root корневой виджет
+     * @return документ и замечания
+     * @throws IllegalArgumentException если для класса корня нет типа в схеме
+     */
+    public Result snapshot(Widget root) {
+        if (root == null) throw new IllegalArgumentException("root must not be null");
+        Run run = new Run();
+        UiNode node = run.node(root, root.getClass().getSimpleName());
+        if (node == null) {
+            throw new IllegalArgumentException("No XAML type is registered for " + root.getClass().getName());
+        }
+        run.declareNamespaces(node);
+        return new Result(UiDocument.of(node), run.diagnostics);
+    }
+
+    /**
      * Результат снимка.
      *
      * @param document    документ; корень соответствует переданному виджету
@@ -65,24 +69,6 @@ public final class Snapshotter {
         public boolean clean() {
             return diagnostics.isEmpty();
         }
-    }
-
-    /**
-     * Записывает дерево, начиная с корня.
-     *
-     * @param root корневой виджет
-     * @return документ и замечания
-     * @throws IllegalArgumentException если для класса корня нет типа в схеме
-     */
-    public Result snapshot(Widget root) {
-        if (root == null) throw new IllegalArgumentException("root must not be null");
-        Run run = new Run();
-        UiNode node = run.node(root, root.getClass().getSimpleName());
-        if (node == null) {
-            throw new IllegalArgumentException("No XAML type is registered for " + root.getClass().getName());
-        }
-        run.declareNamespaces(node);
-        return new Result(UiDocument.of(node), run.diagnostics);
     }
 
     private final class Run {

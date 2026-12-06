@@ -1,26 +1,18 @@
 package dev.sixik.unigui.widgets.containers;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiSection;
-
 import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.layout.LayoutSize;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.impl.layout.v3.LayoutV3DockAdapter;
 import dev.sixik.unigui.widgets.docking.DockArea;
 import dev.sixik.unigui.widgets.docking.DockingManager;
 import dev.sixik.unigui.widgets.docking.DockingRoot;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
 
 import java.util.IdentityHashMap;
 import java.util.Map;
@@ -87,7 +79,7 @@ public final class DockPanel extends PanelWidget {
     /**
      * Добавляет ребёнка с заданной dock-стороной.
      *
-     * @param child дочерний виджет; {@code null} игнорируется
+     * @param child    дочерний виджет; {@code null} игнорируется
      * @param dockSide сторона приклеивания; {@code null} трактуется как {@link DockSide#LEFT}
      */
     @WikiMethod(order = 10, title = "<key:dock.panel.method.add_child.title>", summary = "<key:dock.panel.method.add_child>")
@@ -112,7 +104,7 @@ public final class DockPanel extends PanelWidget {
     /**
      * Меняет dock-сторону уже добавленного или будущего ребёнка.
      *
-     * @param child виджет, для которого сохраняется сторона; {@code null} игнорируется
+     * @param child    виджет, для которого сохраняется сторона; {@code null} игнорируется
      * @param dockSide новая сторона; {@code null} трактуется как {@link DockSide#LEFT}
      * @return этот контейнер для fluent-настройки
      */

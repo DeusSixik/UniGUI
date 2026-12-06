@@ -1,10 +1,6 @@
 package dev.sixik.unigui.xaml.project;
 
-import dev.sixik.unigui.xaml.UiDocument;
-import dev.sixik.unigui.xaml.UiNode;
-import dev.sixik.unigui.xaml.UiName;
-import dev.sixik.unigui.xaml.Xaml;
-import dev.sixik.unigui.xaml.XamlNamespaces;
+import dev.sixik.unigui.xaml.*;
 import dev.sixik.unigui.xaml.edit.DocumentSource;
 import dev.sixik.unigui.xaml.edit.EditorSession;
 import dev.sixik.unigui.xaml.format.XamlFormat;
@@ -18,13 +14,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
-import java.util.TreeMap;
+import java.util.*;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -42,106 +32,221 @@ import java.util.stream.Stream;
  * {@link #sync()}).</p>
  */
 public final class Project {
-    private static final Pattern NAME = Pattern.compile("[A-Za-z][A-Za-z0-9_]*");
-
-    /**
-     * Вид файла проекта; определяется папкой.
-     */
-    public enum Kind {
-        /**
-         * Экран: корень — виджет.
-         */
-        SCREEN("screens/"),
-        /**
-         * Компонент: корень {@code <Component>}.
-         */
-        COMPONENT("components/"),
-        /**
-         * Структура данных: корень {@code <Struct>}.
-         */
-        STRUCT("structs/"),
-        /**
-         * Текстура и другие бинарные ресурсы.
-         */
-        TEXTURE("textures/"),
-        /**
-         * Любой другой файл.
-         */
-        OTHER("");
-
-        private final String folder;
-
-        Kind(String folder) {
-            this.folder = folder;
-        }
-
-        /**
-         * @return папка вида с завершающим {@code /}
-         */
-        public String folder() {
-            return folder;
-        }
-
-        /**
-         * @return {@code true}, если файлы этого вида — документы XAML
-         */
-        public boolean document() {
-            return this == SCREEN || this == COMPONENT || this == STRUCT;
-        }
-
-        static Kind of(String path) {
-            for (Kind kind : values()) {
-                if (!kind.folder.isEmpty() && path.startsWith(kind.folder)) return kind;
-            }
-            return OTHER;
-        }
-    }
-
-    /**
-     * Запись списка файлов.
-     *
-     * @param path путь внутри проекта
-     * @param kind вид
-     * @param name имя без папки и расширения
-     */
-    public record Entry(String path, Kind kind, String name) {
-    }
-
-    /**
-     * Проблема проекта.
-     *
-     * @param path    файл
-     * @param message описание с позицией, если она известна
-     */
-    public record Problem(String path, String message) {
-    }
-
-    private PackManifest manifest;
-    private final Map<String, byte[]> files = new TreeMap<>();
-    private final Map<String, EditorSession> sessions = new LinkedHashMap<>();
-    private final List<Runnable> listeners = new ArrayList<>();
-    private PackInstallation installation;
-    private boolean structureDirty;
-    private String lastSignature = "";
-    private final java.util.ArrayDeque<Snapshot> undoStack = new java.util.ArrayDeque<>();
-    private final java.util.ArrayDeque<Snapshot> redoStack = new java.util.ArrayDeque<>();
-
     /**
      * Глубина истории структурных правок проекта.
      */
     public static final int HISTORY_LIMIT = 50;
-
-    /**
-     * Состояние проекта до структурной правки: паспорт и файлы (массивы не меняются на месте, поэтому копируются ссылки).
-     */
-    private record Snapshot(String label, PackManifest manifest, Map<String, byte[]> files) {
-    }
-
+    private static final Pattern NAME = Pattern.compile("[A-Za-z][A-Za-z0-9_]*");
+    private final Map<String, byte[]> files = new TreeMap<>();
+    private final Map<String, EditorSession> sessions = new LinkedHashMap<>();
+    private final List<Runnable> listeners = new ArrayList<>();
+    private final java.util.ArrayDeque<Snapshot> undoStack = new java.util.ArrayDeque<>();
+    private final java.util.ArrayDeque<Snapshot> redoStack = new java.util.ArrayDeque<>();
+    private PackManifest manifest;
+    private PackInstallation installation;
+    private boolean structureDirty;
+    private String lastSignature = "";
     private Project(PackManifest manifest) {
         this.manifest = manifest;
     }
 
+    /**
+     * Создаёт пустой проект.
+     *
+     * @param manifest паспорт
+     * @return проект
+     */
+    public static Project create(PackManifest manifest) {
+        Project project = new Project(manifest);
+        project.structureDirty = true;
+        return project;
+    }
+
+    /**
+     * Открывает проект из пака.
+     *
+     * @param pack пак
+     * @return проект с копией всех файлов
+     */
+    public static Project of(AssetPack pack) {
+        Project project = new Project(pack.manifest());
+        for (String name : pack.names()) {
+            if (name.equals(PackManifest.FILE)) continue;
+            project.files.put(name, pack.bytes(name).orElseThrow());
+        }
+        return project;
+    }
+
+    /**
+     * Открывает проект из папки с раскладкой пака.
+     *
+     * @param folder папка, в корне которой лежит {@code pack.xaml}
+     * @return проект
+     * @throws IOException если файлы не читаются
+     */
+    public static Project open(Path folder) throws IOException {
+        Path manifestFile = folder.resolve(PackManifest.FILE);
+        if (!Files.isRegularFile(manifestFile)) throw new IOException("No " + PackManifest.FILE + " in " + folder);
+        Project project = new Project(PackManifest.parse(Files.readString(manifestFile, StandardCharsets.UTF_8)));
+        try (Stream<Path> walk = Files.walk(folder)) {
+            for (Path file : (Iterable<Path>) walk.filter(Files::isRegularFile)::iterator) {
+                String name = folder.relativize(file).toString().replace('\\', '/');
+                if (name.equals(PackManifest.FILE)) continue;
+                project.files.put(name, Files.readAllBytes(file));
+            }
+        }
+        return project;
+    }
+
+    private static String signatureOf(Path folder) throws IOException {
+        StringBuilder text = new StringBuilder();
+        try (Stream<Path> walk = Files.walk(folder)) {
+            for (Path file : (Iterable<Path>) walk.filter(Files::isRegularFile)
+                    .sorted(java.util.Comparator.comparing(Path::toString))::iterator) {
+                text.append(folder.relativize(file)).append('|').append(Files.size(file)).append('|')
+                        .append(Files.getLastModifiedTime(file).toMillis()).append(';');
+            }
+        }
+        return text.toString();
+    }
+
     // ------------------------------------------------------------------ отмена структурных правок
+
+    /**
+     * Путь файла документа по виду и имени.
+     *
+     * @param kind вид документа
+     * @param name имя
+     * @return путь, под которым проект хранит такой документ
+     */
+    public static String pathOf(Kind kind, String name) {
+        return kind.folder() + fileName(name, kind);
+    }
+
+    /**
+     * Файл компонента и структуры носит имя в нижнем регистре, как принято в паке; экран — как введено.
+     */
+    private static String fileName(String name, Kind kind) {
+        String base = kind == Kind.SCREEN ? name : name.substring(0, 1).toLowerCase(Locale.ROOT) + name.substring(1);
+        return base + ".xaml";
+    }
+
+    private static void scan(UiNode node, Kind kind, String key, String path, List<Usage> found) {
+        String label = node.type().local() + node.attributeText("id").map(id -> " #" + id)
+                .or(() -> node.attributeText("Id").map(id -> " #" + id)).orElse("");
+        if (kind == Kind.COMPONENT && node.type().local().equals(key))
+            found.add(new Usage(path, "<" + label.trim() + ">"));
+        for (var property : node.properties()) {
+            if (property.value() instanceof dev.sixik.unigui.xaml.UiValue.Literal literal && mentions(kind, key, literal.text())) {
+                if (kind != Kind.COMPONENT) found.add(new Usage(path, label + "." + property.name().local()));
+            } else if (property.value() instanceof dev.sixik.unigui.xaml.UiValue.Elements elements) {
+                for (var item : elements.content())
+                    if (item instanceof UiNode nested) scan(nested, kind, key, path, found);
+            }
+        }
+        for (UiNode child : node.children()) scan(child, kind, key, path, found);
+    }
+
+    private static boolean mentions(Kind kind, String key, String text) {
+        if (kind == Kind.STRUCT) {
+            return text.matches("(?s).*(^|[\\s,:])struct:" + Pattern.quote(key) + "($|[\\s,]).*") || text.equals(key);
+        }
+        if (kind == Kind.TEXTURE || kind == Kind.OTHER) {
+            return text.equals(key) || text.matches("(?s).*[\\s,(\"']" + Pattern.quote(key) + "($|[\\s,)\"']).*");
+        }
+        return false;
+    }
+
+    private static String resourceId(String path) {
+        int slash = path.indexOf('/');
+        return slash < 0 ? path : path.substring(slash + 1);
+    }
+
+    private static void renameFieldInGraph(List<dev.sixik.unigui.xaml.UiContent> items, String struct, String oldField,
+                                           String newField, boolean[] changed) {
+        java.util.Map<String, String> byId = new java.util.HashMap<>(); // нода структуры -> тип
+        for (var item : items) {
+            if (item instanceof UiNode node && node.type().local().equals("Node")
+                    && struct.equals(node.attributeText("Struct", ""))) {
+                byId.put(node.attributeText("Id", ""), node.attributeText("Type", ""));
+            }
+        }
+        for (var item : items) {
+            if (!(item instanceof UiNode node)) continue;
+            if (node.type().local().equals("Node") && byId.containsKey(node.attributeText("Id", ""))) {
+                String type = node.attributeText("Type", "");
+                if (type.equals("Struct.With") && oldField.equals(node.attributeText("Field", ""))) {
+                    node.set("Field", newField);
+                    changed[0] = true;
+                } else if (type.equals("Struct.Make") && node.attributeText(oldField).isPresent()) {
+                    String value = node.attributeText(oldField).orElse("");
+                    node.remove(null, UiName.of(oldField));
+                    node.set(newField, value);
+                    changed[0] = true;
+                }
+            } else if (node.type().local().equals("Wire")) {
+                for (String end : new String[]{"From", "To"}) {
+                    String value = node.attributeText(end, "");
+                    int dot = value.indexOf('.');
+                    if (dot <= 0 || !byId.containsKey(value.substring(0, dot))) continue;
+                    String type = byId.get(value.substring(0, dot));
+                    boolean makeInput = end.equals("To") && type.equals("Struct.Make");
+                    boolean breakOutput = end.equals("From") && type.equals("Struct.Break");
+                    if ((makeInput || breakOutput) && value.substring(dot + 1).equals(oldField)) {
+                        node.set(end, value.substring(0, dot + 1) + newField);
+                        changed[0] = true;
+                    }
+                }
+            }
+        }
+    }
+
+    private static void retype(UiNode node, String oldName, String newName, boolean declaration, boolean[] changed) {
+        for (var property : List.copyOf(node.properties())) {
+            if (property.value() instanceof dev.sixik.unigui.xaml.UiValue.Literal literal) {
+                String text = literal.text();
+                String next = text.replaceAll("(^|[\\s,:])struct:" + Pattern.quote(oldName) + "(?=$|[\\s,])",
+                        "$1struct:" + newName);
+                boolean isDeclaration = declaration && property.name().local().equals("Name") && property.owner() == null
+                        && node.type().local().equals("Struct") && text.trim().equals(oldName);
+                boolean isNodeRef = property.name().local().equals("Struct") && text.trim().equals(oldName);
+                if (isDeclaration || isNodeRef) next = newName;
+                if (!next.equals(text)) {
+                    node.set(new dev.sixik.unigui.xaml.UiProperty(property.name(), property.owner(),
+                            new dev.sixik.unigui.xaml.UiValue.Literal(next), property.form(), property.location()));
+                    changed[0] = true;
+                }
+            } else if (property.value() instanceof dev.sixik.unigui.xaml.UiValue.Elements elements) {
+                for (var item : elements.content()) {
+                    if (item instanceof UiNode nested) retype(nested, oldName, newName, declaration, changed);
+                }
+            }
+        }
+        for (UiNode child : node.children()) retype(child, oldName, newName, declaration, changed);
+    }
+
+    private static void visit(UiNode node, String oldTag, String newTag, boolean[] changed) {
+        if (node.type().local().equals(oldTag) && !node.type().local().equals("Component")) {
+            node.type(UiName.of(newTag));
+            changed[0] = true;
+        }
+        for (var property : node.properties()) {
+            if (property.value() instanceof dev.sixik.unigui.xaml.UiValue.Elements elements) {
+                for (var item : elements.content())
+                    if (item instanceof UiNode nested) visit(nested, oldTag, newTag, changed);
+            }
+        }
+        for (UiNode child : node.children()) visit(child, oldTag, newTag, changed);
+    }
+
+    // ------------------------------------------------------------------ создание и открытие
+
+    private static Entry entry(String path) {
+        Kind kind = Kind.of(path);
+        String file = path.substring(path.lastIndexOf('/') + 1);
+        int dot = file.lastIndexOf('.');
+        return new Entry(path, kind, dot < 0 ? file : file.substring(0, dot));
+    }
 
     /**
      * Запоминает состояние перед структурной правкой. Правки внутри документов в историю проекта не входят: у каждого
@@ -200,6 +305,8 @@ public final class Project {
         return true;
     }
 
+    // ------------------------------------------------------------------ содержимое
+
     /**
      * Возвращает последнюю отменённую структурную правку.
      *
@@ -226,56 +333,6 @@ public final class Project {
         });
         structureDirty = true;
         changed();
-    }
-
-    // ------------------------------------------------------------------ создание и открытие
-
-    /**
-     * Создаёт пустой проект.
-     *
-     * @param manifest паспорт
-     * @return проект
-     */
-    public static Project create(PackManifest manifest) {
-        Project project = new Project(manifest);
-        project.structureDirty = true;
-        return project;
-    }
-
-    /**
-     * Открывает проект из пака.
-     *
-     * @param pack пак
-     * @return проект с копией всех файлов
-     */
-    public static Project of(AssetPack pack) {
-        Project project = new Project(pack.manifest());
-        for (String name : pack.names()) {
-            if (name.equals(PackManifest.FILE)) continue;
-            project.files.put(name, pack.bytes(name).orElseThrow());
-        }
-        return project;
-    }
-
-    /**
-     * Открывает проект из папки с раскладкой пака.
-     *
-     * @param folder папка, в корне которой лежит {@code pack.xaml}
-     * @return проект
-     * @throws IOException если файлы не читаются
-     */
-    public static Project open(Path folder) throws IOException {
-        Path manifestFile = folder.resolve(PackManifest.FILE);
-        if (!Files.isRegularFile(manifestFile)) throw new IOException("No " + PackManifest.FILE + " in " + folder);
-        Project project = new Project(PackManifest.parse(Files.readString(manifestFile, StandardCharsets.UTF_8)));
-        try (Stream<Path> walk = Files.walk(folder)) {
-            for (Path file : (Iterable<Path>) walk.filter(Files::isRegularFile)::iterator) {
-                String name = folder.relativize(file).toString().replace('\\', '/');
-                if (name.equals(PackManifest.FILE)) continue;
-                project.files.put(name, Files.readAllBytes(file));
-            }
-        }
-        return project;
     }
 
     /**
@@ -327,8 +384,6 @@ public final class Project {
         return session != null && session.dirty();
     }
 
-    // ------------------------------------------------------------------ содержимое
-
     /**
      * @return паспорт проекта
      */
@@ -364,6 +419,8 @@ public final class Project {
     public List<Entry> entries(Kind kind) {
         return entries().stream().filter(entry -> entry.kind() == kind).toList();
     }
+
+    // ------------------------------------------------------------------ обновление с диска
 
     /**
      * @param path путь
@@ -438,6 +495,8 @@ public final class Project {
         return session;
     }
 
+    // ------------------------------------------------------------------ создание, переименование, удаление
+
     /**
      * Записывает правки всех открытых документов в проект.
      */
@@ -452,25 +511,6 @@ public final class Project {
         if (structureDirty) return true;
         for (EditorSession session : sessions.values()) if (session.dirty()) return true;
         return false;
-    }
-
-    // ------------------------------------------------------------------ обновление с диска
-
-    /**
-     * Итог обновления с диска.
-     *
-     * @param added     файлы, которых в проекте не было
-     * @param changed   файлы, содержимое которых заменено
-     * @param removed   файлы, которых на диске больше нет
-     * @param conflicts документы с несохранёнными правками, которые на диске тоже изменились: они не тронуты
-     */
-    public record Refresh(List<String> added, List<String> changed, List<String> removed, List<String> conflicts) {
-        /**
-         * @return {@code true}, если проект изменился
-         */
-        public boolean any() {
-            return !added.isEmpty() || !changed.isEmpty() || !removed.isEmpty();
-        }
     }
 
     /**
@@ -553,20 +593,6 @@ public final class Project {
         return Optional.of(refresh);
     }
 
-    private static String signatureOf(Path folder) throws IOException {
-        StringBuilder text = new StringBuilder();
-        try (Stream<Path> walk = Files.walk(folder)) {
-            for (Path file : (Iterable<Path>) walk.filter(Files::isRegularFile)
-                    .sorted(java.util.Comparator.comparing(Path::toString))::iterator) {
-                text.append(folder.relativize(file)).append('|').append(Files.size(file)).append('|')
-                        .append(Files.getLastModifiedTime(file).toMillis()).append(';');
-            }
-        }
-        return text.toString();
-    }
-
-    // ------------------------------------------------------------------ создание, переименование, удаление
-
     /**
      * Создаёт экран.
      *
@@ -631,24 +657,7 @@ public final class Project {
         return entry(path);
     }
 
-    /**
-     * Путь файла документа по виду и имени.
-     *
-     * @param kind вид документа
-     * @param name имя
-     * @return путь, под которым проект хранит такой документ
-     */
-    public static String pathOf(Kind kind, String name) {
-        return kind.folder() + fileName(name, kind);
-    }
-
-    /**
-     * Файл компонента и структуры носит имя в нижнем регистре, как принято в паке; экран — как введено.
-     */
-    private static String fileName(String name, Kind kind) {
-        String base = kind == Kind.SCREEN ? name : name.substring(0, 1).toLowerCase(Locale.ROOT) + name.substring(1);
-        return base + ".xaml";
-    }
+    // ------------------------------------------------------------------ ссылки
 
     /**
      * Удаляет файл вместе с открытой сессией.
@@ -703,17 +712,6 @@ public final class Project {
         return "";
     }
 
-    // ------------------------------------------------------------------ ссылки
-
-    /**
-     * Место, где файл используется другим документом.
-     *
-     * @param path  документ, который ссылается
-     * @param where что именно ссылается: тег, тип поля, нода графа, значение свойства
-     */
-    public record Usage(String path, String where) {
-    }
-
     /**
      * Находит все ссылки на файл из других документов: теги компонента, типы {@code struct:Имя} и ноды
      * {@code Struct} структуры, идентификаторы ресурсов в значениях свойств.
@@ -744,37 +742,6 @@ public final class Project {
             scan(document.root(), target.kind(), key, entry.path(), found);
         }
         return found;
-    }
-
-    private static void scan(UiNode node, Kind kind, String key, String path, List<Usage> found) {
-        String label = node.type().local() + node.attributeText("id").map(id -> " #" + id)
-                .or(() -> node.attributeText("Id").map(id -> " #" + id)).orElse("");
-        if (kind == Kind.COMPONENT && node.type().local().equals(key))
-            found.add(new Usage(path, "<" + label.trim() + ">"));
-        for (var property : node.properties()) {
-            if (property.value() instanceof dev.sixik.unigui.xaml.UiValue.Literal literal && mentions(kind, key, literal.text())) {
-                if (kind != Kind.COMPONENT) found.add(new Usage(path, label + "." + property.name().local()));
-            } else if (property.value() instanceof dev.sixik.unigui.xaml.UiValue.Elements elements) {
-                for (var item : elements.content())
-                    if (item instanceof UiNode nested) scan(nested, kind, key, path, found);
-            }
-        }
-        for (UiNode child : node.children()) scan(child, kind, key, path, found);
-    }
-
-    private static boolean mentions(Kind kind, String key, String text) {
-        if (kind == Kind.STRUCT) {
-            return text.matches("(?s).*(^|[\\s,:])struct:" + Pattern.quote(key) + "($|[\\s,]).*") || text.equals(key);
-        }
-        if (kind == Kind.TEXTURE || kind == Kind.OTHER) {
-            return text.equals(key) || text.matches("(?s).*[\\s,(\"']" + Pattern.quote(key) + "($|[\\s,)\"']).*");
-        }
-        return false;
-    }
-
-    private static String resourceId(String path) {
-        int slash = path.indexOf('/');
-        return slash < 0 ? path : path.substring(slash + 1);
     }
 
     private String structName(String path) {
@@ -900,71 +867,6 @@ public final class Project {
         return "";
     }
 
-    private static void renameFieldInGraph(List<dev.sixik.unigui.xaml.UiContent> items, String struct, String oldField,
-                                           String newField, boolean[] changed) {
-        java.util.Map<String, String> byId = new java.util.HashMap<>(); // нода структуры -> тип
-        for (var item : items) {
-            if (item instanceof UiNode node && node.type().local().equals("Node")
-                    && struct.equals(node.attributeText("Struct", ""))) {
-                byId.put(node.attributeText("Id", ""), node.attributeText("Type", ""));
-            }
-        }
-        for (var item : items) {
-            if (!(item instanceof UiNode node)) continue;
-            if (node.type().local().equals("Node") && byId.containsKey(node.attributeText("Id", ""))) {
-                String type = node.attributeText("Type", "");
-                if (type.equals("Struct.With") && oldField.equals(node.attributeText("Field", ""))) {
-                    node.set("Field", newField);
-                    changed[0] = true;
-                } else if (type.equals("Struct.Make") && node.attributeText(oldField).isPresent()) {
-                    String value = node.attributeText(oldField).orElse("");
-                    node.remove(null, UiName.of(oldField));
-                    node.set(newField, value);
-                    changed[0] = true;
-                }
-            } else if (node.type().local().equals("Wire")) {
-                for (String end : new String[]{"From", "To"}) {
-                    String value = node.attributeText(end, "");
-                    int dot = value.indexOf('.');
-                    if (dot <= 0 || !byId.containsKey(value.substring(0, dot))) continue;
-                    String type = byId.get(value.substring(0, dot));
-                    boolean makeInput = end.equals("To") && type.equals("Struct.Make");
-                    boolean breakOutput = end.equals("From") && type.equals("Struct.Break");
-                    if ((makeInput || breakOutput) && value.substring(dot + 1).equals(oldField)) {
-                        node.set(end, value.substring(0, dot + 1) + newField);
-                        changed[0] = true;
-                    }
-                }
-            }
-        }
-    }
-
-    private static void retype(UiNode node, String oldName, String newName, boolean declaration, boolean[] changed) {
-        for (var property : List.copyOf(node.properties())) {
-            if (property.value() instanceof dev.sixik.unigui.xaml.UiValue.Literal literal) {
-                String text = literal.text();
-                String next = text.replaceAll("(^|[\\s,:])struct:" + Pattern.quote(oldName) + "(?=$|[\\s,])",
-                        "$1struct:" + newName);
-                boolean isDeclaration = declaration && property.name().local().equals("Name") && property.owner() == null
-                        && node.type().local().equals("Struct") && text.trim().equals(oldName);
-                boolean isNodeRef = property.name().local().equals("Struct") && text.trim().equals(oldName);
-                if (isDeclaration || isNodeRef) next = newName;
-                if (!next.equals(text)) {
-                    node.set(new dev.sixik.unigui.xaml.UiProperty(property.name(), property.owner(),
-                            new dev.sixik.unigui.xaml.UiValue.Literal(next), property.form(), property.location()));
-                    changed[0] = true;
-                }
-            } else if (property.value() instanceof dev.sixik.unigui.xaml.UiValue.Elements elements) {
-                for (var item : elements.content()) {
-                    if (item instanceof UiNode nested) retype(nested, oldName, newName, declaration, changed);
-                }
-            }
-        }
-        for (UiNode child : node.children()) retype(child, oldName, newName, declaration, changed);
-    }
-
-    // ------------------------------------------------------------------ теги компонентов
-
     private String tagOf(String path) {
         try {
             UiDocument document = XamlFormat.INSTANCE.read(text(path).orElse(""));
@@ -1017,20 +919,6 @@ public final class Project {
         }
     }
 
-    private static void visit(UiNode node, String oldTag, String newTag, boolean[] changed) {
-        if (node.type().local().equals(oldTag) && !node.type().local().equals("Component")) {
-            node.type(UiName.of(newTag));
-            changed[0] = true;
-        }
-        for (var property : node.properties()) {
-            if (property.value() instanceof dev.sixik.unigui.xaml.UiValue.Elements elements) {
-                for (var item : elements.content())
-                    if (item instanceof UiNode nested) visit(nested, oldTag, newTag, changed);
-            }
-        }
-        for (UiNode child : node.children()) visit(child, oldTag, newTag, changed);
-    }
-
     /**
      * Ресурсы проекта для выбора в значениях свойств.
      *
@@ -1041,7 +929,7 @@ public final class Project {
                 .map(path -> path.substring(folder.length())).toList();
     }
 
-    // ------------------------------------------------------------------ проверка и рантайм
+    // ------------------------------------------------------------------ теги компонентов
 
     /**
      * Проверяет все документы проекта. Сначала проект ставится в рантайм, чтобы компоненты и структуры видели друг
@@ -1093,8 +981,6 @@ public final class Project {
         installation = null;
     }
 
-    // ------------------------------------------------------------------ события
-
     /**
      * Подписывается на структурные изменения: создание, переименование, удаление, смена паспорта.
      *
@@ -1108,10 +994,111 @@ public final class Project {
         for (Runnable listener : List.copyOf(listeners)) listener.run();
     }
 
-    private static Entry entry(String path) {
-        Kind kind = Kind.of(path);
-        String file = path.substring(path.lastIndexOf('/') + 1);
-        int dot = file.lastIndexOf('.');
-        return new Entry(path, kind, dot < 0 ? file : file.substring(0, dot));
+    // ------------------------------------------------------------------ проверка и рантайм
+
+    /**
+     * Вид файла проекта; определяется папкой.
+     */
+    public enum Kind {
+        /**
+         * Экран: корень — виджет.
+         */
+        SCREEN("screens/"),
+        /**
+         * Компонент: корень {@code <Component>}.
+         */
+        COMPONENT("components/"),
+        /**
+         * Структура данных: корень {@code <Struct>}.
+         */
+        STRUCT("structs/"),
+        /**
+         * Текстура и другие бинарные ресурсы.
+         */
+        TEXTURE("textures/"),
+        /**
+         * Любой другой файл.
+         */
+        OTHER("");
+
+        private final String folder;
+
+        Kind(String folder) {
+            this.folder = folder;
+        }
+
+        static Kind of(String path) {
+            for (Kind kind : values()) {
+                if (!kind.folder.isEmpty() && path.startsWith(kind.folder)) return kind;
+            }
+            return OTHER;
+        }
+
+        /**
+         * @return папка вида с завершающим {@code /}
+         */
+        public String folder() {
+            return folder;
+        }
+
+        /**
+         * @return {@code true}, если файлы этого вида — документы XAML
+         */
+        public boolean document() {
+            return this == SCREEN || this == COMPONENT || this == STRUCT;
+        }
+    }
+
+    /**
+     * Запись списка файлов.
+     *
+     * @param path путь внутри проекта
+     * @param kind вид
+     * @param name имя без папки и расширения
+     */
+    public record Entry(String path, Kind kind, String name) {
+    }
+
+    /**
+     * Проблема проекта.
+     *
+     * @param path    файл
+     * @param message описание с позицией, если она известна
+     */
+    public record Problem(String path, String message) {
+    }
+
+    // ------------------------------------------------------------------ события
+
+    /**
+     * Состояние проекта до структурной правки: паспорт и файлы (массивы не меняются на месте, поэтому копируются ссылки).
+     */
+    private record Snapshot(String label, PackManifest manifest, Map<String, byte[]> files) {
+    }
+
+    /**
+     * Итог обновления с диска.
+     *
+     * @param added     файлы, которых в проекте не было
+     * @param changed   файлы, содержимое которых заменено
+     * @param removed   файлы, которых на диске больше нет
+     * @param conflicts документы с несохранёнными правками, которые на диске тоже изменились: они не тронуты
+     */
+    public record Refresh(List<String> added, List<String> changed, List<String> removed, List<String> conflicts) {
+        /**
+         * @return {@code true}, если проект изменился
+         */
+        public boolean any() {
+            return !added.isEmpty() || !changed.isEmpty() || !removed.isEmpty();
+        }
+    }
+
+    /**
+     * Место, где файл используется другим документом.
+     *
+     * @param path  документ, который ссылается
+     * @param where что именно ссылается: тег, тип поля, нода графа, значение свойства
+     */
+    public record Usage(String path, String where) {
     }
 }

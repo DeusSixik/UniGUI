@@ -2,19 +2,10 @@ package dev.sixik.unigui.xaml.schema.builtin;
 
 import dev.sixik.unigui.api.backend.UniGuiLogger;
 import dev.sixik.unigui.api.backend.UniGuiRuntime;
-import dev.sixik.unigui.api.scene.BlockNode;
-import dev.sixik.unigui.api.scene.EntityNode;
-import dev.sixik.unigui.api.scene.ItemNode;
-import dev.sixik.unigui.api.scene.SceneNode;
-import dev.sixik.unigui.api.scene.ScenePlatform;
-import dev.sixik.unigui.api.scene.StructureNode;
+import dev.sixik.unigui.api.scene.*;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.rendering.Scene3D;
-import dev.sixik.unigui.xaml.schema.Converters;
-import dev.sixik.unigui.xaml.schema.Meta;
-import dev.sixik.unigui.xaml.schema.Schema;
-import dev.sixik.unigui.xaml.schema.TypeInfo;
-import dev.sixik.unigui.xaml.schema.ValueKind;
+import dev.sixik.unigui.xaml.schema.*;
 
 import java.io.IOException;
 import java.util.Locale;
@@ -81,10 +72,10 @@ final class SceneContentTypes {
     /**
      * Defines the shared node declaration properties.
      *
-     * @param name element name.
-     * @param type element implementation class.
+     * @param name    element name.
+     * @param type    element implementation class.
      * @param factory factory for deserialization.
-     * @param <T> element type.
+     * @param <T>     element type.
      * @return schema builder.
      */
     private static <T extends NodeElement> TypeInfo.Builder<T> declaration(String name, Class<T> type,
@@ -101,7 +92,7 @@ final class SceneContentTypes {
      * Validates content on the installed platform. Unsupported content is allowed.
      *
      * @param check validation that throws for an invalid ID.
-     * @param what content description for logging.
+     * @param what  content description for logging.
      */
     private static void validate(Runnable check, String what) {
         if (ScenePlatform.current() == null) return;

@@ -47,6 +47,16 @@ public final class ComponentInstance {
         }
     }
 
+    private static boolean isLifecycle(String name) {
+        return Contract.CONSTRUCT.equals(name) || Contract.DESTRUCT.equals(name);
+    }
+
+    private static String describe(Contract.Direction direction) {
+        return direction == Contract.Direction.IN ? "incoming" : "outgoing";
+    }
+
+    // ------------------------------------------------------------------ параметры
+
     /**
      * @return описание компонента
      */
@@ -60,8 +70,6 @@ public final class ComponentInstance {
     public Widget widget() {
         return widget;
     }
-
-    // ------------------------------------------------------------------ параметры
 
     /**
      * Читает значение параметра.
@@ -108,6 +116,8 @@ public final class ComponentInstance {
         return this;
     }
 
+    // ------------------------------------------------------------------ события
+
     /**
      * Подписывается на изменения параметра.
      *
@@ -127,8 +137,6 @@ public final class ComponentInstance {
         }
         return observable;
     }
-
-    // ------------------------------------------------------------------ события
 
     /**
      * Следит за переменной графа: так к ней привязываются свойства тела через {@code {Var Имя}}.
@@ -209,6 +217,8 @@ public final class ComponentInstance {
         dispatch(name, check(event, args));
     }
 
+    // ------------------------------------------------------------------ время
+
     /**
      * Выполняет накопленные входящие события. Хост вызывает метод каждый кадр перед раскладкой; вызывайте сами
      * в тестах и там, где кадра нет.
@@ -237,7 +247,7 @@ public final class ComponentInstance {
         return queue.size();
     }
 
-    // ------------------------------------------------------------------ время
+    // ------------------------------------------------------------------ жизненный цикл
 
     /**
      * Подписывает действие на ход времени компонента: хост вызывает {@link #advance(float)} каждый кадр. Так
@@ -262,13 +272,13 @@ public final class ComponentInstance {
         for (Consumer<Float> ticker : List.copyOf(tickers)) ticker.accept(seconds);
     }
 
-    // ------------------------------------------------------------------ жизненный цикл
-
     void construct() {
         if (constructed || disposed) return;
         constructed = true;
         dispatch(Contract.CONSTRUCT, Args.empty());
     }
+
+    // ------------------------------------------------------------------ внутреннее
 
     /**
      * Освобождает экземпляр: вызывает {@code Destruct}, сбрасывает очередь и обработчики.
@@ -287,12 +297,6 @@ public final class ComponentInstance {
      */
     public boolean disposed() {
         return disposed;
-    }
-
-    // ------------------------------------------------------------------ внутреннее
-
-    private static boolean isLifecycle(String name) {
-        return Contract.CONSTRUCT.equals(name) || Contract.DESTRUCT.equals(name);
     }
 
     private EventSubscription subscribe(String name, Consumer<Args> handler) {
@@ -320,10 +324,6 @@ public final class ComponentInstance {
                     + " but " + describe(expected) + " is required.");
         }
         return event;
-    }
-
-    private static String describe(Contract.Direction direction) {
-        return direction == Contract.Direction.IN ? "incoming" : "outgoing";
     }
 
     /**

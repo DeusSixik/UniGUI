@@ -1,16 +1,10 @@
 package dev.sixik.unigui.impl.text;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.text.FontFace;
 import dev.sixik.unigui.api.text.FontRegistry;
 
-import java.awt.Font;
+import java.awt.*;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -81,6 +75,10 @@ public final class DefaultFontRegistry implements FontRegistry, AutoCloseable {
     @WikiReturn("<key:default.font.registry.method.global.return>")
     public static DefaultFontRegistry global() {
         return GLOBAL;
+    }
+
+    private static String normalizeId(String id) {
+        return id == null || id.isBlank() ? "font" : id;
     }
 
     @Override
@@ -216,9 +214,5 @@ public final class DefaultFontRegistry implements FontRegistry, AutoCloseable {
     public void close() {
         faces.clear();
         defaultFace = null;
-    }
-
-    private static String normalizeId(String id) {
-        return id == null || id.isBlank() ? "font" : id;
     }
 }

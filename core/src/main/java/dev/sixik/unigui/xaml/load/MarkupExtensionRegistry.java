@@ -41,6 +41,12 @@ public final class MarkupExtensionRegistry {
         return registry;
     }
 
+    private static String key(String namespace, String local) {
+        boolean primary = namespace == null || namespace.isEmpty()
+                || Schema.UI_NAMESPACE.equals(namespace) || XamlNamespaces.isLanguage(namespace);
+        return (primary ? "" : namespace) + '\u0000' + local;
+    }
+
     /**
      * Регистрирует расширение в основном пространстве имён.
      *
@@ -51,6 +57,13 @@ public final class MarkupExtensionRegistry {
     public MarkupExtensionRegistry register(String name, MarkupExtension extension) {
         return register("", name, extension);
     }
+
+    /**
+     * Ищет расширение по имени из документа.
+     *
+     * @param name имя с разрешённым namespace
+     * @return реализация, если расширение известно
+     */
 
     /**
      * Регистрирует расширение в указанном пространстве имён.
@@ -71,12 +84,6 @@ public final class MarkupExtensionRegistry {
         return this;
     }
 
-    /**
-     * Ищет расширение по имени из документа.
-     *
-     * @param name имя с разрешённым namespace
-     * @return реализация, если расширение известно
-     */
     /**
      * Копия реестра: нужна, чтобы на время одной загрузки добавить или заменить расширения, не меняя общий.
      *
@@ -106,11 +113,5 @@ public final class MarkupExtensionRegistry {
 
     public Optional<MarkupExtension> find(UiName name) {
         return Optional.ofNullable(extensions.get(key(name.namespace(), name.local())));
-    }
-
-    private static String key(String namespace, String local) {
-        boolean primary = namespace == null || namespace.isEmpty()
-                || Schema.UI_NAMESPACE.equals(namespace) || XamlNamespaces.isLanguage(namespace);
-        return (primary ? "" : namespace) + '\u0000' + local;
     }
 }

@@ -4,20 +4,10 @@ import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.docs.AiDoc;
 import dev.sixik.unigui.api.docs.WikiPage;
 import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.event.Event;
-import dev.sixik.unigui.api.event.EventPhase;
-import dev.sixik.unigui.api.event.KeyPressedEvent;
-import dev.sixik.unigui.api.event.PointerMovedEvent;
-import dev.sixik.unigui.api.event.PointerPressedEvent;
-import dev.sixik.unigui.api.event.ScrollEvent;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.PointerButton;
-import dev.sixik.unigui.api.layout.Alignment;
-import dev.sixik.unigui.api.layout.EdgeInsets;
-import dev.sixik.unigui.api.layout.LayoutContext;
-import dev.sixik.unigui.api.layout.LayoutSize;
-import dev.sixik.unigui.api.layout.Overflow;
-import dev.sixik.unigui.api.layout.PositionType;
+import dev.sixik.unigui.api.layout.*;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
@@ -92,9 +82,9 @@ public class NodePalette extends Box implements OverlayHostAware, OverlayDismiss
     private final VBox rows = new VBox();
     private final SearchField search = new SearchField();
     private final List<PaletteRow> rowWidgets = new ArrayList<>();
+    private final EdgeInsets padding = EdgeInsets.all(5.0f);
     private Consumer<NodeType> onPick = type -> {
     };
-    private final EdgeInsets padding = EdgeInsets.all(5.0f);
     private boolean open;
     private boolean focusPending;
     private float x;
@@ -135,6 +125,37 @@ public class NodePalette extends Box implements OverlayHostAware, OverlayDismiss
         addChild(column);
         applyQueuedMutations();
         refresh();
+    }
+
+    /**
+     * Цвет акцента категории: стабильный по названию верхней группы, чтобы одна и та же категория всегда имела один
+     * цвет; ноды без категории серые.
+     *
+     * @param category путь категории, например {@code Math/Vector}
+     * @return новый цвет акцента
+     */
+    public static MutableColor accentColor(String category) {
+        String top = category == null ? "" : category.split("/")[0].trim().toLowerCase(Locale.ROOT);
+        if (top.isEmpty()) return new MutableColor(0.62f, 0.64f, 0.68f, 1.0f);
+        float hue = (Math.floorMod(top.hashCode(), 360)) / 360.0f;
+        return fromHsv(hue, 0.52f, 0.92f);
+    }
+
+    private static MutableColor fromHsv(float hue, float saturation, float value) {
+        float h = (hue - (float) Math.floor(hue)) * 6.0f;
+        int sector = (int) h;
+        float fraction = h - sector;
+        float p = value * (1.0f - saturation);
+        float q = value * (1.0f - saturation * fraction);
+        float t = value * (1.0f - saturation * (1.0f - fraction));
+        return switch (sector) {
+            case 0 -> new MutableColor(value, t, p, 1.0f);
+            case 1 -> new MutableColor(q, value, p, 1.0f);
+            case 2 -> new MutableColor(p, value, t, 1.0f);
+            case 3 -> new MutableColor(p, q, value, 1.0f);
+            case 4 -> new MutableColor(t, p, value, 1.0f);
+            default -> new MutableColor(value, p, q, 1.0f);
+        };
     }
 
     @Override
@@ -407,37 +428,6 @@ public class NodePalette extends Box implements OverlayHostAware, OverlayDismiss
     }
 
     /**
-     * Цвет акцента категории: стабильный по названию верхней группы, чтобы одна и та же категория всегда имела один
-     * цвет; ноды без категории серые.
-     *
-     * @param category путь категории, например {@code Math/Vector}
-     * @return новый цвет акцента
-     */
-    public static MutableColor accentColor(String category) {
-        String top = category == null ? "" : category.split("/")[0].trim().toLowerCase(Locale.ROOT);
-        if (top.isEmpty()) return new MutableColor(0.62f, 0.64f, 0.68f, 1.0f);
-        float hue = (Math.floorMod(top.hashCode(), 360)) / 360.0f;
-        return fromHsv(hue, 0.52f, 0.92f);
-    }
-
-    private static MutableColor fromHsv(float hue, float saturation, float value) {
-        float h = (hue - (float) Math.floor(hue)) * 6.0f;
-        int sector = (int) h;
-        float fraction = h - sector;
-        float p = value * (1.0f - saturation);
-        float q = value * (1.0f - saturation * fraction);
-        float t = value * (1.0f - saturation * (1.0f - fraction));
-        return switch (sector) {
-            case 0 -> new MutableColor(value, t, p, 1.0f);
-            case 1 -> new MutableColor(q, value, p, 1.0f);
-            case 2 -> new MutableColor(p, value, t, 1.0f);
-            case 3 -> new MutableColor(p, q, value, 1.0f);
-            case 4 -> new MutableColor(t, p, value, 1.0f);
-            default -> new MutableColor(value, p, q, 1.0f);
-        };
-    }
-
-    /**
      * Строка палитры: группа с шевроном и счётчиком или нода с цветным акцентом категории. Сама ловит клик и
      * наведение от своих подписей, потому что события всплывают к ней.
      */
@@ -470,6 +460,11 @@ public class NodePalette extends Box implements OverlayHostAware, OverlayDismiss
             addChild(title);
             addChild(hint);
             applyQueuedMutations();
+        }
+
+        private static MutableColor brighter(MutableColor color) {
+            return new MutableColor(Math.min(1.0f, color.r() * 0.9f + 0.1f), Math.min(1.0f, color.g() * 0.9f + 0.1f),
+                    Math.min(1.0f, color.b() * 0.9f + 0.1f), 1.0f);
         }
 
         /**
@@ -573,11 +568,6 @@ public class NodePalette extends Box implements OverlayHostAware, OverlayDismiss
             visibility(Visibility.COLLAPSED);
             inert = true;
             backgroundVisible(false);
-        }
-
-        private static MutableColor brighter(MutableColor color) {
-            return new MutableColor(Math.min(1.0f, color.r() * 0.9f + 0.1f), Math.min(1.0f, color.g() * 0.9f + 0.1f),
-                    Math.min(1.0f, color.b() * 0.9f + 0.1f), 1.0f);
         }
 
         @Override

@@ -3,14 +3,7 @@ package dev.sixik.unigui.xaml.schema.builtin;
 import dev.sixik.unigui.widgets.data.VirtualListView;
 import dev.sixik.unigui.widgets.data.VirtualTableColumn;
 import dev.sixik.unigui.widgets.data.VirtualTableView;
-import dev.sixik.unigui.xaml.schema.Converters;
-import dev.sixik.unigui.xaml.schema.Meta;
-import dev.sixik.unigui.xaml.schema.Schema;
-import dev.sixik.unigui.xaml.schema.SlotInfo;
-import dev.sixik.unigui.xaml.schema.Template;
-import dev.sixik.unigui.xaml.schema.TemplateSlot;
-import dev.sixik.unigui.xaml.schema.ValueConverter;
-import dev.sixik.unigui.xaml.schema.ValueKind;
+import dev.sixik.unigui.xaml.schema.*;
 
 import java.util.ArrayList;
 import java.util.List;

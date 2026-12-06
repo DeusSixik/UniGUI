@@ -1,11 +1,6 @@
 package dev.sixik.unigui.widgets.containers;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiSection;
-
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.widgets.docking.DockArea;
 import dev.sixik.unigui.widgets.docking.DockingManager;
 import dev.sixik.unigui.widgets.docking.DockingRoot;
@@ -44,12 +39,20 @@ import dev.sixik.unigui.widgets.docking.DockingRoot;
         order = 10)
 @WikiLink(label = "DockPanel", target = "page:dock-panel")
 public enum DockSide {
-    /** Прижать виджет к левой стороне оставшейся области. */
+    /**
+     * Прижать виджет к левой стороне оставшейся области.
+     */
     LEFT,
-    /** Прижать виджет к правой стороне оставшейся области. */
+    /**
+     * Прижать виджет к правой стороне оставшейся области.
+     */
     RIGHT,
-    /** Прижать виджет к верхней стороне оставшейся области. */
+    /**
+     * Прижать виджет к верхней стороне оставшейся области.
+     */
     TOP,
-    /** Прижать виджет к нижней стороне оставшейся области. */
+    /**
+     * Прижать виджет к нижней стороне оставшейся области.
+     */
     BOTTOM
 }

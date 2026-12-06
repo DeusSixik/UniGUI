@@ -37,32 +37,6 @@ import java.util.List;
 @WikiPage(title = "NodeGraphHistory", slug = "node-graph-history", category = "<key:graph.category>", summary = "<key:node.graph.history.summary>")
 @WikiSection(title = "<key:wiki.section.overview.title>", markdown = "<key:node.graph.history.overview>", order = 10)
 public class NodeGraphHistory {
-    /**
-     * Обратимая операция над моделью графа.
-     */
-    interface Operation {
-        void undo();
-
-        void redo();
-
-        static Operation of(Runnable undo, Runnable redo) {
-            return new Operation() {
-                @Override
-                public void undo() {
-                    undo.run();
-                }
-
-                @Override
-                public void redo() {
-                    redo.run();
-                }
-            };
-        }
-    }
-
-    private record Entry(String name, List<Operation> operations) {
-    }
-
     private final NodeGraph graph;
     private final ArrayDeque<Entry> undoStack = new ArrayDeque<>();
     private final ArrayDeque<Entry> redoStack = new ArrayDeque<>();
@@ -71,7 +45,6 @@ public class NodeGraphHistory {
     private int depth;
     private boolean replaying;
     private int limit = 200;
-
     NodeGraphHistory(NodeGraph graph) {
         this.graph = graph;
     }
@@ -224,5 +197,31 @@ public class NodeGraphHistory {
             replaying = false;
             graph.invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         }
+    }
+
+    /**
+     * Обратимая операция над моделью графа.
+     */
+    interface Operation {
+        static Operation of(Runnable undo, Runnable redo) {
+            return new Operation() {
+                @Override
+                public void undo() {
+                    undo.run();
+                }
+
+                @Override
+                public void redo() {
+                    redo.run();
+                }
+            };
+        }
+
+        void undo();
+
+        void redo();
+    }
+
+    private record Entry(String name, List<Operation> operations) {
     }
 }

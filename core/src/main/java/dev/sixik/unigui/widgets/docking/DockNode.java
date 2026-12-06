@@ -1,13 +1,8 @@
 package dev.sixik.unigui.widgets.docking;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -37,21 +32,14 @@ import java.util.UUID;
         description = "<key:dock.pane.summary>"
 )
 public final class DockNode {
-    @AiDoc(summary = "Node kind discriminator: LEAF containing panes, or SPLIT containing two child nodes.")
-    public enum Kind {
-        LEAF,
-        SPLIT
-    }
-
     private final String id = UUID.randomUUID().toString();
-    private Kind kind;
     private final List<DockPane> panes = new ObjectArrayList<>();
+    private Kind kind;
     private int selectedIndex = -1;
     private DockSplitOrientation orientation = DockSplitOrientation.HORIZONTAL;
     private float splitRatio = 0.5f;
     private DockNode first;
     private DockNode second;
-
     private DockNode(Kind kind) {
         this.kind = Objects.requireNonNull(kind, "kind");
     }
@@ -94,6 +82,11 @@ public final class DockNode {
         node.second = second == null ? leaf() : second;
         node.splitRatio = sanitizeRatio(splitRatio);
         return node;
+    }
+
+    private static float sanitizeRatio(float value) {
+        if (!Float.isFinite(value)) return 0.5f;
+        return Math.max(0.1f, Math.min(0.9f, value));
     }
 
     @AiDoc(summary = "Returns the unique identifier of this dock node.")
@@ -261,7 +254,7 @@ public final class DockNode {
      * остаётся тащимая панель. No-op (без событий вызывающей стороны),
      * если панель уже на месте.</p>
      *
-     * @param paneId id перемещаемой панели
+     * @param paneId       id перемещаемой панели
      * @param beforePaneId id панели, на чью позицию встаём
      * @return {@code true}, если порядок изменился
      */
@@ -313,8 +306,9 @@ public final class DockNode {
         }
     }
 
-    private static float sanitizeRatio(float value) {
-        if (!Float.isFinite(value)) return 0.5f;
-        return Math.max(0.1f, Math.min(0.9f, value));
+    @AiDoc(summary = "Node kind discriminator: LEAF containing panes, or SPLIT containing two child nodes.")
+    public enum Kind {
+        LEAF,
+        SPLIT
     }
 }

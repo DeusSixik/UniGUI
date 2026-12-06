@@ -51,6 +51,14 @@ public class XmlCodeEditor extends CodeEditor {
 
     private Schema schema = Xaml.defaultSchema();
     private DocumentValidator.Result lastResult;
+    /** Проверка по текущей схеме; ставится вместе с языком XAML и запускается автоматически после паузы. */
+    private final CodeValidator schemaValidator = context -> {
+        List<UiDiagnostic> found = new DocumentValidator(schema).validate(context.text()).diagnostics();
+        return found.stream()
+                .map(diagnostic -> new CodeDiagnostic(Severity.ERROR, diagnostic.line(), diagnostic.column(),
+                        diagnostic.message()))
+                .toList();
+    };
 
     public XmlCodeEditor() {
         languagePreset(CodeLanguagePreset.XAML);
@@ -61,6 +69,19 @@ public class XmlCodeEditor extends CodeEditor {
         super(xml);
         languagePreset(CodeLanguagePreset.XAML);
         placeholder("<VBox>...</VBox>");
+    }
+
+    /** Язык XAML здесь ещё и проверяет документ по {@link #schema()}. */
+    @Override
+    CodeEditor applyLanguage(CodeLanguage language, String id, CodeTokenizer tokenizer) {
+        super.applyLanguage(language, id, tokenizer);
+        if (language == CodeLanguages.XAML && schemaValidator != null) validator(schemaValidator);
+        return this;
+    }
+
+    /** @return проверка по схеме, которую редактор ставит для языка XAML */
+    public CodeValidator schemaValidator() {
+        return schemaValidator;
     }
 
     @Override
@@ -91,7 +112,10 @@ public class XmlCodeEditor extends CodeEditor {
             title = "<key:xml.code.editor.method.registry.title>",
             summary = "<key:xml.code.editor.method.registry.summary>")
     public XmlCodeEditor schema(Schema schema) {
-        this.schema = schema == null ? Xaml.defaultSchema() : schema;
+        Schema next = schema == null ? Xaml.defaultSchema() : schema;
+        if (this.schema == next) return this;
+        this.schema = next;
+        if (validator() == schemaValidator) autoValidate(autoValidate());
         return this;
     }
 

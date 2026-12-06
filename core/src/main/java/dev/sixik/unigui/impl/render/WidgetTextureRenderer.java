@@ -4,13 +4,7 @@ import dev.sixik.unigui.api.debug.ProfileScope;
 import dev.sixik.unigui.api.debug.UiProfiler;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
-import dev.sixik.unigui.api.render.DrawCommand;
-import dev.sixik.unigui.api.render.DrawList;
-import dev.sixik.unigui.api.render.RenderBackend;
-import dev.sixik.unigui.api.render.RenderContext;
-import dev.sixik.unigui.api.render.RenderTarget;
-import dev.sixik.unigui.api.render.RenderTargetOptions;
-import dev.sixik.unigui.api.render.TextureHandle;
+import dev.sixik.unigui.api.render.*;
 import dev.sixik.unigui.api.widget.Widget;
 
 import java.util.Objects;
@@ -120,13 +114,13 @@ public final class WidgetTextureRenderer implements AutoCloseable {
     /**
      * Measures the offscreen target, 2D command generation and submission around an optional raw pass.
      *
-     * @param width target width in physical pixels
-     * @param height target height in physical pixels
-     * @param options target configuration
+     * @param width           target width in physical pixels
+     * @param height          target height in physical pixels
+     * @param options         target configuration
      * @param coordinateScale physical pixels per logical UI unit
-     * @param painter writes 2D commands into the offscreen context
-     * @param rawPass draws directly into the target first, or null
-     * @param profiler active UI profiler or the no-op profiler
+     * @param painter         writes 2D commands into the offscreen context
+     * @param rawPass         draws directly into the target first, or null
+     * @param profiler        active UI profiler or the no-op profiler
      * @return target owned by this renderer
      */
     public RenderTarget renderToTarget(int width, int height, RenderTargetOptions options, float coordinateScale,

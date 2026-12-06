@@ -1,21 +1,14 @@
 package dev.sixik.unigui.widgets.dnd;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 
 /**
  * Immutable payload passed from a drag source to a drop target.
  *
- * @param id stable identifier of the dragged value
- * @param type payload type used by drop-target filters
+ * @param id      stable identifier of the dragged value
+ * @param type    payload type used by drop-target filters
  * @param preview short label used by drag previews
- * @param data optional in-process data
+ * @param data    optional in-process data
  */
 @AiDoc(summary = "Immutable transfer payload conveying identifier, type, preview text, and optional user object between drag source and drop target."
 )
@@ -57,10 +50,10 @@ public record DragPayload(
     /**
      * Нормализует компоненты создаваемого payload.
      *
-     * @param id стабильный идентификатор; пустое значение разрешено
-     * @param type тип payload; пустое значение становится {@code generic}
+     * @param id      стабильный идентификатор; пустое значение разрешено
+     * @param type    тип payload; пустое значение становится {@code generic}
      * @param preview подпись drag-preview; пустое значение заменяется идентификатором
-     * @param data произвольные данные текущего процесса либо {@code null}
+     * @param data    произвольные данные текущего процесса либо {@code null}
      */
     public DragPayload {
         id = normalize(id, "");
@@ -71,8 +64,8 @@ public record DragPayload(
     /**
      * Создаёт payload без дополнительных объектных данных.
      *
-     * @param id стабильный идентификатор; пробелы по краям удаляются
-     * @param type тип для фильтрации drop-target'ом; пустое значение становится {@code generic}
+     * @param id      стабильный идентификатор; пробелы по краям удаляются
+     * @param type    тип для фильтрации drop-target'ом; пустое значение становится {@code generic}
      * @param preview подпись drag-preview; пустое значение заменяется идентификатором
      */
     @AiDoc(summary = "Constructs a drag payload without extra object data.")
@@ -91,8 +84,8 @@ public record DragPayload(
     /**
      * Создаёт payload без дополнительных объектных данных.
      *
-     * @param id стабильный идентификатор
-     * @param type тип для фильтрации drop-target'ом
+     * @param id      стабильный идентификатор
+     * @param type    тип для фильтрации drop-target'ом
      * @param preview подпись drag-preview
      * @return нормализованный неизменяемый payload
      */
@@ -113,10 +106,10 @@ public record DragPayload(
     /**
      * Создаёт payload с произвольными данными текущего UI-процесса.
      *
-     * @param id стабильный идентификатор
-     * @param type тип для фильтрации drop-target'ом
+     * @param id      стабильный идентификатор
+     * @param type    тип для фильтрации drop-target'ом
      * @param preview подпись drag-preview
-     * @param data произвольные данные либо {@code null}
+     * @param data    произвольные данные либо {@code null}
      * @return нормализованный неизменяемый payload
      */
     @AiDoc(summary = "Factory method to create a payload with arbitrary in-process data.")
@@ -133,6 +126,19 @@ public record DragPayload(
             Object data
     ) {
         return new DragPayload(id, type, preview, data);
+    }
+
+    /**
+     * Нормализует строковое поле payload.
+     *
+     * @param value    исходное значение; может быть {@code null}
+     * @param fallback значение для пустой строки
+     * @return строка без пробелов по краям либо {@code fallback}
+     */
+    private static String normalize(String value, String fallback) {
+        if (value == null) return fallback;
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? fallback : trimmed;
     }
 
     /**
@@ -168,7 +174,7 @@ public record DragPayload(
      * Возвращает дополнительные данные только при совпадении их типа.
      *
      * @param type ожидаемый класс данных; может быть {@code null}
-     * @param <T> ожидаемый тип данных
+     * @param <T>  ожидаемый тип данных
      * @return приведённые данные либо {@code null}, если данных нет или тип не совпал
      */
     @AiDoc(summary = "Returns the attached data cast to the specified class, or null if absent or type mismatch.")
@@ -179,18 +185,5 @@ public record DragPayload(
             Class<T> type
     ) {
         return type != null && type.isInstance(data) ? type.cast(data) : null;
-    }
-
-    /**
-     * Нормализует строковое поле payload.
-     *
-     * @param value исходное значение; может быть {@code null}
-     * @param fallback значение для пустой строки
-     * @return строка без пробелов по краям либо {@code fallback}
-     */
-    private static String normalize(String value, String fallback) {
-        if (value == null) return fallback;
-        String trimmed = value.trim();
-        return trimmed.isEmpty() ? fallback : trimmed;
     }
 }

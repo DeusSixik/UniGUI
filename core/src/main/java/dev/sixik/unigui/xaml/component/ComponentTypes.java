@@ -1,11 +1,6 @@
 package dev.sixik.unigui.xaml.component;
 
-import dev.sixik.unigui.xaml.schema.Converters;
-import dev.sixik.unigui.xaml.schema.Meta;
-import dev.sixik.unigui.xaml.schema.Schema;
-import dev.sixik.unigui.xaml.schema.TypeInfo;
-import dev.sixik.unigui.xaml.schema.ValueConverter;
-import dev.sixik.unigui.xaml.schema.ValueKind;
+import dev.sixik.unigui.xaml.schema.*;
 
 import java.util.ArrayList;
 import java.util.List;

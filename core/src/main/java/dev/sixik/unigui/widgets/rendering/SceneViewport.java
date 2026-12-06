@@ -62,7 +62,7 @@ final class SceneViewport {
      * Updates texture placement and 3D pass dimensions from the render-to-texture configuration.
      *
      * @param rect widget bounds in layout coordinates.
-     * @param fit texture fit mode.
+     * @param fit  texture fit mode.
      * @param size logical canvas and physical target dimensions.
      */
     void update(RectView rect, ImageFit fit, RenderToTexture.TargetSize size) {
@@ -93,8 +93,8 @@ final class SceneViewport {
      * Maps a widget-local point to the canvas. Interpolates UVs within the placed texture and scales
      * each UV by its texture dimension divided by the corresponding 3D pass dimension.
      *
-     * @param x widget-local X.
-     * @param y widget-local Y.
+     * @param x   widget-local X.
+     * @param y   widget-local Y.
      * @param out result in logical canvas units.
      * @return true for a point in the displayed canvas area.
      */
@@ -115,9 +115,9 @@ final class SceneViewport {
      * is the pointer's fraction across the placed image and {@code u} and {@code uWidth}
      * describe that image's UV interval. The vertical axis uses the corresponding V values.
      *
-     * @param x widget-local X in UI units
-     * @param y widget-local Y in UI units
-     * @param out mapped point in logical canvas units
+     * @param x            widget-local X in UI units
+     * @param y            widget-local Y in UI units
+     * @param out          mapped point in logical canvas units
      * @param allowOutside whether to extrapolate outside the visible canvas for a captured drag
      * @return true if the point could be mapped
      */
@@ -154,7 +154,7 @@ final class SceneViewport {
      * The Y transform uses the corresponding height and V values.
      *
      * @param transform output with canvas origin and scale in layout units
-     * @param clip output intersection of the placed image and the canvas in layout coordinates
+     * @param clip      output intersection of the placed image and the canvas in layout coordinates
      * @return true when the mapped canvas has a visible area
      */
     boolean overlayGeometry(Transform transform, MutableRect clip) {
@@ -179,8 +179,8 @@ final class SceneViewport {
     /**
      * Maps a canvas point through UVs to layout coordinates.
      *
-     * @param x canvas X.
-     * @param y canvas Y.
+     * @param x   canvas X.
+     * @param y   canvas Y.
      * @param out result in layout coordinates.
      * @return true for a point in the displayed canvas area.
      */

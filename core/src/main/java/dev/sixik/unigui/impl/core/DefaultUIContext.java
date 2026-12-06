@@ -1,6 +1,5 @@
 package dev.sixik.unigui.impl.core;
 
-import dev.sixik.unigui.api.input.MouseCapture;
 import dev.sixik.unigui.api.core.UIContext;
 import dev.sixik.unigui.api.core.UIScaleProvider;
 import dev.sixik.unigui.api.core.UiDispatcher;
@@ -10,11 +9,7 @@ import dev.sixik.unigui.api.debug.UiDebugCounters;
 import dev.sixik.unigui.api.debug.UiProfiler;
 import dev.sixik.unigui.api.event.EventEmitter;
 import dev.sixik.unigui.api.event.RoutedEventDispatcher;
-import dev.sixik.unigui.api.input.ClipboardService;
-import dev.sixik.unigui.api.input.FocusManager;
-import dev.sixik.unigui.api.input.HitTester;
-import dev.sixik.unigui.api.input.HoverManager;
-import dev.sixik.unigui.api.input.KeyboardState;
+import dev.sixik.unigui.api.input.*;
 import dev.sixik.unigui.api.style.Theme;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.debug.FrameDebugCounters;
@@ -33,7 +28,6 @@ import java.util.Map;
 
 public final class DefaultUIContext implements UIContext {
     private final UiDispatcher dispatcher;
-    private UIScaleProvider scaleProvider;
     private final EventEmitter events;
     private final RoutedEventDispatcher routedEvents;
     private final HitTester hitTester;
@@ -41,15 +35,20 @@ public final class DefaultUIContext implements UIContext {
     private final HoverManager hoverManager;
     private final KeyboardState keyboard = new KeyboardState();
     private final ClipboardService clipboard;
-    private Theme theme;
-    private long styleVersion;
     private final UiProfiler profiler;
-    /** Optional Tracy adapter for this debug session. */
-    private TracyProfiler tracyProfiler;
     private final UiDebugCounters debugCounters;
     private final DebugOverlaySettings debugOverlaySettings = new DebugOverlaySettings();
     private final Map<Integer, Widget> pointerCaptures = new HashMap<>();
-    /** Relative mouse controller installed by the owning screen, if available. */
+    private UIScaleProvider scaleProvider;
+    private Theme theme;
+    private long styleVersion;
+    /**
+     * Optional Tracy adapter for this debug session.
+     */
+    private TracyProfiler tracyProfiler;
+    /**
+     * Relative mouse controller installed by the owning screen, if available.
+     */
     private MouseCapture mouseCapture;
     private int debugFlags;
 
@@ -173,7 +172,9 @@ public final class DefaultUIContext implements UIContext {
         return clipboard;
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public MouseCapture mouseCapture() {
         return mouseCapture;

@@ -1,10 +1,6 @@
 package dev.sixik.unigui.impl.render.shaders;
 
-import java.util.ArrayList;
-import java.util.BitSet;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -26,7 +22,9 @@ import java.util.regex.Pattern;
  * {@code [qualifiers] in|out type name[N];}; блоки интерфейса не поддерживаются.</p>
  */
 public final class GlslInterfaceLocations {
-    /** Расширение, без которого GLSL 330 не принимает location у varyings. */
+    /**
+     * Расширение, без которого GLSL 330 не принимает location у varyings.
+     */
     public static final String EXTENSION = "#extension GL_ARB_separate_shader_objects : require";
 
     private static final Pattern VERSION = Pattern.compile("(?m)^[ \\t]*#[ \\t]*version[^\\n]*$");
@@ -37,12 +35,6 @@ public final class GlslInterfaceLocations {
     private static final Pattern LOCATION = Pattern.compile("\\blocation\\s*=\\s*(\\d+)");
 
     private GlslInterfaceLocations() {
-    }
-
-    /**
-     * Исходники обеих стадий с расставленными location.
-     */
-    public record Result(String vertex, String fragment) {
     }
 
     /**
@@ -101,7 +93,9 @@ public final class GlslInterfaceLocations {
         return declarations;
     }
 
-    /** Число location, которое занимает значение типа (матрица — по столбцу на location). */
+    /**
+     * Число location, которое занимает значение типа (матрица — по столбцу на location).
+     */
     private static int slots(String type) {
         if (type.startsWith("mat") || type.startsWith("dmat")) {
             String size = type.substring(type.indexOf("mat") + 3);
@@ -140,7 +134,9 @@ public final class GlslInterfaceLocations {
         return set < 0 || set >= from + count;
     }
 
-    /** Вставляет location (с конца, чтобы позиции не сдвигались) и расширение после {@code #version}. */
+    /**
+     * Вставляет location (с конца, чтобы позиции не сдвигались) и расширение после {@code #version}.
+     */
     private static String apply(String source, List<Declaration> declarations) {
         StringBuilder out = new StringBuilder(source);
         for (int i = declarations.size() - 1; i >= 0; i--) {
@@ -158,15 +154,25 @@ public final class GlslInterfaceLocations {
         return result.substring(0, version.end()) + "\n" + EXTENSION + result.substring(version.end());
     }
 
+    /**
+     * Исходники обеих стадий с расставленными location.
+     */
+    public record Result(String vertex, String fragment) {
+    }
+
     private static final class Declaration {
         final String direction;
         final String name;
         final int slots;
-        int location;
-        /** Позиция для {@code layout(location = N) } или -1, если location уже задан. */
+        /**
+         * Позиция для {@code layout(location = N) } или -1, если location уже задан.
+         */
         final int insertAt;
-        /** Позиция аргументов существующего {@code layout(...)} без location или -1. */
+        /**
+         * Позиция аргументов существующего {@code layout(...)} без location или -1.
+         */
         final int layoutArgumentsAt;
+        int location;
 
         Declaration(String direction, String name, int slots, int location, int insertAt, int layoutArgumentsAt) {
             this.direction = direction;

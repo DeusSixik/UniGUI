@@ -1,15 +1,7 @@
 package dev.sixik.unigui.widgets.containers;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
 import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.layout.GridAutoFlow;
 import dev.sixik.unigui.api.layout.GridTrack;
 import dev.sixik.unigui.api.layout.LayoutContext;
@@ -17,10 +9,10 @@ import dev.sixik.unigui.api.layout.LayoutSize;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.impl.layout.SlotLayout;
 import dev.sixik.unigui.impl.layout.v3.LayoutV3GridAdapter;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
 
 /**
  * Простая равномерная сетка с фиксированным количеством колонок.
@@ -68,6 +60,10 @@ public final class GridBox extends PanelWidget {
     private int columns = 1;
     private float horizontalSpacing;
     private float verticalSpacing;
+
+    private static void arrangeChild(Widget child, float cellX, float cellY, float cellWidth, float cellHeight) {
+        SlotLayout.arrangeChild(child, cellX, cellY, cellWidth, cellHeight);
+    }
 
     /**
      * Возвращает количество колонок сетки.
@@ -220,9 +216,5 @@ public final class GridBox extends PanelWidget {
         if (visibility() == Visibility.COLLAPSED) return;
         applyQueuedMutations();
         LayoutV3GridAdapter.arrange(children(), columns, horizontalSpacing, verticalSpacing, bounds, layoutStyle());
-    }
-
-    private static void arrangeChild(Widget child, float cellX, float cellY, float cellWidth, float cellHeight) {
-        SlotLayout.arrangeChild(child, cellX, cellY, cellWidth, cellHeight);
     }
 }

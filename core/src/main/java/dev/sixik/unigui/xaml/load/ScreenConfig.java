@@ -29,26 +29,8 @@ record ScreenConfig(
             "minScale", "maxScale", "scaleRange", "viewportWidth", "viewportHeight", "viewport",
             "scaleWithMinecraftGui", "independentScale");
 
-    /**
-     * Атрибут с позицией, чтобы ошибки значения указывали на конкретное место.
-     */
-    record Attr(String displayName, String value, SourceLocation location) {
-    }
-
     ScreenConfig {
         scaleProvider = scaleProvider == null ? UIScaleProvider.IDENTITY : scaleProvider;
-    }
-
-    /**
-     * Накладывает {@code other} поверх этой конфигурации: заданное в {@code other} побеждает.
-     */
-    ScreenConfig merge(ScreenConfig other) {
-        if (other == null) return this;
-        return new ScreenConfig(
-                other.hasScaleProvider ? other.scaleProvider : scaleProvider,
-                hasScaleProvider || other.hasScaleProvider,
-                other.hasScaleWithMinecraftGui ? other.scaleWithMinecraftGui : scaleWithMinecraftGui,
-                hasScaleWithMinecraftGui || other.hasScaleWithMinecraftGui);
     }
 
     static ScreenConfig read(Map<String, Attr> attributes) {
@@ -190,5 +172,23 @@ record ScreenConfig(
     static String normalize(String value) {
         if (value == null) return "";
         return value.trim().replace("-", "").replace("_", "").replace(" ", "").toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * Накладывает {@code other} поверх этой конфигурации: заданное в {@code other} побеждает.
+     */
+    ScreenConfig merge(ScreenConfig other) {
+        if (other == null) return this;
+        return new ScreenConfig(
+                other.hasScaleProvider ? other.scaleProvider : scaleProvider,
+                hasScaleProvider || other.hasScaleProvider,
+                other.hasScaleWithMinecraftGui ? other.scaleWithMinecraftGui : scaleWithMinecraftGui,
+                hasScaleWithMinecraftGui || other.hasScaleWithMinecraftGui);
+    }
+
+    /**
+     * Атрибут с позицией, чтобы ошибки значения указывали на конкретное место.
+     */
+    record Attr(String displayName, String value, SourceLocation location) {
     }
 }

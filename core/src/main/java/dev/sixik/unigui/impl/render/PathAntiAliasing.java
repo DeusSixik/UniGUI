@@ -31,33 +31,34 @@ package dev.sixik.unigui.impl.render;
  * треугольник.</p>
  */
 public final class PathAntiAliasing {
-    /** Максимальная длина вектора смещения вершины (в долях расстояния смещения) на острых углах. */
+    /**
+     * Максимальная длина вектора смещения вершины (в долях расстояния смещения) на острых углах.
+     */
     public static final float MITER_LIMIT = 4.0f;
 
     private static final float MIN_POINT_DISTANCE_SQUARED = 1.0e-12f;
     private static final float MIN_AREA = 1.0e-12f;
     private static final float DEGENERATE_NORMAL_SQUARED = 1.0e-6f;
     private static final float EPSILON = 1.0e-6f;
-
-    /**
-     * Приёмник вершин треугольников.
-     */
-    public interface VertexSink {
-        /**
-         * Принимает одну вершину.
-         *
-         * @param x        координата X в системе пути
-         * @param y        координата Y в системе пути
-         * @param coverage покрытие вершины {@code [0, 1]}; backend умножает на альфу цвета
-         */
-        void vertex(float x, float y, float coverage);
-    }
-
     private float[] points = new float[64];
     private float[] edgeNormalX = new float[32];
     private float[] edgeNormalY = new float[32];
     private float[] miterX = new float[32];
     private float[] miterY = new float[32];
+
+    private static int quad(VertexSink sink,
+                            float ax, float ay, float ac,
+                            float bx, float by, float bc,
+                            float cx, float cy, float cc,
+                            float dx, float dy, float dc) {
+        sink.vertex(ax, ay, ac);
+        sink.vertex(bx, by, bc);
+        sink.vertex(cx, cy, cc);
+        sink.vertex(ax, ay, ac);
+        sink.vertex(cx, cy, cc);
+        sink.vertex(dx, dy, dc);
+        return 6;
+    }
 
     /**
      * Строит сглаженную заливку выпуклого полигона.
@@ -213,20 +214,6 @@ public final class PathAntiAliasing {
         return vertices;
     }
 
-    private static int quad(VertexSink sink,
-                            float ax, float ay, float ac,
-                            float bx, float by, float bc,
-                            float cx, float cy, float cc,
-                            float dx, float dy, float dc) {
-        sink.vertex(ax, ay, ac);
-        sink.vertex(bx, by, bc);
-        sink.vertex(cx, cy, cc);
-        sink.vertex(ax, ay, ac);
-        sink.vertex(cx, cy, cc);
-        sink.vertex(dx, dy, dc);
-        return 6;
-    }
-
     /**
      * Отправляет треугольник веера заливки.
      *
@@ -351,5 +338,19 @@ public final class PathAntiAliasing {
             miterX = new float[capacity];
             miterY = new float[capacity];
         }
+    }
+
+    /**
+     * Приёмник вершин треугольников.
+     */
+    public interface VertexSink {
+        /**
+         * Принимает одну вершину.
+         *
+         * @param x        координата X в системе пути
+         * @param y        координата Y в системе пути
+         * @param coverage покрытие вершины {@code [0, 1]}; backend умножает на альфу цвета
+         */
+        void vertex(float x, float y, float coverage);
     }
 }

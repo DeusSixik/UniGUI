@@ -1,12 +1,6 @@
 package dev.sixik.unigui.impl.layout;
 
-import dev.sixik.unigui.api.layout.Alignment;
-import dev.sixik.unigui.api.layout.EdgeInsets;
-import dev.sixik.unigui.api.layout.LayoutContext;
-import dev.sixik.unigui.api.layout.LayoutStyle;
-import dev.sixik.unigui.api.layout.LayoutStyleLegacyAdapter;
-import dev.sixik.unigui.api.layout.PositionType;
-import dev.sixik.unigui.api.layout.SizeValue;
+import dev.sixik.unigui.api.layout.*;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Visibility;
@@ -153,10 +147,10 @@ public final class AbsoluteLayoutEngine {
     }
 
     public static MutableRect constrainToHost(RectView hostBounds,
-                                               float x,
-                                               float y,
-                                               float width,
-                                               float height) {
+                                              float x,
+                                              float y,
+                                              float width,
+                                              float height) {
         float constrainedWidth = Math.min(Math.max(0.0f, width), Math.max(0.0f, hostBounds.width()));
         float constrainedHeight = Math.min(Math.max(0.0f, height), Math.max(0.0f, hostBounds.height()));
         float maxX = Math.max(hostBounds.x(), hostBounds.x() + hostBounds.width() - constrainedWidth);

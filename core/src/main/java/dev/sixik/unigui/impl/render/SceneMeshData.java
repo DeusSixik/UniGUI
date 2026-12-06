@@ -2,11 +2,7 @@ package dev.sixik.unigui.impl.render;
 
 import dev.sixik.unigui.api.math.Aabb;
 import dev.sixik.unigui.api.math.Mat4View;
-import dev.sixik.unigui.api.scene.AmbientLight;
-import dev.sixik.unigui.api.scene.DirectionalLight;
-import dev.sixik.unigui.api.scene.Material;
-import dev.sixik.unigui.api.scene.Mesh3D;
-import dev.sixik.unigui.api.scene.SceneMaterialEffect;
+import dev.sixik.unigui.api.scene.*;
 
 import java.nio.ByteBuffer;
 import java.util.Objects;

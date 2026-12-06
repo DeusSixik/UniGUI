@@ -1,12 +1,6 @@
 package dev.sixik.unigui.impl.text;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.layout.Alignment;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.Transform;
@@ -14,17 +8,7 @@ import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.RenderBackend;
 import dev.sixik.unigui.api.render.RenderContext;
-import dev.sixik.unigui.api.text.FontFace;
-import dev.sixik.unigui.api.text.Fonts;
-import dev.sixik.unigui.api.text.InlineContentAlignment;
-import dev.sixik.unigui.api.text.InlineContentContext;
-import dev.sixik.unigui.api.text.InlineContentSpan;
-import dev.sixik.unigui.api.text.RichText;
-import dev.sixik.unigui.api.text.RichTextSpan;
-import dev.sixik.unigui.api.text.SolidTextBrush;
-import dev.sixik.unigui.api.text.TextBrush;
-import dev.sixik.unigui.api.text.TextRun;
-
+import dev.sixik.unigui.api.text.*;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 import java.util.List;

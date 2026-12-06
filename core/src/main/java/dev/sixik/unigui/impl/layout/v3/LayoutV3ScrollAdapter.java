@@ -4,7 +4,9 @@ import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.layout.LayoutSize;
 import dev.sixik.unigui.api.widget.Widget;
 
-/** V3-адаптер миграции для измерения вьюпорта/экстента контента ScrollView. */
+/**
+ * V3-адаптер миграции для измерения вьюпорта/экстента контента ScrollView.
+ */
 public final class LayoutV3ScrollAdapter {
     private LayoutV3ScrollAdapter() {
     }

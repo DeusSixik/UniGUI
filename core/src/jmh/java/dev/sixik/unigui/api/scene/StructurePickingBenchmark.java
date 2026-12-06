@@ -2,23 +2,15 @@ package dev.sixik.unigui.api.scene;
 
 import dev.sixik.unigui.api.math.MutableVec3;
 import dev.sixik.unigui.api.math.Ray;
-import org.openjdk.jmh.annotations.Benchmark;
-import org.openjdk.jmh.annotations.BenchmarkMode;
-import org.openjdk.jmh.annotations.Fork;
-import org.openjdk.jmh.annotations.Measurement;
-import org.openjdk.jmh.annotations.Mode;
-import org.openjdk.jmh.annotations.OutputTimeUnit;
-import org.openjdk.jmh.annotations.Param;
-import org.openjdk.jmh.annotations.Scope;
-import org.openjdk.jmh.annotations.Setup;
-import org.openjdk.jmh.annotations.State;
-import org.openjdk.jmh.annotations.Warmup;
+import org.openjdk.jmh.annotations.*;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.concurrent.TimeUnit;
 
-/** Compares the original cell scan and current picking on dense and sparse previews. */
+/**
+ * Compares the original cell scan and current picking on dense and sparse previews.
+ */
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.MICROSECONDS)
 @State(Scope.Thread)
@@ -26,22 +18,36 @@ import java.util.concurrent.TimeUnit;
 @Measurement(iterations = 5, time = 1)
 @Fork(1)
 public class StructurePickingBenchmark {
-    /** Number of chunks along each horizontal axis. */
+    /**
+     * Ray aimed through the terrain surface near the center.
+     */
+    private final Ray ray = new Ray();
+    /**
+     * Reused output in structure-local block coordinates.
+     */
+    private final MutableVec3 cell = new MutableVec3();
+    /**
+     * Number of chunks along each horizontal axis.
+     */
     @Param({"3", "8"})
     public int chunks;
-    /** Whether the ray hits a solid surface or misses the occupied cells in sparse sections. */
+    /**
+     * Whether the ray hits a solid surface or misses the occupied cells in sparse sections.
+     */
     @Param({"surface", "miss"})
     public String scenario;
-    /** Structure containing eight section layers in either scenario. */
+    /**
+     * Structure containing eight section layers in either scenario.
+     */
     private StructureNode structure;
-    /** Ray aimed through the terrain surface near the center. */
-    private final Ray ray = new Ray();
-    /** Reused output in structure-local block coordinates. */
-    private final MutableVec3 cell = new MutableVec3();
-    /** Distance from the ray origin to the preview bounds, in local scene units. */
+    /**
+     * Distance from the ray origin to the preview bounds, in local scene units.
+     */
     private double entry;
 
-    /** Prepares terrain and the ray before measuring the narrow phase. */
+    /**
+     * Prepares terrain and the ray before measuring the narrow phase.
+     */
     @Setup
     public void setup() {
         structure = new StructureNode(new ScenePlatform() {
@@ -77,7 +83,9 @@ public class StructurePickingBenchmark {
         }
     }
 
-    /** @return local hit distance using the original scan of every cell in intersected sections */
+    /**
+     * @return local hit distance using the original scan of every cell in intersected sections
+     */
     @Benchmark
     public double scanCells() {
         double nearest = Double.POSITIVE_INFINITY;
@@ -100,7 +108,9 @@ public class StructurePickingBenchmark {
         return nearest;
     }
 
-    /** @return local hit distance using the scene's structure picking path */
+    /**
+     * @return local hit distance using the scene's structure picking path
+     */
     @Benchmark
     public double pickCells() {
         return structure.intersectPickBounds(ray, entry, Double.POSITIVE_INFINITY, cell);

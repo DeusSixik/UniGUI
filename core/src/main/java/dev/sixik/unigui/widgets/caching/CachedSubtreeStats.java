@@ -1,7 +1,6 @@
 package dev.sixik.unigui.widgets.caching;
 
 
-
 public final class CachedSubtreeStats {
     public static final CachedSubtreeStats EMPTY = new CachedSubtreeStats(0L, 0L, 0L, 0L, 0, 0, CachedSubtreeMissReason.NONE);
 

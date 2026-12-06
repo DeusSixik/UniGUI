@@ -52,6 +52,14 @@ public final class ScissorStack {
             return new Rect(floor(minX), floor(minY), ceil(maxX), ceil(maxY));
         }
 
+        private static int floor(float value) {
+            return (int) Math.floor(value);
+        }
+
+        private static int ceil(float value) {
+            return (int) Math.ceil(value);
+        }
+
         public Rect intersect(Rect other) {
             int ix1 = Math.max(x1, other.x1);
             int iy1 = Math.max(y1, other.y1);
@@ -60,14 +68,6 @@ public final class ScissorStack {
                     iy1,
                     Math.max(ix1, Math.min(x2, other.x2)),
                     Math.max(iy1, Math.min(y2, other.y2)));
-        }
-
-        private static int floor(float value) {
-            return (int) Math.floor(value);
-        }
-
-        private static int ceil(float value) {
-            return (int) Math.ceil(value);
         }
     }
 }

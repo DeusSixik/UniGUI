@@ -1,17 +1,9 @@
 package dev.sixik.unigui.widgets.rendering;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.docs.WikiThrows;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.UIContext;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.input.HitTestChildrenOnly;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableRect;
@@ -76,10 +68,6 @@ public final class SceneAnchor3D extends WidgetBase implements HitTestChildrenOn
      */
     private final Widget widget;
     /**
-     * Child list for layout and event routing.
-     */
-    private List<Widget> children;
-    /**
      * Node defining the point's coordinate space, or null for world space.
      */
     private final SceneNode node;
@@ -91,6 +79,10 @@ public final class SceneAnchor3D extends WidgetBase implements HitTestChildrenOn
      * Reusable bounds in logical UI units.
      */
     private final MutableRect projectedBounds = new MutableRect();
+    /**
+     * Child list for layout and event routing.
+     */
+    private List<Widget> children;
     /**
      * Horizontal pivot as a fraction of width, from zero to one.
      */

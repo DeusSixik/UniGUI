@@ -1,21 +1,14 @@
 package dev.sixik.unigui.impl.debug;
 
 import dev.sixik.unigui.api.core.UIContext;
-import dev.sixik.unigui.api.debug.DebugFlags;
-import dev.sixik.unigui.api.debug.DebugOverlayAnchor;
-import dev.sixik.unigui.api.debug.DebugOverlaySettings;
-import dev.sixik.unigui.api.debug.ProfileScopeSnapshot;
-import dev.sixik.unigui.api.debug.ProfilerSnapshot;
-import dev.sixik.unigui.api.debug.UiDebugSnapshot;
-import dev.sixik.unigui.api.debug.UiProfiler;
-import dev.sixik.unigui.api.debug.UiRenderSnapshot;
-import dev.sixik.unigui.api.render.DrawCommandType;
+import dev.sixik.unigui.api.debug.*;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.Transform;
+import dev.sixik.unigui.api.render.DrawCommandType;
 import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.RenderContext;
-
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
 import java.util.Comparator;
 import java.util.Locale;
 import java.util.Map;
@@ -110,7 +103,7 @@ public final class DebugOverlayRenderer {
         line(context, timingLine("GPU Total", debug.frameGpuMillis(), gpuStats), position, scale, 3,
                 severity(debug.frameGpuMillis(), CPU_WARN_MS, CPU_BAD_MS, GPU));
         line(context, "CPU budget " + formatPercent(debug.frameCpuMillis(), FRAME_BUDGET_60_FPS_MS)
-                + " of 16.67 ms @60fps | FPS " + formatFps(debug.framesPerSecond()),
+                        + " of 16.67 ms @60fps | FPS " + formatFps(debug.framesPerSecond()),
                 position, scale, 4, severity(debug.frameCpuMillis(), CPU_WARN_MS, CPU_BAD_MS, TEXT));
         line(context, scopeSummaryLine(debug.frameCpuMillis(), scopedMillis, unscopedMillis, topScope),
                 position, scale, 5, severity(unscopedMillis, UNSCOPED_WARN_MS, UNSCOPED_BAD_MS, TEXT));
@@ -266,6 +259,7 @@ public final class DebugOverlayRenderer {
         for (DrawCommandType type : DrawCommandType.values()) total += render.commandCount(type);
         return total;
     }
+
     private static void renderScopeHistory(RenderContext context, Position position, float scale,
                                            int startLine, ObjectArrayList<ScopeAggregate> scopes) {
         line(context, "SCOPE HISTORY (max/avg in sample window)", position, scale, startLine, HEADER);
@@ -414,7 +408,7 @@ public final class DebugOverlayRenderer {
     }
 
     private static void line(RenderContext context, String text, Position position, float scale,
-                              int line, MutableColor color) {
+                             int line, MutableColor color) {
         float x = PADDING;
         float y = PADDING + line * LINE_HEIGHT;
         text(context, text, x, y, WIDTH - PADDING * 2.0f, 9.0f, position, scale, color);
@@ -642,6 +636,11 @@ public final class DebugOverlayRenderer {
         return Math.max(min, Math.min(max, value));
     }
 
+    @FunctionalInterface
+    private interface TimingValue {
+        float get(FrameTiming timing);
+    }
+
     private static final class Position {
         private final float x;
         private final float y;
@@ -662,7 +661,9 @@ public final class DebugOverlayRenderer {
         private final long textureCacheMisses;
         private final String lastTextureCacheMissReason;
         private final ObjectArrayList<ScopeTiming> scopes;
-        /** CPU duration covered by scopes, in milliseconds, counting each interval once. */
+        /**
+         * CPU duration covered by scopes, in milliseconds, counting each interval once.
+         */
         private final float scopedMillis;
 
         private FrameTiming(long frameIndex, float totalMillis, float cpuMillis, float gpuMillis,
@@ -797,11 +798,6 @@ public final class DebugOverlayRenderer {
         }
     }
 
-    @FunctionalInterface
-    private interface TimingValue {
-        float get(FrameTiming timing);
-    }
-
     private static final class TimingHistory {
         private final ObjectArrayList<FrameTiming> samples = new ObjectArrayList<>();
         private long lastFrameIndex = Long.MIN_VALUE;
@@ -809,8 +805,8 @@ public final class DebugOverlayRenderer {
         /**
          * Stores one sample for the current UI frame.
          *
-         * @param debug frame counters and timing totals
-         * @param scopes scope timings ordered by descending duration
+         * @param debug        frame counters and timing totals
+         * @param scopes       scope timings ordered by descending duration
          * @param scopedMillis duration covered by scopes in milliseconds
          * @param sampleWindow maximum retained frame count
          */

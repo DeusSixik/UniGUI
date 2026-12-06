@@ -2,16 +2,7 @@ package dev.sixik.unigui.xaml;
 
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.xaml.schema.Schema;
-import org.openjdk.jmh.annotations.Benchmark;
-import org.openjdk.jmh.annotations.BenchmarkMode;
-import org.openjdk.jmh.annotations.Fork;
-import org.openjdk.jmh.annotations.Measurement;
-import org.openjdk.jmh.annotations.Mode;
-import org.openjdk.jmh.annotations.OutputTimeUnit;
-import org.openjdk.jmh.annotations.Scope;
-import org.openjdk.jmh.annotations.Setup;
-import org.openjdk.jmh.annotations.State;
-import org.openjdk.jmh.annotations.Warmup;
+import org.openjdk.jmh.annotations.*;
 
 import java.util.concurrent.TimeUnit;
 
@@ -47,19 +38,25 @@ public class XamlLoadBenchmark {
         Xaml.load(large);
     }
 
-    /** Построение реестра встроенных типов (прогретое). Старый реестр строился ~574 мс. */
+    /**
+     * Построение реестра встроенных типов (прогретое). Старый реестр строился ~574 мс.
+     */
     @Benchmark
     public Schema buildSchema() {
         return Schema.builtIns();
     }
 
-    /** Загрузка маленького документа. Старый загрузчик: ~23 мкс. */
+    /**
+     * Загрузка маленького документа. Старый загрузчик: ~23 мкс.
+     */
     @Benchmark
     public Widget loadSimple() {
         return Xaml.load(SIMPLE);
     }
 
-    /** Загрузка документа на ~400 виджетов. Старый загрузчик: ~1197 мкс. */
+    /**
+     * Загрузка документа на ~400 виджетов. Старый загрузчик: ~1197 мкс.
+     */
     @Benchmark
     public Widget loadLarge() {
         return Xaml.load(large);

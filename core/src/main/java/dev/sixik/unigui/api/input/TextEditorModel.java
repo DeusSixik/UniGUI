@@ -5,7 +5,11 @@ import dev.sixik.unigui.api.docs.AiDoc;
 import java.util.Objects;
 
 /**
- * Single-line Unicode-safe text buffer, caret, and selection model.
+ * Unicode-safe text buffer, caret, and selection model.
+ *
+ * <p>Every mutation is a single range replacement: the model keeps a {@link TextLineIndex} in sync and reports
+ * each replacement as a {@link TextChange} to the {@link EditListener}, so views can update only the lines
+ * that changed. Replacing the whole text ({@link #text(String)}) is reduced to the differing middle part.</p>
  */
 @AiDoc(
         summary = "UTF-16 surrogate-safe text editing model managing text, caret index, selection range, word navigation, and max length.",
@@ -18,12 +22,15 @@ import java.util.Objects;
         related = {"ClipboardService", "InputHandle"}
 )
 public final class TextEditorModel {
+    private final TextLineIndex lines = new TextLineIndex();
     private String text = "";
     private int cursorIndex;
     private int selectionAnchor = -1;
     private int selectionFocus = -1;
     private int maxLength = Integer.MAX_VALUE;
     private ChangeListener changeListener = ChangeListener.NOOP;
+    private EditListener editListener = EditListener.NOOP;
+    private long version;
 
     public static boolean isPrintable(int codePoint) {
         return codePoint >= 32 && !Character.isISOControl(codePoint);
@@ -64,6 +71,22 @@ public final class TextEditorModel {
 
     public String text() {
         return text;
+    }
+
+    /**
+     * Returns the line index of the current text. The index is owned by the model and must not be modified.
+     *
+     * @return line starts of the current text
+     */
+    public TextLineIndex lines() {
+        return lines;
+    }
+
+    /**
+     * @return text version; grows by one with every applied change
+     */
+    public long version() {
+        return version;
     }
 
     @AiDoc(section = "Text Buffer", sectionOrder = 10, order = 10,
@@ -190,8 +213,7 @@ public final class TextEditorModel {
         }
         if (inserted.isEmpty() && !hasSelection()) return false;
 
-        String nextText = this.text.substring(0, start) + inserted + this.text.substring(end);
-        boolean changed = setText(nextText, true);
+        boolean changed = replace(start, end, inserted, true);
         cursorIndex = start + inserted.length();
         selectionAnchor = -1;
         selectionFocus = -1;
@@ -204,8 +226,7 @@ public final class TextEditorModel {
         if (deleteSelectionIfNeeded()) return true;
         if (cursorIndex <= 0 || text.isEmpty()) return false;
         int previous = text.offsetByCodePoints(cursorIndex, -1);
-        String nextText = text.substring(0, previous) + text.substring(cursorIndex);
-        boolean changed = setText(nextText, true);
+        boolean changed = replace(previous, cursorIndex, "", true);
         cursorIndex = previous;
         return changed;
     }
@@ -215,8 +236,7 @@ public final class TextEditorModel {
         if (cursorIndex <= 0 || text.isEmpty()) return false;
         int start = previousWordBoundary(cursorIndex);
         if (start == cursorIndex) return false;
-        String nextText = text.substring(0, start) + text.substring(cursorIndex);
-        boolean changed = setText(nextText, true);
+        boolean changed = replace(start, cursorIndex, "", true);
         cursorIndex = start;
         return changed;
     }
@@ -227,7 +247,7 @@ public final class TextEditorModel {
         if (deleteSelectionIfNeeded()) return true;
         if (cursorIndex >= text.length() || text.isEmpty()) return false;
         int next = text.offsetByCodePoints(cursorIndex, 1);
-        return setText(text.substring(0, cursorIndex) + text.substring(next), true);
+        return replace(cursorIndex, next, "", true);
     }
 
     public boolean deleteWord() {
@@ -235,8 +255,33 @@ public final class TextEditorModel {
         if (cursorIndex >= text.length() || text.isEmpty()) return false;
         int end = nextWordBoundary(cursorIndex);
         if (end == cursorIndex) return false;
-        String nextText = text.substring(0, cursorIndex) + text.substring(end);
-        return setText(nextText, true);
+        return replace(cursorIndex, end, "", true);
+    }
+
+    /**
+     * Replaces {@code [start, end)} with {@code text} and places the cursor after the inserted text.
+     * The range is ordered and clamped to code point boundaries; the insertion is trimmed to {@code maxLength}.
+     *
+     * @param start range start
+     * @param end   range end
+     * @param text  replacement; {@code null} means empty
+     * @return {@code true} if the text changed
+     */
+    @AiDoc(section = "Editing", sectionOrder = 30, order = 50,
+            summary = "Replaces a range with text as one change and places the cursor after the insertion.")
+    public boolean replace(int start, int end, String text) {
+        int from = clampToCodePointBoundary(this.text, Math.min(start, end));
+        int to = clampToCodePointBoundary(this.text, Math.max(start, end));
+        String inserted = normalize(text);
+        int remaining = Math.max(0, maxLength - (this.text.length() - (to - from)));
+        if (inserted.length() > remaining) {
+            inserted = inserted.substring(0, clampToCodePointBoundary(inserted, remaining));
+        }
+        boolean changed = replace(from, to, inserted, true);
+        cursorIndex = from + inserted.length();
+        selectionAnchor = -1;
+        selectionFocus = -1;
+        return changed;
     }
 
     public boolean deleteSelectionIfNeeded() {
@@ -249,23 +294,65 @@ public final class TextEditorModel {
         return this;
     }
 
+    /**
+     * Subscribes to range changes. Unlike {@link ChangeListener}, the edit listener is also notified for
+     * {@link #silentText(String)}: it serves caches that must stay in sync with the text.
+     *
+     * @param editListener listener or {@code null} to remove
+     * @return this model
+     */
+    public TextEditorModel onEdit(EditListener editListener) {
+        this.editListener = editListener == null ? EditListener.NOOP : editListener;
+        return this;
+    }
+
     private boolean setText(String text, boolean emitChange) {
         String normalized = trimToMax(normalize(text));
-        boolean changed = !Objects.equals(this.text, normalized);
-        if (!changed) {
+        if (Objects.equals(this.text, normalized)) {
             cursorIndex = clampToCodePointBoundary(this.text, cursorIndex);
             normalizeSelectionBounds();
             return false;
         }
-
+        // Сводим замену целиком к различающейся середине: общий префикс и суффикс не трогаем.
         String oldText = this.text;
-        this.text = normalized;
+        int oldLength = oldText.length();
+        int newLength = normalized.length();
+        int limit = Math.min(oldLength, newLength);
+        int prefix = 0;
+        while (prefix < limit && oldText.charAt(prefix) == normalized.charAt(prefix)) prefix++;
+        int suffix = 0;
+        while (suffix < limit - prefix
+                && oldText.charAt(oldLength - 1 - suffix) == normalized.charAt(newLength - 1 - suffix)) {
+            suffix++;
+        }
+        commit(normalized, prefix, oldLength - prefix - suffix, newLength - prefix - suffix, emitChange);
+        return true;
+    }
+
+    /**
+     * Replaces {@code [start, end)} of the current text with {@code inserted}.
+     */
+    private boolean replace(int start, int end, String inserted, boolean emitChange) {
+        if (start == end && inserted.isEmpty()) return false;
+        String next = text.substring(0, start) + inserted + text.substring(end);
+        if (next.length() > maxLength) return setText(next, emitChange);
+        commit(next, start, end - start, inserted.length(), emitChange);
+        return true;
+    }
+
+    private void commit(String next, int offset, int removedLength, int insertedLength, boolean emitChange) {
+        String oldText = this.text;
+        this.text = next;
+        String removedText = oldText.substring(offset, offset + removedLength);
+        String insertedText = next.substring(offset, offset + insertedLength);
+        TextLineIndex.LineSplice splice = lines.apply(offset, removedLength, insertedText);
+        version++;
         cursorIndex = clampToCodePointBoundary(this.text, cursorIndex);
         normalizeSelectionBounds();
+        editListener.onEdit(new TextChange(offset, removedText, insertedText, splice, version));
         if (emitChange) {
             changeListener.onTextChanged(oldText, this.text);
         }
-        return true;
     }
 
     public int previousWordBoundary(int index) {
@@ -325,5 +412,16 @@ public final class TextEditorModel {
         };
 
         void onTextChanged(String oldText, String newText);
+    }
+
+    /**
+     * Receives every applied range change; see {@link #onEdit(EditListener)}.
+     */
+    @FunctionalInterface
+    public interface EditListener {
+        EditListener NOOP = change -> {
+        };
+
+        void onEdit(TextChange change);
     }
 }

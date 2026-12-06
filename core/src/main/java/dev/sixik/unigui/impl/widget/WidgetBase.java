@@ -1,88 +1,32 @@
 package dev.sixik.unigui.impl.widget;
 
-import dev.sixik.unigui.api.animation.AnimatedProperty;
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.animation.AnimationClock;
-import dev.sixik.unigui.api.animation.AnimationEasing;
-import dev.sixik.unigui.api.animation.Easing;
-import dev.sixik.unigui.api.animation.FloatInterpolator;
-import dev.sixik.unigui.api.animation.ColorTransition;
-import dev.sixik.unigui.api.animation.FloatValueReader;
-import dev.sixik.unigui.api.animation.FloatValueWriter;
-import dev.sixik.unigui.api.animation.FloatTransition;
-import dev.sixik.unigui.api.animation.AnimationController;
-import dev.sixik.unigui.api.animation.LayoutTransitionAnimation;
-import dev.sixik.unigui.api.animation.SpringAnimation;
-import dev.sixik.unigui.api.animation.ShakeAnimation;
-import dev.sixik.unigui.api.animation.NamedWidgetRegistry;
-import dev.sixik.unigui.api.animation.PropertyPathResolver;
-import dev.sixik.unigui.api.animation.Storyboard;
-import dev.sixik.unigui.api.animation.StoryboardPlayer;
-import dev.sixik.unigui.api.animation.TransitionSpec;
-import dev.sixik.unigui.api.animation.TransformOrigin;
+import dev.sixik.unigui.api.animation.*;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.UIContext;
-import dev.sixik.unigui.api.event.Event;
-import dev.sixik.unigui.api.event.EventPhase;
+import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.event.EventListener;
-import dev.sixik.unigui.api.event.EventSubscription;
-import dev.sixik.unigui.api.event.EventType;
-import dev.sixik.unigui.api.event.PointerEnteredEvent;
-import dev.sixik.unigui.api.event.PointerExitedEvent;
 import dev.sixik.unigui.api.input.MouseCursor;
-import dev.sixik.unigui.api.layout.LayoutConstraints;
-import dev.sixik.unigui.api.layout.LayoutContext;
-import dev.sixik.unigui.api.layout.LayoutSize;
-import dev.sixik.unigui.api.layout.LayoutStyle;
-import dev.sixik.unigui.api.layout.LayoutStyleLegacyAdapter;
-import dev.sixik.unigui.api.math.ColorView;
-import dev.sixik.unigui.api.math.MutableColor;
-import dev.sixik.unigui.api.math.MutableRect;
-import dev.sixik.unigui.api.math.RectView;
-import dev.sixik.unigui.api.math.Transform;
-import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.render.DrawCommand;
-import dev.sixik.unigui.api.render.DrawList;
-import dev.sixik.unigui.api.render.RenderBackend;
-import dev.sixik.unigui.api.render.RenderContext;
-import dev.sixik.unigui.api.style.Style;
-import dev.sixik.unigui.api.style.MutableStyle;
-import dev.sixik.unigui.api.style.StyleKey;
-import dev.sixik.unigui.api.style.StyleKeys;
-import dev.sixik.unigui.api.style.StylePack;
-import dev.sixik.unigui.api.style.StyleTextParseResult;
-import dev.sixik.unigui.api.style.StyleTextParser;
-import dev.sixik.unigui.api.style.Theme;
-import dev.sixik.unigui.api.style.WidgetState;
-import dev.sixik.unigui.api.widget.render.WidgetRenderRegistry;
-import dev.sixik.unigui.api.widget.render.WidgetRender;
-import dev.sixik.unigui.api.widget.render.WidgetRole;
-import dev.sixik.unigui.api.widget.Visibility;
-import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.UiDiagnostic;
-import dev.sixik.unigui.impl.event.FastEventEmitter;
-import dev.sixik.unigui.impl.render.DefaultRenderContext;
-import dev.sixik.unigui.api.style.StyleAnimationIds;
+import dev.sixik.unigui.api.layout.*;
+import dev.sixik.unigui.api.math.*;
+import dev.sixik.unigui.api.render.*;
+import dev.sixik.unigui.api.style.*;
 import dev.sixik.unigui.api.utils.reactive.BindingData;
 import dev.sixik.unigui.api.utils.reactive.SignalSubscription;
-
+import dev.sixik.unigui.api.widget.Visibility;
+import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.api.widget.render.WidgetRender;
+import dev.sixik.unigui.api.widget.render.WidgetRenderRegistry;
+import dev.sixik.unigui.api.widget.render.WidgetRole;
+import dev.sixik.unigui.impl.event.FastEventEmitter;
+import dev.sixik.unigui.impl.render.DefaultRenderContext;
+import dev.sixik.unigui.xaml.UiDiagnostic;
+import dev.sixik.unigui.xaml.XamlProperty;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
 
-import java.util.Collections;
-import java.util.LinkedHashSet;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 import java.util.function.Consumer;
 
 @AiDoc(
@@ -162,40 +106,12 @@ import java.util.function.Consumer;
         code = "<key:widget.base.example.animation.code>",
         order = 20)
 public abstract class WidgetBase implements Widget {
-    /**
-     * Общие animation property id, доступные всем виджетам.
-     */
-    public static final class AnimationProperties {
-        public static final String POSITION_X = StyleAnimationIds.Property.POSITION_X;
-        public static final String POSITION_Y = StyleAnimationIds.Property.POSITION_Y;
-        public static final String SCALE = StyleAnimationIds.Property.SCALE;
-        public static final String SCALE_X = StyleAnimationIds.Property.SCALE_X;
-        public static final String SCALE_Y = StyleAnimationIds.Property.SCALE_Y;
-        public static final String ROTATION_DEGREES = StyleAnimationIds.Property.ROTATION_DEGREES;
-        public static final String OPACITY = StyleAnimationIds.Property.OPACITY;
-        public static final List<String> ALL = StyleAnimationIds.Property.COMMON_WIDGET;
-
-        private AnimationProperties() {
-        }
-    }
-
-    /**
-     * Общие event id для hover/focus/press анимаций.
-     */
-    public static final class AnimationEvents {
-        public static final String ON_FOCUS = StyleAnimationIds.Event.ON_FOCUS;
-        public static final String ON_BLUR = StyleAnimationIds.Event.ON_BLUR;
-        public static final String ON_HOVER = StyleAnimationIds.Event.ON_HOVER;
-        public static final String ON_HOVER_ENTER = StyleAnimationIds.Event.ON_HOVER_ENTER;
-        public static final String ON_HOVER_EXIT = StyleAnimationIds.Event.ON_HOVER_EXIT;
-        public static final String ON_PRESS = StyleAnimationIds.Event.ON_PRESS;
-        public static final String ON_RELEASE = StyleAnimationIds.Event.ON_RELEASE;
-        public static final List<String> ALL = StyleAnimationIds.Event.COMMON_WIDGET;
-
-        private AnimationEvents() {
-        }
-    }
-
+    private static final int SCOPE_PROPERTY = 1;
+    private static final int SCOPE_PARAMETER = 2;
+    private static final int SCOPE_COLOR = 3;
+    private static final int SCOPE_SPRING_PROPERTY = 4;
+    private static final int SCOPE_SPRING_PARAMETER = 5;
+    private static final Object LAYOUT_TRANSITION_KEY = new Object();
     /**
      * Хранит подписки и отправку событий, связанных с жизненным циклом и вводом виджета.
      */
@@ -205,6 +121,19 @@ public abstract class WidgetBase implements Widget {
      * Единый реестр всех активных анимаций виджета.
      */
     private final AnimationController animations = new AnimationController();
+    /**
+     * Хранит рассчитанные границы виджета после прохода компоновки.
+     */
+    private final MutableRect layoutBounds = new MutableRect();
+    /**
+     * Хранит текущую трансформацию виджета для отрисовки и координат.
+     */
+    private final Transform transform = new Transform();
+    /**
+     * Хранит локальные стили, переопределяющие оформление для конкретных типов виджетов.
+     */
+    private final Map<String, Style> localStyles = new HashMap<>();
+    private final LinkedHashSet<String> styleClasses = new LinkedHashSet<>();
     /**
      * Единственный custom renderer виджета. {@code null} означает стандартный визуал.
      * Custom renderer полностью заменяет стандартный визуал (фон плюс контент).
@@ -258,13 +187,6 @@ public abstract class WidgetBase implements Widget {
      * Версия селекторов виджета; меняется при редактировании style id или классов.
      */
     private long styleSelectorVersion;
-
-    private static final int SCOPE_PROPERTY = 1;
-    private static final int SCOPE_PARAMETER = 2;
-    private static final int SCOPE_COLOR = 3;
-    private static final int SCOPE_SPRING_PROPERTY = 4;
-    private static final int SCOPE_SPRING_PARAMETER = 5;
-    private static final Object LAYOUT_TRANSITION_KEY = new Object();
     /**
      * Named transform origin. CUSTOM keeps the raw pivot untouched for manual/custom pivot animations.
      */
@@ -276,10 +198,6 @@ public abstract class WidgetBase implements Widget {
     private boolean layoutBoundsObserved;
     private float previousLayoutX;
     private float previousLayoutY;
-    /**
-     * Хранит рассчитанные границы виджета после прохода компоновки.
-     */
-    private final MutableRect layoutBounds = new MutableRect();
     /**
      * Хранит желаемый размер, который виджет сообщает layout-системе.
      */
@@ -301,10 +219,6 @@ public abstract class WidgetBase implements Widget {
      */
     private long measureCacheHits;
     private long measureCacheMisses;
-    /**
-     * Хранит текущую трансформацию виджета для отрисовки и координат.
-     */
-    private final Transform transform = new Transform();
     /**
      * Хранит прозрачность виджета, применяемую при отрисовке.
      */
@@ -364,13 +278,12 @@ public abstract class WidgetBase implements Widget {
      */
     private LayoutConstraints layoutConstraints = LayoutConstraints.DEFAULT;
     /**
+     * Флаг защищает синхронизацию layout-настроек от рекурсивных обновлений.
+     */
+    private boolean syncingLayoutStyle;    /**
      * Хранит изменяемые layout-настройки виджета и сообщает об их изменениях.
      */
     private final LayoutStyle layoutStyle = new LayoutStyle(this::onLayoutStyleChanged);
-    /**
-     * Флаг защищает синхронизацию layout-настроек от рекурсивных обновлений.
-     */
-    private boolean syncingLayoutStyle;
     /**
      * Хранит режим видимости, определяющий участие виджета в layout, вводе и render-проходе.
      */
@@ -404,18 +317,12 @@ public abstract class WidgetBase implements Widget {
      */
     private boolean styleScope;
     /**
-     * Хранит локальные стили, переопределяющие оформление для конкретных типов виджетов.
-     */
-    private final Map<String, Style> localStyles = new HashMap<>();
-    /**
      * Runtime/editor id виджета для XML/code-behind lookup и будущего editor tree.
      */
     private String id = "";
     private String styleId = "";
-    private final LinkedHashSet<String> styleClasses = new LinkedHashSet<>();
     private MutableStyle inlineStyle;
     private List<UiDiagnostic> styleDiagnostics = List.of();
-
     /**
      * Создаёт экземпляр {@code WidgetBase} и подготавливает начальное состояние виджета.
      */
@@ -423,6 +330,79 @@ public abstract class WidgetBase implements Widget {
         layoutBounds.onChanged(this::layoutBoundsChanged);
         transform.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         syncLayoutStyleFromConstraints();
+    }
+
+    /**
+     * Пересчитывает агрегированную инвалидацию поддерева виджета.
+     */
+    private static void recomputeSubtreeInvalidation(Widget widget) {
+        if (widget instanceof WidgetBase base) {
+            base.recomputeSubtreeInvalidation();
+        } else if (widget != null) {
+            widget.invalidate(InvalidationFlags.ALL);
+        }
+    }
+
+    /**
+     * Нормализует значение анимируемого свойства перед сохранением.
+     */
+    private static float normalizedValue(AnimatedProperty property, float value) {
+        return switch (property) {
+            case OPACITY -> clamp01(value);
+            case SCALE_X, SCALE_Y -> sanitizeFinite(value, 1.0f);
+            case POSITION_X, POSITION_Y, ROTATION_DEGREES, PIVOT_X, PIVOT_Y -> sanitizeFinite(value);
+        };
+    }
+
+    private static boolean usesCustomPivot(AnimatedProperty property) {
+        return property == AnimatedProperty.PIVOT_X || property == AnimatedProperty.PIVOT_Y;
+    }
+
+    private static Object animationKey(Object key, FloatValueWriter writer) {
+        return key == null ? writer : key;
+    }
+
+    private static boolean sameColor(ColorView left, ColorView right) {
+        return left.r() == right.r()
+                && left.g() == right.g()
+                && left.b() == right.b()
+                && left.a() == right.a();
+    }
+
+    private static LinkedHashSet<String> parseStyleClasses(String value) {
+        LinkedHashSet<String> result = new LinkedHashSet<>();
+        if (value == null || value.isBlank()) return result;
+        for (String token : value.split("[\\s,]+")) {
+            String normalized = normalizeStyleClass(token);
+            if (!normalized.isEmpty()) result.add(normalized);
+        }
+        return result;
+    }
+
+    private static String normalizeStyleClass(String value) {
+        return value == null ? "" : value.trim().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    /**
+     * Ограничивает число диапазоном от 0 до 1.
+     */
+    private static float clamp01(float value) {
+        if (!Float.isFinite(value)) return 1.0f;
+        return Math.max(0.0f, Math.min(1.0f, value));
+    }
+
+    /**
+     * Заменяет невалидное или бесконечное число безопасным fallback-значением.
+     */
+    private static float sanitizeFinite(float value) {
+        return sanitizeFinite(value, 0.0f);
+    }
+
+    /**
+     * Заменяет невалидное или бесконечное число безопасным fallback-значением.
+     */
+    private static float sanitizeFinite(float value, float fallback) {
+        return Float.isFinite(value) ? value : fallback;
     }
 
     /**
@@ -1707,6 +1687,10 @@ public abstract class WidgetBase implements Widget {
     }
 
     /**
+     * Помечает часть состояния виджета как требующую пересчёта или перерисовки.
+     */
+
+    /**
      * Возвращает или задаёт режим отдельной области фокусировки для виджета.
      */
     @AiDoc(section = "State & Interaction", sectionOrder = 30, order = 60,
@@ -1807,9 +1791,6 @@ public abstract class WidgetBase implements Widget {
         return style == null ? Style.EMPTY : style;
     }
 
-    /**
-     * Помечает часть состояния виджета как требующую пересчёта или перерисовки.
-     */
     /**
      * Returns the widget state used by declarative style lookup.
      */
@@ -2120,17 +2101,6 @@ public abstract class WidgetBase implements Widget {
             } else if (parent != null) {
                 parent.invalidate(flags);
             }
-        }
-    }
-
-    /**
-     * Пересчитывает агрегированную инвалидацию поддерева виджета.
-     */
-    private static void recomputeSubtreeInvalidation(Widget widget) {
-        if (widget instanceof WidgetBase base) {
-            base.recomputeSubtreeInvalidation();
-        } else if (widget != null) {
-            widget.invalidate(InvalidationFlags.ALL);
         }
     }
 
@@ -2627,17 +2597,6 @@ public abstract class WidgetBase implements Widget {
         }
     }
 
-    /**
-     * Нормализует значение анимируемого свойства перед сохранением.
-     */
-    private static float normalizedValue(AnimatedProperty property, float value) {
-        return switch (property) {
-            case OPACITY -> clamp01(value);
-            case SCALE_X, SCALE_Y -> sanitizeFinite(value, 1.0f);
-            case POSITION_X, POSITION_Y, ROTATION_DEGREES, PIVOT_X, PIVOT_Y -> sanitizeFinite(value);
-        };
-    }
-
     private void applyTransformOrigin() {
         if (transformOrigin == null || transformOrigin.custom()) return;
         transform.pivot().set(
@@ -2731,19 +2690,38 @@ public abstract class WidgetBase implements Widget {
         applyTransformEffectOffsets();
     }
 
-    private static boolean usesCustomPivot(AnimatedProperty property) {
-        return property == AnimatedProperty.PIVOT_X || property == AnimatedProperty.PIVOT_Y;
+    /**
+     * Общие animation property id, доступные всем виджетам.
+     */
+    public static final class AnimationProperties {
+        public static final String POSITION_X = StyleAnimationIds.Property.POSITION_X;
+        public static final String POSITION_Y = StyleAnimationIds.Property.POSITION_Y;
+        public static final String SCALE = StyleAnimationIds.Property.SCALE;
+        public static final String SCALE_X = StyleAnimationIds.Property.SCALE_X;
+        public static final String SCALE_Y = StyleAnimationIds.Property.SCALE_Y;
+        public static final String ROTATION_DEGREES = StyleAnimationIds.Property.ROTATION_DEGREES;
+        public static final String OPACITY = StyleAnimationIds.Property.OPACITY;
+        public static final List<String> ALL = StyleAnimationIds.Property.COMMON_WIDGET;
+
+        private AnimationProperties() {
+        }
     }
 
-    private static Object animationKey(Object key, FloatValueWriter writer) {
-        return key == null ? writer : key;
-    }
+    /**
+     * Общие event id для hover/focus/press анимаций.
+     */
+    public static final class AnimationEvents {
+        public static final String ON_FOCUS = StyleAnimationIds.Event.ON_FOCUS;
+        public static final String ON_BLUR = StyleAnimationIds.Event.ON_BLUR;
+        public static final String ON_HOVER = StyleAnimationIds.Event.ON_HOVER;
+        public static final String ON_HOVER_ENTER = StyleAnimationIds.Event.ON_HOVER_ENTER;
+        public static final String ON_HOVER_EXIT = StyleAnimationIds.Event.ON_HOVER_EXIT;
+        public static final String ON_PRESS = StyleAnimationIds.Event.ON_PRESS;
+        public static final String ON_RELEASE = StyleAnimationIds.Event.ON_RELEASE;
+        public static final List<String> ALL = StyleAnimationIds.Event.COMMON_WIDGET;
 
-    private static boolean sameColor(ColorView left, ColorView right) {
-        return left.r() == right.r()
-                && left.g() == right.g()
-                && left.b() == right.b()
-                && left.a() == right.a();
+        private AnimationEvents() {
+        }
     }
 
     private static final class FloatAnimation implements dev.sixik.unigui.api.animation.PlayableAnimation {
@@ -2824,39 +2802,5 @@ public abstract class WidgetBase implements Widget {
         }
     }
 
-    private static LinkedHashSet<String> parseStyleClasses(String value) {
-        LinkedHashSet<String> result = new LinkedHashSet<>();
-        if (value == null || value.isBlank()) return result;
-        for (String token : value.split("[\\s,]+")) {
-            String normalized = normalizeStyleClass(token);
-            if (!normalized.isEmpty()) result.add(normalized);
-        }
-        return result;
-    }
 
-    private static String normalizeStyleClass(String value) {
-        return value == null ? "" : value.trim().toLowerCase(java.util.Locale.ROOT);
-    }
-
-    /**
-     * Ограничивает число диапазоном от 0 до 1.
-     */
-    private static float clamp01(float value) {
-        if (!Float.isFinite(value)) return 1.0f;
-        return Math.max(0.0f, Math.min(1.0f, value));
-    }
-
-    /**
-     * Заменяет невалидное или бесконечное число безопасным fallback-значением.
-     */
-    private static float sanitizeFinite(float value) {
-        return sanitizeFinite(value, 0.0f);
-    }
-
-    /**
-     * Заменяет невалидное или бесконечное число безопасным fallback-значением.
-     */
-    private static float sanitizeFinite(float value, float fallback) {
-        return Float.isFinite(value) ? value : fallback;
-    }
 }

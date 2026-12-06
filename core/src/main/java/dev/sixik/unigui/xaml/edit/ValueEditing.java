@@ -19,75 +19,6 @@ public final class ValueEditing {
     }
 
     /**
-     * Способ ввода значения.
-     */
-    public sealed interface Editor permits Text, Number, Toggle, Choice, Color, Insets, Size, Resource {
-    }
-
-    /**
-     * Свободный текст (строки, привязки, команды).
-     */
-    public record Text() implements Editor {
-    }
-
-    /**
-     * Число.
-     *
-     * @param integer {@code true}, если допустимы только целые
-     */
-    public record Number(boolean integer) implements Editor {
-    }
-
-    /**
-     * Логическое значение.
-     */
-    public record Toggle() implements Editor {
-    }
-
-    /**
-     * Выбор из списка.
-     *
-     * @param options допустимые значения
-     */
-    public record Choice(List<String> options) implements Editor {
-        public Choice {
-            options = List.copyOf(options);
-        }
-    }
-
-    /**
-     * Цвет: {@code #RRGGBB} или {@code #AARRGGBB}.
-     */
-    public record Color() implements Editor {
-    }
-
-    /**
-     * Четыре отступа: верх, право, низ, лево.
-     */
-    public record Insets() implements Editor {
-    }
-
-    /**
-     * Размер: {@code auto}, пиксели или проценты.
-     */
-    public record Size() implements Editor {
-    }
-
-    /**
-     * Ресурс проекта.
-     *
-     * @param folder     папка ({@code textures/}, {@code fonts/}, {@code shaders/})
-     * @param candidates идентификаторы, которые есть в проекте
-     */
-    public record Resource(String folder, List<String> candidates) implements Editor {
-        public Resource {
-            candidates = List.copyOf(candidates);
-        }
-    }
-
-    // ------------------------------------------------------------------ выбор редактора
-
-    /**
      * Выбирает редактор по описанию свойства.
      *
      * @param view    описание свойства из инспектора
@@ -140,8 +71,6 @@ public final class ValueEditing {
         if (name.contains("shader")) return "shaders/";
         return "textures/";
     }
-
-    // ------------------------------------------------------------------ нормализация
 
     /**
      * Приводит введённый текст к канонической записи.
@@ -208,6 +137,77 @@ public final class ValueEditing {
                 : Double.toString(Math.round(value * 1000.0) / 1000.0);
     }
 
+    // ------------------------------------------------------------------ выбор редактора
+
+    /**
+     * Способ ввода значения.
+     */
+    public sealed interface Editor permits Text, Number, Toggle, Choice, Color, Insets, Size, Resource {
+    }
+
+    /**
+     * Свободный текст (строки, привязки, команды).
+     */
+    public record Text() implements Editor {
+    }
+
+    /**
+     * Число.
+     *
+     * @param integer {@code true}, если допустимы только целые
+     */
+    public record Number(boolean integer) implements Editor {
+    }
+
+    // ------------------------------------------------------------------ нормализация
+
+    /**
+     * Логическое значение.
+     */
+    public record Toggle() implements Editor {
+    }
+
+    /**
+     * Выбор из списка.
+     *
+     * @param options допустимые значения
+     */
+    public record Choice(List<String> options) implements Editor {
+        public Choice {
+            options = List.copyOf(options);
+        }
+    }
+
+    /**
+     * Цвет: {@code #RRGGBB} или {@code #AARRGGBB}.
+     */
+    public record Color() implements Editor {
+    }
+
+    /**
+     * Четыре отступа: верх, право, низ, лево.
+     */
+    public record Insets() implements Editor {
+    }
+
+    /**
+     * Размер: {@code auto}, пиксели или проценты.
+     */
+    public record Size() implements Editor {
+    }
+
+    /**
+     * Ресурс проекта.
+     *
+     * @param folder     папка ({@code textures/}, {@code fonts/}, {@code shaders/})
+     * @param candidates идентификаторы, которые есть в проекте
+     */
+    public record Resource(String folder, List<String> candidates) implements Editor {
+        public Resource {
+            candidates = List.copyOf(candidates);
+        }
+    }
+
     // ------------------------------------------------------------------ значения
 
     /**
@@ -245,6 +245,10 @@ public final class ValueEditing {
                     Integer.parseInt(digits.substring(offset + 4, offset + 6), 16), alpha);
         }
 
+        private static int clamp(int value) {
+            return Math.max(0, Math.min(255, value));
+        }
+
         /**
          * @return {@code #RRGGBB} для непрозрачного цвета, иначе {@code #AARRGGBB}; буквы заглавные
          */
@@ -266,10 +270,6 @@ public final class ValueEditing {
                 case 'a' -> new ColorValue(red, green, blue, value);
                 default -> throw new IllegalArgumentException("Unknown channel '" + channel + "'.");
             };
-        }
-
-        private static int clamp(int value) {
-            return Math.max(0, Math.min(255, value));
         }
     }
 
@@ -323,11 +323,6 @@ public final class ValueEditing {
      */
     public record SizeValue(Unit unit, double value) {
         /**
-         * Единица размера.
-         */
-        public enum Unit {AUTO, PIXELS, PERCENT}
-
-        /**
          * Разбирает {@code auto}, {@code 120} (пиксели), {@code 50%}.
          *
          * @param text запись
@@ -355,5 +350,10 @@ public final class ValueEditing {
                 case PERCENT -> ValueEditing.format(value) + "%";
             };
         }
+
+        /**
+         * Единица размера.
+         */
+        public enum Unit {AUTO, PIXELS, PERCENT}
     }
 }

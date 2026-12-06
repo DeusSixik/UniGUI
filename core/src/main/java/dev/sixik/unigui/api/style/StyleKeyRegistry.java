@@ -222,7 +222,20 @@ public final class StyleKeyRegistry {
                 .register(new StylePropertyDescriptor<>(StyleKeys.GRAPH_ARROW_SIZE, "Graph arrow size", "GraphView", null, number,
                         "Arrowhead length of directed edges in logical pixels."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.TRANSITION_DURATION, "Transition duration", "Animation", 0.0f, number, "Automatic style transition duration in seconds."))
-                .register(new StylePropertyDescriptor<>(StyleKeys.TRANSITION_EASING, "Transition easing", "Animation", AnimationEasing.EASE_OUT, easing, "Automatic style transition easing curve."));
+                .register(new StylePropertyDescriptor<>(StyleKeys.TRANSITION_EASING, "Transition easing", "Animation", AnimationEasing.EASE_OUT, easing, "Automatic style transition easing curve."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.CODE_TOKEN_KEYWORD, "Code keyword color", "Code", null, color, "Syntax highlight color of keyword tokens in CodeEditor."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.CODE_TOKEN_STRING, "Code string color", "Code", null, color, "Syntax highlight color of string tokens in CodeEditor."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.CODE_TOKEN_NUMBER, "Code number color", "Code", null, color, "Syntax highlight color of number tokens in CodeEditor."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.CODE_TOKEN_COMMENT, "Code comment color", "Code", null, color, "Syntax highlight color of comment tokens in CodeEditor."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.CODE_TOKEN_CONSTANT, "Code constant color", "Code", null, color, "Syntax highlight color of constant tokens in CodeEditor."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.CODE_TOKEN_OPERATOR, "Code operator color", "Code", null, color, "Syntax highlight color of operator tokens in CodeEditor."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.CODE_TOKEN_PUNCTUATION, "Code punctuation color", "Code", null, color, "Syntax highlight color of punctuation tokens in CodeEditor."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.CODE_TOKEN_TAG, "Code tag color", "Code", null, color, "Syntax highlight color of tag tokens in CodeEditor."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.CODE_TOKEN_ATTRIBUTE, "Code attribute color", "Code", null, color, "Syntax highlight color of attribute tokens in CodeEditor."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.CODE_TOKEN_PROPERTY, "Code property color", "Code", null, color, "Syntax highlight color of property tokens in CodeEditor."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.CODE_TOKEN_ENTITY, "Code entity color", "Code", null, color, "Syntax highlight color of entity tokens in CodeEditor."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.CODE_TOKEN_TYPE, "Code type color", "Code", null, color, "Syntax highlight color of type tokens in CodeEditor."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.CODE_TOKEN_FUNCTION, "Code function color", "Code", null, color, "Syntax highlight color of function tokens in CodeEditor."));
     }
 
     private static String normalize(String value) {

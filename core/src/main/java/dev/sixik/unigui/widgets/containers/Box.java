@@ -1,21 +1,12 @@
 package dev.sixik.unigui.widgets.containers;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
+import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.style.StyleAnimationIds;
+import dev.sixik.unigui.api.style.StyleIds;
 import dev.sixik.unigui.api.widget.render.WidgetRender;
 import dev.sixik.unigui.api.widget.visual.BackgroundKind;
 import dev.sixik.unigui.api.widget.visual.Surface;
 import dev.sixik.unigui.xaml.XamlWidget;
-
-import dev.sixik.unigui.api.style.StyleAnimationIds;
-import dev.sixik.unigui.api.style.StyleIds;
 
 /**
  * Визуальный контейнер с фоном, текстурой, шейдером, рамкой, радиусом и дочерними виджетами.
@@ -72,10 +63,22 @@ import dev.sixik.unigui.api.style.StyleIds;
 @WikiLink(label = "Border", target = "page:border")
 @XamlWidget("Box")
 public class Box extends SurfaceWidget<Box> {
-    /** Style type id для StylePack selector/binding. */
+    /**
+     * Style type id для StylePack selector/binding.
+     */
     public static final String STYLE_TYPE = StyleIds.Widget.BOX;
 
-    /** Style property id, используемые поверхностью Box. */
+    /**
+     * Создаёт пустой box с композируемой поверхностью.
+     */
+    @WikiMethod(order = 10, title = "<key:box.method.ctor.title>", summary = "<key:box.method.ctor.summary>")
+    @AiDoc(section = "Lifecycle", sectionOrder = 10, order = 10, summary = "Creates an empty Box container with visual surface enabled.")
+    public Box() {
+    }
+
+    /**
+     * Style property id, используемые поверхностью Box.
+     */
     public static final class StyleProperties {
         public static final String BACKGROUND_KIND = StyleIds.Key.BACKGROUND_KIND;
         public static final String BACKGROUND_COLOR = StyleIds.Key.BACKGROUND_COLOR;
@@ -93,7 +96,9 @@ public class Box extends SurfaceWidget<Box> {
         }
     }
 
-    /** Animation property id для Box и его визуальной подложки. */
+    /**
+     * Animation property id для Box и его визуальной подложки.
+     */
     public static final class AnimationProperties {
         public static final String BACKGROUND_COLOR = StyleAnimationIds.Property.BACKGROUND_COLOR;
         public static final String BACKGROUND_TEXTURE_TINT = StyleAnimationIds.Property.BACKGROUND_TEXTURE_TINT;
@@ -107,13 +112,5 @@ public class Box extends SurfaceWidget<Box> {
 
         private AnimationProperties() {
         }
-    }
-
-    /**
-     * Создаёт пустой box с композируемой поверхностью.
-     */
-    @WikiMethod(order = 10, title = "<key:box.method.ctor.title>", summary = "<key:box.method.ctor.summary>")
-    @AiDoc(section = "Lifecycle", sectionOrder = 10, order = 10, summary = "Creates an empty Box container with visual surface enabled.")
-    public Box() {
     }
 }

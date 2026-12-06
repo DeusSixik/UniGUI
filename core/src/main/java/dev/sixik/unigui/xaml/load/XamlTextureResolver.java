@@ -14,15 +14,9 @@ import dev.sixik.unigui.api.render.TextureOptions;
 @FunctionalInterface
 public interface XamlTextureResolver {
     /**
-     * Разрешает texture id в handle.
-     *
-     * @param id      строковый id из XML-атрибута
-     * @param width   желаемая ширина source texture
-     * @param height  желаемая высота source texture
-     * @param options параметры sampling/wrap/mipmaps; может быть {@code null}
-     * @return runtime texture handle
+     * Общий простой resolver: не хранит состояния, поэтому безопасен для общего использования.
      */
-    TextureHandle resolve(String id, int width, int height, TextureOptions options);
+    XamlTextureResolver DEFAULT = (id, width, height, options) -> new SimpleTextureHandle(id, width, height, null, options);
 
     /**
      * Создаёт resolver, который возвращает {@link SimpleTextureHandle} без backend native handle.
@@ -36,7 +30,13 @@ public interface XamlTextureResolver {
     }
 
     /**
-     * Общий простой resolver: не хранит состояния, поэтому безопасен для общего использования.
+     * Разрешает texture id в handle.
+     *
+     * @param id      строковый id из XML-атрибута
+     * @param width   желаемая ширина source texture
+     * @param height  желаемая высота source texture
+     * @param options параметры sampling/wrap/mipmaps; может быть {@code null}
+     * @return runtime texture handle
      */
-    XamlTextureResolver DEFAULT = (id, width, height, options) -> new SimpleTextureHandle(id, width, height, null, options);
+    TextureHandle resolve(String id, int width, int height, TextureOptions options);
 }

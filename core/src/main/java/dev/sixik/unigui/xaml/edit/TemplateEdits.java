@@ -91,16 +91,6 @@ public final class TemplateEdits {
     }
 
     /**
-     * Привязка свойства к записи, найденная в шаблоне.
-     *
-     * @param node     виджет
-     * @param property имя свойства
-     * @param path     путь поля; пустая строка — запись целиком
-     */
-    public record ItemBinding(UiNode node, String property, String path) {
-    }
-
-    /**
      * Находит все привязки {@code {Item}} в шаблоне.
      *
      * @param templateRoot корень шаблона
@@ -150,5 +140,15 @@ public final class TemplateEdits {
                         .ifPresent(nested -> expand(nested, path + ".", resolver, depth - 1, out));
             }
         }
+    }
+
+    /**
+     * Привязка свойства к записи, найденная в шаблоне.
+     *
+     * @param node     виджет
+     * @param property имя свойства
+     * @param path     путь поля; пустая строка — запись целиком
+     */
+    public record ItemBinding(UiNode node, String property, String path) {
     }
 }

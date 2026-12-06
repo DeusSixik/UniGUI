@@ -4,20 +4,13 @@ import dev.sixik.unigui.api.math.MutableMat4;
 import dev.sixik.unigui.api.math.MutableQuat;
 import dev.sixik.unigui.api.math.MutableVec3;
 import dev.sixik.unigui.api.math.Ray;
-import org.openjdk.jmh.annotations.Benchmark;
-import org.openjdk.jmh.annotations.BenchmarkMode;
-import org.openjdk.jmh.annotations.Fork;
-import org.openjdk.jmh.annotations.Measurement;
-import org.openjdk.jmh.annotations.Mode;
-import org.openjdk.jmh.annotations.OutputTimeUnit;
-import org.openjdk.jmh.annotations.Scope;
-import org.openjdk.jmh.annotations.Setup;
-import org.openjdk.jmh.annotations.State;
-import org.openjdk.jmh.annotations.Warmup;
+import org.openjdk.jmh.annotations.*;
 
 import java.util.concurrent.TimeUnit;
 
-/** Измеряет композицию матриц и построение луча с пересечением AABB. Для аллокаций запускается с {@code -prof gc}. */
+/**
+ * Измеряет композицию матриц и построение луча с пересечением AABB. Для аллокаций запускается с {@code -prof gc}.
+ */
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.NANOSECONDS)
 @State(Scope.Thread)
@@ -25,22 +18,38 @@ import java.util.concurrent.TimeUnit;
 @Measurement(iterations = 5, time = 1)
 @Fork(1)
 public class Scene3DMathBenchmark {
-    /** Левый множитель, пересчитываемый до начала замера. */
+    /**
+     * Левый множитель, пересчитываемый до начала замера.
+     */
     private MutableMat4 viewProjection;
-    /** Правый множитель с переносом, поворотом и неоднородным масштабом. */
+    /**
+     * Правый множитель с переносом, поворотом и неоднородным масштабом.
+     */
     private MutableMat4 transform;
-    /** Переиспользуемый результат умножения. */
+    /**
+     * Переиспользуемый результат умножения.
+     */
     private MutableMat4 product;
-    /** Перспективная камера с viewport 640×360 логических единиц UI. */
+    /**
+     * Перспективная камера с viewport 640×360 логических единиц UI.
+     */
     private Camera3D camera;
-    /** Переиспользуемый луч в мировых координатах. */
+    /**
+     * Переиспользуемый луч в мировых координатах.
+     */
     private Ray ray;
-    /** Нижняя вершина проверяемого AABB в единицах сцены. */
+    /**
+     * Нижняя вершина проверяемого AABB в единицах сцены.
+     */
     private MutableVec3 min;
-    /** Верхняя вершина проверяемого AABB в единицах сцены. */
+    /**
+     * Верхняя вершина проверяемого AABB в единицах сцены.
+     */
     private MutableVec3 max;
 
-    /** Создаёт входы и рабочие объекты до измерения. */
+    /**
+     * Создаёт входы и рабочие объекты до измерения.
+     */
     @Setup
     public void setup() {
         camera = new Camera3D().setViewport(640, 360)
@@ -56,6 +65,7 @@ public class Scene3DMathBenchmark {
 
     /**
      * Компонирует матрицу объекта и матрицу вида-проекции.
+     *
      * @return переиспользуемая матрица с полным результатом.
      */
     @Benchmark
@@ -65,6 +75,7 @@ public class Scene3DMathBenchmark {
 
     /**
      * Строит экранный луч и вычисляет расстояние до AABB.
+     *
      * @return расстояние в единицах сцены.
      */
     @Benchmark

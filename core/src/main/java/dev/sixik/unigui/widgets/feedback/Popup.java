@@ -1,35 +1,23 @@
 package dev.sixik.unigui.widgets.feedback;
 
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
 import dev.sixik.unigui.api.core.InvalidationFlags;
-import dev.sixik.unigui.api.layout.EdgeInsets;
-import dev.sixik.unigui.api.layout.LayoutContext;
-import dev.sixik.unigui.api.layout.LayoutSize;
-import dev.sixik.unigui.api.layout.Overflow;
-import dev.sixik.unigui.api.layout.PositionType;
+import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.layout.*;
 import dev.sixik.unigui.api.layout.v3.LayoutNodeId;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.RenderContext;
+import dev.sixik.unigui.api.style.Style;
 import dev.sixik.unigui.api.widget.RenderedBoundsMapper;
 import dev.sixik.unigui.api.widget.Visibility;
-import dev.sixik.unigui.api.style.Style;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.impl.layout.v3.OverlayLayoutResolver;
+import dev.sixik.unigui.widgets.WidgetStyles;
 import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.containers.StackPanel;
-import dev.sixik.unigui.widgets.WidgetStyles;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
 
 @XamlWidget("Popup")
 @AiDoc(summary = "Anchored floating popup panel positioned relative to a target anchor widget.")
@@ -71,7 +59,7 @@ public final class Popup extends Box implements OverlayHostAware {
     private EdgeInsets padding = EdgeInsets.all(6.0f);
     private Runnable onOpenChanged;
 
-        @AiDoc(summary = "Constructs an empty Popup.")
+    @AiDoc(summary = "Constructs an empty Popup.")
     @WikiMethod(summary = "<key:popup.method.ctorDefault>")
     public Popup() {
         applyComponentStyleDefaults(WidgetStyles.Popup.DEFAULT);
@@ -83,17 +71,7 @@ public final class Popup extends Box implements OverlayHostAware {
         visible(false);
     }
 
-    /**
-     * Возвращает стандартный стиль поверхности всплывающего окна, уступающий стилям темы и экземпляра.
-     *
-     * @return стандартные значения оформления всплывающего окна
-     */
-    @Override
-    protected Style defaultStyle() {
-        return WidgetStyles.Popup.DEFAULT;
-    }
-
-        @AiDoc(summary = "Constructs a Popup bound to an anchor widget and displaying content.")
+    @AiDoc(summary = "Constructs a Popup bound to an anchor widget and displaying content.")
     @WikiMethod(summary = "<key:popup.method.ctorAnchorContent>")
     public Popup(
             @WikiParameter(description = "<key:popup.param.anchor>")
@@ -106,14 +84,54 @@ public final class Popup extends Box implements OverlayHostAware {
         content(content);
     }
 
-        @AiDoc(summary = "Returns the anchor widget this popup is positioned relative to.")
+    /**
+     * Возвращает, ушёл ли якорь за границы хоста.
+     *
+     * <p>Так бывает при скролле: виджет уехал за край, а меню должно уехать
+     * следом. Пока якорь внутри, попап остаётся в хосте и переворачивается
+     * у края.</p>
+     *
+     * @param hostBounds   границы хоста
+     * @param anchorBounds границы якоря
+     * @return {@code true}, если якорь вышел за границу хоста
+     */
+    private static boolean anchorOutsideHost(RectView hostBounds, RectView anchorBounds) {
+        if (hostBounds == null || anchorBounds == null) return false;
+        float right = hostBounds.x() + hostBounds.width();
+        float bottom = hostBounds.y() + hostBounds.height();
+        return anchorBounds.x() + anchorBounds.width() <= hostBounds.x()
+                || anchorBounds.y() + anchorBounds.height() <= hostBounds.y()
+                || anchorBounds.x() >= right
+                || anchorBounds.y() >= bottom;
+    }
+
+    private static LayoutNodeId runtimeLayoutId(String prefix, Object instance) {
+        String suffix = instance == null ? "none" : Integer.toHexString(System.identityHashCode(instance));
+        return LayoutNodeId.of(prefix + "@" + suffix);
+    }
+
+    private static float clamp(float value, float min, float max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    /**
+     * Возвращает стандартный стиль поверхности всплывающего окна, уступающий стилям темы и экземпляра.
+     *
+     * @return стандартные значения оформления всплывающего окна
+     */
+    @Override
+    protected Style defaultStyle() {
+        return WidgetStyles.Popup.DEFAULT;
+    }
+
+    @AiDoc(summary = "Returns the anchor widget this popup is positioned relative to.")
     @WikiMethod(summary = "<key:popup.method.anchorGet>")
     @WikiReturn("<key:popup.return.anchor>")
     public Widget anchor() {
         return anchor;
     }
 
-        @AiDoc(summary = "Sets the anchor widget this popup is positioned relative to.")
+    @AiDoc(summary = "Sets the anchor widget this popup is positioned relative to.")
     @WikiMethod(summary = "<key:popup.method.anchorSet>")
     @WikiReturn("<key:popup.return.this>")
     public Popup anchor(
@@ -126,14 +144,14 @@ public final class Popup extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Returns the content widget hosted inside this popup.")
+    @AiDoc(summary = "Returns the content widget hosted inside this popup.")
     @WikiMethod(summary = "<key:popup.method.contentGet>")
     @WikiReturn("<key:popup.return.content>")
     public Widget content() {
         return content;
     }
 
-        @AiDoc(summary = "Sets the content widget displayed inside this popup.")
+    @AiDoc(summary = "Sets the content widget displayed inside this popup.")
     @WikiMethod(summary = "<key:popup.method.contentSet>")
     @WikiReturn("<key:popup.return.this>")
     public Popup content(
@@ -152,28 +170,28 @@ public final class Popup extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Returns true if this popup is currently open.")
+    @AiDoc(summary = "Returns true if this popup is currently open.")
     @WikiMethod(summary = "<key:popup.method.opened>")
     @WikiReturn("<key:popup.return.opened>")
     public boolean opened() {
         return open;
     }
 
-        @AiDoc(summary = "Opens the popup.")
+    @AiDoc(summary = "Opens the popup.")
     @WikiMethod(summary = "<key:popup.method.open>")
     @WikiReturn("<key:popup.return.this>")
     public Popup open() {
         return open(true);
     }
 
-        @AiDoc(summary = "Closes the popup.")
+    @AiDoc(summary = "Closes the popup.")
     @WikiMethod(summary = "<key:popup.method.close>")
     @WikiReturn("<key:popup.return.this>")
     public Popup close() {
         return open(false);
     }
 
-        @AiDoc(summary = "Toggles between open and closed states.")
+    @AiDoc(summary = "Toggles between open and closed states.")
     @WikiMethod(summary = "<key:popup.method.toggle>")
     @WikiReturn("<key:popup.return.this>")
     public Popup toggle() {
@@ -181,7 +199,7 @@ public final class Popup extends Box implements OverlayHostAware {
     }
 
     @XamlProperty(value = "open", category = "Behavior", defaultValue = "false", description = "Whether the popup is visible.")
-        @AiDoc(summary = "Sets the open state of the popup.")
+    @AiDoc(summary = "Sets the open state of the popup.")
     @WikiMethod(summary = "<key:popup.method.openState>")
     @WikiReturn("<key:popup.return.this>")
     public Popup open(
@@ -201,7 +219,7 @@ public final class Popup extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Registers a listener invoked when the open state changes.")
+    @AiDoc(summary = "Registers a listener invoked when the open state changes.")
     @WikiMethod(summary = "<key:popup.method.onOpenChanged>")
     @WikiReturn("<key:popup.return.this>")
     public Popup onOpenChanged(
@@ -212,7 +230,7 @@ public final class Popup extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Returns true if outside pointer clicks automatically dismiss the popup.")
+    @AiDoc(summary = "Returns true if outside pointer clicks automatically dismiss the popup.")
     @WikiMethod(summary = "<key:popup.method.closeOnOutsideClickGet>")
     @WikiReturn("<key:popup.return.closeOnOutsideClick>")
     public boolean closeOnOutsideClick() {
@@ -220,7 +238,7 @@ public final class Popup extends Box implements OverlayHostAware {
     }
 
     @XamlProperty(value = "closeOnOutsideClick", category = "Behavior", defaultValue = "true", description = "Whether outside pointer presses close the popup.")
-        @AiDoc(summary = "Sets whether outside clicks automatically close the popup.")
+    @AiDoc(summary = "Sets whether outside clicks automatically close the popup.")
     @WikiMethod(summary = "<key:popup.method.closeOnOutsideClickSet>")
     @WikiReturn("<key:popup.return.this>")
     public Popup closeOnOutsideClick(
@@ -231,7 +249,7 @@ public final class Popup extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Returns the preferred anchor placement edge.")
+    @AiDoc(summary = "Returns the preferred anchor placement edge.")
     @WikiMethod(summary = "<key:popup.method.placementGet>")
     @WikiReturn("<key:popup.return.placement>")
     public Placement placement() {
@@ -239,7 +257,7 @@ public final class Popup extends Box implements OverlayHostAware {
     }
 
     @XamlProperty(value = "placement", category = "Layout", defaultValue = "below", description = "Where the popup is placed relative to its anchor.")
-        @AiDoc(summary = "Sets the preferred anchor placement edge.")
+    @AiDoc(summary = "Sets the preferred anchor placement edge.")
     @WikiMethod(summary = "<key:popup.method.placementSet>")
     @WikiReturn("<key:popup.return.this>")
     public Popup placement(
@@ -253,7 +271,7 @@ public final class Popup extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Sets additional displacement offsets from the computed placement in UI pixels.")
+    @AiDoc(summary = "Sets additional displacement offsets from the computed placement in UI pixels.")
     @WikiMethod(summary = "<key:popup.method.offset>")
     @WikiReturn("<key:popup.return.this>")
     public Popup offset(
@@ -272,7 +290,7 @@ public final class Popup extends Box implements OverlayHostAware {
     }
 
     @XamlProperty(value = "padding", category = "Layout", defaultValue = "6", description = "Inner padding around popup content.")
-        @AiDoc(summary = "Sets the interior padding around popup content.")
+    @AiDoc(summary = "Sets the interior padding around popup content.")
     @WikiMethod(summary = "<key:popup.method.padding>")
     @WikiReturn("<key:popup.return.this>")
     public Popup padding(
@@ -327,7 +345,7 @@ public final class Popup extends Box implements OverlayHostAware {
     }
 
     @Override
-        @AiDoc(summary = "Arranges the popup relative to its anchor within host bounds.")
+    @AiDoc(summary = "Arranges the popup relative to its anchor within host bounds.")
     @WikiMethod(summary = "<key:popup.method.arrangeInHost>")
     public void arrangeInHost(
             @WikiParameter(description = "<key:popup.param.bounds>")
@@ -381,27 +399,6 @@ public final class Popup extends Box implements OverlayHostAware {
         return new MutableRect(resolved.x(), resolved.y(), resolved.width(), resolved.height());
     }
 
-    /**
-     * Возвращает, ушёл ли якорь за границы хоста.
-     *
-     * <p>Так бывает при скролле: виджет уехал за край, а меню должно уехать
-     * следом. Пока якорь внутри, попап остаётся в хосте и переворачивается
-     * у края.</p>
-     *
-     * @param hostBounds границы хоста
-     * @param anchorBounds границы якоря
-     * @return {@code true}, если якорь вышел за границу хоста
-     */
-    private static boolean anchorOutsideHost(RectView hostBounds, RectView anchorBounds) {
-        if (hostBounds == null || anchorBounds == null) return false;
-        float right = hostBounds.x() + hostBounds.width();
-        float bottom = hostBounds.y() + hostBounds.height();
-        return anchorBounds.x() + anchorBounds.width() <= hostBounds.x()
-                || anchorBounds.y() + anchorBounds.height() <= hostBounds.y()
-                || anchorBounds.x() >= right
-                || anchorBounds.y() >= bottom;
-    }
-
     private MutableRect placeAbove(RectView hostBounds, RectView anchorBounds, float width, float height) {
         float hostX = hostBounds == null ? 0.0f : hostBounds.x();
         float hostY = hostBounds == null ? 0.0f : hostBounds.y();
@@ -435,15 +432,6 @@ public final class Popup extends Box implements OverlayHostAware {
             current = current.parent();
         }
         return bounds;
-    }
-
-    private static LayoutNodeId runtimeLayoutId(String prefix, Object instance) {
-        String suffix = instance == null ? "none" : Integer.toHexString(System.identityHashCode(instance));
-        return LayoutNodeId.of(prefix + "@" + suffix);
-    }
-
-    private static float clamp(float value, float min, float max) {
-        return Math.max(min, Math.min(max, value));
     }
 
     public enum Placement {

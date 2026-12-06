@@ -1,24 +1,16 @@
 package dev.sixik.unigui.widgets.containers;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
 import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.RenderContext;
-import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.api.style.StyleAnimationIds;
 import dev.sixik.unigui.api.style.StyleIds;
 import dev.sixik.unigui.api.style.StyleKeys;
+import dev.sixik.unigui.impl.widget.WidgetBase;
 
 /**
  * Render-only рамка без дочерних виджетов.
@@ -61,31 +53,9 @@ import dev.sixik.unigui.api.style.StyleKeys;
 @WikiLink(label = "Box", target = "page:box")
 public final class Border extends WidgetBase {
     public static final String STYLE_TYPE = StyleIds.Widget.BORDER;
-
-    public static final class StyleProperties {
-        public static final String BORDER_COLOR = StyleIds.Key.BORDER_COLOR;
-        public static final String BORDER_WIDTH = StyleIds.Key.BORDER_WIDTH;
-        public static final String RADIUS = StyleIds.Key.RADIUS;
-
-        private StyleProperties() {
-        }
-    }
-
-    public static final class AnimationProperties {
-        public static final String BORDER_COLOR = StyleAnimationIds.Property.BORDER_COLOR;
-        public static final String BORDER_WIDTH = StyleAnimationIds.Property.BORDER_WIDTH;
-        public static final String RADIUS = StyleAnimationIds.Property.RADIUS;
-        public static final String OPACITY = StyleAnimationIds.Property.OPACITY;
-        public static final java.util.List<String> ALL = java.util.List.of(BORDER_COLOR, BORDER_WIDTH, RADIUS, OPACITY);
-
-        private AnimationProperties() {
-        }
-    }
-
     private final MutableColor color = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
     private float thickness = 1.0f;
     private float radius;
-
     /**
      * Создаёт белую рамку толщиной {@code 1px} без скругления.
      */
@@ -182,6 +152,26 @@ public final class Border extends WidgetBase {
                     Paint.stroke(effectiveColor, effectiveWidth));
         } finally {
             popOpacity(context);
+        }
+    }
+
+    public static final class StyleProperties {
+        public static final String BORDER_COLOR = StyleIds.Key.BORDER_COLOR;
+        public static final String BORDER_WIDTH = StyleIds.Key.BORDER_WIDTH;
+        public static final String RADIUS = StyleIds.Key.RADIUS;
+
+        private StyleProperties() {
+        }
+    }
+
+    public static final class AnimationProperties {
+        public static final String BORDER_COLOR = StyleAnimationIds.Property.BORDER_COLOR;
+        public static final String BORDER_WIDTH = StyleAnimationIds.Property.BORDER_WIDTH;
+        public static final String RADIUS = StyleAnimationIds.Property.RADIUS;
+        public static final String OPACITY = StyleAnimationIds.Property.OPACITY;
+        public static final java.util.List<String> ALL = java.util.List.of(BORDER_COLOR, BORDER_WIDTH, RADIUS, OPACITY);
+
+        private AnimationProperties() {
         }
     }
 }

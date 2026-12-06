@@ -1,16 +1,8 @@
 package dev.sixik.unigui.widgets.world;
 
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
 import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.widget.Widget;
 
 /**
@@ -81,10 +73,30 @@ public final class AnchorWidget {
         this.widget = widget;
     }
 
+    private static float clampSize(float value, float min, float max) {
+        float clamped = value;
+        if (min >= 0.0f) clamped = Math.max(clamped, min);
+        if (max >= 0.0f) clamped = Math.min(clamped, max);
+        return clamped;
+    }
+
+    private static float sanitize(float value) {
+        return Float.isFinite(value) ? value : 0.0f;
+    }
+
+    private static float sanitizeSize(float value, float fallback) {
+        return Float.isFinite(value) && value >= 0.0f ? value : fallback;
+    }
+
+    private static float clamp01(float value) {
+        if (!Float.isFinite(value)) return 0.5f;
+        return Math.max(0.0f, Math.min(1.0f, value));
+    }
+
     /**
      * Уникальный id anchor внутри {@link AnchorLayer}; может быть пустым.
      */
-        @AiDoc(summary = "Returns the unique identifier of this anchor within its layer.")
+    @AiDoc(summary = "Returns the unique identifier of this anchor within its layer.")
     @WikiMethod(summary = "<key:anchor.widget.method.id>")
     @WikiReturn("<key:anchor.widget.return.id>")
     public String id() {
@@ -94,7 +106,7 @@ public final class AnchorWidget {
     /**
      * Виджет, который реально рендерится и получает события.
      */
-        @AiDoc(summary = "Returns the underlying UI widget hosted and positioned by this anchor.")
+    @AiDoc(summary = "Returns the underlying UI widget hosted and positioned by this anchor.")
     @WikiMethod(summary = "<key:anchor.widget.method.widget>")
     @WikiReturn("<key:anchor.widget.return.widget>")
     public Widget widget() {
@@ -104,7 +116,7 @@ public final class AnchorWidget {
     /**
      * X в world/map координатах.
      */
-        @AiDoc(summary = "Returns the anchor world X coordinate.")
+    @AiDoc(summary = "Returns the anchor world X coordinate.")
     @WikiMethod(summary = "<key:anchor.widget.method.worldX>")
     @WikiReturn("<key:anchor.widget.return.coordinate>")
     public float worldX() {
@@ -114,7 +126,7 @@ public final class AnchorWidget {
     /**
      * Y в world/map координатах.
      */
-        @AiDoc(summary = "Returns the anchor world Y coordinate.")
+    @AiDoc(summary = "Returns the anchor world Y coordinate.")
     @WikiMethod(summary = "<key:anchor.widget.method.worldY>")
     @WikiReturn("<key:anchor.widget.return.coordinate>")
     public float worldY() {
@@ -124,7 +136,7 @@ public final class AnchorWidget {
     /**
      * Перемещает anchor в world/map координатах.
      */
-        @AiDoc(summary = "Updates the anchor position in world coordinates.")
+    @AiDoc(summary = "Updates the anchor position in world coordinates.")
     @WikiMethod(summary = "<key:anchor.widget.method.worldPosition>")
     @WikiReturn("<key:anchor.widget.return.this>")
     public AnchorWidget worldPosition(
@@ -145,7 +157,7 @@ public final class AnchorWidget {
     /**
      * Фиксированная экранная ширина виджета или {@code -1}, если используется desired size.
      */
-        @AiDoc(summary = "Returns the fixed screen width in pixels, or -1 if using desired size.")
+    @AiDoc(summary = "Returns the fixed screen width in pixels, or -1 if using desired size.")
     @WikiMethod(summary = "<key:anchor.widget.method.screenWidth>")
     @WikiReturn("<key:anchor.widget.return.size>")
     public float screenWidth() {
@@ -155,7 +167,7 @@ public final class AnchorWidget {
     /**
      * Фиксированная экранная высота виджета или {@code -1}, если используется desired size.
      */
-        @AiDoc(summary = "Returns the fixed screen height in pixels, or -1 if using desired size.")
+    @AiDoc(summary = "Returns the fixed screen height in pixels, or -1 if using desired size.")
     @WikiMethod(summary = "<key:anchor.widget.method.screenHeight>")
     @WikiReturn("<key:anchor.widget.return.size>")
     public float screenHeight() {
@@ -168,7 +180,7 @@ public final class AnchorWidget {
      * <p>Это главный способ сделать маркер карты читаемым при любом zoom.
      * Передай отрицательное/NaN значение, чтобы вернуться к desired size.</p>
      */
-        @AiDoc(summary = "Sets fixed screen dimensions in UI pixels for this anchor.")
+    @AiDoc(summary = "Sets fixed screen dimensions in UI pixels for this anchor.")
     @WikiMethod(summary = "<key:anchor.widget.method.screenSize>")
     @WikiReturn("<key:anchor.widget.return.this>")
     public AnchorWidget screenSize(
@@ -189,7 +201,7 @@ public final class AnchorWidget {
     /**
      * Минимальная экранная ширина после zoom-scaling или {@code -1}, если пол не задан.
      */
-        @AiDoc(summary = "Returns the minimum screen width constraint after zoom scaling.")
+    @AiDoc(summary = "Returns the minimum screen width constraint after zoom scaling.")
     @WikiMethod(summary = "<key:anchor.widget.method.minScreenWidth>")
     @WikiReturn("<key:anchor.widget.return.size>")
     public float minScreenWidth() {
@@ -199,7 +211,7 @@ public final class AnchorWidget {
     /**
      * Минимальная экранная высота после zoom-scaling или {@code -1}, если пол не задан.
      */
-        @AiDoc(summary = "Returns the minimum screen height constraint after zoom scaling.")
+    @AiDoc(summary = "Returns the minimum screen height constraint after zoom scaling.")
     @WikiMethod(summary = "<key:anchor.widget.method.minScreenHeight>")
     @WikiReturn("<key:anchor.widget.return.size>")
     public float minScreenHeight() {
@@ -209,7 +221,7 @@ public final class AnchorWidget {
     /**
      * Максимальная экранная ширина после zoom-scaling или {@code -1}, если потолок не задан.
      */
-        @AiDoc(summary = "Returns the maximum screen width constraint after zoom scaling.")
+    @AiDoc(summary = "Returns the maximum screen width constraint after zoom scaling.")
     @WikiMethod(summary = "<key:anchor.widget.method.maxScreenWidth>")
     @WikiReturn("<key:anchor.widget.return.size>")
     public float maxScreenWidth() {
@@ -219,7 +231,7 @@ public final class AnchorWidget {
     /**
      * Максимальная экранная высота после zoom-scaling или {@code -1}, если потолок не задан.
      */
-        @AiDoc(summary = "Returns the maximum screen height constraint after zoom scaling.")
+    @AiDoc(summary = "Returns the maximum screen height constraint after zoom scaling.")
     @WikiMethod(summary = "<key:anchor.widget.method.maxScreenHeight>")
     @WikiReturn("<key:anchor.widget.return.size>")
     public float maxScreenHeight() {
@@ -236,7 +248,7 @@ public final class AnchorWidget {
      * <p>Если задан и пол, и {@link #maxScreenSize(float, float) потолок}, а пол
      * больше потолка — побеждает потолок.</p>
      */
-        @AiDoc(summary = "Sets minimum screen dimensions to prevent over-shrinking at low zoom.")
+    @AiDoc(summary = "Sets minimum screen dimensions to prevent over-shrinking at low zoom.")
     @WikiMethod(summary = "<key:anchor.widget.method.minScreenSize>")
     @WikiReturn("<key:anchor.widget.return.this>")
     public AnchorWidget minScreenSize(
@@ -261,7 +273,7 @@ public final class AnchorWidget {
      * сильном приближении маркер не раздуется больше заданного размера.
      * Отрицательное/NaN значение убирает потолок.</p>
      */
-        @AiDoc(summary = "Sets maximum screen dimensions to prevent over-expanding at high zoom.")
+    @AiDoc(summary = "Sets maximum screen dimensions to prevent over-expanding at high zoom.")
     @WikiMethod(summary = "<key:anchor.widget.method.maxScreenSize>")
     @WikiReturn("<key:anchor.widget.return.this>")
     public AnchorWidget maxScreenSize(
@@ -282,7 +294,7 @@ public final class AnchorWidget {
     /**
      * Включено ли масштабирование размера от zoom viewport'а.
      */
-        @AiDoc(summary = "Returns true if widget dimensions scale proportionally with viewport zoom.")
+    @AiDoc(summary = "Returns true if widget dimensions scale proportionally with viewport zoom.")
     @WikiMethod(summary = "<key:anchor.widget.method.zoomScalingGet>")
     @WikiReturn("<key:anchor.widget.return.zoomScaling>")
     public boolean zoomScaling() {
@@ -295,7 +307,7 @@ public final class AnchorWidget {
      * <p>Базовый размер — это {@link #screenSize(float, float)} или desired size
      * виджета, если screenSize не задан.</p>
      */
-        @AiDoc(summary = "Returns the reference zoom factor where widget renders at base screen size.")
+    @AiDoc(summary = "Returns the reference zoom factor where widget renders at base screen size.")
     @WikiMethod(summary = "<key:anchor.widget.method.referenceZoom>")
     @WikiReturn("<key:anchor.widget.return.zoom>")
     public float referenceZoom() {
@@ -313,10 +325,10 @@ public final class AnchorWidget {
      *
      * <p>По умолчанию выключено: размер фиксирован, как раньше.</p>
      *
-     * @param zoomScaling {@code true}, чтобы размер следовал за zoom
+     * @param zoomScaling   {@code true}, чтобы размер следовал за zoom
      * @param referenceZoom zoom, при котором размер равен базовому; неположительные/NaN нормализуются к {@code 1}
      */
-        @AiDoc(summary = "Configures dynamic scaling of widget dimensions based on viewport zoom.")
+    @AiDoc(summary = "Configures dynamic scaling of widget dimensions based on viewport zoom.")
     @WikiMethod(summary = "<key:anchor.widget.method.zoomScalingSet>")
     @WikiReturn("<key:anchor.widget.return.this>")
     public AnchorWidget zoomScaling(
@@ -336,7 +348,7 @@ public final class AnchorWidget {
     /**
      * Горизонтальный pivot: {@code 0} — левый край, {@code 0.5} — центр, {@code 1} — правый край.
      */
-        @AiDoc(summary = "Returns the normalized horizontal pivot coordinate (0.0=left, 0.5=center, 1.0=right).")
+    @AiDoc(summary = "Returns the normalized horizontal pivot coordinate (0.0=left, 0.5=center, 1.0=right).")
     @WikiMethod(summary = "<key:anchor.widget.method.pivotX>")
     @WikiReturn("<key:anchor.widget.return.pivot>")
     public float pivotX() {
@@ -346,7 +358,7 @@ public final class AnchorWidget {
     /**
      * Вертикальный pivot: {@code 0} — верх, {@code 0.5} — центр, {@code 1} — низ.
      */
-        @AiDoc(summary = "Returns the normalized vertical pivot coordinate (0.0=top, 0.5=center, 1.0=bottom).")
+    @AiDoc(summary = "Returns the normalized vertical pivot coordinate (0.0=top, 0.5=center, 1.0=bottom).")
     @WikiMethod(summary = "<key:anchor.widget.method.pivotY>")
     @WikiReturn("<key:anchor.widget.return.pivot>")
     public float pivotY() {
@@ -356,7 +368,7 @@ public final class AnchorWidget {
     /**
      * Настраивает точку виджета, которая должна попасть в world/map позицию anchor.
      */
-        @AiDoc(summary = "Configures the normalized pivot point aligned to the anchor world position.")
+    @AiDoc(summary = "Configures the normalized pivot point aligned to the anchor world position.")
     @WikiMethod(summary = "<key:anchor.widget.method.pivot>")
     @WikiReturn("<key:anchor.widget.return.this>")
     public AnchorWidget pivot(
@@ -377,7 +389,7 @@ public final class AnchorWidget {
     /**
      * Минимальный zoom, при котором anchor видим.
      */
-        @AiDoc(summary = "Returns the lower zoom threshold for anchor visibility.")
+    @AiDoc(summary = "Returns the lower zoom threshold for anchor visibility.")
     @WikiMethod(summary = "<key:anchor.widget.method.minVisibleZoom>")
     @WikiReturn("<key:anchor.widget.return.zoom>")
     public float minVisibleZoom() {
@@ -387,7 +399,7 @@ public final class AnchorWidget {
     /**
      * Максимальный zoom, при котором anchor видим.
      */
-        @AiDoc(summary = "Returns the upper zoom threshold for anchor visibility.")
+    @AiDoc(summary = "Returns the upper zoom threshold for anchor visibility.")
     @WikiMethod(summary = "<key:anchor.widget.method.maxVisibleZoom>")
     @WikiReturn("<key:anchor.widget.return.zoom>")
     public float maxVisibleZoom() {
@@ -400,7 +412,7 @@ public final class AnchorWidget {
      * <p>Удобно для LOD: например, на дальнем zoom показывать только крупные
      * области, а при приближении включать магазины, NPC, мелкие POI.</p>
      */
-        @AiDoc(summary = "Restricts anchor visibility to a specified viewport zoom range.")
+    @AiDoc(summary = "Restricts anchor visibility to a specified viewport zoom range.")
     @WikiMethod(summary = "<key:anchor.widget.method.visibleZoomRange>")
     @WikiReturn("<key:anchor.widget.return.this>")
     public AnchorWidget visibleZoomRange(
@@ -421,7 +433,7 @@ public final class AnchorWidget {
     /**
      * Явная видимость anchor без учета zoom/culling.
      */
-        @AiDoc(summary = "Returns the manual visibility state of this anchor.")
+    @AiDoc(summary = "Returns the manual visibility state of this anchor.")
     @WikiMethod(summary = "<key:anchor.widget.method.visibleGet>")
     @WikiReturn("<key:anchor.widget.return.visible>")
     public boolean visible() {
@@ -431,7 +443,7 @@ public final class AnchorWidget {
     /**
      * Включает или выключает anchor вручную.
      */
-        @AiDoc(summary = "Manually sets the visibility state of this anchor.")
+    @AiDoc(summary = "Manually sets the visibility state of this anchor.")
     @WikiMethod(summary = "<key:anchor.widget.method.visibleSet>")
     @WikiReturn("<key:anchor.widget.return.this>")
     public AnchorWidget visible(
@@ -447,7 +459,7 @@ public final class AnchorWidget {
     /**
      * Нужно ли автоматически скрывать anchor, если он вне видимой области canvas.
      */
-        @AiDoc(summary = "Returns true if this anchor is automatically culled when outside the canvas viewport.")
+    @AiDoc(summary = "Returns true if this anchor is automatically culled when outside the canvas viewport.")
     @WikiMethod(summary = "<key:anchor.widget.method.cullOutsideViewportGet>")
     @WikiReturn("<key:anchor.widget.return.cull>")
     public boolean cullOutsideViewport() {
@@ -460,7 +472,7 @@ public final class AnchorWidget {
      * <p>Для обычных маркеров лучше оставить {@code true}. Для больших popup-like
      * элементов, которые могут частично выходить за карту, можно поставить {@code false}.</p>
      */
-        @AiDoc(summary = "Enables or disables automatic culling when outside the visible viewport.")
+    @AiDoc(summary = "Enables or disables automatic culling when outside the visible viewport.")
     @WikiMethod(summary = "<key:anchor.widget.method.cullOutsideViewportSet>")
     @WikiReturn("<key:anchor.widget.return.this>")
     public AnchorWidget cullOutsideViewport(
@@ -476,7 +488,7 @@ public final class AnchorWidget {
     /**
      * Итоговая видимость после zoom/culling/layout проверки.
      */
-        @AiDoc(summary = "Returns true if the anchor is currently visible after zoom, culling, and layout passes.")
+    @AiDoc(summary = "Returns true if the anchor is currently visible after zoom, culling, and layout passes.")
     @WikiMethod(summary = "<key:anchor.widget.method.arrangedVisible>")
     @WikiReturn("<key:anchor.widget.return.visible>")
     public boolean arrangedVisible() {
@@ -486,7 +498,7 @@ public final class AnchorWidget {
     /**
      * Последняя рассчитанная root X позиция world-точки anchor.
      */
-        @AiDoc(summary = "Returns the latest projected screen root X coordinate of the anchor point.")
+    @AiDoc(summary = "Returns the latest projected screen root X coordinate of the anchor point.")
     @WikiMethod(summary = "<key:anchor.widget.method.projectedRootX>")
     @WikiReturn("<key:anchor.widget.return.coordinate>")
     public float projectedRootX() {
@@ -496,7 +508,7 @@ public final class AnchorWidget {
     /**
      * Последняя рассчитанная root Y позиция world-точки anchor.
      */
-        @AiDoc(summary = "Returns the latest projected screen root Y coordinate of the anchor point.")
+    @AiDoc(summary = "Returns the latest projected screen root Y coordinate of the anchor point.")
     @WikiMethod(summary = "<key:anchor.widget.method.projectedRootY>")
     @WikiReturn("<key:anchor.widget.return.coordinate>")
     public float projectedRootY() {
@@ -524,7 +536,7 @@ public final class AnchorWidget {
      * Вычисляет эффективную экранную ширину с учётом zoom-scaling и min/max.
      *
      * @param baseWidth базовый размер: screenSize или desired size виджета
-     * @param zoom текущий zoom viewport'а
+     * @param zoom      текущий zoom viewport'а
      */
     float effectiveWidth(float baseWidth, float zoom) {
         return clampSize(baseWidth * zoomFactor(zoom), minScreenWidth, maxScreenWidth);
@@ -534,7 +546,7 @@ public final class AnchorWidget {
      * Вычисляет эффективную экранную высоту с учётом zoom-scaling и min/max.
      *
      * @param baseHeight базовый размер: screenSize или desired size виджета
-     * @param zoom текущий zoom viewport'а
+     * @param zoom       текущий zoom viewport'а
      */
     float effectiveHeight(float baseHeight, float zoom) {
         return clampSize(baseHeight * zoomFactor(zoom), minScreenHeight, maxScreenHeight);
@@ -546,29 +558,9 @@ public final class AnchorWidget {
         return safeZoom / referenceZoom;
     }
 
-    private static float clampSize(float value, float min, float max) {
-        float clamped = value;
-        if (min >= 0.0f) clamped = Math.max(clamped, min);
-        if (max >= 0.0f) clamped = Math.min(clamped, max);
-        return clamped;
-    }
-
     private void invalidateLayout() {
         if (owner != null) {
             owner.invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         }
-    }
-
-    private static float sanitize(float value) {
-        return Float.isFinite(value) ? value : 0.0f;
-    }
-
-    private static float sanitizeSize(float value, float fallback) {
-        return Float.isFinite(value) && value >= 0.0f ? value : fallback;
-    }
-
-    private static float clamp01(float value) {
-        if (!Float.isFinite(value)) return 0.5f;
-        return Math.max(0.0f, Math.min(1.0f, value));
     }
 }

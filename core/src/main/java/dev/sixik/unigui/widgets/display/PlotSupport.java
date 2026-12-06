@@ -230,13 +230,13 @@ public final class PlotSupport {
     /**
      * Рисует текст в прямоугольнике с выравниванием.
      *
-     * @param draw  область рисования
-     * @param text  текст
-     * @param x     левый край прямоугольника
-     * @param y     верхний край прямоугольника
-     * @param width ширина прямоугольника
-     * @param height высота прямоугольника
-     * @param color цвет текста
+     * @param draw       область рисования
+     * @param text       текст
+     * @param x          левый край прямоугольника
+     * @param y          верхний край прямоугольника
+     * @param width      ширина прямоугольника
+     * @param height     высота прямоугольника
+     * @param color      цвет текста
      * @param horizontal выравнивание по горизонтали
      * @param vertical   выравнивание по вертикали
      */
@@ -253,12 +253,12 @@ public final class PlotSupport {
      * <p>Рамка рисуется внутри границ: контур смещён на половину толщины, чтобы не выходить за прямоугольник
      * виджета и не обрезаться родителем.</p>
      *
-     * @param draw          область рисования
-     * @param bounds        границы виджета
-     * @param background    цвет фона или {@code null}, если фон не нужен
-     * @param border        цвет рамки или {@code null}, если рамка не нужна
-     * @param borderWidth   толщина рамки в UI-пикселях
-     * @param radius        радиус скругления в UI-пикселях
+     * @param draw        область рисования
+     * @param bounds      границы виджета
+     * @param background  цвет фона или {@code null}, если фон не нужен
+     * @param border      цвет рамки или {@code null}, если рамка не нужна
+     * @param borderWidth толщина рамки в UI-пикселях
+     * @param radius      радиус скругления в UI-пикселях
      */
     public static void drawSurface(DrawScope draw, RectView bounds, ColorView background, ColorView border,
                                    float borderWidth, float radius) {

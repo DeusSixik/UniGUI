@@ -29,27 +29,9 @@ public final class DockChrome {
     }
 
     /**
-     * Состояние полосы вкладок листа, нужное painter'у.
-     *
-     * @param leafActive лист содержит активную панель (подсвечивается акцентом)
-     * @param hoveredId id вкладки под курсором или пустая строка
-     * @param pressedId id нажатой вкладки или пустая строка
-     * @param hoveredCloseId id вкладки, чей крестик под курсором, или пустая строка
-     * @param pressedCloseId id вкладки, чей крестик нажат, или пустая строка
-     * @param draggingId id перетаскиваемой вкладки или пустая строка
-     * @param overflow полоса переполнена и показывает кнопку меню
-     * @param overflowButton прямоугольник кнопки переполнения (имеет смысл при {@code overflow})
-     * @param overflowOpen меню переполнения открыто
-     */
-    record StripState(boolean leafActive, String hoveredId, String pressedId, String hoveredCloseId,
-                      String pressedCloseId, String draggingId, boolean overflow, MutableRect overflowButton,
-                      boolean overflowOpen) {
-    }
-
-    /**
      * Предпочтительная ширина вкладки: отступы, иконка, текст и зарезервированное место под крестик.
      *
-     * @param pane панель
+     * @param pane  панель
      * @param theme тема
      * @return ширина в пределах {@code [tabMinWidth, tabMaxWidth]}
      */
@@ -63,9 +45,9 @@ public final class DockChrome {
     /**
      * Прямоугольник иконки вкладки.
      *
-     * @param tab вкладка
+     * @param tab   вкладка
      * @param theme тема
-     * @param out куда записать результат
+     * @param out   куда записать результат
      * @return {@code out}
      */
     static MutableRect iconRect(DockTabLayout tab, DockTheme theme, MutableRect out) {
@@ -77,9 +59,9 @@ public final class DockChrome {
     /**
      * Прямоугольник кнопки закрытия вкладки.
      *
-     * @param tab вкладка
+     * @param tab   вкладка
      * @param theme тема
-     * @param out куда записать результат
+     * @param out   куда записать результат
      * @return {@code out}
      */
     static MutableRect closeRect(DockTabLayout tab, DockTheme theme, MutableRect out) {
@@ -92,7 +74,7 @@ public final class DockChrome {
     /**
      * Попадает ли точка в кнопку закрытия вкладки.
      *
-     * @param tab вкладка
+     * @param tab   вкладка
      * @param theme тема
      * @param rootX X точки
      * @param rootY Y точки
@@ -108,13 +90,13 @@ public final class DockChrome {
     /**
      * Рисует полосу вкладок листа.
      *
-     * @param draw scope рисования
-     * @param theme тема
-     * @param bounds границы листа (полоса — его верхняя часть)
-     * @param stripHeight высота полосы
-     * @param tabs раскладка вкладок
+     * @param draw          scope рисования
+     * @param theme         тема
+     * @param bounds        границы листа (полоса — его верхняя часть)
+     * @param stripHeight   высота полосы
+     * @param tabs          раскладка вкладок
      * @param selectedIndex индекс выбранной вкладки
-     * @param state состояние наведения/нажатия
+     * @param state         состояние наведения/нажатия
      */
     static void paintStrip(DrawScope draw, DockTheme theme, dev.sixik.unigui.api.math.RectView bounds,
                            float stripHeight, List<DockTabLayout> tabs, int selectedIndex, StripState state) {
@@ -204,16 +186,16 @@ public final class DockChrome {
     /**
      * Рисует заголовок, центрируя его по вертикали в {@code [y, y + height]} и обрезая по ширине.
      *
-     * @param draw scope рисования
-     * @param title текст
-     * @param x левая граница
-     * @param y верхняя граница области заголовка
-     * @param width доступная ширина
+     * @param draw   scope рисования
+     * @param title  текст
+     * @param x      левая граница
+     * @param y      верхняя граница области заголовка
+     * @param width  доступная ширина
      * @param height высота области заголовка
-     * @param color цвет текста
+     * @param color  цвет текста
      */
     public static void drawTitle(DrawScope draw, RichText title, float x, float y, float width, float height,
-                          ColorView color) {
+                                 ColorView color) {
         if (title == null || title.isEmpty() || width <= 0.0f || height <= 0.0f) return;
         float textHeight = Math.min(height, Math.max(0.0f, TextEngine.measureTextHeight(draw.context(), title)));
         float textY = y + Math.max(0.0f, height - textHeight) * 0.5f;
@@ -228,16 +210,16 @@ public final class DockChrome {
     /**
      * Рисует кнопку закрытия: красный круг-подложку под курсором и крестик.
      *
-     * @param draw scope рисования
-     * @param theme тема
-     * @param x левая граница квадрата кнопки
-     * @param y верхняя граница квадрата кнопки
-     * @param size сторона квадрата
+     * @param draw    scope рисования
+     * @param theme   тема
+     * @param x       левая граница квадрата кнопки
+     * @param y       верхняя граница квадрата кнопки
+     * @param size    сторона квадрата
      * @param hovered курсор над кнопкой
      * @param pressed кнопка нажата
      */
     public static void paintCloseButton(DrawScope draw, DockTheme theme, float x, float y, float size,
-                                 boolean hovered, boolean pressed) {
+                                        boolean hovered, boolean pressed) {
         if (hovered || pressed) {
             MutableColor back = theme.color(DockColor.CLOSE_HOVER_BACKGROUND);
             draw.roundedRectFilled(x, y, size, size, 3.0f,
@@ -256,12 +238,12 @@ public final class DockChrome {
     /**
      * Рисует кнопку сворачивания окна: чёрточка в развёрнутом состоянии, плюс — в свёрнутом.
      *
-     * @param draw scope рисования
-     * @param theme тема
-     * @param x левая граница квадрата кнопки
-     * @param y верхняя граница квадрата кнопки
-     * @param size сторона квадрата
-     * @param hovered курсор над кнопкой
+     * @param draw      scope рисования
+     * @param theme     тема
+     * @param x         левая граница квадрата кнопки
+     * @param y         верхняя граница квадрата кнопки
+     * @param size      сторона квадрата
+     * @param hovered   курсор над кнопкой
      * @param collapsed окно сейчас свёрнуто
      */
     public static void paintCollapseButton(DrawScope draw, DockTheme theme, float x, float y, float size,
@@ -278,10 +260,11 @@ public final class DockChrome {
             draw.line(cx, cy - arm, cx, cy + arm, Paint.stroke(glyph, 1.4f));
         }
     }
+
     /**
      * Рисует точку «есть несохранённые изменения» вместо крестика.
      *
-     * @param draw scope рисования
+     * @param draw  scope рисования
      * @param theme тема
      * @param close прямоугольник кнопки закрытия вкладки
      */
@@ -316,21 +299,21 @@ public final class DockChrome {
      * они заменяют цвета темы (так работают {@code headerColor()}, {@code headerSeparatorColor()} и
      * {@code titleColor()} окна).</p>
      *
-     * @param draw scope рисования
-     * @param theme тема
-     * @param x левая граница заголовка
-     * @param y верхняя граница заголовка
-     * @param width ширина заголовка
-     * @param height высота заголовка
-     * @param icon иконка окна
-     * @param title название окна
-     * @param active окно активно (акцентная линия сверху)
-     * @param dragging окно сейчас перетаскивают (акцент толще)
-     * @param leftPadding левый отступ
-     * @param rightReserved ширина, занятая кнопками справа
+     * @param draw               scope рисования
+     * @param theme              тема
+     * @param x                  левая граница заголовка
+     * @param y                  верхняя граница заголовка
+     * @param width              ширина заголовка
+     * @param height             высота заголовка
+     * @param icon               иконка окна
+     * @param title              название окна
+     * @param active             окно активно (акцентная линия сверху)
+     * @param dragging           окно сейчас перетаскивают (акцент толще)
+     * @param leftPadding        левый отступ
+     * @param rightReserved      ширина, занятая кнопками справа
      * @param backgroundOverride цвет фона вместо темы или {@code null}
-     * @param separatorOverride цвет нижней линии вместо темы или {@code null}
-     * @param textOverride цвет текста вместо темы или {@code null}
+     * @param separatorOverride  цвет нижней линии вместо темы или {@code null}
+     * @param textOverride       цвет текста вместо темы или {@code null}
      */
     public static void paintCaption(DrawScope draw, DockTheme theme, float x, float y, float width, float height,
                                     UiIcon icon, RichText title, boolean active, boolean dragging,
@@ -357,19 +340,20 @@ public final class DockChrome {
         float textWidth = Math.max(0.0f, x + width - rightReserved - left);
         drawTitle(draw, title, left, y, textWidth, height - 1.0f, textColor);
     }
+
     /**
      * Заливает прямоугольник с закруглёнными только верхними углами.
      *
-     * @param draw scope рисования
-     * @param x левая граница
-     * @param y верхняя граница
-     * @param w ширина
-     * @param h высота
+     * @param draw   scope рисования
+     * @param x      левая граница
+     * @param y      верхняя граница
+     * @param w      ширина
+     * @param h      высота
      * @param radius радиус верхних углов
-     * @param color цвет заливки
+     * @param color  цвет заливки
      */
     public static void fillTopRounded(DrawScope draw, float x, float y, float w, float h, float radius,
-                               ColorView color) {
+                                      ColorView color) {
         float r = Math.min(radius, Math.min(w, h) * 0.5f);
         if (r <= 0.5f) {
             draw.rectFilled(x, y, w, h, color);
@@ -386,17 +370,17 @@ public final class DockChrome {
     /**
      * Рисует мягкую тень под прямоугольником несколькими слоями убывающей прозрачности.
      *
-     * @param draw scope рисования
-     * @param x левая граница окна
-     * @param y верхняя граница окна
-     * @param w ширина окна
-     * @param h высота окна
+     * @param draw   scope рисования
+     * @param x      левая граница окна
+     * @param y      верхняя граница окна
+     * @param w      ширина окна
+     * @param h      высота окна
      * @param radius радиус скругления окна
-     * @param size ширина тени
-     * @param color цвет тени (альфа — сила у края окна)
+     * @param size   ширина тени
+     * @param color  цвет тени (альфа — сила у края окна)
      */
     public static void paintShadow(DrawScope draw, float x, float y, float w, float h, float radius, float size,
-                            ColorView color) {
+                                   ColorView color) {
         if (size <= 0.5f || color.a() <= 0.0f) return;
         int layers = Math.max(2, Math.min(5, (int) (size / 2.5f)));
         float offsetY = size * 0.25f;
@@ -407,5 +391,23 @@ public final class DockChrome {
             draw.roundedRectFilled(x - grow, y - grow + offsetY, w + grow * 2.0f, h + grow * 2.0f,
                     radius + grow, new MutableColor(color.r(), color.g(), color.b(), alpha));
         }
+    }
+
+    /**
+     * Состояние полосы вкладок листа, нужное painter'у.
+     *
+     * @param leafActive     лист содержит активную панель (подсвечивается акцентом)
+     * @param hoveredId      id вкладки под курсором или пустая строка
+     * @param pressedId      id нажатой вкладки или пустая строка
+     * @param hoveredCloseId id вкладки, чей крестик под курсором, или пустая строка
+     * @param pressedCloseId id вкладки, чей крестик нажат, или пустая строка
+     * @param draggingId     id перетаскиваемой вкладки или пустая строка
+     * @param overflow       полоса переполнена и показывает кнопку меню
+     * @param overflowButton прямоугольник кнопки переполнения (имеет смысл при {@code overflow})
+     * @param overflowOpen   меню переполнения открыто
+     */
+    record StripState(boolean leafActive, String hoveredId, String pressedId, String hoveredCloseId,
+                      String pressedCloseId, String draggingId, boolean overflow, MutableRect overflowButton,
+                      boolean overflowOpen) {
     }
 }

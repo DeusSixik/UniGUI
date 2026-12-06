@@ -2,20 +2,8 @@ package dev.sixik.unigui.xaml.schema.builtin;
 
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.containers.PanelWidget;
-import dev.sixik.unigui.widgets.navigation.Accordion;
-import dev.sixik.unigui.widgets.navigation.Carousel;
-import dev.sixik.unigui.widgets.navigation.ExpandablePanel;
-import dev.sixik.unigui.widgets.navigation.PageView;
-import dev.sixik.unigui.widgets.navigation.TabControl;
-import dev.sixik.unigui.widgets.navigation.TreeList;
-import dev.sixik.unigui.widgets.navigation.TreeView;
-import dev.sixik.unigui.widgets.navigation.TreeViewNode;
-import dev.sixik.unigui.xaml.schema.ChildSink;
-import dev.sixik.unigui.xaml.schema.Converters;
-import dev.sixik.unigui.xaml.schema.Meta;
-import dev.sixik.unigui.xaml.schema.Schema;
-import dev.sixik.unigui.xaml.schema.SlotInfo;
-import dev.sixik.unigui.xaml.schema.TypeInfo;
+import dev.sixik.unigui.widgets.navigation.*;
+import dev.sixik.unigui.xaml.schema.*;
 
 import java.util.Collections;
 import java.util.Map;

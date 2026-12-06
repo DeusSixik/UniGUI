@@ -30,20 +30,6 @@ import dev.sixik.unigui.api.docs.WikiSection;
 @FunctionalInterface
 public interface NodeBehavior {
     /**
-     * Выполняет ноду.
-     *
-     * @param context окружение исполнения
-     */
-    void run(NodeContext context);
-
-    /**
-     * @return {@code true} для чистых нод: они вычисляются по запросу потребителя, а не потоком выполнения
-     */
-    default boolean pure() {
-        return false;
-    }
-
-    /**
      * @param behavior вычисление
      * @return чистое поведение
      */
@@ -67,5 +53,19 @@ public interface NodeBehavior {
      */
     static NodeBehavior exec(NodeBehavior behavior) {
         return behavior;
+    }
+
+    /**
+     * Выполняет ноду.
+     *
+     * @param context окружение исполнения
+     */
+    void run(NodeContext context);
+
+    /**
+     * @return {@code true} для чистых нод: они вычисляются по запросу потребителя, а не потоком выполнения
+     */
+    default boolean pure() {
+        return false;
     }
 }

@@ -13,7 +13,9 @@ import dev.sixik.unigui.impl.layout.SlotLayout;
 
 import java.util.List;
 
-/** V3-адаптер миграции для семантики оверлей-стека StackPanel. */
+/**
+ * V3-адаптер миграции для семантики оверлей-стека StackPanel.
+ */
 public final class LayoutV3StackAdapter {
     private LayoutV3StackAdapter() {
     }

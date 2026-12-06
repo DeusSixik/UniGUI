@@ -11,11 +11,7 @@ import dev.sixik.unigui.xaml.load.LoadedScreen;
 import dev.sixik.unigui.xaml.load.XamlLoader;
 import dev.sixik.unigui.xaml.schema.Schema;
 
-import java.util.ArrayList;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 
 /**
  * Живой предпросмотр документа: держит загруженное дерево виджетов и пересобирает его при каждом изменении.
@@ -27,18 +23,6 @@ import java.util.Optional;
  * пользуется горячая перезагрузка в игре.</p>
  */
 public final class Preview implements AutoCloseable {
-    /**
-     * Итог одной попытки показать документ.
-     *
-     * @param shown   {@code true}, если дерево заменено новым
-     * @param message причина неудачи или пустая строка
-     */
-    public record Result(boolean shown, String message) {
-        public Result {
-            message = message == null ? "" : message;
-        }
-    }
-
     private final Schema schema;
     private final LoadOptions options;
     private LoadedScreen<Widget> screen;
@@ -46,7 +30,6 @@ public final class Preview implements AutoCloseable {
     private List<Map.Entry<UiNode, Widget>> order = List.of();
     private String error = "";
     private boolean closed;
-
     /**
      * Создаёт предпросмотр.
      *
@@ -166,5 +149,17 @@ public final class Preview implements AutoCloseable {
         if (closed) return;
         clear();
         closed = true;
+    }
+
+    /**
+     * Итог одной попытки показать документ.
+     *
+     * @param shown   {@code true}, если дерево заменено новым
+     * @param message причина неудачи или пустая строка
+     */
+    public record Result(boolean shown, String message) {
+        public Result {
+            message = message == null ? "" : message;
+        }
     }
 }

@@ -1,19 +1,10 @@
 package dev.sixik.unigui.widgets.map;
 
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.viewport.ViewportPoint;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.world.AnchorWidget;
-import dev.sixik.unigui.widgets.interaction.Button;
 
 /**
  * Ручка управления маркером, добавленным в {@link MapCanvas}.
@@ -79,7 +70,7 @@ public final class MapMarkerHandle<T extends Widget> {
     /**
      * Id маркера внутри карты.
      */
-        @AiDoc(summary = "Returns the unique string identifier of this marker within the map.")
+    @AiDoc(summary = "Returns the unique string identifier of this marker within the map.")
     @WikiMethod(summary = "<key:map.marker.handle.method.id>")
     @WikiReturn("<key:map.marker.handle.return.id>")
     public String id() {
@@ -89,7 +80,7 @@ public final class MapMarkerHandle<T extends Widget> {
     /**
      * X маркера в координатах карты.
      */
-        @AiDoc(summary = "Returns the X coordinate of the marker in map coordinate space.")
+    @AiDoc(summary = "Returns the X coordinate of the marker in map coordinate space.")
     @WikiMethod(summary = "<key:map.marker.handle.method.mapX>")
     @WikiReturn("<key:map.marker.handle.return.coordinate>")
     public float mapX() {
@@ -99,7 +90,7 @@ public final class MapMarkerHandle<T extends Widget> {
     /**
      * Y маркера в координатах карты.
      */
-        @AiDoc(summary = "Returns the Y coordinate of the marker in map coordinate space.")
+    @AiDoc(summary = "Returns the Y coordinate of the marker in map coordinate space.")
     @WikiMethod(summary = "<key:map.marker.handle.method.mapY>")
     @WikiReturn("<key:map.marker.handle.return.coordinate>")
     public float mapY() {
@@ -109,7 +100,7 @@ public final class MapMarkerHandle<T extends Widget> {
     /**
      * Виджет, который рендерится как маркер.
      */
-        @AiDoc(summary = "Returns the UI widget rendered as this marker.")
+    @AiDoc(summary = "Returns the UI widget rendered as this marker.")
     @WikiMethod(summary = "<key:map.marker.handle.method.widget>")
     @WikiReturn("<key:map.marker.handle.return.widget>")
     public T widget() {
@@ -119,7 +110,7 @@ public final class MapMarkerHandle<T extends Widget> {
     /**
      * Низкоуровневый anchor маркера.
      */
-        @AiDoc(summary = "Returns the underlying low-level AnchorWidget managing this marker.")
+    @AiDoc(summary = "Returns the underlying low-level AnchorWidget managing this marker.")
     @WikiMethod(summary = "<key:map.marker.handle.method.anchor>")
     @WikiReturn("<key:map.marker.handle.return.anchor>")
     public AnchorWidget anchor() {
@@ -129,7 +120,7 @@ public final class MapMarkerHandle<T extends Widget> {
     /**
      * Пользовательский приоритет для будущей сортировки/кластеризации.
      */
-        @AiDoc(summary = "Returns the user-defined priority value of this marker.")
+    @AiDoc(summary = "Returns the user-defined priority value of this marker.")
     @WikiMethod(summary = "<key:map.marker.handle.method.priorityGet>")
     @WikiReturn("<key:map.marker.handle.return.priority>")
     public int priority() {
@@ -139,7 +130,7 @@ public final class MapMarkerHandle<T extends Widget> {
     /**
      * Перемещает маркер в координатах карты.
      */
-        @AiDoc(summary = "Positions the marker in map coordinate space.")
+    @AiDoc(summary = "Positions the marker in map coordinate space.")
     @WikiMethod(summary = "<key:map.marker.handle.method.position>")
     @WikiReturn("<key:map.marker.handle.return.this>")
     public MapMarkerHandle<T> position(
@@ -157,7 +148,7 @@ public final class MapMarkerHandle<T extends Widget> {
     /**
      * Перемещает маркер во внешних world координатах через {@link MapCanvas#projection()}.
      */
-        @AiDoc(summary = "Positions the marker in external world coordinates projected via MapCanvas projection.")
+    @AiDoc(summary = "Positions the marker in external world coordinates projected via MapCanvas projection.")
     @WikiMethod(summary = "<key:map.marker.handle.method.projectedPosition>")
     @WikiReturn("<key:map.marker.handle.return.this>")
     public MapMarkerHandle<T> projectedPosition(
@@ -174,7 +165,7 @@ public final class MapMarkerHandle<T extends Widget> {
     /**
      * Задает постоянный экранный размер маркера.
      */
-        @AiDoc(summary = "Sets the base fixed screen dimensions of this marker in UI pixels.")
+    @AiDoc(summary = "Sets the base fixed screen dimensions of this marker in UI pixels.")
     @WikiMethod(summary = "<key:map.marker.handle.method.screenSize>")
     @WikiReturn("<key:map.marker.handle.return.this>")
     public MapMarkerHandle<T> screenSize(
@@ -195,7 +186,7 @@ public final class MapMarkerHandle<T extends Widget> {
      * <p>При сильном отдалении маркер не сожмётся меньше заданного размера.
      * Отрицательное/NaN значение убирает пол.</p>
      */
-        @AiDoc(summary = "Sets minimum screen dimensions to prevent marker over-shrinking at low zoom.")
+    @AiDoc(summary = "Sets minimum screen dimensions to prevent marker over-shrinking at low zoom.")
     @WikiMethod(summary = "<key:map.marker.handle.method.minScreenSize>")
     @WikiReturn("<key:map.marker.handle.return.this>")
     public MapMarkerHandle<T> minScreenSize(
@@ -216,7 +207,7 @@ public final class MapMarkerHandle<T extends Widget> {
      * <p>При сильном приближении маркер не раздуется больше заданного размера.
      * Отрицательное/NaN значение убирает потолок.</p>
      */
-        @AiDoc(summary = "Sets maximum screen dimensions to prevent marker over-expanding at high zoom.")
+    @AiDoc(summary = "Sets maximum screen dimensions to prevent marker over-expanding at high zoom.")
     @WikiMethod(summary = "<key:map.marker.handle.method.maxScreenSize>")
     @WikiReturn("<key:map.marker.handle.return.this>")
     public MapMarkerHandle<T> maxScreenSize(
@@ -238,10 +229,10 @@ public final class MapMarkerHandle<T extends Widget> {
      * в [{@link #minScreenSize(float, float)}, {@link #maxScreenSize(float, float)}].
      * По умолчанию выключено — размер фиксирован.</p>
      *
-     * @param zoomScaling {@code true}, чтобы размер следовал за zoom
+     * @param zoomScaling   {@code true}, чтобы размер следовал за zoom
      * @param referenceZoom zoom, при котором размер равен базовому
      */
-        @AiDoc(summary = "Configures dynamic scaling of the marker size relative to map zoom.")
+    @AiDoc(summary = "Configures dynamic scaling of the marker size relative to map zoom.")
     @WikiMethod(summary = "<key:map.marker.handle.method.zoomScaling>")
     @WikiReturn("<key:map.marker.handle.return.this>")
     public MapMarkerHandle<T> zoomScaling(
@@ -259,7 +250,7 @@ public final class MapMarkerHandle<T extends Widget> {
     /**
      * Задает pivot маркера относительно его прямоугольника.
      */
-        @AiDoc(summary = "Sets the normalized anchor pivot point (0.0 to 1.0) inside the marker bounds.")
+    @AiDoc(summary = "Sets the normalized anchor pivot point (0.0 to 1.0) inside the marker bounds.")
     @WikiMethod(summary = "<key:map.marker.handle.method.pivot>")
     @WikiReturn("<key:map.marker.handle.return.this>")
     public MapMarkerHandle<T> pivot(
@@ -277,7 +268,7 @@ public final class MapMarkerHandle<T extends Widget> {
     /**
      * Показывает маркер только в заданном диапазоне zoom.
      */
-        @AiDoc(summary = "Restricts marker visibility to the specified zoom range.")
+    @AiDoc(summary = "Restricts marker visibility to the specified zoom range.")
     @WikiMethod(summary = "<key:map.marker.handle.method.visibleZoom>")
     @WikiReturn("<key:map.marker.handle.return.this>")
     public MapMarkerHandle<T> visibleZoom(
@@ -295,7 +286,7 @@ public final class MapMarkerHandle<T extends Widget> {
     /**
      * Включает или выключает маркер вручную.
      */
-        @AiDoc(summary = "Sets the manual visibility flag of this marker.")
+    @AiDoc(summary = "Sets the manual visibility flag of this marker.")
     @WikiMethod(summary = "<key:map.marker.handle.method.visible>")
     @WikiReturn("<key:map.marker.handle.return.this>")
     public MapMarkerHandle<T> visible(
@@ -311,7 +302,7 @@ public final class MapMarkerHandle<T extends Widget> {
     /**
      * Включает/выключает автоматическое скрытие маркера вне видимого viewport.
      */
-        @AiDoc(summary = "Enables or disables automatic culling when the marker is outside the visible viewport.")
+    @AiDoc(summary = "Enables or disables automatic culling when the marker is outside the visible viewport.")
     @WikiMethod(summary = "<key:map.marker.handle.method.cullOutsideViewport>")
     @WikiReturn("<key:map.marker.handle.return.this>")
     public MapMarkerHandle<T> cullOutsideViewport(
@@ -327,7 +318,7 @@ public final class MapMarkerHandle<T extends Widget> {
     /**
      * Задает пользовательский приоритет маркера.
      */
-        @AiDoc(summary = "Sets the marker sorting priority value.")
+    @AiDoc(summary = "Sets the marker sorting priority value.")
     @WikiMethod(summary = "<key:map.marker.handle.method.prioritySet>")
     @WikiReturn("<key:map.marker.handle.return.this>")
     public MapMarkerHandle<T> priority(

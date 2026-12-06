@@ -23,20 +23,6 @@ public final class NodeCatalog {
     }
 
     /**
-     * Запись каталога.
-     *
-     * @param type       тип ноды ({@code Math.Add}, {@code Param.Set}…)
-     * @param title      подпись в палитре и в заголовке ноды
-     * @param category   группа в палитре
-     * @param attributes атрибуты, с которыми нода добавляется
-     */
-    public record Entry(String type, String title, String category, Map<String, String> attributes) {
-        public Entry {
-            attributes = Map.copyOf(attributes);
-        }
-    }
-
-    /**
      * Строит каталог для контракта.
      *
      * @param contract контракт компонента
@@ -175,5 +161,19 @@ public final class NodeCatalog {
         if (name == null) name = attributes.get("Struct");
         if (name == null) name = attributes.get("Component");
         return name == null ? type : type + " " + name;
+    }
+
+    /**
+     * Запись каталога.
+     *
+     * @param type       тип ноды ({@code Math.Add}, {@code Param.Set}…)
+     * @param title      подпись в палитре и в заголовке ноды
+     * @param category   группа в палитре
+     * @param attributes атрибуты, с которыми нода добавляется
+     */
+    public record Entry(String type, String title, String category, Map<String, String> attributes) {
+        public Entry {
+            attributes = Map.copyOf(attributes);
+        }
     }
 }

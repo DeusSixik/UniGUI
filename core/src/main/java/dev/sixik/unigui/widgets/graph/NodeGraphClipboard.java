@@ -33,25 +33,10 @@ public class NodeGraphClipboard {
      * Пустой буфер.
      */
     public static final NodeGraphClipboard EMPTY = new NodeGraphClipboard(List.of(), List.of());
-
-    /**
-     * Нода в буфере: тип, исходный id, положение, ширина и состояние сворачивания.
-     */
-    record Node(String typeId, String id, float x, float y, float width, boolean collapsed,
-                java.util.Map<String, String> state) {
-    }
-
-    /**
-     * Провод в буфере между портами скопированных нод.
-     */
-    record Wire(String fromNode, String fromPort, String toNode, String toPort) {
-    }
-
     private final List<Node> nodes;
     private final List<Wire> wires;
     private final float minX;
     private final float minY;
-
     NodeGraphClipboard(List<Node> nodes, List<Wire> wires) {
         this.nodes = List.copyOf(nodes);
         this.wires = List.copyOf(wires);
@@ -106,5 +91,18 @@ public class NodeGraphClipboard {
 
     List<Wire> wires() {
         return wires;
+    }
+
+    /**
+     * Нода в буфере: тип, исходный id, положение, ширина и состояние сворачивания.
+     */
+    record Node(String typeId, String id, float x, float y, float width, boolean collapsed,
+                java.util.Map<String, String> state) {
+    }
+
+    /**
+     * Провод в буфере между портами скопированных нод.
+     */
+    record Wire(String fromNode, String fromPort, String toNode, String toPort) {
     }
 }

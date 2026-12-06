@@ -1,19 +1,12 @@
 package dev.sixik.unigui.api.scene;
 
-import org.openjdk.jmh.annotations.Benchmark;
-import org.openjdk.jmh.annotations.BenchmarkMode;
-import org.openjdk.jmh.annotations.Fork;
-import org.openjdk.jmh.annotations.Measurement;
-import org.openjdk.jmh.annotations.Mode;
-import org.openjdk.jmh.annotations.OutputTimeUnit;
-import org.openjdk.jmh.annotations.Scope;
-import org.openjdk.jmh.annotations.Setup;
-import org.openjdk.jmh.annotations.State;
-import org.openjdk.jmh.annotations.Warmup;
+import org.openjdk.jmh.annotations.*;
 
 import java.util.concurrent.TimeUnit;
 
-/** Измеряет выбор по экранному лучу в сцене с 64 мешами и переиспользуемым picker. */
+/**
+ * Измеряет выбор по экранному лучу в сцене с 64 мешами и переиспользуемым picker.
+ */
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.MICROSECONDS)
 @State(Scope.Thread)
@@ -21,14 +14,22 @@ import java.util.concurrent.TimeUnit;
 @Measurement(iterations = 5, time = 1)
 @Fork(1)
 public class ScenePickingBenchmark {
-    /** Сцена с 64 узлами и общим мешем. */
+    /**
+     * Сцена с 64 узлами и общим мешем.
+     */
     private Scene scene;
-    /** Перспективная камера с viewport 640×480 логических единиц. */
+    /**
+     * Перспективная камера с viewport 640×480 логических единиц.
+     */
     private Camera3D camera;
-    /** Переиспользуемый набор рабочих объектов для тестов луча. */
+    /**
+     * Переиспользуемый набор рабочих объектов для тестов луча.
+     */
     private ScenePicker picker;
 
-    /** Создаёт граф с попаданием в центре экрана и прогревает преобразования. */
+    /**
+     * Создаёт граф с попаданием в центре экрана и прогревает преобразования.
+     */
     @Setup
     public void setup() {
         scene = new Scene();
@@ -46,6 +47,7 @@ public class ScenePickingBenchmark {
 
     /**
      * Ищет ближайший меш по лучу в центре экрана.
+     *
      * @return выбранный узел.
      */
     @Benchmark

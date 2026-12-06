@@ -12,7 +12,9 @@ import dev.sixik.unigui.impl.widget.WidgetBase;
 
 import java.util.Objects;
 
-/** Преобразует текущее дерево виджетов в нейтральное к бэкенду дерево Layout V3. */
+/**
+ * Преобразует текущее дерево виджетов в нейтральное к бэкенду дерево Layout V3.
+ */
 public final class LayoutTreeBuilder {
     public LayoutNode build(Widget root) {
         return build(root, "root");

@@ -11,13 +11,7 @@ import dev.sixik.unigui.widgets.containers.PanelWidget;
 import dev.sixik.unigui.xaml.UiDocument;
 import dev.sixik.unigui.xaml.UiValue;
 import dev.sixik.unigui.xaml.bind.XamlCommandRegistry;
-import dev.sixik.unigui.xaml.load.LoadOptions;
-import dev.sixik.unigui.xaml.load.LoadedScreen;
-import dev.sixik.unigui.xaml.load.MarkupExtension;
-import dev.sixik.unigui.xaml.load.MarkupExtensionRegistry;
-import dev.sixik.unigui.xaml.load.PropertyTarget;
-import dev.sixik.unigui.xaml.load.XamlLoadException;
-import dev.sixik.unigui.xaml.load.XamlLoader;
+import dev.sixik.unigui.xaml.load.*;
 import dev.sixik.unigui.xaml.logic.GraphDebugger;
 import dev.sixik.unigui.xaml.logic.GraphRuntime;
 import dev.sixik.unigui.xaml.logic.GraphTrace;
@@ -68,6 +62,52 @@ public final class ComponentHost extends PanelWidget {
         this.definition = definition;
         this.schema = schema;
         this.instance = new ComponentInstance(definition, this);
+    }
+
+    /**
+     * Проверяет совместимость типов и возвращает запись значения в свойство.
+     */
+    private static Consumer<Object> binder(Contract.Param declared, PropertyTarget target, String what) {
+        Class<?> wanted = target.valueType();
+        if (declared.type() == ParamType.STRING && ParamType.needsText(wanted)) {
+            return value -> applyText(declared, target, what, value);
+        }
+        if (!declared.type().fits(wanted)) {
+            throw new IllegalArgumentException(what + " '" + declared.name() + "' is "
+                    + declared.type().name() + " but '" + target.name() + "' expects "
+                    + wanted.getSimpleName());
+        }
+        return value -> {
+            if (value != null) target.setValue(ParamType.adapt(value, wanted));
+        };
+    }
+
+    /**
+     * Значение-текст разбирает конвертер свойства; пустая строка значит «не задано» и оставляет значение свойства.
+     */
+    private static void applyText(Contract.Param declared, PropertyTarget target, String what,
+                                  Object value) {
+        String text = value == null ? "" : String.valueOf(value);
+        if (text.isEmpty()) return;
+        try {
+            target.setText(text);
+        } catch (RuntimeException failure) {
+            throw new IllegalArgumentException(what + " '" + declared.name() + "': '" + text + "' is not a valid value of '"
+                    + target.name() + "': " + failure.getMessage(), failure);
+        }
+    }
+
+    private static void requireOnlyName(UiValue.Extension use, String extension) {
+        if (use.positional().size() > 1 || !use.named().isEmpty()) {
+            throw new IllegalArgumentException(extension + " takes a single name, for example {"
+                    + extension + " Name}");
+        }
+    }
+
+    private static String literal(UiValue value) {
+        if (value == null) return null;
+        if (value instanceof UiValue.Literal literal) return literal.text();
+        throw new IllegalArgumentException("The name must be plain text, not a nested expression");
     }
 
     /**
@@ -125,6 +165,8 @@ public final class ComponentHost extends PanelWidget {
         this.debugger = value;
         return this;
     }
+
+    // ------------------------------------------------------------------ расширения тела
 
     /**
      * @return экземпляр: параметры и события
@@ -194,8 +236,6 @@ public final class ComponentHost extends PanelWidget {
         instance.construct();
     }
 
-    // ------------------------------------------------------------------ расширения тела
-
     /**
      * {@code {Param Name}}: подставляет значение параметра и следит за его изменениями.
      */
@@ -236,39 +276,6 @@ public final class ComponentHost extends PanelWidget {
     }
 
     /**
-     * Проверяет совместимость типов и возвращает запись значения в свойство.
-     */
-    private static Consumer<Object> binder(Contract.Param declared, PropertyTarget target, String what) {
-        Class<?> wanted = target.valueType();
-        if (declared.type() == ParamType.STRING && ParamType.needsText(wanted)) {
-            return value -> applyText(declared, target, what, value);
-        }
-        if (!declared.type().fits(wanted)) {
-            throw new IllegalArgumentException(what + " '" + declared.name() + "' is "
-                    + declared.type().name() + " but '" + target.name() + "' expects "
-                    + wanted.getSimpleName());
-        }
-        return value -> {
-            if (value != null) target.setValue(ParamType.adapt(value, wanted));
-        };
-    }
-
-    /**
-     * Значение-текст разбирает конвертер свойства; пустая строка значит «не задано» и оставляет значение свойства.
-     */
-    private static void applyText(Contract.Param declared, PropertyTarget target, String what,
-                                  Object value) {
-        String text = value == null ? "" : String.valueOf(value);
-        if (text.isEmpty()) return;
-        try {
-            target.setText(text);
-        } catch (RuntimeException failure) {
-            throw new IllegalArgumentException(what + " '" + declared.name() + "': '" + text + "' is not a valid value of '"
-                    + target.name() + "': " + failure.getMessage(), failure);
-        }
-    }
-
-    /**
      * {@code {Raise Event}}: превращает действие свойства (например, клик) в исходящее событие компонента.
      */
     private MarkupExtension raiseExtension() {
@@ -288,19 +295,6 @@ public final class ComponentHost extends PanelWidget {
             }
             target.setText(RAISE_PREFIX + event.name());
         };
-    }
-
-    private static void requireOnlyName(UiValue.Extension use, String extension) {
-        if (use.positional().size() > 1 || !use.named().isEmpty()) {
-            throw new IllegalArgumentException(extension + " takes a single name, for example {"
-                    + extension + " Name}");
-        }
-    }
-
-    private static String literal(UiValue value) {
-        if (value == null) return null;
-        if (value instanceof UiValue.Literal literal) return literal.text();
-        throw new IllegalArgumentException("The name must be plain text, not a nested expression");
     }
 
     /**

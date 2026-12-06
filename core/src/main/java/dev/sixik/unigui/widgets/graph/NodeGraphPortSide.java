@@ -1,15 +1,8 @@
 package dev.sixik.unigui.widgets.graph;
 
 
-
-
 import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
 import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
 import dev.sixik.unigui.api.docs.WikiSection;
 
 /**
@@ -32,15 +25,23 @@ import dev.sixik.unigui.api.docs.WikiSection;
         order = 10
 )
 public enum NodeGraphPortSide {
-    /** Render the port on the left edge. */
+    /**
+     * Render the port on the left edge.
+     */
     LEFT,
 
-    /** Render the port on the right edge. */
+    /**
+     * Render the port on the right edge.
+     */
     RIGHT,
 
-    /** Render the port on the top edge. */
+    /**
+     * Render the port on the top edge.
+     */
     TOP,
 
-    /** Render the port on the bottom edge. */
+    /**
+     * Render the port on the bottom edge.
+     */
     BOTTOM
 }

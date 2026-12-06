@@ -1,15 +1,8 @@
 package dev.sixik.unigui.utils.eventbus;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
 import dev.sixik.unigui.api.backend.UniGuiLogger;
 import dev.sixik.unigui.api.backend.UniGuiRuntime;
+import dev.sixik.unigui.api.docs.*;
 
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -41,11 +34,11 @@ import java.util.concurrent.atomic.AtomicReferenceArray;
                         code = """
                                 FastEventBus.EventType<String> MESSAGE_EVENT = new FastEventBus.EventType<>("message");
                                 FastEventBus bus = FastEventBus.DEFAULT_BUS;
-
+                                
                                 EventSubscription sub = bus.subscribe(MESSAGE_EVENT, msg -> {
                                     System.out.println("Received: " + msg);
                                 });
-
+                                
                                 bus.fire(MESSAGE_EVENT, "Hello World!");
                                 sub.unsubscribe();
                                 """)
@@ -78,35 +71,6 @@ public final class FastEventBus {
      * Каждому новому типу события выдается свой уникальный индекс (0, 1, 2...).
      */
     private static final AtomicInteger EVENT_TYPE_ID_GENERATOR = new AtomicInteger(0);
-
-    /**
-     * Класс-маркер для события. Заменяет {@code Class<?>} и служит ключом.
-     *
-     * @param <T> Тип данных события
-     */
-    @AiDoc(
-            summary = "Unique key token identifying an event type with a sequential integer index.",
-            purpose = "Replaces Class<?> keys to achieve direct array indexing without hash lookups.")
-    public static class EventType<T> {
-        public final int id = EVENT_TYPE_ID_GENERATOR.getAndIncrement();
-        public final String name;
-
-        public EventType(String name) {
-            this.name = name;
-        }
-    }
-
-    /**
-     * Функциональный интерфейс для слушателей (заменяет @Subscribe)
-     */
-    @AiDoc(
-            summary = "Functional listener callback for handling FastEventBus events.",
-            purpose = "Passed to subscribe() without requiring method reflection or annotations.")
-    @FunctionalInterface
-    public interface EventListener<T> {
-        void onEvent(T event);
-    }
-
     private volatile AtomicReferenceArray<EventListener<?>[]> subscribers = new AtomicReferenceArray<>(128);
 
     /**
@@ -243,6 +207,34 @@ public final class FastEventBus {
             }
 
             this.subscribers = newSubscribers;
+        }
+    }
+
+    /**
+     * Функциональный интерфейс для слушателей (заменяет @Subscribe)
+     */
+    @AiDoc(
+            summary = "Functional listener callback for handling FastEventBus events.",
+            purpose = "Passed to subscribe() without requiring method reflection or annotations.")
+    @FunctionalInterface
+    public interface EventListener<T> {
+        void onEvent(T event);
+    }
+
+    /**
+     * Класс-маркер для события. Заменяет {@code Class<?>} и служит ключом.
+     *
+     * @param <T> Тип данных события
+     */
+    @AiDoc(
+            summary = "Unique key token identifying an event type with a sequential integer index.",
+            purpose = "Replaces Class<?> keys to achieve direct array indexing without hash lookups.")
+    public static class EventType<T> {
+        public final int id = EVENT_TYPE_ID_GENERATOR.getAndIncrement();
+        public final String name;
+
+        public EventType(String name) {
+            this.name = name;
         }
     }
 }

@@ -2,13 +2,7 @@ package dev.sixik.unigui.widgets.display;
 
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.UIContext;
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.event.ChartBarClickEvent;
 import dev.sixik.unigui.api.event.EventListener;
 import dev.sixik.unigui.api.event.EventSubscription;
@@ -22,9 +16,9 @@ import dev.sixik.unigui.api.style.Style;
 import dev.sixik.unigui.api.style.StyleKeys;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.render.WidgetRender;
+import dev.sixik.unigui.widgets.WidgetStyles;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
-import dev.sixik.unigui.widgets.WidgetStyles;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -125,25 +119,28 @@ public final class Chart extends Sparkline {
             new MutableColor(0.25f, 0.72f, 1.0f, 0.72f), this::repaintChart);
     private final OverridableColor hoveredBarColor = new OverridableColor(
             new MutableColor(1.0f, 0.78f, 0.28f, 0.88f), this::repaintChart);
-
-    private Type type = Type.LINE;
-    private boolean barValuesVisible = true;
-    private BarValuePlacement barValuePlacement = BarValuePlacement.HEAD;
-    private BarRenderer barRenderer;
-    private BarValueRenderer barValueRenderer;
-    private BarTooltipRenderer barTooltipRenderer;
-    private List<String> categories = List.of();
-    private int categoryVersion;
-
-    // ---- шкала и подписи осей (кэш) ----
     /**
      * Результат {@link PlotSupport#niceScale}: границы шкалы и шаг.
      */
     private final float[] scale = new float[3];
     /**
+     * Рабочий массив геометрии столбца: x, верх, ширина, высота, основание.
+     */
+    private final float[] barRect = new float[5];
+    /**
      * Шаг шкалы значений.
      */
     float tickStep = 1.0f;
+    private Type type = Type.LINE;
+    private boolean barValuesVisible = true;
+    private BarValuePlacement barValuePlacement = BarValuePlacement.HEAD;
+    private BarRenderer barRenderer;
+    private BarValueRenderer barValueRenderer;
+
+    // ---- шкала и подписи осей (кэш) ----
+    private BarTooltipRenderer barTooltipRenderer;
+    private List<String> categories = List.of();
+    private int categoryVersion;
     /**
      * Число делений шкалы, включая крайние.
      */
@@ -161,11 +158,6 @@ public final class Chart extends Sparkline {
     private float categoryHeight;
     private int keyCategoryVersion = -1;
     private float keyCategorySize = -1.0f;
-
-    /**
-     * Рабочий массив геометрии столбца: x, верх, ширина, высота, основание.
-     */
-    private final float[] barRect = new float[5];
 
     @AiDoc(summary = "Creates a chart with the default preferred dimensions and line rendering mode.")
     @WikiMethod(title = "Create a chart", summary = "Creates a chart with its default size and line mode.", order = 10)
@@ -187,22 +179,6 @@ public final class Chart extends Sparkline {
         invalidate(InvalidationFlags.VISUAL);
     }
 
-    /**
-     * Rendering modes supported by the chart.
-     */
-    public enum Type {
-        /**
-         * Draws values as a connected line.
-         */
-        LINE,
-        /**
-         * Draws one bar per value from the shared zero baseline.
-         */
-        BAR
-    }
-
-    // ------------------------------------------------------------------ данные и настройки
-
     @Override
     @AiDoc(summary = "Replaces the chart data from a list of Number values; null clears the data and null elements become zero.", section = "Data", sectionOrder = 10, order = 10)
     @WikiMethod(title = "Set chart values", summary = "Replaces the plotted values from a Number list.", section = "Data", sectionOrder = 10, order = 10)
@@ -211,6 +187,8 @@ public final class Chart extends Sparkline {
         super.values(values);
         return this;
     }
+
+    // ------------------------------------------------------------------ данные и настройки
 
     @Override
     @WikiMethod(title = "Set chart values from floats", summary = "Replaces the plotted values without boxing numeric inputs.", section = "Data", sectionOrder = 10, order = 20)
@@ -412,8 +390,6 @@ public final class Chart extends Sparkline {
         return on(ChartBarClickEvent.TYPE, listener);
     }
 
-    // ------------------------------------------------------------------ стиль и раскладка
-
     @Override
     void resolveStyle() {
         super.resolveStyle();
@@ -426,6 +402,8 @@ public final class Chart extends Sparkline {
         p.barGap = Math.max(0.0f, styleValue(StyleKeys.PLOT_BAR_GAP, 4.0f));
         p.barRadius = Math.max(0.0f, styleValue(StyleKeys.PLOT_BAR_RADIUS, 2.0f));
     }
+
+    // ------------------------------------------------------------------ стиль и раскладка
 
     /**
      * Вычисляет шкалу, подписи осей и область построения.
@@ -563,8 +541,6 @@ public final class Chart extends Sparkline {
         return super.tooltipLabel(index);
     }
 
-    // ------------------------------------------------------------------ отрисовка
-
     @Override
     void renderPlot(DrawScope draw) {
         if (!layoutValid) return;
@@ -575,6 +551,8 @@ public final class Chart extends Sparkline {
             renderSparklineVisual(draw);
         }
     }
+
+    // ------------------------------------------------------------------ отрисовка
 
     /**
      * Рисует сетку, засечки, подписи делений, оси и подписи категорий.
@@ -773,12 +751,12 @@ public final class Chart extends Sparkline {
                 TOOLTIP_GAP, layoutBounds(), p.tooltipBackground, p.tooltipBorder, p.tooltipText);
     }
 
-    // ------------------------------------------------------------------ события
-
     @Override
     boolean interactive() {
         return type == Type.BAR || super.interactive();
     }
+
+    // ------------------------------------------------------------------ события
 
     /**
      * Находит столбец под указателем: любой Y внутри области построения в пределах слота.
@@ -817,23 +795,26 @@ public final class Chart extends Sparkline {
         }
     }
 
+    /**
+     * Rendering modes supported by the chart.
+     */
+    public enum Type {
+        /**
+         * Draws values as a connected line.
+         */
+        LINE,
+        /**
+         * Draws one bar per value from the shared zero baseline.
+         */
+        BAR
+    }
+
     public enum BarValuePlacement {
         NONE,
         HEAD,
         CENTER,
         BASE,
         BELOW
-    }
-
-    public record Bar(int index, float value, float x, float y, float width, float height, float baseline,
-                      boolean hovered) {
-        public float centerX() {
-            return x + width * 0.5f;
-        }
-
-        public float centerY() {
-            return y + height * 0.5f;
-        }
     }
 
     @FunctionalInterface
@@ -849,5 +830,16 @@ public final class Chart extends Sparkline {
     @FunctionalInterface
     public interface BarTooltipRenderer {
         void render(DrawScope draw, Bar bar);
+    }
+
+    public record Bar(int index, float value, float x, float y, float width, float height, float baseline,
+                      boolean hovered) {
+        public float centerX() {
+            return x + width * 0.5f;
+        }
+
+        public float centerY() {
+            return y + height * 0.5f;
+        }
     }
 }

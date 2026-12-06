@@ -4,18 +4,20 @@ import dev.sixik.unigui.api.math.Aabb;
 import dev.sixik.unigui.api.math.MutableMat4;
 import dev.sixik.unigui.api.math.MutableQuat;
 import dev.sixik.unigui.api.math.MutableVec3;
+import dev.sixik.unigui.api.render.shaders.ShaderHandle;
 import dev.sixik.unigui.api.scene.AmbientLight;
 import dev.sixik.unigui.api.scene.DirectionalLight;
 import dev.sixik.unigui.api.scene.Material;
 import dev.sixik.unigui.api.scene.SceneMaterialEffect;
-import dev.sixik.unigui.api.render.shaders.ShaderHandle;
 import org.openjdk.jmh.annotations.*;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.concurrent.TimeUnit;
 
-/** Измеряет подготовку uniforms для одного видимого меша в переиспользуемом буфере. */
+/**
+ * Измеряет подготовку uniforms для одного видимого меша в переиспользуемом буфере.
+ */
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.NANOSECONDS)
 @State(Scope.Thread)
@@ -23,34 +25,62 @@ import java.util.concurrent.TimeUnit;
 @Measurement(iterations = 5, time = 1)
 @Fork(1)
 public class SceneMeshDataBenchmark {
-    /** Число экземпляров в моделируемой группе GPU. */
+    /**
+     * Число экземпляров в моделируемой группе GPU.
+     */
     private static final int INSTANCES = 32;
-    /** Матрица преобразования из локальных координат в мир. */
+    /**
+     * Матрица преобразования из локальных координат в мир.
+     */
     private MutableMat4 world;
-    /** Матрица из локальных координат в clip space. */
+    /**
+     * Матрица из локальных координат в clip space.
+     */
     private MutableMat4 clip;
-    /** Поверхность с освещением. */
+    /**
+     * Поверхность с освещением.
+     */
     private Material material;
-    /** Материал без динамического освещения, используемый для сравнения вызовов. */
+    /**
+     * Материал без динамического освещения, используемый для сравнения вызовов.
+     */
     private Material blockMaterial;
-    /** Мировой направленный источник света. */
+    /**
+     * Мировой направленный источник света.
+     */
     private DirectionalLight light;
-    /** Целевой блок std140, выделяемый до замеров. */
+    /**
+     * Целевой блок std140, выделяемый до замеров.
+     */
     private ByteBuffer uniforms;
-    /** Преобразования различных экземпляров одного меша. */
+    /**
+     * Преобразования различных экземпляров одного меша.
+     */
     private MutableMat4[] worlds;
-    /** Clip-матрицы экземпляров, предварительно вычисленные одинаково для обоих вариантов. */
+    /**
+     * Clip-матрицы экземпляров, предварительно вычисленные одинаково для обоих вариантов.
+     */
     private MutableMat4[] clips;
-    /** Общий переиспользуемый выход с местом для отдельных uniform-блоков. */
+    /**
+     * Общий переиспользуемый выход с местом для отдельных uniform-блоков.
+     */
     private ByteBuffer batch;
-    /** Captured local model bounds in blocks. */
+    /**
+     * Captured local model bounds in blocks.
+     */
     private Aabb effectBounds;
-    /** Active interval in scene seconds with a shader alpha mask. */
+    /**
+     * Active interval in scene seconds with a shader alpha mask.
+     */
     private SceneMaterialEffect effect;
-    /** Reused std140 buffer for the effect bounds and clock. */
+    /**
+     * Reused std140 buffer for the effect bounds and clock.
+     */
     private ByteBuffer effectUniform;
 
-    /** Готовит матрицы и данные одного меша. */
+    /**
+     * Готовит матрицы и данные одного меша.
+     */
     @Setup
     public void setup() {
         world = new MutableMat4().setTransform(new MutableVec3(2, 3, -8),
@@ -79,6 +109,7 @@ public class SceneMeshDataBenchmark {
 
     /**
      * Записывает блок, включая нормали, свет и режимы поверхности.
+     *
      * @return переиспользуемый буфер с результатом.
      */
     @Benchmark
@@ -89,7 +120,9 @@ public class SceneMeshDataBenchmark {
         return uniforms;
     }
 
-    /** @return reusable buffer containing the effect data sampled at one second into the interval */
+    /**
+     * @return reusable buffer containing the effect data sampled at one second into the interval
+     */
     @Benchmark
     public ByteBuffer writeEffectUniform() {
         effectUniform.clear();
@@ -99,6 +132,7 @@ public class SceneMeshDataBenchmark {
 
     /**
      * Сериализует данные отдельных вызовов с одним материалом.
+     *
      * @return переиспользуемый буфер с результатом.
      */
     @Benchmark
@@ -113,6 +147,7 @@ public class SceneMeshDataBenchmark {
 
     /**
      * Сериализует те же данные для одного инстансированного вызова.
+     *
      * @return переиспользуемый буфер с результатом.
      */
     @Benchmark

@@ -1,24 +1,16 @@
 package dev.sixik.unigui.widgets.map;
 
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
 import dev.sixik.unigui.api.core.InvalidationFlags;
-import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.style.Style;
+import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.WidgetStyles;
-import dev.sixik.unigui.widgets.world.AnchorWidget;
 import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.display.Label;
+import dev.sixik.unigui.widgets.world.AnchorWidget;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
 
 /**
  * Нейтральная базовая оболочка маркера для {@link MapCanvas}.
@@ -76,11 +68,24 @@ public class MapMarker extends Box {
     /**
      * Создает пустой marker shell без фона/рамки темы.
      */
-        @AiDoc(summary = "Constructs an empty marker shell without default surface styling.")
+    @AiDoc(summary = "Constructs an empty marker shell without default surface styling.")
     @WikiMethod(summary = "<key:map.marker.method.ctorDefault>")
     public MapMarker() {
         applyComponentStyleDefaults(WidgetStyles.Surface.UNSURFACED);
         themeEnabled(false);
+    }
+
+    /**
+     * Создает marker shell с текстовым {@link Label}.
+     */
+    @AiDoc(summary = "Constructs a marker shell displaying a plain text label.")
+    @WikiMethod(summary = "<key:map.marker.method.ctorText>")
+    public MapMarker(
+            @WikiParameter(description = "<key:map.marker.param.text>")
+            String text
+    ) {
+        this();
+        label(text);
     }
 
     /**
@@ -94,22 +99,9 @@ public class MapMarker extends Box {
     }
 
     /**
-     * Создает marker shell с текстовым {@link Label}.
-     */
-        @AiDoc(summary = "Constructs a marker shell displaying a plain text label.")
-    @WikiMethod(summary = "<key:map.marker.method.ctorText>")
-    public MapMarker(
-            @WikiParameter(description = "<key:map.marker.param.text>")
-            String text
-    ) {
-        this();
-        label(text);
-    }
-
-    /**
      * Текущий контент маркера.
      */
-        @AiDoc(summary = "Returns the current content widget hosted inside this marker.")
+    @AiDoc(summary = "Returns the current content widget hosted inside this marker.")
     @WikiMethod(summary = "<key:map.marker.method.contentGet>")
     @WikiReturn("<key:map.marker.return.content>")
     public Widget content() {
@@ -119,7 +111,7 @@ public class MapMarker extends Box {
     /**
      * Заменяет контент маркера.
      */
-        @AiDoc(summary = "Replaces the content widget hosted inside this marker.")
+    @AiDoc(summary = "Replaces the content widget hosted inside this marker.")
     @WikiMethod(summary = "<key:map.marker.method.contentSet>")
     @WikiReturn("<key:map.marker.return.this>")
     public MapMarker content(
@@ -142,7 +134,7 @@ public class MapMarker extends Box {
     /**
      * Возвращает label, если текущий контент — {@link Label}; иначе {@code null}.
      */
-        @AiDoc(summary = "Returns the hosted Label widget if content is a label, or null otherwise.")
+    @AiDoc(summary = "Returns the hosted Label widget if content is a label, or null otherwise.")
     @WikiMethod(summary = "<key:map.marker.method.labelGet>")
     @WikiReturn("<key:map.marker.return.label>")
     public Label label() {
@@ -153,7 +145,7 @@ public class MapMarker extends Box {
      * Быстро заменяет контент маркера на текстовый {@link Label}.
      */
     @XamlProperty(value = "label", category = "Content", defaultValue = "", description = "Plain text label displayed inside the marker.")
-        @AiDoc(summary = "Replaces marker content with a plain text Label widget.")
+    @AiDoc(summary = "Replaces marker content with a plain text Label widget.")
     @WikiMethod(summary = "<key:map.marker.method.labelSet>")
     @WikiReturn("<key:map.marker.return.this>")
     public MapMarker label(
@@ -167,7 +159,7 @@ public class MapMarker extends Box {
     /**
      * Флаг выбранного состояния. Рендерер/стиль может использовать его для рамки, glow и т.п.
      */
-        @AiDoc(summary = "Returns true if this marker is currently in selected state.")
+    @AiDoc(summary = "Returns true if this marker is currently in selected state.")
     @WikiMethod(summary = "<key:map.marker.method.selectedGet>")
     @WikiReturn("<key:map.marker.return.selected>")
     public boolean selected() {
@@ -178,7 +170,7 @@ public class MapMarker extends Box {
      * Устанавливает выбранное состояние.
      */
     @XamlProperty(value = "selected", category = "Behavior", defaultValue = "false", description = "Initial selected visual state.")
-        @AiDoc(summary = "Sets the marker selected visual state.")
+    @AiDoc(summary = "Sets the marker selected visual state.")
     @WikiMethod(summary = "<key:map.marker.method.selectedSet>")
     @WikiReturn("<key:map.marker.return.this>")
     public MapMarker selected(
@@ -194,7 +186,7 @@ public class MapMarker extends Box {
     /**
      * Флаг подсветки. Обычно используется для hover/search/quest target.
      */
-        @AiDoc(summary = "Returns true if this marker is currently highlighted.")
+    @AiDoc(summary = "Returns true if this marker is currently highlighted.")
     @WikiMethod(summary = "<key:map.marker.method.highlightedGet>")
     @WikiReturn("<key:map.marker.return.highlighted>")
     public boolean highlighted() {
@@ -205,7 +197,7 @@ public class MapMarker extends Box {
      * Устанавливает подсветку.
      */
     @XamlProperty(value = "highlighted", category = "Behavior", defaultValue = "false", description = "Initial highlighted visual state.")
-        @AiDoc(summary = "Sets the marker highlighted visual state.")
+    @AiDoc(summary = "Sets the marker highlighted visual state.")
     @WikiMethod(summary = "<key:map.marker.method.highlightedSet>")
     @WikiReturn("<key:map.marker.return.this>")
     public MapMarker highlighted(
@@ -221,7 +213,7 @@ public class MapMarker extends Box {
     /**
      * Anchor, которым карта управляет этим marker shell.
      */
-        @AiDoc(summary = "Returns the low-level AnchorWidget managing this marker positioning.")
+    @AiDoc(summary = "Returns the low-level AnchorWidget managing this marker positioning.")
     @WikiMethod(summary = "<key:map.marker.method.anchor>")
     @WikiReturn("<key:map.marker.return.anchor>")
     public AnchorWidget anchor() {

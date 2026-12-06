@@ -1,13 +1,6 @@
 package dev.sixik.unigui.widgets.docking;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 
@@ -226,6 +219,10 @@ public final class DockTheme {
         return t;
     }
 
+    private static float finiteMax(float value, float min, float fallback) {
+        return Float.isFinite(value) ? Math.max(min, value) : fallback;
+    }
+
     /**
      * Создаёт независимую копию темы, которую можно менять, не затрагивая оригинал.
      *
@@ -279,7 +276,7 @@ public final class DockTheme {
     /**
      * Задаёт цвет роли.
      *
-     * @param role роль цвета
+     * @param role  роль цвета
      * @param color новый цвет
      * @return эта тема для fluent-настройки
      */
@@ -300,7 +297,9 @@ public final class DockTheme {
         colors[role.ordinal()].set(r, g, b, a);
     }
 
-    /** @return высота полосы вкладок и заголовка окна в UI-пикселях */
+    /**
+     * @return высота полосы вкладок и заголовка окна в UI-пикселях
+     */
     @AiDoc(summary = "Returns the height of tab strips and window title bars in pixels.")
     @WikiMethod(summary = "<key:dock.theme.method.tabHeightGet>")
     @WikiReturn("<key:dock.theme.return.tabHeight>")
@@ -323,7 +322,9 @@ public final class DockTheme {
         return this;
     }
 
-    /** @return радиус верхних углов вкладки */
+    /**
+     * @return радиус верхних углов вкладки
+     */
     @AiDoc(summary = "Returns the top corner radius of tabs.")
     @WikiMethod(summary = "<key:dock.theme.method.tabRadiusGet>")
     @WikiReturn("<key:dock.theme.return.tabRadius>")
@@ -346,7 +347,9 @@ public final class DockTheme {
         return this;
     }
 
-    /** @return внутренний горизонтальный отступ вкладки */
+    /**
+     * @return внутренний горизонтальный отступ вкладки
+     */
     @AiDoc(summary = "Returns the horizontal inner padding of tabs.")
     @WikiMethod(summary = "<key:dock.theme.method.tabPaddingXGet>")
     @WikiReturn("<key:dock.theme.return.tabPaddingX>")
@@ -369,7 +372,9 @@ public final class DockTheme {
         return this;
     }
 
-    /** @return сторона квадрата иконки вкладки */
+    /**
+     * @return сторона квадрата иконки вкладки
+     */
     @AiDoc(summary = "Returns the tab icon dimension in pixels.")
     @WikiMethod(summary = "<key:dock.theme.method.iconSizeGet>")
     @WikiReturn("<key:dock.theme.return.iconSize>")
@@ -392,7 +397,9 @@ public final class DockTheme {
         return this;
     }
 
-    /** @return зазор между иконкой и текстом вкладки */
+    /**
+     * @return зазор между иконкой и текстом вкладки
+     */
     @AiDoc(summary = "Returns the gap between tab icon and title text.")
     @WikiMethod(summary = "<key:dock.theme.method.iconGapGet>")
     @WikiReturn("<key:dock.theme.return.iconGap>")
@@ -400,7 +407,9 @@ public final class DockTheme {
         return iconGap;
     }
 
-    /** @return сторона квадратной кнопки закрытия вкладки */
+    /**
+     * @return сторона квадратной кнопки закрытия вкладки
+     */
     @AiDoc(summary = "Returns the size of the tab close button.")
     @WikiMethod(summary = "<key:dock.theme.method.closeSizeGet>")
     @WikiReturn("<key:dock.theme.return.closeSize>")
@@ -423,7 +432,9 @@ public final class DockTheme {
         return this;
     }
 
-    /** @return зазор между текстом и кнопкой закрытия */
+    /**
+     * @return зазор между текстом и кнопкой закрытия
+     */
     @AiDoc(summary = "Returns the gap between tab text and close button.")
     @WikiMethod(summary = "<key:dock.theme.method.closeGapGet>")
     @WikiReturn("<key:dock.theme.return.closeGap>")
@@ -431,7 +442,9 @@ public final class DockTheme {
         return closeGap;
     }
 
-    /** @return минимальная ширина вкладки */
+    /**
+     * @return минимальная ширина вкладки
+     */
     @AiDoc(summary = "Returns the minimum width of a tab.")
     @WikiMethod(summary = "<key:dock.theme.method.tabMinWidthGet>")
     @WikiReturn("<key:dock.theme.return.tabMinWidth>")
@@ -455,7 +468,9 @@ public final class DockTheme {
         return this;
     }
 
-    /** @return максимальная ширина вкладки */
+    /**
+     * @return максимальная ширина вкладки
+     */
     @AiDoc(summary = "Returns the maximum width of a tab.")
     @WikiMethod(summary = "<key:dock.theme.method.tabMaxWidthGet>")
     @WikiReturn("<key:dock.theme.return.tabMaxWidth>")
@@ -478,7 +493,9 @@ public final class DockTheme {
         return this;
     }
 
-    /** @return толщина акцентной линии выбранной вкладки */
+    /**
+     * @return толщина акцентной линии выбранной вкладки
+     */
     @AiDoc(summary = "Returns the thickness of the active tab accent stripe.")
     @WikiMethod(summary = "<key:dock.theme.method.accentThicknessGet>")
     @WikiReturn("<key:dock.theme.return.accentThickness>")
@@ -501,7 +518,9 @@ public final class DockTheme {
         return this;
     }
 
-    /** @return толщина разделителя панелей */
+    /**
+     * @return толщина разделителя панелей
+     */
     @AiDoc(summary = "Returns the thickness of split handles between docked leaves.")
     @WikiMethod(summary = "<key:dock.theme.method.splitThicknessGet>")
     @WikiReturn("<key:dock.theme.return.splitThickness>")
@@ -524,7 +543,9 @@ public final class DockTheme {
         return this;
     }
 
-    /** @return стиль отрисовки разделителя панелей */
+    /**
+     * @return стиль отрисовки разделителя панелей
+     */
     @AiDoc(summary = "Returns the split handle visual style (BLOCK or SEAM).")
     @WikiMethod(summary = "<key:dock.theme.method.splitStyleGet>")
     @WikiReturn("<key:dock.theme.return.splitStyle>")
@@ -547,7 +568,9 @@ public final class DockTheme {
         return this;
     }
 
-    /** @return ширина мягкой тени плавающего окна; 0 отключает тень */
+    /**
+     * @return ширина мягкой тени плавающего окна; 0 отключает тень
+     */
     @AiDoc(summary = "Returns the blur size of floating window drop shadows.")
     @WikiMethod(summary = "<key:dock.theme.method.windowShadowSizeGet>")
     @WikiReturn("<key:dock.theme.return.windowShadowSize>")
@@ -570,7 +593,9 @@ public final class DockTheme {
         return this;
     }
 
-    /** @return радиус скругления плавающего окна */
+    /**
+     * @return радиус скругления плавающего окна
+     */
     @AiDoc(summary = "Returns the corner radius of floating dock windows.")
     @WikiMethod(summary = "<key:dock.theme.method.windowRadiusGet>")
     @WikiReturn("<key:dock.theme.return.windowRadius>")
@@ -593,7 +618,9 @@ public final class DockTheme {
         return this;
     }
 
-    /** @return ширина компактного окна, пока вкладку вытягивают из дока */
+    /**
+     * @return ширина компактного окна, пока вкладку вытягивают из дока
+     */
     @AiDoc(summary = "Returns the tear-off preview window width.")
     @WikiMethod(summary = "<key:dock.theme.method.tearOffWidthGet>")
     @WikiReturn("<key:dock.theme.return.tearOffWidth>")
@@ -601,7 +628,9 @@ public final class DockTheme {
         return tearOffWidth;
     }
 
-    /** @return высота компактного окна, пока вкладку вытягивают из дока */
+    /**
+     * @return высота компактного окна, пока вкладку вытягивают из дока
+     */
     @AiDoc(summary = "Returns the tear-off preview window height.")
     @WikiMethod(summary = "<key:dock.theme.method.tearOffHeightGet>")
     @WikiReturn("<key:dock.theme.return.tearOffHeight>")
@@ -613,7 +642,7 @@ public final class DockTheme {
      * Размер компактного «призрачного» окна, которым становится вытянутая вкладка на время перетаскивания.
      * После отпускания (если окно ни к чему не пристыковалось) оно принимает свой обычный размер.
      *
-     * @param width ширина; 0 или меньше отключает компактный режим
+     * @param width  ширина; 0 или меньше отключает компактный режим
      * @param height высота; 0 или меньше отключает компактный режим
      * @return эта тема
      */
@@ -643,7 +672,9 @@ public final class DockTheme {
         return tearOffWidth > 0.0f && tearOffHeight > 0.0f;
     }
 
-    /** @return сторона квадрата ручки изменения размера окна (и её зоны нажатия) */
+    /**
+     * @return сторона квадрата ручки изменения размера окна (и её зоны нажатия)
+     */
     @AiDoc(summary = "Returns the side size of the bottom-right window resize grip.")
     @WikiMethod(summary = "<key:dock.theme.method.gripSizeGet>")
     @WikiReturn("<key:dock.theme.return.gripSize>")
@@ -666,7 +697,9 @@ public final class DockTheme {
         return this;
     }
 
-    /** @return рисунок ручки изменения размера окна */
+    /**
+     * @return рисунок ручки изменения размера окна
+     */
     @AiDoc(summary = "Returns the current window resize grip style.")
     @WikiMethod(summary = "<key:dock.theme.method.resizeGripGet>")
     @WikiReturn("<key:dock.theme.return.resizeGrip>")
@@ -691,9 +724,5 @@ public final class DockTheme {
     ) {
         this.resizeGrip = resizeGrip == null ? ResizeGripStyle.TRIANGLE : resizeGrip;
         return this;
-    }
-
-    private static float finiteMax(float value, float min, float fallback) {
-        return Float.isFinite(value) ? Math.max(min, value) : fallback;
     }
 }

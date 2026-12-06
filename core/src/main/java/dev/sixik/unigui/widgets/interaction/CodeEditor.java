@@ -1,8 +1,13 @@
 package dev.sixik.unigui.widgets.interaction;
 
+import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.KeyModifiers;
+import dev.sixik.unigui.api.editor.KeyBinding;
+import dev.sixik.unigui.api.input.TextChange;
+import dev.sixik.unigui.api.input.TextHistory;
+import dev.sixik.unigui.api.input.TextLineIndex;
 import dev.sixik.unigui.api.input.TextEditorModel;
 import dev.sixik.unigui.api.layout.EdgeInsets;
 import dev.sixik.unigui.api.layout.LayoutContext;
@@ -24,6 +29,11 @@ import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.feedback.Popup;
 
+import dev.sixik.unigui.api.backend.UniGuiLogger;
+import dev.sixik.unigui.api.backend.UniGuiRuntime;
+import dev.sixik.unigui.api.style.StyleKeys;
+import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -104,10 +114,49 @@ public class CodeEditor extends TextArea {
     private List<CompletionItem> activeCompletionItems = List.of();
     private int selectedCompletionIndex;
     private int maxVisibleCompletionItems = DEFAULT_MAX_VISIBLE_COMPLETIONS;
-    private CodeTokenizer cachedTokenizer;
-    private String cachedTokenText;
-    private String cachedTokenLanguageId;
-    private List<CodeToken> cachedTokens = List.of();
+    /** Белая заливка: цвет раскрашенной строки целиком задают её фрагменты (бэкенды умножают цвета). */
+    private static final MutableColor WHITE = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
+    private final LineTokenCache lineTokens = new LineTokenCache();
+    /** Переключает строчный (или блочный) комментарий у выделенных строк. Ctrl+/. */
+    public static final String COMMAND_TOGGLE_COMMENT = "code.toggleComment";
+    /** Дублирует выделенные строки ниже. Ctrl+Shift+D. */
+    public static final String COMMAND_DUPLICATE_LINES = "code.duplicateLines";
+    /** Переносит выделенные строки вверх. Alt+Up. */
+    public static final String COMMAND_MOVE_LINES_UP = "code.moveLinesUp";
+    /** Переносит выделенные строки вниз. Alt+Down. */
+    public static final String COMMAND_MOVE_LINES_DOWN = "code.moveLinesDown";
+    /** Сколько символов просматривать в каждую сторону при поиске парной скобки. */
+    private static final int BRACKET_SCAN_LIMIT = 20_000;
+
+    private final MutableColor currentLineColor = new MutableColor(1.0f, 1.0f, 1.0f, 0.045f);
+    private final MutableColor bracketMatchColor = new MutableColor(0.55f, 0.75f, 1.0f, 0.55f);
+    private CodeEditingRules editingRules = CodeEditingRules.DEFAULT;
+    private boolean autoIndent = true;
+    private boolean autoClosePairs = true;
+    private long bracketCacheVersion = -1;
+    private int bracketCacheCursor = -1;
+    private int[] bracketMatch;
+    /** Цвет текста, с которым построены раскрашенные строки: TextRun хранит снимок цвета. */
+    private final MutableColor styledTextColor = new MutableColor(Float.NaN, Float.NaN, Float.NaN, Float.NaN);
+    private static final UniGuiLogger LOG = UniGuiRuntime.logger(CodeEditor.class);
+    /** Задержка автопроверки по умолчанию после последней правки, мс. */
+    public static final int DEFAULT_VALIDATION_DELAY_MS = 300;
+    private CodeLanguage language = CodeLanguages.PLAIN;
+    /** Тема, заданная явно; {@code null} — тема из стилей. */
+    private CodeTheme codeTheme;
+    /** Тема из стилей {@code code.token.*} поверх {@link CodeTheme#DARK}. */
+    private CodeTheme styledCodeTheme = CodeTheme.DARK;
+    /** Тема, с которой построены раскрашенные строки кэша. */
+    private CodeTheme renderedCodeTheme;
+    private boolean autoValidate = true;
+    private int validationDelayMs = DEFAULT_VALIDATION_DELAY_MS;
+    /** Сколько секунд осталось до автопроверки; отрицательное — проверка не запланирована. */
+    private float validationCountdown = -1.0f;
+    private Executor validationExecutor;
+    /** Результат фоновой проверки, ждущий применения в {@link #tick}. */
+    private final AtomicReference<ValidationResult> pendingValidation = new AtomicReference<>();
+    private long validatedVersion = -1L;
+    private long loggedTokenizerFailureVersion = -1L;
 
     public CodeEditor() {
         initializeCodeEditor();
@@ -121,22 +170,30 @@ public class CodeEditor extends TextArea {
 
     private void initializeCodeEditor() {
         placeholder("Code...");
+        editorCommands().register(COMMAND_TOGGLE_COMMENT, "Toggle Comment", this::toggleComment);
+        editorCommands().register(COMMAND_DUPLICATE_LINES, "Duplicate Lines", this::duplicateLines);
+        editorCommands().register(COMMAND_MOVE_LINES_UP, "Move Lines Up", () -> moveLines(-1));
+        editorCommands().register(COMMAND_MOVE_LINES_DOWN, "Move Lines Down", () -> moveLines(1));
+        editorCommands().bind(COMMAND_TOGGLE_COMMENT, KeyBinding.of(KeyCodes.SLASH, KeyModifiers.CONTROL, "Ctrl+/"));
+        editorCommands().bind(COMMAND_DUPLICATE_LINES, KeyBinding.of(KeyCodes.D, KeyModifiers.CONTROL | KeyModifiers.SHIFT));
+        editorCommands().bind(COMMAND_MOVE_LINES_UP, KeyBinding.of(KeyCodes.UP, KeyModifiers.ALT));
+        editorCommands().bind(COMMAND_MOVE_LINES_DOWN, KeyBinding.of(KeyCodes.DOWN, KeyModifiers.ALT));
+        currentLineColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
+        bracketMatchColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         completionList.spacing(1.0f);
         completionPopup.anchor(completionAnchor)
                 .content(completionList)
                 .padding(EdgeInsets.all(2.0f))
                 .offset(0.0f, 2.0f)
                 .closeOnOutsideClick(true);
-        onTextChanged(event -> {
-            clearSyntaxCache();
-            updateDirty(event.newText());
-        });
+        onTextChanged(event -> updateDirty(event.newText()));
         lineNumberColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         gutterColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         diagnosticRowColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         errorColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         warningColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         infoColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
+        scheduleValidation();
     }
 
     @Override
@@ -267,6 +324,139 @@ public class CodeEditor extends TextArea {
         };
     }
 
+    /** @return язык редактора; {@link CodeLanguages#PLAIN}, если язык не задан */
+    public CodeLanguage language() {
+        return language;
+    }
+
+    /**
+     * Ставит язык: идентификатор, токенизатор, правила редактирования, проверку и автодополнение.
+     * Проверка и автодополнение, заданные раньше отдельно, заменяются языковыми.
+     *
+     * @param language язык; {@code null} означает {@link CodeLanguages#PLAIN}
+     * @return этот редактор
+     */
+    public CodeEditor language(CodeLanguage language) {
+        CodeLanguage next = language == null ? CodeLanguages.PLAIN : language;
+        return applyLanguage(next, next.id(), documentTokenizer(next.tokenizer()));
+    }
+
+    /** Общая часть {@link #language(CodeLanguage)} и пресета {@code NONE}, который сохраняет пустой id. */
+    CodeEditor applyLanguage(CodeLanguage language, String id, CodeTokenizer tokenizer) {
+        this.language = language;
+        languageId(id);
+        tokenizer(tokenizer);
+        editingRules(language.editingRules());
+        completionProvider(language.completionProvider());
+        validator(language.validator());
+        return this;
+    }
+
+    private static CodeTokenizer documentTokenizer(CodeLineTokenizer lineTokenizer) {
+        if (lineTokenizer == null) return CodeTokenizer.NONE;
+        if (lineTokenizer instanceof CodeTokenizer tokenizer) return tokenizer;
+        return new LineTokenizerAdapter(lineTokenizer);
+    }
+
+    /** @return идентификатор языка для XAML-атрибута {@code language} */
+    public String languageName() {
+        return language.id();
+    }
+
+    /**
+     * Ставит язык из {@link CodeLanguages} по идентификатору; неизвестный идентификатор даёт обычный текст.
+     *
+     * @param id идентификатор языка: {@code xaml}, {@code json}, {@code plain} или зарегистрированный
+     * @return этот редактор
+     */
+    @XamlProperty(value = "language", category = "Behavior", defaultValue = "plain", description = "Registered code language id: plain, xaml, json or a custom one.")
+    public CodeEditor languageName(String id) {
+        return language(CodeLanguages.get(id));
+    }
+
+    /** @return явно заданная тема подсветки или {@code null}, если цвета берутся из стилей */
+    public CodeTheme codeTheme() {
+        return codeTheme;
+    }
+
+    /**
+     * Задаёт тему подсветки поверх стилей. Без неё цвета берутся из ключей стиля {@code code.token.*}, а где
+     * их нет — из {@link CodeTheme#DARK}.
+     *
+     * @param codeTheme тема или {@code null}, чтобы вернуть цвета из стилей
+     * @return этот редактор
+     */
+    public CodeEditor codeTheme(CodeTheme codeTheme) {
+        this.codeTheme = codeTheme;
+        invalidate(InvalidationFlags.VISUAL);
+        return this;
+    }
+
+    /** @return тема, которой рисуется подсветка сейчас */
+    public CodeTheme effectiveCodeTheme() {
+        return codeTheme != null ? codeTheme : styledCodeTheme;
+    }
+
+    /**
+     * @param style стиль токена
+     * @return цвет токена: явный, затем по виду из темы, затем цвет текста
+     */
+    public ColorView tokenColor(TokenStyle style) {
+        if (style != null && style.hasColor()) return style.color();
+        if (style != null && style.hasKind()) {
+            ColorView color = effectiveCodeTheme().color(style.kind());
+            if (color != null) return color;
+        }
+        return textColor();
+    }
+
+    public boolean autoValidate() {
+        return autoValidate;
+    }
+
+    @XamlProperty(value = "autoValidate", category = "Behavior", defaultValue = "true", description = "Whether the language validator runs automatically after a pause in typing.")
+    public CodeEditor autoValidate(boolean autoValidate) {
+        this.autoValidate = autoValidate;
+        if (autoValidate) {
+            scheduleValidation();
+        } else {
+            validationCountdown = -1.0f;
+        }
+        return this;
+    }
+
+    public int validationDelayMs() {
+        return validationDelayMs;
+    }
+
+    @XamlProperty(value = "validationDelayMs", category = "Behavior", defaultValue = "300", description = "Pause after the last edit before automatic validation, in milliseconds.")
+    public CodeEditor validationDelayMs(int validationDelayMs) {
+        this.validationDelayMs = Math.max(0, validationDelayMs);
+        return this;
+    }
+
+    /** @return исполнитель фоновой проверки или {@code null}, если проверка идёт в кадре */
+    public Executor validationExecutor() {
+        return validationExecutor;
+    }
+
+    /**
+     * Переносит автопроверку в фон. Результат применяется в ближайшем кадре и только если текст с тех пор не
+     * менялся; устаревший отбрасывается.
+     *
+     * @param executor исполнитель или {@code null}, чтобы проверять в кадре
+     * @return этот редактор
+     */
+    public CodeEditor validationExecutor(Executor executor) {
+        this.validationExecutor = executor;
+        return this;
+    }
+
+    /** @return версия текста, для которой показана диагностика автопроверки; {@code -1}, если её не было */
+    public long validatedVersion() {
+        return validatedVersion;
+    }
+
     public int tabSize() {
         return tabSize;
     }
@@ -328,7 +518,14 @@ public class CodeEditor extends TextArea {
             title = "<key:code.editor.method.validator.title>",
             summary = "<key:code.editor.method.validator.summary>")
     public CodeEditor validator(CodeValidator validator) {
-        this.validator = validator == null ? CodeValidator.NONE : validator;
+        CodeValidator next = validator == null ? CodeValidator.NONE : validator;
+        if (this.validator == next) return this;
+        this.validator = next;
+        if (next == CodeValidator.NONE) {
+            validationCountdown = -1.0f;
+        } else {
+            scheduleValidation();
+        }
         return this;
     }
 
@@ -442,13 +639,7 @@ public class CodeEditor extends TextArea {
     }
 
     public int lineCount() {
-        String value = text();
-        if (value.isEmpty()) return 1;
-        int count = 1;
-        for (int i = 0; i < value.length(); i++) {
-            if (value.charAt(i) == '\n') count++;
-        }
-        return count;
+        return editorModel().lines().lineCount();
     }
 
     public List<Diagnostic> diagnostics() {
@@ -508,7 +699,8 @@ public class CodeEditor extends TextArea {
                 if (item != null && !item.label().isEmpty()) normalized.add(item);
             }
             return List.copyOf(normalized);
-        } catch (RuntimeException ignored) {
+        } catch (RuntimeException failure) {
+            LOG.debug("CodeEditor validator for '{}' failed: {}", languageId, failure.toString());
             return List.of();
         }
     }
@@ -634,32 +826,497 @@ public class CodeEditor extends TextArea {
     protected void handleTabKey(int modifiers) {
         if (!canMutateText()) return;
         if (KeyModifiers.has(modifiers, KeyModifiers.SHIFT)) {
-            outdentCurrentLine();
+            outdentLines();
             return;
         }
-        insertText(tabInputMode == TabInputMode.INSERT_SPACES ? spaces(tabSize) : "\t");
+        int[] lines = selectedLines();
+        if (hasSelection() && lines[0] != lines[1]) {
+            indentLines();
+            return;
+        }
+        insertText(indentUnit());
         convertIndentation(tabStorageMode);
+    }
+
+    // ------------------------------------------------------------------ правила редактирования
+
+    public CodeEditingRules editingRules() {
+        return editingRules;
+    }
+
+    /**
+     * Задаёт правила комментариев, скобок и автоотступа. {@link #languagePreset} ставит правила языка.
+     *
+     * @param editingRules правила; {@code null} означает {@link CodeEditingRules#DEFAULT}
+     * @return этот редактор
+     */
+    public CodeEditor editingRules(CodeEditingRules editingRules) {
+        this.editingRules = editingRules == null ? CodeEditingRules.DEFAULT : editingRules;
+        bracketCacheVersion = -1;
+        invalidate(InvalidationFlags.VISUAL);
+        return this;
+    }
+
+    public boolean autoIndent() {
+        return autoIndent;
+    }
+
+    @XamlProperty(value = "autoIndent", category = "Behavior", defaultValue = "true", description = "Whether Enter keeps and adjusts indentation.")
+    public CodeEditor autoIndent(boolean autoIndent) {
+        this.autoIndent = autoIndent;
+        return this;
+    }
+
+    public boolean autoClosePairs() {
+        return autoClosePairs;
+    }
+
+    @XamlProperty(value = "autoClosePairs", category = "Behavior", defaultValue = "true", description = "Whether brackets and quotes are closed automatically.")
+    public CodeEditor autoClosePairs(boolean autoClosePairs) {
+        this.autoClosePairs = autoClosePairs;
+        return this;
+    }
+
+    public MutableColor currentLineColor() {
+        return currentLineColor;
+    }
+
+    public MutableColor bracketMatchColor() {
+        return bracketMatchColor;
+    }
+
+    private String indentUnit() {
+        return tabInputMode == TabInputMode.INSERT_SPACES ? spaces(tabSize) : "\t";
+    }
+
+    @Override
+    protected void insertNewline() {
+        if (!autoIndent) {
+            super.insertNewline();
+            return;
+        }
+        String value = text();
+        int start = selectionStart();
+        int end = selectionEnd();
+        TextLineIndex lines = editorModel().lines();
+        int lineStart = lines.lineStart(lines.lineOf(start));
+        int lineEnd = lines.lineEnd(lines.lineOf(end));
+        String before = value.substring(lineStart, start);
+        String after = value.substring(end, lineEnd);
+        String indent = leadingWhitespace(before);
+        String trimmedBefore = before.stripTrailing();
+        char lastBefore = trimmedBefore.isEmpty() ? 0 : trimmedBefore.charAt(trimmedBefore.length() - 1);
+        char closer = lastBefore == 0 ? 0 : CodeEditingRules.closerOf(editingRules.bracketPairs(), lastBefore);
+        CodeEditingRules.IndentRule rule = editingRules.indentRule();
+        boolean increase = closer != 0 || rule.increaseAfter(before);
+        String afterTrimmed = after.stripLeading();
+        boolean split = (closer != 0 && !afterTrimmed.isEmpty() && afterTrimmed.charAt(0) == closer)
+                || rule.splitBetween(before, after);
+        String first = "\n" + indent + (increase ? indentUnit() : "");
+        // Пробелы после каретки уходят вместе с переносом: новая строка начинается с отступа.
+        int replaceEnd = end + (after.length() - afterTrimmed.length());
+        replaceRange(start, replaceEnd, split ? first + "\n" + indent : first);
+        if (split) editorModel().cursorIndex(start + first.length());
+    }
+
+    @Override
+    protected void typeText(String typed) {
+        if (!autoClosePairs || typed.length() != 1) {
+            super.typeText(typed);
+            return;
+        }
+        char c = typed.charAt(0);
+        String pairs = editingRules.autoClosePairs();
+        String value = text();
+        int cursor = cursorIndex();
+        char closer = CodeEditingRules.closerOf(pairs, c);
+        boolean isCloser = CodeEditingRules.openerOf(pairs, c) != 0;
+        if (hasSelection() && closer != 0) {
+            // Ввод открывающего символа при выделении оборачивает выделение.
+            int start = selectionStart();
+            int end = selectionEnd();
+            String inner = value.substring(start, end);
+            replaceRange(start, end, c + inner + closer);
+            editorModel().select(start + 1, start + 1 + inner.length());
+            return;
+        }
+        char next = cursor < value.length() ? value.charAt(cursor) : 0;
+        if (isCloser && !hasSelection() && next == c) {
+            // Перешагиваем закрывающий символ, который уже стоит справа.
+            moveCursorInEdit(cursor + 1);
+            return;
+        }
+        if (closer != 0 && canAutoClose(c, closer, value, cursor)) {
+            replaceRange(cursor, cursor, "" + c + closer);
+            editorModel().cursorIndex(cursor + 1);
+            return;
+        }
+        super.typeText(typed);
+    }
+
+    private boolean canAutoClose(char open, char close, String value, int cursor) {
+        char next = cursor < value.length() ? value.charAt(cursor) : 0;
+        boolean nextFree = next == 0 || Character.isWhitespace(next)
+                || CodeEditingRules.openerOf(editingRules.autoClosePairs(), next) != 0;
+        if (!nextFree) return false;
+        if (open == close) {
+            // Кавычку после буквы не закрываем: это апостроф или конец строки.
+            char previous = cursor > 0 ? value.charAt(cursor - 1) : 0;
+            return previous == 0 || !(Character.isLetterOrDigit(previous) || previous == open);
+        }
+        return true;
+    }
+
+    @Override
+    protected void backspace() {
+        if (autoClosePairs && !hasSelection() && canMutateText()) {
+            String value = text();
+            int cursor = cursorIndex();
+            if (cursor > 0 && cursor < value.length()) {
+                char closer = CodeEditingRules.closerOf(editingRules.autoClosePairs(), value.charAt(cursor - 1));
+                if (closer != 0 && value.charAt(cursor) == closer) {
+                    edit(TextHistory.EditKind.DELETE, () -> replaceRange(cursor - 1, cursor + 1, ""));
+                    return;
+                }
+            }
+        }
+        super.backspace();
+    }
+
+    private void moveCursorInEdit(int index) {
+        editorModel().cursorIndex(index);
+        requestCursorFollow();
+        invalidate(InvalidationFlags.VISUAL);
+    }
+
+    // ------------------------------------------------------------------ операции над строками
+
+    /**
+     * Строки, затронутые выделением: строка, на которой выделение кончается в нулевой колонке, не входит.
+     *
+     * @return {@code [первая, последняя]}, номера с нуля
+     */
+    private int[] selectedLines() {
+        TextLineIndex lines = editorModel().lines();
+        int start = selectionStart();
+        int end = selectionEnd();
+        int first = lines.lineOf(start);
+        int last = lines.lineOf(end);
+        if (last > first && lines.lineStart(last) == end) last--;
+        return new int[]{first, last};
+    }
+
+    /** Новый текст строки и границы её неизменного начала до и после правки. */
+    private record LineChange(String text, int oldPrefix, int newPrefix) {
+    }
+
+    /**
+     * Заменяет строки {@code first..last} одной правкой и переносит выделение по колонкам: позиции после
+     * изменённого начала строки сдвигаются вместе с текстом.
+     */
+    private void applyLineChanges(int first, int last, List<LineChange> changes) {
+        TextLineIndex lines = editorModel().lines();
+        int regionStart = lines.lineStart(first);
+        int regionEnd = lines.lineEnd(last);
+        int anchor = editorModel().hasSelection() ? editorModel().selectionAnchor() : cursorIndex();
+        int focus = editorModel().hasSelection() ? editorModel().selectionFocus() : cursorIndex();
+        int anchorLine = lines.lineOf(anchor) - first;
+        int anchorColumn = anchor - lines.lineStart(lines.lineOf(anchor));
+        int focusLine = lines.lineOf(focus) - first;
+        int focusColumn = focus - lines.lineStart(lines.lineOf(focus));
+        StringBuilder block = new StringBuilder();
+        int[] newStarts = new int[changes.size()];
+        for (int i = 0; i < changes.size(); i++) {
+            if (i > 0) block.append('\n');
+            newStarts[i] = regionStart + block.length();
+            block.append(changes.get(i).text());
+        }
+        edit(TextHistory.EditKind.OTHER, () -> {
+            replaceRange(regionStart, regionEnd, block.toString());
+            int newAnchor = mapPosition(anchorLine, anchorColumn, changes, newStarts);
+            int newFocus = mapPosition(focusLine, focusColumn, changes, newStarts);
+            if (newAnchor == newFocus) {
+                editorModel().cursorIndex(newFocus);
+            } else {
+                editorModel().select(newAnchor, newFocus);
+            }
+        });
+    }
+
+    private static int mapPosition(int line, int column, List<LineChange> changes, int[] newStarts) {
+        int index = Math.max(0, Math.min(line, changes.size() - 1));
+        LineChange change = changes.get(index);
+        int mapped = column >= change.oldPrefix()
+                ? column - change.oldPrefix() + change.newPrefix()
+                : Math.min(column, change.newPrefix());
+        return newStarts[index] + Math.max(0, Math.min(mapped, change.text().length()));
+    }
+
+    private List<String> lineTexts(int first, int last) {
+        TextLineIndex lines = editorModel().lines();
+        String value = text();
+        List<String> result = new ArrayList<>(last - first + 1);
+        for (int line = first; line <= last; line++) {
+            result.add(value.substring(lines.lineStart(line), lines.lineEnd(line)));
+        }
+        return result;
+    }
+
+    /** Добавляет единицу отступа в начало выделенных строк (пустые строки не трогает). */
+    public void indentLines() {
+        int[] range = selectedLines();
+        String unit = indentUnit();
+        List<LineChange> changes = new ArrayList<>();
+        for (String line : lineTexts(range[0], range[1])) {
+            changes.add(line.isEmpty()
+                    ? new LineChange(line, 0, 0)
+                    : new LineChange(unit + line, 0, unit.length()));
+        }
+        applyLineChanges(range[0], range[1], changes);
+    }
+
+    /** Убирает единицу отступа (табуляцию или до {@code tabSize} пробелов) в начале выделенных строк. */
+    public void outdentLines() {
+        int[] range = selectedLines();
+        List<LineChange> changes = new ArrayList<>();
+        boolean changed = false;
+        for (String line : lineTexts(range[0], range[1])) {
+            int remove = 0;
+            if (!line.isEmpty() && line.charAt(0) == '\t') {
+                remove = 1;
+            } else {
+                while (remove < line.length() && remove < tabSize && line.charAt(remove) == ' ') remove++;
+            }
+            changed |= remove > 0;
+            changes.add(new LineChange(line.substring(remove), remove, 0));
+        }
+        if (changed) applyLineChanges(range[0], range[1], changes);
+    }
+
+    /** Дублирует выделенные строки ниже; выделение переходит на копию. */
+    public void duplicateLines() {
+        if (!canMutateText()) return;
+        int[] range = selectedLines();
+        TextLineIndex lines = editorModel().lines();
+        int blockStart = lines.lineStart(range[0]);
+        int blockEnd = lines.lineEnd(range[1]);
+        String block = text().substring(blockStart, blockEnd);
+        int anchor = editorModel().hasSelection() ? editorModel().selectionAnchor() : cursorIndex();
+        int focus = editorModel().hasSelection() ? editorModel().selectionFocus() : cursorIndex();
+        int shift = block.length() + 1;
+        edit(TextHistory.EditKind.OTHER, () -> {
+            replaceRange(blockEnd, blockEnd, "\n" + block);
+            if (anchor == focus) {
+                editorModel().cursorIndex(focus + shift);
+            } else {
+                editorModel().select(anchor + shift, focus + shift);
+            }
+        });
+    }
+
+    /**
+     * Переносит выделенные строки на одну строку вверх или вниз.
+     *
+     * @param direction {@code -1} вверх, {@code 1} вниз
+     */
+    public void moveLines(int direction) {
+        if (!canMutateText()) return;
+        int[] range = selectedLines();
+        TextLineIndex lines = editorModel().lines();
+        int other = direction < 0 ? range[0] - 1 : range[1] + 1;
+        if (other < 0 || other >= lines.lineCount()) return;
+        String value = text();
+        String block = value.substring(lines.lineStart(range[0]), lines.lineEnd(range[1]));
+        String neighbour = value.substring(lines.lineStart(other), lines.lineEnd(other));
+        int regionStart = lines.lineStart(Math.min(range[0], other));
+        int regionEnd = lines.lineEnd(Math.max(range[1], other));
+        String replacement = direction < 0 ? block + "\n" + neighbour : neighbour + "\n" + block;
+        int shift = direction < 0 ? -(neighbour.length() + 1) : neighbour.length() + 1;
+        int anchor = editorModel().hasSelection() ? editorModel().selectionAnchor() : cursorIndex();
+        int focus = editorModel().hasSelection() ? editorModel().selectionFocus() : cursorIndex();
+        edit(TextHistory.EditKind.OTHER, () -> {
+            replaceRange(regionStart, regionEnd, replacement);
+            if (anchor == focus) {
+                editorModel().cursorIndex(focus + shift);
+            } else {
+                editorModel().select(anchor + shift, focus + shift);
+            }
+        });
+    }
+
+    /**
+     * Комментирует выделенные строки или снимает комментарий, если закомментированы все непустые строки.
+     * Строчный комментарий ставится на наименьший отступ; без строчного каждая строка оборачивается блочным.
+     */
+    public void toggleComment() {
+        if (!canMutateText()) return;
+        CodeEditingRules rules = editingRules;
+        if (!rules.hasLineComment() && !rules.hasBlockComment()) return;
+        int[] range = selectedLines();
+        List<String> texts = lineTexts(range[0], range[1]);
+        int minIndent = Integer.MAX_VALUE;
+        boolean allCommented = true;
+        boolean anyContent = false;
+        for (String line : texts) {
+            String trimmed = line.strip();
+            if (trimmed.isEmpty()) continue;
+            anyContent = true;
+            minIndent = Math.min(minIndent, leadingWhitespace(line).length());
+            allCommented &= rules.hasLineComment()
+                    ? trimmed.startsWith(rules.lineComment())
+                    : trimmed.startsWith(rules.blockCommentStart()) && trimmed.endsWith(rules.blockCommentEnd())
+                    && trimmed.length() >= rules.blockCommentStart().length() + rules.blockCommentEnd().length();
+        }
+        if (!anyContent) return;
+        List<LineChange> changes = new ArrayList<>(texts.size());
+        for (String line : texts) {
+            if (line.isBlank()) {
+                changes.add(new LineChange(line, line.length(), line.length()));
+                continue;
+            }
+            int indent = leadingWhitespace(line).length();
+            if (rules.hasLineComment()) {
+                String marker = rules.lineComment();
+                if (allCommented) {
+                    int remove = marker.length() + (line.startsWith(" ", indent + marker.length()) ? 1 : 0);
+                    changes.add(new LineChange(line.substring(0, indent) + line.substring(indent + remove),
+                            indent + remove, indent));
+                } else {
+                    changes.add(new LineChange(line.substring(0, minIndent) + marker + " " + line.substring(minIndent),
+                            minIndent, minIndent + marker.length() + 1));
+                }
+            } else {
+                String open = rules.blockCommentStart();
+                String close = rules.blockCommentEnd();
+                int contentEnd = line.stripTrailing().length();
+                if (allCommented) {
+                    int innerStart = indent + open.length();
+                    if (line.startsWith(" ", innerStart)) innerStart++;
+                    int innerEnd = contentEnd - close.length();
+                    if (innerEnd > innerStart && line.charAt(innerEnd - 1) == ' ') innerEnd--;
+                    innerEnd = Math.max(innerStart, innerEnd);
+                    changes.add(new LineChange(line.substring(0, indent) + line.substring(innerStart, innerEnd),
+                            innerStart, indent));
+                } else {
+                    changes.add(new LineChange(line.substring(0, indent) + open + " " + line.substring(indent, contentEnd)
+                            + " " + close + line.substring(contentEnd), indent, indent + open.length() + 1));
+                }
+            }
+        }
+        applyLineChanges(range[0], range[1], changes);
+    }
+
+    private static String leadingWhitespace(String line) {
+        int end = 0;
+        while (end < line.length() && (line.charAt(end) == ' ' || line.charAt(end) == '\t')) end++;
+        return line.substring(0, end);
+    }
+
+    // ------------------------------------------------------------------ парные скобки
+
+    /**
+     * Находит скобку у каретки (справа, иначе слева) и её пару.
+     *
+     * @return {@code [позиция скобки, позиция пары]} или {@code null}
+     */
+    public int[] matchingBracket() {
+        long version = editorModel().version();
+        int cursor = cursorIndex();
+        if (version == bracketCacheVersion && cursor == bracketCacheCursor) return bracketMatch;
+        bracketCacheVersion = version;
+        bracketCacheCursor = cursor;
+        bracketMatch = findMatchingBracket(cursor);
+        return bracketMatch;
+    }
+
+    private int[] findMatchingBracket(int cursor) {
+        String value = text();
+        String pairs = editingRules.bracketPairs();
+        if (pairs.isEmpty() || value.isEmpty()) return null;
+        int[] candidates = {cursor, cursor - 1};
+        for (int position : candidates) {
+            if (position < 0 || position >= value.length()) continue;
+            char c = value.charAt(position);
+            char closer = CodeEditingRules.closerOf(pairs, c);
+            if (closer != 0) {
+                int match = scan(value, position, c, closer, 1);
+                return match < 0 ? null : new int[]{position, match};
+            }
+            char opener = CodeEditingRules.openerOf(pairs, c);
+            if (opener != 0) {
+                int match = scan(value, position, c, opener, -1);
+                return match < 0 ? null : new int[]{position, match};
+            }
+        }
+        return null;
+    }
+
+    private static int scan(String value, int from, char self, char target, int step) {
+        int depth = 0;
+        int limit = step > 0 ? Math.min(value.length(), from + BRACKET_SCAN_LIMIT) : Math.max(-1, from - BRACKET_SCAN_LIMIT);
+        for (int i = from + step; i != limit; i += step) {
+            char c = value.charAt(i);
+            if (c == self) {
+                depth++;
+            } else if (c == target) {
+                if (depth == 0) return i;
+                depth--;
+            }
+        }
+        return -1;
     }
 
     @Override
     protected void renderContent(RenderContext context) {
         updateCompletionAnchorIfOpen();
-        renderCodeDecorations(context);
         super.renderContent(context);
-        renderSyntaxTokens(context);
     }
 
-    protected void renderCodeDecorations(RenderContext context) {
-        DrawScope draw = new DrawScope(context, transform(), layoutBounds());
+    @Override
+    protected void renderTextBackground(DrawScope draw) {
+        renderCodeDecorations(draw);
+    }
+
+    /**
+     * Рисует слой под текстом: текущую строку, парные скобки, подложку ошибок, номера строк и подчёркивания.
+     * Вызывается после фона поля, поэтому видна и при включённом фоне.
+     *
+     * @param draw область рисования поля
+     */
+    protected void renderCodeDecorations(DrawScope draw) {
         float viewportY = textViewportY();
         float viewportHeight = textViewportHeight();
         draw.pushClip(layoutBounds().x(), viewportY, layoutBounds().width(), viewportHeight);
         try {
+            renderCurrentLine(draw);
             renderDiagnosticRows(draw);
+            renderBracketMatch(draw);
             if (lineNumbersVisible) renderLineNumbers(draw);
             renderDiagnosticUnderlines(draw);
         } finally {
             draw.popClip();
+        }
+    }
+
+    private void renderCurrentLine(DrawScope draw) {
+        if (!focused() || isShowingPlaceholder() || currentLineColor.a() <= 0.0f) return;
+        TextLineIndex lines = editorModel().lines();
+        if (hasSelection() && lines.lineOf(selectionStart()) != lines.lineOf(selectionEnd())) return;
+        float y = textIndexY(cursorIndex());
+        if (!lineVisible(y)) return;
+        draw.rect(textViewportX(), y, textViewportWidth(), effectiveLineHeight(), Paint.fill(currentLineColor));
+    }
+
+    private void renderBracketMatch(DrawScope draw) {
+        if (!focused() || isShowingPlaceholder() || hasSelection()) return;
+        int[] match = matchingBracket();
+        if (match == null) return;
+        for (int position : match) {
+            float y = textIndexY(position);
+            if (!lineVisible(y)) continue;
+            float x = textIndexX(position);
+            float width = Math.max(1.0f, textRangeWidth(position, position + 1));
+            draw.rect(x, y, width, effectiveLineHeight(), Paint.stroke(bracketMatchColor, 1.0f));
         }
     }
 
@@ -713,79 +1370,201 @@ public class CodeEditor extends TextArea {
         }
     }
 
-    private void renderSyntaxTokens(RenderContext context) {
-        List<CodeToken> tokens = syntaxTokens();
-        if (tokens.isEmpty() || isShowingPlaceholder()) return;
-        DrawScope draw = new DrawScope(context, transform(), layoutBounds());
-        draw.pushTextClip(textViewportX(), textViewportY(), textViewportWidth(), textViewportHeight());
+    @Override
+    protected void applyTheme() {
+        super.applyTheme();
+        CodeTheme theme = CodeTheme.DARK;
+        for (String kind : TokenKind.STANDARD) {
+            ColorView fallback = CodeTheme.DARK.color(kind);
+            ColorView value = styleValue(StyleKeys.codeTokenColor(kind), fallback);
+            if (value != fallback) theme = theme.with(kind, value);
+        }
+        if (!theme.equals(styledCodeTheme)) {
+            styledCodeTheme = theme;
+            invalidate(InvalidationFlags.VISUAL);
+        }
+    }
+
+    @Override
+    protected void drawTextLine(DrawScope draw, int line, float x, float y, float width, float height, boolean placeholder) {
+        if (placeholder || tokenizer == CodeTokenizer.NONE) {
+            super.drawTextLine(draw, line, x, y, width, height, placeholder);
+            return;
+        }
+        LineTokenCache.Line entry = syntaxLine(line);
+        if (entry == null || entry.tokens.length == 0) {
+            super.drawTextLine(draw, line, x, y, width, height, false);
+            return;
+        }
+        ColorView color = textColor();
+        if (color.r() != styledTextColor.r() || color.g() != styledTextColor.g()
+                || color.b() != styledTextColor.b() || color.a() != styledTextColor.a()) {
+            styledTextColor.set(color.r(), color.g(), color.b(), color.a());
+            lineTokens.clearStyledText();
+        }
+        CodeTheme theme = effectiveCodeTheme();
+        if (!theme.equals(renderedCodeTheme)) {
+            renderedCodeTheme = theme;
+            lineTokens.clearStyledText();
+        }
+        if (entry.richText == null) entry.richText = styledLine(lineText(line), entry.tokens);
+        TextEngine.drawInline(draw, entry.richText, x, y, width, height, Paint.fill(WHITE));
+    }
+
+    @Override
+    protected void textEdited(TextChange change) {
+        super.textEdited(change);
+        // Вызывается и из конструктора TextArea, до инициализации полей этого класса.
+        if (lineTokens == null) return;
+        if (tokenizer instanceof CodeLineTokenizer) {
+            lineTokens.splice(change.lines(), editorModel().lines().lineCount());
+        } else {
+            lineTokens.invalidate();
+        }
+        shiftDiagnostics(change.lines());
+        scheduleValidation();
+    }
+
+    /** Сдвигает диагностику ниже правки на число вставленных или удалённых строк, пока не пришла новая. */
+    private void shiftDiagnostics(TextLineIndex.LineSplice splice) {
+        int delta = splice.newLineCount() - splice.oldLineCount();
+        if (delta == 0 || diagnostics.isEmpty()) return;
+        int firstAfter = splice.firstLine() + splice.oldLineCount() + 1; // первая строка ниже правки, с единицы
+        List<Diagnostic> shifted = new ArrayList<>(diagnostics.size());
+        boolean changed = false;
+        for (Diagnostic diagnostic : diagnostics) {
+            if (diagnostic.hasLocation() && diagnostic.line() >= firstAfter) {
+                shifted.add(new Diagnostic(diagnostic.severity(), diagnostic.line() + delta, diagnostic.column(),
+                        diagnostic.endLine() + delta, diagnostic.endColumn(), diagnostic.message()));
+                changed = true;
+            } else {
+                shifted.add(diagnostic);
+            }
+        }
+        if (changed) diagnostics(shifted);
+    }
+
+    private void scheduleValidation() {
+        if (!autoValidate || validator == CodeValidator.NONE) return;
+        validationCountdown = validationDelayMs / 1000.0f;
+    }
+
+    @Override
+    public void tick(FrameContext frame) {
+        super.tick(frame);
+        ValidationResult ready = pendingValidation.getAndSet(null);
+        if (ready != null) applyValidation(ready);
+        if (validationCountdown < 0.0f) return;
+        float delta = frame == null ? 1.0f / 60.0f : frame.deltaSeconds();
+        if (!Float.isFinite(delta) || delta <= 0.0f) delta = 1.0f / 60.0f;
+        validationCountdown -= delta;
+        if (validationCountdown > 0.0f) return;
+        validationCountdown = -1.0f;
+        runAutoValidation();
+    }
+
+    private void runAutoValidation() {
+        CodeValidator current = validator;
+        if (current == CodeValidator.NONE) return;
+        long version = editorModel().version();
+        String value = text();
+        String id = languageId;
+        Executor executor = validationExecutor;
+        if (executor == null) {
+            applyValidation(new ValidationResult(current, version, validate(current, value, id)));
+            return;
+        }
         try {
-            for (CodeToken token : tokens) {
-                renderSyntaxToken(draw, token);
-            }
-        } finally {
-            draw.popClip();
+            executor.execute(() -> pendingValidation.set(new ValidationResult(current, version, validate(current, value, id))));
+        } catch (RuntimeException failure) {
+            LOG.debug("CodeEditor validation executor rejected the task: {}", failure.toString());
+            applyValidation(new ValidationResult(current, version, validate(current, value, id)));
         }
     }
 
-    private void renderSyntaxToken(DrawScope draw, CodeToken token) {
-        if (token == null || token.isEmpty() || !token.style().hasColor()) return;
-        String value = text();
-        int index = TextEditorModel.clampToCodePointBoundary(value, token.startIndex());
-        int end = TextEditorModel.clampToCodePointBoundary(value, token.endIndex());
-        while (index < end && index < value.length()) {
-            if (value.charAt(index) == '\n') {
-                index++;
-                continue;
-            }
-            int lineEnd = value.indexOf('\n', index);
-            if (lineEnd < 0) lineEnd = value.length();
-            int segmentEnd = Math.min(end, lineEnd);
-            if (segmentEnd > index) {
-                String fragment = value.substring(index, segmentEnd);
-                float x = textIndexX(index);
-                float y = textIndexY(index);
-                float width = Math.max(1.0f, textRangeWidth(index, segmentEnd));
-                draw.text(RichText.of(fragment, fontFace(), fontSize()),
-                        x,
-                        y,
-                        width,
-                        Math.max(1.0f, effectiveLineHeight() - 2.0f),
-                        Paint.fill(token.style().color()),
-                        false);
-            }
-            index = segmentEnd;
-            if (index < end && index < value.length() && value.charAt(index) == '\n') index++;
+    /** Применяет результат, только если текст и проверка не сменились с момента запуска. */
+    private void applyValidation(ValidationResult result) {
+        if (result.validator() != validator || result.version() != editorModel().version()) return;
+        validatedVersion = result.version();
+        codeDiagnostics(result.diagnostics());
+    }
+
+    private record ValidationResult(CodeValidator validator, long version, List<CodeDiagnostic> diagnostics) {
+    }
+
+    /**
+     * Токены строки для отрисовки: построчный токенизатор разбирает только недостающие строки, токенизатор
+     * документа целиком перезапускается после правки.
+     */
+    private LineTokenCache.Line syntaxLine(int line) {
+        try {
+            return syntaxLineUnchecked(line);
+        } catch (RuntimeException failure) {
+            // Сломанный токенизатор не должен ронять кадр: строка рисуется без подсветки.
+            logTokenizerFailure(failure);
+            lineTokens.invalidate();
+            return null;
         }
     }
 
-    private List<CodeToken> syntaxTokens() {
-        if (tokenizer == CodeTokenizer.NONE) return List.of();
+    private void logTokenizerFailure(RuntimeException failure) {
+        long version = editorModel().version();
+        if (loggedTokenizerFailureVersion == version) return;
+        loggedTokenizerFailureVersion = version;
+        LOG.debug("CodeEditor tokenizer for '{}' failed: {}", languageId, failure.toString());
+    }
+
+    private LineTokenCache.Line syntaxLineUnchecked(int line) {
         String value = text();
-        if (cachedTokenizer == tokenizer
-                && Objects.equals(cachedTokenText, value)
-                && Objects.equals(cachedTokenLanguageId, languageId)) {
-            return cachedTokens;
+        if (tokenizer instanceof CodeLineTokenizer lineTokenizer) {
+            if (!lineTokens.valid()) lineTokens.reset(lineCount());
+            if (line >= lineTokens.size()) return null;
+            return lineTokens.ensure(line, lineTokenizer, editorModel().lines(), value);
         }
-        cachedTokenizer = tokenizer;
-        cachedTokenText = value;
-        cachedTokenLanguageId = languageId;
-        cachedTokens = safeTokenize(value);
-        return cachedTokens;
+        if (!lineTokens.valid()) {
+            lineTokens.fillFromDocument(safeTokenize(value), editorModel().lines(), value);
+        }
+        return line < lineTokens.size() ? lineTokens.ensure(line, null, editorModel().lines(), value) : null;
+    }
+
+    /** Строит строку из фрагментов: текст между токенами цветом поля, токены — своим цветом. */
+    private RichText styledLine(String lineText, CodeToken[] tokens) {
+        FontFace font = fontFace();
+        float size = fontSize();
+        List<TextRun> runs = new ArrayList<>(tokens.length * 2 + 1);
+        int position = 0;
+        for (CodeToken token : tokens) {
+            if (token.startIndex() > position) {
+                runs.add(new TextRun(lineText.substring(position, token.startIndex()), font, size, textColor()));
+            }
+            ColorView color = tokenColor(token.style());
+            runs.add(new TextRun(lineText.substring(token.startIndex(), token.endIndex()), font, size, color));
+            position = token.endIndex();
+        }
+        if (position < lineText.length()) {
+            runs.add(new TextRun(lineText.substring(position), font, size, textColor()));
+        }
+        return new RichText(runs);
     }
 
     private List<CodeToken> safeTokenize(String value) {
         try {
             List<CodeToken> tokens = tokenizer.tokenize(new CodeTokenizationContext(value, languageId));
-            return normalizeTokens(value, tokens);
-        } catch (RuntimeException ignored) {
+            return tokens == null ? List.of() : tokens;
+        } catch (RuntimeException failure) {
+            logTokenizerFailure(failure);
             return List.of();
         }
     }
 
     private List<CodeDiagnostic> safeValidate() {
+        return validate(validator, text(), languageId);
+    }
+
+    private static List<CodeDiagnostic> validate(CodeValidator validator, String text, String languageId) {
         if (validator == CodeValidator.NONE) return List.of();
         try {
-            List<CodeDiagnostic> diagnostics = validator.validate(new CodeValidationContext(text(), languageId));
+            List<CodeDiagnostic> diagnostics = validator.validate(new CodeValidationContext(text, languageId));
             if (diagnostics == null || diagnostics.isEmpty()) return List.of();
             List<CodeDiagnostic> normalized = new ArrayList<>(diagnostics.size());
             for (CodeDiagnostic diagnostic : diagnostics) {
@@ -794,26 +1573,6 @@ public class CodeEditor extends TextArea {
             return List.copyOf(normalized);
         } catch (RuntimeException ignored) {
             return List.of();
-        }
-    }
-
-    private void outdentCurrentLine() {
-        String value = text();
-        int cursor = Math.max(0, Math.min(cursorIndex(), value.length()));
-        int lineStart = value.lastIndexOf('\n', Math.max(0, cursor - 1)) + 1;
-        int removeEnd = lineStart;
-        if (removeEnd < value.length() && value.charAt(removeEnd) == '\t') {
-            removeEnd++;
-        } else {
-            int spaces = 0;
-            while (removeEnd < value.length() && spaces < tabSize && value.charAt(removeEnd) == ' ') {
-                removeEnd++;
-                spaces++;
-            }
-        }
-        if (removeEnd > lineStart) {
-            editorModel().select(lineStart, removeEnd);
-            insertText("");
         }
     }
 
@@ -949,10 +1708,7 @@ public class CodeEditor extends TextArea {
     }
 
     private void clearSyntaxCache() {
-        cachedTokenizer = null;
-        cachedTokenText = null;
-        cachedTokenLanguageId = null;
-        cachedTokens = List.of();
+        lineTokens.invalidate();
     }
 
     private static List<Diagnostic> normalizeDiagnostics(List<Diagnostic> diagnostics) {
@@ -960,18 +1716,6 @@ public class CodeEditor extends TextArea {
         List<Diagnostic> normalized = new ArrayList<>(diagnostics.size());
         for (Diagnostic diagnostic : diagnostics) {
             if (diagnostic != null) normalized.add(diagnostic);
-        }
-        return List.copyOf(normalized);
-    }
-
-    private static List<CodeToken> normalizeTokens(String text, List<CodeToken> tokens) {
-        if (tokens == null || tokens.isEmpty()) return List.of();
-        List<CodeToken> normalized = new ArrayList<>(tokens.size());
-        for (CodeToken token : tokens) {
-            if (token == null || token.isEmpty()) continue;
-            int start = TextEditorModel.clampToCodePointBoundary(text, token.startIndex());
-            int end = TextEditorModel.clampToCodePointBoundary(text, token.endIndex());
-            if (end > start) normalized.add(new CodeToken(start, end, token.style()));
         }
         return List.copyOf(normalized);
     }

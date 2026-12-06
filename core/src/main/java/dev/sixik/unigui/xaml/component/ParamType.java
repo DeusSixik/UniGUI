@@ -85,13 +85,6 @@ public final class ParamType {
         return new ParamType("struct:" + struct.name(), converter, null, struct);
     }
 
-    /**
-     * @return описание структуры для типов {@code struct:Имя}, иначе {@code null}
-     */
-    public StructType structType() {
-        return structType;
-    }
-
     private static ParamType register(String name, ValueConverter<?> converter, Object defaultValue) {
         ParamType type = new ParamType(name, converter, defaultValue, null);
         BY_NAME.put(name, type);
@@ -138,6 +131,49 @@ public final class ParamType {
         java.util.List<String> names = new java.util.ArrayList<>();
         for (ParamType type : BY_NAME.values()) if (type.textual()) names.add(type.name());
         return names;
+    }
+
+    /**
+     * Свойство без подходящего типа контракта (перечисление, размер, отступы) привязывается строкой: текст разбирает
+     * конвертер самого свойства. Свойства с настоящим типом этого пути не получают, поэтому {@code string} на числовом
+     * свойстве остаётся ошибкой.
+     *
+     * @param target класс значения свойства
+     * @return {@code true}, если значение задаётся только текстом
+     */
+    public static boolean needsText(Class<?> target) {
+        if (target == String.class || target == Object.class) return false;
+        for (ParamType type : BY_NAME.values()) {
+            if (type != STRING && type != OBJECT && type.fits(target)) return false;
+        }
+        return true;
+    }
+
+    /**
+     * Приводит значение параметра к классу значения свойства (см. {@link #fits(Class)}).
+     *
+     * @param value  значение параметра
+     * @param target класс значения свойства
+     * @return значение для свойства
+     */
+    public static Object adapt(Object value, Class<?> target) {
+        if (value == null) return null;
+        if (target.isInstance(value)) return value;
+        if (target == String.class) return String.valueOf(value);
+        if (value instanceof Number number) {
+            if (target == Float.class) return number.floatValue();
+            if (target == Double.class) return number.doubleValue();
+            if (target == Integer.class) return number.intValue();
+        }
+        throw new IllegalArgumentException("Cannot use " + value.getClass().getSimpleName()
+                + " where " + target.getSimpleName() + " is expected");
+    }
+
+    /**
+     * @return описание структуры для типов {@code struct:Имя}, иначе {@code null}
+     */
+    public StructType structType() {
+        return structType;
     }
 
     /**
@@ -224,42 +260,6 @@ public final class ParamType {
         if (target.isAssignableFrom(own)) return true;
         boolean ownNumber = Number.class.isAssignableFrom(own);
         return ownNumber && (target == Float.class || target == Double.class || target == Integer.class);
-    }
-
-    /**
-     * Свойство без подходящего типа контракта (перечисление, размер, отступы) привязывается строкой: текст разбирает
-     * конвертер самого свойства. Свойства с настоящим типом этого пути не получают, поэтому {@code string} на числовом
-     * свойстве остаётся ошибкой.
-     *
-     * @param target класс значения свойства
-     * @return {@code true}, если значение задаётся только текстом
-     */
-    public static boolean needsText(Class<?> target) {
-        if (target == String.class || target == Object.class) return false;
-        for (ParamType type : BY_NAME.values()) {
-            if (type != STRING && type != OBJECT && type.fits(target)) return false;
-        }
-        return true;
-    }
-
-    /**
-     * Приводит значение параметра к классу значения свойства (см. {@link #fits(Class)}).
-     *
-     * @param value  значение параметра
-     * @param target класс значения свойства
-     * @return значение для свойства
-     */
-    public static Object adapt(Object value, Class<?> target) {
-        if (value == null) return null;
-        if (target.isInstance(value)) return value;
-        if (target == String.class) return String.valueOf(value);
-        if (value instanceof Number number) {
-            if (target == Float.class) return number.floatValue();
-            if (target == Double.class) return number.doubleValue();
-            if (target == Integer.class) return number.intValue();
-        }
-        throw new IllegalArgumentException("Cannot use " + value.getClass().getSimpleName()
-                + " where " + target.getSimpleName() + " is expected");
     }
 
     @Override

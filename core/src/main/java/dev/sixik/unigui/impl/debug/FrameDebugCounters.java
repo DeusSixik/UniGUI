@@ -90,9 +90,14 @@ public final class FrameDebugCounters implements UiDebugCounters {
     }
 
     @Override
-    public void recordDrawCommands(int count) { drawCommandCount = Math.max(0, count); }
+    public void recordDrawCommands(int count) {
+        drawCommandCount = Math.max(0, count);
+    }
+
     @Override
-    public void recordBatches(int count) { batchCount = Math.max(0, count); }
+    public void recordBatches(int count) {
+        batchCount = Math.max(0, count);
+    }
 
     @Override
     public void recordDrawCommand(DrawCommandType type) {
@@ -148,20 +153,35 @@ public final class FrameDebugCounters implements UiDebugCounters {
     }
 
     @Override
-    public void recordFrameCpuMillis(float millis) { frameCpuMillis = Float.isFinite(millis) ? Math.max(0.0f, millis) : 0.0f; }
+    public void recordFrameCpuMillis(float millis) {
+        frameCpuMillis = Float.isFinite(millis) ? Math.max(0.0f, millis) : 0.0f;
+    }
+
     @Override
-    public void recordFrameTotalMillis(float millis) { frameTotalMillis = Float.isFinite(millis) ? Math.max(0.0f, millis) : 0.0f; }
+    public void recordFrameTotalMillis(float millis) {
+        frameTotalMillis = Float.isFinite(millis) ? Math.max(0.0f, millis) : 0.0f;
+    }
+
     @Override
-    public void recordFrameGpuMillis(float millis) { frameGpuMillis = Float.isFinite(millis) ? millis : -1.0f; }
+    public void recordFrameGpuMillis(float millis) {
+        frameGpuMillis = Float.isFinite(millis) ? millis : -1.0f;
+    }
+
     @Override
-    public void recordTextureCacheHit() { textureCacheHits++; }
+    public void recordTextureCacheHit() {
+        textureCacheHits++;
+    }
+
     @Override
     public void recordTextureCacheMiss(String reason) {
         textureCacheMisses++;
         lastTextureCacheMissReason = reason == null || reason.isBlank() ? "UNKNOWN" : reason;
     }
+
     @Override
-    public void recordTextureRender() { textureRenders++; }
+    public void recordTextureRender() {
+        textureRenders++;
+    }
 
     @Override
     public UiDebugSnapshot snapshot() {

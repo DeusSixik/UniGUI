@@ -2,12 +2,7 @@ package dev.sixik.unigui.xaml.struct;
 
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.TextureHandle;
-import dev.sixik.unigui.xaml.SourceLocation;
-import dev.sixik.unigui.xaml.UiDocument;
-import dev.sixik.unigui.xaml.UiNode;
-import dev.sixik.unigui.xaml.UiProperty;
-import dev.sixik.unigui.xaml.UiValue;
-import dev.sixik.unigui.xaml.XamlNamespaces;
+import dev.sixik.unigui.xaml.*;
 import dev.sixik.unigui.xaml.component.Args;
 import dev.sixik.unigui.xaml.component.ParamType;
 import dev.sixik.unigui.xaml.format.XamlFormat;
@@ -15,11 +10,7 @@ import dev.sixik.unigui.xaml.load.XamlLoadException;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.RecordComponent;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import java.util.regex.Pattern;
 
 /**
@@ -33,21 +24,10 @@ import java.util.regex.Pattern;
  */
 public final class StructType {
     private static final Pattern IDENTIFIER = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
-
-    /**
-     * Поле структуры.
-     *
-     * @param name имя
-     * @param type тип
-     */
-    public record Field(String name, ParamType type) {
-    }
-
     private final String name;
     private final List<Field> fields;
     private final Class<?> recordClass;
     private final ParamType paramType;
-
     private StructType(String name, List<Field> fields, Class<?> recordClass) {
         if (name == null || !IDENTIFIER.matcher(name).matches()) {
             throw new IllegalArgumentException("Struct name '" + name + "' must be letters, digits and underscores");
@@ -185,6 +165,26 @@ public final class StructType {
         return new XamlLoadException(message, at, null);
     }
 
+    /**
+     * Приводит число к узкому примитиву record (short, byte) и подставляет нули вместо null для примитивов.
+     */
+    private static Object narrow(Object value, Class<?> target) {
+        if (value == null) {
+            if (target == boolean.class) return false;
+            if (target == int.class) return 0;
+            if (target == short.class) return (short) 0;
+            if (target == byte.class) return (byte) 0;
+            if (target == float.class) return 0.0f;
+            if (target == double.class) return 0.0d;
+            return null;
+        }
+        if (value instanceof Number number) {
+            if (target == short.class || target == Short.class) return number.shortValue();
+            if (target == byte.class || target == Byte.class) return number.byteValue();
+        }
+        return value;
+    }
+
     // ------------------------------------------------------------------ доступ
 
     /**
@@ -277,26 +277,6 @@ public final class StructType {
     }
 
     /**
-     * Приводит число к узкому примитиву record (short, byte) и подставляет нули вместо null для примитивов.
-     */
-    private static Object narrow(Object value, Class<?> target) {
-        if (value == null) {
-            if (target == boolean.class) return false;
-            if (target == int.class) return 0;
-            if (target == short.class) return (short) 0;
-            if (target == byte.class) return (byte) 0;
-            if (target == float.class) return 0.0f;
-            if (target == double.class) return 0.0d;
-            return null;
-        }
-        if (value instanceof Number number) {
-            if (target == short.class || target == Short.class) return number.shortValue();
-            if (target == byte.class || target == Byte.class) return number.byteValue();
-        }
-        return value;
-    }
-
-    /**
      * Читает поле значения этой структуры.
      *
      * @param value значение: record либо {@link StructValue}
@@ -342,5 +322,14 @@ public final class StructType {
     @Override
     public String toString() {
         return "Struct[" + name + fields.stream().map(Field::name).toList() + "]";
+    }
+
+    /**
+     * Поле структуры.
+     *
+     * @param name имя
+     * @param type тип
+     */
+    public record Field(String name, ParamType type) {
     }
 }

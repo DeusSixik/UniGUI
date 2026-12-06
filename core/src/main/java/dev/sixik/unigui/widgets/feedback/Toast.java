@@ -1,30 +1,19 @@
 package dev.sixik.unigui.widgets.feedback;
 
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
-import dev.sixik.unigui.api.layout.Alignment;
-import dev.sixik.unigui.api.layout.LayoutContext;
-import dev.sixik.unigui.api.layout.LayoutSize;
-import dev.sixik.unigui.api.layout.Overflow;
-import dev.sixik.unigui.api.layout.PositionType;
+import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.layout.*;
 import dev.sixik.unigui.api.math.RectView;
-import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.style.Style;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
+import dev.sixik.unigui.api.widget.Visibility;
+import dev.sixik.unigui.widgets.WidgetStyles;
 import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.containers.StackPanel;
 import dev.sixik.unigui.widgets.display.TextBlock;
-import dev.sixik.unigui.widgets.WidgetStyles;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
 
 /**
  * Lightweight transient message overlay.
@@ -71,7 +60,7 @@ public final class Toast extends Box implements OverlayHostAware {
     private float height = 34.0f;
     private float margin = 10.0f;
 
-        @AiDoc(summary = "Constructs an empty Toast widget initialized with default styling.")
+    @AiDoc(summary = "Constructs an empty Toast widget initialized with default styling.")
     @WikiMethod(summary = "<key:toast.method.ctorDefault>")
     public Toast() {
         applyComponentStyleDefaults(WidgetStyles.Toast.DEFAULT);
@@ -79,6 +68,16 @@ public final class Toast extends Box implements OverlayHostAware {
         visible(false);
         message.layout(style -> style.margin(8.0f, 6.0f).align(Alignment.STRETCH, Alignment.STRETCH));
         addChild(message);
+    }
+
+    @AiDoc(summary = "Constructs a Toast with the specified message text.")
+    @WikiMethod(summary = "<key:toast.method.ctorText>")
+    public Toast(
+            @WikiParameter(description = "<key:toast.param.text>")
+            String text
+    ) {
+        this();
+        text(text);
     }
 
     /**
@@ -91,17 +90,7 @@ public final class Toast extends Box implements OverlayHostAware {
         return WidgetStyles.Toast.DEFAULT;
     }
 
-        @AiDoc(summary = "Constructs a Toast with the specified message text.")
-    @WikiMethod(summary = "<key:toast.method.ctorText>")
-    public Toast(
-            @WikiParameter(description = "<key:toast.param.text>")
-            String text
-    ) {
-        this();
-        text(text);
-    }
-
-        @AiDoc(summary = "Returns the toast message text.")
+    @AiDoc(summary = "Returns the toast message text.")
     @WikiMethod(summary = "<key:toast.method.textGet>")
     @WikiReturn("<key:toast.return.text>")
     public String text() {
@@ -109,7 +98,7 @@ public final class Toast extends Box implements OverlayHostAware {
     }
 
     @XamlProperty(value = "text", category = "Content", defaultValue = "", description = "Toast message text.")
-        @AiDoc(summary = "Sets the toast message text.")
+    @AiDoc(summary = "Sets the toast message text.")
     @WikiMethod(summary = "<key:toast.method.textSet>")
     @WikiReturn("<key:toast.return.this>")
     public Toast text(
@@ -122,7 +111,7 @@ public final class Toast extends Box implements OverlayHostAware {
     }
 
     @XamlProperty(value = "duration", category = "Behavior", defaultValue = "2.5", description = "Toast lifetime in seconds; 0 keeps it open.")
-        @AiDoc(summary = "Sets the toast lifetime in seconds before auto-dismissal (0 keeps it open indefinitely).")
+    @AiDoc(summary = "Sets the toast lifetime in seconds before auto-dismissal (0 keeps it open indefinitely).")
     @WikiMethod(summary = "<key:toast.method.durationSet>")
     @WikiReturn("<key:toast.return.this>")
     public Toast duration(
@@ -133,14 +122,14 @@ public final class Toast extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Returns the toast lifetime in seconds.")
+    @AiDoc(summary = "Returns the toast lifetime in seconds.")
     @WikiMethod(summary = "<key:toast.method.durationGet>")
     @WikiReturn("<key:toast.return.duration>")
     public float duration() {
         return lifeSeconds;
     }
 
-        @AiDoc(summary = "Sets the preferred dimensions of the toast card in UI pixels.")
+    @AiDoc(summary = "Sets the preferred dimensions of the toast card in UI pixels.")
     @WikiMethod(summary = "<key:toast.method.preferredSize>")
     @WikiReturn("<key:toast.return.this>")
     public Toast preferredSize(
@@ -155,7 +144,7 @@ public final class Toast extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Returns the margin distance from host edges in UI pixels.")
+    @AiDoc(summary = "Returns the margin distance from host edges in UI pixels.")
     @WikiMethod(summary = "<key:toast.method.marginGet>")
     @WikiReturn("<key:toast.return.margin>")
     public float margin() {
@@ -163,7 +152,7 @@ public final class Toast extends Box implements OverlayHostAware {
     }
 
     @XamlProperty(value = "margin", category = "Layout", defaultValue = "10", description = "Distance from host edges in UI pixels.")
-        @AiDoc(summary = "Sets the margin distance from host edges in UI pixels.")
+    @AiDoc(summary = "Sets the margin distance from host edges in UI pixels.")
     @WikiMethod(summary = "<key:toast.method.marginSet>")
     @WikiReturn("<key:toast.return.this>")
     public Toast margin(
@@ -175,7 +164,7 @@ public final class Toast extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Updates message text and immediately displays the toast with animation.")
+    @AiDoc(summary = "Updates message text and immediately displays the toast with animation.")
     @WikiMethod(summary = "<key:toast.method.toast>")
     @WikiReturn("<key:toast.return.this>")
     public Toast toast(
@@ -186,7 +175,7 @@ public final class Toast extends Box implements OverlayHostAware {
         return show();
     }
 
-        @AiDoc(summary = "Shows the toast and resets its elapsed time counter.")
+    @AiDoc(summary = "Shows the toast and resets its elapsed time counter.")
     @WikiMethod(summary = "<key:toast.method.show>")
     @WikiReturn("<key:toast.return.this>")
     public Toast show() {
@@ -198,7 +187,7 @@ public final class Toast extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Hides the toast immediately.")
+    @AiDoc(summary = "Hides the toast immediately.")
     @WikiMethod(summary = "<key:toast.method.hide>")
     @WikiReturn("<key:toast.return.this>")
     public Toast hide() {
@@ -208,7 +197,7 @@ public final class Toast extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Returns true if the toast is currently visible and active.")
+    @AiDoc(summary = "Returns true if the toast is currently visible and active.")
     @WikiMethod(summary = "<key:toast.method.opened>")
     @WikiReturn("<key:toast.return.opened>")
     public boolean opened() {
@@ -242,7 +231,7 @@ public final class Toast extends Box implements OverlayHostAware {
     }
 
     @Override
-        @AiDoc(summary = "Positions the toast anchored to the bottom-right corner of the host container.")
+    @AiDoc(summary = "Positions the toast anchored to the bottom-right corner of the host container.")
     @WikiMethod(summary = "<key:toast.method.arrangeInHost>")
     public void arrangeInHost(
             @WikiParameter(description = "<key:toast.param.hostBounds>")

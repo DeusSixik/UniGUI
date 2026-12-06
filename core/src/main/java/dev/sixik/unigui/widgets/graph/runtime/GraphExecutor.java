@@ -6,13 +6,7 @@ import dev.sixik.unigui.api.docs.WikiPage;
 import dev.sixik.unigui.api.docs.WikiSection;
 import dev.sixik.unigui.widgets.graph.node.RerouteModule;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Исполнитель графа: ходит по exec-проводам и вычисляет data-входы по требованию.
@@ -62,39 +56,6 @@ public class GraphExecutor {
 
     private final Map<String, NodeBehavior> behaviors = new HashMap<>();
     private Trace trace;
-
-    /**
-     * Наблюдатель за ходом исполнения: отладчик записывает по нему, какие ноды отработали и что они выдали.
-     */
-    public interface Trace {
-        /**
-         * Нода отработала.
-         *
-         * @param node          нода
-         * @param pure          {@code true}, если это вычисление чистой ноды по запросу данных
-         * @param outputs       значения, которые нода выдала на выходы данных
-         * @param continuations выходы потока, по которым исполнение пошло дальше
-         */
-        void step(GraphModel.Node node, boolean pure, Map<String, Object> outputs, List<String> continuations);
-
-        /**
-         * Нода завершилась ошибкой.
-         *
-         * @param node    нода
-         * @param failure причина
-         */
-        default void failed(GraphModel.Node node, RuntimeException failure) {
-        }
-    }
-
-    /**
-     * @param trace наблюдатель или {@code null}
-     * @return этот исполнитель
-     */
-    public GraphExecutor trace(Trace trace) {
-        this.trace = trace;
-        return this;
-    }
     private int maxSteps = DEFAULT_MAX_STEPS;
 
     /**
@@ -105,6 +66,15 @@ public class GraphExecutor {
                 context -> context.output(RerouteModule.OUTPUT, context.input(RerouteModule.INPUT))));
         register(RerouteModule.FLOW_TYPE_ID, NodeBehavior.exec(
                 context -> context.continueWith(RerouteModule.OUTPUT)));
+    }
+
+    /**
+     * @param trace наблюдатель или {@code null}
+     * @return этот исполнитель
+     */
+    public GraphExecutor trace(Trace trace) {
+        this.trace = trace;
+        return this;
     }
 
     /**
@@ -177,6 +147,53 @@ public class GraphExecutor {
     }
 
     /**
+     * Проверяет граф: правила {@link GraphValidator} плюс поведения для всех типов нод.
+     *
+     * @param model модель графа
+     * @return проблемы
+     */
+    public List<GraphIssue> validate(GraphModel model) {
+        List<GraphIssue> issues = new ArrayList<>(GraphValidator.validate(model, node -> {
+            NodeBehavior behavior = behaviors.get(node.typeId());
+            return behavior != null && behavior.pure();
+        }));
+        for (GraphModel.Node node : model.nodes()) {
+            if (node.typeId().isEmpty()) {
+                issues.add(new GraphIssue(GraphIssue.Severity.WARNING, node.id(), "",
+                        "The node has no type, so it cannot run"));
+            } else if (!behaviors.containsKey(node.typeId())) {
+                issues.add(new GraphIssue(GraphIssue.Severity.ERROR, node.id(), "",
+                        "No behavior registered for node type '" + node.typeId() + "'"));
+            }
+        }
+        return issues;
+    }
+
+    /**
+     * Наблюдатель за ходом исполнения: отладчик записывает по нему, какие ноды отработали и что они выдали.
+     */
+    public interface Trace {
+        /**
+         * Нода отработала.
+         *
+         * @param node          нода
+         * @param pure          {@code true}, если это вычисление чистой ноды по запросу данных
+         * @param outputs       значения, которые нода выдала на выходы данных
+         * @param continuations выходы потока, по которым исполнение пошло дальше
+         */
+        void step(GraphModel.Node node, boolean pure, Map<String, Object> outputs, List<String> continuations);
+
+        /**
+         * Нода завершилась ошибкой.
+         *
+         * @param node    нода
+         * @param failure причина
+         */
+        default void failed(GraphModel.Node node, RuntimeException failure) {
+        }
+    }
+
+    /**
      * Запуск графа по нодам потока: можно исполнить одну ноду, продолжить до остановки или до конца.
      */
     public final class Run {
@@ -189,12 +206,16 @@ public class GraphExecutor {
             stack.push(start);
         }
 
-        /** @return {@code true}, когда исполнять больше нечего или запуск завершился ошибкой */
+        /**
+         * @return {@code true}, когда исполнять больше нечего или запуск завершился ошибкой
+         */
         public boolean finished() {
             return failed || stack.isEmpty();
         }
 
-        /** @return нода, которая исполнится следующей, или {@code null}, если запуск завершён */
+        /**
+         * @return нода, которая исполнится следующей, или {@code null}, если запуск завершён
+         */
         public GraphModel.Node next() {
             return failed ? null : stack.peek();
         }
@@ -227,9 +248,9 @@ public class GraphExecutor {
         /**
          * Исполняет ноды, пока запуск не кончится или очередная нода не потребует остановки.
          *
-         * @param pauseBefore   {@code true} для ноды, перед которой нужно остановиться
-         * @param checkFirst    проверять ли первую ноду; при продолжении после остановки её проверять нельзя, иначе
-         *                      запуск остановился бы на той же ноде снова
+         * @param pauseBefore {@code true} для ноды, перед которой нужно остановиться
+         * @param checkFirst  проверять ли первую ноду; при продолжении после остановки её проверять нельзя, иначе
+         *                    запуск остановился бы на той же ноде снова
          */
         public void resume(java.util.function.Predicate<GraphModel.Node> pauseBefore, boolean checkFirst) {
             boolean first = true;
@@ -240,33 +261,12 @@ public class GraphExecutor {
             }
         }
 
-        /** @return итог запуска; значения выходов нод потока на данный момент */
+        /**
+         * @return итог запуска; значения выходов нод потока на данный момент
+         */
         public GraphResult result() {
             return new GraphResult(execution.steps, execution.copyOutputs());
         }
-    }
-
-    /**
-     * Проверяет граф: правила {@link GraphValidator} плюс поведения для всех типов нод.
-     *
-     * @param model модель графа
-     * @return проблемы
-     */
-    public List<GraphIssue> validate(GraphModel model) {
-        List<GraphIssue> issues = new ArrayList<>(GraphValidator.validate(model, node -> {
-            NodeBehavior behavior = behaviors.get(node.typeId());
-            return behavior != null && behavior.pure();
-        }));
-        for (GraphModel.Node node : model.nodes()) {
-            if (node.typeId().isEmpty()) {
-                issues.add(new GraphIssue(GraphIssue.Severity.WARNING, node.id(), "",
-                        "The node has no type, so it cannot run"));
-            } else if (!behaviors.containsKey(node.typeId())) {
-                issues.add(new GraphIssue(GraphIssue.Severity.ERROR, node.id(), "",
-                        "No behavior registered for node type '" + node.typeId() + "'"));
-            }
-        }
-        return issues;
     }
 
     /**
@@ -322,7 +322,8 @@ public class GraphExecutor {
                     ? new HashMap<>() : execOutputs.computeIfAbsent(node.id(), id -> new LinkedHashMap<>()));
             invoke(behavior, context, node);
             pureCache.clear();
-            if (trace != null) trace.step(node, false, new LinkedHashMap<>(context.outputs), List.copyOf(context.continuations));
+            if (trace != null)
+                trace.step(node, false, new LinkedHashMap<>(context.outputs), List.copyOf(context.continuations));
             return context;
         }
 

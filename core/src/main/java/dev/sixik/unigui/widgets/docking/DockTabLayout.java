@@ -8,11 +8,11 @@ import dev.sixik.unigui.api.docs.AiDoc;
  * <p>Нулевая ширина означает, что вкладка не помещается (прокручена в переполнении) и не рисуется и не
  * ловит курсор.</p>
  *
- * @param index индекс вкладки в листе
- * @param pane панель, которой принадлежит вкладка
- * @param x левая граница в root-координатах
- * @param y верхняя граница в root-координатах
- * @param width ширина вкладки
+ * @param index  индекс вкладки в листе
+ * @param pane   панель, которой принадлежит вкладка
+ * @param x      левая граница в root-координатах
+ * @param y      верхняя граница в root-координатах
+ * @param width  ширина вкладки
  * @param height высота вкладки (высота полосы)
  */
 @AiDoc(summary = "Internal geometric layout record representing a single rendered tab in a docking tab strip."

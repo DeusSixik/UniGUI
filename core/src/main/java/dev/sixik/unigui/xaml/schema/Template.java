@@ -15,35 +15,9 @@ import java.util.Map;
  * получает собственные привязки, а закрытие экземпляра освобождает их.</p>
  */
 public final class Template {
-    /**
-     * Создаёт экземпляр шаблона; реализует загрузчик, потому что он знает схему, ресурсы и настройки.
-     */
-    @FunctionalInterface
-    public interface Instantiator {
-        /**
-         * @param overrides расширения, которые на время этого экземпляра заменяют одноимённые (например, {@code Item})
-         * @return новый экземпляр
-         */
-        Instance create(Map<String, MarkupExtension> overrides);
-    }
-
-    /**
-     * Один созданный из шаблона виджет вместе с освобождением его привязок.
-     *
-     * @param widget корень созданного поддерева
-     * @param closer освобождает привязки экземпляра
-     */
-    public record Instance(Widget widget, Runnable closer) implements AutoCloseable {
-        @Override
-        public void close() {
-            closer.run();
-        }
-    }
-
     private final UiNode node;
     private final SourceLocation location;
     private final Instantiator instantiator;
-
     /**
      * Создаёт шаблон.
      *
@@ -79,5 +53,30 @@ public final class Template {
      */
     public Instance instantiate(Map<String, MarkupExtension> overrides) {
         return instantiator.create(overrides);
+    }
+
+    /**
+     * Создаёт экземпляр шаблона; реализует загрузчик, потому что он знает схему, ресурсы и настройки.
+     */
+    @FunctionalInterface
+    public interface Instantiator {
+        /**
+         * @param overrides расширения, которые на время этого экземпляра заменяют одноимённые (например, {@code Item})
+         * @return новый экземпляр
+         */
+        Instance create(Map<String, MarkupExtension> overrides);
+    }
+
+    /**
+     * Один созданный из шаблона виджет вместе с освобождением его привязок.
+     *
+     * @param widget корень созданного поддерева
+     * @param closer освобождает привязки экземпляра
+     */
+    public record Instance(Widget widget, Runnable closer) implements AutoCloseable {
+        @Override
+        public void close() {
+            closer.run();
+        }
     }
 }

@@ -1,33 +1,25 @@
 package dev.sixik.unigui.widgets.feedback;
 
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.layout.LayoutSize;
 import dev.sixik.unigui.api.layout.Overflow;
 import dev.sixik.unigui.api.layout.PositionType;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
-import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.style.Style;
+import dev.sixik.unigui.api.widget.Visibility;
+import dev.sixik.unigui.widgets.WidgetStyles;
+import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
-
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
 import java.util.Iterator;
 import java.util.List;
-import dev.sixik.unigui.widgets.containers.Box;
-import dev.sixik.unigui.widgets.WidgetStyles;
 
 /**
  * Overlay host for transient notification cards.
@@ -64,12 +56,6 @@ import dev.sixik.unigui.widgets.WidgetStyles;
 )
 public class NotificationView extends Box implements OverlayHostAware {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.NOTIFICATION_VIEW;
-
-    public enum Placement {
-        TOP_RIGHT,
-        BOTTOM_RIGHT
-    }
-
     private final List<Toast> notifications = new ObjectArrayList<>();
     private String pendingText = "";
     private float defaultDurationSeconds = 3.5f;
@@ -77,13 +63,26 @@ public class NotificationView extends Box implements OverlayHostAware {
     private float margin = 10.0f;
     private int maxVisible = 3;
     private Placement placement = Placement.TOP_RIGHT;
-
-        @AiDoc(summary = "Constructs an empty NotificationView.")
+    @AiDoc(summary = "Constructs an empty NotificationView.")
     @WikiMethod(summary = "<key:notification.view.method.ctorDefault>")
     public NotificationView() {
         applyComponentStyleDefaults(WidgetStyles.Surface.UNSURFACED);
         layout(style -> style.position(PositionType.ABSOLUTE).overflow(Overflow.VISIBLE));
         visible(true);
+    }
+
+    @AiDoc(summary = "Constructs a NotificationView with an initial toast message.")
+    @WikiMethod(summary = "<key:notification.view.method.ctorText>")
+    public NotificationView(
+            @WikiParameter(description = "<key:notification.view.param.text>")
+            String text
+    ) {
+        this();
+        text(text);
+    }
+
+    private static float sanitizeDuration(float seconds) {
+        return Float.isFinite(seconds) ? Math.max(0.0f, seconds) : 3.5f;
     }
 
     /**
@@ -96,17 +95,7 @@ public class NotificationView extends Box implements OverlayHostAware {
         return WidgetStyles.Surface.UNSURFACED;
     }
 
-        @AiDoc(summary = "Constructs a NotificationView with an initial toast message.")
-    @WikiMethod(summary = "<key:notification.view.method.ctorText>")
-    public NotificationView(
-            @WikiParameter(description = "<key:notification.view.param.text>")
-            String text
-    ) {
-        this();
-        text(text);
-    }
-
-        @AiDoc(summary = "Returns the text of the latest notification.")
+    @AiDoc(summary = "Returns the text of the latest notification.")
     @WikiMethod(summary = "<key:notification.view.method.textGet>")
     @WikiReturn("<key:notification.view.return.text>")
     public String text() {
@@ -114,7 +103,7 @@ public class NotificationView extends Box implements OverlayHostAware {
     }
 
     @XamlProperty(value = "text", category = "Content", defaultValue = "", description = "Pending notification text used by show().")
-        @AiDoc(summary = "Queues a new notification with the given text.")
+    @AiDoc(summary = "Queues a new notification with the given text.")
     @WikiMethod(summary = "<key:notification.view.method.textSet>")
     @WikiReturn("<key:notification.view.return.this>")
     public NotificationView text(
@@ -126,7 +115,7 @@ public class NotificationView extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Returns the display duration in seconds for new notifications.")
+    @AiDoc(summary = "Returns the display duration in seconds for new notifications.")
     @WikiMethod(summary = "<key:notification.view.method.durationGet>")
     @WikiReturn("<key:notification.view.return.duration>")
     public float duration() {
@@ -134,7 +123,7 @@ public class NotificationView extends Box implements OverlayHostAware {
     }
 
     @XamlProperty(value = "duration", category = "Behavior", defaultValue = "3.5", description = "Default lifetime for newly created toasts.")
-        @AiDoc(summary = "Sets the display duration in seconds for new notifications.")
+    @AiDoc(summary = "Sets the display duration in seconds for new notifications.")
     @WikiMethod(summary = "<key:notification.view.method.durationSet>")
     @WikiReturn("<key:notification.view.return.this>")
     public NotificationView duration(
@@ -145,7 +134,7 @@ public class NotificationView extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Returns the vertical spacing between stacked notification cards in UI pixels.")
+    @AiDoc(summary = "Returns the vertical spacing between stacked notification cards in UI pixels.")
     @WikiMethod(summary = "<key:notification.view.method.spacingGet>")
     @WikiReturn("<key:notification.view.return.spacing>")
     public float spacing() {
@@ -153,7 +142,7 @@ public class NotificationView extends Box implements OverlayHostAware {
     }
 
     @XamlProperty(value = "spacing", category = "Layout", defaultValue = "8", description = "Vertical gap between visible notification cards.")
-        @AiDoc(summary = "Sets the vertical spacing between stacked notification cards.")
+    @AiDoc(summary = "Sets the vertical spacing between stacked notification cards.")
     @WikiMethod(summary = "<key:notification.view.method.spacingSet>")
     @WikiReturn("<key:notification.view.return.this>")
     public NotificationView spacing(
@@ -165,7 +154,7 @@ public class NotificationView extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Returns the margin distance from screen edges in UI pixels.")
+    @AiDoc(summary = "Returns the margin distance from screen edges in UI pixels.")
     @WikiMethod(summary = "<key:notification.view.method.marginGet>")
     @WikiReturn("<key:notification.view.return.margin>")
     public float margin() {
@@ -173,7 +162,7 @@ public class NotificationView extends Box implements OverlayHostAware {
     }
 
     @XamlProperty(value = "margin", category = "Layout", defaultValue = "10", description = "Distance from host edges in UI pixels.")
-        @AiDoc(summary = "Sets the margin distance from screen edges.")
+    @AiDoc(summary = "Sets the margin distance from screen edges.")
     @WikiMethod(summary = "<key:notification.view.method.marginSet>")
     @WikiReturn("<key:notification.view.return.this>")
     public NotificationView margin(
@@ -185,7 +174,7 @@ public class NotificationView extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Returns the maximum number of simultaneously visible notification cards.")
+    @AiDoc(summary = "Returns the maximum number of simultaneously visible notification cards.")
     @WikiMethod(summary = "<key:notification.view.method.maxVisibleGet>")
     @WikiReturn("<key:notification.view.return.maxVisible>")
     public int maxVisible() {
@@ -193,7 +182,7 @@ public class NotificationView extends Box implements OverlayHostAware {
     }
 
     @XamlProperty(value = "maxVisible", category = "Behavior", defaultValue = "3", description = "Maximum number of concurrently visible notification cards.")
-        @AiDoc(summary = "Sets the maximum number of simultaneously visible notification cards.")
+    @AiDoc(summary = "Sets the maximum number of simultaneously visible notification cards.")
     @WikiMethod(summary = "<key:notification.view.method.maxVisibleSet>")
     @WikiReturn("<key:notification.view.return.this>")
     public NotificationView maxVisible(
@@ -206,7 +195,7 @@ public class NotificationView extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Returns the screen corner/edge placement.")
+    @AiDoc(summary = "Returns the screen corner/edge placement.")
     @WikiMethod(summary = "<key:notification.view.method.placementGet>")
     @WikiReturn("<key:notification.view.return.placement>")
     public Placement placement() {
@@ -214,7 +203,7 @@ public class NotificationView extends Box implements OverlayHostAware {
     }
 
     @XamlProperty(value = "placement", category = "Layout", defaultValue = "top_right", description = "Host-relative notification stack placement.")
-        @AiDoc(summary = "Sets the screen corner/edge placement.")
+    @AiDoc(summary = "Sets the screen corner/edge placement.")
     @WikiMethod(summary = "<key:notification.view.method.placementSet>")
     @WikiReturn("<key:notification.view.return.this>")
     public NotificationView placement(
@@ -226,7 +215,7 @@ public class NotificationView extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Pushes a new text toast into the notification stack.")
+    @AiDoc(summary = "Pushes a new text toast into the notification stack.")
     @WikiMethod(summary = "<key:notification.view.method.toast>")
     @WikiReturn("<key:notification.view.return.this>")
     public NotificationView toast(
@@ -236,7 +225,7 @@ public class NotificationView extends Box implements OverlayHostAware {
         return notify(text);
     }
 
-        @AiDoc(summary = "Synonym pushing a new text toast into the notification stack.")
+    @AiDoc(summary = "Synonym pushing a new text toast into the notification stack.")
     @WikiMethod(summary = "<key:notification.view.method.notify>")
     @WikiReturn("<key:notification.view.return.this>")
     public NotificationView notify(
@@ -247,7 +236,7 @@ public class NotificationView extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Adds a custom Toast instance into the stack.")
+    @AiDoc(summary = "Adds a custom Toast instance into the stack.")
     @WikiMethod(summary = "<key:notification.view.method.addToast>")
     @WikiReturn("<key:notification.view.return.this>")
     public NotificationView addToast(
@@ -258,7 +247,7 @@ public class NotificationView extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Shows the notification view.")
+    @AiDoc(summary = "Shows the notification view.")
     @WikiMethod(summary = "<key:notification.view.method.show>")
     @WikiReturn("<key:notification.view.return.this>")
     public NotificationView show() {
@@ -271,7 +260,7 @@ public class NotificationView extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Hides the notification view.")
+    @AiDoc(summary = "Hides the notification view.")
     @WikiMethod(summary = "<key:notification.view.method.hide>")
     @WikiReturn("<key:notification.view.return.this>")
     public NotificationView hide() {
@@ -283,21 +272,21 @@ public class NotificationView extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Clears all active and pending notifications.")
+    @AiDoc(summary = "Clears all active and pending notifications.")
     @WikiMethod(summary = "<key:notification.view.method.clear>")
     @WikiReturn("<key:notification.view.return.this>")
     public NotificationView clear() {
         return hide();
     }
 
-        @AiDoc(summary = "Returns true if any notifications are currently active.")
+    @AiDoc(summary = "Returns true if any notifications are currently active.")
     @WikiMethod(summary = "<key:notification.view.method.opened>")
     @WikiReturn("<key:notification.view.return.opened>")
     public boolean opened() {
         return activeCount() > 0;
     }
 
-        @AiDoc(summary = "Returns the count of active notifications.")
+    @AiDoc(summary = "Returns the count of active notifications.")
     @WikiMethod(summary = "<key:notification.view.method.activeCount>")
     @WikiReturn("<key:notification.view.return.activeCount>")
     public int activeCount() {
@@ -308,7 +297,7 @@ public class NotificationView extends Box implements OverlayHostAware {
         return count;
     }
 
-        @AiDoc(summary = "Returns an unmodifiable list of active Toast instances.")
+    @AiDoc(summary = "Returns an unmodifiable list of active Toast instances.")
     @WikiMethod(summary = "<key:notification.view.method.notifications>")
     @WikiReturn("<key:notification.view.return.notifications>")
     public List<Toast> notifications() {
@@ -354,7 +343,7 @@ public class NotificationView extends Box implements OverlayHostAware {
     }
 
     @Override
-        @AiDoc(summary = "Arranges the notification cards within host boundaries according to placement.")
+    @AiDoc(summary = "Arranges the notification cards within host boundaries according to placement.")
     @WikiMethod(summary = "<key:notification.view.method.arrangeInHost>")
     public void arrangeInHost(
             @WikiParameter(description = "<key:notification.view.param.hostBounds>")
@@ -461,7 +450,8 @@ public class NotificationView extends Box implements OverlayHostAware {
         return visible;
     }
 
-    private static float sanitizeDuration(float seconds) {
-        return Float.isFinite(seconds) ? Math.max(0.0f, seconds) : 3.5f;
+    public enum Placement {
+        TOP_RIGHT,
+        BOTTOM_RIGHT
     }
 }

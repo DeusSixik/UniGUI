@@ -1,23 +1,15 @@
 package dev.sixik.unigui.widgets.feedback;
 
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.layout.LayoutContext;
-import dev.sixik.unigui.api.layout.LayoutSize;
-import dev.sixik.unigui.api.layout.PositionType;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.event.Event;
 import dev.sixik.unigui.api.event.EventPhase;
-import dev.sixik.unigui.api.event.PointerEvent;
 import dev.sixik.unigui.api.event.PointerPressedEvent;
 import dev.sixik.unigui.api.event.WidgetEvent;
 import dev.sixik.unigui.api.input.PointerButton;
+import dev.sixik.unigui.api.layout.LayoutContext;
+import dev.sixik.unigui.api.layout.LayoutSize;
+import dev.sixik.unigui.api.layout.PositionType;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
@@ -27,11 +19,11 @@ import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.api.widget.render.WidgetRender;
-import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.impl.layout.AbsoluteLayoutEngine;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.containers.PanelWidget;
 import dev.sixik.unigui.widgets.containers.StackPanel;
+import dev.sixik.unigui.xaml.XamlWidget;
 
 import java.util.IdentityHashMap;
 import java.util.Map;
@@ -76,12 +68,12 @@ public final class OverlayLayer extends PanelWidget {
     private WidgetRender modalScrimRenderer;
     private int nextOverlayZ = 1;
 
-        @AiDoc(summary = "Constructs an empty OverlayLayer.")
+    @AiDoc(summary = "Constructs an empty OverlayLayer.")
     @WikiMethod(summary = "<key:overlay.layer.method.ctorDefault>")
     public OverlayLayer() {
     }
 
-        @AiDoc(summary = "Constructs an OverlayLayer hosting the specified base content widget.")
+    @AiDoc(summary = "Constructs an OverlayLayer hosting the specified base content widget.")
     @WikiMethod(summary = "<key:overlay.layer.method.ctorContent>")
     public OverlayLayer(
             @WikiParameter(description = "<key:overlay.layer.param.content>")
@@ -91,42 +83,65 @@ public final class OverlayLayer extends PanelWidget {
         applyQueuedMutations();
     }
 
-        @AiDoc(summary = "Returns the primary base content widget hosted underneath all overlays.")
+    private static boolean isDescendantOrSelf(Widget widget, Widget ancestor) {
+        Widget current = widget;
+        while (current != null) {
+            if (current == ancestor) return true;
+            current = current.parent();
+        }
+        return false;
+    }
+
+    private static boolean isPopupInteractionTarget(Widget target, Popup popup) {
+        return isDescendantOrSelf(target, popup)
+                || isDescendantOrSelf(target, popup.anchor());
+    }
+
+    private static WindowWidget windowAncestor(Widget widget) {
+        Widget current = widget;
+        while (current != null) {
+            if (current instanceof WindowWidget window) return window;
+            current = current.parent();
+        }
+        return null;
+    }
+
+    @AiDoc(summary = "Returns the primary base content widget hosted underneath all overlays.")
     @WikiMethod(summary = "<key:overlay.layer.method.contentGet>")
     @WikiReturn("<key:overlay.layer.return.content>")
     public Widget content() {
         return content;
     }
 
-        @AiDoc(summary = "Returns the WindowManager controller governing floating windows.")
+    @AiDoc(summary = "Returns the WindowManager controller governing floating windows.")
     @WikiMethod(summary = "<key:overlay.layer.method.windows>")
     @WikiReturn("<key:overlay.layer.return.windowManager>")
     public WindowManager windows() {
         return windowManager;
     }
 
-        @AiDoc(summary = "Synonym returning the WindowManager controller.")
+    @AiDoc(summary = "Synonym returning the WindowManager controller.")
     @WikiMethod(summary = "<key:overlay.layer.method.windowManager>")
     @WikiReturn("<key:overlay.layer.return.windowManager>")
     public WindowManager windowManager() {
         return windowManager;
     }
 
-        @AiDoc(summary = "Returns the mutable background scrim tint color displayed beneath modal dialogs.")
+    @AiDoc(summary = "Returns the mutable background scrim tint color displayed beneath modal dialogs.")
     @WikiMethod(summary = "<key:overlay.layer.method.modalScrimColor>")
     @WikiReturn("<key:overlay.layer.return.modalScrimColor>")
     public MutableColor modalScrimColor() {
         return modalScrimColor;
     }
 
-        @AiDoc(summary = "Returns the custom modal scrim background renderer, or null if default.")
+    @AiDoc(summary = "Returns the custom modal scrim background renderer, or null if default.")
     @WikiMethod(summary = "<key:overlay.layer.method.modalScrimRendererGet>")
     @WikiReturn("<key:overlay.layer.return.modalScrimRenderer>")
     public WidgetRender modalScrimRenderer() {
         return modalScrimRenderer;
     }
 
-        @AiDoc(summary = "Sets a custom modal scrim background renderer.")
+    @AiDoc(summary = "Sets a custom modal scrim background renderer.")
     @WikiMethod(summary = "<key:overlay.layer.method.modalScrimRendererSet>")
     @WikiReturn("<key:overlay.layer.return.this>")
     public OverlayLayer modalScrimRenderer(
@@ -139,7 +154,7 @@ public final class OverlayLayer extends PanelWidget {
         return this;
     }
 
-        @AiDoc(summary = "Replaces the primary base content widget.")
+    @AiDoc(summary = "Replaces the primary base content widget.")
     @WikiMethod(summary = "<key:overlay.layer.method.contentSet>")
     @WikiReturn("<key:overlay.layer.return.this>")
     public OverlayLayer content(
@@ -157,7 +172,7 @@ public final class OverlayLayer extends PanelWidget {
         return this;
     }
 
-        @AiDoc(summary = "Adds a floating widget to the top of the overlay layer.")
+    @AiDoc(summary = "Adds a floating widget to the top of the overlay layer.")
     @WikiMethod(summary = "<key:overlay.layer.method.addOverlay>")
     @WikiReturn("<key:overlay.layer.return.this>")
     public OverlayLayer addOverlay(
@@ -177,7 +192,7 @@ public final class OverlayLayer extends PanelWidget {
         return this;
     }
 
-        @AiDoc(summary = "Removes a floating widget from the overlay layer.")
+    @AiDoc(summary = "Removes a floating widget from the overlay layer.")
     @WikiMethod(summary = "<key:overlay.layer.method.removeOverlay>")
     @WikiReturn("<key:overlay.layer.return.this>")
     public OverlayLayer removeOverlay(
@@ -194,7 +209,7 @@ public final class OverlayLayer extends PanelWidget {
         return this;
     }
 
-        @AiDoc(summary = "Removes all floating overlays currently displayed.")
+    @AiDoc(summary = "Removes all floating overlays currently displayed.")
     @WikiMethod(summary = "<key:overlay.layer.method.clearOverlays>")
     @WikiReturn("<key:overlay.layer.return.this>")
     public OverlayLayer clearOverlays() {
@@ -211,7 +226,7 @@ public final class OverlayLayer extends PanelWidget {
     }
 
     @Override
-        @AiDoc(summary = "Flushes pending overlay additions and removals immediately.")
+    @AiDoc(summary = "Flushes pending overlay additions and removals immediately.")
     @WikiMethod(summary = "<key:overlay.layer.method.applyQueuedMutations>")
     public void applyQueuedMutations() {
         super.applyQueuedMutations();
@@ -327,29 +342,6 @@ public final class OverlayLayer extends PanelWidget {
                 dismissable.dismiss();
             }
         }
-    }
-
-    private static boolean isDescendantOrSelf(Widget widget, Widget ancestor) {
-        Widget current = widget;
-        while (current != null) {
-            if (current == ancestor) return true;
-            current = current.parent();
-        }
-        return false;
-    }
-
-    private static boolean isPopupInteractionTarget(Widget target, Popup popup) {
-        return isDescendantOrSelf(target, popup)
-                || isDescendantOrSelf(target, popup.anchor());
-    }
-
-    private static WindowWidget windowAncestor(Widget widget) {
-        Widget current = widget;
-        while (current != null) {
-            if (current instanceof WindowWidget window) return window;
-            current = current.parent();
-        }
-        return null;
     }
 
     private void enforceOverlayOrder() {

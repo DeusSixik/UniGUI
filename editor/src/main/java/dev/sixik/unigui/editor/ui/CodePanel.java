@@ -46,6 +46,7 @@ final class CodePanel extends SessionPanel {
         editor.textColor().set(dev.sixik.unigui.editor.style.EditorStyles.TEXT_PRIMARY);
         editor.gutterColor().set(dev.sixik.unigui.editor.style.EditorStyles.BG_PANEL);
         editor.lineNumberColor().set(dev.sixik.unigui.editor.style.EditorStyles.TEXT_LABEL);
+        editor.codeTheme(dev.sixik.unigui.editor.style.EditorStyles.CODE_THEME);
         editor.onTextChanged(event -> {
             if (syncing) return;
             session().ifPresent(session -> session.replaceText(editor.text()));

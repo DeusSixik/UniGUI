@@ -51,11 +51,6 @@ public interface NodeGraphConnectionPolicy {
         return NodeGraphConnectionValidation.accepted();
     };
 
-    @AiDoc(summary = "Validates whether a connection can be established between source and target ports.")
-    @WikiMethod(summary = "<key:node.graph.connection.policy.method.validate>")
-    @WikiReturn("<key:node.graph.connection.policy.return.validation>")
-    NodeGraphConnectionValidation validate(@WikiParameter(name = "graph", description = "<key:node.graph.connection.policy.param.graph>") NodeGraph graph, @WikiParameter(name = "from", description = "<key:node.graph.connection.policy.param.from>") NodeGraphPortRef from, @WikiParameter(name = "to", description = "<key:node.graph.connection.policy.param.to>") NodeGraphPortRef to);
-
     private static boolean canStart(NodeGraphPortKind kind) {
         return kind == NodeGraphPortKind.OUTPUT || kind == NodeGraphPortKind.BIDIRECTIONAL;
     }
@@ -63,4 +58,9 @@ public interface NodeGraphConnectionPolicy {
     private static boolean canEnd(NodeGraphPortKind kind) {
         return kind == NodeGraphPortKind.INPUT || kind == NodeGraphPortKind.BIDIRECTIONAL;
     }
+
+    @AiDoc(summary = "Validates whether a connection can be established between source and target ports.")
+    @WikiMethod(summary = "<key:node.graph.connection.policy.method.validate>")
+    @WikiReturn("<key:node.graph.connection.policy.return.validation>")
+    NodeGraphConnectionValidation validate(@WikiParameter(name = "graph", description = "<key:node.graph.connection.policy.param.graph>") NodeGraph graph, @WikiParameter(name = "from", description = "<key:node.graph.connection.policy.param.from>") NodeGraphPortRef from, @WikiParameter(name = "to", description = "<key:node.graph.connection.policy.param.to>") NodeGraphPortRef to);
 }

@@ -1,13 +1,6 @@
 package dev.sixik.unigui.widgets.dnd;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.event.EventPhase;
 import dev.sixik.unigui.api.event.EventSubscription;
 import dev.sixik.unigui.api.math.ColorView;
@@ -18,11 +11,7 @@ import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.containers.PanelWidget;
 import dev.sixik.unigui.widgets.core.Orientation;
 
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -90,27 +79,6 @@ import java.util.function.Predicate;
 )
 public final class ReorderController {
     private static final float DEFAULT_THICKNESS = 2.0f;
-
-    /**
-     * Результат перестановки.
-     *
-     * @param container контейнер
-     * @param payload   payload жеста
-     * @param item      перемещаемый ребёнок контейнера или {@code null} для внешнего payload
-     * @param fromIndex прежний индекс или {@code -1} для внешнего payload
-     * @param toIndex   новый индекс среди детей контейнера (после удаления для внутреннего переноса)
-     */
-    @AiDoc(summary = "Event record describing reorder source, destination indices, and dragged item.")
-    public record ReorderEvent(Widget container, DragPayload payload, Widget item, int fromIndex, int toIndex) {
-        /**
-         * @return {@code true}, если переносили ребёнка этого же контейнера
-         */
-        @AiDoc(summary = "Returns true if the dragged item was an internal child of this container.")
-        public boolean internal() {
-            return fromIndex >= 0;
-        }
-    }
-
     private final Widget container;
     private final List<EventSubscription> subscriptions = new ArrayList<>(3);
     private final Set<String> acceptedTypes = new LinkedHashSet<>();
@@ -119,7 +87,9 @@ public final class ReorderController {
     private final MutableColor indicatorColor = new MutableColor(0.30f, 0.60f, 1.0f, 1.0f);
     private Orientation orientation = Orientation.VERTICAL;
     private Predicate<Widget> itemFilter = widget -> widget.visibility() != Visibility.COLLAPSED;
-    /** Optional validation of the proposed insertion, shared by preview and drop. */
+    /**
+     * Optional validation of the proposed insertion, shared by preview and drop.
+     */
     private Predicate<ReorderEvent> reorderRule;
     private boolean acceptAll = true;
     private boolean internalOnly;
@@ -127,7 +97,6 @@ public final class ReorderController {
     private boolean enabled = true;
     private float indicatorThickness = DEFAULT_THICKNESS;
     private float indicatorInset;
-
     private ReorderController(Widget container) {
         this.container = Objects.requireNonNull(container, "container");
         subscriptions.add(container.on(DragOverEvent.TYPE, this::onOver));
@@ -338,8 +307,6 @@ public final class ReorderController {
         subscriptions.clear();
     }
 
-    // -- обработка -----------------------------------------------------------------------------
-
     private void onOver(DragOverEvent event) {
         if (event.phase() == EventPhase.CAPTURE || event.isCancelled()) return;
         DragSession session = event.session();
@@ -352,6 +319,8 @@ public final class ReorderController {
         }
         event.accept(container);
     }
+
+    // -- обработка -----------------------------------------------------------------------------
 
     private void onDrop(DragDropEvent event) {
         if (event.phase() == EventPhase.CAPTURE) return;
@@ -374,7 +343,7 @@ public final class ReorderController {
     /**
      * Describes an insertion in container child coordinates.
      *
-     * @param session active drag
+     * @param session   active drag
      * @param insertion proposed item and indices
      * @return reorder proposal or result
      */
@@ -390,12 +359,6 @@ public final class ReorderController {
             if (!validator.test(payload)) return false;
         }
         return !internalOnly || itemOf(session.dragged()) != null;
-    }
-
-    private record Insertion(Widget item, int from, int raw, int to) {
-        boolean noop() {
-            return from >= 0 && to == from;
-        }
     }
 
     private Insertion insertion(DragSession session) {
@@ -476,6 +439,32 @@ public final class ReorderController {
             float y = containerBounds.y() + indicatorInset;
             float height = Math.max(0.0f, containerBounds.height() - indicatorInset * 2.0f);
             session.showIndicator(lineX - indicatorThickness * 0.5f, y, indicatorThickness, height, indicatorColor);
+        }
+    }
+
+    /**
+     * Результат перестановки.
+     *
+     * @param container контейнер
+     * @param payload   payload жеста
+     * @param item      перемещаемый ребёнок контейнера или {@code null} для внешнего payload
+     * @param fromIndex прежний индекс или {@code -1} для внешнего payload
+     * @param toIndex   новый индекс среди детей контейнера (после удаления для внутреннего переноса)
+     */
+    @AiDoc(summary = "Event record describing reorder source, destination indices, and dragged item.")
+    public record ReorderEvent(Widget container, DragPayload payload, Widget item, int fromIndex, int toIndex) {
+        /**
+         * @return {@code true}, если переносили ребёнка этого же контейнера
+         */
+        @AiDoc(summary = "Returns true if the dragged item was an internal child of this container.")
+        public boolean internal() {
+            return fromIndex >= 0;
+        }
+    }
+
+    private record Insertion(Widget item, int from, int raw, int to) {
+        boolean noop() {
+            return from >= 0 && to == from;
         }
     }
 }

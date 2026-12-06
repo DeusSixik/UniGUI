@@ -1,31 +1,24 @@
 package dev.sixik.unigui.widgets.feedback;
 
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.FrameContext;
+import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.RenderContext;
-import dev.sixik.unigui.api.style.StyleKeys;
 import dev.sixik.unigui.api.style.Style;
-import dev.sixik.unigui.api.widget.Visibility;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
-import dev.sixik.unigui.widgets.containers.Box;
-import dev.sixik.unigui.widgets.core.Orientation;
-import dev.sixik.unigui.widgets.WidgetStyles;
 import dev.sixik.unigui.api.style.StyleAnimationIds;
 import dev.sixik.unigui.api.style.StyleIds;
+import dev.sixik.unigui.api.style.StyleKeys;
+import dev.sixik.unigui.api.widget.Visibility;
+import dev.sixik.unigui.widgets.WidgetStyles;
+import dev.sixik.unigui.widgets.containers.Box;
+import dev.sixik.unigui.widgets.core.Orientation;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
 
 /**
  * Progress widget for operations with a measurable range.
@@ -59,46 +52,8 @@ import dev.sixik.unigui.api.style.StyleIds;
 @XamlWidget("ProgressBar")
 public class ProgressBar extends Box {
     public static final String STYLE_TYPE = StyleIds.Widget.PROGRESS_BAR;
-
-    public static final class StyleProperties {
-        public static final String TRACK_COLOR = StyleIds.Key.TRACK_COLOR;
-        public static final String ACCENT_COLOR = StyleIds.Key.ACCENT_COLOR;
-        public static final String THUMB_COLOR = StyleIds.Key.THUMB_COLOR;
-
-        private StyleProperties() {
-        }
-    }
-
-    public static final class AnimationProperties {
-        public static final String VALUE = StyleAnimationIds.Property.VALUE;
-        public static final String PROGRESS = StyleAnimationIds.Property.PROGRESS;
-        public static final String TRACK_COLOR = StyleAnimationIds.Property.TRACK_COLOR;
-        public static final String ACCENT_COLOR = StyleAnimationIds.Property.ACCENT_COLOR;
-        public static final String THUMB_COLOR = StyleAnimationIds.Property.THUMB_COLOR;
-        public static final String OPACITY = StyleAnimationIds.Property.OPACITY;
-        public static final String SCALE = StyleAnimationIds.Property.SCALE;
-        public static final java.util.List<String> ALL = StyleAnimationIds.Property.VALUE_CONTROL;
-
-        private AnimationProperties() {
-        }
-    }
-
-    public static final class AnimationEvents {
-        public static final String ON_VALUE_CHANGED = StyleAnimationIds.Event.ON_VALUE_CHANGED;
-        public static final String ON_FOCUS = StyleAnimationIds.Event.ON_FOCUS;
-        public static final String ON_BLUR = StyleAnimationIds.Event.ON_BLUR;
-        public static final String ON_HOVER = StyleAnimationIds.Event.ON_HOVER;
-        public static final String ON_PRESS = StyleAnimationIds.Event.ON_PRESS;
-        public static final String ON_RELEASE = StyleAnimationIds.Event.ON_RELEASE;
-        public static final java.util.List<String> ALL = StyleAnimationIds.Event.VALUE_CONTROL;
-
-        private AnimationEvents() {
-        }
-    }
-
     public static final float DEFAULT_PREFERRED_WIDTH = 120.0f;
     public static final float DEFAULT_PREFERRED_HEIGHT = 12.0f;
-
     private final MutableColor trackColor = new MutableColor(0.16f, 0.16f, 0.16f, 1.0f);
     private final MutableColor fillColor = new MutableColor(0.25f, 0.78f, 1.0f, 1.0f);
     private float preferredWidth = DEFAULT_PREFERRED_WIDTH;
@@ -110,14 +65,26 @@ public class ProgressBar extends Box {
     private boolean indeterminate;
     private float indeterminateOffset;
     private float indeterminateSpeed = 0.85f;
-
-        @AiDoc(summary = "Constructs a ProgressBar with default [0, 100] range and styling.")
+    @AiDoc(summary = "Constructs a ProgressBar with default [0, 100] range and styling.")
     @WikiMethod(summary = "<key:progress.bar.method.ctorDefault>")
     public ProgressBar() {
         boxVisualEnabled(false);
         applyComponentStyleDefaults(WidgetStyles.Surface.UNSURFACED);
         trackColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         fillColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
+    }
+
+    private static float clamp(float value, float min, float max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    private static float positiveOr(float value, float fallback) {
+        return Float.isFinite(value) && value > 0.0f ? value : fallback;
+    }
+
+    private static float wrap01(float value) {
+        if (!Float.isFinite(value)) return 0.0f;
+        return value - (float) Math.floor(value);
     }
 
     /**
@@ -130,7 +97,7 @@ public class ProgressBar extends Box {
         return WidgetStyles.Surface.UNSURFACED;
     }
 
-        @AiDoc(summary = "Returns the minimum progress value.")
+    @AiDoc(summary = "Returns the minimum progress value.")
     @WikiMethod(summary = "<key:progress.bar.method.minGet>")
     @WikiReturn("<key:progress.bar.return.min>")
     public float min() {
@@ -138,7 +105,7 @@ public class ProgressBar extends Box {
     }
 
     @XamlProperty(value = "min", category = "Behavior", defaultValue = "0", description = "Minimum progress value.")
-        @AiDoc(summary = "Sets the minimum progress value.")
+    @AiDoc(summary = "Sets the minimum progress value.")
     @WikiMethod(summary = "<key:progress.bar.method.minSet>")
     @WikiReturn("<key:progress.bar.return.this>")
     public ProgressBar min(
@@ -148,7 +115,7 @@ public class ProgressBar extends Box {
         return range(min, max);
     }
 
-        @AiDoc(summary = "Returns the maximum progress value.")
+    @AiDoc(summary = "Returns the maximum progress value.")
     @WikiMethod(summary = "<key:progress.bar.method.maxGet>")
     @WikiReturn("<key:progress.bar.return.max>")
     public float max() {
@@ -156,7 +123,7 @@ public class ProgressBar extends Box {
     }
 
     @XamlProperty(value = "max", category = "Behavior", defaultValue = "1", description = "Maximum progress value.")
-        @AiDoc(summary = "Sets the maximum progress value.")
+    @AiDoc(summary = "Sets the maximum progress value.")
     @WikiMethod(summary = "<key:progress.bar.method.maxSet>")
     @WikiReturn("<key:progress.bar.return.this>")
     public ProgressBar max(
@@ -166,7 +133,7 @@ public class ProgressBar extends Box {
         return range(min, max);
     }
 
-        @AiDoc(summary = "Sets both minimum and maximum bounds simultaneously.")
+    @AiDoc(summary = "Sets both minimum and maximum bounds simultaneously.")
     @WikiMethod(summary = "<key:progress.bar.method.range>")
     @WikiReturn("<key:progress.bar.return.this>")
     public ProgressBar range(
@@ -187,7 +154,7 @@ public class ProgressBar extends Box {
         return this;
     }
 
-        @AiDoc(summary = "Returns the current numeric progress value.")
+    @AiDoc(summary = "Returns the current numeric progress value.")
     @WikiMethod(summary = "<key:progress.bar.method.valueGet>")
     @WikiReturn("<key:progress.bar.return.value>")
     public float value() {
@@ -195,7 +162,7 @@ public class ProgressBar extends Box {
     }
 
     @XamlProperty(value = "value", category = "Behavior", defaultValue = "0", description = "Current progress value clamped to min/max.")
-        @AiDoc(summary = "Sets the current numeric progress value, clamped to [min, max].")
+    @AiDoc(summary = "Sets the current numeric progress value, clamped to [min, max].")
     @WikiMethod(summary = "<key:progress.bar.method.valueSet>")
     @WikiReturn("<key:progress.bar.return.this>")
     public ProgressBar value(
@@ -209,7 +176,7 @@ public class ProgressBar extends Box {
         return this;
     }
 
-        @AiDoc(summary = "Returns the normalized progress ratio between 0.0 and 1.0.")
+    @AiDoc(summary = "Returns the normalized progress ratio between 0.0 and 1.0.")
     @WikiMethod(summary = "<key:progress.bar.method.progressGet>")
     @WikiReturn("<key:progress.bar.return.progress>")
     public float progress() {
@@ -217,7 +184,7 @@ public class ProgressBar extends Box {
         return range == 0.0f ? 0.0f : clamp((value - min) / range, 0.0f, 1.0f);
     }
 
-        @AiDoc(summary = "Returns true if indeterminate animation mode is enabled.")
+    @AiDoc(summary = "Returns true if indeterminate animation mode is enabled.")
     @WikiMethod(summary = "<key:progress.bar.method.indeterminateGet>")
     @WikiReturn("<key:progress.bar.return.indeterminate>")
     public boolean indeterminate() {
@@ -225,7 +192,7 @@ public class ProgressBar extends Box {
     }
 
     @XamlProperty(value = "indeterminate", category = "Behavior", defaultValue = "false", description = "Whether the progress bar shows an indeterminate animation.")
-        @AiDoc(summary = "Enables or disables indeterminate continuous activity animation.")
+    @AiDoc(summary = "Enables or disables indeterminate continuous activity animation.")
     @WikiMethod(summary = "<key:progress.bar.method.indeterminateSet>")
     @WikiReturn("<key:progress.bar.return.this>")
     public ProgressBar indeterminate(
@@ -415,16 +382,39 @@ public class ProgressBar extends Box {
         invalidate(InvalidationFlags.VISUAL);
     }
 
-    private static float clamp(float value, float min, float max) {
-        return Math.max(min, Math.min(max, value));
+    public static final class StyleProperties {
+        public static final String TRACK_COLOR = StyleIds.Key.TRACK_COLOR;
+        public static final String ACCENT_COLOR = StyleIds.Key.ACCENT_COLOR;
+        public static final String THUMB_COLOR = StyleIds.Key.THUMB_COLOR;
+
+        private StyleProperties() {
+        }
     }
 
-    private static float positiveOr(float value, float fallback) {
-        return Float.isFinite(value) && value > 0.0f ? value : fallback;
+    public static final class AnimationProperties {
+        public static final String VALUE = StyleAnimationIds.Property.VALUE;
+        public static final String PROGRESS = StyleAnimationIds.Property.PROGRESS;
+        public static final String TRACK_COLOR = StyleAnimationIds.Property.TRACK_COLOR;
+        public static final String ACCENT_COLOR = StyleAnimationIds.Property.ACCENT_COLOR;
+        public static final String THUMB_COLOR = StyleAnimationIds.Property.THUMB_COLOR;
+        public static final String OPACITY = StyleAnimationIds.Property.OPACITY;
+        public static final String SCALE = StyleAnimationIds.Property.SCALE;
+        public static final java.util.List<String> ALL = StyleAnimationIds.Property.VALUE_CONTROL;
+
+        private AnimationProperties() {
+        }
     }
 
-    private static float wrap01(float value) {
-        if (!Float.isFinite(value)) return 0.0f;
-        return value - (float) Math.floor(value);
+    public static final class AnimationEvents {
+        public static final String ON_VALUE_CHANGED = StyleAnimationIds.Event.ON_VALUE_CHANGED;
+        public static final String ON_FOCUS = StyleAnimationIds.Event.ON_FOCUS;
+        public static final String ON_BLUR = StyleAnimationIds.Event.ON_BLUR;
+        public static final String ON_HOVER = StyleAnimationIds.Event.ON_HOVER;
+        public static final String ON_PRESS = StyleAnimationIds.Event.ON_PRESS;
+        public static final String ON_RELEASE = StyleAnimationIds.Event.ON_RELEASE;
+        public static final java.util.List<String> ALL = StyleAnimationIds.Event.VALUE_CONTROL;
+
+        private AnimationEvents() {
+        }
     }
 }

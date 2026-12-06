@@ -5,8 +5,8 @@ import dev.sixik.unigui.api.event.RoutableWidgetEvent;
 import dev.sixik.unigui.api.event.RoutedEventDispatcher;
 import dev.sixik.unigui.api.event.WidgetEvent;
 import dev.sixik.unigui.api.widget.Widget;
-
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
 import java.util.Collections;
 import java.util.List;
 
@@ -14,33 +14,6 @@ public final class DefaultRoutedEventDispatcher implements RoutedEventDispatcher
     public static final DefaultRoutedEventDispatcher INSTANCE = new DefaultRoutedEventDispatcher();
 
     private DefaultRoutedEventDispatcher() {
-    }
-
-    @Override
-    public boolean dispatch(WidgetEvent event) {
-        if (event == null || event.target() == null) {
-            return false;
-        }
-
-        if (!(event instanceof RoutableWidgetEvent routable)) {
-            event.target().handle(event);
-            return event.isCancelled();
-        }
-
-        List<Widget> route = routeToRoot(event.target());
-        if (route.isEmpty()) {
-            return false;
-        }
-
-        dispatchCapture(routable, event, route);
-        if (!event.isCancelled()) {
-            dispatchTarget(routable, event);
-        }
-        if (!event.isCancelled()) {
-            dispatchBubble(routable, event, route);
-        }
-
-        return event.isCancelled();
     }
 
     private static void dispatchCapture(RoutableWidgetEvent source, WidgetEvent rootEvent, List<Widget> route) {
@@ -90,5 +63,32 @@ public final class DefaultRoutedEventDispatcher implements RoutedEventDispatcher
         }
         Collections.reverse(route);
         return route;
+    }
+
+    @Override
+    public boolean dispatch(WidgetEvent event) {
+        if (event == null || event.target() == null) {
+            return false;
+        }
+
+        if (!(event instanceof RoutableWidgetEvent routable)) {
+            event.target().handle(event);
+            return event.isCancelled();
+        }
+
+        List<Widget> route = routeToRoot(event.target());
+        if (route.isEmpty()) {
+            return false;
+        }
+
+        dispatchCapture(routable, event, route);
+        if (!event.isCancelled()) {
+            dispatchTarget(routable, event);
+        }
+        if (!event.isCancelled()) {
+            dispatchBubble(routable, event, route);
+        }
+
+        return event.isCancelled();
     }
 }
