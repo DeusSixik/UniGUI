@@ -1,17 +1,9 @@
 package dev.sixik.unigui.widgets.feedback;
 
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.layout.LayoutSize;
 import dev.sixik.unigui.api.math.ColorView;
@@ -19,13 +11,13 @@ import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.RenderContext;
-import dev.sixik.unigui.api.style.StyleKeys;
 import dev.sixik.unigui.api.style.Style;
+import dev.sixik.unigui.api.style.StyleKeys;
 import dev.sixik.unigui.api.widget.Visibility;
+import dev.sixik.unigui.widgets.WidgetStyles;
+import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
-import dev.sixik.unigui.widgets.containers.Box;
-import dev.sixik.unigui.widgets.WidgetStyles;
 
 /**
  * Generic animated activity indicator.
@@ -67,7 +59,8 @@ public class LoadingIndicator extends Box {
     public static final float DEFAULT_PREFERRED_SIZE = 24.0f;
     public static final float DEFAULT_BAR_PREFERRED_WIDTH = 96.0f;
     public static final float DEFAULT_BAR_PREFERRED_HEIGHT = 8.0f;
-
+    private static final float TAU = (float) (Math.PI * 2.0);
+    private static final float PI = (float) Math.PI;
     private final MutableColor accentColor = new MutableColor(0.25f, 0.78f, 1.0f, 1.0f);
     private final MutableColor secondaryColor = new MutableColor(1.0f, 1.0f, 1.0f, 0.95f);
     private final MutableColor trackColor = new MutableColor(0.16f, 0.17f, 0.19f, 0.75f);
@@ -87,7 +80,7 @@ public class LoadingIndicator extends Box {
     private float preferredWidth = Float.NaN;
     private float preferredHeight = Float.NaN;
 
-        @AiDoc(summary = "Constructs a LoadingIndicator initialized with SPINNER mode and default styling.")
+    @AiDoc(summary = "Constructs a LoadingIndicator initialized with SPINNER mode and default styling.")
     @WikiMethod(summary = "<key:loading.indicator.method.ctorDefault>")
     public LoadingIndicator() {
         boxVisualEnabled(false);
@@ -95,6 +88,94 @@ public class LoadingIndicator extends Box {
         accentColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         secondaryColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         trackColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
+    }
+
+    private static float positiveOr(float value, float fallback) {
+        return Float.isFinite(value) && value > 0.0f ? value : fallback;
+    }
+
+    private static float wrap01(float value) {
+        if (!Float.isFinite(value)) return 0.0f;
+        float wrapped = value % 1.0f;
+        return wrapped < 0.0f ? wrapped + 1.0f : wrapped;
+    }
+
+    private static void strokeCircle(DrawScope draw, float centerX, float centerY, float radius,
+                                     int segments, ColorView color, float thickness) {
+        draw.pathClear();
+        for (int i = 0; i <= segments; i++) {
+            float a = i * TAU / segments;
+            draw.pathLineTo(centerX + cos(a) * radius, centerY + sin(a) * radius);
+        }
+        draw.pathStroke(color, false, thickness);
+    }
+
+    private static void strokeArc(DrawScope draw, float centerX, float centerY, float radius,
+                                  float minAngle, float maxAngle, int segments,
+                                  ColorView color, float thickness) {
+        draw.pathClear();
+        int count = Math.max(2, segments);
+        for (int i = 0; i < count; i++) {
+            float t = i / (float) (count - 1);
+            float a = minAngle + t * (maxAngle - minAngle);
+            draw.pathLineTo(centerX + cos(a) * radius, centerY + sin(a) * radius);
+        }
+        draw.pathStroke(color, false, thickness);
+    }
+
+    private static float sectionFillAlpha(float start, float a, float arcAngle) {
+        float value = 0.0f;
+        if (start > a && start < a + arcAngle) {
+            value = 1.0f - (start - a) / arcAngle;
+        } else if (start < a) {
+            value = 1.0f;
+        }
+        return 1.0f - value;
+    }
+
+    private static float sectionFadeAlpha(float start, float a, float arcAngle) {
+        float value = 0.0f;
+        if (start > a && start < a + arcAngle) {
+            value = 1.0f - (start - a) / arcAngle;
+        } else if (start < a) {
+            value = 1.0f;
+        }
+        return value;
+    }
+
+    private static boolean isInActiveWindow(int i, float nextDot, int active, int dots) {
+        float end = nextDot + active;
+        if (end < dots) {
+            return i > nextDot && i < end;
+        }
+        return i > nextDot || i < (end % dots);
+    }
+
+    private static int autoSegments(float radius, int requested) {
+        if (requested > 0) return Math.max(8, Math.min(96, requested));
+        return Math.max(12, Math.min(64, Math.round(radius * 1.6f)));
+    }
+
+    private static float wrapRadians(float value) {
+        float wrapped = value % TAU;
+        return wrapped < 0.0f ? wrapped + TAU : wrapped;
+    }
+
+    private static float sin(float value) {
+        return (float) Math.sin(value);
+    }
+
+    private static float cos(float value) {
+        return (float) Math.cos(value);
+    }
+
+    private static MutableColor colorWithAlpha(ColorView source, float alphaMultiplier) {
+        return new MutableColor(source.r(), source.g(), source.b(), source.a() * clamp01(alphaMultiplier));
+    }
+
+    private static float clamp01(float value) {
+        if (!Float.isFinite(value)) return 1.0f;
+        return Math.max(0.0f, Math.min(1.0f, value));
     }
 
     /**
@@ -107,7 +188,7 @@ public class LoadingIndicator extends Box {
         return WidgetStyles.Surface.UNSURFACED;
     }
 
-        @AiDoc(summary = "Returns the active display mode (SPINNER, BAR, PULSE, DOTS, etc.).")
+    @AiDoc(summary = "Returns the active display mode (SPINNER, BAR, PULSE, DOTS, etc.).")
     @WikiMethod(summary = "<key:loading.indicator.method.modeGet>")
     @WikiReturn("<key:loading.indicator.return.mode>")
     public Mode mode() {
@@ -115,7 +196,7 @@ public class LoadingIndicator extends Box {
     }
 
     @XamlProperty(value = "mode", category = "Behavior", defaultValue = "spinner", description = "Indicator rendering mode.")
-        @AiDoc(summary = "Sets the loading indicator display mode.")
+    @AiDoc(summary = "Sets the loading indicator display mode.")
     @WikiMethod(summary = "<key:loading.indicator.method.modeSet>")
     @WikiReturn("<key:loading.indicator.return.this>")
     public LoadingIndicator mode(
@@ -129,7 +210,7 @@ public class LoadingIndicator extends Box {
         return this;
     }
 
-        @AiDoc(summary = "Returns true if the animation is currently running.")
+    @AiDoc(summary = "Returns true if the animation is currently running.")
     @WikiMethod(summary = "<key:loading.indicator.method.runningGet>")
     @WikiReturn("<key:loading.indicator.return.running>")
     public boolean running() {
@@ -137,7 +218,7 @@ public class LoadingIndicator extends Box {
     }
 
     @XamlProperty(value = "running", category = "Behavior", defaultValue = "true", description = "Whether the indicator animation advances over time.")
-        @AiDoc(summary = "Starts or stops the animation.")
+    @AiDoc(summary = "Starts or stops the animation.")
     @WikiMethod(summary = "<key:loading.indicator.method.runningSet>")
     @WikiReturn("<key:loading.indicator.return.this>")
     public LoadingIndicator running(
@@ -150,21 +231,21 @@ public class LoadingIndicator extends Box {
         return this;
     }
 
-        @AiDoc(summary = "Starts the indicator animation.")
+    @AiDoc(summary = "Starts the indicator animation.")
     @WikiMethod(summary = "<key:loading.indicator.method.start>")
     @WikiReturn("<key:loading.indicator.return.this>")
     public LoadingIndicator start() {
         return running(true);
     }
 
-        @AiDoc(summary = "Stops the indicator animation.")
+    @AiDoc(summary = "Stops the indicator animation.")
     @WikiMethod(summary = "<key:loading.indicator.method.stop>")
     @WikiReturn("<key:loading.indicator.return.this>")
     public LoadingIndicator stop() {
         return running(false);
     }
 
-        @AiDoc(summary = "Returns the current animation phase normalized between 0.0 and 1.0.")
+    @AiDoc(summary = "Returns the current animation phase normalized between 0.0 and 1.0.")
     @WikiMethod(summary = "<key:loading.indicator.method.phaseGet>")
     @WikiReturn("<key:loading.indicator.return.phase>")
     public float phase() {
@@ -172,7 +253,7 @@ public class LoadingIndicator extends Box {
     }
 
     @XamlProperty(value = "phase", category = "Behavior", defaultValue = "0", description = "Initial animation phase in the 0..1 range.")
-        @AiDoc(summary = "Manually sets the animation phase value.")
+    @AiDoc(summary = "Manually sets the animation phase value.")
     @WikiMethod(summary = "<key:loading.indicator.method.phaseSet>")
     @WikiReturn("<key:loading.indicator.return.this>")
     public LoadingIndicator phase(
@@ -187,7 +268,7 @@ public class LoadingIndicator extends Box {
         return this;
     }
 
-        @AiDoc(summary = "Returns the animation speed multiplier.")
+    @AiDoc(summary = "Returns the animation speed multiplier.")
     @WikiMethod(summary = "<key:loading.indicator.method.speedGet>")
     @WikiReturn("<key:loading.indicator.return.speed>")
     public float speed() {
@@ -195,7 +276,7 @@ public class LoadingIndicator extends Box {
     }
 
     @XamlProperty(value = "speed", category = "Behavior", defaultValue = "1", description = "Animation speed multiplier.")
-        @AiDoc(summary = "Sets the animation speed multiplier.")
+    @AiDoc(summary = "Sets the animation speed multiplier.")
     @WikiMethod(summary = "<key:loading.indicator.method.speedSet>")
     @WikiReturn("<key:loading.indicator.return.this>")
     public LoadingIndicator speed(
@@ -209,7 +290,7 @@ public class LoadingIndicator extends Box {
         return this;
     }
 
-        @AiDoc(summary = "Returns the segment count for segmented styles.")
+    @AiDoc(summary = "Returns the segment count for segmented styles.")
     @WikiMethod(summary = "<key:loading.indicator.method.segmentsGet>")
     @WikiReturn("<key:loading.indicator.return.segments>")
     public int segments() {
@@ -217,7 +298,7 @@ public class LoadingIndicator extends Box {
     }
 
     @XamlProperty(value = "segments", category = "Appearance", defaultValue = "8", description = "Segment count for segmented spinner styles.")
-        @AiDoc(summary = "Sets the segment count for segmented styles.")
+    @AiDoc(summary = "Sets the segment count for segmented styles.")
     @WikiMethod(summary = "<key:loading.indicator.method.segmentsSet>")
     @WikiReturn("<key:loading.indicator.return.this>")
     public LoadingIndicator segments(
@@ -231,7 +312,7 @@ public class LoadingIndicator extends Box {
         return this;
     }
 
-        @AiDoc(summary = "Returns the active spinner style preset.")
+    @AiDoc(summary = "Returns the active spinner style preset.")
     @WikiMethod(summary = "<key:loading.indicator.method.spinnerStyleGet>")
     @WikiReturn("<key:loading.indicator.return.spinnerStyle>")
     public Spinner.Style spinnerStyle() {
@@ -239,7 +320,7 @@ public class LoadingIndicator extends Box {
     }
 
     @XamlProperty(value = "spinnerStyle", category = "Appearance", defaultValue = "default", description = "Visual style used when mode is spinner.")
-        @AiDoc(summary = "Sets the spinner style preset.")
+    @AiDoc(summary = "Sets the spinner style preset.")
     @WikiMethod(summary = "<key:loading.indicator.method.spinnerStyleSet>")
     @WikiReturn("<key:loading.indicator.return.this>")
     public LoadingIndicator spinnerStyle(
@@ -254,7 +335,7 @@ public class LoadingIndicator extends Box {
         return this;
     }
 
-        @AiDoc(summary = "Returns the total dot count for dotted styles.")
+    @AiDoc(summary = "Returns the total dot count for dotted styles.")
     @WikiMethod(summary = "<key:loading.indicator.method.dotsGet>")
     @WikiReturn("<key:loading.indicator.return.dots>")
     public int dots() {
@@ -262,7 +343,7 @@ public class LoadingIndicator extends Box {
     }
 
     @XamlProperty(value = "dots", category = "Appearance", defaultValue = "8", description = "Dot count for dotted loading styles.")
-        @AiDoc(summary = "Sets the total dot count for dotted styles.")
+    @AiDoc(summary = "Sets the total dot count for dotted styles.")
     @WikiMethod(summary = "<key:loading.indicator.method.dotsSet>")
     @WikiReturn("<key:loading.indicator.return.this>")
     public LoadingIndicator dots(
@@ -276,7 +357,7 @@ public class LoadingIndicator extends Box {
         return this;
     }
 
-        @AiDoc(summary = "Returns the active highlighted dot count.")
+    @AiDoc(summary = "Returns the active highlighted dot count.")
     @WikiMethod(summary = "<key:loading.indicator.method.activeDotsGet>")
     @WikiReturn("<key:loading.indicator.return.activeDots>")
     public int activeDots() {
@@ -284,7 +365,7 @@ public class LoadingIndicator extends Box {
     }
 
     @XamlProperty(value = "activeDots", category = "Appearance", defaultValue = "4", description = "Number of highlighted dots in dotted styles.")
-        @AiDoc(summary = "Sets the active highlighted dot count.")
+    @AiDoc(summary = "Sets the active highlighted dot count.")
     @WikiMethod(summary = "<key:loading.indicator.method.activeDotsSet>")
     @WikiReturn("<key:loading.indicator.return.this>")
     public LoadingIndicator activeDots(
@@ -298,7 +379,7 @@ public class LoadingIndicator extends Box {
         return this;
     }
 
-        @AiDoc(summary = "Returns the arc count for multi-arc styles.")
+    @AiDoc(summary = "Returns the arc count for multi-arc styles.")
     @WikiMethod(summary = "<key:loading.indicator.method.arcsGet>")
     @WikiReturn("<key:loading.indicator.return.arcs>")
     public int arcs() {
@@ -306,7 +387,7 @@ public class LoadingIndicator extends Box {
     }
 
     @XamlProperty(value = "arcs", category = "Appearance", defaultValue = "3", description = "Arc count for multi-arc spinner styles.")
-        @AiDoc(summary = "Sets the arc count for multi-arc styles.")
+    @AiDoc(summary = "Sets the arc count for multi-arc styles.")
     @WikiMethod(summary = "<key:loading.indicator.method.arcsSet>")
     @WikiReturn("<key:loading.indicator.return.this>")
     public LoadingIndicator arcs(
@@ -320,7 +401,7 @@ public class LoadingIndicator extends Box {
         return this;
     }
 
-        @AiDoc(summary = "Returns the stroke thickness in UI pixels.")
+    @AiDoc(summary = "Returns the stroke thickness in UI pixels.")
     @WikiMethod(summary = "<key:loading.indicator.method.thicknessGet>")
     @WikiReturn("<key:loading.indicator.return.thickness>")
     public float thickness() {
@@ -328,7 +409,7 @@ public class LoadingIndicator extends Box {
     }
 
     @XamlProperty(value = "thickness", category = "Appearance", defaultValue = "3", description = "Stroke thickness in UI pixels.")
-        @AiDoc(summary = "Sets the stroke thickness in UI pixels.")
+    @AiDoc(summary = "Sets the stroke thickness in UI pixels.")
     @WikiMethod(summary = "<key:loading.indicator.method.thicknessSet>")
     @WikiReturn("<key:loading.indicator.return.this>")
     public LoadingIndicator thickness(
@@ -342,7 +423,7 @@ public class LoadingIndicator extends Box {
         return this;
     }
 
-        @AiDoc(summary = "Returns the explicit indicator radius in UI pixels, or 0 if auto-computed.")
+    @AiDoc(summary = "Returns the explicit indicator radius in UI pixels, or 0 if auto-computed.")
     @WikiMethod(summary = "<key:loading.indicator.method.radiusGet>")
     @WikiReturn("<key:loading.indicator.return.radius>")
     public float radius() {
@@ -350,7 +431,7 @@ public class LoadingIndicator extends Box {
     }
 
     @XamlProperty(value = "radius", category = "Appearance", defaultValue = "0", description = "Explicit indicator radius; 0 derives it from bounds.")
-        @AiDoc(summary = "Sets an explicit indicator radius in UI pixels.")
+    @AiDoc(summary = "Sets an explicit indicator radius in UI pixels.")
     @WikiMethod(summary = "<key:loading.indicator.method.radiusSet>")
     @WikiReturn("<key:loading.indicator.return.this>")
     public LoadingIndicator radius(
@@ -364,7 +445,7 @@ public class LoadingIndicator extends Box {
         return this;
     }
 
-        @AiDoc(summary = "Returns the arc sweep angle in radians.")
+    @AiDoc(summary = "Returns the arc sweep angle in radians.")
     @WikiMethod(summary = "<key:loading.indicator.method.angleGet>")
     @WikiReturn("<key:loading.indicator.return.angle>")
     public float angle() {
@@ -372,7 +453,7 @@ public class LoadingIndicator extends Box {
     }
 
     @XamlProperty(value = "angle", category = "Appearance", defaultValue = "4.555", description = "Arc sweep angle in radians for arc-based styles.")
-        @AiDoc(summary = "Sets the arc sweep angle in radians.")
+    @AiDoc(summary = "Sets the arc sweep angle in radians.")
     @WikiMethod(summary = "<key:loading.indicator.method.angleSet>")
     @WikiReturn("<key:loading.indicator.return.this>")
     public LoadingIndicator angle(
@@ -386,7 +467,7 @@ public class LoadingIndicator extends Box {
         return this;
     }
 
-        @AiDoc(summary = "Sets both preferred width and height simultaneously in UI pixels.")
+    @AiDoc(summary = "Sets both preferred width and height simultaneously in UI pixels.")
     @WikiMethod(summary = "<key:loading.indicator.method.indicatorSize>")
     @WikiReturn("<key:loading.indicator.return.this>")
     public LoadingIndicator indicatorSize(
@@ -397,7 +478,7 @@ public class LoadingIndicator extends Box {
         return preferredSize(normalized, normalized);
     }
 
-        @AiDoc(summary = "Returns the preferred indicator width.")
+    @AiDoc(summary = "Returns the preferred indicator width.")
     @WikiMethod(summary = "<key:loading.indicator.method.preferredWidthGet>")
     @WikiReturn("<key:loading.indicator.return.preferredWidth>")
     public float preferredWidth() {
@@ -405,7 +486,7 @@ public class LoadingIndicator extends Box {
     }
 
     @XamlProperty(value = "preferredWidth", category = "Layout", defaultValue = "24", description = "Intrinsic indicator width before layout constraints are applied.")
-        @AiDoc(summary = "Sets the preferred indicator width in UI pixels.")
+    @AiDoc(summary = "Sets the preferred indicator width in UI pixels.")
     @WikiMethod(summary = "<key:loading.indicator.method.preferredWidthSet>")
     @WikiReturn("<key:loading.indicator.return.this>")
     public LoadingIndicator preferredWidth(
@@ -419,7 +500,7 @@ public class LoadingIndicator extends Box {
         return this;
     }
 
-        @AiDoc(summary = "Returns the preferred indicator height.")
+    @AiDoc(summary = "Returns the preferred indicator height.")
     @WikiMethod(summary = "<key:loading.indicator.method.preferredHeightGet>")
     @WikiReturn("<key:loading.indicator.return.preferredHeight>")
     public float preferredHeight() {
@@ -427,7 +508,7 @@ public class LoadingIndicator extends Box {
     }
 
     @XamlProperty(value = "preferredHeight", category = "Layout", defaultValue = "24", description = "Intrinsic indicator height before layout constraints are applied.")
-        @AiDoc(summary = "Sets the preferred indicator height in UI pixels.")
+    @AiDoc(summary = "Sets the preferred indicator height in UI pixels.")
     @WikiMethod(summary = "<key:loading.indicator.method.preferredHeightSet>")
     @WikiReturn("<key:loading.indicator.return.this>")
     public LoadingIndicator preferredHeight(
@@ -441,7 +522,7 @@ public class LoadingIndicator extends Box {
         return this;
     }
 
-        @AiDoc(summary = "Sets independent preferred width and height.")
+    @AiDoc(summary = "Sets independent preferred width and height.")
     @WikiMethod(summary = "<key:loading.indicator.method.preferredSize>")
     @WikiReturn("<key:loading.indicator.return.this>")
     public LoadingIndicator preferredSize(
@@ -453,7 +534,7 @@ public class LoadingIndicator extends Box {
         return preferredWidth(width).preferredHeight(height);
     }
 
-        @AiDoc(summary = "Resets dimensions to the default preferred size for the current mode.")
+    @AiDoc(summary = "Resets dimensions to the default preferred size for the current mode.")
     @WikiMethod(summary = "<key:loading.indicator.method.useDefaultPreferredSize>")
     @WikiReturn("<key:loading.indicator.return.this>")
     public LoadingIndicator useDefaultPreferredSize() {
@@ -464,21 +545,21 @@ public class LoadingIndicator extends Box {
         return this;
     }
 
-        @AiDoc(summary = "Returns the primary accent color.")
+    @AiDoc(summary = "Returns the primary accent color.")
     @WikiMethod(summary = "<key:loading.indicator.method.accentColor>")
     @WikiReturn("<key:loading.indicator.return.accentColor>")
     public MutableColor accentColor() {
         return accentColor;
     }
 
-        @AiDoc(summary = "Returns the secondary highlight color.")
+    @AiDoc(summary = "Returns the secondary highlight color.")
     @WikiMethod(summary = "<key:loading.indicator.method.secondaryColor>")
     @WikiReturn("<key:loading.indicator.return.secondaryColor>")
     public MutableColor secondaryColor() {
         return secondaryColor;
     }
 
-        @AiDoc(summary = "Returns the background track color.")
+    @AiDoc(summary = "Returns the background track color.")
     @WikiMethod(summary = "<key:loading.indicator.method.trackColor>")
     @WikiReturn("<key:loading.indicator.return.trackColor>")
     public MutableColor trackColor() {
@@ -510,9 +591,6 @@ public class LoadingIndicator extends Box {
         accentColor.set(styleValue(StyleKeys.ACCENT_COLOR, accentColor));
         trackColor.set(styleValue(StyleKeys.TRACK_COLOR, trackColor));
     }
-
-    private static final float TAU = (float) (Math.PI * 2.0);
-    private static final float PI = (float) Math.PI;
 
     @Override
     protected void renderContent(RenderContext context) {
@@ -856,94 +934,6 @@ public class LoadingIndicator extends Box {
 
     private float defaultPreferredHeight() {
         return mode == Mode.BAR ? DEFAULT_BAR_PREFERRED_HEIGHT : DEFAULT_PREFERRED_SIZE;
-    }
-
-    private static float positiveOr(float value, float fallback) {
-        return Float.isFinite(value) && value > 0.0f ? value : fallback;
-    }
-
-    private static float wrap01(float value) {
-        if (!Float.isFinite(value)) return 0.0f;
-        float wrapped = value % 1.0f;
-        return wrapped < 0.0f ? wrapped + 1.0f : wrapped;
-    }
-
-    private static void strokeCircle(DrawScope draw, float centerX, float centerY, float radius,
-                                     int segments, ColorView color, float thickness) {
-        draw.pathClear();
-        for (int i = 0; i <= segments; i++) {
-            float a = i * TAU / segments;
-            draw.pathLineTo(centerX + cos(a) * radius, centerY + sin(a) * radius);
-        }
-        draw.pathStroke(color, false, thickness);
-    }
-
-    private static void strokeArc(DrawScope draw, float centerX, float centerY, float radius,
-                                  float minAngle, float maxAngle, int segments,
-                                  ColorView color, float thickness) {
-        draw.pathClear();
-        int count = Math.max(2, segments);
-        for (int i = 0; i < count; i++) {
-            float t = i / (float) (count - 1);
-            float a = minAngle + t * (maxAngle - minAngle);
-            draw.pathLineTo(centerX + cos(a) * radius, centerY + sin(a) * radius);
-        }
-        draw.pathStroke(color, false, thickness);
-    }
-
-    private static float sectionFillAlpha(float start, float a, float arcAngle) {
-        float value = 0.0f;
-        if (start > a && start < a + arcAngle) {
-            value = 1.0f - (start - a) / arcAngle;
-        } else if (start < a) {
-            value = 1.0f;
-        }
-        return 1.0f - value;
-    }
-
-    private static float sectionFadeAlpha(float start, float a, float arcAngle) {
-        float value = 0.0f;
-        if (start > a && start < a + arcAngle) {
-            value = 1.0f - (start - a) / arcAngle;
-        } else if (start < a) {
-            value = 1.0f;
-        }
-        return value;
-    }
-
-    private static boolean isInActiveWindow(int i, float nextDot, int active, int dots) {
-        float end = nextDot + active;
-        if (end < dots) {
-            return i > nextDot && i < end;
-        }
-        return i > nextDot || i < (end % dots);
-    }
-
-    private static int autoSegments(float radius, int requested) {
-        if (requested > 0) return Math.max(8, Math.min(96, requested));
-        return Math.max(12, Math.min(64, Math.round(radius * 1.6f)));
-    }
-
-    private static float wrapRadians(float value) {
-        float wrapped = value % TAU;
-        return wrapped < 0.0f ? wrapped + TAU : wrapped;
-    }
-
-    private static float sin(float value) {
-        return (float) Math.sin(value);
-    }
-
-    private static float cos(float value) {
-        return (float) Math.cos(value);
-    }
-
-    private static MutableColor colorWithAlpha(ColorView source, float alphaMultiplier) {
-        return new MutableColor(source.r(), source.g(), source.b(), source.a() * clamp01(alphaMultiplier));
-    }
-
-    private static float clamp01(float value) {
-        if (!Float.isFinite(value)) return 1.0f;
-        return Math.max(0.0f, Math.min(1.0f, value));
     }
 
     public enum Mode {

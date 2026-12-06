@@ -152,6 +152,41 @@ class EditorSnapshotsTest {
         snap(UiEditorScreen.createScreen().root(), "screen-code", "code");
     }
 
+    /** Сфокусированный редактор кода: подсветка текущей строки и рамки вокруг парных скобок у каретки. */
+    @Test
+    void codeEditorFocused() throws IOException {
+        String code = String.join("\n", "void main() {", "    if (ready(items[0])) {", "        run(\"go\", 42); // start",
+                "    }", "}", "");
+        dev.sixik.unigui.widgets.interaction.CodeEditor editor = new dev.sixik.unigui.widgets.interaction.CodeEditor(code);
+        editor.language(dev.sixik.unigui.widgets.interaction.KeywordLanguage.builder("snapshot-script")
+                .keywords("if", "return").types("void").lineComment("//").build());
+        SnapshotRenderer renderer = new SnapshotRenderer(editor, 420.0f, 140.0f, SCALE);
+        renderer.settle(2);
+        renderer.context().focusManager().requestFocus(editor);
+        // Каретка между "))": скобка после каретки важнее, поэтому подсвечивается пара условия if.
+        editor.cursorIndex(code.indexOf("])") + 2);
+        renderer.settle(2);
+        Path file = OUT.resolve("code-editor-focused.png");
+        renderer.write(file);
+        assertTrue(Files.size(file) > 0, "the snapshot was written");
+    }
+
+    /** JSON через реестр языков: ключи, строки, числа, константы и ошибка автопроверки на висячей запятой. */
+    @Test
+    void codeEditorJson() throws IOException {
+        String code = String.join("\n", "{", "  // pack settings", "  \"name\": \"Recipe Machine\",",
+                "  \"version\": 3,", "  \"enabled\": true,", "  \"tags\": [\"ui\", null],", "}", "");
+        dev.sixik.unigui.widgets.interaction.CodeEditor editor = new dev.sixik.unigui.widgets.interaction.CodeEditor(code);
+        editor.validationDelayMs(0);
+        editor.languageName("json");
+        SnapshotRenderer renderer = new SnapshotRenderer(editor, 420.0f, 150.0f, SCALE);
+        renderer.settle(3);
+        assertTrue(!editor.diagnostics().isEmpty(), "the trailing comma is reported without validateCode()");
+        Path file = OUT.resolve("code-editor-json.png");
+        renderer.write(file);
+        assertTrue(Files.size(file) > 0, "the snapshot was written");
+    }
+
     @Test
     void componentEditor() throws IOException {
         snap(UiEditorScreen.createComponentScreen().root(), "component");

@@ -1,84 +1,38 @@
 package dev.sixik.unigui.widgets.feedback;
 
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
 import dev.sixik.unigui.api.core.InvalidationFlags;
-import dev.sixik.unigui.api.style.Style;
 import dev.sixik.unigui.api.core.UIContext;
-import dev.sixik.unigui.api.event.Event;
-import dev.sixik.unigui.api.event.EventPhase;
-import dev.sixik.unigui.api.event.EventListener;
-import dev.sixik.unigui.api.event.EventSubscription;
-import dev.sixik.unigui.api.event.ModalClosedEvent;
-import dev.sixik.unigui.api.event.ModalOpenedEvent;
-import dev.sixik.unigui.api.event.PointerEvent;
-import dev.sixik.unigui.api.event.PointerMovedEvent;
-import dev.sixik.unigui.api.event.PointerPressedEvent;
-import dev.sixik.unigui.api.event.PointerReleasedEvent;
-import dev.sixik.unigui.api.event.WindowActivatedEvent;
-import dev.sixik.unigui.api.event.WindowClosedEvent;
-import dev.sixik.unigui.api.event.WindowDeactivatedEvent;
-import dev.sixik.unigui.api.event.WindowMoveEndedEvent;
-import dev.sixik.unigui.api.event.WindowMovedEvent;
-import dev.sixik.unigui.api.event.WindowMoveStartedEvent;
-import dev.sixik.unigui.api.event.WindowOpenedEvent;
-import dev.sixik.unigui.api.event.WindowResizeEndedEvent;
-import dev.sixik.unigui.api.event.WindowResizedEvent;
-import dev.sixik.unigui.api.event.WindowResizeStartedEvent;
+import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.input.MouseCursor;
 import dev.sixik.unigui.api.input.PointerButton;
-import dev.sixik.unigui.api.layout.EdgeInsets;
-import dev.sixik.unigui.api.layout.LayoutContext;
-import dev.sixik.unigui.api.layout.LayoutSize;
-import dev.sixik.unigui.api.layout.Overflow;
-import dev.sixik.unigui.impl.layout.AbsoluteLayoutEngine;
-import dev.sixik.unigui.api.layout.PositionType;
+import dev.sixik.unigui.api.layout.*;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.render.UiIcon;
+import dev.sixik.unigui.api.style.Style;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
+import dev.sixik.unigui.impl.layout.AbsoluteLayoutEngine;
 import dev.sixik.unigui.impl.text.TextEngine;
-
-import java.util.Objects;
-import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.WidgetStyles;
+import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.containers.ScrollView;
 import dev.sixik.unigui.widgets.containers.StackPanel;
-import dev.sixik.unigui.api.math.ColorView;
-import dev.sixik.unigui.widgets.docking.DockChrome;
-import dev.sixik.unigui.widgets.docking.DockColor;
-import dev.sixik.unigui.widgets.docking.DockPane;
-import dev.sixik.unigui.widgets.docking.DockPolicy;
-import dev.sixik.unigui.widgets.docking.DockTheme;
-import dev.sixik.unigui.widgets.docking.ResizeGripStyle;
-import dev.sixik.unigui.widgets.docking.DockPaneKind;
-import dev.sixik.unigui.widgets.docking.DockingRoot;
 import dev.sixik.unigui.widgets.data.VirtualTableView;
 import dev.sixik.unigui.widgets.display.TextWidget;
-import dev.sixik.unigui.widgets.interaction.Button;
-import dev.sixik.unigui.widgets.interaction.ColorPicker;
-import dev.sixik.unigui.widgets.interaction.ComboBox;
-import dev.sixik.unigui.widgets.interaction.DatePicker;
-import dev.sixik.unigui.widgets.interaction.ScrollBar;
-import dev.sixik.unigui.widgets.interaction.Slider;
-import dev.sixik.unigui.widgets.interaction.TextInput;
+import dev.sixik.unigui.widgets.docking.*;
+import dev.sixik.unigui.widgets.interaction.*;
 import dev.sixik.unigui.widgets.navigation.TreeView;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
+
+import java.util.Objects;
 
 /**
  * Retained overlay window/dialog shell hosted by {@link OverlayLayer}.
@@ -131,6 +85,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
     private final MutableColor headerColor = new MutableColor(0.0f, 0.0f, 0.0f, 0.0f);
     private final MutableColor headerSeparatorColor = new MutableColor(0.0f, 0.0f, 0.0f, 0.0f);
     private final MutableColor titleColor = new MutableColor(0.0f, 0.0f, 0.0f, 0.0f);
+    private final MutableRect hostBounds = new MutableRect();
     private DockTheme theme;
     private UiIcon icon = UiIcon.NONE;
     private String title = "";
@@ -186,9 +141,8 @@ public class WindowWidget extends Box implements OverlayHostAware {
     private float resizeStartY;
     private float resizeStartWidth;
     private float resizeStartHeight;
-    private final MutableRect hostBounds = new MutableRect();
 
-        @AiDoc(summary = "Constructs an empty WindowWidget with default title and dimensions.")
+    @AiDoc(summary = "Constructs an empty WindowWidget with default title and dimensions.")
     @WikiMethod(summary = "<key:window.widget.method.ctorDefault>")
     public WindowWidget() {
         applyComponentStyleDefaults(WidgetStyles.Window.DEFAULT);
@@ -227,17 +181,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
         visible(false);
     }
 
-    /**
-     * Возвращает стандартный стиль поверхности окна, уступающий стилям темы и экземпляра.
-     *
-     * @return стандартные значения оформления окна
-     */
-    @Override
-    protected Style defaultStyle() {
-        return WidgetStyles.Window.DEFAULT;
-    }
-
-        @AiDoc(summary = "Constructs a WindowWidget with a plain-text title and hosted content widget.")
+    @AiDoc(summary = "Constructs a WindowWidget with a plain-text title and hosted content widget.")
     @WikiMethod(summary = "<key:window.widget.method.ctorTitleContent>")
     public WindowWidget(
             @WikiParameter(description = "<key:window.widget.param.title>")
@@ -250,7 +194,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
         content(content);
     }
 
-        @AiDoc(summary = "Constructs a WindowWidget with a RichText formatted title and hosted content.")
+    @AiDoc(summary = "Constructs a WindowWidget with a RichText formatted title and hosted content.")
     @WikiMethod(summary = "<key:window.widget.method.ctorRichTitleContent>")
     public WindowWidget(
             @WikiParameter(description = "<key:window.widget.param.richTitle>")
@@ -263,7 +207,29 @@ public class WindowWidget extends Box implements OverlayHostAware {
         content(content);
     }
 
-        @AiDoc(summary = "Returns the window title string.")
+    private static boolean contains(RectView bounds, float rootX, float rootY) {
+        return bounds != null
+                && rootX >= bounds.x()
+                && rootX <= bounds.x() + bounds.width()
+                && rootY >= bounds.y()
+                && rootY <= bounds.y() + bounds.height();
+    }
+
+    private static float clamp(float value, float min, float max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    /**
+     * Возвращает стандартный стиль поверхности окна, уступающий стилям темы и экземпляра.
+     *
+     * @return стандартные значения оформления окна
+     */
+    @Override
+    protected Style defaultStyle() {
+        return WidgetStyles.Window.DEFAULT;
+    }
+
+    @AiDoc(summary = "Returns the window title string.")
     @WikiMethod(summary = "<key:window.widget.method.titleGet>")
     @WikiReturn("<key:window.widget.return.title>")
     public String title() {
@@ -271,7 +237,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
     }
 
     @XamlProperty(value = "title", category = "Content", defaultValue = "", description = "Window title text.")
-        @AiDoc(summary = "Sets the window plain-text title.")
+    @AiDoc(summary = "Sets the window plain-text title.")
     @WikiMethod(summary = "<key:window.widget.method.titleSet>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget title(
@@ -286,14 +252,14 @@ public class WindowWidget extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Returns the RichText formatted title component.")
+    @AiDoc(summary = "Returns the RichText formatted title component.")
     @WikiMethod(summary = "<key:window.widget.method.richTitleGet>")
     @WikiReturn("<key:window.widget.return.richTitle>")
     public RichText richTitle() {
         return richTitle;
     }
 
-        @AiDoc(summary = "Sets the RichText formatted title component.")
+    @AiDoc(summary = "Sets the RichText formatted title component.")
     @WikiMethod(summary = "<key:window.widget.method.richTitleSet>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget richTitle(
@@ -308,14 +274,14 @@ public class WindowWidget extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Returns the hosted content widget.")
+    @AiDoc(summary = "Returns the hosted content widget.")
     @WikiMethod(summary = "<key:window.widget.method.contentGet>")
     @WikiReturn("<key:window.widget.return.content>")
     public Widget content() {
         return content;
     }
 
-        @AiDoc(summary = "Sets the hosted content widget.")
+    @AiDoc(summary = "Sets the hosted content widget.")
     @WikiMethod(summary = "<key:window.widget.method.contentSet>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget content(
@@ -337,17 +303,21 @@ public class WindowWidget extends Box implements OverlayHostAware {
         return this;
     }
 
-    /** Возвращает состояние свёрнутого окна: виден только title bar. */
-        @AiDoc(summary = "Returns true if the window is currently collapsed to header-only.")
+    /**
+     * Возвращает состояние свёрнутого окна: виден только title bar.
+     */
+    @AiDoc(summary = "Returns true if the window is currently collapsed to header-only.")
     @WikiMethod(summary = "<key:window.widget.method.collapsedGet>")
     @WikiReturn("<key:window.widget.return.collapsed>")
     public boolean collapsed() {
         return collapsed;
     }
 
-    /** Сворачивает или разворачивает содержимое окна, не закрывая само окно. */
+    /**
+     * Сворачивает или разворачивает содержимое окна, не закрывая само окно.
+     */
     @XamlProperty(value = "collapsed", category = "Behavior", defaultValue = "false", description = "Показывать только заголовок окна.")
-        @AiDoc(summary = "Sets whether the window is collapsed.")
+    @AiDoc(summary = "Sets whether the window is collapsed.")
     @WikiMethod(summary = "<key:window.widget.method.collapsedSet>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget collapsed(
@@ -368,25 +338,31 @@ public class WindowWidget extends Box implements OverlayHostAware {
         return this;
     }
 
-    /** Меняет состояние сворачивания. */
-        @AiDoc(summary = "Toggles collapsed state between full and header-only.")
+    /**
+     * Меняет состояние сворачивания.
+     */
+    @AiDoc(summary = "Toggles collapsed state between full and header-only.")
     @WikiMethod(summary = "<key:window.widget.method.toggleCollapsed>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget toggleCollapsed() {
         return collapsed(!collapsed);
     }
 
-    /** Возвращает, показывается ли кнопка сворачивания в title bar. */
-        @AiDoc(summary = "Returns true if the collapse toggle button is shown in the header.")
+    /**
+     * Возвращает, показывается ли кнопка сворачивания в title bar.
+     */
+    @AiDoc(summary = "Returns true if the collapse toggle button is shown in the header.")
     @WikiMethod(summary = "<key:window.widget.method.collapseButtonVisibleGet>")
     @WikiReturn("<key:window.widget.return.collapseButtonVisible>")
     public boolean collapseButtonVisible() {
         return collapseButtonVisible;
     }
 
-    /** Включает или отключает кнопку сворачивания в title bar. */
+    /**
+     * Включает или отключает кнопку сворачивания в title bar.
+     */
     @XamlProperty(value = "collapseButtonVisible", category = "Behavior", defaultValue = "false", description = "Показывать кнопку сворачивания в заголовке.")
-        @AiDoc(summary = "Sets the visibility of the header collapse button.")
+    @AiDoc(summary = "Sets the visibility of the header collapse button.")
     @WikiMethod(summary = "<key:window.widget.method.collapseButtonVisibleSet>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget collapseButtonVisible(
@@ -400,21 +376,21 @@ public class WindowWidget extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Returns true if the window is currently opened and active in the overlay.")
+    @AiDoc(summary = "Returns true if the window is currently opened and active in the overlay.")
     @WikiMethod(summary = "<key:window.widget.method.opened>")
     @WikiReturn("<key:window.widget.return.opened>")
     public boolean opened() {
         return open;
     }
 
-        @AiDoc(summary = "Returns true if this window currently holds focus in its WindowManager.")
+    @AiDoc(summary = "Returns true if this window currently holds focus in its WindowManager.")
     @WikiMethod(summary = "<key:window.widget.method.active>")
     @WikiReturn("<key:window.widget.return.active>")
     public boolean active() {
         return active;
     }
 
-        @AiDoc(summary = "Returns true if the window is modal, blocking interaction with windows below.")
+    @AiDoc(summary = "Returns true if the window is modal, blocking interaction with windows below.")
     @WikiMethod(summary = "<key:window.widget.method.modalGet>")
     @WikiReturn("<key:window.widget.return.modal>")
     public boolean modal() {
@@ -422,7 +398,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
     }
 
     @XamlProperty(value = "modal", category = "Behavior", defaultValue = "false", description = "Whether the window blocks interaction outside itself while open.")
-        @AiDoc(summary = "Configures modal behavior for this window.")
+    @AiDoc(summary = "Configures modal behavior for this window.")
     @WikiMethod(summary = "<key:window.widget.method.modalSet>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget modal(
@@ -443,7 +419,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Returns true if the modal window is fixed and cannot be dragged.")
+    @AiDoc(summary = "Returns true if the modal window is fixed and cannot be dragged.")
     @WikiMethod(summary = "<key:window.widget.method.fixedModalGet>")
     @WikiReturn("<key:window.widget.return.fixedModal>")
     public boolean fixedModal() {
@@ -451,7 +427,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
     }
 
     @XamlProperty(value = "fixedModal", category = "Behavior", defaultValue = "false", description = "Whether modal state disables dragging and resizing.")
-        @AiDoc(summary = "Configures whether this modal window has a fixed non-draggable position.")
+    @AiDoc(summary = "Configures whether this modal window has a fixed non-draggable position.")
     @WikiMethod(summary = "<key:window.widget.method.fixedModalSet>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget fixedModal(
@@ -473,7 +449,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
      *
      * @return тема, по которой рисуются заголовок, рамка и тень окна
      */
-        @AiDoc(summary = "Returns the active DockTheme applied to window chrome.")
+    @AiDoc(summary = "Returns the active DockTheme applied to window chrome.")
     @WikiMethod(summary = "<key:window.widget.method.themeGet>")
     @WikiReturn("<key:window.widget.return.theme>")
     public DockTheme theme() {
@@ -487,7 +463,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
      * @param theme тема; {@code null} возвращает окно на глобальную тему
      * @return это окно для fluent-настройки
      */
-        @AiDoc(summary = "Applies a custom DockTheme to window chrome and controls.")
+    @AiDoc(summary = "Applies a custom DockTheme to window chrome and controls.")
     @WikiMethod(summary = "<key:window.widget.method.themeSet>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget theme(
@@ -504,7 +480,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
      *
      * @return иконка или {@link UiIcon#NONE}
      */
-        @AiDoc(summary = "Returns the title bar icon.")
+    @AiDoc(summary = "Returns the title bar icon.")
     @WikiMethod(summary = "<key:window.widget.method.iconGet>")
     @WikiReturn("<key:window.widget.return.icon>")
     public UiIcon icon() {
@@ -517,7 +493,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
      * @param icon иконка; {@code null} убирает иконку
      * @return это окно для fluent-настройки
      */
-        @AiDoc(summary = "Sets the title bar icon.")
+    @AiDoc(summary = "Sets the title bar icon.")
     @WikiMethod(summary = "<key:window.widget.method.iconSet>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget icon(
@@ -531,7 +507,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Returns true if redocking this window into other hosts is locked.")
+    @AiDoc(summary = "Returns true if redocking this window into other hosts is locked.")
     @WikiMethod(summary = "<key:window.widget.method.dockRedockLockedGet>")
     @WikiReturn("<key:window.widget.return.dockRedockLocked>")
     public boolean dockRedockLocked() {
@@ -539,7 +515,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
     }
 
     @XamlProperty(value = "dockRedockLocked", category = "Behavior", defaultValue = "false", description = "Whether docking/redocking actions are locked for this window.")
-        @AiDoc(summary = "Locks or unlocks redocking capability for this window.")
+    @AiDoc(summary = "Locks or unlocks redocking capability for this window.")
     @WikiMethod(summary = "<key:window.widget.method.dockRedockLockedSet>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget dockRedockLocked(
@@ -564,7 +540,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
      *
      * @return текущая политика
      */
-        @AiDoc(summary = "Returns the docking policy (FULL, GUEST_ONLY, DISABLED).")
+    @AiDoc(summary = "Returns the docking policy (FULL, GUEST_ONLY, DISABLED).")
     @WikiMethod(summary = "<key:window.widget.method.dockPolicyGet>")
     @WikiReturn("<key:window.widget.return.dockPolicy>")
     public DockPolicy dockPolicy() {
@@ -578,7 +554,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
      * @return это окно для fluent-настройки
      */
     @XamlProperty(value = "dockPolicy", category = "Behavior", defaultValue = "full", description = "Docking participation: full, guest_only or disabled.")
-        @AiDoc(summary = "Sets the docking integration policy.")
+    @AiDoc(summary = "Sets the docking integration policy.")
     @WikiMethod(summary = "<key:window.widget.method.dockPolicySet>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget dockPolicy(
@@ -603,7 +579,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
      *
      * @return {@code true}, если окно может быть источником дропа
      */
-        @AiDoc(summary = "Returns true if this window can be docked into an external host.")
+    @AiDoc(summary = "Returns true if this window can be docked into an external host.")
     @WikiMethod(summary = "<key:window.widget.method.dockableGet>")
     @WikiReturn("<key:window.widget.return.dockable>")
     public boolean dockable() {
@@ -618,7 +594,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
      * @return это окно для fluent-настройки
      */
     @XamlProperty(value = "dockable", category = "Behavior", defaultValue = "true", description = "Whether this window may be docked into a DockingRoot or another window.")
-        @AiDoc(summary = "Enables or disables docking capability.")
+    @AiDoc(summary = "Enables or disables docking capability.")
     @WikiMethod(summary = "<key:window.widget.method.dockableSet>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget dockable(
@@ -638,7 +614,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
      *
      * @return {@code true}, если политика разрешает приём, окно открыто, не модальное и не залочено
      */
-        @AiDoc(summary = "Returns true if this window accepts foreign panes dropped into it.")
+    @AiDoc(summary = "Returns true if this window accepts foreign panes dropped into it.")
     @WikiMethod(summary = "<key:window.widget.method.acceptsDocking>")
     @WikiReturn("<key:window.widget.return.acceptsDocking>")
     public boolean acceptsDocking() {
@@ -659,7 +635,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
      * <p>Пустая строка означает авто-id: сначала используется widget id окна,
      * иначе генерируется случайный id панели.</p>
      */
-        @AiDoc(summary = "Returns the pane ID representing this window when docked.")
+    @AiDoc(summary = "Returns the pane ID representing this window when docked.")
     @WikiMethod(summary = "<key:window.widget.method.dockPaneIdGet>")
     @WikiReturn("<key:window.widget.return.dockPaneId>")
     public String dockPaneId() {
@@ -673,7 +649,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
      * @return это окно для fluent-настройки
      */
     @XamlProperty(value = "dockPaneId", category = "Behavior", defaultValue = "", description = "Pane id used when this window is docked into a DockingRoot.")
-        @AiDoc(summary = "Sets the pane ID representing this window when docked.")
+    @AiDoc(summary = "Sets the pane ID representing this window when docked.")
     @WikiMethod(summary = "<key:window.widget.method.dockPaneIdSet>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget dockPaneId(
@@ -689,7 +665,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
     /**
      * Роль будущей dock-панели: документ или tool-панель.
      */
-        @AiDoc(summary = "Returns the classification kind (DOCUMENT or TOOL) when docked.")
+    @AiDoc(summary = "Returns the classification kind (DOCUMENT or TOOL) when docked.")
     @WikiMethod(summary = "<key:window.widget.method.dockKindGet>")
     @WikiReturn("<key:window.widget.return.dockKind>")
     public DockPaneKind dockKind() {
@@ -703,7 +679,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
      * @return это окно для fluent-настройки
      */
     @XamlProperty(value = "dockKind", category = "Behavior", defaultValue = "tool", description = "Dock pane kind used when this window is docked: tool or document.")
-        @AiDoc(summary = "Sets the docking classification kind.")
+    @AiDoc(summary = "Sets the docking classification kind.")
     @WikiMethod(summary = "<key:window.widget.method.dockKindSet>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget dockKind(
@@ -719,7 +695,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
     /**
      * Id-источник для drop intent при перетаскивании окна над {@link DockingRoot}.
      */
-        @AiDoc(summary = "Returns the source docking host ID if this window was torn off from a dock.")
+    @AiDoc(summary = "Returns the source docking host ID if this window was torn off from a dock.")
     @WikiMethod(summary = "<key:window.widget.method.dockSourceId>")
     @WikiReturn("<key:window.widget.return.dockSourceId>")
     public String dockSourceId() {
@@ -737,7 +713,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
      *
      * @return {@code true}, если контент окна — его внутренний docking root
      */
-        @AiDoc(summary = "Returns true if docking features are actively enabled.")
+    @AiDoc(summary = "Returns true if docking features are actively enabled.")
     @WikiMethod(summary = "<key:window.widget.method.dockingEnabledGet>")
     @WikiReturn("<key:window.widget.return.dockingEnabled>")
     public boolean dockingEnabled() {
@@ -756,7 +732,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
      * @return это окно для fluent-настройки
      */
     @XamlProperty(value = "dockingEnabled", category = "Behavior", defaultValue = "false", description = "Whether this window hosts an internal docking area right now.")
-        @AiDoc(summary = "Enables or disables docking integration.")
+    @AiDoc(summary = "Enables or disables docking integration.")
     @WikiMethod(summary = "<key:window.widget.method.dockingEnabledSet>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget dockingEnabled(
@@ -780,7 +756,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
     /**
      * Внутренний {@link DockingRoot} окна-хоста или {@code null}, если окно ни разу не было хостом.
      */
-        @AiDoc(summary = "Returns the internal DockingRoot hosted inside this window, or null.")
+    @AiDoc(summary = "Returns the internal DockingRoot hosted inside this window, or null.")
     @WikiMethod(summary = "<key:window.widget.method.dockingRoot>")
     @WikiReturn("<key:window.widget.return.dockingRoot>")
     public DockingRoot dockingRoot() {
@@ -796,7 +772,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
      *
      * @return внутренний root или {@code null}, если окно не принимает дропы
      */
-        @AiDoc(summary = "Initializes and returns an embedded DockingRoot instance as content.")
+    @AiDoc(summary = "Initializes and returns an embedded DockingRoot instance as content.")
     @WikiMethod(summary = "<key:window.widget.method.ensureDockHost>")
     @WikiReturn("<key:window.widget.return.dockingRoot>")
     public DockingRoot ensureDockHost() {
@@ -814,7 +790,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
      * <p>Если хост создан явно ({@link #dockingEnabled(boolean)}) или в него уже что-то стыковали,
      * метод ничего не делает.</p>
      */
-        @AiDoc(summary = "Releases an automatically created docking host if empty.")
+    @AiDoc(summary = "Releases an automatically created docking host if empty.")
     @WikiMethod(summary = "<key:window.widget.method.releaseAutoDockHost>")
     public void releaseAutoDockHost() {
         if (!autoDockHost || !dockHost || dockingRoot == null) return;
@@ -845,7 +821,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
     /**
      * Закрепляет хост: после реального дропа он больше не откатывается как временный.
      */
-        @AiDoc(summary = "Commits an auto-created docking host, making it permanent.")
+    @AiDoc(summary = "Commits an auto-created docking host, making it permanent.")
     @WikiMethod(summary = "<key:window.widget.method.commitDockHost>")
     public void commitDockHost() {
         autoDockHost = false;
@@ -857,7 +833,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
      * @param pane панель для добавления; {@code null} игнорируется
      * @return это окно для fluent-настройки
      */
-        @AiDoc(summary = "Docks a pane into this window's embedded docking host.")
+    @AiDoc(summary = "Docks a pane into this window's embedded docking host.")
     @WikiMethod(summary = "<key:window.widget.method.dockPane>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget dockPane(
@@ -874,7 +850,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
     /**
      * Добавляет документ во внутреннюю docking area.
      */
-        @AiDoc(summary = "Docks a document pane into this window's docking host.")
+    @AiDoc(summary = "Docks a document pane into this window's docking host.")
     @WikiMethod(summary = "<key:window.widget.method.dockDocument>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget dockDocument(
@@ -891,7 +867,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
     /**
      * Добавляет tool-панель во внутреннюю docking area.
      */
-        @AiDoc(summary = "Docks a tool pane into this window's docking host.")
+    @AiDoc(summary = "Docks a tool pane into this window's docking host.")
     @WikiMethod(summary = "<key:window.widget.method.dockTool>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget dockTool(
@@ -915,7 +891,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
      * @param source окно-хост, чьи панели переносятся
      * @return {@code true}, если перенесена хотя бы одна панель
      */
-        @AiDoc(summary = "Merges docking panes from another window into this window's dock host.")
+    @AiDoc(summary = "Merges docking panes from another window into this window's dock host.")
     @WikiMethod(summary = "<key:window.widget.method.mergeDockingFrom>")
     @WikiReturn("<key:window.widget.return.mergeSuccess>")
     public boolean mergeDockingFrom(
@@ -995,7 +971,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
      *
      * @return исходная панель или {@code null}
      */
-        @AiDoc(summary = "Returns the source DockPane representation when floating.")
+    @AiDoc(summary = "Returns the source DockPane representation when floating.")
     @WikiMethod(summary = "<key:window.widget.method.dockSourcePaneGet>")
     @WikiReturn("<key:window.widget.return.dockSourcePane>")
     public DockPane dockSourcePane() {
@@ -1008,7 +984,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
      * @param pane панель, из которой окно вытащено, или {@code null}
      * @return это окно для fluent-настройки
      */
-        @AiDoc(summary = "Sets the source DockPane representation.")
+    @AiDoc(summary = "Sets the source DockPane representation.")
     @WikiMethod(summary = "<key:window.widget.method.dockSourcePaneSet>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget dockSourcePane(
@@ -1024,7 +1000,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
      *
      * @return {@code true}, если окно сейчас док-хост
      */
-        @AiDoc(summary = "Returns true if the window renders without a title bar header.")
+    @AiDoc(summary = "Returns true if the window renders without a title bar header.")
     @WikiMethod(summary = "<key:window.widget.method.captionless>")
     @WikiReturn("<key:window.widget.return.captionless>")
     public boolean captionless() {
@@ -1048,7 +1024,8 @@ public class WindowWidget extends Box implements OverlayHostAware {
     private EdgeInsets contentPadding() {
         return captionless() ? EdgeInsets.ZERO : padding;
     }
-        @AiDoc(summary = "Opens this window as a modal dialog.")
+
+    @AiDoc(summary = "Opens this window as a modal dialog.")
     @WikiMethod(summary = "<key:window.widget.method.openModal>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget openModal() {
@@ -1056,21 +1033,21 @@ public class WindowWidget extends Box implements OverlayHostAware {
         return open();
     }
 
-        @AiDoc(summary = "Opens the window.")
+    @AiDoc(summary = "Opens the window.")
     @WikiMethod(summary = "<key:window.widget.method.open>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget open() {
         return open(true);
     }
 
-        @AiDoc(summary = "Closes the window.")
+    @AiDoc(summary = "Closes the window.")
     @WikiMethod(summary = "<key:window.widget.method.close>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget close() {
         return open(false);
     }
 
-        @AiDoc(summary = "Toggles between open and closed states.")
+    @AiDoc(summary = "Toggles between open and closed states.")
     @WikiMethod(summary = "<key:window.widget.method.toggle>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget toggle() {
@@ -1078,7 +1055,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
     }
 
     @XamlProperty(value = "open", category = "Behavior", defaultValue = "false", description = "Whether the window is visible.")
-        @AiDoc(summary = "Sets the open state of the window.")
+    @AiDoc(summary = "Sets the open state of the window.")
     @WikiMethod(summary = "<key:window.widget.method.openState>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget open(
@@ -1110,7 +1087,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Returns true if window dragging by the header is enabled.")
+    @AiDoc(summary = "Returns true if window dragging by the header is enabled.")
     @WikiMethod(summary = "<key:window.widget.method.draggableGet>")
     @WikiReturn("<key:window.widget.return.draggable>")
     public boolean draggable() {
@@ -1118,7 +1095,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
     }
 
     @XamlProperty(value = "draggable", category = "Behavior", defaultValue = "true", description = "Whether the window can be moved by dragging its header.")
-        @AiDoc(summary = "Enables or disables window dragging.")
+    @AiDoc(summary = "Enables or disables window dragging.")
     @WikiMethod(summary = "<key:window.widget.method.draggableSet>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget draggable(
@@ -1133,7 +1110,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Returns true if the window is currently being moved.")
+    @AiDoc(summary = "Returns true if the window is currently being moved.")
     @WikiMethod(summary = "<key:window.widget.method.dragging>")
     @WikiReturn("<key:window.widget.return.dragging>")
     public boolean dragging() {
@@ -1150,7 +1127,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
      *
      * @return X указателя в root-координатах на момент последнего drag-события
      */
-        @AiDoc(summary = "Returns the last pointer root X coordinate during dragging.")
+    @AiDoc(summary = "Returns the last pointer root X coordinate during dragging.")
     @WikiMethod(summary = "<key:window.widget.method.lastDragRootX>")
     @WikiReturn("<key:window.widget.return.coordinate>")
     public float lastDragRootX() {
@@ -1162,14 +1139,14 @@ public class WindowWidget extends Box implements OverlayHostAware {
      *
      * @return Y указателя в root-координатах на момент последнего drag-события
      */
-        @AiDoc(summary = "Returns the last pointer root Y coordinate during dragging.")
+    @AiDoc(summary = "Returns the last pointer root Y coordinate during dragging.")
     @WikiMethod(summary = "<key:window.widget.method.lastDragRootY>")
     @WikiReturn("<key:window.widget.return.coordinate>")
     public float lastDragRootY() {
         return lastDragRootY;
     }
 
-        @AiDoc(summary = "Returns true if window border and grip resizing is enabled.")
+    @AiDoc(summary = "Returns true if window border and grip resizing is enabled.")
     @WikiMethod(summary = "<key:window.widget.method.resizableGet>")
     @WikiReturn("<key:window.widget.return.resizable>")
     public boolean resizable() {
@@ -1177,7 +1154,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
     }
 
     @XamlProperty(value = "resizable", category = "Behavior", defaultValue = "true", description = "Whether the window can be resized by edge handles.")
-        @AiDoc(summary = "Enables or disables border and grip resizing.")
+    @AiDoc(summary = "Enables or disables border and grip resizing.")
     @WikiMethod(summary = "<key:window.widget.method.resizableSet>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget resizable(
@@ -1193,21 +1170,21 @@ public class WindowWidget extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Returns true if the window is actively being resized.")
+    @AiDoc(summary = "Returns true if the window is actively being resized.")
     @WikiMethod(summary = "<key:window.widget.method.resizing>")
     @WikiReturn("<key:window.widget.return.resizing>")
     public boolean resizing() {
         return resizing;
     }
 
-        @AiDoc(summary = "Returns the name of the active resize handle (e.g. BOTTOM_RIGHT).")
+    @AiDoc(summary = "Returns the name of the active resize handle (e.g. BOTTOM_RIGHT).")
     @WikiMethod(summary = "<key:window.widget.method.resizeHandle>")
     @WikiReturn("<key:window.widget.return.resizeHandle>")
     public String resizeHandle() {
         return resizeHandle.publicName();
     }
 
-        @AiDoc(summary = "Returns true if the title bar close button is visible.")
+    @AiDoc(summary = "Returns true if the title bar close button is visible.")
     @WikiMethod(summary = "<key:window.widget.method.closeButtonVisibleGet>")
     @WikiReturn("<key:window.widget.return.closeButtonVisible>")
     public boolean closeButtonVisible() {
@@ -1215,7 +1192,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
     }
 
     @XamlProperty(value = "closeButtonVisible", category = "Behavior", defaultValue = "true", description = "Whether the close button is shown in the header.")
-        @AiDoc(summary = "Sets the visibility of the close button.")
+    @AiDoc(summary = "Sets the visibility of the close button.")
     @WikiMethod(summary = "<key:window.widget.method.closeButtonVisibleSet>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget closeButtonVisible(
@@ -1229,14 +1206,14 @@ public class WindowWidget extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Returns the title bar close button widget.")
+    @AiDoc(summary = "Returns the title bar close button widget.")
     @WikiMethod(summary = "<key:window.widget.method.closeButton>")
     @WikiReturn("<key:window.widget.return.button>")
     public Button closeButton() {
         return closeButton;
     }
 
-        @AiDoc(summary = "Returns true if clicking outside dismisses this window.")
+    @AiDoc(summary = "Returns true if clicking outside dismisses this window.")
     @WikiMethod(summary = "<key:window.widget.method.closeOnOutsideClickGet>")
     @WikiReturn("<key:window.widget.return.closeOnOutsideClick>")
     public boolean closeOnOutsideClick() {
@@ -1244,7 +1221,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
     }
 
     @XamlProperty(value = "closeOnOutsideClick", category = "Behavior", defaultValue = "false", description = "Whether outside pointer presses close the window.")
-        @AiDoc(summary = "Configures whether clicking outside closes the window.")
+    @AiDoc(summary = "Configures whether clicking outside closes the window.")
     @WikiMethod(summary = "<key:window.widget.method.closeOnOutsideClickSet>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget closeOnOutsideClick(
@@ -1255,7 +1232,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Returns true if window coordinates are clamped within the host boundary.")
+    @AiDoc(summary = "Returns true if window coordinates are clamped within the host boundary.")
     @WikiMethod(summary = "<key:window.widget.method.constrainToHostGet>")
     @WikiReturn("<key:window.widget.return.constrainToHost>")
     public boolean constrainToHost() {
@@ -1263,7 +1240,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
     }
 
     @XamlProperty(value = "constrainToHost", category = "Layout", defaultValue = "true", description = "Whether arrangement clamps the window inside the overlay host.")
-        @AiDoc(summary = "Configures host boundary clamping.")
+    @AiDoc(summary = "Configures host boundary clamping.")
     @WikiMethod(summary = "<key:window.widget.method.constrainToHostSet>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget constrainToHost(
@@ -1276,21 +1253,21 @@ public class WindowWidget extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Returns the window horizontal X coordinate.")
+    @AiDoc(summary = "Returns the window horizontal X coordinate.")
     @WikiMethod(summary = "<key:window.widget.method.windowX>")
     @WikiReturn("<key:window.widget.return.coordinate>")
     public float windowX() {
         return x;
     }
 
-        @AiDoc(summary = "Returns the window vertical Y coordinate.")
+    @AiDoc(summary = "Returns the window vertical Y coordinate.")
     @WikiMethod(summary = "<key:window.widget.method.windowY>")
     @WikiReturn("<key:window.widget.return.coordinate>")
     public float windowY() {
         return y;
     }
 
-        @AiDoc(summary = "Sets the window coordinates in UI pixels.")
+    @AiDoc(summary = "Sets the window coordinates in UI pixels.")
     @WikiMethod(summary = "<key:window.widget.method.position>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget position(
@@ -1308,7 +1285,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Returns the title bar header height in UI pixels.")
+    @AiDoc(summary = "Returns the title bar header height in UI pixels.")
     @WikiMethod(summary = "<key:window.widget.method.headerHeightGet>")
     @WikiReturn("<key:window.widget.return.headerHeight>")
     public float headerHeight() {
@@ -1316,7 +1293,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
     }
 
     @XamlProperty(value = "headerHeight", category = "Layout", defaultValue = "22", description = "Window header height in UI pixels.")
-        @AiDoc(summary = "Sets the title bar header height in UI pixels.")
+    @AiDoc(summary = "Sets the title bar header height in UI pixels.")
     @WikiMethod(summary = "<key:window.widget.method.headerHeightSet>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget headerHeight(
@@ -1330,7 +1307,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Sets minimum width and height limits for window resizing.")
+    @AiDoc(summary = "Sets minimum width and height limits for window resizing.")
     @WikiMethod(summary = "<key:window.widget.method.minWindowSize>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget minWindowSize(
@@ -1348,7 +1325,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Returns the window content padding.")
+    @AiDoc(summary = "Returns the window content padding.")
     @WikiMethod(summary = "<key:window.widget.method.paddingGet>")
     @WikiReturn("<key:window.widget.return.padding>")
     public EdgeInsets padding() {
@@ -1356,7 +1333,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
     }
 
     @XamlProperty(value = "padding", category = "Layout", defaultValue = "8", description = "Inner padding around window content.")
-        @AiDoc(summary = "Sets the window content padding.")
+    @AiDoc(summary = "Sets the window content padding.")
     @WikiMethod(summary = "<key:window.widget.method.paddingSet>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget padding(
@@ -1370,21 +1347,21 @@ public class WindowWidget extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Returns the mutable background color of the title bar header.")
+    @AiDoc(summary = "Returns the mutable background color of the title bar header.")
     @WikiMethod(summary = "<key:window.widget.method.headerColor>")
     @WikiReturn("<key:window.widget.return.mutableColor>")
     public MutableColor headerColor() {
         return headerColor;
     }
 
-        @AiDoc(summary = "Returns the mutable separator line color between header and content.")
+    @AiDoc(summary = "Returns the mutable separator line color between header and content.")
     @WikiMethod(summary = "<key:window.widget.method.headerSeparatorColor>")
     @WikiReturn("<key:window.widget.return.mutableColor>")
     public MutableColor headerSeparatorColor() {
         return headerSeparatorColor;
     }
 
-        @AiDoc(summary = "Returns the mutable title text color.")
+    @AiDoc(summary = "Returns the mutable title text color.")
     @WikiMethod(summary = "<key:window.widget.method.titleColor>")
     @WikiReturn("<key:window.widget.return.mutableColor>")
     public MutableColor titleColor() {
@@ -1492,7 +1469,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
     }
 
     @Override
-        @AiDoc(summary = "Positions the window inside the host boundaries.")
+    @AiDoc(summary = "Positions the window inside the host boundaries.")
     @WikiMethod(summary = "<key:window.widget.method.arrangeInHost>")
     public void arrangeInHost(
             @WikiParameter(description = "<key:window.widget.param.bounds>")
@@ -1673,7 +1650,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
      *
      * @return стиль ручки
      */
-        @AiDoc(summary = "Returns the active resize grip visual style.")
+    @AiDoc(summary = "Returns the active resize grip visual style.")
     @WikiMethod(summary = "<key:window.widget.method.resizeGripGet>")
     @WikiReturn("<key:window.widget.return.resizeGrip>")
     public ResizeGripStyle resizeGrip() {
@@ -1686,7 +1663,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
      * @param resizeGrip стиль ручки; {@code null} возвращает стиль темы
      * @return это окно для fluent-настройки
      */
-        @AiDoc(summary = "Sets the corner resize grip visual style.")
+    @AiDoc(summary = "Sets the corner resize grip visual style.")
     @WikiMethod(summary = "<key:window.widget.method.resizeGripSet>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget resizeGrip(
@@ -1703,7 +1680,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
      *
      * @return {@code true} по умолчанию
      */
-        @AiDoc(summary = "Returns true if the corner resize grip is rendered.")
+    @AiDoc(summary = "Returns true if the corner resize grip is rendered.")
     @WikiMethod(summary = "<key:window.widget.method.resizeGripVisibleGet>")
     @WikiReturn("<key:window.widget.return.resizeGripVisible>")
     public boolean resizeGripVisible() {
@@ -1718,7 +1695,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
      * @return это окно для fluent-настройки
      */
     @XamlProperty(value = "resizeGripVisible", category = "Appearance", defaultValue = "true", description = "Whether the resize grip is drawn in the bottom-right corner.")
-        @AiDoc(summary = "Sets whether the corner resize grip is visible.")
+    @AiDoc(summary = "Sets whether the corner resize grip is visible.")
     @WikiMethod(summary = "<key:window.widget.method.resizeGripVisibleSet>")
     @WikiReturn("<key:window.widget.return.this>")
     public WindowWidget resizeGripVisible(
@@ -1731,13 +1708,17 @@ public class WindowWidget extends Box implements OverlayHostAware {
         return this;
     }
 
-    /** Ручка работает: окно растягивается, развёрнуто, не в режиме призрака и стиль что-то рисует. */
+    /**
+     * Ручка работает: окно растягивается, развёрнуто, не в режиме призрака и стиль что-то рисует.
+     */
     private boolean gripEnabled() {
         return resizeGripVisible && open && !collapsed && !compactDrag && effectiveResizable()
                 && resizeGrip() != ResizeGripStyle.NONE;
     }
 
-    /** Сторона ручки: не больше трети меньшей стороны окна, чтобы в крошечном окне она не съедала всё. */
+    /**
+     * Сторона ручки: не больше трети меньшей стороны окна, чтобы в крошечном окне она не съедала всё.
+     */
     private float gripSize() {
         RectView b = layoutBounds();
         return Math.max(0.0f, Math.min(theme().gripSize(), Math.min(b.width(), b.height()) / 3.0f));
@@ -1750,7 +1731,9 @@ public class WindowWidget extends Box implements OverlayHostAware {
                 && rootY >= b.y() + b.height() - size && rootY <= b.y() + b.height();
     }
 
-    /** Наведён ли указатель на ручку: последнее известное положение и указатель всё ещё в окне. */
+    /**
+     * Наведён ли указатель на ручку: последнее известное положение и указатель всё ещё в окне.
+     */
     private boolean gripHoveredNow() {
         if (!gripHovered) return false;
         UIContext context = uiContext();
@@ -1770,6 +1753,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
         resizeGrip().paint(draw, b.x() + b.width(), b.y() + b.height(), size, theme.windowRadius(),
                 theme.color(role));
     }
+
     @Override
     protected void renderSurface(RenderContext context) {
         DockTheme theme = theme();
@@ -1843,8 +1827,8 @@ public class WindowWidget extends Box implements OverlayHostAware {
      * слушателей.</p>
      *
      * @param pointerId id указателя жеста
-     * @param rootX X указателя в root-координатах
-     * @param rootY Y указателя в root-координатах
+     * @param rootX     X указателя в root-координатах
+     * @param rootY     Y указателя в root-координатах
      */
     public void takeoverDrag(int pointerId, float rootX, float rootY) {
         dragging = true;
@@ -1872,10 +1856,10 @@ public class WindowWidget extends Box implements OverlayHostAware {
      * {@link #fullWidth()}/{@link #fullHeight()}.</p>
      *
      * @param pointerId id указателя жеста
-     * @param rootX X указателя в root-координатах
-     * @param rootY Y указателя в root-координатах
-     * @param width ширина призрака
-     * @param height высота призрака
+     * @param rootX     X указателя в root-координатах
+     * @param rootY     Y указателя в root-координатах
+     * @param width     ширина призрака
+     * @param height    высота призрака
      */
     public void takeoverCompactDrag(int pointerId, float rootX, float rootY, float width, float height) {
         compactFullWidth = layoutBounds().width();
@@ -1954,6 +1938,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
     public boolean compactDrag() {
         return compactDrag;
     }
+
     private void startDragging(PointerPressedEvent pointer) {
         dragging = true;
         dragPointerId = pointer.pointerId();
@@ -2263,14 +2248,6 @@ public class WindowWidget extends Box implements OverlayHostAware {
                 || widget instanceof WindowWidget;
     }
 
-    private static boolean contains(RectView bounds, float rootX, float rootY) {
-        return bounds != null
-                && rootX >= bounds.x()
-                && rootX <= bounds.x() + bounds.width()
-                && rootY >= bounds.y()
-                && rootY <= bounds.y() + bounds.height();
-    }
-
     private ResizeHandle resizeHandle(float rootX, float rootY) {
         if (!effectiveResizable() || !open) return ResizeHandle.NONE;
         RectView bounds = layoutBounds();
@@ -2289,10 +2266,6 @@ public class WindowWidget extends Box implements OverlayHostAware {
         if (top) return ResizeHandle.TOP;
         if (bottom) return ResizeHandle.BOTTOM;
         return ResizeHandle.NONE;
-    }
-
-    private static float clamp(float value, float min, float max) {
-        return Math.max(min, Math.min(max, value));
     }
 
     private enum ResizeHandle {

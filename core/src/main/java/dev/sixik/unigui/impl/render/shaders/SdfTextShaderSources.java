@@ -11,20 +11,34 @@ import org.intellij.lang.annotations.Language;
  * gradient brushes cost nothing extra). Contains only strings and numbers, no OpenGL.</p>
  */
 public final class SdfTextShaderSources {
-    /** Pixel size the glyphs are rasterized at; runs are scaled from this size. */
+    /**
+     * Pixel size the glyphs are rasterized at; runs are scaled from this size.
+     */
     public static final int BASE_PIXEL_SIZE = 48;
-    /** Distance field spread in atlas pixels, passed to the shader as {@code SdfSpread}. */
+    /**
+     * Distance field spread in atlas pixels, passed to the shader as {@code SdfSpread}.
+     */
     public static final int SPREAD = 8;
-    /** Empty pixels kept between glyphs in the atlas. */
+    /**
+     * Empty pixels kept between glyphs in the atlas.
+     */
     public static final int ATLAS_PADDING = 2;
-    /** Side of one square atlas page in pixels. */
+    /**
+     * Side of one square atlas page in pixels.
+     */
     public static final int ATLAS_SIZE = 1024;
-    /** Floats per glyph instance, see {@link #INSTANCE_ATTRIBUTE_COMPONENTS}. */
+    /**
+     * Floats per glyph instance, see {@link #INSTANCE_ATTRIBUTE_COMPONENTS}.
+     */
     public static final int FLOATS_PER_INSTANCE = 32;
 
-    /** Index of the unit-quad {@code Position} attribute. */
+    /**
+     * Index of the unit-quad {@code Position} attribute.
+     */
     public static final int POSITION_LOCATION = 0;
-    /** Index of the first per-instance attribute; the unit quad uses {@link #POSITION_LOCATION}. */
+    /**
+     * Index of the first per-instance attribute; the unit quad uses {@link #POSITION_LOCATION}.
+     */
     public static final int FIRST_INSTANCE_LOCATION = 3;
 
     /**
@@ -37,7 +51,9 @@ public final class SdfTextShaderSources {
             "InstanceColor0", "InstanceColor1", "InstanceColor2", "InstanceColor3"
     };
 
-    /** Component count of each entry of {@link #INSTANCE_ATTRIBUTE_NAMES}; offsets are the running sum. */
+    /**
+     * Component count of each entry of {@link #INSTANCE_ATTRIBUTE_NAMES}; offsets are the running sum.
+     */
     public static final int[] INSTANCE_ATTRIBUTE_COMPONENTS = {3, 3, 3, 3, 4, 4, 4, 4, 4};
 
     @Language("GLSL")

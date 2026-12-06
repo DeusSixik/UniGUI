@@ -3,12 +3,12 @@ package dev.sixik.unigui.xaml.pack;
 import dev.sixik.unigui.api.render.SimpleTextureHandle;
 import dev.sixik.unigui.api.render.TextureHandle;
 import dev.sixik.unigui.api.render.TextureOptions;
+import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.xaml.Xaml;
 import dev.sixik.unigui.xaml.load.LoadOptions;
 import dev.sixik.unigui.xaml.load.LoadedScreen;
 import dev.sixik.unigui.xaml.load.XamlLoadException;
 import dev.sixik.unigui.xaml.load.XamlTextureResolver;
-import dev.sixik.unigui.api.widget.Widget;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -16,13 +16,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.TreeMap;
+import java.util.*;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -56,39 +50,12 @@ public final class AssetPack {
      * Предел суммарного размера после распаковки, байт.
      */
     public static final long MAX_TOTAL_BYTES = 256L * 1024 * 1024;
-
-    /**
-     * Превращает байты текстуры из пака в рабочий handle; реализует бэкенд.
-     */
-    @FunctionalInterface
-    public interface TextureDecoder {
-        /**
-         * @param id      путь текстуры в паке
-         * @param data    содержимое файла
-         * @param width   запрошенная ширина
-         * @param height  запрошенная высота
-         * @param options параметры выборки
-         * @return handle
-         */
-        TextureHandle decode(String id, byte[] data, int width, int height, TextureOptions options);
-
-        /**
-         * @return декодер без бэкенда: handle без нативной текстуры (тесты, предпросмотр без игры)
-         */
-        static TextureDecoder simple() {
-            return (id, data, width, height, options) -> new SimpleTextureHandle(id, width, height, null, options);
-        }
-    }
-
     private final PackManifest manifest;
     private final Map<String, byte[]> files;
-
     private AssetPack(PackManifest manifest, Map<String, byte[]> files) {
         this.manifest = manifest;
         this.files = Collections.unmodifiableMap(files);
     }
-
-    // ------------------------------------------------------------------ открытие
 
     /**
      * Открывает пак из файла.
@@ -101,6 +68,8 @@ public final class AssetPack {
     public static AssetPack open(Path path) throws IOException {
         return read(Files.readAllBytes(path));
     }
+
+    // ------------------------------------------------------------------ открытие
 
     /**
      * Открывает пак из байтов архива.
@@ -177,14 +146,14 @@ public final class AssetPack {
         return out.toByteArray();
     }
 
-    // ------------------------------------------------------------------ содержимое
-
     /**
      * @return паспорт
      */
     public PackManifest manifest() {
         return manifest;
     }
+
+    // ------------------------------------------------------------------ содержимое
 
     /**
      * @return пути всех файлов по алфавиту
@@ -229,8 +198,6 @@ public final class AssetPack {
         return data == null ? Optional.empty() : Optional.of(new String(data, StandardCharsets.UTF_8));
     }
 
-    // ------------------------------------------------------------------ использование
-
     /**
      * Регистрирует структуры и компоненты пака. Ошибки отдельных файлов не прерывают установку: остальные файлы
      * ставятся, а проблемы перечисляются в {@link PackInstallation#problems()}.
@@ -240,6 +207,8 @@ public final class AssetPack {
     public PackInstallation install() {
         return PackInstallation.install(this);
     }
+
+    // ------------------------------------------------------------------ использование
 
     /**
      * Загружает экран пака. Текстуры берутся из пака, а чего в нём нет, ищется прежним резолвером.
@@ -298,5 +267,28 @@ public final class AssetPack {
             counts.merge(slash < 0 ? "(root)" : name.substring(0, slash + 1), 1, Integer::sum);
         }
         return counts;
+    }
+
+    /**
+     * Превращает байты текстуры из пака в рабочий handle; реализует бэкенд.
+     */
+    @FunctionalInterface
+    public interface TextureDecoder {
+        /**
+         * @return декодер без бэкенда: handle без нативной текстуры (тесты, предпросмотр без игры)
+         */
+        static TextureDecoder simple() {
+            return (id, data, width, height, options) -> new SimpleTextureHandle(id, width, height, null, options);
+        }
+
+        /**
+         * @param id      путь текстуры в паке
+         * @param data    содержимое файла
+         * @param width   запрошенная ширина
+         * @param height  запрошенная высота
+         * @param options параметры выборки
+         * @return handle
+         */
+        TextureHandle decode(String id, byte[] data, int width, int height, TextureOptions options);
     }
 }

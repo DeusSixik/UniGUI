@@ -6,27 +6,10 @@ import dev.sixik.unigui.api.render.RenderTargetOptions;
 import dev.sixik.unigui.api.render.TextureFilter;
 import dev.sixik.unigui.widgets.caching.CachedSubtreeWidget;
 import dev.sixik.unigui.widgets.core.Orientation;
-import dev.sixik.unigui.widgets.display.CanvasWidget;
-import dev.sixik.unigui.widgets.display.Chart;
-import dev.sixik.unigui.widgets.display.ImageView;
-import dev.sixik.unigui.widgets.display.Label;
-import dev.sixik.unigui.widgets.display.Path;
-import dev.sixik.unigui.widgets.display.Separator;
-import dev.sixik.unigui.widgets.display.Shape;
-import dev.sixik.unigui.widgets.display.Sparkline;
-import dev.sixik.unigui.widgets.display.Text;
-import dev.sixik.unigui.widgets.display.TextBlock;
-import dev.sixik.unigui.widgets.display.TextWidget;
-import dev.sixik.unigui.widgets.display.TextureWidget;
+import dev.sixik.unigui.widgets.display.*;
 import dev.sixik.unigui.widgets.rendering.RenderToTexture;
 import dev.sixik.unigui.widgets.rendering.Scene3D;
-import dev.sixik.unigui.xaml.schema.ChildSink;
-import dev.sixik.unigui.xaml.schema.Converters;
-import dev.sixik.unigui.xaml.schema.Meta;
-import dev.sixik.unigui.xaml.schema.Schema;
-import dev.sixik.unigui.xaml.schema.SlotInfo;
-import dev.sixik.unigui.xaml.schema.TypeInfo;
-import dev.sixik.unigui.xaml.schema.ValueKind;
+import dev.sixik.unigui.xaml.schema.*;
 
 import java.util.Locale;
 
@@ -168,6 +151,7 @@ final class DisplayTypes {
 
     /**
      * Defines camera, rendering and content properties for a 3D scene.
+     *
      * @return the Scene3D schema for loading and editor inspection.
      */
     private static TypeInfo<Scene3D> scene3D() {

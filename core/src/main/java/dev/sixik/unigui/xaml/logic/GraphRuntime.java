@@ -6,22 +6,13 @@ import dev.sixik.unigui.widgets.containers.PanelWidget;
 import dev.sixik.unigui.widgets.graph.runtime.GraphExecutor;
 import dev.sixik.unigui.widgets.graph.runtime.GraphModel;
 import dev.sixik.unigui.xaml.Xaml;
-import dev.sixik.unigui.xaml.component.Args;
-import dev.sixik.unigui.xaml.component.ComponentInstance;
-import dev.sixik.unigui.xaml.component.Components;
-import dev.sixik.unigui.xaml.component.Contract;
-import dev.sixik.unigui.xaml.component.ParamType;
+import dev.sixik.unigui.xaml.component.*;
 import dev.sixik.unigui.xaml.schema.LoadContext;
 import dev.sixik.unigui.xaml.schema.PropertyInfo;
 import dev.sixik.unigui.xaml.schema.Schema;
 import dev.sixik.unigui.xaml.schema.TypeInfo;
 
-import java.util.ArrayList;
-import java.util.Iterator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 
 /**
  * Исполнение графа в одном экземпляре компонента: события компонента запускают ноды-входы, а ноды читают и меняют
@@ -41,13 +32,6 @@ public final class GraphRuntime {
      * Предел вложенности вызовов пользовательских событий: защита от события, которое вызывает само себя.
      */
     private static final int MAX_CALL_DEPTH = 64;
-
-    private record Pending(double remaining, Args args, Object sender) {
-    }
-
-    private record Binding(ComponentInstance target, String event, EventSubscription subscription) {
-    }
-
     private final ComponentInstance instance;
     private final Schema schema;
     private final LoadContext loadContext;
@@ -57,10 +41,16 @@ public final class GraphRuntime {
     private final Map<String, Pending> pending = new LinkedHashMap<>();
     private final List<Binding> bindings = new ArrayList<>();
     private final List<ComponentInstance> created = new ArrayList<>();
+    private final java.util.ArrayDeque<Fire> queued = new java.util.ArrayDeque<>();
     private Args eventArgs = Args.empty();
     private Object sender;
     private int depth;
     private GraphTrace trace;
+    private Paused paused;
+    private boolean running;
+    private GraphDebugger debugger;
+
+    // ------------------------------------------------------------------ для поведения нод
 
     private GraphRuntime(ComponentInstance instance, GraphProgram program, Schema schema, LoadContext loadContext) {
         this.instance = instance;
@@ -100,7 +90,17 @@ public final class GraphRuntime {
         return runtime;
     }
 
-    // ------------------------------------------------------------------ для поведения нод
+    private static String typeOf(GraphModel.Node node) {
+        String key = node.typeId();
+        int hash = key.indexOf('#');
+        return hash < 0 ? key : key.substring(0, hash);
+    }
+
+    private static ComponentInstance asInstance(Object reference, String what) {
+        if (reference instanceof ComponentInstance found) return found;
+        throw new IllegalStateException(what + " needs a component reference, got "
+                + (reference == null ? "nothing" : reference.getClass().getSimpleName()));
+    }
 
     ComponentInstance instance() {
         return instance;
@@ -138,23 +138,6 @@ public final class GraphRuntime {
     public Object variableValue(String name) {
         return variables.get(name);
     }
-
-    /**
-     * Запуск графа с входа: что выполнять и с какими данными события.
-     */
-    private record Fire(String nodeId, Args args, Object sender) {
-    }
-
-    /**
-     * Остановленный запуск: ждёт продолжения, данные события нужны, пока он не закончится.
-     */
-    private record Paused(GraphExecutor.Run run, Fire fire) {
-    }
-
-    private Paused paused;
-    private boolean running;
-    private final java.util.ArrayDeque<Fire> queued = new java.util.ArrayDeque<>();
-    private GraphDebugger debugger;
 
     /**
      * Подключает отладчик: он получает остановки и управляет ими. Без отладчика запуски идут до конца без пауз.
@@ -259,12 +242,6 @@ public final class GraphRuntime {
         if (!stopped) drainQueue();
     }
 
-    private static String typeOf(GraphModel.Node node) {
-        String key = node.typeId();
-        int hash = key.indexOf('#');
-        return hash < 0 ? key : key.substring(0, hash);
-    }
-
     private void continuePaused(boolean singleStep) {
         Paused current = paused;
         if (current == null) return;
@@ -318,8 +295,6 @@ public final class GraphRuntime {
         }
     }
 
-    // ------------------------------------------------------------------ время
-
     /**
      * Откладывает продолжение цепочки после ноды-задержки. Повторный запуск той же ноды пока она ждёт заменяет
      * прежнее ожидание (задержка «перезапускаемая»), а не складывает их.
@@ -352,18 +327,12 @@ public final class GraphRuntime {
         }
     }
 
-    // ------------------------------------------------------------------ компоненты и диспетчеры
+    // ------------------------------------------------------------------ время
 
     ComponentInstance create(String componentId, Args args) {
         ComponentInstance made = Components.get(componentId).create(args);
         created.add(made);
         return made;
-    }
-
-    private static ComponentInstance asInstance(Object reference, String what) {
-        if (reference instanceof ComponentInstance found) return found;
-        throw new IllegalStateException(what + " needs a component reference, got "
-                + (reference == null ? "nothing" : reference.getClass().getSimpleName()));
     }
 
     private PanelWidget container(String id) {
@@ -380,6 +349,8 @@ public final class GraphRuntime {
         panel.addChild(made.widget());
         panel.applyQueuedMutations();
     }
+
+    // ------------------------------------------------------------------ компоненты и диспетчеры
 
     void clearChildren(String targetId) {
         PanelWidget panel = container(targetId);
@@ -425,8 +396,6 @@ public final class GraphRuntime {
         created.clear();
     }
 
-    // ------------------------------------------------------------------ виджеты
-
     /**
      * Задаёт свойство виджета внутри компонента. Строка разбирается конвертером свойства (так же, как в
      * документе), остальные значения подставляются по типу.
@@ -450,5 +419,25 @@ public final class GraphRuntime {
         } else {
             info.set(widget, ParamType.adapt(value, info.valueType()), loadContext);
         }
+    }
+
+    private record Pending(double remaining, Args args, Object sender) {
+    }
+
+    private record Binding(ComponentInstance target, String event, EventSubscription subscription) {
+    }
+
+    /**
+     * Запуск графа с входа: что выполнять и с какими данными события.
+     */
+    private record Fire(String nodeId, Args args, Object sender) {
+    }
+
+    // ------------------------------------------------------------------ виджеты
+
+    /**
+     * Остановленный запуск: ждёт продолжения, данные события нужны, пока он не закончится.
+     */
+    private record Paused(GraphExecutor.Run run, Fire fire) {
     }
 }

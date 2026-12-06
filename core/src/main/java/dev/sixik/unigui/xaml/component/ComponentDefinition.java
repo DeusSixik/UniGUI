@@ -1,28 +1,17 @@
 package dev.sixik.unigui.xaml.component;
 
-import dev.sixik.unigui.xaml.SourceLocation;
-import dev.sixik.unigui.xaml.UiContent;
-import dev.sixik.unigui.xaml.UiDocument;
-import dev.sixik.unigui.xaml.UiName;
-import dev.sixik.unigui.xaml.UiNode;
-import dev.sixik.unigui.xaml.UiParseException;
-import dev.sixik.unigui.xaml.UiProperty;
-import dev.sixik.unigui.xaml.UiValue;
-import dev.sixik.unigui.xaml.XamlNamespaces;
+import dev.sixik.unigui.xaml.*;
 import dev.sixik.unigui.xaml.format.UiFormat;
 import dev.sixik.unigui.xaml.format.XamlFormat;
 import dev.sixik.unigui.xaml.load.XamlLoadException;
 import dev.sixik.unigui.xaml.logic.GraphCompiler;
 import dev.sixik.unigui.xaml.logic.GraphDefinition;
+import dev.sixik.unigui.xaml.logic.GraphFunctions;
 import dev.sixik.unigui.xaml.logic.GraphProgram;
 import dev.sixik.unigui.xaml.schema.LoadContext;
 import dev.sixik.unigui.xaml.schema.Schema;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Set;
+import java.util.*;
 import java.util.regex.Pattern;
 
 /**
@@ -60,9 +49,9 @@ public final class ComponentDefinition {
     private final UiNode body;
     private final SourceLocation location;
     private final GraphDefinition graph;
-    private GraphProgram program;
     private final List<java.util.function.Consumer<ComponentInstance>> behaviors =
             new java.util.concurrent.CopyOnWriteArrayList<>();
+    private GraphProgram program;
 
     private ComponentDefinition(String id, UiName tag, String description, Contract contract, UiNode body,
                                 SourceLocation location, GraphDefinition graph) {
@@ -204,6 +193,12 @@ public final class ComponentDefinition {
             this.id = id;
         }
 
+        private static boolean isPlainOrLanguage(UiName name) {
+            return name.namespace().isEmpty() || XamlNamespaces.isLanguage(name.namespace());
+        }
+
+        // -------------------------------------------------------------- контракт
+
         ComponentDefinition read(UiNode root) {
             UiName type = root.type();
             boolean uiNamespace = type.namespace().isEmpty() || type.namespace().equals(Schema.UI_NAMESPACE);
@@ -270,8 +265,6 @@ public final class ComponentDefinition {
             return new ComponentDefinition(id, UiName.of(Schema.UI_NAMESPACE, name), description, contract, body,
                     root.location(), graph);
         }
-
-        // -------------------------------------------------------------- контракт
 
         private Contract readContract(UiProperty property) {
             if (property.value() instanceof UiValue.Literal blank && blank.text().isBlank()) return Contract.empty();
@@ -387,6 +380,8 @@ public final class ComponentDefinition {
             return new Contract.Event(name, direction, readEventArgs(name, attributes), coalesce, node.location());
         }
 
+        // -------------------------------------------------------------- тело
+
         private List<Contract.Arg> readEventArgs(String event, Attributes attributes) {
             String text = attributes.optional("Args");
             if (text == null || text.isBlank()) return List.of();
@@ -420,7 +415,7 @@ public final class ComponentDefinition {
             return args;
         }
 
-        // -------------------------------------------------------------- тело
+        // -------------------------------------------------------------- вспомогательное
 
         private UiNode readBody(UiNode root, UiProperty content) {
             List<UiNode> direct = root.children();
@@ -455,8 +450,6 @@ public final class ComponentDefinition {
             return direct.get(0);
         }
 
-        // -------------------------------------------------------------- вспомогательное
-
         private Set<String> reservedNames() {
             Set<String> reserved = new HashSet<>(Set.of("id", "name", "Name", "key"));
             // Общие свойства есть у любого виджета; StackPanel не добавляет к ним своих.
@@ -483,10 +476,6 @@ public final class ComponentDefinition {
                 throw fail(node.children().get(0).location(), "<" + node.type().local() + "> cannot contain elements.");
             }
             return attributes;
-        }
-
-        private static boolean isPlainOrLanguage(UiName name) {
-            return name.namespace().isEmpty() || XamlNamespaces.isLanguage(name.namespace());
         }
 
         private String literal(UiProperty property) {

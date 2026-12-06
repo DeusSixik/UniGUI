@@ -1,13 +1,6 @@
 package dev.sixik.unigui.impl.layout;
 
-import dev.sixik.unigui.api.layout.Alignment;
-import dev.sixik.unigui.api.layout.EdgeInsets;
-import dev.sixik.unigui.api.layout.FlexDirection;
-import dev.sixik.unigui.api.layout.FlexWrap;
-import dev.sixik.unigui.api.layout.LayoutContext;
-import dev.sixik.unigui.api.layout.LayoutSize;
-import dev.sixik.unigui.api.layout.LayoutStyle;
-import dev.sixik.unigui.api.layout.LayoutStyleLegacyAdapter;
+import dev.sixik.unigui.api.layout.*;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Visibility;
@@ -16,8 +9,8 @@ import dev.sixik.unigui.impl.layout.flex.FlexSolver;
 import dev.sixik.unigui.impl.layout.flex.FlexStyleView;
 import dev.sixik.unigui.impl.layout.flex.FlexStyleViews;
 import dev.sixik.unigui.impl.widget.WidgetBase;
-
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
 import java.util.List;
 
 /**
@@ -116,7 +109,7 @@ public final class FlexLayoutEngine {
         if (children == null) {
             return new PreparedItems(widgets, inputs);
         }
-            boolean row = FlexSolver.isRow(direction);
+        boolean row = FlexSolver.isRow(direction);
         for (Widget child : children) {
             if (!participates(child)) {
                 continue;

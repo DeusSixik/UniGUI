@@ -1,10 +1,6 @@
 package dev.sixik.unigui.xaml.pack;
 
-import dev.sixik.unigui.xaml.UiNode;
-import dev.sixik.unigui.xaml.UiParseException;
-import dev.sixik.unigui.xaml.UiProperty;
-import dev.sixik.unigui.xaml.UiValue;
-import dev.sixik.unigui.xaml.XamlNamespaces;
+import dev.sixik.unigui.xaml.*;
 import dev.sixik.unigui.xaml.format.XamlFormat;
 import dev.sixik.unigui.xaml.load.XamlLoadException;
 
@@ -85,15 +81,15 @@ public record PackManifest(String id, String version, String name, String descri
         }
     }
 
+    private static String escape(String text) {
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
+    }
+
     /**
      * @return паспорт как текст {@code pack.xaml}
      */
     public String toXaml() {
         return "<Pack Id=\"" + escape(id) + "\" Version=\"" + escape(version) + "\" Name=\"" + escape(name)
                 + "\" Description=\"" + escape(description) + "\"/>\n";
-    }
-
-    private static String escape(String text) {
-        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
     }
 }

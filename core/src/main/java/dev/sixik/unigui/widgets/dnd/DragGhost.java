@@ -1,13 +1,6 @@
 package dev.sixik.unigui.widgets.dnd;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.Transform;
 import dev.sixik.unigui.api.render.Paint;
@@ -52,21 +45,6 @@ import java.util.Objects;
         description = "<key:drag.session.summary>"
 )
 public interface DragGhost {
-    /**
-     * Рисует ghost для текущего кадра.
-     *
-     * @param context контекст рендера overlay-слоя
-     * @param session активная сессия: смещение и позиция указателя
-     */
-    @AiDoc(summary = "Renders the ghost visualization into the overlay render context.")
-    @WikiMethod(summary = "<key:drag.ghost.method.render>")
-    void render(
-            @WikiParameter(description = "<key:drag.ghost.param.context>")
-            RenderContext context,
-            @WikiParameter(description = "<key:drag.ghost.param.session>")
-            DragSession session
-    );
-
     /**
      * Ghost, повторяющий живой виджет: его команды воспроизводятся в overlay со сдвигом на
      * перемещение указателя и общей прозрачностью.
@@ -140,4 +118,19 @@ public interface DragGhost {
             context.text(label, x + 8.0f, y + 4.0f, textWidth, height - 8.0f, Paint.fill(foreground));
         };
     }
+
+    /**
+     * Рисует ghost для текущего кадра.
+     *
+     * @param context контекст рендера overlay-слоя
+     * @param session активная сессия: смещение и позиция указателя
+     */
+    @AiDoc(summary = "Renders the ghost visualization into the overlay render context.")
+    @WikiMethod(summary = "<key:drag.ghost.method.render>")
+    void render(
+            @WikiParameter(description = "<key:drag.ghost.param.context>")
+            RenderContext context,
+            @WikiParameter(description = "<key:drag.ghost.param.session>")
+            DragSession session
+    );
 }

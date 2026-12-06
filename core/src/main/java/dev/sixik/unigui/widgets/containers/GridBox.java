@@ -1,26 +1,19 @@
 package dev.sixik.unigui.widgets.containers;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
 import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.layout.GridAutoFlow;
+import dev.sixik.unigui.api.layout.EdgeInsets;
 import dev.sixik.unigui.api.layout.GridTrack;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.layout.LayoutSize;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.impl.layout.SlotLayout;
 import dev.sixik.unigui.impl.layout.v3.LayoutV3GridAdapter;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
 
 /**
  * Простая равномерная сетка с фиксированным количеством колонок.
@@ -33,6 +26,17 @@ import dev.sixik.unigui.impl.layout.v3.LayoutV3GridAdapter;
  * <p>Размеры и alignment конкретного ребёнка продолжают задаваться через его
  * {@code LayoutConstraints}/{@code LayoutStyle}; сам контейнер отвечает только
  * за разбиение доступной области на ячейки.</p>
+ *
+ * <p><b>Адаптивный режим (auto-fill).</b> Если задан {@link #minColumnWidth(float)},
+ * число колонок вычисляется из доступной ширины при каждом measure/arrange — аналог CSS
+ * {@code repeat(auto-fill, minmax(min, 1fr))}: в строку помещается столько ячеек шириной
+ * не меньше {@code min}, сколько влезает, а остаток ширины делится между ними поровну.
+ * {@link #maxColumns(int)} ограничивает число колонок сверху. При неограниченной ширине
+ * используется {@link #columns()}. Явный {@code gridTemplateColumns} отключает этот режим.</p>
+ *
+ * <pre>{@code
+ * GridBox tiles = new GridBox().minColumnWidth(140.0f).spacing(8.0f);
+ * }</pre>
  */
 @AiDoc(
         summary = "Multi-column grid container placing children into uniform cells or custom track templates.",
@@ -43,12 +47,18 @@ import dev.sixik.unigui.impl.layout.v3.LayoutV3GridAdapter;
         },
         criticalRules = {
                 "columns() must be >= 1.",
-                "Custom gridColumns(GridTrack...) overrides uniform column division."
+                "Custom gridColumns(GridTrack...) overrides uniform column division.",
+                "minColumnWidth(> 0) switches to auto-fill: column count follows available width; columns() is only the fallback for unbounded width.",
+                "Auto-fill is ignored while an explicit gridTemplateColumns is set."
         },
         related = {"LayoutStyle", "FlexBox", "PanelWidget"},
-        examples = @AiDoc.Example(
-                title = "3-column grid",
-                code = "GridBox grid = new GridBox().columns(3).spacing(8.0f);"))
+        examples = {
+                @AiDoc.Example(
+                        title = "3-column grid",
+                        code = "GridBox grid = new GridBox().columns(3).spacing(8.0f);"),
+                @AiDoc.Example(
+                        title = "Adaptive (auto-fill) grid",
+                        code = "GridBox grid = new GridBox().minColumnWidth(140.0f).maxColumns(8).spacing(8.0f);")})
 @WikiPage(
         title = "<key:grid.box.title>",
         slug = "grid-box",
@@ -68,6 +78,12 @@ public final class GridBox extends PanelWidget {
     private int columns = 1;
     private float horizontalSpacing;
     private float verticalSpacing;
+    private float minColumnWidth;
+    private int maxColumns;
+
+    private static void arrangeChild(Widget child, float cellX, float cellY, float cellWidth, float cellHeight) {
+        SlotLayout.arrangeChild(child, cellX, cellY, cellWidth, cellHeight);
+    }
 
     /**
      * Возвращает количество колонок сетки.
@@ -94,6 +110,105 @@ public final class GridBox extends PanelWidget {
         this.columns = normalized;
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
+    }
+
+    /**
+     * Возвращает минимальную ширину колонки адаптивного режима.
+     *
+     * @return минимальная ширина колонки в пикселях UI-пространства; {@code 0} — режим выключен
+     */
+    public float minColumnWidth() {
+        return minColumnWidth;
+    }
+
+    /**
+     * Включает адаптивный режим: число колонок подбирается по доступной ширине.
+     *
+     * <p>Число колонок {@code n} — наибольшее, при котором {@code n} колонок шириной
+     * {@code minColumnWidth} вместе с {@code n - 1} промежутками {@link #horizontalSpacing()}
+     * помещаются в ширину контента:</p>
+     *
+     * <pre>{@code
+     * n = max(1, floor((contentWidth + hSpacing) / (minColumnWidth + hSpacing)))
+     * }</pre>
+     *
+     * <p>Затем {@code n} ограничивается {@link #maxColumns(int)} (если задан), а колонки
+     * растягиваются ({@code 1fr}) на всю ширину.</p>
+     *
+     * @param minColumnWidth минимальная ширина колонки; {@code 0}, отрицательные и невалидные
+     *                       значения выключают режим и возвращают фиксированные {@link #columns()}
+     * @return эта сетка для fluent-настройки
+     */
+    @XamlProperty(value = "minColumnWidth", category = "Layout", defaultValue = "0",
+            description = "Auto-fill mode: minimum column width; column count follows available width. 0 disables.")
+    @AiDoc(section = "Layout", sectionOrder = 10, order = 12,
+            summary = "Enables auto-fill columns: as many columns of at least this width as fit.")
+    public GridBox minColumnWidth(float minColumnWidth) {
+        float normalized = Float.isFinite(minColumnWidth) ? Math.max(0.0f, minColumnWidth) : 0.0f;
+        if (this.minColumnWidth == normalized) return this;
+        this.minColumnWidth = normalized;
+        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
+        return this;
+    }
+
+    /**
+     * Возвращает верхнюю границу числа колонок адаптивного режима.
+     *
+     * @return максимум колонок; {@code 0} — без ограничения
+     */
+    public int maxColumns() {
+        return maxColumns;
+    }
+
+    /**
+     * Ограничивает число колонок адаптивного режима сверху.
+     *
+     * @param maxColumns максимум колонок; значения меньше {@code 1} снимают ограничение
+     * @return эта сетка для fluent-настройки
+     */
+    @XamlProperty(value = "maxColumns", category = "Layout", defaultValue = "0",
+            description = "Auto-fill mode: upper bound for column count. 0 means unlimited.")
+    @AiDoc(section = "Layout", sectionOrder = 10, order = 14,
+            summary = "Caps the auto-fill column count (0 = unlimited).")
+    public GridBox maxColumns(int maxColumns) {
+        int normalized = Math.max(0, maxColumns);
+        if (this.maxColumns == normalized) return this;
+        this.maxColumns = normalized;
+        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
+        return this;
+    }
+
+    /**
+     * Возвращает число колонок, которое сетка использует при данной ширине контента.
+     *
+     * <p>Без адаптивного режима (или при неограниченной ширине) равно {@link #columns()}.</p>
+     *
+     * @param contentWidth ширина контентной области (без padding) в пикселях UI-пространства
+     * @return эффективное число колонок, минимум {@code 1}
+     */
+    public int resolveColumns(float contentWidth) {
+        return resolveAutoFillColumns(columns, minColumnWidth, maxColumns, horizontalSpacing, contentWidth);
+    }
+
+    /**
+     * Чистая формула адаптивного режима, см. {@link #minColumnWidth(float)}.
+     *
+     * @param fallback       число колонок вне адаптивного режима
+     * @param minColumnWidth минимальная ширина колонки; {@code <= 0} — режим выключен
+     * @param maxColumns     верхняя граница; {@code <= 0} — без ограничения
+     * @param spacing        горизонтальный промежуток между колонками
+     * @param contentWidth   ширина контентной области
+     * @return число колонок, минимум {@code 1}
+     */
+    static int resolveAutoFillColumns(int fallback, float minColumnWidth, int maxColumns,
+                                      float spacing, float contentWidth) {
+        int base = Math.max(1, fallback);
+        if (!(minColumnWidth > 0.0f) || !Float.isFinite(contentWidth)) return base;
+        float gap = Float.isFinite(spacing) ? Math.max(0.0f, spacing) : 0.0f;
+        int count = (int) Math.floor((Math.max(0.0f, contentWidth) + gap) / (minColumnWidth + gap));
+        count = Math.max(1, count);
+        if (maxColumns > 0) count = Math.min(count, maxColumns);
+        return count;
     }
 
     /**
@@ -209,8 +324,9 @@ public final class GridBox extends PanelWidget {
         }
         applyQueuedMutations();
 
+        float available = context == null ? Float.POSITIVE_INFINITY : context.availableWidth();
         LayoutSize measured = LayoutV3GridAdapter.measure(
-                children(), columns, horizontalSpacing, verticalSpacing, context, layoutStyle());
+                children(), effectiveColumns(available), horizontalSpacing, verticalSpacing, context, layoutStyle());
         setDesiredSize(resolveDesiredSize(context, measured.width(), measured.height()));
     }
 
@@ -219,10 +335,12 @@ public final class GridBox extends PanelWidget {
         mutableLayoutBounds().set(bounds);
         if (visibility() == Visibility.COLLAPSED) return;
         applyQueuedMutations();
-        LayoutV3GridAdapter.arrange(children(), columns, horizontalSpacing, verticalSpacing, bounds, layoutStyle());
+        LayoutV3GridAdapter.arrange(children(), effectiveColumns(bounds.width()), horizontalSpacing, verticalSpacing, bounds, layoutStyle());
     }
 
-    private static void arrangeChild(Widget child, float cellX, float cellY, float cellWidth, float cellHeight) {
-        SlotLayout.arrangeChild(child, cellX, cellY, cellWidth, cellHeight);
+    private int effectiveColumns(float outerWidth) {
+        if (!(minColumnWidth > 0.0f) || !layoutStyle().gridTemplateColumns().isEmpty()) return columns;
+        EdgeInsets padding = layoutStyle().padding();
+        return resolveColumns(outerWidth - padding.horizontal());
     }
 }

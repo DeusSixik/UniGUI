@@ -15,12 +15,7 @@ import dev.sixik.unigui.xaml.logic.GraphTrace;
 import dev.sixik.unigui.xaml.schema.LoadContext;
 import dev.sixik.unigui.xaml.schema.Schema;
 
-import java.util.ArrayList;
-import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 
 /**
  * Живой предпросмотр компонента: строит экземпляр по документу {@code <Component>} и пересобирает его при каждой
@@ -79,6 +74,16 @@ public final class ComponentPreview implements AutoCloseable {
         this.debugger = debugger;
         LoadOptions effective = options == null ? LoadOptions.DEFAULT : options;
         this.context = new LoadContext(effective.textureResolver(), effective.commands());
+    }
+
+    private static String format(Args args) {
+        if (args.isEmpty()) return "";
+        StringBuilder text = new StringBuilder("(");
+        args.asMap().forEach((name, value) -> {
+            if (text.length() > 1) text.append(", ");
+            text.append(name).append('=').append(value);
+        });
+        return text.append(')').toString();
     }
 
     /**
@@ -140,16 +145,6 @@ public final class ComponentPreview implements AutoCloseable {
             if (event.direction() != Contract.Direction.OUT) continue;
             target.instance().onEvent(event.name(), args -> log(event.name() + format(args)));
         }
-    }
-
-    private static String format(Args args) {
-        if (args.isEmpty()) return "";
-        StringBuilder text = new StringBuilder("(");
-        args.asMap().forEach((name, value) -> {
-            if (text.length() > 1) text.append(", ");
-            text.append(name).append('=').append(value);
-        });
-        return text.append(')').toString();
     }
 
     private void log(String line) {

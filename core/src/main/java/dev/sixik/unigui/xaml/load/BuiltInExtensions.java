@@ -1,11 +1,11 @@
 package dev.sixik.unigui.xaml.load;
 
 import dev.sixik.unigui.api.event.EventSubscription;
+import dev.sixik.unigui.xaml.UiValue;
 import dev.sixik.unigui.xaml.bind.XamlBinding;
 import dev.sixik.unigui.xaml.bind.XamlMutableObservableValue;
 import dev.sixik.unigui.xaml.bind.XamlObservableValue;
 import dev.sixik.unigui.xaml.component.ParamType;
-import dev.sixik.unigui.xaml.UiValue;
 
 import java.util.Set;
 
@@ -13,12 +13,26 @@ import java.util.Set;
  * Встроенные markup extension.
  */
 final class BuiltInExtensions {
+    /**
+     * {@code {StaticResource Key}}: подставляет текст ресурса и разбирает его конвертером свойства.
+     */
+    static final MarkupExtension STATIC_RESOURCE = (context, use, target) -> {
+        String key = literal(use.argument("ResourceKey", 0), "StaticResource key");
+        if (key == null || key.isBlank()) {
+            throw new IllegalArgumentException("StaticResource requires a key, for example {StaticResource Accent}");
+        }
+        String value = context.resources().find(key.trim())
+                .orElseThrow(() -> new IllegalArgumentException("Resource '" + key.trim() + "' was not found"));
+        target.setText(value);
+    };
+    /**
+     * {@code {Item}} вне шаблона: расширение известно (валидатор его принимает), но значения у него нет. Внутри
+     * {@code ItemTemplate} загрузчик подставляет рабочую реализацию ({@link ItemExtension}).
+     */
+    static final MarkupExtension ITEM_OUTSIDE_TEMPLATE = (context, use, target) -> {
+        throw new IllegalArgumentException("{Item} can only be used inside an ItemTemplate");
+    };
     private static final Set<String> BINDING_OPTIONS = Set.of("Path", "Mode");
-    private static final Set<String> COMMAND_OPTIONS = Set.of("Name", "Parameter");
-
-    private BuiltInExtensions() {
-    }
-
     /**
      * {@code {Binding Path=player.health, Mode=OneWay}} или {@code {Binding player.health}}.
      *
@@ -77,20 +91,7 @@ final class BuiltInExtensions {
             context.session().onClose(edits::unsubscribe);
         }
     };
-
-    /**
-     * {@code {StaticResource Key}}: подставляет текст ресурса и разбирает его конвертером свойства.
-     */
-    static final MarkupExtension STATIC_RESOURCE = (context, use, target) -> {
-        String key = literal(use.argument("ResourceKey", 0), "StaticResource key");
-        if (key == null || key.isBlank()) {
-            throw new IllegalArgumentException("StaticResource requires a key, for example {StaticResource Accent}");
-        }
-        String value = context.resources().find(key.trim())
-                .orElseThrow(() -> new IllegalArgumentException("Resource '" + key.trim() + "' was not found"));
-        target.setText(value);
-    };
-
+    private static final Set<String> COMMAND_OPTIONS = Set.of("Name", "Parameter");
     /**
      * {@code {Command video.apply}}: явная запись имени команды. Эквивалентна простому значению
      * {@code onClick="video.apply"}, но читается как действие и годится для любого свойства-команды.
@@ -118,13 +119,8 @@ final class BuiltInExtensions {
         target.setText(context.host().bindCommand(name.trim(), value));
     };
 
-    /**
-     * {@code {Item}} вне шаблона: расширение известно (валидатор его принимает), но значения у него нет. Внутри
-     * {@code ItemTemplate} загрузчик подставляет рабочую реализацию ({@link ItemExtension}).
-     */
-    static final MarkupExtension ITEM_OUTSIDE_TEMPLATE = (context, use, target) -> {
-        throw new IllegalArgumentException("{Item} can only be used inside an ItemTemplate");
-    };
+    private BuiltInExtensions() {
+    }
 
     private static String literal(UiValue value, String what) {
         if (value == null) return null;

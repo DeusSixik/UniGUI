@@ -16,44 +16,12 @@ import java.util.Map;
  * параметрами и событиями именно этого экземпляра.</p>
  */
 public final class GraphProgram {
-    /**
-     * Создаёт поведение ноды для конкретного экземпляра.
-     */
-    @FunctionalInterface
-    interface BehaviorFactory {
-        NodeBehavior create(GraphRuntime runtime);
-    }
-
-    /**
-     * Точка входа: нода-событие и имя события компонента, которое её запускает.
-     *
-     * @param nodeId идентификатор ноды
-     * @param event  имя входного события либо {@code Construct}/{@code Destruct}
-     */
-    public record Entry(String nodeId, String event) {
-    }
-
-    /**
-     * Пользовательское событие графа: подпрограмма, которую вызывает нода {@code Event.Call} или подписка
-     * {@code Dispatcher.Bind}.
-     *
-     * @param nodeId идентификатор ноды {@code Event.Custom}
-     * @param name   имя события
-     * @param args   аргументы
-     */
-    public record CustomEvent(String nodeId, String name, List<dev.sixik.unigui.xaml.component.Contract.Arg> args) {
-        public CustomEvent {
-            args = List.copyOf(args);
-        }
-    }
-
     private final GraphModel model;
     private final List<Entry> entries;
     private final Map<String, CustomEvent> customEvents;
     private final Map<String, BehaviorFactory> factories;
     private final List<GraphIssue> warnings;
     private final long stamp;
-
     GraphProgram(GraphModel model, List<Entry> entries, Map<String, BehaviorFactory> factories,
                  List<GraphIssue> warnings, long stamp, Map<String, CustomEvent> customEvents) {
         this.customEvents = Map.copyOf(customEvents);
@@ -109,5 +77,36 @@ public final class GraphProgram {
         GraphExecutor executor = new GraphExecutor();
         factories.forEach((typeId, factory) -> executor.register(typeId, factory.create(runtime)));
         return executor;
+    }
+
+    /**
+     * Создаёт поведение ноды для конкретного экземпляра.
+     */
+    @FunctionalInterface
+    interface BehaviorFactory {
+        NodeBehavior create(GraphRuntime runtime);
+    }
+
+    /**
+     * Точка входа: нода-событие и имя события компонента, которое её запускает.
+     *
+     * @param nodeId идентификатор ноды
+     * @param event  имя входного события либо {@code Construct}/{@code Destruct}
+     */
+    public record Entry(String nodeId, String event) {
+    }
+
+    /**
+     * Пользовательское событие графа: подпрограмма, которую вызывает нода {@code Event.Call} или подписка
+     * {@code Dispatcher.Bind}.
+     *
+     * @param nodeId идентификатор ноды {@code Event.Custom}
+     * @param name   имя события
+     * @param args   аргументы
+     */
+    public record CustomEvent(String nodeId, String name, List<dev.sixik.unigui.xaml.component.Contract.Arg> args) {
+        public CustomEvent {
+            args = List.copyOf(args);
+        }
     }
 }

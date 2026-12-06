@@ -4,19 +4,9 @@ import dev.sixik.unigui.xaml.UiNode;
 import dev.sixik.unigui.xaml.UiProperty;
 import dev.sixik.unigui.xaml.UiValue;
 import dev.sixik.unigui.xaml.format.MarkupExtensions;
-import dev.sixik.unigui.xaml.schema.LoadContext;
-import dev.sixik.unigui.xaml.schema.PropertyInfo;
-import dev.sixik.unigui.xaml.schema.Schema;
-import dev.sixik.unigui.xaml.schema.SlotInfo;
-import dev.sixik.unigui.xaml.schema.TypeInfo;
-import dev.sixik.unigui.xaml.schema.ValueKind;
+import dev.sixik.unigui.xaml.schema.*;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Модель панели свойств: что показать для выбранного узла.
@@ -30,93 +20,6 @@ public final class Inspector {
     private static final Set<String> ID_NAMES = Set.of("id", "name", "Name");
 
     private Inspector() {
-    }
-
-    /**
-     * Одно свойство в панели.
-     *
-     * @param name         имя в документе
-     * @param displayName  заголовок
-     * @param category     категория для группировки
-     * @param kind         тип редактора значения
-     * @param defaultValue значение по умолчанию текстом; пустая строка, если не задано
-     * @param description  подсказка
-     * @param valueText    значение в документе или {@code null}, если свойство не задано
-     * @param bindable     {@code true}, если можно привязать к источнику данных
-     * @param problem      почему текущее значение некорректно, или {@code null}
-     * @param options      допустимые значения для перечислений и логических свойств, иначе пустой список
-     */
-    public record PropertyView(String name, String displayName, String category, ValueKind kind,
-                               String defaultValue, String description, String valueText, boolean bindable,
-                               String problem, List<String> options) {
-        public PropertyView {
-            options = List.copyOf(options);
-        }
-
-        /**
-         * @return {@code true}, если свойство явно задано в документе
-         */
-        public boolean set() {
-            return valueText != null;
-        }
-    }
-
-    /**
-     * Слот с вложенными виджетами.
-     *
-     * @param name        имя после точки
-     * @param description описание
-     * @param single      {@code true}, если принимает ровно один виджет
-     * @param count       сколько узлов в слоте сейчас
-     */
-    public record SlotView(String name, String description, boolean single, int count) {
-    }
-
-    /**
-     * Результат осмотра узла.
-     *
-     * @param node        осмотренный узел
-     * @param known       {@code true}, если тип есть в схеме
-     * @param typeName    имя типа в документе
-     * @param displayName заголовок типа
-     * @param category    категория типа
-     * @param description описание типа
-     * @param properties  все свойства типа, включая незаданные (для известных типов)
-     * @param slots       слоты типа
-     * @param unknown     свойства, записанные в документе, но не описанные схемой (сохраняются при записи)
-     */
-    public record Inspection(UiNode node, boolean known, String typeName, String displayName, String category,
-                             String description, List<PropertyView> properties, List<SlotView> slots,
-                             List<UiProperty> unknown) {
-        /**
-         * Свойства по категориям в привычном порядке: Common, Layout, Appearance, Content, Behavior, Assets,
-         * затем остальные по алфавиту.
-         *
-         * @return упорядоченное отображение категория → свойства
-         */
-        public Map<String, List<PropertyView>> byCategory() {
-            Map<String, List<PropertyView>> grouped = new LinkedHashMap<>();
-            properties.stream()
-                    .sorted(Comparator.comparingInt((PropertyView p) -> rank(p.category())).thenComparing(PropertyView::category))
-                    .forEach(property -> grouped.computeIfAbsent(property.category(), key -> new ArrayList<>()).add(property));
-            return grouped;
-        }
-
-        /**
-         * Находит свойство по имени.
-         *
-         * @param name имя в документе
-         * @return представление или {@code null}
-         */
-        public PropertyView property(String name) {
-            for (PropertyView property : properties) if (property.name().equals(name)) return property;
-            return null;
-        }
-
-        private static int rank(String category) {
-            int index = CATEGORY_ORDER.indexOf(category);
-            return index < 0 ? CATEGORY_ORDER.size() : index;
-        }
     }
 
     /**
@@ -215,6 +118,93 @@ public final class Inspector {
             return null;
         } catch (RuntimeException failure) {
             return failure.getMessage();
+        }
+    }
+
+    /**
+     * Одно свойство в панели.
+     *
+     * @param name         имя в документе
+     * @param displayName  заголовок
+     * @param category     категория для группировки
+     * @param kind         тип редактора значения
+     * @param defaultValue значение по умолчанию текстом; пустая строка, если не задано
+     * @param description  подсказка
+     * @param valueText    значение в документе или {@code null}, если свойство не задано
+     * @param bindable     {@code true}, если можно привязать к источнику данных
+     * @param problem      почему текущее значение некорректно, или {@code null}
+     * @param options      допустимые значения для перечислений и логических свойств, иначе пустой список
+     */
+    public record PropertyView(String name, String displayName, String category, ValueKind kind,
+                               String defaultValue, String description, String valueText, boolean bindable,
+                               String problem, List<String> options) {
+        public PropertyView {
+            options = List.copyOf(options);
+        }
+
+        /**
+         * @return {@code true}, если свойство явно задано в документе
+         */
+        public boolean set() {
+            return valueText != null;
+        }
+    }
+
+    /**
+     * Слот с вложенными виджетами.
+     *
+     * @param name        имя после точки
+     * @param description описание
+     * @param single      {@code true}, если принимает ровно один виджет
+     * @param count       сколько узлов в слоте сейчас
+     */
+    public record SlotView(String name, String description, boolean single, int count) {
+    }
+
+    /**
+     * Результат осмотра узла.
+     *
+     * @param node        осмотренный узел
+     * @param known       {@code true}, если тип есть в схеме
+     * @param typeName    имя типа в документе
+     * @param displayName заголовок типа
+     * @param category    категория типа
+     * @param description описание типа
+     * @param properties  все свойства типа, включая незаданные (для известных типов)
+     * @param slots       слоты типа
+     * @param unknown     свойства, записанные в документе, но не описанные схемой (сохраняются при записи)
+     */
+    public record Inspection(UiNode node, boolean known, String typeName, String displayName, String category,
+                             String description, List<PropertyView> properties, List<SlotView> slots,
+                             List<UiProperty> unknown) {
+        private static int rank(String category) {
+            int index = CATEGORY_ORDER.indexOf(category);
+            return index < 0 ? CATEGORY_ORDER.size() : index;
+        }
+
+        /**
+         * Свойства по категориям в привычном порядке: Common, Layout, Appearance, Content, Behavior, Assets,
+         * затем остальные по алфавиту.
+         *
+         * @return упорядоченное отображение категория → свойства
+         */
+        public Map<String, List<PropertyView>> byCategory() {
+            Map<String, List<PropertyView>> grouped = new LinkedHashMap<>();
+            properties.stream()
+                    .sorted(Comparator.comparingInt((PropertyView p) -> rank(p.category())).thenComparing(PropertyView::category))
+                    .forEach(property -> grouped.computeIfAbsent(property.category(), key -> new ArrayList<>()).add(property));
+            return grouped;
+        }
+
+        /**
+         * Находит свойство по имени.
+         *
+         * @param name имя в документе
+         * @return представление или {@code null}
+         */
+        public PropertyView property(String name) {
+            for (PropertyView property : properties) if (property.name().equals(name)) return property;
+            return null;
         }
     }
 }

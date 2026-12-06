@@ -5,13 +5,7 @@ import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.containers.PanelWidget;
 import dev.sixik.unigui.xaml.UiName;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -69,6 +63,15 @@ public final class TypeInfo<T extends Widget> {
      */
     public static <T extends Widget> Builder<T> of(UiName name, Class<T> javaType, Supplier<T> factory) {
         return new Builder<>(name, javaType, factory);
+    }
+
+    private static String defaultCategory(String typeName) {
+        return switch (typeName) {
+            case "Panel", "Box", "VBox", "HBox", "StackPanel", "WrapPanel", "ScrollView" -> "Containers";
+            case "TextWidget", "Text", "TextBlock", "Label", "TextureWidget", "ImageView", "Separator" -> "Display";
+            case "Button", "ToggleButton", "Checkbox", "Slider", "ProgressBar" -> "Controls";
+            default -> "Widgets";
+        };
     }
 
     /**
@@ -218,15 +221,6 @@ public final class TypeInfo<T extends Widget> {
         if (afterLoad != null) afterLoad.accept(widget, context);
     }
 
-    private static String defaultCategory(String typeName) {
-        return switch (typeName) {
-            case "Panel", "Box", "VBox", "HBox", "StackPanel", "WrapPanel", "ScrollView" -> "Containers";
-            case "TextWidget", "Text", "TextBlock", "Label", "TextureWidget", "ImageView", "Separator" -> "Display";
-            case "Button", "ToggleButton", "Checkbox", "Slider", "ProgressBar" -> "Controls";
-            default -> "Widgets";
-        };
-    }
-
     /**
      * Накопитель описания типа. Свойства, добавленные вручную, перекрывают одноимённые общие и найденные в
      * аннотациях; результат не зависит от порядка вызовов.
@@ -237,20 +231,20 @@ public final class TypeInfo<T extends Widget> {
         private final UiName name;
         private final Class<T> javaType;
         private final Supplier<T> factory;
+        private final Map<String, PropertyInfo<? super T, ?>> manual = new LinkedHashMap<>();
+        private final List<String> bindable = new ArrayList<>();
+        private final Map<String, Function<? super T, ?>> getters = new LinkedHashMap<>();
+        private final Map<String, ChangeNotifier<? super T>> notifiers = new LinkedHashMap<>();
+        private final Map<String, SlotInfo<T>> slots = new LinkedHashMap<>();
         private String displayName;
         private String category;
         private String description;
         private boolean common;
         private boolean scan = true;
-        private final Map<String, PropertyInfo<? super T, ?>> manual = new LinkedHashMap<>();
-        private final List<String> bindable = new ArrayList<>();
         private ChildSink<T> content;
         private BiConsumer<? super T, LoadContext> afterLoad;
         private Function<? super T, List<Widget>> childSource;
         private boolean childrenNotExportable;
-        private final Map<String, Function<? super T, ?>> getters = new LinkedHashMap<>();
-        private final Map<String, ChangeNotifier<? super T>> notifiers = new LinkedHashMap<>();
-        private final Map<String, SlotInfo<T>> slots = new LinkedHashMap<>();
 
         private Builder(UiName name, Class<T> javaType, Supplier<T> factory) {
             if (name == null || javaType == null || factory == null) {

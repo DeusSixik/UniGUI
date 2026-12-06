@@ -1,11 +1,7 @@
 package dev.sixik.unigui.xaml.logic;
 
 import dev.sixik.unigui.widgets.graph.runtime.GraphModel;
-import dev.sixik.unigui.xaml.UiContent;
-import dev.sixik.unigui.xaml.UiDocument;
-import dev.sixik.unigui.xaml.UiName;
-import dev.sixik.unigui.xaml.UiNode;
-import dev.sixik.unigui.xaml.UiProperty;
+import dev.sixik.unigui.xaml.*;
 import dev.sixik.unigui.xaml.component.ComponentDefinition;
 import dev.sixik.unigui.xaml.edit.Edit;
 import dev.sixik.unigui.xaml.edit.ElementListEdit;

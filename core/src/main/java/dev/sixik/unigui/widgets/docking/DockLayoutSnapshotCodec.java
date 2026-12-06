@@ -1,16 +1,9 @@
 package dev.sixik.unigui.widgets.docking;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 import java.nio.charset.StandardCharsets;
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;

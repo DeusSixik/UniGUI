@@ -1,45 +1,27 @@
 package dev.sixik.unigui.widgets.feedback;
 
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
 import dev.sixik.unigui.api.core.InvalidationFlags;
-import dev.sixik.unigui.api.event.ContextMenuItemSelectedEvent;
-import dev.sixik.unigui.api.event.Event;
-import dev.sixik.unigui.api.event.EventListener;
-import dev.sixik.unigui.api.event.EventPhase;
-import dev.sixik.unigui.api.event.EventSubscription;
-import dev.sixik.unigui.api.event.KeyPressedEvent;
-import dev.sixik.unigui.api.event.PointerEnteredEvent;
+import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.input.KeyCodes;
-import dev.sixik.unigui.api.layout.EdgeInsets;
-import dev.sixik.unigui.api.layout.LayoutContext;
-import dev.sixik.unigui.api.layout.LayoutSize;
-import dev.sixik.unigui.api.layout.Overflow;
-import dev.sixik.unigui.api.layout.PositionType;
+import dev.sixik.unigui.api.layout.*;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
+import dev.sixik.unigui.api.style.Style;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.Visibility;
-import dev.sixik.unigui.api.style.Style;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
-
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import java.util.List;
+import dev.sixik.unigui.widgets.WidgetStyles;
 import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.display.Separator;
 import dev.sixik.unigui.widgets.interaction.Button;
-import dev.sixik.unigui.widgets.WidgetStyles;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
+import java.util.List;
 
 @XamlWidget("ContextMenu")
 @AiDoc(summary = "Hierarchical popup context menu supporting actions, submenus, separators, and keyboard navigation.")
@@ -76,7 +58,9 @@ public final class ContextMenu extends Box implements OverlayHostAware {
     private final List<ContextMenu> itemSubmenus = new ObjectArrayList<>();
     private ContextMenu parentMenu;
     private ContextMenu openSubmenu;
-    /** Parent row used to position this popup while it is open as a submenu. */
+    /**
+     * Parent row used to position this popup while it is open as a submenu.
+     */
     private Button submenuAnchor;
     private boolean open;
     /**
@@ -94,7 +78,7 @@ public final class ContextMenu extends Box implements OverlayHostAware {
     private int selectedItemIndex = -1;
     private int pendingSelectedItemIndex = -1;
 
-        @AiDoc(summary = "Constructs an empty ContextMenu.")
+    @AiDoc(summary = "Constructs an empty ContextMenu.")
     @WikiMethod(summary = "<key:context.menu.method.ctorDefault>")
     public ContextMenu() {
         applyComponentStyleDefaults(WidgetStyles.ContextMenu.DEFAULT);
@@ -104,6 +88,15 @@ public final class ContextMenu extends Box implements OverlayHostAware {
         itemsHost.spacing(1.0f);
         addChild(itemsHost);
         applyQueuedMutations();
+    }
+
+    private static boolean isDescendantOrSelf(Widget widget, Widget ancestor) {
+        Widget current = widget;
+        while (current != null) {
+            if (current == ancestor) return true;
+            current = current.parent();
+        }
+        return false;
     }
 
     /**
@@ -116,7 +109,7 @@ public final class ContextMenu extends Box implements OverlayHostAware {
         return WidgetStyles.ContextMenu.DEFAULT;
     }
 
-        @AiDoc(summary = "Adds a menu item with plain text.")
+    @AiDoc(summary = "Adds a menu item with plain text.")
     @WikiMethod(summary = "<key:context.menu.method.itemText>")
     @WikiReturn("<key:context.menu.return.this>")
     public ContextMenu item(
@@ -126,7 +119,7 @@ public final class ContextMenu extends Box implements OverlayHostAware {
         return item(RichText.resolve(text), null);
     }
 
-        @AiDoc(summary = "Adds a menu item with RichText.")
+    @AiDoc(summary = "Adds a menu item with RichText.")
     @WikiMethod(summary = "<key:context.menu.method.itemRich>")
     @WikiReturn("<key:context.menu.return.this>")
     public ContextMenu item(
@@ -136,8 +129,10 @@ public final class ContextMenu extends Box implements OverlayHostAware {
         return item(text, null);
     }
 
-    /** Prefer {@link #onItemSelected(EventListener)} for public UI actions. */
-        @AiDoc(summary = "Adds a menu item with plain text and click callback.")
+    /**
+     * Prefer {@link #onItemSelected(EventListener)} for public UI actions.
+     */
+    @AiDoc(summary = "Adds a menu item with plain text and click callback.")
     @WikiMethod(summary = "<key:context.menu.method.itemTextAction>")
     @WikiReturn("<key:context.menu.return.this>")
     public ContextMenu item(
@@ -149,8 +144,10 @@ public final class ContextMenu extends Box implements OverlayHostAware {
         return item(RichText.resolve(text), action);
     }
 
-    /** Prefer {@link #onItemSelected(EventListener)} for public UI actions. */
-        @AiDoc(summary = "Adds a menu item with RichText and click callback.")
+    /**
+     * Prefer {@link #onItemSelected(EventListener)} for public UI actions.
+     */
+    @AiDoc(summary = "Adds a menu item with RichText and click callback.")
     @WikiMethod(summary = "<key:context.menu.method.itemRichAction>")
     @WikiReturn("<key:context.menu.return.this>")
     public ContextMenu item(
@@ -167,7 +164,7 @@ public final class ContextMenu extends Box implements OverlayHostAware {
         return item(button);
     }
 
-        @AiDoc(summary = "Adds a preconfigured Button widget as a menu item.")
+    @AiDoc(summary = "Adds a preconfigured Button widget as a menu item.")
     @WikiMethod(summary = "<key:context.menu.method.itemButton>")
     @WikiReturn("<key:context.menu.return.this>")
     public ContextMenu item(
@@ -196,7 +193,7 @@ public final class ContextMenu extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Adds a cascading submenu item with plain text.")
+    @AiDoc(summary = "Adds a cascading submenu item with plain text.")
     @WikiMethod(summary = "<key:context.menu.method.submenuText>")
     @WikiReturn("<key:context.menu.return.this>")
     public ContextMenu submenu(
@@ -209,7 +206,7 @@ public final class ContextMenu extends Box implements OverlayHostAware {
         return submenu(RichText.plain(label + " ▶"), submenu);
     }
 
-        @AiDoc(summary = "Adds a cascading submenu item with RichText.")
+    @AiDoc(summary = "Adds a cascading submenu item with RichText.")
     @WikiMethod(summary = "<key:context.menu.method.submenuRich>")
     @WikiReturn("<key:context.menu.return.this>")
     public ContextMenu submenu(
@@ -227,7 +224,7 @@ public final class ContextMenu extends Box implements OverlayHostAware {
         return submenu(button, submenu);
     }
 
-        @AiDoc(summary = "Adds a cascading submenu item with a custom button.")
+    @AiDoc(summary = "Adds a cascading submenu item with a custom button.")
     @WikiMethod(summary = "<key:context.menu.method.submenuButton>")
     @WikiReturn("<key:context.menu.return.this>")
     public ContextMenu submenu(
@@ -261,14 +258,14 @@ public final class ContextMenu extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Adds a visual divider separator line.")
+    @AiDoc(summary = "Adds a visual divider separator line.")
     @WikiMethod(summary = "<key:context.menu.method.separatorDefault>")
     @WikiReturn("<key:context.menu.return.this>")
     public ContextMenu separator() {
         return separator(new Separator());
     }
 
-        @AiDoc(summary = "Adds a custom Separator widget.")
+    @AiDoc(summary = "Adds a custom Separator widget.")
     @WikiMethod(summary = "<key:context.menu.method.separatorCustom>")
     @WikiReturn("<key:context.menu.return.this>")
     public ContextMenu separator(
@@ -295,14 +292,14 @@ public final class ContextMenu extends Box implements OverlayHostAware {
         return new java.util.ArrayList<>(itemsHost.children());
     }
 
-        @AiDoc(summary = "Returns the total number of menu items.")
+    @AiDoc(summary = "Returns the total number of menu items.")
     @WikiMethod(summary = "<key:context.menu.method.itemCount>")
     @WikiReturn("<key:context.menu.return.itemCount>")
     public int itemCount() {
         return itemButtons.size();
     }
 
-        @AiDoc(summary = "Returns the button widget for the item at the specified index.")
+    @AiDoc(summary = "Returns the button widget for the item at the specified index.")
     @WikiMethod(summary = "<key:context.menu.method.itemButtonGet>")
     @WikiReturn("<key:context.menu.return.button>")
     public Button itemButton(
@@ -315,7 +312,7 @@ public final class ContextMenu extends Box implements OverlayHostAware {
         return itemButtons.get(index);
     }
 
-        @AiDoc(summary = "Returns the index of the currently hovered or keyboard-selected item.")
+    @AiDoc(summary = "Returns the index of the currently hovered or keyboard-selected item.")
     @WikiMethod(summary = "<key:context.menu.method.selectedItemIndex>")
     @WikiReturn("<key:context.menu.return.index>")
     public int selectedItemIndex() {
@@ -323,7 +320,7 @@ public final class ContextMenu extends Box implements OverlayHostAware {
     }
 
     @XamlProperty(value = "selectedItem", category = "Behavior", defaultValue = "0", description = "Initially selected menu item index.")
-        @AiDoc(summary = "Selects the item at the specified index.")
+    @AiDoc(summary = "Selects the item at the specified index.")
     @WikiMethod(summary = "<key:context.menu.method.selectItem>")
     @WikiReturn("<key:context.menu.return.this>")
     public ContextMenu selectItem(
@@ -362,14 +359,14 @@ public final class ContextMenu extends Box implements OverlayHostAware {
         return on(ContextMenuItemSelectedEvent.TYPE, listener);
     }
 
-        @AiDoc(summary = "Returns true if this menu is open.")
+    @AiDoc(summary = "Returns true if this menu is open.")
     @WikiMethod(summary = "<key:context.menu.method.opened>")
     @WikiReturn("<key:context.menu.return.opened>")
     public boolean opened() {
         return open;
     }
 
-        @AiDoc(summary = "Opens the menu positioned at the specified root coordinates.")
+    @AiDoc(summary = "Opens the menu positioned at the specified root coordinates.")
     @WikiMethod(summary = "<key:context.menu.method.openAt>")
     @WikiReturn("<key:context.menu.return.this>")
     public ContextMenu openAt(
@@ -383,21 +380,21 @@ public final class ContextMenu extends Box implements OverlayHostAware {
         return open(true);
     }
 
-        @AiDoc(summary = "Opens the menu at its last configured position.")
+    @AiDoc(summary = "Opens the menu at its last configured position.")
     @WikiMethod(summary = "<key:context.menu.method.open>")
     @WikiReturn("<key:context.menu.return.this>")
     public ContextMenu open() {
         return open(true);
     }
 
-        @AiDoc(summary = "Closes the menu and any active submenus.")
+    @AiDoc(summary = "Closes the menu and any active submenus.")
     @WikiMethod(summary = "<key:context.menu.method.close>")
     @WikiReturn("<key:context.menu.return.this>")
     public ContextMenu close() {
         return open(false);
     }
 
-        @AiDoc(summary = "Toggles open/closed state at the specified coordinates.")
+    @AiDoc(summary = "Toggles open/closed state at the specified coordinates.")
     @WikiMethod(summary = "<key:context.menu.method.toggleAt>")
     @WikiReturn("<key:context.menu.return.this>")
     public ContextMenu toggle(
@@ -410,7 +407,7 @@ public final class ContextMenu extends Box implements OverlayHostAware {
     }
 
     @XamlProperty(value = "open", category = "Behavior", defaultValue = "false", description = "Whether the context menu is visible.")
-        @AiDoc(summary = "Sets the open state.")
+    @AiDoc(summary = "Sets the open state.")
     @WikiMethod(summary = "<key:context.menu.method.openState>")
     @WikiReturn("<key:context.menu.return.this>")
     public ContextMenu open(
@@ -443,7 +440,7 @@ public final class ContextMenu extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Returns true if clicking outside automatically dismisses the menu.")
+    @AiDoc(summary = "Returns true if clicking outside automatically dismisses the menu.")
     @WikiMethod(summary = "<key:context.menu.method.closeOnOutsideClickGet>")
     @WikiReturn("<key:context.menu.return.closeOnOutsideClick>")
     public boolean closeOnOutsideClick() {
@@ -451,7 +448,7 @@ public final class ContextMenu extends Box implements OverlayHostAware {
     }
 
     @XamlProperty(value = "closeOnOutsideClick", category = "Behavior", defaultValue = "true", description = "Whether outside pointer presses close the menu.")
-        @AiDoc(summary = "Sets whether clicking outside closes the menu.")
+    @AiDoc(summary = "Sets whether clicking outside closes the menu.")
     @WikiMethod(summary = "<key:context.menu.method.closeOnOutsideClickSet>")
     @WikiReturn("<key:context.menu.return.this>")
     public ContextMenu closeOnOutsideClick(
@@ -488,7 +485,7 @@ public final class ContextMenu extends Box implements OverlayHostAware {
     }
 
     @XamlProperty(value = "padding", category = "Layout", defaultValue = "3", description = "Inner padding around menu items.")
-        @AiDoc(summary = "Sets interior padding around the menu items.")
+    @AiDoc(summary = "Sets interior padding around the menu items.")
     @WikiMethod(summary = "<key:context.menu.method.padding>")
     @WikiReturn("<key:context.menu.return.this>")
     public ContextMenu padding(
@@ -557,7 +554,7 @@ public final class ContextMenu extends Box implements OverlayHostAware {
     }
 
     @Override
-        @AiDoc(summary = "Positions the menu within host bounds and opens a submenu on the left when the right edge has insufficient space.")
+    @AiDoc(summary = "Positions the menu within host bounds and opens a submenu on the left when the right edge has insufficient space.")
     @WikiMethod(summary = "<key:context.menu.method.arrangeInHost>")
     public void arrangeInHost(
             @WikiParameter(description = "<key:context.menu.param.hostBounds>")
@@ -588,7 +585,7 @@ public final class ContextMenu extends Box implements OverlayHostAware {
      * Use the right edge when possible and the side with more space when the right edge is too close.
      *
      * @param hostBounds available area in root UI units
-     * @param width measured submenu width in UI units
+     * @param width      measured submenu width in UI units
      * @return preferred X position in root UI units, before clamping to the host
      */
     private float submenuX(RectView hostBounds, float width) {
@@ -674,15 +671,6 @@ public final class ContextMenu extends Box implements OverlayHostAware {
             current = current.parent();
         }
         return null;
-    }
-
-    private static boolean isDescendantOrSelf(Widget widget, Widget ancestor) {
-        Widget current = widget;
-        while (current != null) {
-            if (current == ancestor) return true;
-            current = current.parent();
-        }
-        return false;
     }
 
     private void emitItemSelected(int index) {

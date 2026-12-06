@@ -6,14 +6,7 @@ import dev.sixik.unigui.api.docs.WikiSection;
 import dev.sixik.unigui.widgets.graph.node.NodeType;
 import dev.sixik.unigui.widgets.graph.node.NodeTypeRegistry;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Objects;
-import java.util.Set;
-import java.util.TreeMap;
+import java.util.*;
 import java.util.function.Predicate;
 
 /**
@@ -42,53 +35,8 @@ import java.util.function.Predicate;
 @WikiPage(title = "NodePaletteModel", slug = "node-palette-model", category = "<key:graph.category>", summary = "<key:node.palette.model.summary>")
 @WikiSection(title = "<key:wiki.section.overview.title>", markdown = "<key:node.palette.model.overview>", order = 10)
 public class NodePaletteModel {
-    /**
-     * Строка списка: группа категории или нода.
-     */
-    public sealed interface Entry permits CategoryEntry, NodeEntry {
-        /**
-         * @return глубина вложенности, от нуля
-         */
-        int depth();
-    }
-
-    /**
-     * Группа категории в дереве.
-     *
-     * @param path     полный путь категории, например {@code Math/Vector}
-     * @param title    последний сегмент пути
-     * @param depth    глубина вложенности
-     * @param expanded развёрнута ли группа
-     * @param count    сколько нод лежит в группе вместе с вложенными
-     */
-    public record CategoryEntry(String path, String title, int depth, boolean expanded, int count) implements Entry {
-    }
-
-    /**
-     * Нода в списке.
-     *
-     * @param type  тип ноды
-     * @param depth глубина вложенности
-     */
-    public record NodeEntry(NodeType type, int depth) implements Entry {
-    }
-
-    private static final class Branch {
-        private final String title;
-        private final String path;
-        private final TreeMap<String, Branch> children = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
-        private final List<NodeType> nodes = new ArrayList<>();
-        private int count;
-
-        private Branch(String title, String path) {
-            this.title = title;
-            this.path = path;
-        }
-    }
-
     private static final Comparator<NodeType> BY_TITLE =
             Comparator.comparing(NodeType::title, String.CASE_INSENSITIVE_ORDER);
-
     private final NodeTypeRegistry registry;
     private final int maxVisible;
     private final Set<String> expanded = new HashSet<>();
@@ -99,7 +47,6 @@ public class NodePaletteModel {
     private List<Entry> entries = List.of();
     private int selected;
     private int windowStart;
-
     /**
      * @param registry   каталог типов нод
      * @param maxVisible сколько строк показывает окно, не меньше 1
@@ -108,6 +55,12 @@ public class NodePaletteModel {
         this.registry = registry;
         this.maxVisible = Math.max(1, maxVisible);
         refresh(true);
+    }
+
+    private static List<Entry> buildFlat(List<NodeType> found) {
+        List<Entry> flat = new ArrayList<>(found.size());
+        for (NodeType type : found) flat.add(new NodeEntry(type, 0));
+        return flat;
     }
 
     /**
@@ -371,12 +324,6 @@ public class NodePaletteModel {
         return -1;
     }
 
-    private static List<Entry> buildFlat(List<NodeType> found) {
-        List<Entry> flat = new ArrayList<>(found.size());
-        for (NodeType type : found) flat.add(new NodeEntry(type, 0));
-        return flat;
-    }
-
     private List<Entry> buildTree(List<NodeType> found) {
         Branch root = new Branch("", "");
         for (NodeType type : found) {
@@ -419,5 +366,49 @@ public class NodePaletteModel {
 
     private int clampWindow(int start) {
         return Math.max(0, Math.min(start, Math.max(0, entries.size() - maxVisible)));
+    }
+
+    /**
+     * Строка списка: группа категории или нода.
+     */
+    public sealed interface Entry permits CategoryEntry, NodeEntry {
+        /**
+         * @return глубина вложенности, от нуля
+         */
+        int depth();
+    }
+
+    /**
+     * Группа категории в дереве.
+     *
+     * @param path     полный путь категории, например {@code Math/Vector}
+     * @param title    последний сегмент пути
+     * @param depth    глубина вложенности
+     * @param expanded развёрнута ли группа
+     * @param count    сколько нод лежит в группе вместе с вложенными
+     */
+    public record CategoryEntry(String path, String title, int depth, boolean expanded, int count) implements Entry {
+    }
+
+    /**
+     * Нода в списке.
+     *
+     * @param type  тип ноды
+     * @param depth глубина вложенности
+     */
+    public record NodeEntry(NodeType type, int depth) implements Entry {
+    }
+
+    private static final class Branch {
+        private final String title;
+        private final String path;
+        private final TreeMap<String, Branch> children = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        private final List<NodeType> nodes = new ArrayList<>();
+        private int count;
+
+        private Branch(String title, String path) {
+            this.title = title;
+            this.path = path;
+        }
     }
 }

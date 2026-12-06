@@ -16,12 +16,7 @@ import dev.sixik.unigui.xaml.schema.SchemaContributions;
 import dev.sixik.unigui.xaml.struct.StructType;
 import dev.sixik.unigui.xaml.struct.Structs;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Превращает {@link GraphDefinition} в проверенную {@link GraphProgram}.
@@ -51,21 +46,6 @@ public final class GraphCompiler {
      */
     private static final String COMPONENT = "component";
     private static final Set<String> COMPARE_OPS = new java.util.LinkedHashSet<>(List.of("==", "!=", "<", "<=", ">", ">="));
-
-    /**
-     * @return операции ноды {@code Math.Compare} в порядке показа
-     */
-    public static List<String> compareOperators() {
-        return List.copyOf(COMPARE_OPS);
-    }
-
-    private record Port(String id, boolean input, String type, boolean required) {
-    }
-
-    private record Spec(List<Port> ports, Set<String> attributes, GraphProgram.BehaviorFactory factory,
-                        Map<String, Object> constants, String entryEvent) {
-    }
-
     private final String component;
     private final Contract contract;
     /**
@@ -74,11 +54,17 @@ public final class GraphCompiler {
     private final boolean complete;
     private final Map<String, GraphProgram.CustomEvent> customEvents = new LinkedHashMap<>();
     private final Map<String, GraphDefinition.Node> allNodes = new LinkedHashMap<>();
-
     private GraphCompiler(String component, Contract contract, boolean complete) {
         this.component = component;
         this.contract = contract;
         this.complete = complete;
+    }
+
+    /**
+     * @return операции ноды {@code Math.Compare} в порядке показа
+     */
+    public static List<String> compareOperators() {
+        return List.copyOf(COMPARE_OPS);
     }
 
     /**
@@ -107,36 +93,6 @@ public final class GraphCompiler {
      */
     public static GraphProgram check(String componentId, GraphDefinition graph, Contract contract) {
         return new GraphCompiler(componentId, contract, false).run(graph);
-    }
-
-    /**
-     * Пин ноды.
-     *
-     * @param id       имя пина
-     * @param input    {@code true} для входа, {@code false} для выхода
-     * @param type     тип данных ({@code string}, {@code int}…) или {@code exec} для пина потока
-     * @param required {@code true}, если без значения или провода нода не запустится
-     */
-    public record Pin(String id, boolean input, String type, boolean required) {
-        /**
-         * @return {@code true} для пина потока выполнения
-         */
-        public boolean flow() {
-            return EXEC.equals(type);
-        }
-    }
-
-    /**
-     * Форма ноды: какие у неё пины и какие атрибуты, кроме значений пинов, она принимает.
-     *
-     * @param pins       пины в порядке показа
-     * @param attributes имена собственных атрибутов ({@code Name}, {@code Op}, {@code Count}…)
-     */
-    public record Shape(List<Pin> pins, Set<String> attributes) {
-        public Shape {
-            pins = List.copyOf(pins);
-            attributes = Set.copyOf(attributes);
-        }
     }
 
     /**
@@ -169,6 +125,89 @@ public final class GraphCompiler {
      */
     public static long stamp() {
         return (GraphFunctions.version() * 1_000_003L + SchemaContributions.version()) * 1_000_033L + Structs.version();
+    }
+
+    /**
+     * Ключ поведения в исполнителе: тип плюс идентификатор ноды, чтобы две ноды одного типа не делили поведение.
+     */
+    private static String behaviorKey(GraphDefinition.Node node) {
+        return node.type() + "#" + node.id();
+    }
+
+    /**
+     * Данные совместимы, если типы совпадают, либо оба числовые, либо приёмник строка/любой (значение печатается).
+     */
+    private static boolean compatible(String from, String to) {
+        if (from.equals(to) || ANY.equals(from) || ANY.equals(to)) return true;
+        if (COMPONENT.equals(from) || COMPONENT.equals(to)) {
+            // Ссылку можно хранить в object-параметре и передавать как object, но не печатать или складывать.
+            return "object".equals(from) || "object".equals(to);
+        }
+        if ("string".equals(to) || "object".equals(to) || "object".equals(from)) return true;
+        return numeric(from) && numeric(to);
+    }
+
+    private static boolean numeric(String type) {
+        return type.equals("int") || type.equals("float") || type.equals("double");
+    }
+
+    /**
+     * Число из значения: само число либо строка, которую можно прочитать как число (значение по умолчанию пина).
+     */
+    private static Double asNumber(Object value) {
+        if (value instanceof Number number) return number.doubleValue();
+        if (value instanceof String text) {
+            try {
+                return Double.parseDouble(text.trim());
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private static boolean compareValues(Object a, Object b, String operator) {
+        Double leftNumber = asNumber(a);
+        Double rightNumber = asNumber(b);
+        // Сравнение числовое, если хотя бы одна сторона действительно число, а вторая читается как число.
+        boolean numeric = leftNumber != null && rightNumber != null && (a instanceof Number || b instanceof Number);
+        if (numeric) {
+            int order = Double.compare(leftNumber, rightNumber);
+            return switch (operator) {
+                case "==" -> order == 0;
+                case "!=" -> order != 0;
+                case "<" -> order < 0;
+                case "<=" -> order <= 0;
+                case ">" -> order > 0;
+                default -> order >= 0;
+            };
+        }
+        String left = a == null ? "" : String.valueOf(a);
+        String right = b == null ? "" : String.valueOf(b);
+        int order = left.compareTo(right);
+        return switch (operator) {
+            case "==" -> order == 0;
+            case "!=" -> order != 0;
+            case "<" -> order < 0;
+            case "<=" -> order <= 0;
+            case ">" -> order > 0;
+            default -> order >= 0;
+        };
+    }
+
+    private static Object invoke(GraphFunction function, dev.sixik.unigui.widgets.graph.runtime.GraphModel.Node node,
+                                 java.util.function.Function<String, Object> input) {
+        Map<String, Object> values = new LinkedHashMap<>();
+        for (GraphFunction.Param param : function.params()) {
+            Object value = input.apply(param.name());
+            try {
+                values.put(param.name(), param.type().coerce(value));
+            } catch (IllegalArgumentException failure) {
+                throw new IllegalStateException("Argument '" + param.name() + "' of " + function.name() + ": "
+                        + failure.getMessage());
+            }
+        }
+        return function.call(Args.of(values));
     }
 
     private GraphProgram run(GraphDefinition graph) {
@@ -248,13 +287,6 @@ public final class GraphCompiler {
         return new GraphProgram(model, entries, factories, warnings, stamp(), customEvents);
     }
 
-    /**
-     * Ключ поведения в исполнителе: тип плюс идентификатор ноды, чтобы две ноды одного типа не делили поведение.
-     */
-    private static String behaviorKey(GraphDefinition.Node node) {
-        return node.type() + "#" + node.id();
-    }
-
     private String describeProblem(GraphDefinition.Wire wire, Map<String, GraphDefinition.Node> nodes,
                                    Port source, Port target) {
         boolean sourceExec = EXEC.equals(source.type());
@@ -267,23 +299,6 @@ public final class GraphCompiler {
             return "Wire " + label + " joins " + source.type() + " to " + target.type() + ".";
         }
         return null;
-    }
-
-    /**
-     * Данные совместимы, если типы совпадают, либо оба числовые, либо приёмник строка/любой (значение печатается).
-     */
-    private static boolean compatible(String from, String to) {
-        if (from.equals(to) || ANY.equals(from) || ANY.equals(to)) return true;
-        if (COMPONENT.equals(from) || COMPONENT.equals(to)) {
-            // Ссылку можно хранить в object-параметре и передавать как object, но не печатать или складывать.
-            return "object".equals(from) || "object".equals(to);
-        }
-        if ("string".equals(to) || "object".equals(to) || "object".equals(from)) return true;
-        return numeric(from) && numeric(to);
-    }
-
-    private static boolean numeric(String type) {
-        return type.equals("int") || type.equals("float") || type.equals("double");
     }
 
     private Port port(Spec spec, String node, String id, boolean input, SourceLocation at) {
@@ -324,8 +339,6 @@ public final class GraphCompiler {
                     + ": " + failure.getMessage());
         }
     }
-
-    // ------------------------------------------------------------------ описание типов нод
 
     private Spec specOf(GraphDefinition.Node node) {
         String type = node.type();
@@ -379,6 +392,8 @@ public final class GraphCompiler {
         }
         return spec;
     }
+
+    // ------------------------------------------------------------------ описание типов нод
 
     private Spec entry(String event, List<Contract.Arg> args) {
         List<Port> ports = new ArrayList<>();
@@ -450,50 +465,6 @@ public final class GraphCompiler {
             Object b = context.input("b");
             context.output("result", compareValues(a, b, operator));
         }), Map.of(), null);
-    }
-
-    /**
-     * Число из значения: само число либо строка, которую можно прочитать как число (значение по умолчанию пина).
-     */
-    private static Double asNumber(Object value) {
-        if (value instanceof Number number) return number.doubleValue();
-        if (value instanceof String text) {
-            try {
-                return Double.parseDouble(text.trim());
-            } catch (NumberFormatException ignored) {
-                return null;
-            }
-        }
-        return null;
-    }
-
-    private static boolean compareValues(Object a, Object b, String operator) {
-        Double leftNumber = asNumber(a);
-        Double rightNumber = asNumber(b);
-        // Сравнение числовое, если хотя бы одна сторона действительно число, а вторая читается как число.
-        boolean numeric = leftNumber != null && rightNumber != null && (a instanceof Number || b instanceof Number);
-        if (numeric) {
-            int order = Double.compare(leftNumber, rightNumber);
-            return switch (operator) {
-                case "==" -> order == 0;
-                case "!=" -> order != 0;
-                case "<" -> order < 0;
-                case "<=" -> order <= 0;
-                case ">" -> order > 0;
-                default -> order >= 0;
-            };
-        }
-        String left = a == null ? "" : String.valueOf(a);
-        String right = b == null ? "" : String.valueOf(b);
-        int order = left.compareTo(right);
-        return switch (operator) {
-            case "==" -> order == 0;
-            case "!=" -> order != 0;
-            case "<" -> order < 0;
-            case "<=" -> order <= 0;
-            case ">" -> order > 0;
-            default -> order >= 0;
-        };
     }
 
     private Spec logic(String operator) {
@@ -610,21 +581,6 @@ public final class GraphCompiler {
         }, Map.of(), null);
     }
 
-    private static Object invoke(GraphFunction function, dev.sixik.unigui.widgets.graph.runtime.GraphModel.Node node,
-                                 java.util.function.Function<String, Object> input) {
-        Map<String, Object> values = new LinkedHashMap<>();
-        for (GraphFunction.Param param : function.params()) {
-            Object value = input.apply(param.name());
-            try {
-                values.put(param.name(), param.type().coerce(value));
-            } catch (IllegalArgumentException failure) {
-                throw new IllegalStateException("Argument '" + param.name() + "' of " + function.name() + ": "
-                        + failure.getMessage());
-            }
-        }
-        return function.call(Args.of(values));
-    }
-
     private Spec widgetSet(GraphDefinition.Node node) {
         String target = node.attributes().get("Target");
         String property = node.attributes().get("Property");
@@ -639,8 +595,6 @@ public final class GraphCompiler {
             context.continueWith("then");
         }), Map.of(), null);
     }
-
-    // ------------------------------------------------------------------ пользовательские события
 
     private void collectCustomEvents(GraphDefinition graph) {
         for (GraphDefinition.Node node : graph.nodes()) {
@@ -715,7 +669,7 @@ public final class GraphCompiler {
         }), Map.of(), null);
     }
 
-    // ------------------------------------------------------------------ переменные
+    // ------------------------------------------------------------------ пользовательские события
 
     private Contract.Param declaredVar(GraphDefinition.Node node) {
         String name = node.attributes().get("Name");
@@ -742,14 +696,14 @@ public final class GraphCompiler {
         }), Map.of(), null);
     }
 
-    // ------------------------------------------------------------------ время
-
     private Spec delay() {
         List<Port> ports = List.of(new Port("exec", true, EXEC, false), new Port("seconds", true, "float", false),
                 new Port("then", false, EXEC, false));
         return new Spec(ports, Set.of(), runtime -> NodeBehavior.exec(
                 context -> runtime.schedule(context.node().id(), context.number("seconds"))), Map.of(), null);
     }
+
+    // ------------------------------------------------------------------ переменные
 
     private Spec cancelDelay(GraphDefinition.Node node) {
         String target = node.attributes().get("Target");
@@ -763,8 +717,6 @@ public final class GraphCompiler {
             context.continueWith("then");
         }), Map.of(), null);
     }
-
-    // ------------------------------------------------------------------ компоненты и диспетчеры
 
     private Spec componentCreate(GraphDefinition.Node node) {
         String id = node.attributes().get("Component");
@@ -799,6 +751,8 @@ public final class GraphCompiler {
         }), Map.of(), null);
     }
 
+    // ------------------------------------------------------------------ время
+
     private Spec widgetClear(GraphDefinition.Node node) {
         String target = requiredAttribute(node, "Target");
         List<Port> ports = List.of(new Port("exec", true, EXEC, false), new Port("then", false, EXEC, false));
@@ -823,6 +777,8 @@ public final class GraphCompiler {
         }), Map.of(), null);
     }
 
+    // ------------------------------------------------------------------ компоненты и диспетчеры
+
     private Spec dispatcherUnbind(GraphDefinition.Node node) {
         String event = requiredAttribute(node, "Event");
         List<Port> ports = List.of(new Port("exec", true, EXEC, false), new Port("target", true, COMPONENT, true),
@@ -832,8 +788,6 @@ public final class GraphCompiler {
             context.continueWith("then");
         }), Map.of(), null);
     }
-
-    // ------------------------------------------------------------------ структуры
 
     private StructType declaredStruct(GraphDefinition.Node node) {
         String name = requiredAttribute(node, "Struct");
@@ -883,6 +837,8 @@ public final class GraphCompiler {
                 struct.with(context.input("value"), fieldName, context.input("newValue")))), Map.of(), null);
     }
 
+    // ------------------------------------------------------------------ структуры
+
     private String requiredAttribute(GraphDefinition.Node node, String name) {
         String value = node.attributes().get(name);
         if (value == null || value.isEmpty()) {
@@ -893,5 +849,42 @@ public final class GraphCompiler {
 
     private XamlLoadException fail(SourceLocation at, String message) {
         return new XamlLoadException("Component '" + component + "' graph: " + message, at, null);
+    }
+
+    private record Port(String id, boolean input, String type, boolean required) {
+    }
+
+    private record Spec(List<Port> ports, Set<String> attributes, GraphProgram.BehaviorFactory factory,
+                        Map<String, Object> constants, String entryEvent) {
+    }
+
+    /**
+     * Пин ноды.
+     *
+     * @param id       имя пина
+     * @param input    {@code true} для входа, {@code false} для выхода
+     * @param type     тип данных ({@code string}, {@code int}…) или {@code exec} для пина потока
+     * @param required {@code true}, если без значения или провода нода не запустится
+     */
+    public record Pin(String id, boolean input, String type, boolean required) {
+        /**
+         * @return {@code true} для пина потока выполнения
+         */
+        public boolean flow() {
+            return EXEC.equals(type);
+        }
+    }
+
+    /**
+     * Форма ноды: какие у неё пины и какие атрибуты, кроме значений пинов, она принимает.
+     *
+     * @param pins       пины в порядке показа
+     * @param attributes имена собственных атрибутов ({@code Name}, {@code Op}, {@code Count}…)
+     */
+    public record Shape(List<Pin> pins, Set<String> attributes) {
+        public Shape {
+            pins = List.copyOf(pins);
+            attributes = Set.copyOf(attributes);
+        }
     }
 }

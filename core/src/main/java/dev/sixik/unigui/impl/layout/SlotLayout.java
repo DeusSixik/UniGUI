@@ -1,12 +1,6 @@
 package dev.sixik.unigui.impl.layout;
 
-import dev.sixik.unigui.api.layout.Alignment;
-import dev.sixik.unigui.api.layout.AutoMargins;
-import dev.sixik.unigui.api.layout.EdgeInsets;
-import dev.sixik.unigui.api.layout.LayoutStyle;
-import dev.sixik.unigui.api.layout.LayoutStyleLegacyAdapter;
-import dev.sixik.unigui.api.layout.PositionType;
-import dev.sixik.unigui.api.layout.SizeValue;
+import dev.sixik.unigui.api.layout.*;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.layout.flex.FlexSolver;
@@ -82,10 +76,10 @@ public final class SlotLayout {
     /**
      * Размещает один виджет в слоте с учётом отступа, размеров и выравнивания.
      *
-     * @param child размещаемый виджет
-     * @param slotX x слота
-     * @param slotY y слота
-     * @param slotWidth ширина слота
+     * @param child      размещаемый виджет
+     * @param slotX      x слота
+     * @param slotY      y слота
+     * @param slotWidth  ширина слота
      * @param slotHeight высота слота
      */
     public static void arrangeChild(Widget child, float slotX, float slotY, float slotWidth, float slotHeight) {
@@ -98,10 +92,10 @@ public final class SlotLayout {
     /**
      * Вычисляет размещённый прямоугольник без раскладки, для адаптеров с пакетными результатами.
      *
-     * @param child размещаемый виджет
-     * @param slotX x слота
-     * @param slotY y слота
-     * @param slotWidth ширина слота
+     * @param child      размещаемый виджет
+     * @param slotX      x слота
+     * @param slotY      y слота
+     * @param slotWidth  ширина слота
      * @param slotHeight высота слота
      * @return размещённый прямоугольник в координатах слота
      */
@@ -165,7 +159,7 @@ public final class SlotLayout {
     /**
      * Вычисляет внешнюю предпочитаемую ширину с учётом горизонтального отступа.
      *
-     * @param child виджет
+     * @param child    виджет
      * @param fallback размер, если измеренный размер ещё неизвестен
      * @return предпочитаемая ширина с отступом
      */
@@ -196,7 +190,7 @@ public final class SlotLayout {
     /**
      * Вычисляет внешнюю предпочитаемую высоту с учётом вертикального отступа.
      *
-     * @param child виджет
+     * @param child    виджет
      * @param fallback размер, если измеренный размер ещё неизвестен
      * @return предпочитаемая высота с отступом
      */

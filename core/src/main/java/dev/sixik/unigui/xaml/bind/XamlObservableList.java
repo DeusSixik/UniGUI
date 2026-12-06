@@ -2,11 +2,7 @@ package dev.sixik.unigui.xaml.bind;
 
 import dev.sixik.unigui.api.event.EventSubscription;
 
-import java.util.AbstractList;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.List;
-import java.util.Objects;
+import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
@@ -20,38 +16,6 @@ import java.util.function.Consumer;
  * @param <T> тип элемента
  */
 public final class XamlObservableList<T> extends AbstractList<T> {
-    /**
-     * Что произошло со списком.
-     */
-    public enum Kind {
-        /**
-         * Вставлены элементы: {@code count} штук, начиная с {@code index}.
-         */
-        ADDED,
-        /**
-         * Удалены элементы: {@code count} штук, начиная с {@code index}.
-         */
-        REMOVED,
-        /**
-         * Заменены элементы: {@code count} штук, начиная с {@code index}.
-         */
-        REPLACED,
-        /**
-         * Содержимое изменилось целиком; индексы не имеют смысла.
-         */
-        RESET
-    }
-
-    /**
-     * Описание одного изменения.
-     *
-     * @param kind  что произошло
-     * @param index первый затронутый индекс (для {@link Kind#RESET} — 0)
-     * @param count сколько элементов затронуто (для {@link Kind#RESET} — новый размер)
-     */
-    public record Change(Kind kind, int index, int count) {
-    }
-
     private final List<T> items = new ArrayList<>();
     private final List<Consumer<Change>> listeners = new CopyOnWriteArrayList<>();
 
@@ -60,7 +24,6 @@ public final class XamlObservableList<T> extends AbstractList<T> {
      */
     public XamlObservableList() {
     }
-
     /**
      * Создаёт список с начальным содержимым; слушателей пока нет, поэтому событий не будет.
      *
@@ -146,5 +109,37 @@ public final class XamlObservableList<T> extends AbstractList<T> {
 
     private void fire(Change change) {
         for (Consumer<Change> listener : listeners) listener.accept(change);
+    }
+
+    /**
+     * Что произошло со списком.
+     */
+    public enum Kind {
+        /**
+         * Вставлены элементы: {@code count} штук, начиная с {@code index}.
+         */
+        ADDED,
+        /**
+         * Удалены элементы: {@code count} штук, начиная с {@code index}.
+         */
+        REMOVED,
+        /**
+         * Заменены элементы: {@code count} штук, начиная с {@code index}.
+         */
+        REPLACED,
+        /**
+         * Содержимое изменилось целиком; индексы не имеют смысла.
+         */
+        RESET
+    }
+
+    /**
+     * Описание одного изменения.
+     *
+     * @param kind  что произошло
+     * @param index первый затронутый индекс (для {@link Kind#RESET} — 0)
+     * @param count сколько элементов затронуто (для {@link Kind#RESET} — новый размер)
+     */
+    public record Change(Kind kind, int index, int count) {
     }
 }

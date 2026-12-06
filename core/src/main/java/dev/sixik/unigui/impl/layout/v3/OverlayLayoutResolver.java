@@ -5,8 +5,8 @@ import dev.sixik.unigui.api.layout.v3.LayoutResult;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.impl.layout.AbsoluteLayoutEngine;
-
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -34,6 +34,67 @@ public final class OverlayLayoutResolver {
         this.defaultClippingPolicy = defaultClippingPolicy == null
                 ? DEFAULT_CLIPPING_POLICY
                 : defaultClippingPolicy;
+    }
+
+    public static LayoutNodeId portalNodeId(LayoutNodeId hostId, LayoutNodeId overlayId) {
+        Objects.requireNonNull(hostId, "hostId");
+        Objects.requireNonNull(overlayId, "overlayId");
+        return LayoutNodeId.of(hostId.value() + "/portal/" + overlayId.value());
+    }
+
+    public static MutableRect translateToRoot(RectView bounds, float rootOffsetX, float rootOffsetY) {
+        RectView safe = copy(bounds);
+        return new MutableRect(
+                safe.x() + sanitizePosition(rootOffsetX),
+                safe.y() + sanitizePosition(rootOffsetY),
+                safe.width(),
+                safe.height());
+    }
+
+    private static MutableRect placeBelowUnconstrained(RectView hostBounds, Request request) {
+        RectView host = copy(hostBounds);
+        RectView anchor = request.anchorBoundsInRoot();
+        float width = sanitizeSize(request.desiredWidth());
+        float height = sanitizeSize(request.desiredHeight());
+        float x = anchor.x() + request.offsetX();
+        float y = anchor.y() + anchor.height() + request.offsetY();
+
+        if (request.flipHorizontal() && x + width > host.x() + host.width()) {
+            float flippedX = anchor.x() + anchor.width() - width - request.offsetX();
+            float rightSpace = host.x() + host.width() - x;
+            float leftSpace = anchor.x() + anchor.width() - request.offsetX() - host.x();
+            if (flippedX >= host.x() || leftSpace > rightSpace) {
+                x = flippedX;
+            }
+        }
+        if (request.flipVertical() && y + height > host.y() + host.height()) {
+            float flippedY = anchor.y() - height - request.offsetY();
+            float belowSpace = host.y() + host.height() - y;
+            float aboveSpace = anchor.y() - request.offsetY() - host.y();
+            if (flippedY >= host.y() || aboveSpace > belowSpace) {
+                y = flippedY;
+            }
+        }
+        return new MutableRect(x, y, width, height);
+    }
+
+    private static MutableRect copy(RectView bounds) {
+        if (bounds == null) {
+            return new MutableRect();
+        }
+        return new MutableRect(
+                sanitizePosition(bounds.x()),
+                sanitizePosition(bounds.y()),
+                sanitizeSize(bounds.width()),
+                sanitizeSize(bounds.height()));
+    }
+
+    private static float sanitizePosition(float value) {
+        return Float.isFinite(value) ? value : 0.0f;
+    }
+
+    private static float sanitizeSize(float value) {
+        return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
     }
 
     public ClippingPolicy defaultClippingPolicy() {
@@ -110,73 +171,18 @@ public final class OverlayLayoutResolver {
                 host.hitTestPriorityBase() + request.hitTestPriorityOffset() + normalizedIndex);
     }
 
-    public static LayoutNodeId portalNodeId(LayoutNodeId hostId, LayoutNodeId overlayId) {
-        Objects.requireNonNull(hostId, "hostId");
-        Objects.requireNonNull(overlayId, "overlayId");
-        return LayoutNodeId.of(hostId.value() + "/portal/" + overlayId.value());
-    }
-
-    public static MutableRect translateToRoot(RectView bounds, float rootOffsetX, float rootOffsetY) {
-        RectView safe = copy(bounds);
-        return new MutableRect(
-                safe.x() + sanitizePosition(rootOffsetX),
-                safe.y() + sanitizePosition(rootOffsetY),
-                safe.width(),
-                safe.height());
-    }
-
-    private static MutableRect placeBelowUnconstrained(RectView hostBounds, Request request) {
-        RectView host = copy(hostBounds);
-        RectView anchor = request.anchorBoundsInRoot();
-        float width = sanitizeSize(request.desiredWidth());
-        float height = sanitizeSize(request.desiredHeight());
-        float x = anchor.x() + request.offsetX();
-        float y = anchor.y() + anchor.height() + request.offsetY();
-
-        if (request.flipHorizontal() && x + width > host.x() + host.width()) {
-            float flippedX = anchor.x() + anchor.width() - width - request.offsetX();
-            float rightSpace = host.x() + host.width() - x;
-            float leftSpace = anchor.x() + anchor.width() - request.offsetX() - host.x();
-            if (flippedX >= host.x() || leftSpace > rightSpace) {
-                x = flippedX;
-            }
-        }
-        if (request.flipVertical() && y + height > host.y() + host.height()) {
-            float flippedY = anchor.y() - height - request.offsetY();
-            float belowSpace = host.y() + host.height() - y;
-            float aboveSpace = anchor.y() - request.offsetY() - host.y();
-            if (flippedY >= host.y() || aboveSpace > belowSpace) {
-                y = flippedY;
-            }
-        }
-        return new MutableRect(x, y, width, height);
-    }
-
-    private static MutableRect copy(RectView bounds) {
-        if (bounds == null) {
-            return new MutableRect();
-        }
-        return new MutableRect(
-                sanitizePosition(bounds.x()),
-                sanitizePosition(bounds.y()),
-                sanitizeSize(bounds.width()),
-                sanitizeSize(bounds.height()));
-    }
-
-    private static float sanitizePosition(float value) {
-        return Float.isFinite(value) ? value : 0.0f;
-    }
-
-    private static float sanitizeSize(float value) {
-        return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
-    }
-
     public enum ClippingPolicy {
-        /** Оверлей ограничен границами корневого хоста оверлеев. */
+        /**
+         * Оверлей ограничен границами корневого хоста оверлеев.
+         */
         CLIP_TO_ROOT,
-        /** Оверлей игнорирует отсечение промежуточных родителей, но остаётся ограничен корневым хостом. */
+        /**
+         * Оверлей игнорирует отсечение промежуточных родителей, но остаётся ограничен корневым хостом.
+         */
         ALLOW_OUTSIDE_PARENT,
-        /** Оверлей может выходить за границы корня/экрана; финальное ограничение не применяется. */
+        /**
+         * Оверлей может выходить за границы корня/экрана; финальное ограничение не применяется.
+         */
         ALLOW_OUTSIDE_SCREEN
     }
 

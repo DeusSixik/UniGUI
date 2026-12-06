@@ -1,10 +1,6 @@
 package dev.sixik.unigui.xaml.logic;
 
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Отладчик графа: точки останова на нодах потока и управление остановленным запуском.
@@ -19,31 +15,10 @@ import java.util.Set;
  * <p>Отладчик принадлежит редактору, а не экземпляру: точки останова переживают пересборку предпросмотра.</p>
  */
 public final class GraphDebugger {
-    /**
-     * Что делает отладчик с остановленным запуском: исполняется на стороне среды исполнения графа.
-     */
-    interface Control {
-        void resume();
-
-        void step();
-    }
-
-    /**
-     * Состояние остановки.
-     *
-     * @param nodeId нода, перед которой запуск стоит
-     * @param entry  нода-вход запуска
-     * @param type   тип ноды
-     */
-    public record Pause(String nodeId, String entry, String type) {
-    }
-
     private final Set<String> breakpoints = new LinkedHashSet<>();
     private final List<Runnable> listeners = new ArrayList<>();
     private Control control;
     private Pause pause;
-
-    // ------------------------------------------------------------------ точки останова
 
     /**
      * @param nodeId нода
@@ -65,6 +40,8 @@ public final class GraphDebugger {
         changed();
         return now;
     }
+
+    // ------------------------------------------------------------------ точки останова
 
     /**
      * Ставит точку останова.
@@ -100,8 +77,6 @@ public final class GraphDebugger {
         if (breakpoints.retainAll(existing)) changed();
     }
 
-    // ------------------------------------------------------------------ остановка
-
     /**
      * @return остановка или пусто, если запуск не стоит
      */
@@ -115,6 +90,8 @@ public final class GraphDebugger {
     public void resume() {
         if (control != null && pause != null) control.resume();
     }
+
+    // ------------------------------------------------------------------ остановка
 
     /**
      * Исполняет одну ноду остановленного запуска и останавливается перед следующей.
@@ -130,8 +107,6 @@ public final class GraphDebugger {
         listeners.add(listener);
     }
 
-    // ------------------------------------------------------------------ для среды исполнения
-
     void bind(Control next) {
         if (control != null && control != next && pause != null) {
             pause = null; // прежний экземпляр заменён, его остановка больше не действует
@@ -145,6 +120,8 @@ public final class GraphDebugger {
         changed();
     }
 
+    // ------------------------------------------------------------------ для среды исполнения
+
     void resumed() {
         if (pause == null) return;
         pause = null;
@@ -153,5 +130,24 @@ public final class GraphDebugger {
 
     private void changed() {
         for (Runnable listener : List.copyOf(listeners)) listener.run();
+    }
+
+    /**
+     * Что делает отладчик с остановленным запуском: исполняется на стороне среды исполнения графа.
+     */
+    interface Control {
+        void resume();
+
+        void step();
+    }
+
+    /**
+     * Состояние остановки.
+     *
+     * @param nodeId нода, перед которой запуск стоит
+     * @param entry  нода-вход запуска
+     * @param type   тип ноды
+     */
+    public record Pause(String nodeId, String entry, String type) {
     }
 }

@@ -1,11 +1,6 @@
 package dev.sixik.unigui.impl.layout.v3;
 
-import dev.sixik.unigui.api.layout.EdgeInsets;
-import dev.sixik.unigui.api.layout.GridAutoFlow;
-import dev.sixik.unigui.api.layout.GridTrack;
-import dev.sixik.unigui.api.layout.LayoutContext;
-import dev.sixik.unigui.api.layout.LayoutSize;
-import dev.sixik.unigui.api.layout.LayoutStyle;
+import dev.sixik.unigui.api.layout.*;
 import dev.sixik.unigui.api.layout.v3.LayoutNodeId;
 import dev.sixik.unigui.api.layout.v3.LayoutOutput;
 import dev.sixik.unigui.api.layout.v3.LayoutResult;
@@ -15,9 +10,8 @@ import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.layout.AbsoluteLayoutEngine;
 import dev.sixik.unigui.impl.layout.SlotLayout;
-import dev.sixik.unigui.impl.layout.flex.FlexSolver;
-
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -111,13 +105,13 @@ public final class LayoutV3GridAdapter {
     }
 
     private static GridPlan planGrid(LayoutStyle style,
-                                      List<Widget> children,
-                                      int columns,
-                                      float horizontalSpacing,
-                                      float verticalSpacing,
-                                      float contentWidth,
-                                      float contentHeight,
-                                      boolean forMeasure) {
+                                     List<Widget> children,
+                                     int columns,
+                                     float horizontalSpacing,
+                                     float verticalSpacing,
+                                     float contentWidth,
+                                     float contentHeight,
+                                     boolean forMeasure) {
         List<GridTrack> columnTemplate;
         if (!style.gridTemplateColumns().isEmpty() || !style.gridTemplateRows().isEmpty()) {
             columnTemplate = style.gridTemplateColumns();
@@ -151,16 +145,6 @@ public final class LayoutV3GridAdapter {
                 columnsLayout.gap(), rowsLayout.gap(), contentW, contentH);
     }
 
-    private enum DistMode {
-        START,
-        CENTER,
-        END,
-        BETWEEN,
-        AROUND,
-        EVENLY,
-        STRETCH
-    }
-
     private static DistMode justifyMode(LayoutStyle style) {
         if (style == null || style.justifyContent() == null) {
             return DistMode.START;
@@ -190,16 +174,13 @@ public final class LayoutV3GridAdapter {
         };
     }
 
-    private record TrackLayout(float[] positions, float gap) {
-    }
-
     private static TrackLayout layoutTracks(float[] sizes,
-                                             List<GridTrack> template,
-                                             List<GridTrack> autoTracks,
-                                             float contentSize,
-                                             float gap,
-                                             DistMode mode,
-                                             boolean forMeasure) {
+                                            List<GridTrack> template,
+                                            List<GridTrack> autoTracks,
+                                            float contentSize,
+                                            float gap,
+                                            DistMode mode,
+                                            boolean forMeasure) {
         if (forMeasure || sizes.length == 0) {
             return new TrackLayout(accumulate(sizes, gap), gap);
         }
@@ -237,10 +218,10 @@ public final class LayoutV3GridAdapter {
     }
 
     private static void stretchTracks(float[] sizes,
-                                       List<GridTrack> template,
-                                       List<GridTrack> autoTracks,
-                                       float contentSize,
-                                       float free) {
+                                      List<GridTrack> template,
+                                      List<GridTrack> autoTracks,
+                                      float contentSize,
+                                      float free) {
         if (free <= 0.0f) {
             return;
         }
@@ -316,11 +297,11 @@ public final class LayoutV3GridAdapter {
     }
 
     private static GridCell placeAuto(Occupancy occupancy,
-                                       int lineCount,
-                                       int columnSpan,
-                                       int rowSpan,
-                                       boolean columnFlow,
-                                       boolean dense) {
+                                      int lineCount,
+                                      int columnSpan,
+                                      int rowSpan,
+                                      boolean columnFlow,
+                                      boolean dense) {
         int acrossSpan = Math.min(columnFlow ? rowSpan : columnSpan, Math.max(1, lineCount));
         int alongSpan = columnFlow ? columnSpan : rowSpan;
         int line = dense ? 0 : occupancy.cursorLine;
@@ -350,12 +331,12 @@ public final class LayoutV3GridAdapter {
     }
 
     private static GridCell placeConstrained(Occupancy occupancy,
-                                              int columnSpan,
-                                              int rowSpan,
-                                              int fixedColumn,
-                                              int fixedRow,
-                                              boolean columnFlow,
-                                              boolean dense) {
+                                             int columnSpan,
+                                             int rowSpan,
+                                             int fixedColumn,
+                                             int fixedRow,
+                                             boolean columnFlow,
+                                             boolean dense) {
         int along = 0;
         while (true) {
             GridCell candidate = fixedColumn >= 0
@@ -386,14 +367,14 @@ public final class LayoutV3GridAdapter {
     }
 
     private static float[] resolveTracks(List<GridTrack> template,
-                                          List<GridTrack> autoTracks,
-                                          List<Widget> children,
-                                          List<GridCell> cells,
-                                          boolean horizontal,
-                                          float contentSize,
-                                          float gap,
-                                          int count,
-                                          boolean forMeasure) {
+                                         List<GridTrack> autoTracks,
+                                         List<Widget> children,
+                                         List<GridCell> cells,
+                                         boolean horizontal,
+                                         float contentSize,
+                                         float gap,
+                                         int count,
+                                         boolean forMeasure) {
         float[] sizes = new float[Math.max(0, count)];
         float[] frWeights = new float[Math.max(0, count)];
         float[] minFloors = new float[Math.max(0, count)];
@@ -450,11 +431,11 @@ public final class LayoutV3GridAdapter {
     }
 
     private static float resolveMinTrack(GridTrack min,
-                                          List<Widget> children,
-                                          List<GridCell> cells,
-                                          int track,
-                                          boolean horizontal,
-                                          float contentSize) {
+                                         List<Widget> children,
+                                         List<GridCell> cells,
+                                         int track,
+                                         boolean horizontal,
+                                         float contentSize) {
         if (min instanceof GridTrack.Fixed fixed) {
             return fixed.pixels();
         }
@@ -571,10 +552,10 @@ public final class LayoutV3GridAdapter {
     }
 
     private static void addAbsoluteResults(List<Widget> children,
-                                            LayoutOutput.Builder output,
-                                            Map<LayoutNodeId, Widget> widgets,
-                                            RectView contentBounds,
-                                            RectView hostBounds) {
+                                           LayoutOutput.Builder output,
+                                           Map<LayoutNodeId, Widget> widgets,
+                                           RectView contentBounds,
+                                           RectView hostBounds) {
         if (children == null) {
             return;
         }
@@ -590,11 +571,11 @@ public final class LayoutV3GridAdapter {
     }
 
     private static void addResult(LayoutOutput.Builder output,
-                                   Map<LayoutNodeId, Widget> widgets,
-                                   LayoutNodeId id,
-                                   Widget widget,
-                                   RectView rect,
-                                   RectView hostBounds) {
+                                  Map<LayoutNodeId, Widget> widgets,
+                                  LayoutNodeId id,
+                                  Widget widget,
+                                  RectView rect,
+                                  RectView hostBounds) {
         output.add(LayoutResult.of(id,
                 rect.x() - hostBounds.x(),
                 rect.y() - hostBounds.y(),
@@ -613,15 +594,28 @@ public final class LayoutV3GridAdapter {
                 : Float.POSITIVE_INFINITY;
     }
 
+    private enum DistMode {
+        START,
+        CENTER,
+        END,
+        BETWEEN,
+        AROUND,
+        EVENLY,
+        STRETCH
+    }
+
+    private record TrackLayout(float[] positions, float gap) {
+    }
+
     private record GridPlan(List<GridCell> cells,
-                             float[] columnSizes,
-                             float[] rowSizes,
-                             float[] columnPositions,
-                             float[] rowPositions,
-                             float columnGap,
-                             float rowGap,
-                             float contentWidth,
-                             float contentHeight) {
+                            float[] columnSizes,
+                            float[] rowSizes,
+                            float[] columnPositions,
+                            float[] rowPositions,
+                            float columnGap,
+                            float rowGap,
+                            float contentWidth,
+                            float contentHeight) {
     }
 
     private record GridCell(int column, int row, int columnSpan, int rowSpan) {
@@ -631,6 +625,10 @@ public final class LayoutV3GridAdapter {
         private final java.util.Set<Long> taken = new java.util.HashSet<>();
         private int cursorLine;
         private int cursorAcross;
+
+        private static long key(int column, int row) {
+            return (((long) column) << 32) | (row & 0xFFFFFFFFL);
+        }
 
         private void mark(GridCell cell) {
             for (int row = cell.row(); row < cell.row() + cell.rowSpan(); row++) {
@@ -649,10 +647,6 @@ public final class LayoutV3GridAdapter {
                 }
             }
             return false;
-        }
-
-        private static long key(int column, int row) {
-            return (((long) column) << 32) | (row & 0xFFFFFFFFL);
         }
     }
 }

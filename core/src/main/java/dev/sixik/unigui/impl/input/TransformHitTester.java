@@ -16,6 +16,83 @@ import java.util.List;
 import java.util.Optional;
 
 public final class TransformHitTester implements HitTester {
+    /**
+     * Инвертирует transform виджета без аллокаций в общем случае.
+     *
+     * <p>У большинства виджетов transform единичный (нет сдвига/масштаба/поворота):
+     * инверсия тогда тождественна и метод возвращает {@code null} — вызывающий
+     * использует исходные координаты. Объект-пара выделяется только для реально
+     * трансформированных виджетов.</p>
+     *
+     * @param widget виджет с transform и bounds
+     * @param x      X-координата в пространстве родителя
+     * @param y      Y-координата в пространстве родителя
+     * @return пара {@code [x, y]} в локальных координатах или {@code null}, если равны входным
+     */
+    private static float[] untransformedInto(Widget widget, float x, float y) {
+        Transform transform = widget.transform();
+        if (transform == null || transform.isIdentity()) return null;
+        TransformGeometry.Point untransformed =
+                TransformGeometry.inverseTransformPoint(x, y, widget.layoutBounds(), transform);
+        return new float[]{untransformed.x(), untransformed.y()};
+    }
+
+    /**
+     * Маппит точку в пространство ребёнка без аллокаций в общем случае.
+     *
+     * @param widget родитель
+     * @param child  ребёнок, для которого маппится точка
+     * @param x      X-координата в пространстве родителя
+     * @param y      Y-координата в пространстве родителя
+     * @return пара {@code [x, y]} в пространстве ребёнка или {@code null}, если точка не изменилась
+     */
+    private static float[] mapPointForChildInto(Widget widget, Widget child, float x, float y) {
+        if (widget instanceof HitTestCoordinateMapper mapper) {
+            HitTestCoordinateMapper.HitTestPoint mapped = mapper.mapHitTestPointForChild(child, x, y);
+            if (mapped != null && Float.isFinite(mapped.x()) && Float.isFinite(mapped.y())) {
+                return new float[]{mapped.x(), mapped.y()};
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Строит маршрут от root к target одним проходом вверх по родителям.
+     *
+     * <p>Старая версия шла рекурсивно вниз через {@code children()} и собирала
+     * новый список на каждом уровне (O(depth) списков на вызов). Проход вверх
+     * по {@code parent()} даёт тот же маршрут одним списком: parent/children
+     * ссылки поддерживаются консистентно при attach/detach.</p>
+     *
+     * @param root   корень поиска
+     * @param target целевой виджет
+     * @return маршрут от корня к цели или пустой список, если цель не под корнем
+     */
+    private static List<Widget> route(Widget root, Widget target) {
+        if (root == target) return List.of(root);
+        ObjectArrayList<Widget> reversed = new ObjectArrayList<>();
+        Widget current = target;
+        while (current != null && current != root) {
+            reversed.add(current);
+            current = current.parent();
+        }
+        if (current != root) return List.of();
+        ObjectArrayList<Widget> fullRoute = new ObjectArrayList<>(reversed.size() + 1);
+        fullRoute.add(root);
+        for (int i = reversed.size() - 1; i >= 0; i--) {
+            fullRoute.add(reversed.get(i));
+        }
+        return fullRoute;
+    }
+
+    private static boolean contains(RectView bounds, float x, float y) {
+        float minX = Math.min(bounds.x(), bounds.x() + bounds.width());
+        float maxX = Math.max(bounds.x(), bounds.x() + bounds.width());
+        float minY = Math.min(bounds.y(), bounds.y() + bounds.height());
+        float maxY = Math.max(bounds.y(), bounds.y() + bounds.height());
+        return x >= minX && x <= maxX && y >= minY && y <= maxY;
+    }
+
     @Override
     public Optional<HitTestResult> hitTest(Widget root, float rootX, float rootY) {
         if (root == null || root.visibility() != Visibility.VISIBLE || !root.enabled()) return Optional.empty();
@@ -80,82 +157,5 @@ public final class TransformHitTester implements HitTester {
         }
 
         return Optional.of(new HitTestResult(widget, rootX, rootY, ux - bounds.x(), uy - bounds.y()));
-    }
-
-    /**
-     * Инвертирует transform виджета без аллокаций в общем случае.
-     *
-     * <p>У большинства виджетов transform единичный (нет сдвига/масштаба/поворота):
-     * инверсия тогда тождественна и метод возвращает {@code null} — вызывающий
-     * использует исходные координаты. Объект-пара выделяется только для реально
-     * трансформированных виджетов.</p>
-     *
-     * @param widget виджет с transform и bounds
-     * @param x X-координата в пространстве родителя
-     * @param y Y-координата в пространстве родителя
-     * @return пара {@code [x, y]} в локальных координатах или {@code null}, если равны входным
-     */
-    private static float[] untransformedInto(Widget widget, float x, float y) {
-        Transform transform = widget.transform();
-        if (transform == null || transform.isIdentity()) return null;
-        TransformGeometry.Point untransformed =
-                TransformGeometry.inverseTransformPoint(x, y, widget.layoutBounds(), transform);
-        return new float[]{untransformed.x(), untransformed.y()};
-    }
-
-    /**
-     * Маппит точку в пространство ребёнка без аллокаций в общем случае.
-     *
-     * @param widget родитель
-     * @param child ребёнок, для которого маппится точка
-     * @param x X-координата в пространстве родителя
-     * @param y Y-координата в пространстве родителя
-     * @return пара {@code [x, y]} в пространстве ребёнка или {@code null}, если точка не изменилась
-     */
-    private static float[] mapPointForChildInto(Widget widget, Widget child, float x, float y) {
-        if (widget instanceof HitTestCoordinateMapper mapper) {
-            HitTestCoordinateMapper.HitTestPoint mapped = mapper.mapHitTestPointForChild(child, x, y);
-            if (mapped != null && Float.isFinite(mapped.x()) && Float.isFinite(mapped.y())) {
-                return new float[]{mapped.x(), mapped.y()};
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Строит маршрут от root к target одним проходом вверх по родителям.
-     *
-     * <p>Старая версия шла рекурсивно вниз через {@code children()} и собирала
-     * новый список на каждом уровне (O(depth) списков на вызов). Проход вверх
-     * по {@code parent()} даёт тот же маршрут одним списком: parent/children
-     * ссылки поддерживаются консистентно при attach/detach.</p>
-     *
-     * @param root корень поиска
-     * @param target целевой виджет
-     * @return маршрут от корня к цели или пустой список, если цель не под корнем
-     */
-    private static List<Widget> route(Widget root, Widget target) {
-        if (root == target) return List.of(root);
-        ObjectArrayList<Widget> reversed = new ObjectArrayList<>();
-        Widget current = target;
-        while (current != null && current != root) {
-            reversed.add(current);
-            current = current.parent();
-        }
-        if (current != root) return List.of();
-        ObjectArrayList<Widget> fullRoute = new ObjectArrayList<>(reversed.size() + 1);
-        fullRoute.add(root);
-        for (int i = reversed.size() - 1; i >= 0; i--) {
-            fullRoute.add(reversed.get(i));
-        }
-        return fullRoute;
-    }
-
-    private static boolean contains(RectView bounds, float x, float y) {
-        float minX = Math.min(bounds.x(), bounds.x() + bounds.width());
-        float maxX = Math.max(bounds.x(), bounds.x() + bounds.width());
-        float minY = Math.min(bounds.y(), bounds.y() + bounds.height());
-        float maxY = Math.max(bounds.y(), bounds.y() + bounds.height());
-        return x >= minX && x <= maxX && y >= minY && y <= maxY;
     }
 }

@@ -1,6 +1,8 @@
 package dev.sixik.unigui.impl.text;
 
-/** CPU-generated single-channel SDF glyph data used by a render backend. */
+/**
+ * CPU-generated single-channel SDF glyph data used by a render backend.
+ */
 public final class SdfGlyph {
     private final int codePoint;
     private final int width;
@@ -23,12 +25,35 @@ public final class SdfGlyph {
         this.pixels = pixels;
     }
 
-    public int codePoint() { return codePoint; }
-    public int width() { return width; }
-    public int height() { return height; }
-    public float advance() { return advance; }
-    public float bearingX() { return bearingX; }
-    public float bearingY() { return bearingY; }
-    public int spread() { return spread; }
-    public byte[] pixels() { return pixels; }
+    public int codePoint() {
+        return codePoint;
+    }
+
+    public int width() {
+        return width;
+    }
+
+    public int height() {
+        return height;
+    }
+
+    public float advance() {
+        return advance;
+    }
+
+    public float bearingX() {
+        return bearingX;
+    }
+
+    public float bearingY() {
+        return bearingY;
+    }
+
+    public int spread() {
+        return spread;
+    }
+
+    public byte[] pixels() {
+        return pixels;
+    }
 }

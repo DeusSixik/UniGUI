@@ -1,21 +1,13 @@
 package dev.sixik.unigui.xaml.edit;
 
 import dev.sixik.unigui.api.event.EventSubscription;
-import dev.sixik.unigui.xaml.UiDiagnostic;
-import dev.sixik.unigui.xaml.UiDocument;
-import dev.sixik.unigui.xaml.UiNode;
-import dev.sixik.unigui.xaml.UiParseException;
-import dev.sixik.unigui.xaml.Xaml;
+import dev.sixik.unigui.xaml.*;
 import dev.sixik.unigui.xaml.format.XamlFormat;
 import dev.sixik.unigui.xaml.load.DocumentValidator;
 import dev.sixik.unigui.xaml.load.XamlLoadException;
 import dev.sixik.unigui.xaml.schema.Schema;
 
-import java.util.ArrayList;
-import java.util.EnumMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
@@ -33,54 +25,16 @@ import java.util.function.Consumer;
  * <p>Класс не потокобезопасен: сессию ведёт поток интерфейса.</p>
  */
 public final class EditorSession {
-    /**
-     * Режим представления документа.
-     */
-    public enum Mode {
-        /**
-         * Визуальный редактор.
-         */
-        VISUAL,
-        /**
-         * Текст документа.
-         */
-        CODE,
-        /**
-         * Оба представления рядом.
-         */
-        SPLIT
-    }
-
-    /**
-     * Источник диагностики.
-     */
-    public enum Channel {
-        /**
-         * Синтаксические ошибки текста.
-         */
-        PARSE,
-        /**
-         * Проверка документа по схеме.
-         */
-        VALIDATION,
-        /**
-         * Причина, по которой последняя правка была отклонена.
-         */
-        EDIT
-    }
-
     private final Schema schema;
     private final DocumentSource source;
     private final EditHistory history = new EditHistory();
     private final List<Consumer<SessionChange>> listeners = new CopyOnWriteArrayList<>();
     private final Map<Channel, List<UiDiagnostic>> diagnostics = new EnumMap<>(Channel.class);
-
     private UiDocument document;
     private String text;
     private String savedText;
     private UiNode selection;
     private Mode mode = Mode.VISUAL;
-
     private EditorSession(Schema schema, DocumentSource source, String initialText) {
         this.schema = schema == null ? Xaml.defaultSchema() : schema;
         this.source = source;
@@ -90,8 +44,6 @@ public final class EditorSession {
         for (Channel channel : Channel.values()) diagnostics.put(channel, List.of());
         revalidate();
     }
-
-    // ------------------------------------------------------------------ создание
 
     /**
      * Создаёт сессию для документа в памяти.
@@ -115,6 +67,8 @@ public final class EditorSession {
     public static EditorSession create(String xaml, Schema schema) {
         return new EditorSession(schema, null, xaml);
     }
+
+    // ------------------------------------------------------------------ создание
 
     /**
      * Открывает документ из источника.
@@ -146,8 +100,6 @@ public final class EditorSession {
         }
     }
 
-    // ------------------------------------------------------------------ состояние
-
     /**
      * @return последнее корректное дерево документа
      */
@@ -161,6 +113,8 @@ public final class EditorSession {
     public String text() {
         return text;
     }
+
+    // ------------------------------------------------------------------ состояние
 
     /**
      * @return {@code true}, если текст отличается от сохранённого
@@ -194,8 +148,6 @@ public final class EditorSession {
         emit(SessionChange.Kind.MODE_CHANGED);
     }
 
-    // ------------------------------------------------------------------ выбор
-
     /**
      * @return выбранный узел
      */
@@ -209,6 +161,8 @@ public final class EditorSession {
     public Optional<NodePath> selectedPath() {
         return NodePath.find(document, selection);
     }
+
+    // ------------------------------------------------------------------ выбор
 
     /**
      * Выбирает узел. Повторный выбор того же узла событий не вызывает.
@@ -229,8 +183,6 @@ public final class EditorSession {
     public void select(NodePath path) {
         select(path == null ? null : path.resolve(document).orElse(null));
     }
-
-    // ------------------------------------------------------------------ правки
 
     /**
      * Применяет правку, если она допустима.
@@ -279,6 +231,8 @@ public final class EditorSession {
         emit(SessionChange.Kind.UNDO_STACK_CHANGED);
         return true;
     }
+
+    // ------------------------------------------------------------------ правки
 
     /**
      * Отменяет последнюю правку.
@@ -356,8 +310,6 @@ public final class EditorSession {
         }
     }
 
-    // ------------------------------------------------------------------ текст
-
     /**
      * Заменяет текст документа (режим кода).
      *
@@ -399,7 +351,7 @@ public final class EditorSession {
         if (before != selection) emit(SessionChange.Kind.SELECTION_CHANGED);
     }
 
-    // ------------------------------------------------------------------ сохранение
+    // ------------------------------------------------------------------ текст
 
     /**
      * @return {@code true}, если у сессии есть источник и он принимает запись
@@ -420,6 +372,8 @@ public final class EditorSession {
         emit(SessionChange.Kind.SAVED);
         return true;
     }
+
+    // ------------------------------------------------------------------ сохранение
 
     /**
      * Возвращает документ к сохранённому состоянию.
@@ -451,8 +405,6 @@ public final class EditorSession {
         savedText = text;
     }
 
-    // ------------------------------------------------------------------ диагностика
-
     /**
      * Диагностика одного канала.
      *
@@ -472,6 +424,8 @@ public final class EditorSession {
         return all;
     }
 
+    // ------------------------------------------------------------------ диагностика
+
     private void revalidate() {
         setDiagnosticsQuietly(Channel.VALIDATION,
                 new DocumentValidator(schema).validate(document).diagnostics());
@@ -488,8 +442,6 @@ public final class EditorSession {
         return true;
     }
 
-    // ------------------------------------------------------------------ события
-
     /**
      * Подписывается на изменения сессии.
      *
@@ -504,5 +456,43 @@ public final class EditorSession {
     private void emit(SessionChange.Kind kind) {
         SessionChange change = new SessionChange(kind);
         for (Consumer<SessionChange> listener : listeners) listener.accept(change);
+    }
+
+    // ------------------------------------------------------------------ события
+
+    /**
+     * Режим представления документа.
+     */
+    public enum Mode {
+        /**
+         * Визуальный редактор.
+         */
+        VISUAL,
+        /**
+         * Текст документа.
+         */
+        CODE,
+        /**
+         * Оба представления рядом.
+         */
+        SPLIT
+    }
+
+    /**
+     * Источник диагностики.
+     */
+    public enum Channel {
+        /**
+         * Синтаксические ошибки текста.
+         */
+        PARSE,
+        /**
+         * Проверка документа по схеме.
+         */
+        VALIDATION,
+        /**
+         * Причина, по которой последняя правка была отклонена.
+         */
+        EDIT
     }
 }

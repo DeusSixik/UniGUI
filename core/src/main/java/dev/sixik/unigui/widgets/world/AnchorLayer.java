@@ -1,19 +1,11 @@
 package dev.sixik.unigui.widgets.world;
 
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
 import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.widget.Widget;
-
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
 import java.util.Collections;
 import java.util.List;
 
@@ -66,6 +58,10 @@ public final class AnchorLayer {
         this.owner = owner;
     }
 
+    private static String normalizeId(String id) {
+        return id == null ? "" : id.trim();
+    }
+
     /**
      * Добавляет виджет, закрепленный за world-точкой.
      *
@@ -78,7 +74,7 @@ public final class AnchorLayer {
      * @param widget обычный UI-виджет, который будет отрендерен поверх слоев
      * @return созданный anchor для настройки размера, pivot, видимости и culling
      */
-        @AiDoc(summary = "Adds a UI widget anchored to the specified world coordinates.")
+    @AiDoc(summary = "Adds a UI widget anchored to the specified world coordinates.")
     @WikiMethod(summary = "<key:anchor.layer.method.add>")
     @WikiReturn("<key:anchor.layer.return.anchorWidget>")
     public AnchorWidget add(
@@ -113,7 +109,7 @@ public final class AnchorLayer {
      * @param id id, переданный в {@link #add(String, float, float, Widget)}
      * @return anchor или {@code null}, если id пустой/не найден
      */
-        @AiDoc(summary = "Finds an AnchorWidget by its string identifier, or returns null if not found.")
+    @AiDoc(summary = "Finds an AnchorWidget by its string identifier, or returns null if not found.")
     @WikiMethod(summary = "<key:anchor.layer.method.anchor>")
     @WikiReturn("<key:anchor.layer.return.anchorWidget>")
     public AnchorWidget anchor(
@@ -132,7 +128,7 @@ public final class AnchorLayer {
     /**
      * Удаляет anchor по id вместе с его виджетом из {@link WorldCanvas}.
      */
-        @AiDoc(summary = "Removes an anchored widget by its string identifier.")
+    @AiDoc(summary = "Removes an anchored widget by its string identifier.")
     @WikiMethod(summary = "<key:anchor.layer.method.removeById>")
     @WikiReturn("<key:anchor.layer.return.success>")
     public boolean remove(
@@ -146,7 +142,7 @@ public final class AnchorLayer {
     /**
      * Удаляет конкретный anchor вместе с его виджетом из {@link WorldCanvas}.
      */
-        @AiDoc(summary = "Removes the specified AnchorWidget from this layer.")
+    @AiDoc(summary = "Removes the specified AnchorWidget from this layer.")
     @WikiMethod(summary = "<key:anchor.layer.method.removeByAnchor>")
     @WikiReturn("<key:anchor.layer.return.success>")
     public boolean remove(
@@ -164,7 +160,7 @@ public final class AnchorLayer {
     /**
      * Удаляет все anchors и отсоединяет их виджеты от {@link WorldCanvas}.
      */
-        @AiDoc(summary = "Removes and detaches all anchors from this layer.")
+    @AiDoc(summary = "Removes and detaches all anchors from this layer.")
     @WikiMethod(summary = "<key:anchor.layer.method.clear>")
     public void clear() {
         Object[] raw = anchors.elements();
@@ -181,7 +177,7 @@ public final class AnchorLayer {
     /**
      * Возвращает read-only список anchors.
      */
-        @AiDoc(summary = "Returns an unmodifiable list of all active anchors in this layer.")
+    @AiDoc(summary = "Returns an unmodifiable list of all active anchors in this layer.")
     @WikiMethod(summary = "<key:anchor.layer.method.anchors>")
     @WikiReturn("<key:anchor.layer.return.anchors>")
     public List<AnchorWidget> anchors() {
@@ -191,7 +187,7 @@ public final class AnchorLayer {
     /**
      * Количество anchors в слое.
      */
-        @AiDoc(summary = "Returns the count of active anchors in this layer.")
+    @AiDoc(summary = "Returns the count of active anchors in this layer.")
     @WikiMethod(summary = "<key:anchor.layer.method.size>")
     @WikiReturn("<key:anchor.layer.return.count>")
     public int size() {
@@ -208,9 +204,5 @@ public final class AnchorLayer {
 
     void invalidate(int flags) {
         owner.invalidate(flags);
-    }
-
-    private static String normalizeId(String id) {
-        return id == null ? "" : id.trim();
     }
 }

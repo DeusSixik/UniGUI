@@ -3,30 +3,9 @@ package dev.sixik.unigui.widgets.docking;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.UIContext;
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.event.DockLayoutChangedEvent;
-import dev.sixik.unigui.api.event.DockLayoutRestoredEvent;
-import dev.sixik.unigui.api.event.DockDragEndedEvent;
-import dev.sixik.unigui.api.event.DockDragMovedEvent;
-import dev.sixik.unigui.api.event.DockDragStartedEvent;
-import dev.sixik.unigui.api.event.DockDropPreviewChangedEvent;
-import dev.sixik.unigui.api.event.Event;
+import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.event.EventListener;
-import dev.sixik.unigui.api.event.EventPhase;
-import dev.sixik.unigui.api.event.EventSubscription;
-import dev.sixik.unigui.api.event.KeyPressedEvent;
-import dev.sixik.unigui.api.event.PointerMovedEvent;
-import dev.sixik.unigui.api.event.PointerExitedEvent;
-import dev.sixik.unigui.api.event.PointerPressedEvent;
-import dev.sixik.unigui.api.event.PointerReleasedEvent;
-import dev.sixik.unigui.api.event.ScrollEvent;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.KeyModifiers;
 import dev.sixik.unigui.api.input.MouseCursor;
@@ -39,28 +18,21 @@ import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.RenderContext;
+import dev.sixik.unigui.api.style.Style;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
-import dev.sixik.unigui.impl.widget.WidgetBase;
-import dev.sixik.unigui.impl.text.TextEngine;
 import dev.sixik.unigui.api.widget.render.WidgetRender;
-
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.WeakHashMap;
+import dev.sixik.unigui.impl.text.TextEngine;
+import dev.sixik.unigui.widgets.WidgetStyles;
 import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.containers.DockPanel;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.feedback.WindowWidget;
-import dev.sixik.unigui.widgets.WidgetStyles;
-import dev.sixik.unigui.api.style.Style;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
+import java.util.*;
 
 /**
  * Visual root host for the IDE-style docking system.
@@ -118,27 +90,30 @@ public final class DockingRoot extends Box {
     private static final float OVERFLOW_MENU_WIDTH = 168.0f;
     private static final float OVERFLOW_MENU_ROW_HEIGHT = 20.0f;
     private static final int OVERFLOW_MENU_MAX_VISIBLE_ROWS = 8;
-    /** Зазор между ячейками креста drop-зон. */
+    /**
+     * Зазор между ячейками креста drop-зон.
+     */
     private static final float DROP_ZONE_GAP = 6.0f;
-
-    /** Визуальный стиль разделителя панелей. */
-    @AiDoc(summary = "Visual rendering style of split handles: BLOCK with solid background and center line, or SEAM with thin shared border.")
-    public enum SplitHandleStyle {
-        /** Блок с центральной линией. */
-        BLOCK,
-        /** Общая кромка панелей: тонкий шов без фонового блока. */
-        SEAM
-    }
-
+    private static final Map<WindowWidget, DockingRoot> FOREIGN_WINDOW_PREVIEW_TARGETS =
+            Collections.synchronizedMap(new WeakHashMap<>());
+    private static final DockArea[] CROSS_AREAS = {
+            DockArea.CENTER, DockArea.TOP, DockArea.BOTTOM, DockArea.LEFT, DockArea.RIGHT
+    };
     private final DockingManager manager = new DockingManager(this);
     private final DockDragController dragController = new DockDragController(this);
     private final Set<Widget> registeredContents = Collections.newSetFromMap(new IdentityHashMap<>());
+    private final List<WindowWidget> floatingDockWindows = new ObjectArrayList<>();
+    private final Map<String, Integer> tabScrollOffsets = new HashMap<>();
+    private final Map<String, Integer> overflowMenuScrollOffsets = new HashMap<>();
+    /**
+     * Последний размер floating-окна по id панели: tear-off возвращает его, а не размер листа.
+     */
+    private final Map<String, float[]> floatingWindowSizes = new HashMap<>();
     private WidgetRender paneRenderer;
     private WidgetRender splitHandleRenderer;
     private WidgetRender dropPreviewRenderer;
     private SplitHandleStyle splitHandleStyle = SplitHandleStyle.BLOCK;
     private WindowWidget lastFloatingWindow;
-    private final List<WindowWidget> floatingDockWindows = new ObjectArrayList<>();
     private DockTheme theme;
     private String hoveredPaneId = "";
     private String pressedPaneId = "";
@@ -147,13 +122,7 @@ public final class DockingRoot extends Box {
     private int pressedClosePointerId = -1;
     private String openOverflowNodeId = "";
     private int hoveredOverflowMenuIndex = -1;
-    private final Map<String, Integer> tabScrollOffsets = new HashMap<>();
-    private final Map<String, Integer> overflowMenuScrollOffsets = new HashMap<>();
     private DockDropIntent floatingDropPreviewIntent = DockDropIntent.none();
-    /** Последний размер floating-окна по id панели: tear-off возвращает его, а не размер листа. */
-    private final Map<String, float[]> floatingWindowSizes = new HashMap<>();
-    private static final Map<WindowWidget, DockingRoot> FOREIGN_WINDOW_PREVIEW_TARGETS =
-            Collections.synchronizedMap(new WeakHashMap<>());
     private float tabHeight = 22.0f;
     private float splitHandleThickness = 5.0f;
     private boolean hasArrangedBounds;
@@ -181,6 +150,312 @@ public final class DockingRoot extends Box {
         this.tabHeight = initial.tabHeight();
         this.splitHandleThickness = initial.splitThickness();
         this.splitHandleStyle = initial.splitStyle();
+    }
+
+    private static float toolPaneSplitRatio(DockArea area) {
+        return area != null && area.insertsBeforeTarget()
+                ? DEFAULT_TOOL_PANE_FRACTION
+                : 1.0f - DEFAULT_TOOL_PANE_FRACTION;
+    }
+
+    private static boolean isSelectionOperation(String operation) {
+        return "select".equals(operation)
+                || "select_next".equals(operation)
+                || "select_previous".equals(operation);
+    }
+
+    private static OverlayLayer nearestOverlayLayer(Widget widget) {
+        Widget current = widget;
+        while (current != null) {
+            if (current instanceof OverlayLayer overlay) return overlay;
+            current = current.parent();
+        }
+        return null;
+    }
+
+    private static Widget rootOf(Widget widget) {
+        Widget current = widget;
+        Widget top = widget;
+        while (current != null) {
+            top = current;
+            current = current.parent();
+        }
+        return top;
+    }
+
+    /**
+     * Показывает drop preview для чужого dockable-окна, которое тащат над docking root.
+     *
+     * <p>Вызывается из {@link WindowWidget} во время drag, когда у окна включён
+     * флаг {@code dockable}. Окно не обязано принадлежать docking-дереву:
+     * достаточно общего overlay-предка. При выключенном флаге, локе или
+     * отсутствии цели preview молча гасится.</p>
+     *
+     * @param window окно-источник в состоянии drag
+     * @param rootX  X указателя в root-координатах
+     * @param rootY  Y указателя в root-координатах
+     */
+    @AiDoc(summary = "Calculates and updates docking drop preview for an externally dragged WindowWidget.")
+    @WikiMethod(summary = "<key:docking.root.method.previewForeignWindowDrop>")
+    public static void previewForeignWindowDrop(
+            @WikiParameter(description = "<key:docking.root.param.window>")
+            WindowWidget window,
+            @WikiParameter(description = "<key:docking.root.param.rootX>")
+            float rootX,
+            @WikiParameter(description = "<key:docking.root.param.rootY>")
+            float rootY
+    ) {
+        if (window == null || !window.dockable() || window.dockRedockLocked()) {
+            clearForeignWindowDropPreview(window);
+            return;
+        }
+        OverlayLayer overlay = nearestOverlayLayer(window);
+        Widget searchRoot = overlay != null ? overlay : rootOf(window);
+        DockingRoot target = foreignDropTarget(searchRoot, window, rootX, rootY);
+        DockingRoot previous = FOREIGN_WINDOW_PREVIEW_TARGETS.get(window);
+        if (previous != null && previous != target) {
+            previous.floatingDropPreview(DockDropIntent.none());
+            releaseAutoHost(previous);
+        }
+        if (target == null) {
+            FOREIGN_WINDOW_PREVIEW_TARGETS.remove(window);
+            return;
+        }
+        FOREIGN_WINDOW_PREVIEW_TARGETS.put(window, target);
+        String sourcePaneId = window.dockingRoot() != null && !window.dockingRoot().manager().panes().isEmpty()
+                ? window.dockingRoot().manager().panes().get(0).id()
+                : window.dockSourceId();
+        target.floatingDropPreview(target.resolveDockDropIntent(sourcePaneId, rootX, rootY));
+    }
+
+    /**
+     * Ищет root, который примет дроп окна в этой точке: сначала окна (любое подходящее окно на лету
+     * становится хостом), затем обычные {@link DockingRoot} в дереве.
+     */
+    private static DockingRoot foreignDropTarget(Widget searchRoot, WindowWidget source, float rootX, float rootY) {
+        WindowWidget hostWindow = windowHostAt(searchRoot, source, rootX, rootY);
+        DockingRoot target = hostWindow != null ? hostWindow.ensureDockHost() : null;
+        if (target == null) target = dockingRootAt(searchRoot, source, rootX, rootY);
+        return target != null && target.acceptsDockDrops() ? target : null;
+    }
+
+    /**
+     * Откатывает временный хост, созданный наведением окна, если дроп в него не состоялся.
+     */
+    private static void releaseAutoHost(DockingRoot root) {
+        if (root != null && root.windowHost() != null) {
+            root.windowHost().releaseAutoDockHost();
+        }
+    }
+
+    /**
+     * Завершает drop чужого окна: гасит preview и докирует контент.
+     *
+     * <p>Если точка дропа попадает на другое окно, дроп идёт через зоны его внутреннего root (таб/сплит
+     * по триггеру, мимо триггеров — окно остаётся плавать); окно-хост со всеми панелями дропается так
+     * же, перенося всё содержимое. Иначе контент докируется в найденный {@link DockingRoot} как одна
+     * панель. Временные хосты, в которые ничего не легло, откатываются.</p>
+     *
+     * @param window окно-источник в конце drag
+     * @param rootX  X указателя в root-координатах
+     * @param rootY  Y указателя в root-координатах
+     * @return {@code true}, если контент окна стал dock-панелью
+     */
+    @AiDoc(summary = "Completes drop of an external WindowWidget into the docking layout.")
+    @WikiMethod(summary = "<key:docking.root.method.finishForeignWindowDrop>")
+    @WikiReturn("<key:docking.root.return.docked>")
+    public static boolean finishForeignWindowDrop(
+            @WikiParameter(description = "<key:docking.root.param.window>")
+            WindowWidget window,
+            @WikiParameter(description = "<key:docking.root.param.rootX>")
+            float rootX,
+            @WikiParameter(description = "<key:docking.root.param.rootY>")
+            float rootY
+    ) {
+        DockingRoot previous = FOREIGN_WINDOW_PREVIEW_TARGETS.remove(window);
+        if (previous != null) {
+            previous.floatingDropPreview(DockDropIntent.none());
+        }
+        if (window == null || !window.dockable() || window.dockRedockLocked()) {
+            releaseAutoHost(previous);
+            return false;
+        }
+        OverlayLayer overlay = nearestOverlayLayer(window);
+        Widget searchRoot = overlay != null ? overlay : rootOf(window);
+        DockingRoot target = foreignDropTarget(searchRoot, window, rootX, rootY);
+        boolean docked = target != null && target.dockForeignWindow(window, rootX, rootY);
+        if (!docked) {
+            releaseAutoHost(target);
+            releaseAutoHost(previous);
+        }
+        return docked;
+    }
+
+    /**
+     * Гасит drop preview чужого окна, если оно сейчас подсвечено на каком-либо root.
+     *
+     * @param window окно-источник или {@code null}
+     */
+    @AiDoc(summary = "Clears any active foreign window drop preview highlighting.")
+    @WikiMethod(summary = "<key:docking.root.method.clearForeignWindowDropPreview>")
+    public static void clearForeignWindowDropPreview(
+            @WikiParameter(description = "<key:docking.root.param.window>")
+            WindowWidget window
+    ) {
+        if (window == null) return;
+        DockingRoot previous = FOREIGN_WINDOW_PREVIEW_TARGETS.remove(window);
+        if (previous != null) {
+            previous.floatingDropPreview(DockDropIntent.none());
+            releaseAutoHost(previous);
+        }
+    }
+
+    private static void detachForeignWindow(WindowWidget window) {
+        if (window == null) return;
+        window.content(null);
+        window.applyQueuedMutations();
+        OverlayLayer overlay = nearestOverlayLayer(window);
+        if (overlay != null) {
+            overlay.removeOverlay(window);
+        }
+        window.close();
+    }
+
+    private static DockingRoot dockingRootAt(Widget root, Widget ignored, float rootX, float rootY) {
+        if (root == null) return null;
+        WindowWidget hostWindow = windowHostAt(root, ignored, rootX, rootY);
+        if (hostWindow != null) {
+            DockingRoot hosted = hostWindow.ensureDockHost();
+            if (hosted != null && hosted.acceptsDockDrops()) return hosted;
+        }
+        if (root == ignored || root.visibility() != Visibility.VISIBLE) return null;
+        if (!contains(root.layoutBounds(), rootX, rootY)) return null;
+        List<Widget> children = root.children();
+        for (int i = children.size() - 1; i >= 0; i--) {
+            DockingRoot childHit = dockingRootAt(children.get(i), ignored, rootX, rootY);
+            if (childHit != null) return childHit;
+        }
+        DockingRoot self = root instanceof DockingRoot dockingRoot ? dockingRoot : null;
+        return self != null && self.acceptsDockDrops() ? self : null;
+    }
+
+    /**
+     * Ищет окно, готовое принять дроп, под точкой.
+     *
+     * <p>Окно-источник исключается: окно нельзя дропнуть само на себя. Подходит любое открытое
+     * немодальное окно с политикой {@link DockPolicy#FULL}, даже если оно ещё не стало хостом:
+     * хост создаётся на лету через {@link WindowWidget#ensureDockHost()}.</p>
+     */
+    private static WindowWidget windowHostAt(Widget root, Widget ignored, float rootX, float rootY) {
+        if (root == null || root.visibility() != Visibility.VISIBLE) return null;
+        List<Widget> children = root.children();
+        for (int i = children.size() - 1; i >= 0; i--) {
+            Widget child = children.get(i);
+            if (child == ignored) continue;
+            WindowWidget nested = windowHostAt(child, ignored, rootX, rootY);
+            if (nested != null) return nested;
+        }
+        if (root == ignored) return null;
+        if (root instanceof WindowWidget window
+                && window.acceptsDocking()
+                && contains(window.layoutBounds(), rootX, rootY)) {
+            return window;
+        }
+        return null;
+    }
+
+    /**
+     * Возвращает rect ячейки креста drop-зон для листа.
+     *
+     * <p>Та же геометрия используется рендером adornments и хит-тестом:
+     * нарисованная ячейка и есть зона дропа — расхождений «показали одно,
+     * приняли другое» быть не может. Ячейки не пересекаются.</p>
+     *
+     * @param leafBounds границы листа
+     * @param area       зона: TOP/BOTTOM/LEFT/RIGHT — стороны креста, CENTER/TAB — центр
+     * @return rect ячейки; для прочих зон — пустой rect
+     */
+    @AiDoc(summary = "Calculates the geometric bounds of a drop cross directional trigger cell.")
+    @WikiMethod(summary = "<key:docking.root.method.crossCellRect>")
+    @WikiReturn("<key:docking.root.return.crossCellRect>")
+    public static MutableRect crossCellRect(
+            @WikiParameter(description = "<key:docking.root.param.leafBounds>")
+            RectView leafBounds,
+            @WikiParameter(description = "<key:docking.root.param.area>")
+            DockArea area
+    ) {
+        if (leafBounds == null) return new MutableRect();
+        float cell = dropZoneCell(leafBounds);
+        float gap = DROP_ZONE_GAP;
+        float centerX = leafBounds.x() + leafBounds.width() * 0.5f;
+        float centerY = leafBounds.y() + leafBounds.height() * 0.5f;
+        float half = cell * 0.5f;
+        if (area == DockArea.TOP) {
+            return new MutableRect(centerX - half, centerY - half - gap - cell, cell, cell);
+        }
+        if (area == DockArea.BOTTOM) {
+            return new MutableRect(centerX - half, centerY + half + gap, cell, cell);
+        }
+        if (area == DockArea.LEFT) {
+            return new MutableRect(centerX - half - gap - cell, centerY - half, cell, cell);
+        }
+        if (area == DockArea.RIGHT) {
+            return new MutableRect(centerX + half + gap, centerY - half, cell, cell);
+        }
+        if (area == DockArea.CENTER || area == DockArea.TAB) {
+            return new MutableRect(centerX - half, centerY - half, cell, cell);
+        }
+        return new MutableRect();
+    }
+
+    /**
+     * Возвращает размер ячейки креста drop-зон для листа.
+     *
+     * <p>Та же геометрия используется хит-тестом ({@code triggerAt}) и рендером
+     * ({@code renderDropCross}): что нарисовано, туда и дропается. Крест
+     * целиком влезает в лист ({@code 3*cell + 2*gap <= minSide}): в маленьком
+     * окне ячейки уменьшаются вместо того, чтобы вылезти за границы, где на
+     * них невозможно навестись. Пол — 8px: ячейка остаётся видимой
+     * и хитабельной даже в крошечных листах.</p>
+     *
+     * @param bounds границы листа
+     * @return сторона квадратной ячейки креста
+     */
+    private static float dropZoneCell(RectView bounds) {
+        float minSide = Math.min(Math.max(1.0f, bounds.width()), Math.max(1.0f, bounds.height()));
+        float fit = (minSide - DROP_ZONE_GAP * 2.0f) / 3.0f;
+        return Math.max(8.0f, Math.min(64.0f, Math.min(minSide * 0.25f, fit)));
+    }
+
+    private static boolean contains(RectView bounds, float rootX, float rootY) {
+        return bounds != null
+                && rootX >= bounds.x()
+                && rootX <= bounds.x() + bounds.width()
+                && rootY >= bounds.y()
+                && rootY <= bounds.y() + bounds.height();
+    }
+
+    private static float clamp(float value, float min, float max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    private static boolean anchorContainsPane(DockNode node, String paneId) {
+        if (node == null || paneId == null || paneId.isEmpty()) return false;
+        for (DockPane pane : node.panes()) {
+            if (pane != null && paneId.equals(pane.id())) return true;
+        }
+        return false;
+    }
+
+    private static void renderZoneCell(DrawScope draw, DockTheme theme, float x, float y, float cell,
+                                       boolean active) {
+        draw.roundedRectFilled(x, y, cell, cell, 8.0f, active
+                ? theme.color(DockColor.ZONE_FILL_ACTIVE) : theme.color(DockColor.ZONE_FILL));
+        draw.roundedRectStroke(x, y, cell, cell, 8.0f, active ? theme.color(DockColor.DROP_STROKE) : theme.color(DockColor.ZONE_STROKE), active ? 2.0f : 1.0f);
+    }
+
+    private static float finiteOr(float value, float fallback) {
+        return Float.isFinite(value) && value > 0.0f ? value : fallback;
     }
 
     /**
@@ -492,12 +767,6 @@ public final class DockingRoot extends Box {
             manager.splitPane(target.id(), dockArea, pane, toolPaneSplitRatio(dockArea));
         }
         return this;
-    }
-
-    private static float toolPaneSplitRatio(DockArea area) {
-        return area != null && area.insertsBeforeTarget()
-                ? DEFAULT_TOOL_PANE_FRACTION
-                : 1.0f - DEFAULT_TOOL_PANE_FRACTION;
     }
 
     @AiDoc(summary = "Closes the currently active tab.")
@@ -1115,6 +1384,7 @@ public final class DockingRoot extends Box {
         if (tab == null) return true;
         return !tab.onClose() && manager.paneCount() <= 1;
     }
+
     /**
      * Live-reorder табов: наведение на соседний таб того же листа ставит
      * тащимую панель на его место.
@@ -1347,12 +1617,6 @@ public final class DockingRoot extends Box {
         }
     }
 
-    private static boolean isSelectionOperation(String operation) {
-        return "select".equals(operation)
-                || "select_next".equals(operation)
-                || "select_previous".equals(operation);
-    }
-
     void onDockLayoutRestored(DockLayoutSnapshot snapshot, int restoredPaneCount, int missingPaneCount) {
         revealPane(activePaneId());
         syncPaneChildren();
@@ -1400,10 +1664,10 @@ public final class DockingRoot extends Box {
      * Строит intent дропа на лист: таб в центр, иначе сплит.
      *
      * @param sourcePaneId id перетаскиваемой панели
-     * @param hit лист под курсором
-     * @param area зона внутри листа
-     * @param rootX X курсора
-     * @param rootY Y курсора
+     * @param hit          лист под курсором
+     * @param area         зона внутри листа
+     * @param rootX        X курсора
+     * @param rootY        Y курсора
      * @return intent или {@code none} для дропа панели самой на себя
      */
     private DockDropIntent leafIntent(String sourcePaneId, LeafHit hit, DockArea area, float rootX, float rootY) {
@@ -1442,8 +1706,8 @@ public final class DockingRoot extends Box {
      * свободным движением, но не самим отрывом.</p>
      *
      * @param paneId id перетаскиваемой панели
-     * @param rootX X отпускания
-     * @param rootY Y отпускания
+     * @param rootX  X отпускания
+     * @param rootY  Y отпускания
      * @return {@code true}, если панель стала плавающим окном
      */
     boolean tryTearOff(String paneId, float rootX, float rootY) {
@@ -1563,152 +1827,6 @@ public final class DockingRoot extends Box {
         return bounds == null ? layoutBounds() : bounds;
     }
 
-    private static OverlayLayer nearestOverlayLayer(Widget widget) {
-        Widget current = widget;
-        while (current != null) {
-            if (current instanceof OverlayLayer overlay) return overlay;
-            current = current.parent();
-        }
-        return null;
-    }
-
-    private static Widget rootOf(Widget widget) {
-        Widget current = widget;
-        Widget top = widget;
-        while (current != null) {
-            top = current;
-            current = current.parent();
-        }
-        return top;
-    }
-
-    /**
-     * Показывает drop preview для чужого dockable-окна, которое тащат над docking root.
-     *
-     * <p>Вызывается из {@link WindowWidget} во время drag, когда у окна включён
-     * флаг {@code dockable}. Окно не обязано принадлежать docking-дереву:
-     * достаточно общего overlay-предка. При выключенном флаге, локе или
-     * отсутствии цели preview молча гасится.</p>
-     *
-     * @param window окно-источник в состоянии drag
-     * @param rootX X указателя в root-координатах
-     * @param rootY Y указателя в root-координатах
-     */
-    @AiDoc(summary = "Calculates and updates docking drop preview for an externally dragged WindowWidget.")
-    @WikiMethod(summary = "<key:docking.root.method.previewForeignWindowDrop>")
-    public static void previewForeignWindowDrop(
-            @WikiParameter(description = "<key:docking.root.param.window>")
-            WindowWidget window,
-            @WikiParameter(description = "<key:docking.root.param.rootX>")
-            float rootX,
-            @WikiParameter(description = "<key:docking.root.param.rootY>")
-            float rootY
-    ) {
-        if (window == null || !window.dockable() || window.dockRedockLocked()) {
-            clearForeignWindowDropPreview(window);
-            return;
-        }
-        OverlayLayer overlay = nearestOverlayLayer(window);
-        Widget searchRoot = overlay != null ? overlay : rootOf(window);
-        DockingRoot target = foreignDropTarget(searchRoot, window, rootX, rootY);
-        DockingRoot previous = FOREIGN_WINDOW_PREVIEW_TARGETS.get(window);
-        if (previous != null && previous != target) {
-            previous.floatingDropPreview(DockDropIntent.none());
-            releaseAutoHost(previous);
-        }
-        if (target == null) {
-            FOREIGN_WINDOW_PREVIEW_TARGETS.remove(window);
-            return;
-        }
-        FOREIGN_WINDOW_PREVIEW_TARGETS.put(window, target);
-        String sourcePaneId = window.dockingRoot() != null && !window.dockingRoot().manager().panes().isEmpty()
-                ? window.dockingRoot().manager().panes().get(0).id()
-                : window.dockSourceId();
-        target.floatingDropPreview(target.resolveDockDropIntent(sourcePaneId, rootX, rootY));
-    }
-
-    /**
-     * Ищет root, который примет дроп окна в этой точке: сначала окна (любое подходящее окно на лету
-     * становится хостом), затем обычные {@link DockingRoot} в дереве.
-     */
-    private static DockingRoot foreignDropTarget(Widget searchRoot, WindowWidget source, float rootX, float rootY) {
-        WindowWidget hostWindow = windowHostAt(searchRoot, source, rootX, rootY);
-        DockingRoot target = hostWindow != null ? hostWindow.ensureDockHost() : null;
-        if (target == null) target = dockingRootAt(searchRoot, source, rootX, rootY);
-        return target != null && target.acceptsDockDrops() ? target : null;
-    }
-
-    /**
-     * Откатывает временный хост, созданный наведением окна, если дроп в него не состоялся.
-     */
-    private static void releaseAutoHost(DockingRoot root) {
-        if (root != null && root.windowHost() != null) {
-            root.windowHost().releaseAutoDockHost();
-        }
-    }
-
-    /**
-     * Завершает drop чужого окна: гасит preview и докирует контент.
-     *
-     * <p>Если точка дропа попадает на другое окно, дроп идёт через зоны его внутреннего root (таб/сплит
-     * по триггеру, мимо триггеров — окно остаётся плавать); окно-хост со всеми панелями дропается так
-     * же, перенося всё содержимое. Иначе контент докируется в найденный {@link DockingRoot} как одна
-     * панель. Временные хосты, в которые ничего не легло, откатываются.</p>
-     *
-     * @param window окно-источник в конце drag
-     * @param rootX X указателя в root-координатах
-     * @param rootY Y указателя в root-координатах
-     * @return {@code true}, если контент окна стал dock-панелью
-     */
-    @AiDoc(summary = "Completes drop of an external WindowWidget into the docking layout.")
-    @WikiMethod(summary = "<key:docking.root.method.finishForeignWindowDrop>")
-    @WikiReturn("<key:docking.root.return.docked>")
-    public static boolean finishForeignWindowDrop(
-            @WikiParameter(description = "<key:docking.root.param.window>")
-            WindowWidget window,
-            @WikiParameter(description = "<key:docking.root.param.rootX>")
-            float rootX,
-            @WikiParameter(description = "<key:docking.root.param.rootY>")
-            float rootY
-    ) {
-        DockingRoot previous = FOREIGN_WINDOW_PREVIEW_TARGETS.remove(window);
-        if (previous != null) {
-            previous.floatingDropPreview(DockDropIntent.none());
-        }
-        if (window == null || !window.dockable() || window.dockRedockLocked()) {
-            releaseAutoHost(previous);
-            return false;
-        }
-        OverlayLayer overlay = nearestOverlayLayer(window);
-        Widget searchRoot = overlay != null ? overlay : rootOf(window);
-        DockingRoot target = foreignDropTarget(searchRoot, window, rootX, rootY);
-        boolean docked = target != null && target.dockForeignWindow(window, rootX, rootY);
-        if (!docked) {
-            releaseAutoHost(target);
-            releaseAutoHost(previous);
-        }
-        return docked;
-    }
-
-    /**
-     * Гасит drop preview чужого окна, если оно сейчас подсвечено на каком-либо root.
-     *
-     * @param window окно-источник или {@code null}
-     */
-    @AiDoc(summary = "Clears any active foreign window drop preview highlighting.")
-    @WikiMethod(summary = "<key:docking.root.method.clearForeignWindowDropPreview>")
-    public static void clearForeignWindowDropPreview(
-            @WikiParameter(description = "<key:docking.root.param.window>")
-            WindowWidget window
-    ) {
-        if (window == null) return;
-        DockingRoot previous = FOREIGN_WINDOW_PREVIEW_TARGETS.remove(window);
-        if (previous != null) {
-            previous.floatingDropPreview(DockDropIntent.none());
-            releaseAutoHost(previous);
-        }
-    }
-
     /**
      * Докирует контент чужого {@link WindowWidget} как новую панель этого root.
      *
@@ -1718,8 +1836,8 @@ public final class DockingRoot extends Box {
      * точкой {@code rootX/rootY}: центр — табом, края — сплитом.</p>
      *
      * @param window окно-источник с включённым флагом {@code dockable}
-     * @param rootX X дропа в root-координатах
-     * @param rootY Y дропа в root-координатах
+     * @param rootX  X дропа в root-координатах
+     * @param rootY  Y дропа в root-координатах
      * @return {@code true}, если панель добавлена в дерево
      */
     @AiDoc(summary = "Docks the content of an external WindowWidget into this DockingRoot.")
@@ -1829,60 +1947,6 @@ public final class DockingRoot extends Box {
         return true;
     }
 
-    private static void detachForeignWindow(WindowWidget window) {
-        if (window == null) return;
-        window.content(null);
-        window.applyQueuedMutations();
-        OverlayLayer overlay = nearestOverlayLayer(window);
-        if (overlay != null) {
-            overlay.removeOverlay(window);
-        }
-        window.close();
-    }
-
-    private static DockingRoot dockingRootAt(Widget root, Widget ignored, float rootX, float rootY) {
-        if (root == null) return null;
-        WindowWidget hostWindow = windowHostAt(root, ignored, rootX, rootY);
-        if (hostWindow != null) {
-            DockingRoot hosted = hostWindow.ensureDockHost();
-            if (hosted != null && hosted.acceptsDockDrops()) return hosted;
-        }
-        if (root == ignored || root.visibility() != Visibility.VISIBLE) return null;
-        if (!contains(root.layoutBounds(), rootX, rootY)) return null;
-        List<Widget> children = root.children();
-        for (int i = children.size() - 1; i >= 0; i--) {
-            DockingRoot childHit = dockingRootAt(children.get(i), ignored, rootX, rootY);
-            if (childHit != null) return childHit;
-        }
-        DockingRoot self = root instanceof DockingRoot dockingRoot ? dockingRoot : null;
-        return self != null && self.acceptsDockDrops() ? self : null;
-    }
-
-    /**
-     * Ищет окно, готовое принять дроп, под точкой.
-     *
-     * <p>Окно-источник исключается: окно нельзя дропнуть само на себя. Подходит любое открытое
-     * немодальное окно с политикой {@link DockPolicy#FULL}, даже если оно ещё не стало хостом:
-     * хост создаётся на лету через {@link WindowWidget#ensureDockHost()}.</p>
-     */
-    private static WindowWidget windowHostAt(Widget root, Widget ignored, float rootX, float rootY) {
-        if (root == null || root.visibility() != Visibility.VISIBLE) return null;
-        List<Widget> children = root.children();
-        for (int i = children.size() - 1; i >= 0; i--) {
-            Widget child = children.get(i);
-            if (child == ignored) continue;
-            WindowWidget nested = windowHostAt(child, ignored, rootX, rootY);
-            if (nested != null) return nested;
-        }
-        if (root == ignored) return null;
-        if (root instanceof WindowWidget window
-                && window.acceptsDocking()
-                && contains(window.layoutBounds(), rootX, rootY)) {
-            return window;
-        }
-        return null;
-    }
-
     private void dispatchDockEvent(dev.sixik.unigui.api.event.WidgetEvent event) {
         UIContext context = uiContext();
         if (context == null) {
@@ -1901,26 +1965,6 @@ public final class DockingRoot extends Box {
         LeafHit first = leafAt(node.first(), split.first(), rootX, rootY);
         return first != null ? first : leafAt(node.second(), split.second(), rootX, rootY);
     }
-
-    /**
-     * Результат trigger-резолва: видимый триггер под курсором.
-     *
-     * @param leaf лист триггера
-     * @param area зона триггера
-     */
-    private record TriggerHit(LeafHit leaf, DockArea area) {
-        private static TriggerHit none() {
-            return new TriggerHit(null, null);
-        }
-
-        private boolean valid() {
-            return area != null;
-        }
-    }
-
-    private static final DockArea[] CROSS_AREAS = {
-            DockArea.CENTER, DockArea.TOP, DockArea.BOTTOM, DockArea.LEFT, DockArea.RIGHT
-    };
 
     /**
      * Находит видимый триггер под курсором мыши.
@@ -1951,69 +1995,6 @@ public final class DockingRoot extends Box {
         return TriggerHit.none();
     }
 
-    /**
-     * Возвращает rect ячейки креста drop-зон для листа.
-     *
-     * <p>Та же геометрия используется рендером adornments и хит-тестом:
-     * нарисованная ячейка и есть зона дропа — расхождений «показали одно,
-     * приняли другое» быть не может. Ячейки не пересекаются.</p>
-     *
-     * @param leafBounds границы листа
-     * @param area зона: TOP/BOTTOM/LEFT/RIGHT — стороны креста, CENTER/TAB — центр
-     * @return rect ячейки; для прочих зон — пустой rect
-     */
-    @AiDoc(summary = "Calculates the geometric bounds of a drop cross directional trigger cell.")
-    @WikiMethod(summary = "<key:docking.root.method.crossCellRect>")
-    @WikiReturn("<key:docking.root.return.crossCellRect>")
-    public static MutableRect crossCellRect(
-            @WikiParameter(description = "<key:docking.root.param.leafBounds>")
-            RectView leafBounds,
-            @WikiParameter(description = "<key:docking.root.param.area>")
-            DockArea area
-    ) {
-        if (leafBounds == null) return new MutableRect();
-        float cell = dropZoneCell(leafBounds);
-        float gap = DROP_ZONE_GAP;
-        float centerX = leafBounds.x() + leafBounds.width() * 0.5f;
-        float centerY = leafBounds.y() + leafBounds.height() * 0.5f;
-        float half = cell * 0.5f;
-        if (area == DockArea.TOP) {
-            return new MutableRect(centerX - half, centerY - half - gap - cell, cell, cell);
-        }
-        if (area == DockArea.BOTTOM) {
-            return new MutableRect(centerX - half, centerY + half + gap, cell, cell);
-        }
-        if (area == DockArea.LEFT) {
-            return new MutableRect(centerX - half - gap - cell, centerY - half, cell, cell);
-        }
-        if (area == DockArea.RIGHT) {
-            return new MutableRect(centerX + half + gap, centerY - half, cell, cell);
-        }
-        if (area == DockArea.CENTER || area == DockArea.TAB) {
-            return new MutableRect(centerX - half, centerY - half, cell, cell);
-        }
-        return new MutableRect();
-    }
-
-    /**
-     * Возвращает размер ячейки креста drop-зон для листа.
-     *
-     * <p>Та же геометрия используется хит-тестом ({@code triggerAt}) и рендером
-     * ({@code renderDropCross}): что нарисовано, туда и дропается. Крест
-     * целиком влезает в лист ({@code 3*cell + 2*gap <= minSide}): в маленьком
-     * окне ячейки уменьшаются вместо того, чтобы вылезти за границы, где на
-     * них невозможно навестись. Пол — 8px: ячейка остаётся видимой
-     * и хитабельной даже в крошечных листах.</p>
-     *
-     * @param bounds границы листа
-     * @return сторона квадратной ячейки креста
-     */
-    private static float dropZoneCell(RectView bounds) {
-        float minSide = Math.min(Math.max(1.0f, bounds.width()), Math.max(1.0f, bounds.height()));
-        float fit = (minSide - DROP_ZONE_GAP * 2.0f) / 3.0f;
-        return Math.max(8.0f, Math.min(64.0f, Math.min(minSide * 0.25f, fit)));
-    }
-
     private MutableRect previewBounds(RectView bounds, DockArea area) {
         float thirdWidth = Math.max(0.0f, bounds.width() * 0.33f);
         float thirdHeight = Math.max(0.0f, bounds.height() * 0.33f);
@@ -2028,18 +2009,6 @@ public final class DockingRoot extends Box {
                     Math.max(0.0f, bounds.width() - 6.0f), Math.max(0.0f, bounds.height() - 6.0f));
             case FLOAT -> new MutableRect(bounds.x(), bounds.y(), bounds.width(), bounds.height());
         };
-    }
-
-    private static boolean contains(RectView bounds, float rootX, float rootY) {
-        return bounds != null
-                && rootX >= bounds.x()
-                && rootX <= bounds.x() + bounds.width()
-                && rootY >= bounds.y()
-                && rootY <= bounds.y() + bounds.height();
-    }
-
-    private static float clamp(float value, float min, float max) {
-        return Math.max(min, Math.min(max, value));
     }
 
     private void syncPaneChildren() {
@@ -2215,6 +2184,7 @@ public final class DockingRoot extends Box {
                 node.selectedIndex(), state);
         draw.rect(bounds.x(), bounds.y(), width, height, Paint.stroke(theme.color(DockColor.PANE_BORDER), 1.0f));
     }
+
     private void renderDefaultSplits(DrawScope draw, DockNode node, RectView bounds) {
         if (node == null || node.isLeaf() || bounds == null) return;
         SplitRects split = splitRects(bounds, node.orientation(), node.splitRatio());
@@ -2228,7 +2198,7 @@ public final class DockingRoot extends Box {
     }
 
     private void renderDefaultSplitHandle(DrawScope draw, float x, float y, float width, float height,
-                                                DockSplitOrientation orientation, boolean hovered, boolean pressed) {
+                                          DockSplitOrientation orientation, boolean hovered, boolean pressed) {
         if (width <= 0.0f || height <= 0.0f) return;
         DockTheme theme = theme();
         draw.rect(x, y, width, height, Paint.fill(theme.color(DockColor.SPLIT)));
@@ -2246,6 +2216,7 @@ public final class DockingRoot extends Box {
             }
         }
     }
+
     private void renderDefaultDropPreview(DrawScope draw, DockDropIntent preview) {
         if (preview == null || !preview.valid() || preview.width() <= 0.0f || preview.height() <= 0.0f) return;
         draw.roundedRect(preview.x(), preview.y(), preview.width(), preview.height(), 4.0f, Paint.fill(theme().color(DockColor.DROP_FILL)));
@@ -2303,14 +2274,6 @@ public final class DockingRoot extends Box {
         }
     }
 
-    private static boolean anchorContainsPane(DockNode node, String paneId) {
-        if (node == null || paneId == null || paneId.isEmpty()) return false;
-        for (DockPane pane : node.panes()) {
-            if (pane != null && paneId.equals(pane.id())) return true;
-        }
-        return false;
-    }
-
     private void renderDropCross(DrawScope draw, RectView bounds, DockArea active) {
         DockTheme theme = theme();
         float cell = dropZoneCell(bounds);
@@ -2347,13 +2310,6 @@ public final class DockingRoot extends Box {
         }
     }
 
-    private static void renderZoneCell(DrawScope draw, DockTheme theme, float x, float y, float cell,
-                                       boolean active) {
-        draw.roundedRectFilled(x, y, cell, cell, 8.0f, active
-                ? theme.color(DockColor.ZONE_FILL_ACTIVE) : theme.color(DockColor.ZONE_FILL));
-        draw.roundedRectStroke(x, y, cell, cell, 8.0f, active ? theme.color(DockColor.DROP_STROKE) : theme.color(DockColor.ZONE_STROKE), active ? 2.0f : 1.0f);
-    }
-
     private DockDropIntent dropPreviewIntent() {
         DockDropIntent preview = dragController.previewIntent().valid()
                 ? dragController.previewIntent()
@@ -2388,25 +2344,25 @@ public final class DockingRoot extends Box {
         int lastExclusive = Math.min(hit.node().panes().size(), first + visibleRows);
         draw.pushClip(menu.x(), menu.y(), menu.width(), menu.height());
         try {
-        for (int i = first; i < lastExclusive; i++) {
-            DockPane pane = hit.node().panes().get(i);
-            float rowY = y + (i - first) * rowHeight;
-            if (i == hoveredOverflowMenuIndex) {
-                draw.rect(x + 1.0f, rowY + 1.0f, Math.max(0.0f, menuWidth - 2.0f), Math.max(0.0f, rowHeight - 2.0f),
-                        Paint.fill(theme().color(DockColor.OVERFLOW_HOVER)));
-            } else if (i == hit.node().selectedIndex()) {
-                draw.rect(x + 1.0f, rowY + 1.0f, Math.max(0.0f, menuWidth - 2.0f), Math.max(0.0f, rowHeight - 2.0f),
-                        Paint.fill(theme().color(DockColor.OVERFLOW_SELECTED)));
+            for (int i = first; i < lastExclusive; i++) {
+                DockPane pane = hit.node().panes().get(i);
+                float rowY = y + (i - first) * rowHeight;
+                if (i == hoveredOverflowMenuIndex) {
+                    draw.rect(x + 1.0f, rowY + 1.0f, Math.max(0.0f, menuWidth - 2.0f), Math.max(0.0f, rowHeight - 2.0f),
+                            Paint.fill(theme().color(DockColor.OVERFLOW_HOVER)));
+                } else if (i == hit.node().selectedIndex()) {
+                    draw.rect(x + 1.0f, rowY + 1.0f, Math.max(0.0f, menuWidth - 2.0f), Math.max(0.0f, rowHeight - 2.0f),
+                            Paint.fill(theme().color(DockColor.OVERFLOW_SELECTED)));
+                }
+                draw.pushTextClip(x + 6.0f, rowY, Math.max(0.0f, menuWidth - 12.0f), rowHeight);
+                try {
+                    TextEngine.drawInline(draw, pane.richTitle(), x + 6.0f, rowY + 4.0f,
+                            Math.max(0.0f, menuWidth - 12.0f), Math.max(0.0f, rowHeight - 6.0f),
+                            Paint.fill(theme().color(DockColor.OVERFLOW_TEXT)));
+                } finally {
+                    draw.popClip();
+                }
             }
-            draw.pushTextClip(x + 6.0f, rowY, Math.max(0.0f, menuWidth - 12.0f), rowHeight);
-            try {
-                TextEngine.drawInline(draw, pane.richTitle(), x + 6.0f, rowY + 4.0f,
-                        Math.max(0.0f, menuWidth - 12.0f), Math.max(0.0f, rowHeight - 6.0f),
-                        Paint.fill(theme().color(DockColor.OVERFLOW_TEXT)));
-            } finally {
-                draw.popClip();
-            }
-        }
         } finally {
             draw.popClip();
         }
@@ -2429,10 +2385,10 @@ public final class DockingRoot extends Box {
     /**
      * Ищет вкладку под точкой и сообщает, попала ли точка в её кнопку закрытия.
      *
-     * @param node узел дерева
+     * @param node   узел дерева
      * @param bounds границы узла
-     * @param rootX X точки
-     * @param rootY Y точки
+     * @param rootX  X точки
+     * @param rootY  Y точки
      * @return попадание или {@code null}
      */
     private TabHit tabHitAt(DockNode node, RectView bounds, float rootX, float rootY) {
@@ -2506,14 +2462,6 @@ public final class DockingRoot extends Box {
         return tabs;
     }
 
-    /**
-     * Результат хит-теста по полосе вкладок.
-     *
-     * @param pane вкладка под точкой
-     * @param onClose точка попала в кнопку закрытия вкладки
-     */
-    private record TabHit(DockPane pane, boolean onClose) {
-    }
     private boolean tabsOverflow(DockNode node, RectView bounds) {
         return node != null
                 && node.isLeaf()
@@ -2757,25 +2705,6 @@ public final class DockingRoot extends Box {
         return active == null ? "" : active.id();
     }
 
-    private static float finiteOr(float value, float fallback) {
-        return Float.isFinite(value) && value > 0.0f ? value : fallback;
-    }
-
-    private record SplitRects(MutableRect first, MutableRect handle, MutableRect second) {
-    }
-
-    private record LeafHit(DockNode node, MutableRect bounds) {
-    }
-
-    private record OverflowMenuItem(DockNode node, DockPane pane, int index) {
-    }
-
-    private record SplitNodeHit(DockNode node, MutableRect nodeBounds, MutableRect handleBounds,
-                                DockSplitOrientation orientation) {
-    }
-
-    // -- Split-drag helpers ----------------------------------------------------
-
     /**
      * Returns the split node whose handle intersects the given root-space point,
      * or {@code null} if no handle is hit.
@@ -2815,5 +2744,60 @@ public final class DockingRoot extends Box {
                 : currentRootY - splitDragStartY;
         float newRatio = splitDragStartRatio + delta / splitDragAvailable;
         return Math.max(0.05f, Math.min(0.95f, newRatio));
+    }
+
+    /**
+     * Визуальный стиль разделителя панелей.
+     */
+    @AiDoc(summary = "Visual rendering style of split handles: BLOCK with solid background and center line, or SEAM with thin shared border.")
+    public enum SplitHandleStyle {
+        /**
+         * Блок с центральной линией.
+         */
+        BLOCK,
+        /**
+         * Общая кромка панелей: тонкий шов без фонового блока.
+         */
+        SEAM
+    }
+
+    /**
+     * Результат trigger-резолва: видимый триггер под курсором.
+     *
+     * @param leaf лист триггера
+     * @param area зона триггера
+     */
+    private record TriggerHit(LeafHit leaf, DockArea area) {
+        private static TriggerHit none() {
+            return new TriggerHit(null, null);
+        }
+
+        private boolean valid() {
+            return area != null;
+        }
+    }
+
+    /**
+     * Результат хит-теста по полосе вкладок.
+     *
+     * @param pane    вкладка под точкой
+     * @param onClose точка попала в кнопку закрытия вкладки
+     */
+    private record TabHit(DockPane pane, boolean onClose) {
+    }
+
+    private record SplitRects(MutableRect first, MutableRect handle, MutableRect second) {
+    }
+
+    // -- Split-drag helpers ----------------------------------------------------
+
+    private record LeafHit(DockNode node, MutableRect bounds) {
+    }
+
+    private record OverflowMenuItem(DockNode node, DockPane pane, int index) {
+    }
+
+    private record SplitNodeHit(DockNode node, MutableRect nodeBounds, MutableRect handleBounds,
+                                DockSplitOrientation orientation) {
     }
 }

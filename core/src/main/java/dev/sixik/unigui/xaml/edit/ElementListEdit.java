@@ -1,10 +1,6 @@
 package dev.sixik.unigui.xaml.edit;
 
-import dev.sixik.unigui.xaml.UiContent;
-import dev.sixik.unigui.xaml.UiName;
-import dev.sixik.unigui.xaml.UiNode;
-import dev.sixik.unigui.xaml.UiProperty;
-import dev.sixik.unigui.xaml.UiValue;
+import dev.sixik.unigui.xaml.*;
 import dev.sixik.unigui.xaml.schema.Schema;
 
 import java.util.ArrayList;
@@ -21,29 +17,6 @@ import java.util.Optional;
  */
 public final class ElementListEdit {
     private ElementListEdit() {
-    }
-
-    /**
-     * Изменение списка: бросает {@link IllegalArgumentException}, если предусловие не выполнено.
-     */
-    @FunctionalInterface
-    public interface Change {
-        /**
-         * @param items копия текущего списка; изменяется на месте
-         */
-        void apply(List<UiContent> items);
-    }
-
-    /**
-     * Проверка документа с уже поставленной правкой.
-     */
-    @FunctionalInterface
-    public interface Check {
-        /**
-         * @param root корневой узел документа с применённой правкой
-         * @return описание проблемы или пусто, если правка допустима
-         */
-        Optional<String> verify(UiNode root);
     }
 
     /**
@@ -93,6 +66,29 @@ public final class ElementListEdit {
                     && property.name().local().equals(member)) return Optional.of(property);
         }
         return Optional.empty();
+    }
+
+    /**
+     * Изменение списка: бросает {@link IllegalArgumentException}, если предусловие не выполнено.
+     */
+    @FunctionalInterface
+    public interface Change {
+        /**
+         * @param items копия текущего списка; изменяется на месте
+         */
+        void apply(List<UiContent> items);
+    }
+
+    /**
+     * Проверка документа с уже поставленной правкой.
+     */
+    @FunctionalInterface
+    public interface Check {
+        /**
+         * @param root корневой узел документа с применённой правкой
+         * @return описание проблемы или пусто, если правка допустима
+         */
+        Optional<String> verify(UiNode root);
     }
 
     /**

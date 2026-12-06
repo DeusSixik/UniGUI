@@ -1,14 +1,9 @@
 package dev.sixik.unigui.impl.text;
 
 import dev.sixik.unigui.api.docs.AiDoc;
-
 import dev.sixik.unigui.api.text.FontMetrics;
 
-import java.awt.Color;
-import java.awt.Font;
-import java.awt.Shape;
-import java.awt.Graphics2D;
-import java.awt.RenderingHints;
+import java.awt.*;
 import java.awt.font.FontRenderContext;
 import java.awt.font.GlyphVector;
 import java.awt.font.LineMetrics;
@@ -45,6 +40,95 @@ public final class AwtFontFace implements SdfGlyphProvider {
     public AwtFontFace(String id, Font source) {
         this.id = id == null || id.isBlank() ? "font" : id;
         this.source = Objects.requireNonNull(source, "source");
+    }
+
+    private static byte[] rasterizeMask(Shape outline, Rectangle2D visual,
+                                        int sampleWidth, int sampleHeight, int spread) {
+        BufferedImage image = new BufferedImage(sampleWidth, sampleHeight, BufferedImage.TYPE_BYTE_GRAY);
+        Graphics2D graphics = image.createGraphics();
+        try {
+            graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+            graphics.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_SPEED);
+            graphics.setColor(Color.WHITE);
+            graphics.scale(SDF_SUPERSAMPLE, SDF_SUPERSAMPLE);
+            graphics.translate(-(visual.getX() - spread), -(visual.getY() - spread));
+            graphics.fill(outline);
+        } finally {
+            graphics.dispose();
+        }
+        return ((DataBufferByte) image.getRaster().getDataBuffer()).getData();
+    }
+
+    private static void distanceTransform(float[] distances, int width, int height) {
+        int scratchLength = Math.max(width, height);
+        float[] source = new float[scratchLength];
+        float[] target = new float[scratchLength];
+        int[] sites = new int[scratchLength];
+        float[] boundaries = new float[scratchLength + 1];
+        for (int x = 0; x < width; x++) {
+            for (int y = 0; y < height; y++) source[y] = distances[y * width + x];
+            distanceTransform1d(source, target, height, sites, boundaries);
+            for (int y = 0; y < height; y++) distances[y * width + x] = target[y];
+        }
+        for (int y = 0; y < height; y++) {
+            int row = y * width;
+            System.arraycopy(distances, row, source, 0, width);
+            distanceTransform1d(source, target, width, sites, boundaries);
+            System.arraycopy(target, 0, distances, row, width);
+        }
+    }
+
+    private static void distanceTransform1d(float[] source, float[] target, int length,
+                                            int[] sites, float[] boundaries) {
+        int first = -1;
+        for (int i = 0; i < length; i++) {
+            if (Float.isFinite(source[i]) && source[i] < INF) {
+                first = i;
+                break;
+            }
+        }
+        if (first < 0) {
+            java.util.Arrays.fill(target, 0, length, INF);
+            return;
+        }
+
+        int last = 0;
+        sites[0] = first;
+        boundaries[0] = Float.NEGATIVE_INFINITY;
+        boundaries[1] = Float.POSITIVE_INFINITY;
+        for (int q = first + 1; q < length; q++) {
+            if (!Float.isFinite(source[q]) || source[q] >= INF) continue;
+            float boundary;
+            while (true) {
+                int site = sites[last];
+                boundary = ((source[q] + q * q) - (source[site] + site * site))
+                        / (2.0f * (q - site));
+                if (boundary > boundaries[last] || last == 0) break;
+                last--;
+            }
+            if (boundary <= boundaries[last]) {
+                sites[0] = q;
+                boundaries[0] = Float.NEGATIVE_INFINITY;
+                boundaries[1] = Float.POSITIVE_INFINITY;
+                last = 0;
+            } else {
+                last++;
+                sites[last] = q;
+                boundaries[last] = boundary;
+                boundaries[last + 1] = Float.POSITIVE_INFINITY;
+            }
+        }
+
+        int siteIndex = 0;
+        for (int q = 0; q < length; q++) {
+            while (boundaries[siteIndex + 1] < q) siteIndex++;
+            float delta = q - sites[siteIndex];
+            target[q] = delta * delta + source[sites[siteIndex]];
+        }
+    }
+
+    private static float normalizedPixelSize(float pixelSize) {
+        return Float.isFinite(pixelSize) ? Math.max(1.0f, pixelSize) : 16.0f;
     }
 
     public Font source() {
@@ -139,91 +223,6 @@ public final class AwtFontFace implements SdfGlyphProvider {
         return pixels;
     }
 
-    private static byte[] rasterizeMask(Shape outline, Rectangle2D visual,
-                                        int sampleWidth, int sampleHeight, int spread) {
-        BufferedImage image = new BufferedImage(sampleWidth, sampleHeight, BufferedImage.TYPE_BYTE_GRAY);
-        Graphics2D graphics = image.createGraphics();
-        try {
-            graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
-            graphics.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_SPEED);
-            graphics.setColor(Color.WHITE);
-            graphics.scale(SDF_SUPERSAMPLE, SDF_SUPERSAMPLE);
-            graphics.translate(-(visual.getX() - spread), -(visual.getY() - spread));
-            graphics.fill(outline);
-        } finally {
-            graphics.dispose();
-        }
-        return ((DataBufferByte) image.getRaster().getDataBuffer()).getData();
-    }
-
-    private static void distanceTransform(float[] distances, int width, int height) {
-        int scratchLength = Math.max(width, height);
-        float[] source = new float[scratchLength];
-        float[] target = new float[scratchLength];
-        int[] sites = new int[scratchLength];
-        float[] boundaries = new float[scratchLength + 1];
-        for (int x = 0; x < width; x++) {
-            for (int y = 0; y < height; y++) source[y] = distances[y * width + x];
-            distanceTransform1d(source, target, height, sites, boundaries);
-            for (int y = 0; y < height; y++) distances[y * width + x] = target[y];
-        }
-        for (int y = 0; y < height; y++) {
-            int row = y * width;
-            System.arraycopy(distances, row, source, 0, width);
-            distanceTransform1d(source, target, width, sites, boundaries);
-            System.arraycopy(target, 0, distances, row, width);
-        }
-    }
-
-    private static void distanceTransform1d(float[] source, float[] target, int length,
-                                            int[] sites, float[] boundaries) {
-        int first = -1;
-        for (int i = 0; i < length; i++) {
-            if (Float.isFinite(source[i]) && source[i] < INF) {
-                first = i;
-                break;
-            }
-        }
-        if (first < 0) {
-            java.util.Arrays.fill(target, 0, length, INF);
-            return;
-        }
-
-        int last = 0;
-        sites[0] = first;
-        boundaries[0] = Float.NEGATIVE_INFINITY;
-        boundaries[1] = Float.POSITIVE_INFINITY;
-        for (int q = first + 1; q < length; q++) {
-            if (!Float.isFinite(source[q]) || source[q] >= INF) continue;
-            float boundary;
-            while (true) {
-                int site = sites[last];
-                boundary = ((source[q] + q * q) - (source[site] + site * site))
-                        / (2.0f * (q - site));
-                if (boundary > boundaries[last] || last == 0) break;
-                last--;
-            }
-            if (boundary <= boundaries[last]) {
-                sites[0] = q;
-                boundaries[0] = Float.NEGATIVE_INFINITY;
-                boundaries[1] = Float.POSITIVE_INFINITY;
-                last = 0;
-            } else {
-                last++;
-                sites[last] = q;
-                boundaries[last] = boundary;
-                boundaries[last + 1] = Float.POSITIVE_INFINITY;
-            }
-        }
-
-        int siteIndex = 0;
-        for (int q = 0; q < length; q++) {
-            while (boundaries[siteIndex + 1] < q) siteIndex++;
-            float delta = q - sites[siteIndex];
-            target[q] = delta * delta + source[sites[siteIndex]];
-        }
-    }
-
     private UnitMetrics unitMetrics() {
         UnitMetrics cached = unitMetrics;
         if (cached != null) return cached;
@@ -244,10 +243,6 @@ public final class AwtFontFace implements SdfGlyphProvider {
 
     private Font font(float pixelSize) {
         return source.deriveFont(normalizedPixelSize(pixelSize));
-    }
-
-    private static float normalizedPixelSize(float pixelSize) {
-        return Float.isFinite(pixelSize) ? Math.max(1.0f, pixelSize) : 16.0f;
     }
 
     private record GlyphKey(int codePoint, int pixelSize, int spread) {

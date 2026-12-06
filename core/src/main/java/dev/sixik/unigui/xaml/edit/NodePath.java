@@ -1,10 +1,6 @@
 package dev.sixik.unigui.xaml.edit;
 
-import dev.sixik.unigui.xaml.UiContent;
-import dev.sixik.unigui.xaml.UiDocument;
-import dev.sixik.unigui.xaml.UiNode;
-import dev.sixik.unigui.xaml.UiProperty;
-import dev.sixik.unigui.xaml.UiValue;
+import dev.sixik.unigui.xaml.*;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -20,19 +16,6 @@ import java.util.Optional;
  * <p>Шаг — это либо индекс среди прямых детей, либо индекс внутри property-элемента ({@code ScrollView.Content}).</p>
  */
 public record NodePath(List<Step> steps) {
-    /**
-     * Шаг пути.
-     *
-     * @param slot  имя property-элемента или {@code null} для прямого ребёнка
-     * @param index индекс среди узлов в этом месте
-     */
-    public record Step(String slot, int index) {
-        @Override
-        public String toString() {
-            return slot == null ? Integer.toString(index) : slot + "[" + index + "]";
-        }
-    }
-
     /**
      * Путь к корню.
      */
@@ -52,38 +35,6 @@ public record NodePath(List<Step> steps) {
         List<Step> steps = new ArrayList<>(indices.length);
         for (int index : indices) steps.add(new Step(null, index));
         return new NodePath(steps);
-    }
-
-    /**
-     * @return {@code true}, если путь указывает на корень
-     */
-    public boolean isRoot() {
-        return steps.isEmpty();
-    }
-
-    /**
-     * Путь к родителю.
-     *
-     * @return путь родителя; для корня тоже {@link #ROOT}
-     */
-    public NodePath parent() {
-        return steps.isEmpty() ? this : new NodePath(steps.subList(0, steps.size() - 1));
-    }
-
-    /**
-     * Находит узел по пути.
-     *
-     * @param document документ
-     * @return узел или пусто, если путь больше не ведёт к узлу
-     */
-    public Optional<UiNode> resolve(UiDocument document) {
-        UiNode current = document.root();
-        for (Step step : steps) {
-            List<UiNode> nodes = nodesAt(current, step.slot());
-            if (step.index() < 0 || step.index() >= nodes.size()) return Optional.empty();
-            current = nodes.get(step.index());
-        }
-        return Optional.of(current);
     }
 
     /**
@@ -133,11 +84,56 @@ public record NodePath(List<Step> steps) {
         return nodes;
     }
 
+    /**
+     * @return {@code true}, если путь указывает на корень
+     */
+    public boolean isRoot() {
+        return steps.isEmpty();
+    }
+
+    /**
+     * Путь к родителю.
+     *
+     * @return путь родителя; для корня тоже {@link #ROOT}
+     */
+    public NodePath parent() {
+        return steps.isEmpty() ? this : new NodePath(steps.subList(0, steps.size() - 1));
+    }
+
+    /**
+     * Находит узел по пути.
+     *
+     * @param document документ
+     * @return узел или пусто, если путь больше не ведёт к узлу
+     */
+    public Optional<UiNode> resolve(UiDocument document) {
+        UiNode current = document.root();
+        for (Step step : steps) {
+            List<UiNode> nodes = nodesAt(current, step.slot());
+            if (step.index() < 0 || step.index() >= nodes.size()) return Optional.empty();
+            current = nodes.get(step.index());
+        }
+        return Optional.of(current);
+    }
+
     @Override
     public String toString() {
         if (steps.isEmpty()) return "/";
         StringBuilder builder = new StringBuilder();
         for (Step step : steps) builder.append('/').append(step);
         return builder.toString();
+    }
+
+    /**
+     * Шаг пути.
+     *
+     * @param slot  имя property-элемента или {@code null} для прямого ребёнка
+     * @param index индекс среди узлов в этом месте
+     */
+    public record Step(String slot, int index) {
+        @Override
+        public String toString() {
+            return slot == null ? Integer.toString(index) : slot + "[" + index + "]";
+        }
     }
 }

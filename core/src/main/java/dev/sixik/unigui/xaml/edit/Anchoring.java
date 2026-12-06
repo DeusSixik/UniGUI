@@ -29,24 +29,6 @@ public final class Anchoring {
     }
 
     /**
-     * Способ размещения.
-     */
-    public enum Mode {
-        /**
-         * Якоря не применимы.
-         */
-        NONE,
-        /**
-         * Слот {@code StackPanel} или ячейка {@code GridBox}: выравнивания плюс {@code margin}.
-         */
-        SLOT,
-        /**
-         * {@code position="absolute"}.
-         */
-        ABSOLUTE
-    }
-
-    /**
      * Определяет способ размещения узла.
      *
      * @param session сессия
@@ -211,5 +193,23 @@ public final class Anchoring {
             }
         });
         return false;
+    }
+
+    /**
+     * Способ размещения.
+     */
+    public enum Mode {
+        /**
+         * Якоря не применимы.
+         */
+        NONE,
+        /**
+         * Слот {@code StackPanel} или ячейка {@code GridBox}: выравнивания плюс {@code margin}.
+         */
+        SLOT,
+        /**
+         * {@code position="absolute"}.
+         */
+        ABSOLUTE
     }
 }

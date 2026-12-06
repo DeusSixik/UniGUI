@@ -1,23 +1,11 @@
 package dev.sixik.unigui.impl.layout.v3;
 
-import dev.sixik.unigui.api.layout.EdgeInsets;
-import dev.sixik.unigui.api.layout.AutoMargins;
-import dev.sixik.unigui.api.layout.FlexDirection;
-import dev.sixik.unigui.api.layout.FlexWrap;
-import dev.sixik.unigui.api.layout.LayoutContext;
-import dev.sixik.unigui.api.layout.LayoutSize;
-import dev.sixik.unigui.api.layout.PositionType;
-import dev.sixik.unigui.api.layout.SizeValue;
-import dev.sixik.unigui.api.layout.v3.LayoutEngine;
-import dev.sixik.unigui.api.layout.v3.LayoutInput;
-import dev.sixik.unigui.api.layout.v3.LayoutNode;
-import dev.sixik.unigui.api.layout.v3.LayoutOutput;
-import dev.sixik.unigui.api.layout.v3.LayoutResult;
-import dev.sixik.unigui.api.layout.v3.LayoutStyleSnapshot;
+import dev.sixik.unigui.api.layout.*;
+import dev.sixik.unigui.api.layout.v3.*;
 import dev.sixik.unigui.impl.layout.flex.FlexSolver;
 import dev.sixik.unigui.impl.layout.flex.FlexStyleViews;
-
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
 import java.util.List;
 import java.util.Objects;
 
@@ -32,31 +20,6 @@ import java.util.Objects;
  */
 public final class WebLayoutEngine implements LayoutEngine {
     public static final WebLayoutEngine INSTANCE = new WebLayoutEngine();
-
-    public LayoutSize measure(LayoutNode root, LayoutInput input) {
-        Objects.requireNonNull(root, "root");
-        LayoutInput safeInput = input == null ? LayoutInput.of(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY) : input;
-        return measure(root, safeInput.availableWidth(), safeInput.availableHeight(), new MeasureCache());
-    }
-
-    @Override
-    public LayoutOutput compute(LayoutNode root, LayoutInput input) {
-        Objects.requireNonNull(root, "root");
-        LayoutInput safeInput = input == null ? LayoutInput.of(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY) : input;
-        MeasureCache measureCache = new MeasureCache();
-        LayoutOutput.Builder output = LayoutOutput.builder(root.id());
-        LayoutSize measuredRoot = measure(root, safeInput.availableWidth(), safeInput.availableHeight(), measureCache);
-        float width = resolveRootSize(root.style().width(), safeInput.availableWidth(), measuredRoot.width());
-        float height = resolveRootSize(root.style().height(), safeInput.availableHeight(), measuredRoot.height());
-        width = FlexSolver.clamp(width,
-                FlexSolver.resolveSize(root.style().minWidth(), safeInput.availableWidth(), 0.0f),
-                FlexSolver.resolveMaximum(root.style().maxWidth(), safeInput.availableWidth()));
-        height = FlexSolver.clamp(height,
-                FlexSolver.resolveSize(root.style().minHeight(), safeInput.availableHeight(), 0.0f),
-                FlexSolver.resolveMaximum(root.style().maxHeight(), safeInput.availableHeight()));
-        arrangeNode(root, 0.0f, 0.0f, width, height, output, measureCache);
-        return output.build();
-    }
 
     private static LayoutSize measureNode(LayoutNode node, float availableWidth, float availableHeight, MeasureCache measureCache) {
         LayoutStyleSnapshot style = node.style();
@@ -264,11 +227,12 @@ public final class WebLayoutEngine implements LayoutEngine {
         PositionType position = node.style().position();
         return position == PositionType.ABSOLUTE || position == PositionType.FIXED;
     }
+
     private static FlexSolver.IntrinsicContent intrinsicFor(LayoutNode child,
-                                                              float contentWidth,
-                                                              float contentHeight,
-                                                              boolean row,
-                                                              MeasureCache measureCache) {
+                                                            float contentWidth,
+                                                            float contentHeight,
+                                                            boolean row,
+                                                            MeasureCache measureCache) {
         LayoutSize minOverride = child.minContentSize();
         LayoutSize maxOverride = child.maxContentSize();
         if (minOverride != null && maxOverride != null) {
@@ -322,6 +286,31 @@ public final class WebLayoutEngine implements LayoutEngine {
             return Float.NaN;
         }
         return FlexSolver.resolveSize(value, available, Float.NaN);
+    }
+
+    public LayoutSize measure(LayoutNode root, LayoutInput input) {
+        Objects.requireNonNull(root, "root");
+        LayoutInput safeInput = input == null ? LayoutInput.of(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY) : input;
+        return measure(root, safeInput.availableWidth(), safeInput.availableHeight(), new MeasureCache());
+    }
+
+    @Override
+    public LayoutOutput compute(LayoutNode root, LayoutInput input) {
+        Objects.requireNonNull(root, "root");
+        LayoutInput safeInput = input == null ? LayoutInput.of(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY) : input;
+        MeasureCache measureCache = new MeasureCache();
+        LayoutOutput.Builder output = LayoutOutput.builder(root.id());
+        LayoutSize measuredRoot = measure(root, safeInput.availableWidth(), safeInput.availableHeight(), measureCache);
+        float width = resolveRootSize(root.style().width(), safeInput.availableWidth(), measuredRoot.width());
+        float height = resolveRootSize(root.style().height(), safeInput.availableHeight(), measuredRoot.height());
+        width = FlexSolver.clamp(width,
+                FlexSolver.resolveSize(root.style().minWidth(), safeInput.availableWidth(), 0.0f),
+                FlexSolver.resolveMaximum(root.style().maxWidth(), safeInput.availableWidth()));
+        height = FlexSolver.clamp(height,
+                FlexSolver.resolveSize(root.style().minHeight(), safeInput.availableHeight(), 0.0f),
+                FlexSolver.resolveMaximum(root.style().maxHeight(), safeInput.availableHeight()));
+        arrangeNode(root, 0.0f, 0.0f, width, height, output, measureCache);
+        return output.build();
     }
 
     private static final class MeasureCache {

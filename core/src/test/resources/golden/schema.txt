@@ -703,6 +703,9 @@ CodeEditor category=Controls children=false
   @alignItems:ENUM default=stretch category=Layout
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
+  @autoClosePairs:BOOLEAN default=true category=Behavior
+  @autoIndent:BOOLEAN default=true category=Behavior
+  @autoValidate:BOOLEAN default=true category=Behavior
   @background:COLOR default=#00000000 category=Appearance
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
@@ -747,6 +750,7 @@ CodeEditor category=Controls children=false
   @horizontalAlignment:ENUM default=stretch category=Layout
   @id:STRING default= category=Common
   @justifyContent:ENUM default=start category=Layout
+  @language:STRING default=plain category=Behavior
   @languageId:RESOURCE_ID default= category=Behavior
   @languagePreset:ENUM default=NONE category=Behavior
   @layoutTransitionsEnabled:BOOLEAN default=false category=Animation
@@ -789,6 +793,7 @@ CodeEditor category=Controls children=false
   @text:STRING default= category=Content
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @validationDelayMs:NUMBER default=300 category=Behavior
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -1568,8 +1573,10 @@ GridBox category=Widgets children=true
   @left:SIZE_VALUE default=auto category=Layout
   @margin:INSETS default=0 category=Layout
   @marginAuto:STRING default=none category=Layout
+  @maxColumns:NUMBER default=0 category=Layout
   @maxHeight:SIZE_VALUE default=auto category=Layout
   @maxWidth:SIZE_VALUE default=auto category=Layout
+  @minColumnWidth:NUMBER default=0 category=Layout
   @minHeight:SIZE_VALUE default=0 category=Layout
   @minWidth:SIZE_VALUE default=0 category=Layout
   @opacity:NUMBER default=1 category=Appearance
@@ -5992,6 +5999,9 @@ XmlCodeEditor category=Controls children=false
   @alignItems:ENUM default=stretch category=Layout
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
+  @autoClosePairs:BOOLEAN default=true category=Behavior
+  @autoIndent:BOOLEAN default=true category=Behavior
+  @autoValidate:BOOLEAN default=true category=Behavior
   @background:COLOR default=#00000000 category=Appearance
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
@@ -6036,6 +6046,7 @@ XmlCodeEditor category=Controls children=false
   @horizontalAlignment:ENUM default=stretch category=Layout
   @id:STRING default= category=Common
   @justifyContent:ENUM default=start category=Layout
+  @language:STRING default=plain category=Behavior
   @languageId:RESOURCE_ID default= category=Behavior
   @languagePreset:ENUM default=NONE category=Behavior
   @layoutTransitionsEnabled:BOOLEAN default=false category=Animation
@@ -6078,6 +6089,7 @@ XmlCodeEditor category=Controls children=false
   @text:STRING default= category=Content
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @validationDelayMs:NUMBER default=300 category=Behavior
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior

@@ -1,32 +1,16 @@
 package dev.sixik.unigui.widgets.rendering;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.UIContext;
 import dev.sixik.unigui.api.debug.UiProfiler;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.layout.LayoutSize;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.math.Transform;
-import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.render.ImageFit;
-import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderBackend;
-import dev.sixik.unigui.api.render.RenderContext;
-import dev.sixik.unigui.api.render.RenderTarget;
-import dev.sixik.unigui.api.render.RenderTargetOptions;
-import dev.sixik.unigui.api.render.TextureFilter;
-import dev.sixik.unigui.api.render.TextureHandle;
-import dev.sixik.unigui.api.render.TexturePlacement;
+import dev.sixik.unigui.api.render.*;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.render.WidgetTextureRenderer;
@@ -105,54 +89,6 @@ public class RenderToTexture extends WidgetBase {
      * Maximum physical width or height of a texture created by this widget.
      */
     public static final int MAX_TEXTURE_SIZE = 8192;
-
-    /**
-     * When to refresh the texture.
-     */
-    public enum UpdateMode {
-        /**
-         * Refreshes every rendered frame.
-         */
-        EVERY_FRAME,
-        /**
-         * Refreshes after size, settings or child changes and explicit requests.
-         */
-        ON_CHANGE,
-        /**
-         * Uses explicit requests after initialization and automatic target changes.
-         */
-        MANUAL
-    }
-
-    /**
-     * Why the texture was redrawn. {@link #NONE} indicates reuse.
-     */
-    public enum RenderReason {
-        NONE,
-        NO_TEXTURE,
-        REQUESTED,
-        EVERY_FRAME,
-        RESIZED,
-        TARGET_OPTIONS_CHANGED,
-        BACKEND_CHANGED,
-        OWN_LAYOUT_DIRTY,
-        OWN_TEXTURE_DIRTY,
-        CHILD_SUBTREE_DIRTY
-    }
-
-    /**
-     * Draws content into the offscreen texture.
-     */
-    @FunctionalInterface
-    public interface Painter {
-        /**
-         * @param context offscreen context, with logical coordinates starting at (0, 0).
-         * @param width logical canvas width.
-         * @param height logical canvas height.
-         */
-        void paint(RenderContext context, float width, float height);
-    }
-
     private final MutableColor tint = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
     private final MutableColor clearColor = new MutableColor(0.0f, 0.0f, 0.0f, 0.0f);
     private final Transform contentShift = new Transform();
@@ -173,7 +109,6 @@ public class RenderToTexture extends WidgetBase {
     private boolean displayed = true;
     private ImageFit fit = ImageFit.STRETCH;
     private TextureFilter filter = TextureFilter.LINEAR;
-
     private WidgetTextureRenderer textureRenderer;
     private RenderBackend rendererBackend;
     private SampledTexture texture;
@@ -190,7 +125,6 @@ public class RenderToTexture extends WidgetBase {
     private boolean backendChanged;
     private long renderCount;
     private RenderReason lastRenderReason = RenderReason.NONE;
-
     /**
      * Creates an empty widget with automatic texture dimensions and per-frame updates.
      */
@@ -203,7 +137,6 @@ public class RenderToTexture extends WidgetBase {
         tint.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         clearColor.onChanged(this::requestRender);
     }
-
     /**
      * Creates a widget that draws the supplied child into its texture.
      *
@@ -217,6 +150,22 @@ public class RenderToTexture extends WidgetBase {
             @WikiParameter(description = "initial child widget, or null.") Widget content) {
         this();
         content(content);
+    }
+
+    private static void clearSubtreeInvalidation(Widget widget) {
+        if (widget == null) return;
+        for (Widget child : widget.children()) {
+            clearSubtreeInvalidation(child);
+        }
+        widget.clearInvalidation(InvalidationFlags.ALL);
+    }
+
+    private static int textureSide(float pixels) {
+        return Math.max(1, Math.min(MAX_TEXTURE_SIZE, (int) Math.ceil(pixels - 1.0e-3f)));
+    }
+
+    private static float safeScale(float scale) {
+        return Float.isFinite(scale) && scale > 0.0f ? scale : 1.0f;
     }
 
     // ------------------------------------------------------------------ content
@@ -313,7 +262,7 @@ public class RenderToTexture extends WidgetBase {
     /**
      * Sets the logical canvas size, which defaults to the widget size.
      *
-     * @param width logical width.
+     * @param width  logical width.
      * @param height logical height.
      * @return this widget.
      */
@@ -370,7 +319,7 @@ public class RenderToTexture extends WidgetBase {
     /**
      * Sets physical texture dimensions. Zero on either axis restores automatic sizing.
      *
-     * @param width physical width in pixels.
+     * @param width  physical width in pixels.
      * @param height physical height in pixels.
      * @return this widget.
      */
@@ -721,7 +670,7 @@ public class RenderToTexture extends WidgetBase {
     /**
      * Draws above the texture, for example to show debug information.
      *
-     * @param draw widget draw scope in layout coordinates.
+     * @param draw   widget draw scope in layout coordinates.
      * @param reason redraw reason or {@link RenderReason#NONE} when the texture was reused.
      */
     protected void renderOverlay(DrawScope draw, RenderReason reason) {
@@ -740,91 +689,14 @@ public class RenderToTexture extends WidgetBase {
      * Draws into the target before the 2D commands. A raw pass clears with {@link #clearColor()}
      * and requires target options with automatic 2D clearing disabled.
      *
-     * @param backend active renderer backend.
-     * @param target allocated offscreen target.
-     * @param logicalWidth logical canvas width.
-     * @param logicalHeight logical canvas height.
+     * @param backend         active renderer backend.
+     * @param target          allocated offscreen target.
+     * @param logicalWidth    logical canvas width.
+     * @param logicalHeight   logical canvas height.
      * @param coordinateScale physical pixels per canvas unit.
      */
     protected void renderRawPass(RenderBackend backend, RenderTarget target, float logicalWidth,
                                  float logicalHeight, float coordinateScale) {
-    }
-
-    /**
-     * Reusable measurement of the logical canvas and physical target.
-     */
-    protected static final class TargetSize {
-        /**
-         * Canvas width in logical UI units.
-         */
-        private float logicalWidth;
-        /**
-         * Canvas height in logical UI units.
-         */
-        private float logicalHeight;
-        /**
-         * Target width in physical pixels.
-         */
-        private int width;
-        /**
-         * Target height in physical pixels.
-         */
-        private int height;
-        /**
-         * Physical pixels per logical UI unit.
-         */
-        private float coordinateScale;
-
-        /**
-         * Creates the workspace for {@link RenderToTexture#targetSize(float)}.
-         */
-        private TargetSize() {
-        }
-
-        /**
-         * Reads the canvas width.
-         *
-         * @return width in logical UI units.
-         */
-        public float logicalWidth() {
-            return logicalWidth;
-        }
-
-        /**
-         * Reads the canvas height.
-         *
-         * @return height in logical UI units.
-         */
-        public float logicalHeight() {
-            return logicalHeight;
-        }
-
-        /**
-         * Reads the target width.
-         *
-         * @return width in physical pixels.
-         */
-        public int width() {
-            return width;
-        }
-
-        /**
-         * Reads the target height.
-         *
-         * @return height in physical pixels.
-         */
-        public int height() {
-            return height;
-        }
-
-        /**
-         * Reads the target drawing scale.
-         *
-         * @return physical pixels per logical UI unit.
-         */
-        public float coordinateScale() {
-            return coordinateScale;
-        }
     }
 
     /**
@@ -862,8 +734,6 @@ public class RenderToTexture extends WidgetBase {
         return measuredTarget;
     }
 
-    // ------------------------------------------------------------------ internals
-
     private RenderReason updateTexture(RenderContext context, RenderBackend backend, boolean rawPass) {
         WidgetTextureRenderer renderer = rendererFor(backend);
         RectView bounds = layoutBounds();
@@ -896,6 +766,8 @@ public class RenderToTexture extends WidgetBase {
         clearInvalidation(InvalidationFlags.LAYOUT | InvalidationFlags.TEXTURE);
         return reason;
     }
+
+    // ------------------------------------------------------------------ internals
 
     private void paintContent(RenderContext offscreen, RectView bounds, float width, float height, boolean clear) {
         if (clear && clearColor.a() > 0.0f) {
@@ -1013,19 +885,127 @@ public class RenderToTexture extends WidgetBase {
         childrenView = Collections.emptyList();
     }
 
-    private static void clearSubtreeInvalidation(Widget widget) {
-        if (widget == null) return;
-        for (Widget child : widget.children()) {
-            clearSubtreeInvalidation(child);
+    /**
+     * When to refresh the texture.
+     */
+    public enum UpdateMode {
+        /**
+         * Refreshes every rendered frame.
+         */
+        EVERY_FRAME,
+        /**
+         * Refreshes after size, settings or child changes and explicit requests.
+         */
+        ON_CHANGE,
+        /**
+         * Uses explicit requests after initialization and automatic target changes.
+         */
+        MANUAL
+    }
+
+    /**
+     * Why the texture was redrawn. {@link #NONE} indicates reuse.
+     */
+    public enum RenderReason {
+        NONE,
+        NO_TEXTURE,
+        REQUESTED,
+        EVERY_FRAME,
+        RESIZED,
+        TARGET_OPTIONS_CHANGED,
+        BACKEND_CHANGED,
+        OWN_LAYOUT_DIRTY,
+        OWN_TEXTURE_DIRTY,
+        CHILD_SUBTREE_DIRTY
+    }
+
+    /**
+     * Draws content into the offscreen texture.
+     */
+    @FunctionalInterface
+    public interface Painter {
+        /**
+         * @param context offscreen context, with logical coordinates starting at (0, 0).
+         * @param width   logical canvas width.
+         * @param height  logical canvas height.
+         */
+        void paint(RenderContext context, float width, float height);
+    }
+
+    /**
+     * Reusable measurement of the logical canvas and physical target.
+     */
+    protected static final class TargetSize {
+        /**
+         * Canvas width in logical UI units.
+         */
+        private float logicalWidth;
+        /**
+         * Canvas height in logical UI units.
+         */
+        private float logicalHeight;
+        /**
+         * Target width in physical pixels.
+         */
+        private int width;
+        /**
+         * Target height in physical pixels.
+         */
+        private int height;
+        /**
+         * Physical pixels per logical UI unit.
+         */
+        private float coordinateScale;
+
+        /**
+         * Creates the workspace for {@link RenderToTexture#targetSize(float)}.
+         */
+        private TargetSize() {
         }
-        widget.clearInvalidation(InvalidationFlags.ALL);
-    }
 
-    private static int textureSide(float pixels) {
-        return Math.max(1, Math.min(MAX_TEXTURE_SIZE, (int) Math.ceil(pixels - 1.0e-3f)));
-    }
+        /**
+         * Reads the canvas width.
+         *
+         * @return width in logical UI units.
+         */
+        public float logicalWidth() {
+            return logicalWidth;
+        }
 
-    private static float safeScale(float scale) {
-        return Float.isFinite(scale) && scale > 0.0f ? scale : 1.0f;
+        /**
+         * Reads the canvas height.
+         *
+         * @return height in logical UI units.
+         */
+        public float logicalHeight() {
+            return logicalHeight;
+        }
+
+        /**
+         * Reads the target width.
+         *
+         * @return width in physical pixels.
+         */
+        public int width() {
+            return width;
+        }
+
+        /**
+         * Reads the target height.
+         *
+         * @return height in physical pixels.
+         */
+        public int height() {
+            return height;
+        }
+
+        /**
+         * Reads the target drawing scale.
+         *
+         * @return physical pixels per logical UI unit.
+         */
+        public float coordinateScale() {
+            return coordinateScale;
+        }
     }
 }

@@ -2,34 +2,20 @@ package dev.sixik.unigui.widgets.display;
 
 import dev.sixik.unigui.api.animation.TransitionSpec;
 import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
-import dev.sixik.unigui.api.render.ImageFit;
-import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderContext;
-import dev.sixik.unigui.api.render.SliceBorders;
-import dev.sixik.unigui.api.render.TextureFilter;
-import dev.sixik.unigui.api.render.TextureHandle;
-import dev.sixik.unigui.api.render.TexturePlacement;
-import dev.sixik.unigui.api.render.TextureWrap;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.load.TextureResolution;
-import dev.sixik.unigui.xaml.XamlWidget;
-import dev.sixik.unigui.impl.widget.WidgetBase;
+import dev.sixik.unigui.api.render.*;
 import dev.sixik.unigui.api.style.StyleAnimationIds;
 import dev.sixik.unigui.api.style.StyleIds;
 import dev.sixik.unigui.api.style.StyleKeys;
 import dev.sixik.unigui.api.style.WidgetState;
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.impl.widget.WidgetBase;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
+import dev.sixik.unigui.xaml.load.TextureResolution;
 
 @AiDoc(
         summary = "Base widget for rendering textures, UV regions, nine-slice borders, and image handles.",
@@ -60,54 +46,36 @@ import dev.sixik.unigui.api.docs.WikiSection;
 @XamlWidget("TextureWidget")
 public class TextureWidget extends WidgetBase {
     public static final String STYLE_TYPE = StyleIds.Widget.TEXTURE_WIDGET;
-
-    public static final class StyleProperties {
-        public static final String BACKGROUND_TEXTURE = StyleIds.Key.BACKGROUND_TEXTURE;
-        public static final String BACKGROUND_TEXTURE_TINT = StyleIds.Key.BACKGROUND_TEXTURE_TINT;
-        public static final String BACKGROUND_TEXTURE_FIT = StyleIds.Key.BACKGROUND_TEXTURE_FIT;
-        public static final String SLICE_BORDERS = StyleIds.Key.SLICE_BORDERS;
-        public static final String RADIUS = StyleIds.Key.RADIUS;
-
-        private StyleProperties() {
-        }
-    }
-
-    public static final class AnimationProperties {
-        public static final String TEXTURE = StyleAnimationIds.Property.TEXTURE;
-        public static final String TEXTURE_TINT = StyleAnimationIds.Property.TEXTURE_TINT;
-        public static final String RADIUS = StyleAnimationIds.Property.RADIUS;
-        public static final String OPACITY = StyleAnimationIds.Property.OPACITY;
-        public static final String SCALE = StyleAnimationIds.Property.SCALE;
-        public static final String ROTATION_DEGREES = StyleAnimationIds.Property.ROTATION_DEGREES;
-        public static final java.util.List<String> ALL = StyleAnimationIds.Property.TEXTURE_WIDGET;
-
-        private AnimationProperties() {
-        }
-    }
-
     private static final String TEXTURE_CROSSFADE_KEY = "TextureWidget.textureCrossfade";
-
-    private TextureHandle texture;
-    private TextureHandle previousTexture;
     private final MutableColor tint = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
     private final MutableRect source = new MutableRect(0.0f, 0.0f, 1.0f, 1.0f);
     private final MutableRect previousSource = new MutableRect(0.0f, 0.0f, 1.0f, 1.0f);
+    private final MutableColor previousTint = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
+    private TextureHandle texture;
+    private TextureHandle previousTexture;
     private ImageFit fit = ImageFit.STRETCH;
     private ImageFit previousFit = ImageFit.STRETCH;
     private SliceBorders sliceBorders = SliceBorders.ZERO;
     private SliceBorders previousSliceBorders = SliceBorders.ZERO;
-    private final MutableColor previousTint = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
     private float radius;
     private float textureCrossfadeProgress = 1.0f;
-
     public TextureWidget() {
         tint.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         source.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
     }
-
     public TextureWidget(TextureHandle texture) {
         this();
         this.texture = texture;
+    }
+
+    private static float sanitizeRadius(Float value) {
+        return value != null && Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
+    }
+
+    private static MutableColor multipliedAlpha(ColorView color, float alphaMultiplier) {
+        ColorView safe = color == null ? new MutableColor() : color;
+        float multiplier = Float.isFinite(alphaMultiplier) ? Math.max(0.0f, Math.min(1.0f, alphaMultiplier)) : 1.0f;
+        return new MutableColor(safe.r(), safe.g(), safe.b(), safe.a() * multiplier);
     }
 
     public TextureHandle texture() {
@@ -334,10 +302,6 @@ public class TextureWidget extends WidgetBase {
         }
     }
 
-    private static float sanitizeRadius(Float value) {
-        return value != null && Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
-    }
-
     private void setTextureCrossfadeProgress(float progress) {
         textureCrossfadeProgress = Math.max(0.0f, Math.min(1.0f, Float.isFinite(progress) ? progress : 1.0f));
         if (textureCrossfadeProgress >= 1.0f) {
@@ -346,9 +310,27 @@ public class TextureWidget extends WidgetBase {
         invalidate(InvalidationFlags.VISUAL);
     }
 
-    private static MutableColor multipliedAlpha(ColorView color, float alphaMultiplier) {
-        ColorView safe = color == null ? new MutableColor() : color;
-        float multiplier = Float.isFinite(alphaMultiplier) ? Math.max(0.0f, Math.min(1.0f, alphaMultiplier)) : 1.0f;
-        return new MutableColor(safe.r(), safe.g(), safe.b(), safe.a() * multiplier);
+    public static final class StyleProperties {
+        public static final String BACKGROUND_TEXTURE = StyleIds.Key.BACKGROUND_TEXTURE;
+        public static final String BACKGROUND_TEXTURE_TINT = StyleIds.Key.BACKGROUND_TEXTURE_TINT;
+        public static final String BACKGROUND_TEXTURE_FIT = StyleIds.Key.BACKGROUND_TEXTURE_FIT;
+        public static final String SLICE_BORDERS = StyleIds.Key.SLICE_BORDERS;
+        public static final String RADIUS = StyleIds.Key.RADIUS;
+
+        private StyleProperties() {
+        }
+    }
+
+    public static final class AnimationProperties {
+        public static final String TEXTURE = StyleAnimationIds.Property.TEXTURE;
+        public static final String TEXTURE_TINT = StyleAnimationIds.Property.TEXTURE_TINT;
+        public static final String RADIUS = StyleAnimationIds.Property.RADIUS;
+        public static final String OPACITY = StyleAnimationIds.Property.OPACITY;
+        public static final String SCALE = StyleAnimationIds.Property.SCALE;
+        public static final String ROTATION_DEGREES = StyleAnimationIds.Property.ROTATION_DEGREES;
+        public static final java.util.List<String> ALL = StyleAnimationIds.Property.TEXTURE_WIDGET;
+
+        private AnimationProperties() {
+        }
     }
 }

@@ -1,11 +1,6 @@
 package dev.sixik.unigui.widgets.docking;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 
 /**
  * Политика участия окна в докинге.
@@ -33,11 +28,17 @@ import dev.sixik.unigui.api.docs.WikiSection;
         description = "<key:docking.root.summary>"
 )
 public enum DockPolicy {
-    /** Окно можно стыковать куда угодно и на него можно стыковать другие окна. Значение по умолчанию. */
+    /**
+     * Окно можно стыковать куда угодно и на него можно стыковать другие окна. Значение по умолчанию.
+     */
     FULL(true, true),
-    /** Окно можно перетащить в док или на другое окно, но дропы других окон оно не принимает. */
+    /**
+     * Окно можно перетащить в док или на другое окно, но дропы других окон оно не принимает.
+     */
     GUEST_ONLY(true, false),
-    /** Окно никогда не участвует в докинге. */
+    /**
+     * Окно никогда не участвует в докинге.
+     */
     DISABLED(false, false);
 
     private final boolean canBeDocked;

@@ -50,6 +50,16 @@ public class NodeGraphPort {
         this.offset = sanitizeOffset(offset);
     }
 
+    private static String normalizeId(String id) {
+        String normalized = id == null ? "" : id.trim();
+        return normalized.isEmpty() ? "port" : normalized;
+    }
+
+    private static float sanitizeOffset(float value) {
+        if (!Float.isFinite(value)) return 0.5f;
+        return Math.max(0.0f, Math.min(1.0f, value));
+    }
+
     @AiDoc(summary = "Returns the port identifier unique within its owning item.")
     @WikiMethod(summary = "<key:node.graph.port.method.id>")
     @WikiReturn("<key:node.graph.port.return.id>")
@@ -295,16 +305,6 @@ public class NodeGraphPort {
         if (owner != null && owner.owner() != null) {
             owner.owner().invalidate(flags);
         }
-    }
-
-    private static String normalizeId(String id) {
-        String normalized = id == null ? "" : id.trim();
-        return normalized.isEmpty() ? "port" : normalized;
-    }
-
-    private static float sanitizeOffset(float value) {
-        if (!Float.isFinite(value)) return 0.5f;
-        return Math.max(0.0f, Math.min(1.0f, value));
     }
 }
 

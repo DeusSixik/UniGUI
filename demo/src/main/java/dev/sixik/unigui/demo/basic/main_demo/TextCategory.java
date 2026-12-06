@@ -10,6 +10,8 @@ import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.display.Label;
+import dev.sixik.unigui.widgets.interaction.CodeEditor;
+import dev.sixik.unigui.widgets.interaction.KeywordLanguage;
 import dev.sixik.unigui.widgets.interaction.PasswordField;
 import dev.sixik.unigui.widgets.interaction.SearchField;
 import dev.sixik.unigui.widgets.interaction.TextField;
@@ -21,7 +23,55 @@ final class TextCategory extends DemoCategory {
             new Control("typography", "Text rendering", "Explore alignment, wrapping, overflow, and rich text runs."),
             new Control("text", "TextBox", "Edit a single-line text value."),
             new Control("password", "PasswordBox", "Enter a private value with masked characters."),
-            new Control("search", "SearchField", "Filter a collection as the query changes."));
+            new Control("search", "SearchField", "Filter a collection as the query changes."),
+            new Control("code-editor", "CodeEditor", "Edit source code with syntax highlighting."));
+
+    /**
+     * Java для подсветки в демо, собранная из списков слов: ключевые слова, литералы, примитивные типы,
+     * аннотации и имена с заглавной буквы как типы. Комментарии {@code //} и блочные, строки и символы.
+     */
+    static final KeywordLanguage JAVA = KeywordLanguage.builder("java")
+            .displayName("Java")
+            .fileExtensions("java")
+            .keywords("abstract", "assert", "break", "case", "catch", "class", "continue", "default", "do", "else",
+                    "enum", "extends", "final", "finally", "for", "if", "implements", "import", "instanceof",
+                    "interface", "native", "new", "package", "permits", "private", "protected", "public", "record",
+                    "return", "sealed", "static", "strictfp", "super", "switch", "synchronized", "this", "throw",
+                    "throws", "transient", "try", "var", "volatile", "while", "yield")
+            .constants("true", "false", "null")
+            .types("boolean", "byte", "char", "double", "float", "int", "long", "short", "void")
+            .capitalizedTypes()
+            .annotations('@')
+            .lineComment("//")
+            .blockComment("/*", "*/")
+            .build();
+
+    private static final String JAVA_SAMPLE = String.join("\n",
+            "package dev.sixik.demo;",
+            "",
+            "import java.util.ArrayList;",
+            "import java.util.List;",
+            "",
+            "/** Keeps the recipes a machine can craft. */",
+            "public final class RecipeBook {",
+            "    private static final int MAX_RECIPES = 64;",
+            "    private final List<String> recipes = new ArrayList<>();",
+            "",
+            "    @Override",
+            "    public String toString() {",
+            "        return \"RecipeBook[\" + recipes.size() + \"]\";",
+            "    }",
+            "",
+            "    public boolean add(String id) {",
+            "        if (id == null || recipes.size() >= MAX_RECIPES) {",
+            "            return false; // full or invalid",
+            "        }",
+            "        char first = id.charAt(0);",
+            "        double weight = 1.5e3;",
+            "        return recipes.add(id);",
+            "    }",
+            "}",
+            "");
 
     @Override
     String title() {
@@ -45,6 +95,7 @@ final class TextCategory extends DemoCategory {
             case "text" -> addText(root, false);
             case "password" -> addText(root, true);
             case "search" -> addSearch(root);
+            case "code-editor" -> addCodeEditor(root);
             default -> root.addChild(samplePanel("Preview", "Interactive sample", new Label(controlId), ""));
         }
     }
@@ -176,6 +227,41 @@ final class TextCategory extends DemoCategory {
                 "Inputs preserve the user's text and expose it through change events.", fields,
                 password ? "PasswordField field = new PasswordField().placeholder(\"Password\");"
                         : "TextField field = new TextField().placeholder(\"Type a value\");"));
+    }
+
+    private void addCodeEditor(VBox root) {
+        CodeEditor editor = new CodeEditor(JAVA_SAMPLE);
+        editor.language(JAVA);
+        editor.tabInputMode(CodeEditor.TabInputMode.INSERT_SPACES);
+        editor.layout(style -> style.widthPercent(100.0f).height(360.0f));
+
+        Label shortcuts = label("Ctrl+Z / Ctrl+Y undo and redo · Ctrl+/ comment · Alt+Up/Down move lines · "
+                + "Ctrl+Shift+D duplicate · Tab / Shift+Tab indent", UniGuiDemo.GalleryTemplate.color(94, 115, 132));
+        shortcuts.wrap(true);
+        shortcuts.layout(style -> style.widthPercent(100.0f));
+
+        VBox sample = new VBox();
+        sample.spacing(10.0f);
+        sample.layout(style -> style.widthPercent(100.0f));
+        sample.addChild(editor);
+        sample.addChild(shortcuts);
+        root.addChild(samplePanel("Java highlighting",
+                "A CodeEditor with a Java language built from keyword lists. Colors come from the editor theme, "
+                        + "so the same tokens can be restyled without touching the language.", sample,
+                String.join("\n",
+                        "CodeLanguage java = KeywordLanguage.builder(\"java\")",
+                        "        .keywords(\"class\", \"public\", \"return\", \"if\", \"new\" /* ... */)",
+                        "        .constants(\"true\", \"false\", \"null\")",
+                        "        .types(\"int\", \"boolean\", \"void\" /* ... */)",
+                        "        .capitalizedTypes()      // String, List -> type color",
+                        "        .annotations('@')        // @Override",
+                        "        .lineComment(\"//\").blockComment(\"/*\", \"*/\")",
+                        "        .build();",
+                        "CodeLanguages.register(java);",
+                        "",
+                        "CodeEditor editor = new CodeEditor(source);",
+                        "editor.language(java);              // or language=\"java\" in XAML",
+                        "editor.codeTheme(CodeTheme.DARK.with(TokenKind.KEYWORD, accent));")));
     }
 
     private void addSearch(VBox root) {

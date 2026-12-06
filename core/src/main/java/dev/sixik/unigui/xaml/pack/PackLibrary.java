@@ -7,12 +7,7 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import java.util.stream.Stream;
 
 /**
@@ -47,9 +42,6 @@ public final class PackLibrary {
     private final Path root;
     private final List<Bundled> bundled = new ArrayList<>();
 
-    private record Bundled(ClassLoader loader, String resource) {
-    }
-
     private PackLibrary(Path root) {
         this.root = root;
     }
@@ -62,6 +54,58 @@ public final class PackLibrary {
      */
     public static PackLibrary open(Path root) {
         return new PackLibrary(root);
+    }
+
+    private static void consider(Map<String, Candidate> chosen, Candidate next, Installed result) {
+        String id = next.pack().manifest().id();
+        Candidate current = chosen.get(id);
+        if (current == null) {
+            chosen.put(id, next);
+            return;
+        }
+        int order = compareVersions(next.pack().manifest().version(), current.pack().manifest().version());
+        if (order >= 0) {
+            result.problems.add("Pack '" + id + "' from " + next.source() + " replaces " + current.source() + ".");
+            chosen.put(id, next);
+        } else {
+            result.problems.add("Pack '" + id + "' from " + next.source() + " is older than " + current.source()
+                    + " and is ignored.");
+        }
+    }
+
+    /**
+     * Сравнивает версии по числам через точку: {@code 1.10} новее {@code 1.9}; нечисловые части — как текст.
+     */
+    static int compareVersions(String a, String b) {
+        String[] left = a.split("[.\\-+]");
+        String[] right = b.split("[.\\-+]");
+        for (int i = 0; i < Math.max(left.length, right.length); i++) {
+            String x = i < left.length ? left[i] : "0";
+            String y = i < right.length ? right[i] : "0";
+            int order;
+            if (x.matches("\\d+") && y.matches("\\d+")) order = Long.compare(Long.parseLong(x), Long.parseLong(y));
+            else order = x.compareTo(y);
+            if (order != 0) return order;
+        }
+        return 0;
+    }
+
+    /**
+     * Подпись папки: имена, размеры и время изменения файлов; не читает содержимое.
+     */
+    static String signatureOf(Path folder) {
+        if (!Files.isDirectory(folder)) return "";
+        StringBuilder text = new StringBuilder();
+        try (Stream<Path> files = Files.list(folder)) {
+            for (Path file : (Iterable<Path>) files.filter(Files::isRegularFile)
+                    .sorted(Comparator.comparing(path -> path.getFileName().toString()))::iterator) {
+                text.append(file.getFileName()).append('|').append(Files.size(file)).append('|')
+                        .append(Files.getLastModifiedTime(file).toMillis()).append(';');
+            }
+        } catch (IOException failure) {
+            return "error:" + failure.getMessage();
+        }
+        return text.toString();
     }
 
     /**
@@ -97,6 +141,8 @@ public final class PackLibrary {
         return root.resolve(PROJECTS);
     }
 
+    // ------------------------------------------------------------------ состав
+
     /**
      * @return файл настроек UI
      */
@@ -111,23 +157,7 @@ public final class PackLibrary {
         return UiSettings.load(settingsFile());
     }
 
-    // ------------------------------------------------------------------ состав
-
-    /**
-     * Описание файла пака в папке.
-     *
-     * @param file     файл
-     * @param manifest паспорт или {@code null}, если файл не открылся
-     * @param problem  причина, если пак не открылся, иначе пустая строка
-     */
-    public record Found(Path file, PackManifest manifest, String problem) {
-        /**
-         * @return {@code true}, если пак открылся
-         */
-        public boolean ok() {
-            return manifest != null;
-        }
-    }
+    // ------------------------------------------------------------------ установка
 
     /**
      * Просматривает папку паков, не устанавливая их.
@@ -152,45 +182,6 @@ public final class PackLibrary {
             found.add(new Found(packs(), null, "Cannot list " + packs() + ": " + failure.getMessage()));
         }
         return found;
-    }
-
-    // ------------------------------------------------------------------ установка
-
-    /**
-     * Результат установки всех паков библиотеки.
-     */
-    public static final class Installed implements AutoCloseable {
-        private final List<PackInstallation> installations = new ArrayList<>();
-        private final List<String> packs = new ArrayList<>();
-        private final List<String> problems = new ArrayList<>();
-
-        /**
-         * @return идентификаторы установленных паков в порядке установки
-         */
-        public List<String> packs() {
-            return List.copyOf(packs);
-        }
-
-        /**
-         * @return проблемы: битые файлы, замены паков, ошибки документов внутри паков
-         */
-        public List<String> problems() {
-            return List.copyOf(problems);
-        }
-
-        /**
-         * @return {@code true}, если проблем нет
-         */
-        public boolean clean() {
-            return problems.isEmpty();
-        }
-
-        @Override
-        public void close() {
-            for (int i = installations.size() - 1; i >= 0; i--) installations.get(i).close();
-            installations.clear();
-            packs.clear();
-        }
     }
 
     /**
@@ -235,45 +226,6 @@ public final class PackLibrary {
         return result;
     }
 
-    private record Candidate(AssetPack pack, String source) {
-    }
-
-    private static void consider(Map<String, Candidate> chosen, Candidate next, Installed result) {
-        String id = next.pack().manifest().id();
-        Candidate current = chosen.get(id);
-        if (current == null) {
-            chosen.put(id, next);
-            return;
-        }
-        int order = compareVersions(next.pack().manifest().version(), current.pack().manifest().version());
-        if (order >= 0) {
-            result.problems.add("Pack '" + id + "' from " + next.source() + " replaces " + current.source() + ".");
-            chosen.put(id, next);
-        } else {
-            result.problems.add("Pack '" + id + "' from " + next.source() + " is older than " + current.source()
-                    + " and is ignored.");
-        }
-    }
-
-    /**
-     * Сравнивает версии по числам через точку: {@code 1.10} новее {@code 1.9}; нечисловые части — как текст.
-     */
-    static int compareVersions(String a, String b) {
-        String[] left = a.split("[.\\-+]");
-        String[] right = b.split("[.\\-+]");
-        for (int i = 0; i < Math.max(left.length, right.length); i++) {
-            String x = i < left.length ? left[i] : "0";
-            String y = i < right.length ? right[i] : "0";
-            int order;
-            if (x.matches("\\d+") && y.matches("\\d+")) order = Long.compare(Long.parseLong(x), Long.parseLong(y));
-            else order = x.compareTo(y);
-            if (order != 0) return order;
-        }
-        return 0;
-    }
-
-    // ------------------------------------------------------------------ запись
-
     /**
      * Экспортирует проект в папку паков под именем {@code <id>.zip}. Запись идёт через временный файл, поэтому
      * читающая сторона не увидит наполовину записанный пак.
@@ -317,7 +269,68 @@ public final class PackLibrary {
         return Optional.empty();
     }
 
+    // ------------------------------------------------------------------ запись
+
+    private record Bundled(ClassLoader loader, String resource) {
+    }
+
+    /**
+     * Описание файла пака в папке.
+     *
+     * @param file     файл
+     * @param manifest паспорт или {@code null}, если файл не открылся
+     * @param problem  причина, если пак не открылся, иначе пустая строка
+     */
+    public record Found(Path file, PackManifest manifest, String problem) {
+        /**
+         * @return {@code true}, если пак открылся
+         */
+        public boolean ok() {
+            return manifest != null;
+        }
+    }
+
+    /**
+     * Результат установки всех паков библиотеки.
+     */
+    public static final class Installed implements AutoCloseable {
+        private final List<PackInstallation> installations = new ArrayList<>();
+        private final List<String> packs = new ArrayList<>();
+        private final List<String> problems = new ArrayList<>();
+
+        /**
+         * @return идентификаторы установленных паков в порядке установки
+         */
+        public List<String> packs() {
+            return List.copyOf(packs);
+        }
+
+        /**
+         * @return проблемы: битые файлы, замены паков, ошибки документов внутри паков
+         */
+        public List<String> problems() {
+            return List.copyOf(problems);
+        }
+
+        /**
+         * @return {@code true}, если проблем нет
+         */
+        public boolean clean() {
+            return problems.isEmpty();
+        }
+
+        @Override
+        public void close() {
+            for (int i = installations.size() - 1; i >= 0; i--) installations.get(i).close();
+            installations.clear();
+            packs.clear();
+        }
+    }
+
     // ------------------------------------------------------------------ слежение
+
+    private record Candidate(AssetPack pack, String source) {
+    }
 
     /**
      * Живая библиотека: держит установку паков и обновляет её, когда файлы в папке изменились. Вызывайте
@@ -366,23 +379,5 @@ public final class PackLibrary {
             if (installed != null) installed.close();
             installed = null;
         }
-    }
-
-    /**
-     * Подпись папки: имена, размеры и время изменения файлов; не читает содержимое.
-     */
-    static String signatureOf(Path folder) {
-        if (!Files.isDirectory(folder)) return "";
-        StringBuilder text = new StringBuilder();
-        try (Stream<Path> files = Files.list(folder)) {
-            for (Path file : (Iterable<Path>) files.filter(Files::isRegularFile)
-                    .sorted(Comparator.comparing(path -> path.getFileName().toString()))::iterator) {
-                text.append(file.getFileName()).append('|').append(Files.size(file)).append('|')
-                        .append(Files.getLastModifiedTime(file).toMillis()).append(';');
-            }
-        } catch (IOException failure) {
-            return "error:" + failure.getMessage();
-        }
-        return text.toString();
     }
 }

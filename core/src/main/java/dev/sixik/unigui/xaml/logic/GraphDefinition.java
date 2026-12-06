@@ -1,18 +1,9 @@
 package dev.sixik.unigui.xaml.logic;
 
-import dev.sixik.unigui.xaml.SourceLocation;
-import dev.sixik.unigui.xaml.UiContent;
-import dev.sixik.unigui.xaml.UiNode;
-import dev.sixik.unigui.xaml.UiProperty;
-import dev.sixik.unigui.xaml.UiValue;
-import dev.sixik.unigui.xaml.XamlNamespaces;
+import dev.sixik.unigui.xaml.*;
 import dev.sixik.unigui.xaml.load.XamlLoadException;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.function.BiFunction;
 import java.util.regex.Pattern;
 
@@ -35,36 +26,6 @@ import java.util.regex.Pattern;
 public final class GraphDefinition {
     private static final Pattern IDENTIFIER = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
     private static final Set<String> RESERVED = Set.of("Id", "Type", "X", "Y", "Comment");
-
-    /**
-     * Нода графа.
-     *
-     * @param id         идентификатор в пределах графа
-     * @param type       тип ноды ({@code Event.Buy}, {@code Flow.Branch}, {@code Call.shop.buy}…)
-     * @param attributes остальные атрибуты как текст
-     * @param x          положение в редакторе
-     * @param y          положение в редакторе
-     * @param location   позиция в документе
-     */
-    public record Node(String id, String type, Map<String, String> attributes, float x, float y,
-                       SourceLocation location) {
-        public Node {
-            attributes = Map.copyOf(attributes);
-        }
-    }
-
-    /**
-     * Провод от выходного пина к входному.
-     *
-     * @param fromNode нода-источник
-     * @param fromPort выходной пин
-     * @param toNode   нода-приёмник
-     * @param toPort   входной пин
-     * @param location позиция в документе
-     */
-    public record Wire(String fromNode, String fromPort, String toNode, String toPort, SourceLocation location) {
-    }
-
     private final List<Node> nodes;
     private final List<Wire> wires;
 
@@ -78,27 +39,6 @@ public final class GraphDefinition {
      */
     public static GraphDefinition empty() {
         return new GraphDefinition(List.of(), List.of());
-    }
-
-    /**
-     * @return ноды по порядку документа
-     */
-    public List<Node> nodes() {
-        return nodes;
-    }
-
-    /**
-     * @return провода по порядку документа
-     */
-    public List<Wire> wires() {
-        return wires;
-    }
-
-    /**
-     * @return {@code true}, если в графе нет нод
-     */
-    public boolean isEmpty() {
-        return nodes.isEmpty();
     }
 
     /**
@@ -214,5 +154,55 @@ public final class GraphDefinition {
         } catch (NumberFormatException failure) {
             throw fail.apply(element.location(), name + "=\"" + text + "\" is not a number.");
         }
+    }
+
+    /**
+     * @return ноды по порядку документа
+     */
+    public List<Node> nodes() {
+        return nodes;
+    }
+
+    /**
+     * @return провода по порядку документа
+     */
+    public List<Wire> wires() {
+        return wires;
+    }
+
+    /**
+     * @return {@code true}, если в графе нет нод
+     */
+    public boolean isEmpty() {
+        return nodes.isEmpty();
+    }
+
+    /**
+     * Нода графа.
+     *
+     * @param id         идентификатор в пределах графа
+     * @param type       тип ноды ({@code Event.Buy}, {@code Flow.Branch}, {@code Call.shop.buy}…)
+     * @param attributes остальные атрибуты как текст
+     * @param x          положение в редакторе
+     * @param y          положение в редакторе
+     * @param location   позиция в документе
+     */
+    public record Node(String id, String type, Map<String, String> attributes, float x, float y,
+                       SourceLocation location) {
+        public Node {
+            attributes = Map.copyOf(attributes);
+        }
+    }
+
+    /**
+     * Провод от выходного пина к входному.
+     *
+     * @param fromNode нода-источник
+     * @param fromPort выходной пин
+     * @param toNode   нода-приёмник
+     * @param toPort   входной пин
+     * @param location позиция в документе
+     */
+    public record Wire(String fromNode, String fromPort, String toNode, String toPort, SourceLocation location) {
     }
 }

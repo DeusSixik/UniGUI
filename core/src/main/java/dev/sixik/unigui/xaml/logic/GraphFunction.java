@@ -16,22 +16,12 @@ import java.util.function.Function;
  * загружать графы из чужих паков.</p>
  */
 public final class GraphFunction {
-    /**
-     * Параметр функции.
-     *
-     * @param name имя; совпадает с именем входного пина ноды
-     * @param type тип
-     */
-    public record Param(String name, ParamType type) {
-    }
-
     private final String name;
     private final List<Param> params;
     private final ParamType returns;
     private final boolean pure;
     private final String description;
     private final Function<Args, Object> body;
-
     private GraphFunction(Builder builder) {
         this.name = builder.name;
         this.params = List.copyOf(builder.params);
@@ -97,6 +87,15 @@ public final class GraphFunction {
      */
     public Object call(Args args) {
         return body.apply(args);
+    }
+
+    /**
+     * Параметр функции.
+     *
+     * @param name имя; совпадает с именем входного пина ноды
+     * @param type тип
+     */
+    public record Param(String name, ParamType type) {
     }
 
     /**

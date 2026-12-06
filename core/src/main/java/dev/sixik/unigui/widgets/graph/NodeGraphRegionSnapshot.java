@@ -6,15 +6,15 @@ import dev.sixik.unigui.api.docs.WikiSection;
 /**
  * Сериализуемое состояние региона-комментария графа.
  *
- * @param id id региона
- * @param title заголовок
- * @param comment текст комментария
- * @param argb цвет {@code 0xAARRGGBB}
- * @param x X в world-координатах
- * @param y Y в world-координатах
- * @param width ширина
- * @param height высота
- * @param movable можно ли двигать
+ * @param id        id региона
+ * @param title     заголовок
+ * @param comment   текст комментария
+ * @param argb      цвет {@code 0xAARRGGBB}
+ * @param x         X в world-координатах
+ * @param y         Y в world-координатах
+ * @param width     ширина
+ * @param height    высота
+ * @param movable   можно ли двигать
  * @param resizable можно ли растягивать
  */
 @WikiPage(title = "NodeGraphRegionSnapshot", slug = "node-graph-region-snapshot", category = "<key:graph.category>", summary = "<key:node.graph.region.snapshot.summary>")

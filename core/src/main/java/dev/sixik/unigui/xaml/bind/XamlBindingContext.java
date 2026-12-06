@@ -32,6 +32,16 @@ public final class XamlBindingContext {
         return new XamlBindingContext();
     }
 
+    private static String requirePath(String path) {
+        String normalized = normalizePath(path);
+        if (normalized.isEmpty()) throw new IllegalArgumentException("XML binding path must not be blank");
+        return normalized;
+    }
+
+    private static String normalizePath(String path) {
+        return XamlBindingStatus.normalizePath(path);
+    }
+
     /**
      * Создаёт mutable observable и сразу регистрирует его в context.
      *
@@ -171,15 +181,5 @@ public final class XamlBindingContext {
         return values.entrySet().stream()
                 .map(entry -> XamlBindingStatus.active(entry.getKey(), entry.getValue().valueType()))
                 .toList();
-    }
-
-    private static String requirePath(String path) {
-        String normalized = normalizePath(path);
-        if (normalized.isEmpty()) throw new IllegalArgumentException("XML binding path must not be blank");
-        return normalized;
-    }
-
-    private static String normalizePath(String path) {
-        return XamlBindingStatus.normalizePath(path);
     }
 }

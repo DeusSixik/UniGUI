@@ -1,36 +1,41 @@
 package dev.sixik.unigui.impl.render;
 
-import dev.sixik.unigui.api.render.DrawList;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.math.Transform;
+import dev.sixik.unigui.api.render.DrawList;
 import dev.sixik.unigui.api.render.RenderBackend;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.render.TransformLayer;
-
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
 import java.util.Collections;
 import java.util.List;
 
 public final class DefaultRenderContext implements RenderContext {
     private static final int INITIAL_STACK_CAPACITY = 8;
     private final DrawList drawList;
+    private final List<TransformLayer> transformStack = new ObjectArrayList<>();
+    private final ObjectArrayList<TransformLayer> recycledTransformLayers = new ObjectArrayList<>();
+    private final List<TransformLayer> transformStackView = Collections.unmodifiableList(transformStack);
+    private final MutableRect textBrushBounds = new MutableRect();
     private float[] opacityStack = new float[INITIAL_STACK_CAPACITY];
     private int opacityStackSize;
     private boolean[] textPixelSnapStack = new boolean[INITIAL_STACK_CAPACITY];
     private int textPixelSnapStackSize;
-    private final List<TransformLayer> transformStack = new ObjectArrayList<>();
-    private final ObjectArrayList<TransformLayer> recycledTransformLayers = new ObjectArrayList<>();
-    private final List<TransformLayer> transformStackView = Collections.unmodifiableList(transformStack);
     private RenderBackend backend;
     private float opacityMultiplier = 1.0f;
     private float pixelScale = 1.0f;
     private boolean textPixelSnapEnabled = true;
-    private final MutableRect textBrushBounds = new MutableRect();
     private int textBrushDepth;
 
     public DefaultRenderContext(DrawList drawList) {
         this.drawList = drawList;
+    }
+
+    private static float clamp01(float value) {
+        if (!Float.isFinite(value)) return 1.0f;
+        return Math.max(0.0f, Math.min(1.0f, value));
     }
 
     public DefaultRenderContext backend(RenderBackend backend) {
@@ -153,10 +158,5 @@ public final class DefaultRenderContext implements RenderContext {
             System.arraycopy(textPixelSnapStack, 0, expanded, 0, textPixelSnapStack.length);
             textPixelSnapStack = expanded;
         }
-    }
-
-    private static float clamp01(float value) {
-        if (!Float.isFinite(value)) return 1.0f;
-        return Math.max(0.0f, Math.min(1.0f, value));
     }
 }

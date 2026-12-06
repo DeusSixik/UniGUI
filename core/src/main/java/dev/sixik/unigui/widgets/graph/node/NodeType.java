@@ -40,18 +40,8 @@ public class NodeType {
     private final Function<String, NodeGraphItem> factory;
     private volatile List<PortSketch> ports;
 
-    /**
-     * Краткое описание порта типа ноды, достаточное, чтобы решить, можно ли к нему подключиться.
-     *
-     * @param id   id порта
-     * @param kind направление порта
-     * @param type id типа порта
-     */
-    public record PortSketch(String id, NodeGraphPortKind kind, String type) {
-    }
-
     protected NodeType(String id, String title, String category, String description,
-                     Function<String, NodeGraphItem> factory) {
+                       Function<String, NodeGraphItem> factory) {
         this.id = Objects.requireNonNull(id, "id");
         this.title = title == null || title.isBlank() ? id : title;
         this.category = category == null ? "" : category;
@@ -164,5 +154,15 @@ public class NodeType {
      */
     public String description() {
         return description;
+    }
+
+    /**
+     * Краткое описание порта типа ноды, достаточное, чтобы решить, можно ли к нему подключиться.
+     *
+     * @param id   id порта
+     * @param kind направление порта
+     * @param type id типа порта
+     */
+    public record PortSketch(String id, NodeGraphPortKind kind, String type) {
     }
 }

@@ -86,6 +86,21 @@ public final class EditorStyles {
     public static final MutableColor BG_DROPDOWN_ITEM_NORMAL = MutableColor.rgba255(26, 27, 31, 255); // #1A1B1F
     public static final MutableColor BG_DROPDOWN_ITEM_CHECKED = MutableColor.rgba255(36, 55, 90, 255); // #24375A
     public static final MutableColor BG_DROPDOWN_ITEM_HOVER = MutableColor.rgba255(43, 79, 138, 255); // #2B4F8A
+
+    // Подсветка кода в панели XAML: акцент редактора для тегов, приглушённые знаки, цвета осей для строк.
+    public static final dev.sixik.unigui.widgets.interaction.CodeTheme CODE_THEME =
+            dev.sixik.unigui.widgets.interaction.CodeTheme.DARK
+                    .with(dev.sixik.unigui.widgets.interaction.TokenKind.TAG, MutableColor.rgba255(110, 168, 255, 255))
+                    .with(dev.sixik.unigui.widgets.interaction.TokenKind.PROPERTY, MutableColor.rgba255(110, 168, 255, 255))
+                    .with(dev.sixik.unigui.widgets.interaction.TokenKind.ATTRIBUTE, WARNING_YELLOW)
+                    .with(dev.sixik.unigui.widgets.interaction.TokenKind.STRING, AXIS_Y)
+                    .with(dev.sixik.unigui.widgets.interaction.TokenKind.COMMENT, TEXT_MUTED)
+                    .with(dev.sixik.unigui.widgets.interaction.TokenKind.PUNCTUATION, TEXT_LABEL)
+                    .with(dev.sixik.unigui.widgets.interaction.TokenKind.OPERATOR, TEXT_LABEL)
+                    .with(dev.sixik.unigui.widgets.interaction.TokenKind.KEYWORD, MutableColor.rgba255(198, 146, 255, 255))
+                    .with(dev.sixik.unigui.widgets.interaction.TokenKind.ENTITY, MutableColor.rgba255(232, 130, 170, 255))
+                    .with(dev.sixik.unigui.widgets.interaction.TokenKind.NUMBER, MutableColor.rgba255(240, 150, 100, 255))
+                    .with(dev.sixik.unigui.widgets.interaction.TokenKind.CONSTANT, MutableColor.rgba255(224, 110, 130, 255));
     public static final MutableColor BG_DROPDOWN_ITEM_PRESS = MutableColor.rgba255(35, 63, 110, 255); // #233F6E
     public static final MutableColor BORDER_DROPDOWN_ITEM_HOVER = MutableColor.rgba255(43, 79, 138, 255); // #2B4F8A
     public static final MutableColor SCROLLBAR_TRACK = MutableColor.rgba255(0, 0, 0, 0); // трек не виден, остаётся только ползунок

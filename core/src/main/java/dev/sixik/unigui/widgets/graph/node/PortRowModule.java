@@ -63,7 +63,7 @@ public class PortRowModule implements NodeModule {
     private NodeGraphItem item;
 
     protected PortRowModule(String id, String inId, String inLabel, String inType,
-                          String outId, String outLabel, String outType, boolean flow) {
+                            String outId, String outLabel, String outType, boolean flow) {
         this.id = id;
         this.inId = inId;
         this.inType = inType == null ? "" : inType;

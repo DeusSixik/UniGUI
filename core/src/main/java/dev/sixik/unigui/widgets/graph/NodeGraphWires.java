@@ -25,9 +25,13 @@ final class NodeGraphWires {
     private static final int MIN_SEGMENTS = 12;
     private static final int MAX_SEGMENTS = 160;
 
-    /** Максимум точек: начало, хвостик, два кубика с внутренними точками, промежуточная точка, хвостик, конец. */
+    /**
+     * Максимум точек: начало, хвостик, два кубика с внутренними точками, промежуточная точка, хвостик, конец.
+     */
     static final int MAX_POINTS = MAX_SEGMENTS * 2 + 4;
-    /** Размер буфера точек в float: по две координаты на точку. */
+    /**
+     * Размер буфера точек в float: по две координаты на точку.
+     */
     static final int BUFFER_SIZE = MAX_POINTS * 2;
 
     private static final float SEGMENT_LENGTH = 4.0f;
@@ -36,9 +40,13 @@ final class NodeGraphWires {
     private static final float STUB = 14.0f;
     private static final float MAX_TANGENT = 160.0f;
     private static final float MIN_TANGENT = 24.0f;
-    /** Минимальный диаметр дуги разворота. */
+    /**
+     * Минимальный диаметр дуги разворота.
+     */
     private static final float U_TURN_DIAMETER = 12.0f;
-    /** Контрольная точка полукруга лежит на 2/3 диаметра от его начала. */
+    /**
+     * Контрольная точка полукруга лежит на 2/3 диаметра от его начала.
+     */
     private static final float HALF_TURN_CONTROL = 0.667f;
 
     private NodeGraphWires() {
@@ -164,7 +172,9 @@ final class NodeGraphWires {
         return best;
     }
 
-    /** Рисует полилинию одной обводкой. */
+    /**
+     * Рисует полилинию одной обводкой.
+     */
     static void stroke(DrawScope draw, float[] points, int count, ColorView color, float thickness) {
         draw.pathClear();
         for (int i = 0; i < count; i++) {

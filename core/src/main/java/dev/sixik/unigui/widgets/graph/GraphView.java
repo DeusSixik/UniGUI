@@ -1,26 +1,10 @@
 package dev.sixik.unigui.widgets.graph;
 
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.UIContext;
-import dev.sixik.unigui.api.event.Event;
-import dev.sixik.unigui.api.event.EventPhase;
-import dev.sixik.unigui.api.event.EventListener;
-import dev.sixik.unigui.api.event.EventSubscription;
-import dev.sixik.unigui.api.event.GraphNodeClickEvent;
-import dev.sixik.unigui.api.event.PointerEvent;
-import dev.sixik.unigui.api.event.PointerExitedEvent;
-import dev.sixik.unigui.api.event.PointerMovedEvent;
-import dev.sixik.unigui.api.event.PointerPressedEvent;
+import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.layout.Alignment;
 import dev.sixik.unigui.api.layout.LayoutContext;
@@ -34,13 +18,12 @@ import dev.sixik.unigui.api.style.Style;
 import dev.sixik.unigui.api.style.StyleKeys;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.Visibility;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.WidgetStyles;
 import dev.sixik.unigui.widgets.display.OverridableColor;
 import dev.sixik.unigui.widgets.display.PlotSupport;
-
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
@@ -134,12 +117,6 @@ public class GraphView extends WidgetBase {
      * Индекс узла по id; поддерживается в {@link #rebuildIndex()}.
      */
     private final Object2IntOpenHashMap<String> indexById = new Object2IntOpenHashMap<>();
-    /**
-     * Индексы концов рёбер в {@link #nodes}; {@code -1} — узел ещё не добавлен.
-     */
-    private int[] edgeFrom = new int[0];
-    private int[] edgeTo = new int[0];
-
     private final OverridableColor nodeColor = new OverridableColor(
             new MutableColor(0.25f, 0.78f, 1.0f, 0.95f), this::repaint);
     private final OverridableColor hoveredNodeColor = new OverridableColor(
@@ -156,7 +133,11 @@ public class GraphView extends WidgetBase {
             new MutableColor(0.025f, 0.030f, 0.040f, 0.96f), this::repaint);
     private final OverridableColor tooltipBorder = new OverridableColor(
             new MutableColor(0.25f, 0.78f, 1.0f, 0.92f), this::repaint);
-
+    /**
+     * Индексы концов рёбер в {@link #nodes}; {@code -1} — узел ещё не добавлен.
+     */
+    private int[] edgeFrom = new int[0];
+    private int[] edgeTo = new int[0];
     private boolean nodeLabelsVisible = true;
     private boolean directed = true;
     private NodeLabelPlacement nodeLabelPlacement = NodeLabelPlacement.RIGHT;
@@ -213,6 +194,10 @@ public class GraphView extends WidgetBase {
         indexById.defaultReturnValue(-1);
     }
 
+    private static float positiveOr(float value, float fallback) {
+        return Float.isFinite(value) && value > 0.0f ? value : fallback;
+    }
+
     /**
      * Возвращает стандартное оформление диаграммы; уступает теме и локальным стилям.
      *
@@ -227,14 +212,14 @@ public class GraphView extends WidgetBase {
         invalidate(InvalidationFlags.VISUAL);
     }
 
+    // ------------------------------------------------------------------ граф
+
     private void onGraphChanged() {
         graphVersion++;
         layoutValid = false;
         hoveredNodeIndex = -1;
         invalidate(InvalidationFlags.VISUAL);
     }
-
-    // ------------------------------------------------------------------ граф
 
     @AiDoc(summary = "Adds a node with ID and normalized (0..1) coordinates; an existing ID is moved instead of duplicated.")
     @WikiMethod(summary = "<key:graph.view.method.addNode>")
@@ -315,6 +300,8 @@ public class GraphView extends WidgetBase {
         return edges.size();
     }
 
+    // ------------------------------------------------------------------ цвета и настройки
+
     /**
      * Пересобирает индекс узлов по id и индексы концов рёбер.
      *
@@ -334,8 +321,6 @@ public class GraphView extends WidgetBase {
             edgeTo[i] = indexById.getInt(edges.get(i).to());
         }
     }
-
-    // ------------------------------------------------------------------ цвета и настройки
 
     @AiDoc(summary = "Returns the default node circle fill color.")
     @WikiMethod(summary = "<key:graph.view.method.nodeColor>")
@@ -540,14 +525,14 @@ public class GraphView extends WidgetBase {
         return preferredWidth(width).preferredHeight(height);
     }
 
+    // ------------------------------------------------------------------ раскладка
+
     @AiDoc(summary = "Registers a listener called when a node point is clicked.")
     @WikiMethod(summary = "<key:graph.view.method.onNodeClick>")
     @WikiReturn("<key:graph.view.return.subscription>")
     public EventSubscription onNodeClick(@WikiParameter(name = "listener", description = "<key:graph.view.param.listener>") EventListener<? super GraphNodeClickEvent> listener) {
         return on(GraphNodeClickEvent.TYPE, listener);
     }
-
-    // ------------------------------------------------------------------ раскладка
 
     @Override
     public void measure(LayoutContext context) {
@@ -586,6 +571,8 @@ public class GraphView extends WidgetBase {
         resolvedTooltipBorder = tooltipBorder.resolve(styleValue(StyleKeys.PLOT_TOOLTIP_BORDER_COLOR, (ColorView) null));
         resolvedTooltipText = labelColor.resolve(styleValue(StyleKeys.PLOT_TOOLTIP_TEXT_COLOR, (ColorView) null));
     }
+
+    // ------------------------------------------------------------------ отрисовка
 
     /**
      * Приводит экранные координаты узлов в соответствие с границами, радиусом и составом графа.
@@ -628,8 +615,6 @@ public class GraphView extends WidgetBase {
         keyRadius = nodeRadius;
         layoutValid = true;
     }
-
-    // ------------------------------------------------------------------ отрисовка
 
     @Override
     public void render(RenderContext context) {
@@ -798,6 +783,8 @@ public class GraphView extends WidgetBase {
         return labelTexts[index];
     }
 
+    // ------------------------------------------------------------------ события
+
     private void renderNodeTooltip(DrawScope draw, int index) {
         NodePoint point = nodePoint(index, true);
         if (nodeTooltipRenderer != null) {
@@ -810,8 +797,6 @@ public class GraphView extends WidgetBase {
                 nodeRadius + HOVER_RADIUS_BONUS + TOOLTIP_GAP, layoutBounds(),
                 resolvedTooltipBackground, resolvedTooltipBorder, resolvedTooltipText);
     }
-
-    // ------------------------------------------------------------------ события
 
     @Override
     public void handle(Event event) {
@@ -883,10 +868,6 @@ public class GraphView extends WidgetBase {
         return event;
     }
 
-    private static float positiveOr(float value, float fallback) {
-        return Float.isFinite(value) && value > 0.0f ? value : fallback;
-    }
-
     @AiDoc(summary = "Specifies relative label placement position around a node: TOP, BOTTOM, LEFT, RIGHT, or CENTER.")
     public enum NodeLabelPlacement {
         NONE,
@@ -894,19 +875,6 @@ public class GraphView extends WidgetBase {
         RIGHT,
         ABOVE,
         BELOW
-    }
-
-    @AiDoc(summary = "Represents a point node with normalized or world coordinates in a GraphView diagram.")
-    public record Node(String id, float x, float y) {
-    }
-
-    @AiDoc(summary = "Represents an edge connection link between two node identifiers.")
-    public record Edge(String from, String to) {
-    }
-
-    @AiDoc(summary = "Geometry point data for a rendered node with hover state.")
-    public record NodePoint(int index, String id, float normalizedX, float normalizedY, float x, float y,
-                            boolean hovered) {
     }
 
     @FunctionalInterface
@@ -925,5 +893,18 @@ public class GraphView extends WidgetBase {
     @AiDoc(summary = "Callback interface for custom rendering of graph node tooltip popups.")
     public interface GraphNodeTooltipRenderer {
         void render(DrawScope draw, NodePoint node);
+    }
+
+    @AiDoc(summary = "Represents a point node with normalized or world coordinates in a GraphView diagram.")
+    public record Node(String id, float x, float y) {
+    }
+
+    @AiDoc(summary = "Represents an edge connection link between two node identifiers.")
+    public record Edge(String from, String to) {
+    }
+
+    @AiDoc(summary = "Geometry point data for a rendered node with hover state.")
+    public record NodePoint(int index, String id, float normalizedX, float normalizedY, float x, float y,
+                            boolean hovered) {
     }
 }

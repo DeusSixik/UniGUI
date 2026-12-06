@@ -9,7 +9,9 @@ import dev.sixik.unigui.api.widget.Widget;
 
 import java.util.Map;
 
-/** Применяет нейтральные к бэкенду результаты Layout V3 обратно к живым виджетам. */
+/**
+ * Применяет нейтральные к бэкенду результаты Layout V3 обратно к живым виджетам.
+ */
 public final class LayoutApplier {
     private LayoutApplier() {
     }

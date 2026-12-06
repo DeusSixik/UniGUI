@@ -1,24 +1,18 @@
 package dev.sixik.unigui.widgets.display;
 
 import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.RenderContext;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
-import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.api.style.StyleAnimationIds;
 import dev.sixik.unigui.api.style.StyleIds;
 import dev.sixik.unigui.api.style.StyleKeys;
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.impl.widget.WidgetBase;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
 
 @AiDoc(
         summary = "Vector geometric shape widget supporting rectangles, rounded rectangles, circles, ovals, and strokes.",
@@ -49,40 +43,23 @@ import dev.sixik.unigui.api.docs.WikiSection;
 @XamlWidget("Shape")
 public class Shape extends WidgetBase {
     public static final String STYLE_TYPE = StyleIds.Widget.SHAPE;
-
-    public static final class StyleProperties {
-        public static final String ACCENT_COLOR = StyleIds.Key.ACCENT_COLOR;
-        public static final String COLOR = StyleIds.Key.SHAPE_COLOR;
-        public static final String TYPE = StyleIds.Key.SHAPE_TYPE;
-        public static final String BORDER_COLOR = StyleIds.Key.BORDER_COLOR;
-        public static final String BORDER_WIDTH = StyleIds.Key.BORDER_WIDTH;
-        public static final String RADIUS = StyleIds.Key.RADIUS;
-        public static final String STROKE = StyleIds.Key.SHAPE_STROKE;
-
-        private StyleProperties() {
-        }
-    }
-
-    public static final class AnimationProperties {
-        public static final String ACCENT_COLOR = StyleAnimationIds.Property.ACCENT_COLOR;
-        public static final String BORDER_COLOR = StyleAnimationIds.Property.BORDER_COLOR;
-        public static final String BORDER_WIDTH = StyleAnimationIds.Property.BORDER_WIDTH;
-        public static final String RADIUS = StyleAnimationIds.Property.RADIUS;
-        public static final String OPACITY = StyleAnimationIds.Property.OPACITY;
-        public static final java.util.List<String> ALL = java.util.List.of(ACCENT_COLOR, BORDER_COLOR, BORDER_WIDTH, RADIUS, OPACITY);
-
-        private AnimationProperties() {
-        }
-    }
-
-    private Type type = Type.RECT;
     private final MutableColor color = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
+    private Type type = Type.RECT;
     private boolean stroke;
     private float strokeWidth = 1.0f;
     private float radius;
-
     public Shape() {
         color.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
+    }
+
+    private static Type parseType(String value, Type fallback) {
+        if (value == null || value.isBlank()) return fallback == null ? Type.RECT : fallback;
+        String normalized = value.trim().replace('-', '_').replace('.', '_').toUpperCase(java.util.Locale.ROOT);
+        try {
+            return Type.valueOf(normalized);
+        } catch (IllegalArgumentException ignored) {
+            return fallback == null ? Type.RECT : fallback;
+        }
     }
 
     public Type type() {
@@ -200,20 +177,35 @@ public class Shape extends WidgetBase {
         }
     }
 
-    private static Type parseType(String value, Type fallback) {
-        if (value == null || value.isBlank()) return fallback == null ? Type.RECT : fallback;
-        String normalized = value.trim().replace('-', '_').replace('.', '_').toUpperCase(java.util.Locale.ROOT);
-        try {
-            return Type.valueOf(normalized);
-        } catch (IllegalArgumentException ignored) {
-            return fallback == null ? Type.RECT : fallback;
-        }
-    }
-
     public enum Type {
         RECT,
         ROUNDED_RECT,
         CIRCLE,
         LINE
+    }
+
+    public static final class StyleProperties {
+        public static final String ACCENT_COLOR = StyleIds.Key.ACCENT_COLOR;
+        public static final String COLOR = StyleIds.Key.SHAPE_COLOR;
+        public static final String TYPE = StyleIds.Key.SHAPE_TYPE;
+        public static final String BORDER_COLOR = StyleIds.Key.BORDER_COLOR;
+        public static final String BORDER_WIDTH = StyleIds.Key.BORDER_WIDTH;
+        public static final String RADIUS = StyleIds.Key.RADIUS;
+        public static final String STROKE = StyleIds.Key.SHAPE_STROKE;
+
+        private StyleProperties() {
+        }
+    }
+
+    public static final class AnimationProperties {
+        public static final String ACCENT_COLOR = StyleAnimationIds.Property.ACCENT_COLOR;
+        public static final String BORDER_COLOR = StyleAnimationIds.Property.BORDER_COLOR;
+        public static final String BORDER_WIDTH = StyleAnimationIds.Property.BORDER_WIDTH;
+        public static final String RADIUS = StyleAnimationIds.Property.RADIUS;
+        public static final String OPACITY = StyleAnimationIds.Property.OPACITY;
+        public static final java.util.List<String> ALL = java.util.List.of(ACCENT_COLOR, BORDER_COLOR, BORDER_WIDTH, RADIUS, OPACITY);
+
+        private AnimationProperties() {
+        }
     }
 }

@@ -8,10 +8,10 @@ import dev.sixik.unigui.xaml.load.ItemExtension;
 import dev.sixik.unigui.xaml.load.TemplateItem;
 import dev.sixik.unigui.xaml.schema.Template;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
-import java.util.Collections;
 
 /**
  * Связывает {@link VirtualListView} со списком данных и шаблоном строки.

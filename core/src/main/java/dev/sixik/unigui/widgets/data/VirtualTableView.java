@@ -3,41 +3,15 @@ package dev.sixik.unigui.widgets.data;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.UIContext;
-import dev.sixik.unigui.api.event.Event;
-import dev.sixik.unigui.api.event.EventListener;
-import dev.sixik.unigui.api.event.EventPhase;
-import dev.sixik.unigui.api.event.EventSubscription;
-import dev.sixik.unigui.api.event.FocusGainedEvent;
-import dev.sixik.unigui.api.event.FocusLostEvent;
-import dev.sixik.unigui.api.event.KeyPressedEvent;
-import dev.sixik.unigui.api.event.PointerEvent;
-import dev.sixik.unigui.api.event.PointerEnteredEvent;
-import dev.sixik.unigui.api.event.PointerExitedEvent;
-import dev.sixik.unigui.api.event.PointerMovedEvent;
-import dev.sixik.unigui.api.event.PointerPressedEvent;
-import dev.sixik.unigui.api.event.PointerReleasedEvent;
-import dev.sixik.unigui.api.event.ScrollEvent;
-import dev.sixik.unigui.api.event.SelectionChangedEvent;
-import dev.sixik.unigui.api.event.TableCellEditCancelledEvent;
-import dev.sixik.unigui.api.event.TableCellEditCommittedEvent;
-import dev.sixik.unigui.api.event.TableCellEditStartedEvent;
-import dev.sixik.unigui.api.event.TableColumnMovedEvent;
-import dev.sixik.unigui.api.event.TableColumnResizedEvent;
-import dev.sixik.unigui.api.event.TableColumnsChangedEvent;
-import dev.sixik.unigui.api.event.TableRowsChangedEvent;
-import dev.sixik.unigui.api.event.TableSortChangedEvent;
-import dev.sixik.unigui.api.event.TextInputEvent;
+import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.KeyModifiers;
-import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.input.MouseCursor;
+import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.layout.Alignment;
 import dev.sixik.unigui.api.layout.LayoutContext;
-import dev.sixik.unigui.api.math.ColorView;
-import dev.sixik.unigui.api.math.MutableColor;
-import dev.sixik.unigui.api.math.MutableRect;
-import dev.sixik.unigui.api.math.RectView;
-import dev.sixik.unigui.api.math.Transform;
+import dev.sixik.unigui.api.math.*;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.RenderContext;
@@ -50,13 +24,11 @@ import dev.sixik.unigui.api.style.TableGridLines;
 import dev.sixik.unigui.api.style.TableSortIndicatorStyle;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.text.TextOverflowMode;
+import dev.sixik.unigui.api.virtualization.FixedRowVirtualizer;
+import dev.sixik.unigui.api.virtualization.VirtualRange;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.api.widget.render.WidgetRender;
-import dev.sixik.unigui.api.virtualization.FixedRowVirtualizer;
-import dev.sixik.unigui.api.virtualization.VirtualRange;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.impl.text.TextEngine;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.WidgetStyles;
@@ -64,17 +36,10 @@ import dev.sixik.unigui.widgets.containers.StackPanel;
 import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.interaction.ScrollBar;
 import dev.sixik.unigui.widgets.interaction.TextField;
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import it.unimi.dsi.fastutil.objects.ObjectIterator;
 
 import java.util.Collections;
 import java.util.Comparator;
@@ -125,88 +90,87 @@ public class VirtualTableView extends WidgetBase {
 
     // ── scrollbar geometry ────────────────────────────────────────────────
     private static final float SCROLLBAR_WIDTH = ScrollBar.DEFAULT_SIZE;
-    private static final float SCROLLBAR_GAP   = ScrollBar.DEFAULT_GAP;
+    private static final float SCROLLBAR_GAP = ScrollBar.DEFAULT_GAP;
 
     // ── interaction constants ─────────────────────────────────────────────
-    private static final float HEADER_RESIZE_HIT_SLOP    = 4.0f;
-    private static final float DEFAULT_MIN_COLUMN_WIDTH  = 24.0f;
-    private static final float COLUMN_DRAG_THRESHOLD     = 6.0f;
-    /** Ширина треугольного индикатора сортировки в UI-пикселях. */
-    private static final float SORT_INDICATOR_SLOT       = 14.0f;
-    /** Наполовину-высота шеврона (полная высота = 2 × CHEVRON_RISE). */
-    private static final float CHEVRON_RISE  = 2.5f;
-    private static final float CHEVRON_HALF  = 4.0f;
+    private static final float HEADER_RESIZE_HIT_SLOP = 4.0f;
+    private static final float DEFAULT_MIN_COLUMN_WIDTH = 24.0f;
+    private static final float COLUMN_DRAG_THRESHOLD = 6.0f;
+    /**
+     * Ширина треугольного индикатора сортировки в UI-пикселях.
+     */
+    private static final float SORT_INDICATOR_SLOT = 14.0f;
+    /**
+     * Наполовину-высота шеврона (полная высота = 2 × CHEVRON_RISE).
+     */
+    private static final float CHEVRON_RISE = 2.5f;
+    private static final float CHEVRON_HALF = 4.0f;
     private static final float CHEVRON_STROKE = 1.2f;
-    private static final long  DOUBLE_CLICK_NS = 400_000_000L; // 400 ms
+    private static final long DOUBLE_CLICK_NS = 400_000_000L; // 400 ms
 
     // ── child widgets ─────────────────────────────────────────────────────
-    private final ScrollBar verticalScrollBar   = new ScrollBar().orientation(Orientation.VERTICAL);
+    private final ScrollBar verticalScrollBar = new ScrollBar().orientation(Orientation.VERTICAL);
     private final ScrollBar horizontalScrollBar = new ScrollBar().orientation(Orientation.HORIZONTAL);
 
     // ── virtualization / data ─────────────────────────────────────────────
-    private final FixedRowVirtualizer       virtualizer = new FixedRowVirtualizer();
-    private final IndexSelectionModel       selection   = new IndexSelectionModel();
-    private final ObjectArrayList<VirtualTableColumn> columns   = new ObjectArrayList<>();
-    private final List<VirtualTableColumn>  columnsView = Collections.unmodifiableList(columns);
+    private final FixedRowVirtualizer virtualizer = new FixedRowVirtualizer();
+    private final IndexSelectionModel selection = new IndexSelectionModel();
+    private final ObjectArrayList<VirtualTableColumn> columns = new ObjectArrayList<>();
+    private final List<VirtualTableColumn> columnsView = Collections.unmodifiableList(columns);
+    private final Int2ObjectOpenHashMap<Comparator<Integer>> columnComparators = new Int2ObjectOpenHashMap<>();
+    private final TextField cellEditor = new TextField();
     private int nextModelIndex = 0;
-
     // ── providers / comparators ───────────────────────────────────────────
-    private BiFunction<Integer, Integer, String>              cellTextProvider    = (row, col) -> "";
-    private BiFunction<Integer, Integer, RichText>            cellRichTextProvider;
+    private BiFunction<Integer, Integer, String> cellTextProvider = (row, col) -> "";
+    private BiFunction<Integer, Integer, RichText> cellRichTextProvider;
     private BiFunction<Integer, Integer, ? extends Comparable<?>> sortKeyProvider = (row, col) -> cellText(row, col);
-    private final Int2ObjectOpenHashMap<Comparator<Integer>>  columnComparators  = new Int2ObjectOpenHashMap<>();
-
     // ── sort state ────────────────────────────────────────────────────────
-    private int           sortColumnIndex = -1;
-    private SortDirection sortDirection   = SortDirection.NONE;
-    private int[]         sortedRows;
-    private boolean       sortDirty = true;
-
+    private int sortColumnIndex = -1;
+    private SortDirection sortDirection = SortDirection.NONE;
+    private int[] sortedRows;
+    private boolean sortDirty = true;
     // ── layout / display ─────────────────────────────────────────────────
     private float headerHeight = 18.0f;
-    private float scrollStep   = 16.0f;
-    private float scrollX      = 0.0f;
+    private float scrollStep = 16.0f;
+    private float scrollX = 0.0f;
     private boolean consumeWheelAtScrollBounds = true;
-    private boolean sortingEnabled       = true;
+    private boolean sortingEnabled = true;
     private boolean columnReorderEnabled = true;
     private RenderPhase renderPhase = RenderPhase.HEADER;
-
     // ── hover / selection state ───────────────────────────────────────────
-    private int activeRow    = -1;
+    private int activeRow = -1;
     private int activeColumn = -1;
-    private int hoverRow     = -1;     // visual (display) row under pointer, -1 = none
+    private int hoverRow = -1;     // visual (display) row under pointer, -1 = none
     private int hoverHeaderCol = -1;   // column header under pointer, -1 = none
     private float lastPointerRootX = Float.NaN;
     private float lastPointerRootY = Float.NaN;
-
     // ── inline editing ────────────────────────────────────────────────────
-    private boolean    editable;
-    private final TextField cellEditor = new TextField();
-    private int    editingRow    = -1;
-    private int    editingColumn = -1;
+    private boolean editable;
+    private int editingRow = -1;
+    private int editingColumn = -1;
     private String editingOriginalText = "";
 
     // ── double-click detection ────────────────────────────────────────────
-    private long lastClickNs    = 0L;
-    private int  lastClickRow   = -1;
-    private int  lastClickCol   = -1;
+    private long lastClickNs = 0L;
+    private int lastClickRow = -1;
+    private int lastClickCol = -1;
 
     // ── column resize ─────────────────────────────────────────────────────
     private boolean columnResizeEnabled = true;
-    private float   minColumnWidth      = DEFAULT_MIN_COLUMN_WIDTH;
-    private int     resizingColumn      = -1;
-    private float   resizeStartRootX;
-    private float   resizeStartWidth;
+    private float minColumnWidth = DEFAULT_MIN_COLUMN_WIDTH;
+    private int resizingColumn = -1;
+    private float resizeStartRootX;
+    private float resizeStartWidth;
 
     // ── column drag-reorder ───────────────────────────────────────────────
-    private int   draggingHeaderCol    = -1;
-    private int   dragHeaderPointerId  = -1;
+    private int draggingHeaderCol = -1;
+    private int dragHeaderPointerId = -1;
     private float dragHeaderStartRootX;
-    private int   dragHeaderDropIndex  = -1;
-    private boolean headerDragActive   = false;
+    private int dragHeaderDropIndex = -1;
+    private boolean headerDragActive = false;
 
     // ── scrollbar visibility flags (settled in arrangeScrollBars) ─────────
-    private boolean verticalBarVisible   = false;
+    private boolean verticalBarVisible = false;
     private boolean horizontalBarVisible = false;
 
     // ── children list caches ─────────────────────────────────────────────
@@ -231,17 +195,25 @@ public class VirtualTableView extends WidgetBase {
         cellEditor.caretColor().set(0.25f, 0.78f, 1.0f, 1.0f);
         cellEditor.visualOnlyTextChanges(true);
 
-        ObjectArrayList<Widget> both  = new ObjectArrayList<>();
+        ObjectArrayList<Widget> both = new ObjectArrayList<>();
         both.add(verticalScrollBar);
         both.add(horizontalScrollBar);
-        childrenBothBars  = Collections.unmodifiableList(both);
-        childrenVertOnly  = Collections.singletonList(verticalScrollBar);
+        childrenBothBars = Collections.unmodifiableList(both);
+        childrenVertOnly = Collections.singletonList(verticalScrollBar);
         childrenHorizOnly = Collections.singletonList(horizontalScrollBar);
     }
 
     // ══════════════════════════════════════════════════════════════════════
     // Style
     // ══════════════════════════════════════════════════════════════════════
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static int compareSortKeys(Comparable l, Comparable r) {
+        if (l == r) return 0;
+        if (l == null) return -1;
+        if (r == null) return 1;
+        return l.compareTo(r);
+    }
 
     @Override
     protected String styleType() {
@@ -267,16 +239,16 @@ public class VirtualTableView extends WidgetBase {
         return this;
     }
 
+    // ══════════════════════════════════════════════════════════════════════
+    // Row count
+    // ══════════════════════════════════════════════════════════════════════
+
     @Override
     public VirtualTableView styleClear() {
         super.styleClear();
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
     }
-
-    // ══════════════════════════════════════════════════════════════════════
-    // Row count
-    // ══════════════════════════════════════════════════════════════════════
 
     @WikiMethod(
             title = "<key:virtual.table.view.method.row_count.title>",
@@ -285,6 +257,8 @@ public class VirtualTableView extends WidgetBase {
     public int rowCount() {
         return virtualizer.itemCount();
     }
+
+    // ── dynamic row operations ────────────────────────────────────────────
 
     @XamlProperty(value = "rowCount", category = "Data", defaultValue = "0",
             description = "Number of virtual rows exposed by the table.")
@@ -307,8 +281,6 @@ public class VirtualTableView extends WidgetBase {
         return this;
     }
 
-    // ── dynamic row operations ────────────────────────────────────────────
-
     /**
      * Вставляет {@code count} строк перед позицией {@code index} в модели данных.
      *
@@ -322,7 +294,7 @@ public class VirtualTableView extends WidgetBase {
     @WikiMethod(title = "Insert rows", summary = "Inserts a range of rows at a model index.", section = "Rows and Columns", sectionOrder = 10, order = 20)
     @WikiReturn("This table for fluent configuration.")
     public VirtualTableView insertRows(@WikiParameter(name = "index", description = "Insertion index, clamped to the range from zero through the current row count.") int index,
-            @WikiParameter(name = "count", description = "Number of rows to insert; non-positive values are ignored.") int count) {
+                                       @WikiParameter(name = "count", description = "Number of rows to insert; non-positive values are ignored.") int count) {
         if (count <= 0) return this;
         int clampedIndex = Math.max(0, Math.min(index, virtualizer.itemCount()));
         List<Integer> oldSelection = selection.selectedIndices();
@@ -364,7 +336,7 @@ public class VirtualTableView extends WidgetBase {
     @WikiMethod(title = "Remove rows", summary = "Removes a clamped row range and updates related state.", section = "Rows and Columns", sectionOrder = 10, order = 40)
     @WikiReturn("This table for fluent configuration.")
     public VirtualTableView removeRows(@WikiParameter(name = "index", description = "First model row to remove; clamped to an existing row when rows are present.") int index,
-            @WikiParameter(name = "count", description = "Maximum number of rows to remove; non-positive values are ignored.") int count) {
+                                       @WikiParameter(name = "count", description = "Maximum number of rows to remove; non-positive values are ignored.") int count) {
         if (count <= 0 || virtualizer.itemCount() == 0) return this;
         int clampedIndex = Math.max(0, Math.min(index, virtualizer.itemCount() - 1));
         int clampedCount = Math.min(count, virtualizer.itemCount() - clampedIndex);
@@ -398,6 +370,10 @@ public class VirtualTableView extends WidgetBase {
         return this;
     }
 
+    // ══════════════════════════════════════════════════════════════════════
+    // Columns
+    // ══════════════════════════════════════════════════════════════════════
+
     /**
      * Удаляет строку по индексу модели.
      *
@@ -407,10 +383,6 @@ public class VirtualTableView extends WidgetBase {
     public VirtualTableView removeRow(int index) {
         return removeRows(index, 1);
     }
-
-    // ══════════════════════════════════════════════════════════════════════
-    // Columns
-    // ══════════════════════════════════════════════════════════════════════
 
     @WikiMethod(
             title = "<key:virtual.table.view.method.columns.title>",
@@ -438,7 +410,7 @@ public class VirtualTableView extends WidgetBase {
             summary = "<key:virtual.table.view.method.add_column.summary>")
     @WikiReturn("This table for fluent configuration.")
     public VirtualTableView addColumn(@WikiParameter(name = "header", description = "Text displayed in the column header.") String header,
-            @WikiParameter(name = "width", description = "Initial column width in UI pixels; constrained by the minimum column width.") float width) {
+                                      @WikiParameter(name = "width", description = "Initial column width in UI pixels; constrained by the minimum column width.") float width) {
         return insertColumn(columns.size(), new VirtualTableColumn(header, width));
     }
 
@@ -460,7 +432,7 @@ public class VirtualTableView extends WidgetBase {
         columns.add(clampedIndex, adopted);
 
         // shift state indices that sit at or past insertion point
-        if (activeColumn >= clampedIndex)  activeColumn++;
+        if (activeColumn >= clampedIndex) activeColumn++;
         if (editingColumn >= clampedIndex) editingColumn++;
         if (sortColumnIndex >= clampedIndex) sortColumnIndex++;
 
@@ -493,7 +465,7 @@ public class VirtualTableView extends WidgetBase {
             int oldSortCol = sortColumnIndex;
             SortDirection oldDir = sortDirection;
             sortColumnIndex = -1;
-            sortDirection   = SortDirection.NONE;
+            sortDirection = SortDirection.NONE;
             sortDirty = true;
             emit(new TableSortChangedEvent(this, oldSortCol, oldDir, -1, SortDirection.NONE));
         } else if (sortColumnIndex > normalized) {
@@ -531,7 +503,9 @@ public class VirtualTableView extends WidgetBase {
         return this;
     }
 
-    public boolean columnResizeEnabled() { return columnResizeEnabled; }
+    public boolean columnResizeEnabled() {
+        return columnResizeEnabled;
+    }
 
     @XamlProperty(value = "columnResizeEnabled", category = "Behavior", defaultValue = "true",
             description = "Whether table columns can be resized by pointer input.")
@@ -546,7 +520,9 @@ public class VirtualTableView extends WidgetBase {
         return this;
     }
 
-    public float minColumnWidth() { return minColumnWidth; }
+    public float minColumnWidth() {
+        return minColumnWidth;
+    }
 
     @XamlProperty(value = "minColumnWidth", category = "Layout", defaultValue = "24",
             description = "Minimum width applied while resizing columns.")
@@ -570,13 +546,13 @@ public class VirtualTableView extends WidgetBase {
             summary = "<key:virtual.table.view.method.move_column.summary>")
     public VirtualTableView moveColumn(int oldIndex, int newIndex) {
         int from = normalizeColumnIndex(oldIndex);
-        int to   = normalizeColumnIndex(newIndex);
+        int to = normalizeColumnIndex(newIndex);
         if (from < 0 || to < 0 || from == to) return this;
 
         VirtualTableColumn col = columns.remove(from);
         columns.add(to, col);
-        activeColumn    = remapColumnIndex(activeColumn, from, to);
-        editingColumn   = remapColumnIndex(editingColumn, from, to);
+        activeColumn = remapColumnIndex(activeColumn, from, to);
+        editingColumn = remapColumnIndex(editingColumn, from, to);
         sortColumnIndex = remapColumnIndex(sortColumnIndex, from, to);
         remapColumnComparators(from, to);
         arrangeCellEditor();
@@ -585,25 +561,33 @@ public class VirtualTableView extends WidgetBase {
         return this;
     }
 
-    public boolean resizingColumn()      { return resizingColumn >= 0; }
-    public int     resizingColumnIndex() { return resizingColumn; }
+    public boolean resizingColumn() {
+        return resizingColumn >= 0;
+    }
+
+    public int resizingColumnIndex() {
+        return resizingColumn;
+    }
 
     public EventSubscription onColumnResized(EventListener<? super TableColumnResizedEvent> listener) {
         return on(TableColumnResizedEvent.TYPE, listener);
     }
+
     public EventSubscription onColumnMoved(EventListener<? super TableColumnMovedEvent> listener) {
         return on(TableColumnMovedEvent.TYPE, listener);
     }
+
     public EventSubscription onColumnsChanged(EventListener<? super TableColumnsChangedEvent> listener) {
         return on(TableColumnsChangedEvent.TYPE, listener);
-    }
-    public EventSubscription onRowsChanged(EventListener<? super TableRowsChangedEvent> listener) {
-        return on(TableRowsChangedEvent.TYPE, listener);
     }
 
     // ══════════════════════════════════════════════════════════════════════
     // Cell providers
     // ══════════════════════════════════════════════════════════════════════
+
+    public EventSubscription onRowsChanged(EventListener<? super TableRowsChangedEvent> listener) {
+        return on(TableRowsChangedEvent.TYPE, listener);
+    }
 
     public VirtualTableView cellTextProvider(BiFunction<Integer, Integer, String> cellTextProvider) {
         this.cellTextProvider = cellTextProvider == null ? (row, col) -> "" : cellTextProvider;
@@ -612,17 +596,19 @@ public class VirtualTableView extends WidgetBase {
         return this;
     }
 
+    // ══════════════════════════════════════════════════════════════════════
+    // Sort
+    // ══════════════════════════════════════════════════════════════════════
+
     public VirtualTableView cellRichTextProvider(BiFunction<Integer, Integer, RichText> cellRichTextProvider) {
         this.cellRichTextProvider = cellRichTextProvider;
         invalidate(InvalidationFlags.VISUAL);
         return this;
     }
 
-    // ══════════════════════════════════════════════════════════════════════
-    // Sort
-    // ══════════════════════════════════════════════════════════════════════
-
-    public boolean sortingEnabled() { return sortingEnabled; }
+    public boolean sortingEnabled() {
+        return sortingEnabled;
+    }
 
     @XamlProperty(value = "sortingEnabled", category = "Behavior", defaultValue = "true",
             description = "Whether clicking column headers cycles through sort states.")
@@ -648,31 +634,38 @@ public class VirtualTableView extends WidgetBase {
         return this;
     }
 
-    public int           sortColumnIndex() { return sortColumnIndex; }
-    public SortDirection sortDirection()   { return sortDirection; }
+    public int sortColumnIndex() {
+        return sortColumnIndex;
+    }
+
+    public SortDirection sortDirection() {
+        return sortDirection;
+    }
 
     @AiDoc(summary = "Sorts by a displayed column using its configured sort-key provider and direction; NONE clears sorting.", section = "Sorting", sectionOrder = 20, order = 10)
     @WikiMethod(title = "Sort rows", summary = "Sets the active sort column and direction.", section = "Sorting", sectionOrder = 20, order = 10)
     @WikiReturn("This table for fluent configuration.")
     public VirtualTableView sortBy(@WikiParameter(name = "columnIndex", description = "Displayed column index to sort by; ignored when direction is NONE.") int columnIndex,
-            @WikiParameter(name = "direction", description = "Sort direction; null or NONE clears sorting.") SortDirection direction) {
+                                   @WikiParameter(name = "direction", description = "Sort direction; null or NONE clears sorting.") SortDirection direction) {
         SortDirection normalizedDirection = direction == null ? SortDirection.NONE : direction;
         int normalizedColumn = normalizedDirection == SortDirection.NONE ? -1 : normalizeColumnIndex(columnIndex);
         if (normalizedColumn < 0) normalizedDirection = SortDirection.NONE;
         if (sortColumnIndex == normalizedColumn && sortDirection == normalizedDirection) return this;
 
-        int oldColumn         = sortColumnIndex;
-        SortDirection oldDir  = sortDirection;
-        sortColumnIndex       = normalizedColumn;
-        sortDirection         = normalizedDirection;
-        sortDirty             = true;
+        int oldColumn = sortColumnIndex;
+        SortDirection oldDir = sortDirection;
+        sortColumnIndex = normalizedColumn;
+        sortDirection = normalizedDirection;
+        sortDirty = true;
         scrollTo(0.0f);
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         emit(new TableSortChangedEvent(this, oldColumn, oldDir, sortColumnIndex, sortDirection));
         return this;
     }
 
-    public VirtualTableView clearSort() { return sortBy(-1, SortDirection.NONE); }
+    public VirtualTableView clearSort() {
+        return sortBy(-1, SortDirection.NONE);
+    }
 
     public VirtualTableView cycleSort(int columnIndex) {
         int normalized = normalizeColumnIndex(columnIndex);
@@ -684,15 +677,21 @@ public class VirtualTableView extends WidgetBase {
         return clearSort();
     }
 
-    public EventSubscription onSortChanged(EventListener<? super TableSortChangedEvent> listener) {
-        return on(TableSortChangedEvent.TYPE, listener);
-    }
-
     // ══════════════════════════════════════════════════════════════════════
     // Column reorder
     // ══════════════════════════════════════════════════════════════════════
 
-    public boolean columnReorderEnabled() { return columnReorderEnabled; }
+    public EventSubscription onSortChanged(EventListener<? super TableSortChangedEvent> listener) {
+        return on(TableSortChangedEvent.TYPE, listener);
+    }
+
+    public boolean columnReorderEnabled() {
+        return columnReorderEnabled;
+    }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // Editing
+    // ══════════════════════════════════════════════════════════════════════
 
     @XamlProperty(value = "columnReorderEnabled", category = "Behavior", defaultValue = "true",
             description = "Whether columns can be reordered by dragging their headers.")
@@ -702,15 +701,25 @@ public class VirtualTableView extends WidgetBase {
         return this;
     }
 
-    // ══════════════════════════════════════════════════════════════════════
-    // Editing
-    // ══════════════════════════════════════════════════════════════════════
+    public boolean editable() {
+        return editable;
+    }
 
-    public boolean editable()    { return editable; }
-    public int     editingRow()  { return editingRow; }
-    public int     editingColumn() { return editingColumn; }
-    public boolean editing()     { return editingRow >= 0 && editingColumn >= 0; }
-    public String  editingText() { return editing() ? cellEditor.text() : ""; }
+    public int editingRow() {
+        return editingRow;
+    }
+
+    public int editingColumn() {
+        return editingColumn;
+    }
+
+    public boolean editing() {
+        return editingRow >= 0 && editingColumn >= 0;
+    }
+
+    public String editingText() {
+        return editing() ? cellEditor.text() : "";
+    }
 
     @XamlProperty(value = "editable", category = "Behavior", defaultValue = "false",
             description = "Whether cells can enter inline edit mode.")
@@ -723,17 +732,22 @@ public class VirtualTableView extends WidgetBase {
     }
 
     public VirtualTableView editingText(String text) {
-        if (editing()) { cellEditor.text(text); invalidate(InvalidationFlags.VISUAL); }
+        if (editing()) {
+            cellEditor.text(text);
+            invalidate(InvalidationFlags.VISUAL);
+        }
         return this;
     }
 
-    public VirtualTableView beginEdit() { return beginEdit(activeRow, activeColumn); }
+    public VirtualTableView beginEdit() {
+        return beginEdit(activeRow, activeColumn);
+    }
 
     @AiDoc(summary = "Begins editing a valid active cell when editing is enabled; an existing edit is committed first.", section = "Cell Editing", sectionOrder = 30, order = 10)
     @WikiMethod(title = "Begin cell editing", summary = "Starts editing the requested row and displayed column when editing is enabled.", section = "Cell Editing", sectionOrder = 30, order = 10)
     @WikiReturn("This table for fluent configuration.")
     public VirtualTableView beginEdit(@WikiParameter(name = "row", description = "Model row index to edit.") int row,
-            @WikiParameter(name = "column", description = "Displayed column index to edit.") int column) {
+                                      @WikiParameter(name = "column", description = "Displayed column index to edit.") int column) {
         if (!editable) return this;
         int normRow = clampRowOrNone(row);
         int normCol = clampColumnOrNone(column);
@@ -741,10 +755,10 @@ public class VirtualTableView extends WidgetBase {
         if (editing() && editingRow == normRow && editingColumn == normCol) return this;
         if (editing()) commitEdit();
 
-        activeRow    = normRow;
+        activeRow = normRow;
         activeColumn = normCol;
         ensureActiveVisible();
-        editingRow    = normRow;
+        editingRow = normRow;
         editingColumn = normCol;
         int modelCol = modelIndexOf(normCol);
         editingOriginalText = cellText(normRow, modelCol);
@@ -766,7 +780,9 @@ public class VirtualTableView extends WidgetBase {
         int row = editingRow, col = editingColumn;
         String oldText = editingOriginalText, newText = cellEditor.text();
         endEditFocus();
-        editingRow = -1; editingColumn = -1; editingOriginalText = "";
+        editingRow = -1;
+        editingColumn = -1;
+        editingOriginalText = "";
         sortDirty = true;
         emit(new TableCellEditCommittedEvent(this, row, col, oldText, newText));
         invalidate(InvalidationFlags.VISUAL);
@@ -778,21 +794,33 @@ public class VirtualTableView extends WidgetBase {
         int row = editingRow, col = editingColumn;
         String text = cellEditor.text();
         endEditFocus();
-        editingRow = -1; editingColumn = -1; editingOriginalText = "";
+        editingRow = -1;
+        editingColumn = -1;
+        editingOriginalText = "";
         emit(new TableCellEditCancelledEvent(this, row, col, text));
         invalidate(InvalidationFlags.VISUAL);
         return this;
     }
 
-    public EventSubscription onCellEditStarted(EventListener<? super TableCellEditStartedEvent> l)    { return on(TableCellEditStartedEvent.TYPE, l); }
-    public EventSubscription onCellEditCommitted(EventListener<? super TableCellEditCommittedEvent> l) { return on(TableCellEditCommittedEvent.TYPE, l); }
-    public EventSubscription onCellEditCancelled(EventListener<? super TableCellEditCancelledEvent> l) { return on(TableCellEditCancelledEvent.TYPE, l); }
+    public EventSubscription onCellEditStarted(EventListener<? super TableCellEditStartedEvent> l) {
+        return on(TableCellEditStartedEvent.TYPE, l);
+    }
+
+    public EventSubscription onCellEditCommitted(EventListener<? super TableCellEditCommittedEvent> l) {
+        return on(TableCellEditCommittedEvent.TYPE, l);
+    }
 
     // ══════════════════════════════════════════════════════════════════════
     // Layout / display settings
     // ══════════════════════════════════════════════════════════════════════
 
-    public float rowHeight() { return virtualizer.itemExtent(); }
+    public EventSubscription onCellEditCancelled(EventListener<? super TableCellEditCancelledEvent> l) {
+        return on(TableCellEditCancelledEvent.TYPE, l);
+    }
+
+    public float rowHeight() {
+        return virtualizer.itemExtent();
+    }
 
     @XamlProperty(value = "rowHeight", category = "Layout", defaultValue = "18",
             description = "Fixed body row height used by virtualization.")
@@ -805,7 +833,9 @@ public class VirtualTableView extends WidgetBase {
         return this;
     }
 
-    public float headerHeight() { return headerHeight; }
+    public float headerHeight() {
+        return headerHeight;
+    }
 
     @XamlProperty(value = "headerHeight", category = "Layout", defaultValue = "18",
             description = "Header row height in UI pixels.")
@@ -818,7 +848,9 @@ public class VirtualTableView extends WidgetBase {
         return this;
     }
 
-    public int overscan() { return virtualizer.overscan(); }
+    public int overscan() {
+        return virtualizer.overscan();
+    }
 
     @XamlProperty(value = "overscan", category = "Behavior", defaultValue = "1",
             description = "Extra rows realized above and below the viewport.")
@@ -838,7 +870,13 @@ public class VirtualTableView extends WidgetBase {
         return this;
     }
 
-    public boolean consumeWheelAtScrollBounds() { return consumeWheelAtScrollBounds; }
+    public boolean consumeWheelAtScrollBounds() {
+        return consumeWheelAtScrollBounds;
+    }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // Scroll
+    // ══════════════════════════════════════════════════════════════════════
 
     @XamlProperty(value = "consumeWheelAtScrollBounds", category = "Behavior", defaultValue = "true",
             description = "Whether wheel events are consumed at scroll range boundaries.")
@@ -847,12 +885,13 @@ public class VirtualTableView extends WidgetBase {
         return this;
     }
 
-    // ══════════════════════════════════════════════════════════════════════
-    // Scroll
-    // ══════════════════════════════════════════════════════════════════════
+    public float scrollY() {
+        return virtualizer.scrollOffset();
+    }
 
-    public float scrollY() { return virtualizer.scrollOffset(); }
-    public float scrollX() { return scrollX; }
+    public float scrollX() {
+        return scrollX;
+    }
 
     public float contentWidth() {
         float w = 0.0f;
@@ -860,9 +899,18 @@ public class VirtualTableView extends WidgetBase {
         for (int i = 0, size = columns.size(); i < size; i++) w += ((VirtualTableColumn) raw[i]).width();
         return w;
     }
-    public float contentHeight() { return virtualizer.contentExtent(); }
-    public float maxScrollY()    { return Math.max(0.0f, contentHeight() - rowViewportHeight()); }
-    public float maxScrollX()    { return Math.max(0.0f, contentWidth()  - viewportWidth()); }
+
+    public float contentHeight() {
+        return virtualizer.contentExtent();
+    }
+
+    public float maxScrollY() {
+        return Math.max(0.0f, contentHeight() - rowViewportHeight());
+    }
+
+    public float maxScrollX() {
+        return Math.max(0.0f, contentWidth() - viewportWidth());
+    }
 
     public VirtualTableView scrollTo(float y) {
         updateVirtualizerViewport();
@@ -874,7 +922,9 @@ public class VirtualTableView extends WidgetBase {
         return this;
     }
 
-    public VirtualTableView scrollBy(float dy) { return scrollTo(virtualizer.scrollOffset() + dy); }
+    public VirtualTableView scrollBy(float dy) {
+        return scrollTo(virtualizer.scrollOffset() + dy);
+    }
 
     /**
      * Прокручивает таблицу так, чтобы строка с индексом {@code row} стала видимой.
@@ -905,22 +955,37 @@ public class VirtualTableView extends WidgetBase {
         return this;
     }
 
-    public VirtualTableView scrollXBy(float dx) { return scrollXTo(scrollX + dx); }
-
     // ══════════════════════════════════════════════════════════════════════
     // Realized range
     // ══════════════════════════════════════════════════════════════════════
 
-    public int         firstVisibleRow()            { return realizedRange().firstIndex(); }
-    public int         lastVisibleRowExclusive()     { return realizedRange().lastIndexExclusive(); }
-    public VirtualRange realizedRange()              { return virtualizer.visibleRange(); }
-    public int         realizedRowCount()            { return realizedRange().count(); }
+    public VirtualTableView scrollXBy(float dx) {
+        return scrollXTo(scrollX + dx);
+    }
+
+    public int firstVisibleRow() {
+        return realizedRange().firstIndex();
+    }
+
+    public int lastVisibleRowExclusive() {
+        return realizedRange().lastIndexExclusive();
+    }
+
+    public VirtualRange realizedRange() {
+        return virtualizer.visibleRange();
+    }
 
     // ══════════════════════════════════════════════════════════════════════
     // Selection
     // ══════════════════════════════════════════════════════════════════════
 
-    public SelectionMode selectionMode()  { return selection.mode(); }
+    public int realizedRowCount() {
+        return realizedRange().count();
+    }
+
+    public SelectionMode selectionMode() {
+        return selection.mode();
+    }
 
     @XamlProperty(value = "selectionMode", category = "Behavior", defaultValue = "single",
             description = "Selection mode used by table rows.")
@@ -932,17 +997,32 @@ public class VirtualTableView extends WidgetBase {
         return this;
     }
 
-    public int          selectedRow()                { return selection.selectedIndex(); }
-    public List<Integer> selectedRows()              { return selection.selectedIndices(); }
-    public boolean      isRowSelected(int row)       { return selection.isSelected(row); }
-    public int          activeRow()                  { return activeRow; }
-    public int          activeColumn()               { return activeColumn; }
+    public int selectedRow() {
+        return selection.selectedIndex();
+    }
+
+    public List<Integer> selectedRows() {
+        return selection.selectedIndices();
+    }
+
+    public boolean isRowSelected(int row) {
+        return selection.isSelected(row);
+    }
+
+    public int activeRow() {
+        return activeRow;
+    }
+
+    public int activeColumn() {
+        return activeColumn;
+    }
 
     public VirtualTableView activeCell(int row, int column) {
         int normRow = clampRowOrNone(row);
         int normCol = clampColumnOrNone(column);
         if (activeRow == normRow && activeColumn == normCol) return this;
-        activeRow = normRow; activeColumn = normCol;
+        activeRow = normRow;
+        activeColumn = normCol;
         ensureActiveVisible();
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
@@ -972,13 +1052,13 @@ public class VirtualTableView extends WidgetBase {
         return this;
     }
 
-    public EventSubscription onSelectionChanged(EventListener<? super SelectionChangedEvent> l) {
-        return on(SelectionChangedEvent.TYPE, l);
-    }
-
     // ══════════════════════════════════════════════════════════════════════
     // Render phase
     // ══════════════════════════════════════════════════════════════════════
+
+    public EventSubscription onSelectionChanged(EventListener<? super SelectionChangedEvent> l) {
+        return on(SelectionChangedEvent.TYPE, l);
+    }
 
     /**
      * Возвращает фазу текущего render-прохода.
@@ -986,14 +1066,21 @@ public class VirtualTableView extends WidgetBase {
      * <p>Поле обновляется самим виджетом перед каждым обращением к renderer'у и позволяет
      * единому {@code WidgetRender} рисовать фазо-зависимый контент.</p>
      */
-    public RenderPhase renderPhase() { return renderPhase; }
+    public RenderPhase renderPhase() {
+        return renderPhase;
+    }
 
-    public ScrollBar verticalScrollBar()   { return verticalScrollBar; }
-    public ScrollBar horizontalScrollBar() { return horizontalScrollBar; }
+    public ScrollBar verticalScrollBar() {
+        return verticalScrollBar;
+    }
 
     // ══════════════════════════════════════════════════════════════════════
     // Widget lifecycle overrides
     // ══════════════════════════════════════════════════════════════════════
+
+    public ScrollBar horizontalScrollBar() {
+        return horizontalScrollBar;
+    }
 
     @Override
     public void setUiContextInternal(UIContext uiContext) {
@@ -1009,15 +1096,18 @@ public class VirtualTableView extends WidgetBase {
     public List<Widget> children() {
         boolean v = hasVerticalScrollBar();
         boolean h = hasHorizontalScrollBar();
-        if (v && h)  return childrenBothBars;
-        if (v)       return childrenVertOnly;
-        if (h)       return childrenHorizOnly;
+        if (v && h) return childrenBothBars;
+        if (v) return childrenVertOnly;
+        if (h) return childrenHorizOnly;
         return Collections.emptyList();
     }
 
     @Override
     public void measure(LayoutContext context) {
-        if (visibility() == Visibility.COLLAPSED) { setDesiredSize(0.0f, 0.0f); return; }
+        if (visibility() == Visibility.COLLAPSED) {
+            setDesiredSize(0.0f, 0.0f);
+            return;
+        }
         setDesiredSize(resolveDesiredSize(context,
                 contentWidth(),
                 headerHeight + Math.min(contentHeight(), Math.max(0.0f, rowHeight() * 8.0f))));
@@ -1038,7 +1128,7 @@ public class VirtualTableView extends WidgetBase {
     public void tick(FrameContext frame) {
         if (visibility() != Visibility.VISIBLE) return;
         super.tick(frame);
-        if (hasVerticalScrollBar())   verticalScrollBar.tick(frame);
+        if (hasVerticalScrollBar()) verticalScrollBar.tick(frame);
         if (hasHorizontalScrollBar()) horizontalScrollBar.tick(frame);
         if (editing()) cellEditor.tick(frame);
     }
@@ -1070,7 +1160,7 @@ public class VirtualTableView extends WidgetBase {
                 renderDropMarker(draw);
             }
 
-            if (hasVerticalScrollBar())   renderChildWithInheritedTransform(context, verticalScrollBar);
+            if (hasVerticalScrollBar()) renderChildWithInheritedTransform(context, verticalScrollBar);
             if (hasHorizontalScrollBar()) renderChildWithInheritedTransform(context, horizontalScrollBar);
         } finally {
             popOpacity(context);
@@ -1086,6 +1176,10 @@ public class VirtualTableView extends WidgetBase {
         return super.mouseCursorAt(localX, localY);
     }
 
+    // ══════════════════════════════════════════════════════════════════════
+    // Internal – header rendering
+    // ══════════════════════════════════════════════════════════════════════
+
     @Override
     public void handle(Event event) {
         super.handle(event);
@@ -1100,29 +1194,51 @@ public class VirtualTableView extends WidgetBase {
             clearHover();
         }
 
-        if (handleColumnResizeEvent(event)) { event.cancel(); return; }
-        if (handleHeaderDragEvent(event))   { event.cancel(); return; }
-        if (editing() && handleEditingEvent(event)) { event.cancel(); return; }
+        if (handleColumnResizeEvent(event)) {
+            event.cancel();
+            return;
+        }
+        if (handleHeaderDragEvent(event)) {
+            event.cancel();
+            return;
+        }
+        if (editing() && handleEditingEvent(event)) {
+            event.cancel();
+            return;
+        }
 
         if (event instanceof ScrollEvent scroll && scroll.phase() != EventPhase.CAPTURE) {
             float dX = scroll.deltaX();
             float dY = scroll.deltaY();
             // shift-wheel → horizontal scroll
             if (KeyModifiers.has(scroll.modifiers(), KeyModifiers.SHIFT)) {
-                dX = dY; dY = 0.0f;
+                dX = dY;
+                dY = 0.0f;
             }
             float beforeY = virtualizer.scrollOffset();
             float beforeX = scrollX;
             if (dY != 0.0f) scrollBy(-dY * scrollStep);
             if (dX != 0.0f) scrollXBy(-dX * scrollStep);
             boolean moved = virtualizer.scrollOffset() != beforeY || scrollX != beforeX;
-            if (moved) { event.cancel(); return; }
+            if (moved) {
+                event.cancel();
+                return;
+            }
             if (consumeWheelAtScrollBounds) {
-                if (dY != 0.0f && maxScrollY() > 0.0f) { event.cancel(); return; }
-                if (dX != 0.0f && maxScrollX() > 0.0f) { event.cancel(); return; }
+                if (dY != 0.0f && maxScrollY() > 0.0f) {
+                    event.cancel();
+                    return;
+                }
+                if (dX != 0.0f && maxScrollX() > 0.0f) {
+                    event.cancel();
+                    return;
+                }
             }
         } else if (event instanceof KeyPressedEvent key && key.phase() != EventPhase.CAPTURE) {
-            if (handleKey(key.keyCode(), key.modifiers())) { event.cancel(); return; }
+            if (handleKey(key.keyCode(), key.modifiers())) {
+                event.cancel();
+                return;
+            }
         } else if (event instanceof PointerPressedEvent pointer
                 && pointer.phase() != EventPhase.CAPTURE
                 && pointer.button() == PointerButton.PRIMARY) {
@@ -1154,23 +1270,22 @@ public class VirtualTableView extends WidgetBase {
         }
     }
 
-    // ══════════════════════════════════════════════════════════════════════
-    // Internal – header rendering
-    // ══════════════════════════════════════════════════════════════════════
-
     private void renderHeader(RenderContext context, WidgetRender custom) {
         renderPhase = RenderPhase.HEADER;
         DrawScope draw = new DrawScope(context, transform(), layoutBounds());
-        if (custom != null) { custom.render(draw, this); return; }
+        if (custom != null) {
+            custom.render(draw, this);
+            return;
+        }
         renderHeaderVisual(draw);
     }
 
     private void renderHeaderVisual(DrawScope draw) {
         RenderContext ctx = draw.context();
-        float x   = layoutBounds().x();
-        float y   = layoutBounds().y();
-        float vw  = viewportWidth();
-        float hh  = effectiveHeaderHeight();
+        float x = layoutBounds().x();
+        float y = layoutBounds().y();
+        float vw = viewportWidth();
+        float hh = effectiveHeaderHeight();
         if (hh <= 0.0f) return;
 
         // header background
@@ -1187,13 +1302,16 @@ public class VirtualTableView extends WidgetBase {
         Object[] raw = columns.elements();
         for (int ci = 0, size = columns.size(); ci < size; ci++) {
             VirtualTableColumn col = (VirtualTableColumn) raw[ci];
-            float colLeft  = columnX;
+            float colLeft = columnX;
             float colRight = columnX + col.width();
-            if (colRight <= x) { columnX += col.width(); continue; }
-            if (colLeft  >= x + vw) break;
+            if (colRight <= x) {
+                columnX += col.width();
+                continue;
+            }
+            if (colLeft >= x + vw) break;
 
             // per-column visible width
-            float drawLeft  = Math.max(colLeft, x);
+            float drawLeft = Math.max(colLeft, x);
             float drawWidth = Math.min(colRight, x + vw) - drawLeft;
 
             // hover highlight
@@ -1206,8 +1324,8 @@ public class VirtualTableView extends WidgetBase {
             }
 
             // sort indicator slot
-            boolean sorted   = ci == sortColumnIndex;
-            float textWidth  = col.width() - padding * 2.0f;
+            boolean sorted = ci == sortColumnIndex;
+            float textWidth = col.width() - padding * 2.0f;
             if (sorted) textWidth -= SORT_INDICATOR_SLOT;
             textWidth = Math.max(0.0f, textWidth);
 
@@ -1217,20 +1335,26 @@ public class VirtualTableView extends WidgetBase {
                 List<TextSegment> segs = textSegments(ctx, headerTxt, col,
                         colLeft + padding, y, textWidth, hh, 0.0f, false);
                 draw.pushTextClip(drawLeft, y, drawWidth, hh);
-                try { drawTextSegments(draw, segs, textColor); }
-                finally { draw.popClip(); }
+                try {
+                    drawTextSegments(draw, segs, textColor);
+                } finally {
+                    draw.popClip();
+                }
             }
 
             // sort indicator
             if (sorted) {
                 float indicatorX = colLeft + col.width() - SORT_INDICATOR_SLOT;
                 float indicatorW = SORT_INDICATOR_SLOT;
-                float clipLeft   = Math.max(indicatorX, x);
-                float clipW      = Math.min(indicatorX + indicatorW, x + vw) - clipLeft;
+                float clipLeft = Math.max(indicatorX, x);
+                float clipW = Math.min(indicatorX + indicatorW, x + vw) - clipLeft;
                 if (clipW > 0.0f) {
                     draw.pushClip(clipLeft, y, clipW, hh);
-                    try { renderSortIndicator(draw, indicatorX, y, indicatorW, hh, textColor); }
-                    finally { draw.popClip(); }
+                    try {
+                        renderSortIndicator(draw, indicatorX, y, indicatorW, hh, textColor);
+                    } finally {
+                        draw.popClip();
+                    }
                 }
             }
 
@@ -1272,11 +1396,11 @@ public class VirtualTableView extends WidgetBase {
             if (ascending) {
                 draw.pathLineTo(cx - half, cy + 2.0f);
                 draw.pathLineTo(cx + half, cy + 2.0f);
-                draw.pathLineTo(cx,        cy - 2.5f);
+                draw.pathLineTo(cx, cy - 2.5f);
             } else {
                 draw.pathLineTo(cx - half, cy - 2.0f);
                 draw.pathLineTo(cx + half, cy - 2.0f);
-                draw.pathLineTo(cx,        cy + 2.5f);
+                draw.pathLineTo(cx, cy + 2.5f);
             }
             draw.pathFillConvex(indicatorColor);
         } else {
@@ -1292,11 +1416,15 @@ public class VirtualTableView extends WidgetBase {
         }
     }
 
+    // ══════════════════════════════════════════════════════════════════════
+    // Internal – rows rendering
+    // ══════════════════════════════════════════════════════════════════════
+
     private void renderDropMarker(DrawScope draw) {
-        float x   = layoutBounds().x();
-        float y   = layoutBounds().y();
-        float hh  = effectiveHeaderHeight();
-        float vw  = viewportWidth();
+        float x = layoutBounds().x();
+        float y = layoutBounds().y();
+        float hh = effectiveHeaderHeight();
+        float vw = viewportWidth();
 
         // compute drop marker x
         float markerX = x - scrollX;
@@ -1312,36 +1440,39 @@ public class VirtualTableView extends WidgetBase {
         draw.line(markerX, y, markerX, y + hh, Paint.stroke(activeColor, 2.0f));
     }
 
-    // ══════════════════════════════════════════════════════════════════════
-    // Internal – rows rendering
-    // ══════════════════════════════════════════════════════════════════════
-
     private void renderRows(RenderContext context, WidgetRender custom) {
         renderPhase = RenderPhase.ROWS;
         DrawScope draw = new DrawScope(context, transform(), layoutBounds());
-        if (custom != null) { custom.render(draw, this); return; }
+        if (custom != null) {
+            custom.render(draw, this);
+            return;
+        }
         renderRowsVisual(draw);
     }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // Text drawing helpers
+    // ══════════════════════════════════════════════════════════════════════
 
     private void renderRowsVisual(DrawScope draw) {
         RenderContext ctx = draw.context();
         ensureSortIndex();
         boolean focused = isFocused();
 
-        float tableX  = layoutBounds().x();
-        float tableW  = viewportWidth();
-        float rvY     = rowViewportY();
-        float rvH     = rowViewportHeight();
+        float tableX = layoutBounds().x();
+        float tableW = viewportWidth();
+        float rvY = rowViewportY();
+        float rvH = rowViewportHeight();
 
-        ColorView textColor   = resolveTextColor();
-        ColorView gridColor   = resolveGridColor();
-        ColorView selectedBg  = styleValue(StyleKeys.TABLE_SELECTED_COLOR,
+        ColorView textColor = resolveTextColor();
+        ColorView gridColor = resolveGridColor();
+        ColorView selectedBg = styleValue(StyleKeys.TABLE_SELECTED_COLOR,
                 new MutableColor(0.18f, 0.45f, 0.75f, 0.42f));
-        ColorView rowBg       = styleValue(StyleKeys.TABLE_ROW_COLOR,
+        ColorView rowBg = styleValue(StyleKeys.TABLE_ROW_COLOR,
                 new MutableColor(0.04f, 0.04f, 0.04f, 0.35f));
-        ColorView altRowBg    = styleValue(StyleKeys.TABLE_ALTERNATE_ROW_COLOR,
+        ColorView altRowBg = styleValue(StyleKeys.TABLE_ALTERNATE_ROW_COLOR,
                 new MutableColor(0.08f, 0.08f, 0.08f, 0.35f));
-        ColorView hoverBg     = styleValue(StyleKeys.TABLE_HOVER_COLOR,
+        ColorView hoverBg = styleValue(StyleKeys.TABLE_HOVER_COLOR,
                 new MutableColor(1.0f, 1.0f, 1.0f, 0.07f));
         ColorView activeColor = styleValue(StyleKeys.TABLE_ACTIVE_CELL_COLOR,
                 new MutableColor(1.0f, 1.0f, 1.0f, 0.72f));
@@ -1373,10 +1504,13 @@ public class VirtualTableView extends WidgetBase {
             for (int ci = 0, size = columns.size(); ci < size; ci++) {
                 VirtualTableColumn col = (VirtualTableColumn) raw[ci];
                 float colRight = columnX + col.width();
-                if (colRight <= tableX) { columnX += col.width(); continue; }
-                if (columnX  >= tableX + tableW) break;
+                if (colRight <= tableX) {
+                    columnX += col.width();
+                    continue;
+                }
+                if (columnX >= tableX + tableW) break;
 
-                float drawLeft  = Math.max(columnX, tableX);
+                float drawLeft = Math.max(columnX, tableX);
                 float drawWidth = Math.min(colRight, tableX + tableW) - drawLeft;
 
                 boolean editingCell = editing() && srcRow == editingRow && ci == editingColumn;
@@ -1389,8 +1523,11 @@ public class VirtualTableView extends WidgetBase {
                         List<TextSegment> segs = textSegments(ctx, txt, col,
                                 columnX + padding, rowY, innerWidth, rowH, 0.0f, true);
                         draw.pushTextClip(drawLeft, rowY, drawWidth, rowH);
-                        try { drawTextSegments(draw, segs, textColor); }
-                        finally { draw.popClip(); }
+                        try {
+                            drawTextSegments(draw, segs, textColor);
+                        } finally {
+                            draw.popClip();
+                        }
                     }
                 }
 
@@ -1420,7 +1557,7 @@ public class VirtualTableView extends WidgetBase {
     }
 
     // ══════════════════════════════════════════════════════════════════════
-    // Text drawing helpers
+    // Event sub-handlers
     // ══════════════════════════════════════════════════════════════════════
 
     private void drawTextSegments(DrawScope draw, List<TextSegment> segments, ColorView color) {
@@ -1433,10 +1570,6 @@ public class VirtualTableView extends WidgetBase {
         }
     }
 
-    // ══════════════════════════════════════════════════════════════════════
-    // Event sub-handlers
-    // ══════════════════════════════════════════════════════════════════════
-
     private boolean handleEditingEvent(Event event) {
         if (event instanceof TextInputEvent input && input.phase() == EventPhase.TARGET) {
             cellEditor.handle(new TextInputEvent(cellEditor, input.codePoint(), input.modifiers()));
@@ -1445,10 +1578,12 @@ public class VirtualTableView extends WidgetBase {
         }
         if (event instanceof KeyPressedEvent key && key.phase() == EventPhase.TARGET) {
             if (key.keyCode() == KeyCodes.ENTER || key.keyCode() == KeyCodes.KEYPAD_ENTER) {
-                commitEdit(); return true;
+                commitEdit();
+                return true;
             }
             if (key.keyCode() == KeyCodes.ESCAPE) {
-                cancelEdit(); return true;
+                cancelEdit();
+                return true;
             }
             cellEditor.handle(new KeyPressedEvent(cellEditor, key.keyCode(), key.scanCode(), key.modifiers()));
             invalidate(InvalidationFlags.VISUAL);
@@ -1460,7 +1595,8 @@ public class VirtualTableView extends WidgetBase {
     private boolean handleColumnResizeEvent(Event event) {
         if (!columnResizeEnabled || visibility() != Visibility.VISIBLE || !enabled()) return false;
         if (event instanceof PointerMovedEvent moved && moved.phase() != EventPhase.CAPTURE && resizingColumn >= 0) {
-            updateColumnResize(moved.rootX()); return true;
+            updateColumnResize(moved.rootX());
+            return true;
         }
         if (event instanceof PointerReleasedEvent released
                 && released.phase() != EventPhase.CAPTURE
@@ -1477,17 +1613,20 @@ public class VirtualTableView extends WidgetBase {
                 && pressed.button() == PointerButton.PRIMARY
                 && isHeaderLocalY(localY(pressed))) {
             int col = resizeColumnAt(localX(pressed));
-            if (col >= 0) { startColumnResize(col, pressed.rootX(), pressed.pointerId()); return true; }
+            if (col >= 0) {
+                startColumnResize(col, pressed.rootX(), pressed.pointerId());
+                return true;
+            }
         }
         return false;
     }
 
     private void startHeaderPress(int col, float rootX, int pointerId) {
-        draggingHeaderCol   = col;
+        draggingHeaderCol = col;
         dragHeaderPointerId = pointerId;
         dragHeaderStartRootX = rootX;
-        dragHeaderDropIndex  = col;
-        headerDragActive     = false;
+        dragHeaderDropIndex = col;
+        headerDragActive = false;
         UIContext ctx = uiContext();
         if (ctx != null) ctx.capturePointer(pointerId, this);
     }
@@ -1513,7 +1652,7 @@ public class VirtualTableView extends WidgetBase {
             if (ctx != null) ctx.releasePointer(released.pointerId(), this);
             if (headerDragActive) {
                 int from = draggingHeaderCol;
-                int to   = dragHeaderDropIndex;
+                int to = dragHeaderDropIndex;
                 // adjust 'to': when moving right, subtract 1 because insertion is after removal
                 if (to > from) to--;
                 moveColumn(from, Math.max(0, Math.min(to, columns.size() - 1)));
@@ -1528,34 +1667,36 @@ public class VirtualTableView extends WidgetBase {
     }
 
     private void cancelHeaderDrag() {
-        draggingHeaderCol   = -1;
+        draggingHeaderCol = -1;
         dragHeaderPointerId = -1;
-        headerDragActive    = false;
+        headerDragActive = false;
         dragHeaderDropIndex = -1;
         invalidate(InvalidationFlags.VISUAL);
     }
 
+    // ══════════════════════════════════════════════════════════════════════
+    // Hover
+    // ══════════════════════════════════════════════════════════════════════
+
     private void handleRowClick(int srcRow, int col, float rootX, float rootY) {
-        activeRow    = clampRowOrNone(srcRow);
+        activeRow = clampRowOrNone(srcRow);
         activeColumn = col >= 0 ? col : firstColumnOrNone();
 
         // double-click → begin edit
         long now = System.nanoTime();
         if (editable && srcRow == lastClickRow && col == lastClickCol
                 && (now - lastClickNs) < DOUBLE_CLICK_NS) {
-            lastClickNs = 0; lastClickRow = -1; lastClickCol = -1;
+            lastClickNs = 0;
+            lastClickRow = -1;
+            lastClickCol = -1;
             beginEdit(srcRow, activeColumn);
         } else {
-            lastClickNs  = now;
+            lastClickNs = now;
             lastClickRow = srcRow;
             lastClickCol = col;
         }
         selectRow(srcRow);
     }
-
-    // ══════════════════════════════════════════════════════════════════════
-    // Hover
-    // ══════════════════════════════════════════════════════════════════════
 
     private void updateHoverFromRoot(float rootX, float rootY) {
         lastPointerRootX = rootX;
@@ -1572,8 +1713,15 @@ public class VirtualTableView extends WidgetBase {
         if (changed) invalidate(InvalidationFlags.VISUAL);
     }
 
+    // ══════════════════════════════════════════════════════════════════════
+    // Keyboard navigation
+    // ══════════════════════════════════════════════════════════════════════
+
     private void refreshHover() {
-        if (!enabled() || Float.isNaN(lastPointerRootX)) { clearHover(); return; }
+        if (!enabled() || Float.isNaN(lastPointerRootX)) {
+            clearHover();
+            return;
+        }
         float lx = lastPointerRootX - layoutBounds().x();
         float ly = lastPointerRootY - layoutBounds().y();
         int newHoverRow = -1, newHoverHeaderCol = -1;
@@ -1591,22 +1739,45 @@ public class VirtualTableView extends WidgetBase {
         }
     }
 
-    // ══════════════════════════════════════════════════════════════════════
-    // Keyboard navigation
-    // ══════════════════════════════════════════════════════════════════════
-
     private boolean handleKey(int keyCode, int modifiers) {
         if (virtualizer.itemCount() <= 0) return false;
         return switch (keyCode) {
-            case KeyCodes.UP    -> { moveActiveRow(navigationBaseVisualRow() - 1, modifiers); yield true; }
-            case KeyCodes.DOWN  -> { moveActiveRow(navigationBaseVisualRow() + 1, modifiers); yield true; }
-            case KeyCodes.PAGE_UP   -> { moveActiveRow(navigationBaseVisualRow() - pageRowCount(), modifiers); yield true; }
-            case KeyCodes.PAGE_DOWN -> { moveActiveRow(navigationBaseVisualRow() + pageRowCount(), modifiers); yield true; }
-            case KeyCodes.HOME  -> { moveActiveRow(0, modifiers); yield true; }
-            case KeyCodes.END   -> { moveActiveRow(virtualizer.itemCount() - 1, modifiers); yield true; }
-            case KeyCodes.LEFT  -> { moveActiveColumn(activeColumn < 0 ? firstColumnOrNone() : activeColumn - 1); yield true; }
-            case KeyCodes.RIGHT -> { moveActiveColumn(activeColumn < 0 ? firstColumnOrNone() : activeColumn + 1); yield true; }
-            case KeyCodes.F2    -> { beginEdit(); yield editable; }
+            case KeyCodes.UP -> {
+                moveActiveRow(navigationBaseVisualRow() - 1, modifiers);
+                yield true;
+            }
+            case KeyCodes.DOWN -> {
+                moveActiveRow(navigationBaseVisualRow() + 1, modifiers);
+                yield true;
+            }
+            case KeyCodes.PAGE_UP -> {
+                moveActiveRow(navigationBaseVisualRow() - pageRowCount(), modifiers);
+                yield true;
+            }
+            case KeyCodes.PAGE_DOWN -> {
+                moveActiveRow(navigationBaseVisualRow() + pageRowCount(), modifiers);
+                yield true;
+            }
+            case KeyCodes.HOME -> {
+                moveActiveRow(0, modifiers);
+                yield true;
+            }
+            case KeyCodes.END -> {
+                moveActiveRow(virtualizer.itemCount() - 1, modifiers);
+                yield true;
+            }
+            case KeyCodes.LEFT -> {
+                moveActiveColumn(activeColumn < 0 ? firstColumnOrNone() : activeColumn - 1);
+                yield true;
+            }
+            case KeyCodes.RIGHT -> {
+                moveActiveColumn(activeColumn < 0 ? firstColumnOrNone() : activeColumn + 1);
+                yield true;
+            }
+            case KeyCodes.F2 -> {
+                beginEdit();
+                yield editable;
+            }
             case KeyCodes.SPACE, KeyCodes.ENTER, KeyCodes.KEYPAD_ENTER -> {
                 if (editable && (keyCode == KeyCodes.ENTER || keyCode == KeyCodes.KEYPAD_ENTER)
                         && !KeyModifiers.has(modifiers, KeyModifiers.SHIFT)
@@ -1626,8 +1797,8 @@ public class VirtualTableView extends WidgetBase {
 
     private void moveActiveRow(int visualRow, int modifiers) {
         int target = Math.max(0, Math.min(virtualizer.itemCount() - 1, visualRow));
-        int src    = sourceRowAt(target);
-        activeRow  = src;
+        int src = sourceRowAt(target);
+        activeRow = src;
         if (activeColumn < 0) activeColumn = firstColumnOrNone();
         ensureActiveVisible();
         if (!KeyModifiers.has(modifiers, KeyModifiers.CONTROL)) {
@@ -1649,6 +1820,10 @@ public class VirtualTableView extends WidgetBase {
         invalidate(InvalidationFlags.VISUAL);
     }
 
+    // ══════════════════════════════════════════════════════════════════════
+    // Scroll helpers
+    // ══════════════════════════════════════════════════════════════════════
+
     private void selectActiveRow(boolean toggle, boolean range) {
         if (activeRow < 0) activeRow = sourceRowAt(navigationBaseVisualRow());
         if (activeColumn < 0) activeColumn = firstColumnOrNone();
@@ -1661,10 +1836,6 @@ public class VirtualTableView extends WidgetBase {
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
     }
 
-    // ══════════════════════════════════════════════════════════════════════
-    // Scroll helpers
-    // ══════════════════════════════════════════════════════════════════════
-
     private void ensureActiveVisible() {
         ensureActiveVisibleVertical();
         ensureActiveVisibleHorizontal();
@@ -1674,13 +1845,17 @@ public class VirtualTableView extends WidgetBase {
         int vr = visualRowOfSource(activeRow);
         if (vr < 0) return;
         updateVirtualizerViewport();
-        float top    = vr * virtualizer.itemExtent();
+        float top = vr * virtualizer.itemExtent();
         float bottom = top + virtualizer.itemExtent();
-        float vtop   = virtualizer.scrollOffset();
-        float vbot   = vtop + rowViewportHeight();
-        if (top < vtop)      scrollTo(top);
+        float vtop = virtualizer.scrollOffset();
+        float vbot = vtop + rowViewportHeight();
+        if (top < vtop) scrollTo(top);
         else if (bottom > vbot) scrollTo(bottom - rowViewportHeight());
     }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // Column resize internals
+    // ══════════════════════════════════════════════════════════════════════
 
     private void ensureActiveVisibleHorizontal() {
         int col = activeColumn;
@@ -1690,13 +1865,9 @@ public class VirtualTableView extends WidgetBase {
         Object[] raw = columns.elements();
         for (int ci = 0; ci < col; ci++) left += ((VirtualTableColumn) raw[ci]).width();
         float right = left + ((VirtualTableColumn) raw[col]).width();
-        if (left < scrollX)       scrollXTo(left);
+        if (left < scrollX) scrollXTo(left);
         else if (right > scrollX + vw) scrollXTo(right - vw);
     }
-
-    // ══════════════════════════════════════════════════════════════════════
-    // Column resize internals
-    // ══════════════════════════════════════════════════════════════════════
 
     private void startColumnResize(int colIdx, float rootX, int pointerId) {
         resizingColumn = normalizeColumnIndex(colIdx);
@@ -1705,7 +1876,10 @@ public class VirtualTableView extends WidgetBase {
         resizeStartWidth = columns.get(resizingColumn).width();
         if (editing()) commitEdit();
         UIContext ctx = uiContext();
-        if (ctx != null) { ctx.focusManager().requestFocus(this); ctx.capturePointer(pointerId, this); }
+        if (ctx != null) {
+            ctx.focusManager().requestFocus(this);
+            ctx.capturePointer(pointerId, this);
+        }
         invalidate(InvalidationFlags.VISUAL);
     }
 
@@ -1716,15 +1890,21 @@ public class VirtualTableView extends WidgetBase {
 
     private void endColumnResize() {
         if (resizingColumn < 0) return;
-        resizingColumn = -1; resizeStartRootX = 0.0f; resizeStartWidth = 0.0f;
+        resizingColumn = -1;
+        resizeStartRootX = 0.0f;
+        resizeStartWidth = 0.0f;
         invalidate(InvalidationFlags.VISUAL);
     }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // Layout helpers
+    // ══════════════════════════════════════════════════════════════════════
 
     private void setColumnWidth(int colIdx, float width, boolean emitChange) {
         int norm = normalizeColumnIndex(colIdx);
         if (norm < 0) return;
-        VirtualTableColumn col     = columns.get(norm);
-        float normalized           = Float.isFinite(width) ? Math.max(minColumnWidth, width) : Math.max(minColumnWidth, col.width());
+        VirtualTableColumn col = columns.get(norm);
+        float normalized = Float.isFinite(width) ? Math.max(minColumnWidth, width) : Math.max(minColumnWidth, col.width());
         if (col.width() == normalized) return;
         columns.set(norm, col.width(normalized));
         scrollXTo(scrollX);
@@ -1732,10 +1912,6 @@ public class VirtualTableView extends WidgetBase {
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         if (emitChange) emit(new TableColumnResizedEvent(this, norm, col.width(), normalized));
     }
-
-    // ══════════════════════════════════════════════════════════════════════
-    // Layout helpers
-    // ══════════════════════════════════════════════════════════════════════
 
     private void updateVirtualizerViewport() {
         virtualizer.viewportExtent(rowViewportHeight());
@@ -1761,8 +1937,13 @@ public class VirtualTableView extends WidgetBase {
         return Math.max(0.0f, w);
     }
 
-    private boolean hasVerticalScrollBar()   { return verticalBarVisible; }
-    private boolean hasHorizontalScrollBar() { return horizontalBarVisible; }
+    private boolean hasVerticalScrollBar() {
+        return verticalBarVisible;
+    }
+
+    private boolean hasHorizontalScrollBar() {
+        return horizontalBarVisible;
+    }
 
     /**
      * Вычисляет, нужны ли вертикальный и горизонтальный скроллбары.
@@ -1771,14 +1952,14 @@ public class VirtualTableView extends WidgetBase {
      * горизонтальный, и наоборот.</p>
      */
     private void settleScrollBars() {
-        verticalBarVisible   = false;
-        horizontalBarVisible  = false;
+        verticalBarVisible = false;
+        horizontalBarVisible = false;
         for (int i = 0; i < 4; i++) {
             boolean v = contentHeight() - rowViewportHeight() > 0.5f;
-            boolean h = contentWidth()  - viewportWidth()   > 0.5f;
+            boolean h = contentWidth() - viewportWidth() > 0.5f;
             if (v == verticalBarVisible && h == horizontalBarVisible) break;
-            verticalBarVisible   = v;
-            horizontalBarVisible  = h;
+            verticalBarVisible = v;
+            horizontalBarVisible = h;
         }
     }
 
@@ -1802,6 +1983,10 @@ public class VirtualTableView extends WidgetBase {
         syncScrollBars();
     }
 
+    // ══════════════════════════════════════════════════════════════════════
+    // Cell editor
+    // ══════════════════════════════════════════════════════════════════════
+
     private void syncScrollBars() {
         verticalScrollBar
                 .range(0.0f, maxScrollY())
@@ -1815,24 +2000,23 @@ public class VirtualTableView extends WidgetBase {
                 .silentValue(scrollX);
     }
 
-    // ══════════════════════════════════════════════════════════════════════
-    // Cell editor
-    // ══════════════════════════════════════════════════════════════════════
-
     private void arrangeCellEditor() {
         if (!editing()) return;
         MutableRect cb = cellBounds(editingRow, editingColumn);
-        if (cb == null) { cellEditor.arrange(new MutableRect(0.0f, 0.0f, 0.0f, 0.0f)); return; }
+        if (cb == null) {
+            cellEditor.arrange(new MutableRect(0.0f, 0.0f, 0.0f, 0.0f));
+            return;
+        }
         StackPanel.arrangeChild(cellEditor, cb.x(), cb.y(), cb.width(), cb.height());
     }
 
     private MutableRect cellBounds(int srcRow, int colIdx) {
         int vr = visualRowOfSource(srcRow);
         if (vr < 0 || colIdx < 0 || colIdx >= columns.size()) return null;
-        float y  = rowViewportY() + virtualizer.itemOffset(vr);
+        float y = rowViewportY() + virtualizer.itemOffset(vr);
         float rh = rowHeight();
         if (y + rh <= rowViewportY() || y >= rowViewportY() + rowViewportHeight()) return null;
-        float x  = layoutBounds().x() - scrollX;
+        float x = layoutBounds().x() - scrollX;
         Object[] raw = columns.elements();
         for (int ci = 0; ci < colIdx; ci++) x += ((VirtualTableColumn) raw[ci]).width();
         float w = Math.min(columns.get(colIdx).width(),
@@ -1842,18 +2026,18 @@ public class VirtualTableView extends WidgetBase {
         return new MutableRect(x, y, w, rh);
     }
 
+    // ══════════════════════════════════════════════════════════════════════
+    // Hit-testing
+    // ══════════════════════════════════════════════════════════════════════
+
     private void endEditFocus() {
         cellEditor.handle(new FocusLostEvent(cellEditor, this));
         cellEditor.clearSelection();
     }
 
-    // ══════════════════════════════════════════════════════════════════════
-    // Hit-testing
-    // ══════════════════════════════════════════════════════════════════════
-
     private int rowAt(float localY) {
         float lry = localY - effectiveHeaderHeight();
-        int row   = (int) Math.floor((lry + virtualizer.scrollOffset()) / virtualizer.itemExtent());
+        int row = (int) Math.floor((lry + virtualizer.scrollOffset()) / virtualizer.itemExtent());
         return row >= 0 && row < virtualizer.itemCount() ? row : -1;
     }
 
@@ -1868,7 +2052,9 @@ public class VirtualTableView extends WidgetBase {
         return -1;
     }
 
-    /** Returns the column display index whose right divider is within slop of {@code localX}. */
+    /**
+     * Returns the column display index whose right divider is within slop of {@code localX}.
+     */
     private int resizeColumnAt(float localX) {
         if (localX < 0.0f || localX >= viewportWidth()) return -1;
         float x = -scrollX;
@@ -1891,19 +2077,20 @@ public class VirtualTableView extends WidgetBase {
         return columns.size();
     }
 
-    private boolean isHeaderLocalY(float localY) {
-        return localY >= 0.0f && localY < effectiveHeaderHeight();
-    }
-
     // ══════════════════════════════════════════════════════════════════════
     // Sort index
     // ══════════════════════════════════════════════════════════════════════
+
+    private boolean isHeaderLocalY(float localY) {
+        return localY >= 0.0f && localY < effectiveHeaderHeight();
+    }
 
     private void ensureSortIndex() {
         if (!sortDirty) return;
         sortDirty = false;
         if (sortColumnIndex < 0 || sortDirection == SortDirection.NONE || virtualizer.itemCount() == 0) {
-            sortedRows = null; return;
+            sortedRows = null;
+            return;
         }
         List<Integer> rows = new ObjectArrayList<>(virtualizer.itemCount());
         for (int i = 0; i < virtualizer.itemCount(); i++) rows.add(i);
@@ -1926,14 +2113,6 @@ public class VirtualTableView extends WidgetBase {
         return key == null ? "" : key;
     }
 
-    @SuppressWarnings({"rawtypes", "unchecked"})
-    private static int compareSortKeys(Comparable l, Comparable r) {
-        if (l == r) return 0;
-        if (l == null) return -1;
-        if (r == null) return 1;
-        return l.compareTo(r);
-    }
-
     private int sourceRowAt(int visualRow) {
         ensureSortIndex();
         if (visualRow < 0 || visualRow >= virtualizer.itemCount()) return visualRow;
@@ -1952,7 +2131,8 @@ public class VirtualTableView extends WidgetBase {
 
     private void normalizeSortColumn() {
         if (sortColumnIndex >= columns.size()) {
-            sortColumnIndex = -1; sortDirection = SortDirection.NONE;
+            sortColumnIndex = -1;
+            sortDirection = SortDirection.NONE;
         }
         sortDirty = true;
     }
@@ -1987,7 +2167,7 @@ public class VirtualTableView extends WidgetBase {
                                            float padding, boolean allowColumnAlignment) {
         if (context == null || text == null || text.isEmpty() || width <= 0.0f || height <= 0.0f) return List.of();
         VirtualTableColumn safe = column == null ? new VirtualTableColumn("", width) : column;
-        float innerX     = x + padding;
+        float innerX = x + padding;
         float innerWidth = Math.max(0.0f, width - padding * 2.0f);
         if (innerWidth <= 0.0f) return List.of();
         Alignment h = allowColumnAlignment ? safe.horizontalAlignment() : Alignment.START;
@@ -2009,9 +2189,9 @@ public class VirtualTableView extends WidgetBase {
                                            float x, float y, float width, float height,
                                            Alignment h, Alignment v, Transform transform) {
         if (text == null || text.isEmpty()) return null;
-        float tw = Math.min(width,  TextEngine.measureLineWidth(context, text));
+        float tw = Math.min(width, TextEngine.measureLineWidth(context, text));
         float th = Math.min(height, TextEngine.measureTextHeight(context, text));
-        float dx = TextEngine.alignedStart(x, width,  tw, h);
+        float dx = TextEngine.alignedStart(x, width, tw, h);
         float dy = TextEngine.alignedStart(y, height, th, v);
         return new TextSegment(text, dx, dy, Math.max(0.0f, width - (dx - x)), th, transform);
     }
@@ -2024,7 +2204,7 @@ public class VirtualTableView extends WidgetBase {
         float sh = TextEngine.measureTextHeight(context, text);
         float scale = width <= 0.0f ? 1.0f : Math.min(1.0f, width / tw);
         float sw = tw * scale, sch = sh * scale;
-        float dx = TextEngine.alignedStart(x, width,  sw, h);
+        float dx = TextEngine.alignedStart(x, width, sw, h);
         float dy = TextEngine.alignedStart(y, height, sch, v);
         Transform scaled = transform().copy();
         scaled.scale().set(transform().scale().x() * scale, transform().scale().y() * scale);
@@ -2091,21 +2271,39 @@ public class VirtualTableView extends WidgetBase {
         return Math.max(1, (int) Math.floor(Math.max(extent, rowViewportHeight()) / extent));
     }
 
-    private int clampRowOrNone(int row)    { return row >= 0 && row < virtualizer.itemCount() ? row : -1; }
-    private int clampColumnOrNone(int col) { return col >= 0 && col < columns.size() ? col : -1; }
-    private int firstColumnOrNone()        { return columns.isEmpty() ? -1 : 0; }
-    private int normalizeColumnIndex(int colIdx) { return colIdx >= 0 && colIdx < columns.size() ? colIdx : -1; }
+    private int clampRowOrNone(int row) {
+        return row >= 0 && row < virtualizer.itemCount() ? row : -1;
+    }
 
-    private float localX(PointerEvent p) { return p.rootX() - layoutBounds().x(); }
-    private float localY(PointerEvent p) { return p.rootY() - layoutBounds().y(); }
+    private int clampColumnOrNone(int col) {
+        return col >= 0 && col < columns.size() ? col : -1;
+    }
+
+    private int firstColumnOrNone() {
+        return columns.isEmpty() ? -1 : 0;
+    }
+
+    private int normalizeColumnIndex(int colIdx) {
+        return colIdx >= 0 && colIdx < columns.size() ? colIdx : -1;
+    }
+
+    private float localX(PointerEvent p) {
+        return p.rootX() - layoutBounds().x();
+    }
+
+    private float localY(PointerEvent p) {
+        return p.rootY() - layoutBounds().y();
+    }
 
     private ColorView resolveTextColor() {
         return styleValue(StyleKeys.TEXT_COLOR, new MutableColor(1.0f, 1.0f, 1.0f, 1.0f));
     }
+
     private ColorView resolveHeaderTextColor() {
         ColorView c = styleValue(StyleKeys.TABLE_HEADER_TEXT_COLOR, (ColorView) null);
         return c != null ? c : resolveTextColor();
     }
+
     private ColorView resolveGridColor() {
         return styleValue(StyleKeys.TABLE_GRID_COLOR, new MutableColor(0.25f, 0.25f, 0.25f, 0.65f));
     }
@@ -2114,6 +2312,7 @@ public class VirtualTableView extends WidgetBase {
         UIContext ctx = uiContext();
         if (ctx != null) ctx.focusManager().requestFocus(this);
     }
+
     private boolean isFocused() {
         UIContext ctx = uiContext();
         return ctx != null && ctx.focusManager().isFocused(this);
@@ -2127,8 +2326,11 @@ public class VirtualTableView extends WidgetBase {
     // Enums / records
     // ══════════════════════════════════════════════════════════════════════
 
-    /** Фаза render-прохода, которую видит {@link WidgetRender}. */
-    public enum RenderPhase { HEADER, ROWS }
+    /**
+     * Фаза render-прохода, которую видит {@link WidgetRender}.
+     */
+    public enum RenderPhase {HEADER, ROWS}
 
-    record TextSegment(RichText text, float x, float y, float width, float height, Transform transform) {}
+    record TextSegment(RichText text, float x, float y, float width, float height, Transform transform) {
+    }
 }

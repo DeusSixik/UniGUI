@@ -20,14 +20,14 @@ final class NodeGraphMinimap {
     private final float offsetY;
 
     /**
-     * @param x левая граница миникарты на экране
-     * @param y верхняя граница миникарты на экране
-     * @param width ширина миникарты
+     * @param x      левая граница миникарты на экране
+     * @param y      верхняя граница миникарты на экране
+     * @param width  ширина миникарты
      * @param height высота миникарты
-     * @param minX левая граница содержимого в world-координатах
-     * @param minY верхняя граница содержимого
-     * @param maxX правая граница содержимого
-     * @param maxY нижняя граница содержимого
+     * @param minX   левая граница содержимого в world-координатах
+     * @param minY   верхняя граница содержимого
+     * @param maxX   правая граница содержимого
+     * @param maxY   нижняя граница содержимого
      */
     NodeGraphMinimap(float x, float y, float width, float height,
                      float minX, float minY, float maxX, float maxY) {

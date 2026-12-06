@@ -3,19 +3,9 @@ package dev.sixik.unigui.widgets.graph.runtime;
 import dev.sixik.unigui.api.docs.AiDoc;
 import dev.sixik.unigui.api.docs.WikiPage;
 import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.widgets.graph.NodeGraph;
-import dev.sixik.unigui.widgets.graph.NodeGraphConnection;
-import dev.sixik.unigui.widgets.graph.NodeGraphItem;
-import dev.sixik.unigui.widgets.graph.NodeGraphPort;
-import dev.sixik.unigui.widgets.graph.NodeGraphPortKind;
+import dev.sixik.unigui.widgets.graph.*;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /**
  * Неизменяемая проекция графа без виджетов: ноды с типами и значениями входов, порты и провода.
@@ -40,6 +30,104 @@ import java.util.Map;
 @WikiPage(title = "GraphModel", slug = "graph-model", category = "<key:graph.runtime.category>", summary = "<key:graph.model.summary>")
 @WikiSection(title = "<key:wiki.section.overview.title>", markdown = "<key:graph.model.overview>", order = 10)
 public class GraphModel {
+    private final Map<String, Node> nodes = new LinkedHashMap<>();
+    private final List<Wire> wires;
+    private final Map<String, Wire> firstIncoming = new HashMap<>();
+    private final Map<String, List<Wire>> outgoing = new HashMap<>();
+    protected GraphModel(Collection<Node> nodes, Collection<Wire> wires) {
+        for (Node node : nodes) {
+            this.nodes.put(node.id(), node);
+        }
+        this.wires = List.copyOf(wires);
+        for (Wire wire : this.wires) {
+            firstIncoming.putIfAbsent(key(wire.toNode(), wire.toPort()), wire);
+            outgoing.computeIfAbsent(key(wire.fromNode(), wire.fromPort()), k -> new ArrayList<>()).add(wire);
+        }
+    }
+
+    /**
+     * Снимает модель с графа.
+     *
+     * @param graph граф
+     * @return модель, не зависящая от графа
+     */
+    public static GraphModel from(NodeGraph graph) {
+        List<Node> nodes = new ArrayList<>();
+        for (NodeGraphItem item : graph.items()) {
+            List<Port> ports = new ArrayList<>();
+            Map<String, Object> values = new LinkedHashMap<>();
+            for (NodeGraphPort port : item.ports()) {
+                boolean flow = graph.portTypes().get(port.type()).flow();
+                ports.add(new Port(port.id(), port.kind(), port.type(), flow, port.required()));
+                Object value = item.value(port.id());
+                if (value != null) values.put(port.id(), value);
+            }
+            nodes.add(new Node(item.id(), item.typeId(), values, ports));
+        }
+        List<Wire> wires = new ArrayList<>();
+        for (NodeGraphConnection connection : graph.connections()) {
+            if (!connection.enabled()) continue;
+            wires.add(new Wire(connection.id(), connection.fromItemId(), connection.fromPortId(),
+                    connection.toItemId(), connection.toPortId()));
+        }
+        return new GraphModel(nodes, wires);
+    }
+
+    /**
+     * Собирает модель вручную, например для тестов.
+     *
+     * @param nodes ноды
+     * @param wires провода
+     * @return модель
+     */
+    public static GraphModel of(Collection<Node> nodes, Collection<Wire> wires) {
+        return new GraphModel(nodes, wires);
+    }
+
+    private static String key(String nodeId, String portId) {
+        return nodeId + '\u0000' + portId;
+    }
+
+    /**
+     * @return нода или {@code null}
+     */
+    public Node node(String id) {
+        return nodes.get(id);
+    }
+
+    /**
+     * @return ноды в порядке графа
+     */
+    public Collection<Node> nodes() {
+        return Collections.unmodifiableCollection(nodes.values());
+    }
+
+    /**
+     * @return провода (отключённые провода в модель не попадают)
+     */
+    public List<Wire> wires() {
+        return wires;
+    }
+
+    /**
+     * @param nodeId id ноды
+     * @param portId id входного порта
+     * @return первый провод в порт или {@code null}
+     */
+    public Wire incoming(String nodeId, String portId) {
+        return firstIncoming.get(key(nodeId, portId));
+    }
+
+    /**
+     * @param nodeId id ноды
+     * @param portId id выходного порта
+     * @return провода из порта в порядке добавления
+     */
+    public List<Wire> outgoing(String nodeId, String portId) {
+        List<Wire> found = outgoing.get(key(nodeId, portId));
+        return found == null ? List.of() : Collections.unmodifiableList(found);
+    }
+
     /**
      * Порт ноды в модели.
      */
@@ -103,104 +191,5 @@ public class GraphModel {
      * Провод между выходом одной ноды и входом другой.
      */
     public record Wire(String id, String fromNode, String fromPort, String toNode, String toPort) {
-    }
-
-    private final Map<String, Node> nodes = new LinkedHashMap<>();
-    private final List<Wire> wires;
-    private final Map<String, Wire> firstIncoming = new HashMap<>();
-    private final Map<String, List<Wire>> outgoing = new HashMap<>();
-
-    protected GraphModel(Collection<Node> nodes, Collection<Wire> wires) {
-        for (Node node : nodes) {
-            this.nodes.put(node.id(), node);
-        }
-        this.wires = List.copyOf(wires);
-        for (Wire wire : this.wires) {
-            firstIncoming.putIfAbsent(key(wire.toNode(), wire.toPort()), wire);
-            outgoing.computeIfAbsent(key(wire.fromNode(), wire.fromPort()), k -> new ArrayList<>()).add(wire);
-        }
-    }
-
-    /**
-     * Снимает модель с графа.
-     *
-     * @param graph граф
-     * @return модель, не зависящая от графа
-     */
-    public static GraphModel from(NodeGraph graph) {
-        List<Node> nodes = new ArrayList<>();
-        for (NodeGraphItem item : graph.items()) {
-            List<Port> ports = new ArrayList<>();
-            Map<String, Object> values = new LinkedHashMap<>();
-            for (NodeGraphPort port : item.ports()) {
-                boolean flow = graph.portTypes().get(port.type()).flow();
-                ports.add(new Port(port.id(), port.kind(), port.type(), flow, port.required()));
-                Object value = item.value(port.id());
-                if (value != null) values.put(port.id(), value);
-            }
-            nodes.add(new Node(item.id(), item.typeId(), values, ports));
-        }
-        List<Wire> wires = new ArrayList<>();
-        for (NodeGraphConnection connection : graph.connections()) {
-            if (!connection.enabled()) continue;
-            wires.add(new Wire(connection.id(), connection.fromItemId(), connection.fromPortId(),
-                    connection.toItemId(), connection.toPortId()));
-        }
-        return new GraphModel(nodes, wires);
-    }
-
-    /**
-     * Собирает модель вручную, например для тестов.
-     *
-     * @param nodes ноды
-     * @param wires провода
-     * @return модель
-     */
-    public static GraphModel of(Collection<Node> nodes, Collection<Wire> wires) {
-        return new GraphModel(nodes, wires);
-    }
-
-    /**
-     * @return нода или {@code null}
-     */
-    public Node node(String id) {
-        return nodes.get(id);
-    }
-
-    /**
-     * @return ноды в порядке графа
-     */
-    public Collection<Node> nodes() {
-        return Collections.unmodifiableCollection(nodes.values());
-    }
-
-    /**
-     * @return провода (отключённые провода в модель не попадают)
-     */
-    public List<Wire> wires() {
-        return wires;
-    }
-
-    /**
-     * @param nodeId id ноды
-     * @param portId id входного порта
-     * @return первый провод в порт или {@code null}
-     */
-    public Wire incoming(String nodeId, String portId) {
-        return firstIncoming.get(key(nodeId, portId));
-    }
-
-    /**
-     * @param nodeId id ноды
-     * @param portId id выходного порта
-     * @return провода из порта в порядке добавления
-     */
-    public List<Wire> outgoing(String nodeId, String portId) {
-        List<Wire> found = outgoing.get(key(nodeId, portId));
-        return found == null ? List.of() : Collections.unmodifiableList(found);
-    }
-
-    private static String key(String nodeId, String portId) {
-        return nodeId + '\u0000' + portId;
     }
 }

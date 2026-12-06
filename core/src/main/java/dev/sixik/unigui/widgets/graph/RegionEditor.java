@@ -8,11 +8,7 @@ import dev.sixik.unigui.api.event.Event;
 import dev.sixik.unigui.api.event.KeyPressedEvent;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.KeyModifiers;
-import dev.sixik.unigui.api.layout.EdgeInsets;
-import dev.sixik.unigui.api.layout.LayoutContext;
-import dev.sixik.unigui.api.layout.LayoutSize;
-import dev.sixik.unigui.api.layout.Overflow;
-import dev.sixik.unigui.api.layout.PositionType;
+import dev.sixik.unigui.api.layout.*;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
@@ -55,27 +51,11 @@ import java.util.function.Consumer;
 @WikiSection(title = "<key:wiki.section.overview.title>", markdown = "<key:region.editor.overview>", order = 10)
 public class RegionEditor extends Box implements OverlayHostAware, OverlayDismissable {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.CONTEXT_MENU;
-
-    /**
-     * Что редактируется.
-     */
-    public enum Mode {
-        /**
-         * Название региона: одна строка.
-         */
-        TITLE,
-        /**
-         * Комментарий региона: несколько строк.
-         */
-        COMMENT
-    }
-
     private static final float TITLE_MIN_WIDTH = 200.0f;
     private static final float COMMENT_WIDTH = 300.0f;
     private static final float FIELD_HEIGHT = 26.0f;
     private static final int COMMENT_LINES = 5;
     private static final int MAX_TITLE_LENGTH = 80;
-
     private final Mode mode;
     private final Consumer<String> onCommit;
     private final VBox column = new VBox();
@@ -86,7 +66,6 @@ public class RegionEditor extends Box implements OverlayHostAware, OverlayDismis
     private boolean focusPending;
     private float x;
     private float y;
-
     /**
      * @param mode        что редактировать
      * @param initialText исходный текст
@@ -310,5 +289,19 @@ public class RegionEditor extends Box implements OverlayHostAware, OverlayDismis
     @Override
     public void dismiss() {
         commit();
+    }
+
+    /**
+     * Что редактируется.
+     */
+    public enum Mode {
+        /**
+         * Название региона: одна строка.
+         */
+        TITLE,
+        /**
+         * Комментарий региона: несколько строк.
+         */
+        COMMENT
     }
 }

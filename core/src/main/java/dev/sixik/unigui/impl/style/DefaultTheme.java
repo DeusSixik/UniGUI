@@ -2,26 +2,14 @@ package dev.sixik.unigui.impl.style;
 
 import dev.sixik.unigui.api.animation.AnimationEasing;
 import dev.sixik.unigui.api.math.ColorView;
-import dev.sixik.unigui.api.style.CheckboxMarkShape;
-import dev.sixik.unigui.api.style.MutableStyle;
-import dev.sixik.unigui.api.style.ResolvedStyle;
-import dev.sixik.unigui.api.style.Style;
-import dev.sixik.unigui.api.style.StyleBackend;
-import dev.sixik.unigui.api.style.StyleDefinition;
-import dev.sixik.unigui.api.style.StyleIds;
-import dev.sixik.unigui.api.style.StyleKeys;
-import dev.sixik.unigui.api.style.StylePack;
-import dev.sixik.unigui.api.style.StyleSelector;
-import dev.sixik.unigui.api.style.Theme;
-import dev.sixik.unigui.api.style.ThemeTokens;
-import dev.sixik.unigui.api.style.WidgetState;
+import dev.sixik.unigui.api.style.*;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 public final class DefaultTheme implements Theme {
-    private static final ColorView BG_0 = color(0x13, 0x14, 0x18, 255);
+    private static final ColorView BG_0= color(0x13, 0x14, 0x18, 255);
     private static final ColorView BG_0_SOFT = color(0x13, 0x14, 0x18, 225);
     private static final ColorView BG_1 = color(0x1C, 0x1E, 0x23, 240);
     private static final ColorView BG_2 = color(0x2A, 0x2D, 0x34, 255);
@@ -40,22 +28,15 @@ public final class DefaultTheme implements Theme {
 
     /**
      * Стандартная тема без пользовательских token override.
+     *
+     * <p>Объявлена после цветов: статические поля инициализируются по порядку, и тема, созданная раньше
+     * палитры, получила бы {@code null} вместо цветов.</p>
      */
     public static final DefaultTheme INSTANCE = new DefaultTheme(ThemeTokens.EMPTY);
 
     private final Style fallback;
     private final Map<String, Style> styles = new HashMap<>();
     private final ThemeTokens tokens;
-
-    /**
-     * Создаёт копию стандартной темы с token override поверх hardcoded defaults.
-     *
-     * @param tokens снимок токенов или {@link ThemeTokens#EMPTY}
-     * @return тема с сохранёнными типовыми правилами и новой палитрой
-     */
-    public static DefaultTheme withTokens(ThemeTokens tokens) {
-        return new DefaultTheme(tokens == null ? ThemeTokens.EMPTY : tokens);
-    }
 
     private DefaultTheme(ThemeTokens tokens) {
         this.tokens = tokens;
@@ -91,45 +72,14 @@ public final class DefaultTheme implements Theme {
         register(StyleIds.Widget.SCROLL_BAR, scrollBarStyle());
     }
 
-    @Override
-    public Style styleFor(String widgetType) {
-        Style style = widgetType == null || widgetType.isEmpty()
-                ? fallback
-                : styles.getOrDefault(widgetType, fallback);
-        return ResolvedStyle.of(List.of(style, tokens.asStyle()));
-    }
-
-    @Override
-    public ThemeTokens tokens() {
-        return tokens;
-    }
-
-    @Override
-    public long version() {
-        long result = tokens.version();
-        for (Style style : styles.values()) {
-            result += style.version();
-        }
-        return result;
-    }
-
-    StylePack copyStylePack() {
-        StylePack pack = StylePack.create("default")
-                .fallback(new MutableStyle().putAll(fallback))
-                .tokens(tokens);
-        for (Map.Entry<String, Style> entry : styles.entrySet()) {
-            String widgetType = entry.getKey();
-            String styleId = "default." + widgetType;
-            Style style = new MutableStyle().putAll(entry.getValue());
-            pack.put(new StyleDefinition(styleId, new StyleSelector(widgetType, "", ""),
-                    StyleBackend.declarative(style), Map.of()));
-            pack.bind(widgetType, styleId);
-        }
-        return pack;
-    }
-
-    private void register(String widgetType, Style style) {
-        styles.put(widgetType, style == null ? fallback : style);
+    /**
+     * Создаёт копию стандартной темы с token override поверх hardcoded defaults.
+     *
+     * @param tokens снимок токенов или {@link ThemeTokens#EMPTY}
+     * @return тема с сохранёнными типовыми правилами и новой палитрой
+     */
+    public static DefaultTheme withTokens(ThemeTokens tokens) {
+        return new DefaultTheme(tokens == null ? ThemeTokens.EMPTY : tokens);
     }
 
     private static Style controlStyle() {
@@ -273,6 +223,47 @@ public final class DefaultTheme implements Theme {
 
     private static ColorView color(int r, int g, int b, int a) {
         return new StaticColor((float) r / 255, (float) g / 255, (float) b / 255, (float) a / 255);
+    }
+
+    @Override
+    public Style styleFor(String widgetType) {
+        Style style = widgetType == null || widgetType.isEmpty()
+                ? fallback
+                : styles.getOrDefault(widgetType, fallback);
+        return ResolvedStyle.of(List.of(style, tokens.asStyle()));
+    }
+
+    @Override
+    public ThemeTokens tokens() {
+        return tokens;
+    }
+
+    @Override
+    public long version() {
+        long result = tokens.version();
+        for (Style style : styles.values()) {
+            result += style.version();
+        }
+        return result;
+    }
+
+    StylePack copyStylePack() {
+        StylePack pack = StylePack.create("default")
+                .fallback(new MutableStyle().putAll(fallback))
+                .tokens(tokens);
+        for (Map.Entry<String, Style> entry : styles.entrySet()) {
+            String widgetType = entry.getKey();
+            String styleId = "default." + widgetType;
+            Style style = new MutableStyle().putAll(entry.getValue());
+            pack.put(new StyleDefinition(styleId, new StyleSelector(widgetType, "", ""),
+                    StyleBackend.declarative(style), Map.of()));
+            pack.bind(widgetType, styleId);
+        }
+        return pack;
+    }
+
+    private void register(String widgetType, Style style) {
+        styles.put(widgetType, style == null ? fallback : style);
     }
 
     private static final class StaticColor implements ColorView {

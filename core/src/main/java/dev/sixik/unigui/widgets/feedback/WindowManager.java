@@ -1,18 +1,11 @@
 package dev.sixik.unigui.widgets.feedback;
 
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.UIContext;
-
+import dev.sixik.unigui.api.docs.*;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
 import java.util.Collections;
 import java.util.List;
 
@@ -55,28 +48,28 @@ public final class WindowManager {
         this.host = host;
     }
 
-        @AiDoc(summary = "Returns the host OverlayLayer containing the managed floating windows.")
+    @AiDoc(summary = "Returns the host OverlayLayer containing the managed floating windows.")
     @WikiMethod(summary = "<key:window.manager.method.host>")
     @WikiReturn("<key:window.manager.return.host>")
     public OverlayLayer host() {
         return host;
     }
 
-        @AiDoc(summary = "Returns an unmodifiable list of all registered window instances.")
+    @AiDoc(summary = "Returns an unmodifiable list of all registered window instances.")
     @WikiMethod(summary = "<key:window.manager.method.windows>")
     @WikiReturn("<key:window.manager.return.windows>")
     public List<WindowWidget> windows() {
         return windowsView;
     }
 
-        @AiDoc(summary = "Returns the currently active focused WindowWidget, or null if none.")
+    @AiDoc(summary = "Returns the currently active focused WindowWidget, or null if none.")
     @WikiMethod(summary = "<key:window.manager.method.activeWindow>")
     @WikiReturn("<key:window.manager.return.activeWindow>")
     public WindowWidget activeWindow() {
         return activeWindow;
     }
 
-        @AiDoc(summary = "Returns the topmost open modal window, or null if no modal windows are open.")
+    @AiDoc(summary = "Returns the topmost open modal window, or null if no modal windows are open.")
     @WikiMethod(summary = "<key:window.manager.method.topModalWindow>")
     @WikiReturn("<key:window.manager.return.topModalWindow>")
     public WindowWidget topModalWindow() {
@@ -95,7 +88,7 @@ public final class WindowManager {
         return top;
     }
 
-        @AiDoc(summary = "Returns the current number of open modal windows in the stack.")
+    @AiDoc(summary = "Returns the current number of open modal windows in the stack.")
     @WikiMethod(summary = "<key:window.manager.method.modalStackDepth>")
     @WikiReturn("<key:window.manager.return.modalStackDepth>")
     public int modalStackDepth() {
@@ -110,7 +103,7 @@ public final class WindowManager {
         return depth;
     }
 
-        @AiDoc(summary = "Checks whether the specified window is registered in this manager.")
+    @AiDoc(summary = "Checks whether the specified window is registered in this manager.")
     @WikiMethod(summary = "<key:window.manager.method.registered>")
     @WikiReturn("<key:window.manager.return.registered>")
     public boolean registered(
@@ -120,7 +113,7 @@ public final class WindowManager {
         return windows.contains(window);
     }
 
-        @AiDoc(summary = "Registers a window with this manager and associates it with the overlay host.")
+    @AiDoc(summary = "Registers a window with this manager and associates it with the overlay host.")
     @WikiMethod(summary = "<key:window.manager.method.register>")
     @WikiReturn("<key:window.manager.return.this>")
     public WindowManager register(
@@ -139,7 +132,7 @@ public final class WindowManager {
         return this;
     }
 
-        @AiDoc(summary = "Unregisters a window and activates the next topmost window if needed.")
+    @AiDoc(summary = "Unregisters a window and activates the next topmost window if needed.")
     @WikiMethod(summary = "<key:window.manager.method.unregister>")
     @WikiReturn("<key:window.manager.return.this>")
     public WindowManager unregister(
@@ -156,7 +149,7 @@ public final class WindowManager {
         return this;
     }
 
-        @AiDoc(summary = "Activates the specified window, brings it to front, and grants keyboard focus.")
+    @AiDoc(summary = "Activates the specified window, brings it to front, and grants keyboard focus.")
     @WikiMethod(summary = "<key:window.manager.method.activate>")
     @WikiReturn("<key:window.manager.return.this>")
     public WindowManager activate(
@@ -186,7 +179,7 @@ public final class WindowManager {
         return this;
     }
 
-        @AiDoc(summary = "Brings the specified window to the top of its Z-order layer.")
+    @AiDoc(summary = "Brings the specified window to the top of its Z-order layer.")
     @WikiMethod(summary = "<key:window.manager.method.bringToFront>")
     @WikiReturn("<key:window.manager.return.this>")
     public WindowManager bringToFront(

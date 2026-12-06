@@ -1,10 +1,6 @@
 package dev.sixik.unigui.impl.event;
 
-import dev.sixik.unigui.api.event.Event;
-import dev.sixik.unigui.api.event.EventEmitter;
-import dev.sixik.unigui.api.event.EventListener;
-import dev.sixik.unigui.api.event.EventSubscription;
-import dev.sixik.unigui.api.event.EventType;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.utils.eventbus.FastEventBus;
 
 public class FastEventEmitter implements EventEmitter {

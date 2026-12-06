@@ -1,14 +1,7 @@
 package dev.sixik.unigui.widgets.dnd;
 
 import dev.sixik.unigui.api.core.UIContext;
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.input.HitTestResult;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
@@ -109,6 +102,24 @@ public final class DragSession {
         this.pressY = pressY;
         this.pointerX = pressX;
         this.pointerY = pressY;
+    }
+
+    private static float ramp(float distance, float edge) {
+        float depth = (edge - distance) / edge;
+        return Math.max(MIN_AUTO_SCROLL_RAMP, Math.min(1.0f, depth));
+    }
+
+    private static boolean isSameOrDescendant(Widget widget, Widget ancestor) {
+        for (Widget current = widget; current != null; current = current.parent()) {
+            if (current == ancestor) return true;
+        }
+        return false;
+    }
+
+    private static Widget topmost(Widget widget) {
+        Widget current = widget;
+        while (current.parent() != null) current = current.parent();
+        return current;
     }
 
     /**
@@ -279,6 +290,8 @@ public final class DragSession {
         return active;
     }
 
+    // -- индикатор вставки --------------------------------------------------------------------
+
     /**
      * @return текущая drop-зона, которая приняла payload, или {@code null}
      */
@@ -307,8 +320,6 @@ public final class DragSession {
     public void cancel() {
         controller.cancel();
     }
-
-    // -- индикатор вставки --------------------------------------------------------------------
 
     /**
      * Показывает индикатор вставки в overlay.
@@ -374,6 +385,8 @@ public final class DragSession {
         return indicatorY;
     }
 
+    // -- жизненный цикл (вызывается контроллером и overlay) ------------------------------------
+
     @AiDoc(summary = "Returns the insertion indicator width.")
     @WikiMethod(summary = "<key:drag.session.method.indicatorWidth>")
     @WikiReturn("<key:drag.session.return.indicatorWidth>")
@@ -394,8 +407,6 @@ public final class DragSession {
     public ColorView indicatorColor() {
         return indicatorColor;
     }
-
-    // -- жизненный цикл (вызывается контроллером и overlay) ------------------------------------
 
     /**
      * Запускает сессию: подключает overlay, затемняет источник и делает первое зондирование.
@@ -462,6 +473,8 @@ public final class DragSession {
         shutdown();
     }
 
+    // -- автоскролл -----------------------------------------------------------------------------
+
     void acceptDropTarget(Widget zone) {
         probedTarget = zone;
     }
@@ -504,8 +517,6 @@ public final class DragSession {
         if (overlay != null) overlay.invalidate(dev.sixik.unigui.api.core.InvalidationFlags.VISUAL);
     }
 
-    // -- автоскролл -----------------------------------------------------------------------------
-
     private void autoScroll(float deltaSeconds) {
         if (!controller.autoScroll() || deltaSeconds <= 0.0f) return;
         if (!scrollAncestors(lastHit, deltaSeconds)) {
@@ -521,6 +532,8 @@ public final class DragSession {
         }
         return false;
     }
+
+    // -- overlay и затемнение источника --------------------------------------------------------
 
     private boolean scrollNearEdge(ScrollView view, float deltaSeconds) {
         RectView bounds = view.layoutBounds();
@@ -556,13 +569,6 @@ public final class DragSession {
         return 0.0f;
     }
 
-    private static float ramp(float distance, float edge) {
-        float depth = (edge - distance) / edge;
-        return Math.max(MIN_AUTO_SCROLL_RAMP, Math.min(1.0f, depth));
-    }
-
-    // -- overlay и затемнение источника --------------------------------------------------------
-
     private void attachOverlay() {
         OverlayLayer host = null;
         for (Widget widget = handle; widget != null; widget = widget.parent()) {
@@ -597,18 +603,5 @@ public final class DragSession {
             base.opacity(restoredOpacity);
         }
         dimmed = false;
-    }
-
-    private static boolean isSameOrDescendant(Widget widget, Widget ancestor) {
-        for (Widget current = widget; current != null; current = current.parent()) {
-            if (current == ancestor) return true;
-        }
-        return false;
-    }
-
-    private static Widget topmost(Widget widget) {
-        Widget current = widget;
-        while (current.parent() != null) current = current.parent();
-        return current;
     }
 }

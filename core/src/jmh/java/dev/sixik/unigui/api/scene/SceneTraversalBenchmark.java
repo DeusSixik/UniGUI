@@ -2,21 +2,14 @@ package dev.sixik.unigui.api.scene;
 
 import dev.sixik.unigui.api.math.Frustum3D;
 import dev.sixik.unigui.api.math.MutableMat4;
-import org.openjdk.jmh.annotations.Benchmark;
-import org.openjdk.jmh.annotations.BenchmarkMode;
-import org.openjdk.jmh.annotations.Fork;
-import org.openjdk.jmh.annotations.Measurement;
-import org.openjdk.jmh.annotations.Mode;
-import org.openjdk.jmh.annotations.OutputTimeUnit;
-import org.openjdk.jmh.annotations.Scope;
-import org.openjdk.jmh.annotations.Setup;
-import org.openjdk.jmh.annotations.State;
-import org.openjdk.jmh.annotations.Warmup;
+import org.openjdk.jmh.annotations.*;
 
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
-/** Измеряет обход и отсечение сцены со 256 мешами, в том числе после перемещения общего родителя. */
+/**
+ * Измеряет обход и отсечение сцены со 256 мешами, в том числе после перемещения общего родителя.
+ */
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.MICROSECONDS)
 @State(Scope.Thread)
@@ -24,20 +17,34 @@ import java.util.function.Consumer;
 @Measurement(iterations = 5, time = 1)
 @Fork(1)
 public class SceneTraversalBenchmark {
-    /** Сцена из одного общего корня, 16 групп и 256 узлов меша. */
+    /**
+     * Сцена из одного общего корня, 16 групп и 256 узлов меша.
+     */
     private Scene scene;
-    /** Общий родитель всех групп. */
+    /**
+     * Общий родитель всех групп.
+     */
     private SceneNode root;
-    /** Фиксированная пирамида видимости. */
+    /**
+     * Фиксированная пирамида видимости.
+     */
     private Frustum3D frustum;
-    /** Переиспользуемый счётчик видимых мешей. */
+    /**
+     * Переиспользуемый счётчик видимых мешей.
+     */
     private Consumer<SceneNode> countMesh;
-    /** Число прошедших отсечение мешей в текущем обходе. */
+    /**
+     * Число прошедших отсечение мешей в текущем обходе.
+     */
     private int visibleMeshes;
-    /** Смещение общего родителя по X в единицах сцены, 0 или 1. */
+    /**
+     * Смещение общего родителя по X в единицах сцены, 0 или 1.
+     */
     private float offset;
 
-    /** Создаёт дерево и прогревает мировые матрицы видимых узлов. */
+    /**
+     * Создаёт дерево и прогревает мировые матрицы видимых узлов.
+     */
     @Setup
     public void setup() {
         scene = new Scene();
@@ -62,6 +69,7 @@ public class SceneTraversalBenchmark {
 
     /**
      * Обходит видимую часть графа и читает закэшированные мировые матрицы.
+     *
      * @return число видимых мешей.
      */
     @Benchmark
@@ -73,6 +81,7 @@ public class SceneTraversalBenchmark {
 
     /**
      * Двигает общий корень и пересчитывает мировые матрицы по мере обхода.
+     *
      * @return число видимых мешей после движения.
      */
     @Benchmark

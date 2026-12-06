@@ -4,13 +4,7 @@ import dev.sixik.unigui.api.render.shaders.ShaderUniform;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -38,10 +32,14 @@ import java.util.regex.Pattern;
  * структуры и неизвестные типы, одно имя с разными типами в двух стадиях, GLSL ES.</p>
  */
 public final class GlslUniformBlocks {
-    /** Имя uniform-блока по умолчанию. */
+    /**
+     * Имя uniform-блока по умолчанию.
+     */
     public static final String DEFAULT_BLOCK = "UniGuiUniforms";
 
-    /** Минимальная версия GLSL после конвертации. */
+    /**
+     * Минимальная версия GLSL после конвертации.
+     */
     private static final int MIN_VERSION = 330;
 
     private static final Pattern VERSION = Pattern.compile("(?m)^[ \\t]*#[ \\t]*version[ \\t]+(\\d+)([ \\t]+\\w+)?[ \\t]*$");
@@ -50,185 +48,6 @@ public final class GlslUniformBlocks {
     private static final Pattern DECLARATOR = Pattern.compile("\\s*(\\w+)\\s*(?:\\[\\s*(\\d+)\\s*])?\\s*");
 
     private GlslUniformBlocks() {
-    }
-
-    /**
-     * Тип члена uniform-блока и его размещение по std140.
-     *
-     * <p>std140: скаляр выравнивается на 4 байта, {@code vec2} — на 8, {@code vec3}/{@code vec4} — на 16;
-     * матрица — массив столбцов {@code vecN}, каждый столбец выровнен на 16; элемент массива выровнен на 16 и
-     * занимает кратное 16 число байт.</p>
-     */
-    public enum Kind {
-        FLOAT(1, 1, false, false), INT(1, 1, true, false), UINT(1, 1, true, false), BOOL(1, 1, true, true),
-        VEC2(2, 1, false, false), VEC3(3, 1, false, false), VEC4(4, 1, false, false),
-        IVEC2(2, 1, true, false), IVEC3(3, 1, true, false), IVEC4(4, 1, true, false),
-        UVEC2(2, 1, true, false), UVEC3(3, 1, true, false), UVEC4(4, 1, true, false),
-        BVEC2(2, 1, true, true), BVEC3(3, 1, true, true), BVEC4(4, 1, true, true),
-        MAT2(2, 2, false, false), MAT3(3, 3, false, false), MAT4(4, 4, false, false);
-
-        /** Компонент в столбце (для скаляров и векторов — в значении). */
-        public final int components;
-        /** Число столбцов (у не-матриц {@code 1}). */
-        public final int columns;
-        /** Хранится как 32-битное целое. */
-        public final boolean integer;
-        /** Булев тип (пишется как {@code 0}/{@code 1}). */
-        public final boolean bool;
-
-        Kind(int components, int columns, boolean integer, boolean bool) {
-            this.components = components;
-            this.columns = columns;
-            this.integer = integer;
-            this.bool = bool;
-        }
-
-        /**
-         * @return базовое выравнивание одиночного значения в байтах
-         */
-        int alignment() {
-            if (columns > 1) return 16;
-            return components == 1 ? 4 : components == 2 ? 8 : 16;
-        }
-
-        /**
-         * @return размер одиночного значения в байтах (матрица: столбцы с шагом 16)
-         */
-        int size() {
-            return columns > 1 ? columns * 16 : components * 4;
-        }
-
-        /**
-         * @return шаг между столбцами (матрица) или {@code 0}
-         */
-        int columnStride() {
-            return columns > 1 ? 16 : 0;
-        }
-
-        static Kind parse(String glslType) {
-            return switch (glslType) {
-                case "float" -> FLOAT;
-                case "int" -> INT;
-                case "uint" -> UINT;
-                case "bool" -> BOOL;
-                case "vec2" -> VEC2;
-                case "vec3" -> VEC3;
-                case "vec4" -> VEC4;
-                case "ivec2" -> IVEC2;
-                case "ivec3" -> IVEC3;
-                case "ivec4" -> IVEC4;
-                case "uvec2" -> UVEC2;
-                case "uvec3" -> UVEC3;
-                case "uvec4" -> UVEC4;
-                case "bvec2" -> BVEC2;
-                case "bvec3" -> BVEC3;
-                case "bvec4" -> BVEC4;
-                case "mat2", "mat2x2" -> MAT2;
-                case "mat3", "mat3x3" -> MAT3;
-                case "mat4", "mat4x4" -> MAT4;
-                default -> null;
-            };
-        }
-
-        String glsl() {
-            return name().toLowerCase();
-        }
-    }
-
-    /**
-     * Член uniform-блока.
-     *
-     * @param name        имя в шейдере
-     * @param kind        тип
-     * @param arrayLength длина массива или {@code 0}, если это не массив
-     * @param offset      смещение в блоке по std140, байт
-     */
-    public record Member(String name, Kind kind, int arrayLength, int offset) {
-        /**
-         * @return шаг элемента массива (кратен 16) или размер одиночного значения
-         */
-        int elementStride() {
-            return arrayLength > 0 ? roundUp(kind.size(), 16) : kind.size();
-        }
-
-        /**
-         * @return занимаемый размер в байтах
-         */
-        int byteSize() {
-            return arrayLength > 0 ? elementStride() * arrayLength : kind.size();
-        }
-
-        String declaration() {
-            return kind.glsl() + " " + name + (arrayLength > 0 ? "[" + arrayLength + "]" : "") + ";";
-        }
-    }
-
-    /**
-     * Результат конвертации.
-     *
-     * @param vertex    вершинный шейдер ({@code null}, если не передавался)
-     * @param fragment  фрагментный шейдер
-     * @param blockName имя uniform-блока
-     * @param members   члены блока в порядке размещения (пусто — блока нет)
-     * @param samplers  имена сэмплеров обеих стадий
-     * @param blockSize размер блока в байтах (кратен 16; {@code 0}, если блока нет)
-     */
-    public record Result(String vertex, String fragment, String blockName, List<Member> members,
-                         List<String> samplers, int blockSize) {
-        /**
-         * @return {@code true}, если в шейдере есть не-сэмплерные uniform-переменные
-         */
-        public boolean hasBlock() {
-            return blockSize > 0;
-        }
-
-        /**
-         * Пишет значения членов блока по std140 в {@code target} (с его текущей позиции, ровно {@link #blockSize()}
-         * байт, порядок байт — native). Члены без значения обнуляются.
-         *
-         * <p>Значение подбирается по типу члена: float-компоненты берутся из {@link ShaderUniform#floats()}, а для
-         * целочисленных членов — из {@link ShaderUniform#integer()} у uniform типа {@code INT} или усечением float.
-         * Массивы и матрицы читают компоненты подряд (матрица — по столбцам, как {@code glUniformMatrix*} без
-         * транспонирования).</p>
-         *
-         * @param values значения по имени uniform
-         * @param target буфер, в котором осталось не меньше {@link #blockSize()} байт
-         */
-        public void write(Map<String, ShaderUniform> values, ByteBuffer target) {
-            int base = target.position();
-            ByteBuffer out = target.duplicate().order(ByteOrder.nativeOrder());
-            for (int i = 0; i < blockSize; i++) out.put(base + i, (byte) 0);
-            for (Member member : members) {
-                ShaderUniform value = values == null ? null : values.get(member.name());
-                if (value != null) writeMember(out, base, member, value);
-            }
-            target.position(base + blockSize);
-        }
-
-        private static void writeMember(ByteBuffer out, int base, Member member, ShaderUniform value) {
-            Kind kind = member.kind();
-            float[] floats = value.floats();
-            boolean intSource = value.type() == ShaderUniform.Type.INT;
-            int elements = Math.max(1, member.arrayLength());
-            int available = intSource ? 1 : (floats == null ? 0 : floats.length);
-            int component = 0;
-            for (int element = 0; element < elements; element++) {
-                int elementOffset = base + member.offset() + element * member.elementStride();
-                for (int column = 0; column < kind.columns; column++) {
-                    int columnOffset = elementOffset + column * kind.columnStride();
-                    for (int row = 0; row < kind.components; row++, component++) {
-                        if (component >= available) return;
-                        int at = columnOffset + row * 4;
-                        if (kind.integer) {
-                            int number = intSource ? value.integer() : (int) floats[component];
-                            out.putInt(at, kind.bool ? (number != 0 ? 1 : 0) : number);
-                        } else {
-                            out.putFloat(at, intSource ? value.integer() : floats[component]);
-                        }
-                    }
-                }
-            }
-        }
     }
 
     /**
@@ -300,10 +119,199 @@ public final class GlslUniformBlocks {
         return remainder == 0 ? value : value + alignment - remainder;
     }
 
+    /**
+     * Тип члена uniform-блока и его размещение по std140.
+     *
+     * <p>std140: скаляр выравнивается на 4 байта, {@code vec2} — на 8, {@code vec3}/{@code vec4} — на 16;
+     * матрица — массив столбцов {@code vecN}, каждый столбец выровнен на 16; элемент массива выровнен на 16 и
+     * занимает кратное 16 число байт.</p>
+     */
+    public enum Kind {
+        FLOAT(1, 1, false, false), INT(1, 1, true, false), UINT(1, 1, true, false), BOOL(1, 1, true, true),
+        VEC2(2, 1, false, false), VEC3(3, 1, false, false), VEC4(4, 1, false, false),
+        IVEC2(2, 1, true, false), IVEC3(3, 1, true, false), IVEC4(4, 1, true, false),
+        UVEC2(2, 1, true, false), UVEC3(3, 1, true, false), UVEC4(4, 1, true, false),
+        BVEC2(2, 1, true, true), BVEC3(3, 1, true, true), BVEC4(4, 1, true, true),
+        MAT2(2, 2, false, false), MAT3(3, 3, false, false), MAT4(4, 4, false, false);
+
+        /**
+         * Компонент в столбце (для скаляров и векторов — в значении).
+         */
+        public final int components;
+        /**
+         * Число столбцов (у не-матриц {@code 1}).
+         */
+        public final int columns;
+        /**
+         * Хранится как 32-битное целое.
+         */
+        public final boolean integer;
+        /**
+         * Булев тип (пишется как {@code 0}/{@code 1}).
+         */
+        public final boolean bool;
+
+        Kind(int components, int columns, boolean integer, boolean bool) {
+            this.components = components;
+            this.columns = columns;
+            this.integer = integer;
+            this.bool = bool;
+        }
+
+        static Kind parse(String glslType) {
+            return switch (glslType) {
+                case "float" -> FLOAT;
+                case "int" -> INT;
+                case "uint" -> UINT;
+                case "bool" -> BOOL;
+                case "vec2" -> VEC2;
+                case "vec3" -> VEC3;
+                case "vec4" -> VEC4;
+                case "ivec2" -> IVEC2;
+                case "ivec3" -> IVEC3;
+                case "ivec4" -> IVEC4;
+                case "uvec2" -> UVEC2;
+                case "uvec3" -> UVEC3;
+                case "uvec4" -> UVEC4;
+                case "bvec2" -> BVEC2;
+                case "bvec3" -> BVEC3;
+                case "bvec4" -> BVEC4;
+                case "mat2", "mat2x2" -> MAT2;
+                case "mat3", "mat3x3" -> MAT3;
+                case "mat4", "mat4x4" -> MAT4;
+                default -> null;
+            };
+        }
+
+        /**
+         * @return базовое выравнивание одиночного значения в байтах
+         */
+        int alignment() {
+            if (columns > 1) return 16;
+            return components == 1 ? 4 : components == 2 ? 8 : 16;
+        }
+
+        /**
+         * @return размер одиночного значения в байтах (матрица: столбцы с шагом 16)
+         */
+        int size() {
+            return columns > 1 ? columns * 16 : components * 4;
+        }
+
+        /**
+         * @return шаг между столбцами (матрица) или {@code 0}
+         */
+        int columnStride() {
+            return columns > 1 ? 16 : 0;
+        }
+
+        String glsl() {
+            return name().toLowerCase();
+        }
+    }
+
+    /**
+     * Член uniform-блока.
+     *
+     * @param name        имя в шейдере
+     * @param kind        тип
+     * @param arrayLength длина массива или {@code 0}, если это не массив
+     * @param offset      смещение в блоке по std140, байт
+     */
+    public record Member(String name, Kind kind, int arrayLength, int offset) {
+        /**
+         * @return шаг элемента массива (кратен 16) или размер одиночного значения
+         */
+        int elementStride() {
+            return arrayLength > 0 ? roundUp(kind.size(), 16) : kind.size();
+        }
+
+        /**
+         * @return занимаемый размер в байтах
+         */
+        int byteSize() {
+            return arrayLength > 0 ? elementStride() * arrayLength : kind.size();
+        }
+
+        String declaration() {
+            return kind.glsl() + " " + name + (arrayLength > 0 ? "[" + arrayLength + "]" : "") + ";";
+        }
+    }
+
+    /**
+     * Результат конвертации.
+     *
+     * @param vertex    вершинный шейдер ({@code null}, если не передавался)
+     * @param fragment  фрагментный шейдер
+     * @param blockName имя uniform-блока
+     * @param members   члены блока в порядке размещения (пусто — блока нет)
+     * @param samplers  имена сэмплеров обеих стадий
+     * @param blockSize размер блока в байтах (кратен 16; {@code 0}, если блока нет)
+     */
+    public record Result(String vertex, String fragment, String blockName, List<Member> members,
+                         List<String> samplers, int blockSize) {
+        private static void writeMember(ByteBuffer out, int base, Member member, ShaderUniform value) {
+            Kind kind = member.kind();
+            float[] floats = value.floats();
+            boolean intSource = value.type() == ShaderUniform.Type.INT;
+            int elements = Math.max(1, member.arrayLength());
+            int available = intSource ? 1 : (floats == null ? 0 : floats.length);
+            int component = 0;
+            for (int element = 0; element < elements; element++) {
+                int elementOffset = base + member.offset() + element * member.elementStride();
+                for (int column = 0; column < kind.columns; column++) {
+                    int columnOffset = elementOffset + column * kind.columnStride();
+                    for (int row = 0; row < kind.components; row++, component++) {
+                        if (component >= available) return;
+                        int at = columnOffset + row * 4;
+                        if (kind.integer) {
+                            int number = intSource ? value.integer() : (int) floats[component];
+                            out.putInt(at, kind.bool ? (number != 0 ? 1 : 0) : number);
+                        } else {
+                            out.putFloat(at, intSource ? value.integer() : floats[component]);
+                        }
+                    }
+                }
+            }
+        }
+
+        /**
+         * @return {@code true}, если в шейдере есть не-сэмплерные uniform-переменные
+         */
+        public boolean hasBlock() {
+            return blockSize > 0;
+        }
+
+        /**
+         * Пишет значения членов блока по std140 в {@code target} (с его текущей позиции, ровно {@link #blockSize()}
+         * байт, порядок байт — native). Члены без значения обнуляются.
+         *
+         * <p>Значение подбирается по типу члена: float-компоненты берутся из {@link ShaderUniform#floats()}, а для
+         * целочисленных членов — из {@link ShaderUniform#integer()} у uniform типа {@code INT} или усечением float.
+         * Массивы и матрицы читают компоненты подряд (матрица — по столбцам, как {@code glUniformMatrix*} без
+         * транспонирования).</p>
+         *
+         * @param values значения по имени uniform
+         * @param target буфер, в котором осталось не меньше {@link #blockSize()} байт
+         */
+        public void write(Map<String, ShaderUniform> values, ByteBuffer target) {
+            int base = target.position();
+            ByteBuffer out = target.duplicate().order(ByteOrder.nativeOrder());
+            for (int i = 0; i < blockSize; i++) out.put(base + i, (byte) 0);
+            for (Member member : members) {
+                ShaderUniform value = values == null ? null : values.get(member.name());
+                if (value != null) writeMember(out, base, member, value);
+            }
+            target.position(base + blockSize);
+        }
+    }
+
     private record Declared(String name, Kind kind, int arrayLength) {
     }
 
-    /** Разобранная стадия: исходник с вырезанными объявлениями и найденные uniform. */
+    /**
+     * Разобранная стадия: исходник с вырезанными объявлениями и найденные uniform.
+     */
     private static final class Stage {
         private final String source;
         private final List<int[]> removed = new ArrayList<>();
@@ -357,6 +365,22 @@ public final class GlslUniformBlocks {
             return stage;
         }
 
+        private static String withVersion(String source) {
+            Matcher version = VERSION.matcher(GlslSource.maskComments(source));
+            if (!version.find()) return "#version " + MIN_VERSION + "\n" + source;
+            String profile = version.group(2) == null ? "" : version.group(2).trim();
+            if ("es".equals(profile)) throw new IllegalArgumentException("GLSL ES shaders are not supported");
+            int number = Integer.parseInt(version.group(1));
+            if (number >= MIN_VERSION) return source;
+            String suffix = profile.isEmpty() ? "" : " " + profile;
+            return source.substring(0, version.start()) + "#version " + MIN_VERSION + suffix
+                    + source.substring(version.end());
+        }
+
+        private static boolean isOpaque(String type) {
+            return type.contains("sampler") || type.contains("image") || type.startsWith("atomic_");
+        }
+
         /**
          * Собирает итоговый исходник: версия не ниже 330, объявления вырезаны (переводы строк сохраняются, чтобы
          * номера строк в ошибках компилятора совпадали с исходником), блок — на месте первого объявления.
@@ -374,22 +398,6 @@ public final class GlslUniformBlocks {
             }
             out.append(source, cursor, source.length());
             return withVersion(out.toString());
-        }
-
-        private static String withVersion(String source) {
-            Matcher version = VERSION.matcher(GlslSource.maskComments(source));
-            if (!version.find()) return "#version " + MIN_VERSION + "\n" + source;
-            String profile = version.group(2) == null ? "" : version.group(2).trim();
-            if ("es".equals(profile)) throw new IllegalArgumentException("GLSL ES shaders are not supported");
-            int number = Integer.parseInt(version.group(1));
-            if (number >= MIN_VERSION) return source;
-            String suffix = profile.isEmpty() ? "" : " " + profile;
-            return source.substring(0, version.start()) + "#version " + MIN_VERSION + suffix
-                    + source.substring(version.end());
-        }
-
-        private static boolean isOpaque(String type) {
-            return type.contains("sampler") || type.contains("image") || type.startsWith("atomic_");
         }
     }
 }

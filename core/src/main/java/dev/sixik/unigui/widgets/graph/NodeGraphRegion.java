@@ -88,6 +88,10 @@ public class NodeGraphRegion {
         color.onChanged(this::invalidateOwnerVisual);
     }
 
+    private static float sanitize(float value) {
+        return Float.isFinite(value) ? value : 0.0f;
+    }
+
     /**
      * @return id региона
      */
@@ -329,9 +333,5 @@ public class NodeGraphRegion {
 
     private void invalidateOwner(int flags) {
         if (owner != null) owner.invalidate(flags);
-    }
-
-    private static float sanitize(float value) {
-        return Float.isFinite(value) ? value : 0.0f;
     }
 }

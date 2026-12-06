@@ -5,38 +5,16 @@ import dev.sixik.unigui.api.render.TextureOptions;
 import dev.sixik.unigui.api.text.InlineContentResolverScope;
 import dev.sixik.unigui.api.text.InlineContentResolvers;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.xaml.bind.XamlBindingContext;
-import dev.sixik.unigui.xaml.bind.XamlBindingSession;
-import dev.sixik.unigui.xaml.bind.XamlCommand;
-import dev.sixik.unigui.xaml.bind.XamlCommandRegistry;
-import dev.sixik.unigui.xaml.bind.XamlParameterCommand;
 import dev.sixik.unigui.widgets.display.TextWidget;
 import dev.sixik.unigui.widgets.interaction.Button;
-import dev.sixik.unigui.xaml.SourceLocation;
-import dev.sixik.unigui.xaml.UiContent;
-import dev.sixik.unigui.xaml.UiDocument;
-import dev.sixik.unigui.xaml.UiName;
-import dev.sixik.unigui.xaml.UiNode;
-import dev.sixik.unigui.xaml.UiParseException;
-import dev.sixik.unigui.xaml.UiProperty;
-import dev.sixik.unigui.xaml.UiValue;
-import dev.sixik.unigui.xaml.XamlNamespaces;
+import dev.sixik.unigui.xaml.*;
+import dev.sixik.unigui.xaml.bind.*;
 import dev.sixik.unigui.xaml.format.MarkupExtensions;
 import dev.sixik.unigui.xaml.format.UiFormat;
 import dev.sixik.unigui.xaml.format.XamlFormat;
-import dev.sixik.unigui.xaml.schema.LoadContext;
-import dev.sixik.unigui.xaml.schema.PropertyInfo;
-import dev.sixik.unigui.xaml.schema.Schema;
-import dev.sixik.unigui.xaml.schema.SlotInfo;
-import dev.sixik.unigui.xaml.schema.Template;
-import dev.sixik.unigui.xaml.schema.TypeInfo;
+import dev.sixik.unigui.xaml.schema.*;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Превращает {@link UiDocument} в дерево виджетов по {@link Schema}.
@@ -65,6 +43,30 @@ public final class XamlLoader {
         if (schema == null) throw new IllegalArgumentException("schema must not be null");
         this.schema = schema;
         this.options = options == null ? LoadOptions.DEFAULT : options;
+    }
+
+    private static XamlLoadException fail(SourceLocation at, String message) {
+        return new XamlLoadException(message, at, null);
+    }
+
+    private static XamlLoadException fail(SourceLocation at, String message, Throwable cause) {
+        return new XamlLoadException(message, at, cause);
+    }
+
+    private static boolean isIdProperty(UiProperty property) {
+        return property.owner() == null
+                && ID_NAMES.contains(property.name().local())
+                && (property.name().namespace().isEmpty() || XamlNamespaces.isLanguage(property.name().namespace()));
+    }
+
+    private static boolean isElementForm(UiProperty property) {
+        return property.form() == UiProperty.Form.ELEMENT || property.value() instanceof UiValue.Elements;
+    }
+
+    // ------------------------------------------------------------------ вспомогательное
+
+    private static String valueText(UiValue value) {
+        return value instanceof UiValue.Elements ? "<elements>" : MarkupExtensions.write(value);
     }
 
     /**
@@ -110,28 +112,7 @@ public final class XamlLoader {
         }
     }
 
-    // ------------------------------------------------------------------ вспомогательное
-
-    private static XamlLoadException fail(SourceLocation at, String message) {
-        return new XamlLoadException(message, at, null);
-    }
-
-    private static XamlLoadException fail(SourceLocation at, String message, Throwable cause) {
-        return new XamlLoadException(message, at, cause);
-    }
-
-    private static boolean isIdProperty(UiProperty property) {
-        return property.owner() == null
-                && ID_NAMES.contains(property.name().local())
-                && (property.name().namespace().isEmpty() || XamlNamespaces.isLanguage(property.name().namespace()));
-    }
-
-    private static boolean isElementForm(UiProperty property) {
-        return property.form() == UiProperty.Form.ELEMENT || property.value() instanceof UiValue.Elements;
-    }
-
-    private static String valueText(UiValue value) {
-        return value instanceof UiValue.Elements ? "<elements>" : MarkupExtensions.write(value);
+    private record Pending<T extends Widget>(PropertyInfo<? super T, ?> info, UiProperty property, int order) {
     }
 
     /**
@@ -141,14 +122,14 @@ public final class XamlLoader {
         private final XamlBindingSession session = new XamlBindingSession();
         private final XamlBindingContext bindings = options.bindingContext() == null
                 ? XamlBindingContext.empty() : options.bindingContext();
+        private final Map<String, Widget> ids = new HashMap<>();
+        private final MarkupExtensionRegistry extensions;
         /**
          * Не final: параметризованная команда подменяет реестр команд на слой с привязанными копиями.
          */
         private LoadContext load = new LoadContext(options.textureResolver(), options.commands());
         private XamlCommandRegistry commandLayer;
         private int boundCommands;
-        private final Map<String, Widget> ids = new HashMap<>();
-        private final MarkupExtensionRegistry extensions;
 
         Run() {
             this(options.extensions());
@@ -650,56 +631,6 @@ public final class XamlLoader {
         // -------------------------------------------------------------- возможности для расширений
 
         /**
-         * Даёт расширениям вычислять вложенные значения и привязывать параметры к командам.
-         */
-        private final class Host implements ExtensionHost {
-            private final ResourceScope scope;
-
-            private Host(ResourceScope scope) {
-                this.scope = scope;
-            }
-
-            @Override
-            public Object evaluate(UiValue value) {
-                if (value instanceof UiValue.Literal literal) return literal.text();
-                if (!(value instanceof UiValue.Extension extension)) {
-                    throw new IllegalArgumentException("The value cannot contain nested elements");
-                }
-                if (extension.name().local().equals("Binding")) {
-                    throw new IllegalArgumentException(
-                            "A live Binding cannot be used here; use {Item ...}, {Param ...} or {StaticResource ...}");
-                }
-                MarkupExtension handler = extensions.find(extension.name()).orElseThrow(
-                        () -> new IllegalArgumentException(
-                                "Unknown markup extension '" + extension.name().qualified() + "'."));
-                Capture capture = new Capture();
-                handler.apply(new ExtensionContext(scope, bindings, session, this), extension, capture);
-                return capture.value;
-            }
-
-            @Override
-            public String bindCommand(String command, Object parameter) {
-                XamlCommand base = load.commands().command(command).orElseThrow(
-                        () -> new IllegalArgumentException("Unknown XML command '" + command + "'"));
-                if (!(base instanceof XamlParameterCommand withParameter)) {
-                    throw new IllegalArgumentException("Command '" + command + "' does not take a parameter; "
-                            + "register it as a XamlParameterCommand");
-                }
-                if (commandLayer == null) {
-                    XamlCommandRegistry layer = XamlCommandRegistry.empty();
-                    for (String name : load.commands().names()) {
-                        layer.register(name, load.commands().command(name).orElseThrow());
-                    }
-                    commandLayer = layer;
-                    load = new LoadContext(options.textureResolver(), layer);
-                }
-                String bound = command + "#" + (++boundCommands);
-                commandLayer.register(bound, (source, event) -> withParameter.execute(source, event, parameter));
-                return bound;
-            }
-        }
-
-        /**
          * Цель, которая не пишет в виджет, а запоминает значение: так вычисляются вложенные расширения.
          */
         private static final class Capture implements PropertyTarget {
@@ -748,6 +679,56 @@ public final class XamlLoader {
             @Override
             public dev.sixik.unigui.api.event.EventSubscription observe(java.util.function.Consumer<Object> onChange) {
                 return null;
+            }
+        }
+
+        /**
+         * Даёт расширениям вычислять вложенные значения и привязывать параметры к командам.
+         */
+        private final class Host implements ExtensionHost {
+            private final ResourceScope scope;
+
+            private Host(ResourceScope scope) {
+                this.scope = scope;
+            }
+
+            @Override
+            public Object evaluate(UiValue value) {
+                if (value instanceof UiValue.Literal literal) return literal.text();
+                if (!(value instanceof UiValue.Extension extension)) {
+                    throw new IllegalArgumentException("The value cannot contain nested elements");
+                }
+                if (extension.name().local().equals("Binding")) {
+                    throw new IllegalArgumentException(
+                            "A live Binding cannot be used here; use {Item ...}, {Param ...} or {StaticResource ...}");
+                }
+                MarkupExtension handler = extensions.find(extension.name()).orElseThrow(
+                        () -> new IllegalArgumentException(
+                                "Unknown markup extension '" + extension.name().qualified() + "'."));
+                Capture capture = new Capture();
+                handler.apply(new ExtensionContext(scope, bindings, session, this), extension, capture);
+                return capture.value;
+            }
+
+            @Override
+            public String bindCommand(String command, Object parameter) {
+                XamlCommand base = load.commands().command(command).orElseThrow(
+                        () -> new IllegalArgumentException("Unknown XML command '" + command + "'"));
+                if (!(base instanceof XamlParameterCommand withParameter)) {
+                    throw new IllegalArgumentException("Command '" + command + "' does not take a parameter; "
+                            + "register it as a XamlParameterCommand");
+                }
+                if (commandLayer == null) {
+                    XamlCommandRegistry layer = XamlCommandRegistry.empty();
+                    for (String name : load.commands().names()) {
+                        layer.register(name, load.commands().command(name).orElseThrow());
+                    }
+                    commandLayer = layer;
+                    load = new LoadContext(options.textureResolver(), layer);
+                }
+                String bound = command + "#" + (++boundCommands);
+                commandLayer.register(bound, (source, event) -> withParameter.execute(source, event, parameter));
+                return bound;
             }
         }
 
@@ -809,8 +790,5 @@ public final class XamlLoader {
                 return info.observe(widget, onChange);
             }
         }
-    }
-
-    private record Pending<T extends Widget>(PropertyInfo<? super T, ?> info, UiProperty property, int order) {
     }
 }

@@ -52,6 +52,10 @@ public class WidgetModule implements NodeModule {
         this.widget = java.util.Objects.requireNonNull(widget, "widget");
     }
 
+    private static boolean isTextEditor(Widget widget) {
+        return widget instanceof TextInput || widget instanceof TextArea;
+    }
+
     /**
      * @param minHeight минимальная высота полосы в world-единицах
      * @return этот модуль
@@ -113,10 +117,6 @@ public class WidgetModule implements NodeModule {
     private float contentHeight(NodeLayoutContext context) {
         if (!Float.isNaN(fixedHeight)) return fixedHeight;
         return widget instanceof TextArea ? DEFAULT_AREA_HEIGHT : context.preferredHeight(widget);
-    }
-
-    private static boolean isTextEditor(Widget widget) {
-        return widget instanceof TextInput || widget instanceof TextArea;
     }
 
     @Override

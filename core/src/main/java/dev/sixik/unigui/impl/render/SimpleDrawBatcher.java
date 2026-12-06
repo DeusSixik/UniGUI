@@ -1,44 +1,12 @@
 package dev.sixik.unigui.impl.render;
 
-import dev.sixik.unigui.api.render.BlendMode;
-import dev.sixik.unigui.api.render.DrawCommand;
-import dev.sixik.unigui.api.render.DrawCommandType;
-import dev.sixik.unigui.api.render.DrawList;
-import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.TextureHandle;
-
+import dev.sixik.unigui.api.render.*;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 import java.util.Objects;
 
 public final class SimpleDrawBatcher implements DrawBatcher {
     public static final SimpleDrawBatcher INSTANCE = new SimpleDrawBatcher();
-
-    @Override
-    public ObjectArrayList<DrawBatch> batch(DrawList drawList) {
-        ObjectArrayList<DrawBatch> batches = new ObjectArrayList<>();
-        DrawBatch current = null;
-        if (drawList == null || drawList.size() == 0) return batches;
-
-        Object[] rawCommands = drawList.commandElements();
-        for (int i = 0, size = drawList.size(); i < size; i++) {
-            DrawCommand command = (DrawCommand) rawCommands[i];
-            if (!isBatchable(command)) {
-                current = null;
-                batches.add(DrawBatch.barrier(command));
-                continue;
-            }
-
-            if (current == null || !canMerge(current, command)) {
-                current = DrawBatch.batch(command.type(), command.texture(), command.paint());
-                batches.add(current);
-            }
-
-            current.addOwned(command);
-        }
-
-        return batches;
-    }
 
     private static boolean isBatchable(DrawCommand command) {
         return command != null && (isColorPrimitive(command.type())
@@ -89,5 +57,31 @@ public final class SimpleDrawBatcher implements DrawBatcher {
 
     private static boolean isTextureCommand(DrawCommandType type) {
         return type == DrawCommandType.TEXTURE || type == DrawCommandType.TEXTURED_QUAD;
+    }
+
+    @Override
+    public ObjectArrayList<DrawBatch> batch(DrawList drawList) {
+        ObjectArrayList<DrawBatch> batches = new ObjectArrayList<>();
+        DrawBatch current = null;
+        if (drawList == null || drawList.size() == 0) return batches;
+
+        Object[] rawCommands = drawList.commandElements();
+        for (int i = 0, size = drawList.size(); i < size; i++) {
+            DrawCommand command = (DrawCommand) rawCommands[i];
+            if (!isBatchable(command)) {
+                current = null;
+                batches.add(DrawBatch.barrier(command));
+                continue;
+            }
+
+            if (current == null || !canMerge(current, command)) {
+                current = DrawBatch.batch(command.type(), command.texture(), command.paint());
+                batches.add(current);
+            }
+
+            current.addOwned(command);
+        }
+
+        return batches;
     }
 }

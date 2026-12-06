@@ -1,23 +1,17 @@
 package dev.sixik.unigui.widgets.display;
 
 import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.RenderContext;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
-import dev.sixik.unigui.impl.widget.WidgetBase;
-import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.api.style.StyleAnimationIds;
 import dev.sixik.unigui.api.style.StyleIds;
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.impl.widget.WidgetBase;
+import dev.sixik.unigui.widgets.core.Orientation;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
 
 @AiDoc(
         summary = "Horizontal or vertical divider line widget for visually grouping interface sections.",
@@ -48,33 +42,9 @@ import dev.sixik.unigui.api.docs.WikiSection;
 @XamlWidget("Separator")
 public final class Separator extends WidgetBase {
     public static final String STYLE_TYPE = StyleIds.Widget.SEPARATOR;
-
-    public static final class StyleProperties {
-        public static final String ACCENT_COLOR = StyleIds.Key.ACCENT_COLOR;
-        public static final String BORDER_COLOR = StyleIds.Key.BORDER_COLOR;
-        public static final String BORDER_WIDTH = StyleIds.Key.BORDER_WIDTH;
-        public static final String RADIUS = StyleIds.Key.RADIUS;
-
-        private StyleProperties() {
-        }
-    }
-
-    public static final class AnimationProperties {
-        public static final String ACCENT_COLOR = StyleAnimationIds.Property.ACCENT_COLOR;
-        public static final String BORDER_COLOR = StyleAnimationIds.Property.BORDER_COLOR;
-        public static final String BORDER_WIDTH = StyleAnimationIds.Property.BORDER_WIDTH;
-        public static final String RADIUS = StyleAnimationIds.Property.RADIUS;
-        public static final String OPACITY = StyleAnimationIds.Property.OPACITY;
-        public static final java.util.List<String> ALL = java.util.List.of(ACCENT_COLOR, BORDER_COLOR, BORDER_WIDTH, RADIUS, OPACITY);
-
-        private AnimationProperties() {
-        }
-    }
-
     private final MutableColor color = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
     private Orientation orientation = Orientation.HORIZONTAL;
     private float thickness = 1.0f;
-
     public Separator() {
         color.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
     }
@@ -131,6 +101,28 @@ public final class Separator extends WidgetBase {
             draw.rect(layoutBounds().x(), layoutBounds().y(), width, height, Paint.fill(color));
         } finally {
             popOpacity(context);
+        }
+    }
+
+    public static final class StyleProperties {
+        public static final String ACCENT_COLOR = StyleIds.Key.ACCENT_COLOR;
+        public static final String BORDER_COLOR = StyleIds.Key.BORDER_COLOR;
+        public static final String BORDER_WIDTH = StyleIds.Key.BORDER_WIDTH;
+        public static final String RADIUS = StyleIds.Key.RADIUS;
+
+        private StyleProperties() {
+        }
+    }
+
+    public static final class AnimationProperties {
+        public static final String ACCENT_COLOR = StyleAnimationIds.Property.ACCENT_COLOR;
+        public static final String BORDER_COLOR = StyleAnimationIds.Property.BORDER_COLOR;
+        public static final String BORDER_WIDTH = StyleAnimationIds.Property.BORDER_WIDTH;
+        public static final String RADIUS = StyleAnimationIds.Property.RADIUS;
+        public static final String OPACITY = StyleAnimationIds.Property.OPACITY;
+        public static final java.util.List<String> ALL = java.util.List.of(ACCENT_COLOR, BORDER_COLOR, BORDER_WIDTH, RADIUS, OPACITY);
+
+        private AnimationProperties() {
         }
     }
 }

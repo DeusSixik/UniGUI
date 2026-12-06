@@ -1,15 +1,8 @@
 package dev.sixik.unigui.widgets.graph;
 
 
-
-
 import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
 import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
 import dev.sixik.unigui.api.docs.WikiSection;
 
 /**
@@ -34,12 +27,18 @@ import dev.sixik.unigui.api.docs.WikiSection;
         order = 10
 )
 public enum NodeGraphPortKind {
-    /** Receives connections. */
+    /**
+     * Receives connections.
+     */
     INPUT,
 
-    /** Starts outgoing connections. */
+    /**
+     * Starts outgoing connections.
+     */
     OUTPUT,
 
-    /** Can both start and receive connections. */
+    /**
+     * Can both start and receive connections.
+     */
     BIDIRECTIONAL
 }

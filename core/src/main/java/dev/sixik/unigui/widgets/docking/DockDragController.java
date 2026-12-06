@@ -1,12 +1,6 @@
 package dev.sixik.unigui.widgets.docking;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 
 @AiDoc(summary = "Handles drag-and-drop interactions for docking tabs within DockingRoot, computing drop previews, live tear-offs, and docking intents."
 )
@@ -103,12 +97,16 @@ public final class DockDragController {
         return previewIntent;
     }
 
-    /** Последняя позиция указателя в root-координатах; нужна рендеру зон. */
+    /**
+     * Последняя позиция указателя в root-координатах; нужна рендеру зон.
+     */
     float lastRootX() {
         return lastRootX;
     }
 
-    /** Последняя позиция указателя в root-координатах; нужна рендеру зон. */
+    /**
+     * Последняя позиция указателя в root-координатах; нужна рендеру зон.
+     */
     float lastRootY() {
         return lastRootY;
     }
@@ -178,8 +176,8 @@ public final class DockDragController {
      * очищает состояние, чтобы release указателя не попал обратно в root.</p>
      *
      * @param pointerId id указателя жеста
-     * @param rootX X указателя в момент handoff
-     * @param rootY Y указателя в момент handoff
+     * @param rootX     X указателя в момент handoff
+     * @param rootY     Y указателя в момент handoff
      * @return {@code true}, если был активный жест этого указателя
      */
     boolean handoff(int pointerId, float rootX, float rootY) {

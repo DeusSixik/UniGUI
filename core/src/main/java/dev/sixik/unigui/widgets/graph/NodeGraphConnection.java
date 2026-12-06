@@ -1,16 +1,8 @@
 package dev.sixik.unigui.widgets.graph;
 
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
 import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.docs.*;
 
 @AiDoc(summary = "Represents a directional or bidirectional connection between two ports in a NodeGraph.")
 @WikiPage(
@@ -45,6 +37,11 @@ public class NodeGraphConnection {
         this.id = normalizeId(id);
         this.from = from == null ? new NodeGraphPortRef("", "") : from;
         this.to = to == null ? new NodeGraphPortRef("", "") : to;
+    }
+
+    private static String normalizeId(String id) {
+        String normalized = id == null ? "" : id.trim();
+        return normalized.isEmpty() ? "connection" : normalized;
     }
 
     @AiDoc(summary = "Returns the unique identifier of this connection.")
@@ -154,11 +151,6 @@ public class NodeGraphConnection {
         if (owner != null) {
             owner.invalidate(flags);
         }
-    }
-
-    private static String normalizeId(String id) {
-        String normalized = id == null ? "" : id.trim();
-        return normalized.isEmpty() ? "connection" : normalized;
     }
 }
 

@@ -6,11 +6,7 @@ import dev.sixik.unigui.xaml.load.XamlLoadException;
 import dev.sixik.unigui.xaml.schema.Schema;
 import dev.sixik.unigui.xaml.schema.SchemaContributions;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
@@ -28,9 +24,6 @@ public final class Components {
     private static final List<String> FAILURES = new CopyOnWriteArrayList<>();
 
     private Components() {
-    }
-
-    private record Entry(ComponentDefinition definition, AutoCloseable contribution) {
     }
 
     /**
@@ -167,5 +160,8 @@ public final class Components {
         } catch (Exception ignored) {
             // отписка от списка расширений не бросает; заглушка нужна из-за сигнатуры AutoCloseable
         }
+    }
+
+    private record Entry(ComponentDefinition definition, AutoCloseable contribution) {
     }
 }

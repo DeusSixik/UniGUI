@@ -5,67 +5,18 @@ import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.UIContext;
 import dev.sixik.unigui.api.debug.ProfileScope;
 import dev.sixik.unigui.api.debug.UiProfiler;
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.docs.WikiThrows;
-import dev.sixik.unigui.api.event.BaseEvent;
-import dev.sixik.unigui.api.event.Event;
+import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.event.EventListener;
-import dev.sixik.unigui.api.event.EventPhase;
-import dev.sixik.unigui.api.event.EventSubscription;
-import dev.sixik.unigui.api.event.EventType;
-import dev.sixik.unigui.api.event.FocusLostEvent;
-import dev.sixik.unigui.api.event.KeyPressedEvent;
-import dev.sixik.unigui.api.event.PointerEnteredEvent;
-import dev.sixik.unigui.api.event.PointerEvent;
-import dev.sixik.unigui.api.event.PointerExitedEvent;
-import dev.sixik.unigui.api.event.PointerMovedEvent;
-import dev.sixik.unigui.api.event.PointerPressedEvent;
-import dev.sixik.unigui.api.event.PointerReleasedEvent;
-import dev.sixik.unigui.api.event.ScrollEvent;
-import dev.sixik.unigui.api.input.KeyCodes;
-import dev.sixik.unigui.api.input.KeyboardState;
-import dev.sixik.unigui.api.input.MouseCapture;
-import dev.sixik.unigui.api.input.MouseCursor;
-import dev.sixik.unigui.api.input.PointerButton;
-import dev.sixik.unigui.api.math.Aabb;
-import dev.sixik.unigui.api.math.MutableMat4;
-import dev.sixik.unigui.api.math.MutableQuat;
-import dev.sixik.unigui.api.math.MutableRect;
-import dev.sixik.unigui.api.math.MutableVec2;
-import dev.sixik.unigui.api.math.MutableVec3;
-import dev.sixik.unigui.api.math.RectView;
-import dev.sixik.unigui.api.math.Transform;
-import dev.sixik.unigui.api.math.Vec3View;
-import dev.sixik.unigui.api.render.RenderBackend;
-import dev.sixik.unigui.api.render.RenderContext;
-import dev.sixik.unigui.api.render.RenderTarget;
-import dev.sixik.unigui.api.render.RenderTargetOptions;
-import dev.sixik.unigui.api.render.Scene3DRenderer;
-import dev.sixik.unigui.api.scene.Camera3D;
-import dev.sixik.unigui.api.scene.FreeFlyCameraController;
-import dev.sixik.unigui.api.scene.Material;
-import dev.sixik.unigui.api.scene.Mesh3D;
-import dev.sixik.unigui.api.scene.OrbitCameraController;
-import dev.sixik.unigui.api.scene.Scene;
-import dev.sixik.unigui.api.scene.SceneNode;
-import dev.sixik.unigui.api.scene.ScenePicker;
-import dev.sixik.unigui.api.scene.SceneWireframe;
+import dev.sixik.unigui.api.input.*;
+import dev.sixik.unigui.api.math.*;
+import dev.sixik.unigui.api.render.*;
+import dev.sixik.unigui.api.scene.*;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.layout.ZOrder;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.List;
-import java.util.Objects;
+import java.util.*;
 
 /**
  * Offscreen 3D viewport with ordinary UI widgets drawn over the scene and orbit, fixed or flight controls.
@@ -92,7 +43,7 @@ import java.util.Objects;
         primary or secondary mouse button to look around. Short primary clicks still pick nodes. Use `flySpeed`
         and `flyLookSensitivity` to tune the input. Entering flight starts from the current view. Switching directly
         from `FLY` to `ORBIT` restores the orbit controller's pose.
-
+        
         Enable `mouseCaptureMode(HOLD)` to lock the cursor while holding the secondary button, or `TOGGLE` to
         switch the lock on and off with that button. Override it with `mouseCaptureButton(...)`. Escape releases
         the cursor. Capture requires a screen with native relative mouse input.
@@ -125,7 +76,7 @@ import java.util.Objects;
         relative mouse look, and `mouseCaptureButton="secondary"` to choose the button. Each node supports
         `pos="x,y,z"`. A structure can specify
         `topVisibleY` and `assemblySeconds`. One ordinary UI child is allowed.
-
+        
         ```xml
         <Scene3D width="320" height="200" yaw="35" pitch="20" distance="8"
                  farClip="128" maxZoomDistance="48" highlightBlocks="true">
@@ -135,7 +86,7 @@ import java.util.Objects;
             <Label text="Furnace preview"/>
         </Scene3D>
         ```
-
+        
         Use a metadata specification such as `minecraft:furnace@3` on 1.7.10. `<Structure
         src="minecraft:igloo/top"/>` requires a platform that supports structure resources.
         """)
@@ -209,15 +160,22 @@ public final class Scene3D extends RenderToTexture {
      * Zoom multiplier per scroll step.
      */
     private static final double WHEEL_SCALE = 0.85;
-    /** Speed multiplier while either Control key is held in flight mode. */
+    /**
+     * Speed multiplier while either Control key is held in flight mode.
+     */
     private static final double FLY_BOOST = 2.5;
-    /** Largest time step applied to held flight input, in seconds. */
+    /**
+     * Largest time step applied to held flight input, in seconds.
+     */
     private static final float MAX_FLY_STEP_SECONDS = 0.1f;
     /**
      * Projection tolerance at the near plane in normalized depth units.
      */
     private static final double DEPTH_ROUNDOFF = 8.0 * Math.ulp(1.0);
-
+    /**
+     * Empty graph rendered when scene geometry is hidden.
+     */
+    private static final Scene EMPTY_SCENE = new Scene();
     /**
      * Scene graph displayed by this viewport.
      */
@@ -230,7 +188,9 @@ public final class Scene3D extends RenderToTexture {
      * Orbit controller around a point of interest.
      */
     private final OrbitCameraController orbit = new OrbitCameraController(camera, new MutableVec3(), 5);
-    /** Controller for free movement and look on the same camera. */
+    /**
+     * Controller for free movement and look on the same camera.
+     */
     private final FreeFlyCameraController fly = new FreeFlyCameraController(camera);
     /**
      * Reusable scene picker.
@@ -240,11 +200,13 @@ public final class Scene3D extends RenderToTexture {
      * Texture placement shared by picking and anchors.
      */
     private final SceneViewport viewport = new SceneViewport();
-    /** Optional screen pass in camera canvas coordinates. */
-    private Painter canvasOverlay;
-    /** Canvas-to-layout transform used by screen overlay commands. */
+    /**
+     * Canvas-to-layout transform used by screen overlay commands.
+     */
     private final Transform canvasOverlayTransform = new Transform();
-    /** Visible portion of the 3D pass in layout units. */
+    /**
+     * Visible portion of the 3D pass in layout units.
+     */
     private final MutableRect canvasOverlayClip = new MutableRect();
     /**
      * Reusable two-dimensional point in UI units.
@@ -274,7 +236,14 @@ public final class Scene3D extends RenderToTexture {
      * XAML declarations in insertion order, paired with their root nodes.
      */
     private final List<NodeContent> nodeContent = new ArrayList<>();
-
+    /**
+     * Lower corner of the cell found during the latest hover sample.
+     */
+    private final MutableVec3 hoverCell = new MutableVec3();
+    /**
+     * Optional screen pass in camera canvas coordinates.
+     */
+    private Painter canvasOverlay;
     /**
      * Last known ratio of physical pixels to outer UI units.
      */
@@ -295,13 +264,21 @@ public final class Scene3D extends RenderToTexture {
      * Built-in input mode for this viewport.
      */
     private CameraMode cameraMode = CameraMode.ORBIT;
-    /** Activation policy for native relative mouse look. */
+    /**
+     * Activation policy for native relative mouse look.
+     */
     private MouseCaptureMode mouseCaptureMode = MouseCaptureMode.NONE;
-    /** Mouse button used by the configured native capture policy. */
+    /**
+     * Mouse button used by the configured native capture policy.
+     */
     private PointerButton mouseCaptureButton = PointerButton.SECONDARY;
-    /** Base flight speed in scene units per second. */
+    /**
+     * Base flight speed in scene units per second.
+     */
     private float flySpeed = 5.0f;
-    /** Flight look sensitivity in radians per logical UI unit. */
+    /**
+     * Flight look sensitivity in radians per logical UI unit.
+     */
     private float flyLookSensitivity = 0.006f;
     /**
      * Maximum perspective wheel-zoom radius in scene units. Zero uses the far plane.
@@ -329,14 +306,6 @@ public final class Scene3D extends RenderToTexture {
      */
     private SceneWireframe wireframe;
     /**
-     * Empty graph rendered when scene geometry is hidden.
-     */
-    private static final Scene EMPTY_SCENE = new Scene();
-    /**
-     * Lower corner of the cell found during the latest hover sample.
-     */
-    private final MutableVec3 hoverCell = new MutableVec3();
-    /**
      * Highlight and its workspace for this viewport.
      */
     private HoverHighlight highlight;
@@ -357,7 +326,9 @@ public final class Scene3D extends RenderToTexture {
      * Last local pointer Y in logical UI units.
      */
     private float pointerY;
-    /** ID of the last pointer routed to the viewport, used to detect a tool's capture. */
+    /**
+     * ID of the last pointer routed to the viewport, used to detect a tool's capture.
+     */
     private int pointerId;
     /**
      * Whether the cached hover result is valid.
@@ -448,6 +419,32 @@ public final class Scene3D extends RenderToTexture {
     }
 
     /**
+     * Subtracts the two held-key states along a flight axis.
+     *
+     * @param keys     current keyboard state
+     * @param positive key for the positive direction
+     * @param negative key for the negative direction
+     * @return a signed direction from -1 to 1
+     */
+    private static int keyAxis(KeyboardState keys, int positive, int negative) {
+        return (keys.isDown(positive) ? 1 : 0) - (keys.isDown(negative) ? 1 : 0);
+    }
+
+    /**
+     * Identifies the viewport's movement keys.
+     *
+     * @param key normalized key code
+     * @return true for WASD, Space and Shift
+     */
+    private static boolean isFlightKey(int key) {
+        return switch (key) {
+            case KeyCodes.W, KeyCodes.A, KeyCodes.S, KeyCodes.D, KeyCodes.SPACE, KeyCodes.LEFT_SHIFT,
+                 KeyCodes.RIGHT_SHIFT -> true;
+            default -> false;
+        };
+    }
+
+    /**
      * Reads the scene graph for node and lighting changes.
      *
      * @return scene model.
@@ -487,26 +484,6 @@ public final class Scene3D extends RenderToTexture {
             summary = "Reads the controller used by pointer gestures.")
     public OrbitCameraController orbit() {
         return orbit;
-    }
-
-    /** Built-in viewport camera input. */
-    public enum CameraMode {
-        /** Orbit, pan and zoom around the orbit controller's target. */
-        ORBIT,
-        /** Keep the configured pose and allow programmatic camera changes. */
-        FIXED,
-        /** Fly with held keys while focused and look around by dragging. */
-        FLY
-    }
-
-    /** Controls how the flight camera acquires and releases the native cursor. */
-    public enum MouseCaptureMode {
-        /** Use ordinary pointer drag for mouse look. */
-        NONE,
-        /** Lock while the configured mouse button is held. */
-        HOLD,
-        /** Switch between locked and free on each configured button press. */
-        TOGGLE
     }
 
     /**
@@ -571,7 +548,9 @@ public final class Scene3D extends RenderToTexture {
         return this;
     }
 
-    /** @return the relative mouse capture policy, initially NONE */
+    /**
+     * @return the relative mouse capture policy, initially NONE
+     */
     public MouseCaptureMode mouseCaptureMode() {
         return mouseCaptureMode;
     }
@@ -581,7 +560,7 @@ public final class Scene3D extends RenderToTexture {
      *
      * @param button mouse button used for capture
      * @return this viewport
-     * @throws NullPointerException if button is null
+     * @throws NullPointerException     if button is null
      * @throws IllegalArgumentException if button is UNKNOWN
      */
     @WikiMethod(section = "Camera modes", sectionOrder = 15, order = 80, summary = "Sets the button for mouse capture.")
@@ -592,13 +571,16 @@ public final class Scene3D extends RenderToTexture {
             summary = "Changes the mouse capture button from its default of SECONDARY.")
     public Scene3D mouseCaptureButton(@WikiParameter(description = "Mouse button used for capture.") PointerButton button) {
         Objects.requireNonNull(button, "button");
-        if (button == PointerButton.UNKNOWN) throw new IllegalArgumentException("Mouse capture requires a known button");
+        if (button == PointerButton.UNKNOWN)
+            throw new IllegalArgumentException("Mouse capture requires a known button");
         if (mouseCaptureButton != button) releaseMouseCapture();
         mouseCaptureButton = button;
         return this;
     }
 
-    /** @return the button that starts native mouse capture, initially SECONDARY */
+    /**
+     * @return the button that starts native mouse capture, initially SECONDARY
+     */
     public PointerButton mouseCaptureButton() {
         return mouseCaptureButton;
     }
@@ -615,7 +597,9 @@ public final class Scene3D extends RenderToTexture {
         return capture != null && capture.owns(this);
     }
 
-    /** Releases the native cursor if owned by this viewport. */
+    /**
+     * Releases the native cursor if owned by this viewport.
+     */
     @WikiMethod(section = "Camera modes", sectionOrder = 15, order = 100, summary = "Releases this viewport's native mouse capture.")
     @AiDoc(section = "Camera modes", sectionOrder = 15, order = 100, summary = "Releases this viewport's native mouse capture.")
     public void releaseMouseCapture() {
@@ -666,7 +650,8 @@ public final class Scene3D extends RenderToTexture {
     @WikiThrows(type = IllegalArgumentException.class, description = "if speed is nonfinite or nonpositive.")
     @AiDoc(section = "Camera modes", sectionOrder = 15, order = 30, summary = "Sets the base flight speed in scene units per second.")
     public Scene3D flySpeed(@WikiParameter(description = "finite positive speed in scene units per second.") float speed) {
-        if (!(speed > 0) || !Float.isFinite(speed)) throw new IllegalArgumentException("Flight speed must be finite and positive");
+        if (!(speed > 0) || !Float.isFinite(speed))
+            throw new IllegalArgumentException("Flight speed must be finite and positive");
         flySpeed = speed;
         return this;
     }
@@ -936,26 +921,6 @@ public final class Scene3D extends RenderToTexture {
     }
 
     /**
-     * Nonvisual XAML child that creates a scene node.
-     */
-    public interface NodeContent extends Widget {
-        /**
-         * Reads the node built during loading.
-         *
-         * @return node for insertion into the scene.
-         */
-        SceneNode sceneNode();
-
-        /**
-         * Runs after this declaration's node has been added.
-         *
-         * @param viewport viewport containing the node.
-         */
-        default void onAddedToScene(Scene3D viewport) {
-        }
-    }
-
-    /**
      * Preserves depth and compositing settings when configuring the target.
      *
      * @param options options supplying a debug name, or null for the default name.
@@ -990,7 +955,7 @@ public final class Scene3D extends RenderToTexture {
      * Anchors a detached UI widget to a world-space point.
      *
      * @param widget detached child widget.
-     * @param point finite world-space point.
+     * @param point  finite world-space point.
      * @return anchor for adjusting the point and UI pivot.
      */
     @WikiMethod(section = "UI composition", sectionOrder = 30, order = 20,
@@ -1008,10 +973,10 @@ public final class Scene3D extends RenderToTexture {
      * Anchors a detached widget using coordinates on a node or in the world.
      *
      * @param widget detached child widget
-     * @param node anchoring node, or null for world space
-     * @param x finite X in node-local or world units
-     * @param y finite Y in node-local or world units
-     * @param z finite Z in node-local or world units
+     * @param node   anchoring node, or null for world space
+     * @param x      finite X in node-local or world units
+     * @param y      finite Y in node-local or world units
+     * @param z      finite Z in node-local or world units
      * @return anchor for adjusting the point and UI pivot
      * @throws IllegalArgumentException if a coordinate is nonfinite or the widget cannot be attached
      */
@@ -1023,8 +988,8 @@ public final class Scene3D extends RenderToTexture {
      * Anchors a detached UI widget to a point on a node or in the world.
      *
      * @param widget detached child widget.
-     * @param node anchoring node, or null for a world-space point.
-     * @param point finite point in node-local or scene coordinates.
+     * @param node   anchoring node, or null for a world-space point.
+     * @param point  finite point in node-local or scene coordinates.
      * @return anchor for adjusting the point and UI pivot.
      * @throws IllegalArgumentException if the widget is already attached or would create a cycle.
      */
@@ -1094,9 +1059,9 @@ public final class Scene3D extends RenderToTexture {
     /**
      * Maps a pointer to the logical coordinates used by {@link #camera()} and canvas overlays.
      *
-     * @param x horizontal widget-local coordinate in UI units
-     * @param y vertical widget-local coordinate in UI units
-     * @param out destination in logical camera canvas units
+     * @param x            horizontal widget-local coordinate in UI units
+     * @param y            vertical widget-local coordinate in UI units
+     * @param out          destination in logical camera canvas units
      * @param allowOutside whether to extrapolate outside the displayed image during a captured gesture
      * @return true when the coordinates were mapped
      */
@@ -1146,8 +1111,8 @@ public final class Scene3D extends RenderToTexture {
     /**
      * Picks a node and copies the cell coordinates on a cell hit.
      *
-     * @param x horizontal coordinate relative to the widget.
-     * @param y vertical coordinate relative to the widget.
+     * @param x    horizontal coordinate relative to the widget.
+     * @param y    vertical coordinate relative to the widget.
      * @param cell optional output for the lower cell corner.
      * @return closest visible node, or null.
      */
@@ -1360,7 +1325,8 @@ public final class Scene3D extends RenderToTexture {
         if (event instanceof PointerEvent pointer && pointer.phase() == EventPhase.TARGET
                 && pointer.target() == this) {
             pointerId = pointer.pointerId();
-            if (captured && uiContext() != null && uiContext().capturedPointer(gesturePointer) != this) releaseGesture();
+            if (captured && uiContext() != null && uiContext().capturedPointer(gesturePointer) != this)
+                releaseGesture();
             if (pointer instanceof PointerReleasedEvent released && matchesGesture(released)) {
                 finishGesture(released);
             } else if (!event.isCancelled() || pointer instanceof PointerExitedEvent) {
@@ -1427,7 +1393,8 @@ public final class Scene3D extends RenderToTexture {
      */
     private void renderCanvasOverlay(RenderContext context) {
         Painter painter = canvasOverlay;
-        if (painter == null || !displayed() || !viewport.overlayGeometry(canvasOverlayTransform, canvasOverlayClip)) return;
+        if (painter == null || !displayed() || !viewport.overlayGeometry(canvasOverlayTransform, canvasOverlayClip))
+            return;
         RectView bounds = layoutBounds();
         pushOpacity(context);
         context.pushTransform(bounds, transform());
@@ -1535,7 +1502,7 @@ public final class Scene3D extends RenderToTexture {
      * Checks that the widget can attach without reparenting or creating a cycle.
      *
      * @param widget widget to attach.
-     * @throws NullPointerException if widget is null.
+     * @throws NullPointerException     if widget is null.
      * @throws IllegalArgumentException if widget already has a parent or is an ancestor of this viewport.
      */
     private void requireFreeWidget(Widget widget) {
@@ -1583,7 +1550,8 @@ public final class Scene3D extends RenderToTexture {
                 && pointer.pointerId() == 0 && button == mouseCaptureButton;
         if (!primary && !controlsCamera && !wantsCapture) return;
         UIContext context = uiContext();
-        if (cameraMode == CameraMode.FLY && context != null && context.capturedPointer(pointer.pointerId()) != null) return;
+        if (cameraMode == CameraMode.FLY && context != null && context.capturedPointer(pointer.pointerId()) != null)
+            return;
         prepareViewport();
         if (!viewport.toCanvas(pointer.localX(), pointer.localY(), mapped)) return;
         if (wantsCapture && context != null) {
@@ -1665,7 +1633,8 @@ public final class Scene3D extends RenderToTexture {
      */
     private boolean cameraGesture(PointerButton button) {
         return switch (cameraMode) {
-            case ORBIT -> button == PointerButton.PRIMARY || button == PointerButton.SECONDARY || button == PointerButton.MIDDLE;
+            case ORBIT ->
+                    button == PointerButton.PRIMARY || button == PointerButton.SECONDARY || button == PointerButton.MIDDLE;
             case FLY -> button == PointerButton.PRIMARY || button == PointerButton.SECONDARY;
             case FIXED -> false;
         };
@@ -1725,7 +1694,8 @@ public final class Scene3D extends RenderToTexture {
      */
     private void stepFlight(FrameContext frame) {
         UIContext context = uiContext();
-        if (frame == null || !enabled() || !displayed() || context == null || !context.focusManager().isFocused(this)) return;
+        if (frame == null || !enabled() || !displayed() || context == null || !context.focusManager().isFocused(this))
+            return;
         // Custom tools can capture the same viewport. Their pointer gesture owns camera-relative interaction.
         Widget captureOwner = context.capturedPointer(pointerId);
         if (captureOwner != null && (captureOwner != this || !captured || gesturePointer != pointerId)) return;
@@ -1741,31 +1711,6 @@ public final class Scene3D extends RenderToTexture {
         double boost = keys.isDown(KeyCodes.LEFT_CONTROL) || keys.isDown(KeyCodes.RIGHT_CONTROL) ? FLY_BOOST : 1.0;
         float distance = (float) (flySpeed * boost * Math.min(dt, MAX_FLY_STEP_SECONDS) / Math.sqrt(lengthSquared));
         fly.move(right * distance, up * distance, forward * distance);
-    }
-
-    /**
-     * Subtracts the two held-key states along a flight axis.
-     *
-     * @param keys current keyboard state
-     * @param positive key for the positive direction
-     * @param negative key for the negative direction
-     * @return a signed direction from -1 to 1
-     */
-    private static int keyAxis(KeyboardState keys, int positive, int negative) {
-        return (keys.isDown(positive) ? 1 : 0) - (keys.isDown(negative) ? 1 : 0);
-    }
-
-    /**
-     * Identifies the viewport's movement keys.
-     *
-     * @param key normalized key code
-     * @return true for WASD, Space and Shift
-     */
-    private static boolean isFlightKey(int key) {
-        return switch (key) {
-            case KeyCodes.W, KeyCodes.A, KeyCodes.S, KeyCodes.D, KeyCodes.SPACE, KeyCodes.LEFT_SHIFT, KeyCodes.RIGHT_SHIFT -> true;
-            default -> false;
-        };
     }
 
     /**
@@ -1895,6 +1840,62 @@ public final class Scene3D extends RenderToTexture {
     }
 
     /**
+     * Built-in viewport camera input.
+     */
+    public enum CameraMode {
+        /**
+         * Orbit, pan and zoom around the orbit controller's target.
+         */
+        ORBIT,
+        /**
+         * Keep the configured pose and allow programmatic camera changes.
+         */
+        FIXED,
+        /**
+         * Fly with held keys while focused and look around by dragging.
+         */
+        FLY
+    }
+
+    /**
+     * Controls how the flight camera acquires and releases the native cursor.
+     */
+    public enum MouseCaptureMode {
+        /**
+         * Use ordinary pointer drag for mouse look.
+         */
+        NONE,
+        /**
+         * Lock while the configured mouse button is held.
+         */
+        HOLD,
+        /**
+         * Switch between locked and free on each configured button press.
+         */
+        TOGGLE
+    }
+
+    /**
+     * Nonvisual XAML child that creates a scene node.
+     */
+    public interface NodeContent extends Widget {
+        /**
+         * Reads the node built during loading.
+         *
+         * @return node for insertion into the scene.
+         */
+        SceneNode sceneNode();
+
+        /**
+         * Runs after this declaration's node has been added.
+         *
+         * @param viewport viewport containing the node.
+         */
+        default void onAddedToScene(Scene3D viewport) {
+        }
+    }
+
+    /**
      * Places default or custom hover geometry in world space.
      */
     private static final class HoverHighlight {
@@ -1987,6 +1988,41 @@ public final class Scene3D extends RenderToTexture {
         private Scene3DRenderer.Highlight customRenderable;
 
         /**
+         * Builds four strips on each face of a unit cube. Each inner corner is
+         * {@code outer + FRAME_EDGE * (opposite - outer)}, where opposite is the diagonally opposed corner on that face.
+         *
+         * @return immutable frame mesh with outward-facing triangles.
+         */
+        private static Mesh3D frameMesh() {
+            float[] corners = {0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1};
+            int[][] faces = {{0, 3, 2, 1}, {4, 5, 6, 7}, {0, 4, 7, 3}, {1, 2, 6, 5}, {0, 1, 5, 4}, {3, 7, 6, 2}};
+            int outerVertices = corners.length / 3;
+            float[] positions = Arrays.copyOf(corners, corners.length + faces.length * 4 * 3);
+            int[] indices = new int[faces.length * 4 * 6];
+            int index = 0;
+            for (int face = 0; face < faces.length; face++) {
+                int[] outer = faces[face];
+                int inner = outerVertices + face * 4;
+                for (int corner = 0; corner < outer.length; corner++) {
+                    int next = (corner + 1) % outer.length;
+                    int opposite = outer[(corner + 2) % outer.length];
+                    for (int axis = 0; axis < 3; axis++) {
+                        float from = corners[outer[corner] * 3 + axis];
+                        float to = corners[opposite * 3 + axis];
+                        positions[(inner + corner) * 3 + axis] = from + FRAME_EDGE * (to - from);
+                    }
+                    indices[index++] = outer[corner];
+                    indices[index++] = outer[next];
+                    indices[index++] = inner + next;
+                    indices[index++] = outer[corner];
+                    indices[index++] = inner + next;
+                    indices[index++] = inner + corner;
+                }
+            }
+            return new Mesh3D(positions, null, null, null, indices);
+        }
+
+        /**
          * Updates the custom draw data when its geometry or material changes.
          *
          * @param next custom node highlight, or null for the default.
@@ -2021,41 +2057,6 @@ public final class Scene3D extends RenderToTexture {
             if (customRenderable != null) return customRenderable;
             return bounds == null ? block : frame;
         }
-
-        /**
-         * Builds four strips on each face of a unit cube. Each inner corner is
-         * {@code outer + FRAME_EDGE * (opposite - outer)}, where opposite is the diagonally opposed corner on that face.
-         *
-         * @return immutable frame mesh with outward-facing triangles.
-         */
-        private static Mesh3D frameMesh() {
-            float[] corners = {0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1};
-            int[][] faces = {{0, 3, 2, 1}, {4, 5, 6, 7}, {0, 4, 7, 3}, {1, 2, 6, 5}, {0, 1, 5, 4}, {3, 7, 6, 2}};
-            int outerVertices = corners.length / 3;
-            float[] positions = Arrays.copyOf(corners, corners.length + faces.length * 4 * 3);
-            int[] indices = new int[faces.length * 4 * 6];
-            int index = 0;
-            for (int face = 0; face < faces.length; face++) {
-                int[] outer = faces[face];
-                int inner = outerVertices + face * 4;
-                for (int corner = 0; corner < outer.length; corner++) {
-                    int next = (corner + 1) % outer.length;
-                    int opposite = outer[(corner + 2) % outer.length];
-                    for (int axis = 0; axis < 3; axis++) {
-                        float from = corners[outer[corner] * 3 + axis];
-                        float to = corners[opposite * 3 + axis];
-                        positions[(inner + corner) * 3 + axis] = from + FRAME_EDGE * (to - from);
-                    }
-                    indices[index++] = outer[corner];
-                    indices[index++] = outer[next];
-                    indices[index++] = inner + next;
-                    indices[index++] = outer[corner];
-                    indices[index++] = inner + next;
-                    indices[index++] = inner + corner;
-                }
-            }
-            return new Mesh3D(positions, null, null, null, indices);
-        }
     }
 
     /**
@@ -2079,7 +2080,7 @@ public final class Scene3D extends RenderToTexture {
          * Creates a hover transition.
          *
          * @param previous previously hovered node, or null.
-         * @param node currently hovered node, or null.
+         * @param node     currently hovered node, or null.
          */
         private NodeHoverEvent(SceneNode previous, SceneNode node) {
             this.previous = previous;
@@ -2133,7 +2134,7 @@ public final class Scene3D extends RenderToTexture {
         /**
          * Creates a node click event.
          *
-         * @param node clicked node.
+         * @param node    clicked node.
          * @param pointer pointer release event.
          */
         private NodeClickEvent(SceneNode node, PointerReleasedEvent pointer) {

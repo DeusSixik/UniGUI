@@ -14,20 +14,6 @@ package dev.sixik.unigui.xaml;
  * @param location позиция имени свойства в исходном тексте
  */
 public record UiProperty(UiName name, UiName owner, UiValue value, Form form, SourceLocation location) {
-    /**
-     * Форма записи свойства.
-     */
-    public enum Form {
-        /**
-         * {@code <Type Prop="value"/>}.
-         */
-        ATTRIBUTE,
-        /**
-         * {@code <Type><Type.Prop>value</Type.Prop></Type>}.
-         */
-        ELEMENT
-    }
-
     public UiProperty {
         if (name == null) throw new IllegalArgumentException("Property name must not be null");
         if (value == null) throw new IllegalArgumentException("Property value must not be null");
@@ -95,5 +81,19 @@ public record UiProperty(UiName name, UiName owner, UiValue value, Form form, So
      */
     public String displayName() {
         return owner == null ? name.qualified() : owner.qualified() + "." + name.local();
+    }
+
+    /**
+     * Форма записи свойства.
+     */
+    public enum Form {
+        /**
+         * {@code <Type Prop="value"/>}.
+         */
+        ATTRIBUTE,
+        /**
+         * {@code <Type><Type.Prop>value</Type.Prop></Type>}.
+         */
+        ELEMENT
     }
 }

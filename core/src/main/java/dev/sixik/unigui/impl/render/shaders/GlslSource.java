@@ -7,7 +7,9 @@ final class GlslSource {
     private GlslSource() {
     }
 
-    /** Заменяет комментарии пробелами (переводы строк сохраняются), чтобы позиции совпадали с исходником. */
+    /**
+     * Заменяет комментарии пробелами (переводы строк сохраняются), чтобы позиции совпадали с исходником.
+     */
     static String maskComments(String source) {
         char[] chars = source.toCharArray();
         int i = 0;
@@ -32,7 +34,9 @@ final class GlslSource {
         return new String(chars);
     }
 
-    /** Глубина фигурных скобок в каждой позиции (объявления внутри функций и блоков не трогаются). */
+    /**
+     * Глубина фигурных скобок в каждой позиции (объявления внутри функций и блоков не трогаются).
+     */
     static int[] braceDepth(String masked) {
         int[] depth = new int[masked.length() + 1];
         int current = 0;

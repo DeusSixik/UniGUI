@@ -1,22 +1,10 @@
 package dev.sixik.unigui.widgets.docking;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.widgets.feedback.WindowWidget;
-
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
+
+import java.util.*;
 
 /**
  * Non-visual controller for docking tree mutation, active-pane selection and
@@ -59,12 +47,17 @@ import java.util.Set;
         description = "<key:dock.layout.snapshot.summary>"
 )
 public final class DockingManager {
-    private DockNode root = DockNode.leaf();
     private final DockingRoot owner;
+    private DockNode root = DockNode.leaf();
     private String activePaneId = "";
 
     DockingManager(DockingRoot owner) {
         this.owner = Objects.requireNonNull(owner, "owner");
+    }
+
+    private static float sanitizeSplitRatio(float ratio) {
+        if (!Float.isFinite(ratio)) return 0.5f;
+        return Math.max(0.1f, Math.min(0.9f, ratio));
     }
 
     @AiDoc(summary = "Returns the root DockNode of the docking hierarchy.")
@@ -244,7 +237,7 @@ public final class DockingManager {
      * кросс-листовые перемещения идут через обычный drop. No-op, если панели
      * в разных листах или порядок уже целевой.</p>
      *
-     * @param paneId id перемещаемой панели
+     * @param paneId       id перемещаемой панели
      * @param beforePaneId id панели, на чью позицию встаём
      * @return {@code true}, если порядок изменился
      */
@@ -597,11 +590,6 @@ public final class DockingManager {
 
     private void changed(String operation, String paneId, String targetPaneId) {
         owner.onDockLayoutChanged(operation, paneId, targetPaneId);
-    }
-
-    private static float sanitizeSplitRatio(float ratio) {
-        if (!Float.isFinite(ratio)) return 0.5f;
-        return Math.max(0.1f, Math.min(0.9f, ratio));
     }
 
     private record LeafRef(DockNode node, DockNode parent, boolean firstChild) {

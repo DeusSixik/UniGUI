@@ -28,7 +28,15 @@ final class SchemaEquivalenceTest {
             "ScrollView.overlayInset", "ScrollView.overlayScrollBars", "ScrollView.scrollbarSize",
             "ScrollView.tickCulling",
             // Список с шаблоном строки (этап шаблонов): данные приходят привязкой, строка описывается ItemTemplate.
-            "VirtualListView.items", "VirtualListView..ItemTemplate");
+            "VirtualListView.items", "VirtualListView..ItemTemplate",
+            // Редактор кода, этап 2: автоотступ по Enter и автозакрытие пар.
+            "CodeEditor.autoIndent", "CodeEditor.autoClosePairs",
+            "XmlCodeEditor.autoIndent", "XmlCodeEditor.autoClosePairs",
+            // Этап 3: язык из реестра и автопроверка с задержкой.
+            "CodeEditor.language", "CodeEditor.autoValidate", "CodeEditor.validationDelayMs",
+            "XmlCodeEditor.language", "XmlCodeEditor.autoValidate", "XmlCodeEditor.validationDelayMs",
+            // Адаптивная сетка: число колонок по доступной ширине (auto-fill).
+            "GridBox.minColumnWidth", "GridBox.maxColumns");
 
     /**
      * Типы, добавленные после прежнего реестра: в нём их нет, сверять не с чем.

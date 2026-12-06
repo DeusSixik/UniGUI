@@ -1,29 +1,16 @@
 package dev.sixik.unigui.widgets.graph;
 
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
 import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.graph.node.NodeLayoutContext;
 import dev.sixik.unigui.widgets.graph.node.NodeModule;
 import dev.sixik.unigui.widgets.graph.node.NodeStyle;
 import dev.sixik.unigui.widgets.graph.node.ValueEditor;
-
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 
 @AiDoc(summary = "Node item container placed in a NodeGraph canvas hosting a content widget and pin ports.")
 @WikiPage(
@@ -105,6 +92,19 @@ public class NodeGraphItem {
         this.y = sanitize(y);
         // Высоту модульной ноды задаёт её содержимое, поэтому растягивание рамкой по умолчанию выключено.
         this.resizable = false;
+    }
+
+    private static String normalizeId(String id) {
+        String normalized = id == null ? "" : id.trim();
+        return normalized.isEmpty() ? "item" : normalized;
+    }
+
+    private static float sanitize(float value) {
+        return Float.isFinite(value) ? value : 0.0f;
+    }
+
+    private static float sanitizeSize(float value) {
+        return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
     }
 
     @AiDoc(summary = "Returns the unique identifier of this node item.")
@@ -814,18 +814,5 @@ public class NodeGraphItem {
         if (owner != null) {
             owner.invalidate(flags);
         }
-    }
-
-    private static String normalizeId(String id) {
-        String normalized = id == null ? "" : id.trim();
-        return normalized.isEmpty() ? "item" : normalized;
-    }
-
-    private static float sanitize(float value) {
-        return Float.isFinite(value) ? value : 0.0f;
-    }
-
-    private static float sanitizeSize(float value) {
-        return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
     }
 }

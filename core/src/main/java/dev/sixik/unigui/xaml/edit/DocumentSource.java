@@ -13,34 +13,6 @@ import java.nio.file.Path;
  */
 public interface DocumentSource {
     /**
-     * @return стабильный идентификатор источника
-     */
-    String id();
-
-    /**
-     * @return заголовок для вкладки
-     */
-    String title();
-
-    /**
-     * @return текущее сохранённое содержимое
-     */
-    String readText();
-
-    /**
-     * @return {@code true}, если источник принимает запись
-     */
-    boolean writable();
-
-    /**
-     * Сохраняет содержимое.
-     *
-     * @param text новый текст
-     * @throws UnsupportedOperationException если источник только для чтения
-     */
-    void writeText(String text);
-
-    /**
      * Документ в памяти: запись заменяет хранимый текст.
      *
      * @param id    идентификатор
@@ -121,4 +93,32 @@ public interface DocumentSource {
             }
         };
     }
+
+    /**
+     * @return стабильный идентификатор источника
+     */
+    String id();
+
+    /**
+     * @return заголовок для вкладки
+     */
+    String title();
+
+    /**
+     * @return текущее сохранённое содержимое
+     */
+    String readText();
+
+    /**
+     * @return {@code true}, если источник принимает запись
+     */
+    boolean writable();
+
+    /**
+     * Сохраняет содержимое.
+     *
+     * @param text новый текст
+     * @throws UnsupportedOperationException если источник только для чтения
+     */
+    void writeText(String text);
 }

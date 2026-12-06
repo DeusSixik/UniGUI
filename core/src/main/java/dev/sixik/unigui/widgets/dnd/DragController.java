@@ -1,19 +1,8 @@
 package dev.sixik.unigui.widgets.dnd;
 
 import dev.sixik.unigui.api.core.UIContext;
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.event.EventPhase;
-import dev.sixik.unigui.api.event.EventSubscription;
-import dev.sixik.unigui.api.event.PointerMovedEvent;
-import dev.sixik.unigui.api.event.PointerPressedEvent;
-import dev.sixik.unigui.api.event.PointerReleasedEvent;
+import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.core.Orientation;
@@ -89,26 +78,11 @@ public final class DragController {
     private static final float DEFAULT_SOURCE_OPACITY = 0.45f;
     private static final float DEFAULT_AUTO_SCROLL_EDGE = 36.0f;
     private static final float DEFAULT_AUTO_SCROLL_SPEED = 700.0f;
-
-    /**
-     * Итог жеста для {@link #onDragEnd(Consumer)}.
-     */
-    @AiDoc(summary = "Record carrying the finished drag session and the final drag outcome.")
-    public record DragEnd(DragSession session, DragOutcome outcome) {
-    }
-
-    private enum State {
-        IDLE,
-        PRESSED,
-        DRAGGING
-    }
-
     private final Widget handle;
     private final List<EventSubscription> subscriptions = new ArrayList<>(3);
     private final List<Consumer<DragSession>> startListeners = new ArrayList<>();
     private final List<Consumer<DragSession>> moveListeners = new ArrayList<>();
     private final List<Consumer<DragEnd>> endListeners = new ArrayList<>();
-
     private Widget dragged;
     private Supplier<DragPayload> payload;
     private DragGhost ghost;
@@ -122,13 +96,11 @@ public final class DragController {
     private boolean autoScroll = true;
     private float autoScrollEdge = DEFAULT_AUTO_SCROLL_EDGE;
     private float autoScrollSpeed = DEFAULT_AUTO_SCROLL_SPEED;
-
     private State state = State.IDLE;
     private int pointerId = -1;
     private float pressX;
     private float pressY;
     private DragSession session;
-
     private DragController(Widget handle) {
         this.handle = Objects.requireNonNull(handle, "handle");
         subscriptions.add(handle.on(PointerPressedEvent.TYPE, this::onPressed));
@@ -151,8 +123,6 @@ public final class DragController {
     ) {
         return new DragController(handle);
     }
-
-    // -- настройка -------------------------------------------------------------------------------
 
     /**
      * Что логически перемещается: по умолчанию сам {@code handle}. Например, вся секция при драге за заголовок.
@@ -182,6 +152,8 @@ public final class DragController {
         this.payload = () -> payload;
         return this;
     }
+
+    // -- настройка -------------------------------------------------------------------------------
 
     /**
      * Payload, создаваемый в момент старта жеста. Возврат {@code null} отменяет drag.
@@ -377,8 +349,6 @@ public final class DragController {
         return this;
     }
 
-    // -- состояние -------------------------------------------------------------------------------
-
     /**
      * @return виджет, за который тянут
      */
@@ -398,6 +368,8 @@ public final class DragController {
     public boolean dragging() {
         return state == State.DRAGGING;
     }
+
+    // -- состояние -------------------------------------------------------------------------------
 
     /**
      * @return активная сессия или {@code null}
@@ -437,8 +409,6 @@ public final class DragController {
         subscriptions.clear();
     }
 
-    // -- параметры для DragSession ---------------------------------------------------------------
-
     Orientation ghostAxis() {
         return ghostAxis;
     }
@@ -446,6 +416,8 @@ public final class DragController {
     float sourceOpacity() {
         return sourceOpacity;
     }
+
+    // -- параметры для DragSession ---------------------------------------------------------------
 
     boolean autoScroll() {
         return autoScroll;
@@ -462,8 +434,6 @@ public final class DragController {
     void notifyMove(DragSession session) {
         for (Consumer<DragSession> listener : List.copyOf(moveListeners)) listener.accept(session);
     }
-
-    // -- обработка указателя ---------------------------------------------------------------------
 
     private void onPressed(PointerPressedEvent event) {
         if (event.phase() == EventPhase.CAPTURE || event.isCancelled()) return;
@@ -490,6 +460,8 @@ public final class DragController {
         }
         event.cancel();
     }
+
+    // -- обработка указателя ---------------------------------------------------------------------
 
     private void onReleased(PointerReleasedEvent event) {
         if (event.phase() == EventPhase.CAPTURE || state == State.IDLE) return;
@@ -545,5 +517,18 @@ public final class DragController {
         state = State.IDLE;
         pointerId = -1;
         session = null;
+    }
+
+    private enum State {
+        IDLE,
+        PRESSED,
+        DRAGGING
+    }
+
+    /**
+     * Итог жеста для {@link #onDragEnd(Consumer)}.
+     */
+    @AiDoc(summary = "Record carrying the finished drag session and the final drag outcome.")
+    public record DragEnd(DragSession session, DragOutcome outcome) {
     }
 }

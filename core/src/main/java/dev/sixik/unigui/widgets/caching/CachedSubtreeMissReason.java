@@ -1,7 +1,6 @@
 package dev.sixik.unigui.widgets.caching;
 
 
-
 public enum CachedSubtreeMissReason {
     NONE,
     NO_TEXTURE,

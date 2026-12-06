@@ -1,5 +1,10 @@
 package dev.sixik.unigui.editor.ui;
 
+import dev.sixik.unigui.api.event.FocusGainedEvent;
+import dev.sixik.unigui.api.event.KeyPressedEvent;
+import dev.sixik.unigui.api.event.TextInputEvent;
+import dev.sixik.unigui.api.input.KeyCodes;
+import dev.sixik.unigui.api.input.KeyModifiers;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.EditorShell;
 import dev.sixik.unigui.editor.XamlEditorDocument;
@@ -305,6 +310,33 @@ final class UiEditorTest {
         assertEquals("FromCode", ((Label) find(viewport().previewRoot(), "title")).text(),
                 "typing valid XAML updates the preview");
         assertEquals(2, buttonTexts(UiEditor.HIERARCHY).size());
+    }
+
+    @Test
+    void typingInCodePanel_keepsFieldHistory_andCtrlZRestoresDocument() {
+        XmlCodeEditor editor = all(content(UiEditor.CODE), XmlCodeEditor.class).get(0);
+        String original = session.text();
+        editor.handle(new FocusGainedEvent(editor, null));
+        editor.cursorIndex(original.indexOf("Hello") + 5);
+        "!!".codePoints().forEach(c -> editor.handle(new TextInputEvent(editor, c, 0)));
+        assertTrue(session.text().contains("Hello!!"), "typing reaches the session");
+        assertTrue(editor.canUndo(), "the session echo must not clear the field's history");
+
+        // Оболочка отдаёт Ctrl+Z полю, пока в нём печатают.
+        assertFalse(shell.handleKey(KeyCodes.Z, KeyModifiers.CONTROL, editor));
+        editor.handle(new KeyPressedEvent(editor, KeyCodes.Z, 0, KeyModifiers.CONTROL));
+        assertEquals(original, editor.text());
+        assertEquals(original, session.text(), "the undone text reaches the session");
+    }
+
+    @Test
+    void codeEditorShortcuts_areNotTakenByTheShell() {
+        XmlCodeEditor editor = all(content(UiEditor.CODE), XmlCodeEditor.class).get(0);
+        assertFalse(shell.handleKey(KeyCodes.SLASH, KeyModifiers.CONTROL, editor));
+        assertFalse(shell.handleKey(KeyCodes.D, KeyModifiers.CONTROL | KeyModifiers.SHIFT, editor));
+        assertFalse(shell.handleKey(KeyCodes.UP, KeyModifiers.ALT, editor));
+        assertFalse(shell.handleKey(KeyCodes.DOWN, KeyModifiers.ALT, editor));
+        assertFalse(shell.handleKey(KeyCodes.Z, KeyModifiers.CONTROL | KeyModifiers.SHIFT, editor));
     }
 
     @Test

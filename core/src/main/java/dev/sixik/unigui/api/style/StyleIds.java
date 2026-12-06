@@ -131,6 +131,22 @@ public final class StyleIds {
         public static final String GRAPH_ARROW_SIZE = "graph.edge.arrow-size";
         public static final String TRANSITION_DURATION = "transition.duration";
         public static final String TRANSITION_EASING = "transition.easing";
+        /**
+         * Цвета подсветки кода по видам токенов: {@code code.token.<вид>}.
+         */
+        public static final String CODE_TOKEN_KEYWORD = "code.token.keyword";
+        public static final String CODE_TOKEN_STRING = "code.token.string";
+        public static final String CODE_TOKEN_NUMBER = "code.token.number";
+        public static final String CODE_TOKEN_COMMENT = "code.token.comment";
+        public static final String CODE_TOKEN_CONSTANT = "code.token.constant";
+        public static final String CODE_TOKEN_OPERATOR = "code.token.operator";
+        public static final String CODE_TOKEN_PUNCTUATION = "code.token.punctuation";
+        public static final String CODE_TOKEN_TAG = "code.token.tag";
+        public static final String CODE_TOKEN_ATTRIBUTE = "code.token.attribute";
+        public static final String CODE_TOKEN_PROPERTY = "code.token.property";
+        public static final String CODE_TOKEN_ENTITY = "code.token.entity";
+        public static final String CODE_TOKEN_TYPE = "code.token.type";
+        public static final String CODE_TOKEN_FUNCTION = "code.token.function";
 
         private Key() {
         }

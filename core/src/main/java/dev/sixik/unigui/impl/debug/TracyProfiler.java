@@ -9,14 +9,32 @@ import java.io.UncheckedIOException;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Routes the active UI context's frame markers and timing scopes to Tracy. */
+/**
+ * Routes the active UI context's frame markers and timing scopes to Tracy.
+ */
 public final class TracyProfiler implements UiProfiler {
-    /** Standard TCP port used by Tracy GUI for local captures. */
+    /**
+     * Standard TCP port used by Tracy GUI for local captures.
+     */
     private static final int DEFAULT_PORT = 8086;
-    /** Stable Tracy source locations shared across UI contexts and profiler activations. */
+    /**
+     * Stable Tracy source locations shared across UI contexts and profiler activations.
+     */
     private static final Map<String, Integer> LOCATIONS = new ConcurrentHashMap<>();
-    /** Whether startup has been tried during this activation of the debug mode. */
+    /**
+     * Whether startup has been tried during this activation of the debug mode.
+     */
     private boolean attempted;
+
+    /**
+     * Registers one stable Tracy source location for a named scope.
+     *
+     * @param name label supplied by the UI or render backend
+     * @return registered Tracy location ID
+     */
+    private static int registerLocation(String name) {
+        return Tracy.registerLocation(name, name, "UniGUI", 0, 0);
+    }
 
     /**
      * Publishes the boundary between UI frames.
@@ -64,26 +82,24 @@ public final class TracyProfiler implements UiProfiler {
     }
 
     /**
-     * Registers one stable Tracy source location for a named scope.
-     *
-     * @param name label supplied by the UI or render backend
-     * @return registered Tracy location ID
+     * Emits at most one end event, even if a caller closes a scope twice.
      */
-    private static int registerLocation(String name) {
-        return Tracy.registerLocation(name, name, "UniGUI", 0, 0);
-    }
-
-    /** Emits at most one end event, even if a caller closes a scope twice. */
     private static final class Zone implements ProfileScope {
-        /** Connection generation that owns this scope, or zero after close. */
+        /**
+         * Connection generation that owns this scope, or zero after close.
+         */
         private int session;
 
-        /** @param session active Tracy connection generation */
+        /**
+         * @param session active Tracy connection generation
+         */
         private Zone(int session) {
             this.session = session;
         }
 
-        /** {@inheritDoc} */
+        /**
+         * {@inheritDoc}
+         */
         @Override
         public void close() {
             Tracy.zoneEnd(session);

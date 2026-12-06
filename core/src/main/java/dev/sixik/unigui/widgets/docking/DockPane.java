@@ -1,14 +1,7 @@
 package dev.sixik.unigui.widgets.docking;
 
 import dev.sixik.unigui.api.core.InvalidationFlags;
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.render.UiIcon;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.Widget;
@@ -50,9 +43,9 @@ import java.util.function.Predicate;
 )
 public final class DockPane {
     private final String id;
+    private final Widget content;
     private String title;
     private RichText richTitle;
-    private final Widget content;
     private DockPaneKind kind = DockPaneKind.TOOL;
     private boolean closable = true;
     private boolean dirty;
@@ -87,6 +80,22 @@ public final class DockPane {
         this.id = normalizeId(id);
         this.title = title == null ? "" : title;
         this.richTitle = RichText.resolve(this.title);
+        this.content = content == null ? new PanelWidget() : content;
+    }
+
+    @AiDoc(summary = "Creates a dock pane with explicit identifier, RichText title, and content.")
+    @WikiMethod(summary = "<key:dock.pane.method.ctorRich>")
+    public DockPane(
+            @WikiParameter(description = "<key:dock.pane.param.id>")
+            String id,
+            @WikiParameter(description = "<key:dock.pane.param.richTitle>")
+            RichText title,
+            @WikiParameter(description = "<key:dock.pane.param.content>")
+            Widget content
+    ) {
+        this.id = normalizeId(id);
+        this.richTitle = title == null ? RichText.plain("") : title;
+        this.title = this.richTitle.plainText();
         this.content = content == null ? new PanelWidget() : content;
     }
 
@@ -146,20 +155,9 @@ public final class DockPane {
         return new DockPane(id, title, content).kind(DockPaneKind.TOOL);
     }
 
-    @AiDoc(summary = "Creates a dock pane with explicit identifier, RichText title, and content.")
-    @WikiMethod(summary = "<key:dock.pane.method.ctorRich>")
-    public DockPane(
-            @WikiParameter(description = "<key:dock.pane.param.id>")
-            String id,
-            @WikiParameter(description = "<key:dock.pane.param.richTitle>")
-            RichText title,
-            @WikiParameter(description = "<key:dock.pane.param.content>")
-            Widget content
-    ) {
-        this.id = normalizeId(id);
-        this.richTitle = title == null ? RichText.plain("") : title;
-        this.title = this.richTitle.plainText();
-        this.content = content == null ? new PanelWidget() : content;
+    private static String normalizeId(String id) {
+        String normalized = id == null ? "" : id.trim();
+        return normalized.isEmpty() ? UUID.randomUUID().toString() : normalized;
     }
 
     @AiDoc(summary = "Returns the unique pane identifier.")
@@ -401,11 +399,6 @@ public final class DockPane {
             measuredTitleWidth = TextEngine.measureLineWidth(richTitle);
         }
         return measuredTitleWidth;
-    }
-
-    private static String normalizeId(String id) {
-        String normalized = id == null ? "" : id.trim();
-        return normalized.isEmpty() ? UUID.randomUUID().toString() : normalized;
     }
 
     @Override

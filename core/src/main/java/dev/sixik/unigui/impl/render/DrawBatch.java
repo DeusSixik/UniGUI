@@ -1,12 +1,8 @@
 package dev.sixik.unigui.impl.render;
 
-import dev.sixik.unigui.api.render.BlendMode;
-import dev.sixik.unigui.api.render.DrawCommand;
-import dev.sixik.unigui.api.render.DrawCommandType;
-import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.TextureHandle;
-
+import dev.sixik.unigui.api.render.*;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
 import java.util.Collections;
 import java.util.List;
 
@@ -37,6 +33,10 @@ public final class DrawBatch {
         DrawBatch batch = new DrawBatch(command.type(), command.texture(), blendMode(command.paint()), true);
         batch.addOwned(command);
         return batch;
+    }
+
+    private static BlendMode blendMode(Paint paint) {
+        return paint == null ? BlendMode.NORMAL : paint.blendMode();
     }
 
     public DrawCommandType type() {
@@ -80,9 +80,5 @@ public final class DrawBatch {
 
     public int size() {
         return commands.size();
-    }
-
-    private static BlendMode blendMode(Paint paint) {
-        return paint == null ? BlendMode.NORMAL : paint.blendMode();
     }
 }

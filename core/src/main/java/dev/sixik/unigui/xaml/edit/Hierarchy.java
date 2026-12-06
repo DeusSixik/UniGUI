@@ -23,28 +23,6 @@ public final class Hierarchy {
     }
 
     /**
-     * Строка иерархии.
-     *
-     * @param node              узел документа
-     * @param path              адрес узла
-     * @param depth             глубина; у корня 0
-     * @param typeName          имя типа так, как оно записано в документе
-     * @param id                {@code id} или {@code x:Name}; пустая строка, если не задан
-     * @param known             {@code true}, если тип есть в схеме
-     * @param structureEditable {@code false} для содержимого property-элементов
-     * @param childCount        число вложенных узлов
-     */
-    public record Row(UiNode node, NodePath path, int depth, String typeName, String id, boolean known,
-                      boolean structureEditable, int childCount) {
-        /**
-         * @return подпись строки: {@code Тип} или {@code Тип #id}
-         */
-        public String label() {
-            return id.isEmpty() ? typeName : typeName + " #" + id;
-        }
-    }
-
-    /**
      * Строит строки для всего документа.
      *
      * @param document документ
@@ -139,5 +117,27 @@ public final class Hierarchy {
             }
         }
         return "";
+    }
+
+    /**
+     * Строка иерархии.
+     *
+     * @param node              узел документа
+     * @param path              адрес узла
+     * @param depth             глубина; у корня 0
+     * @param typeName          имя типа так, как оно записано в документе
+     * @param id                {@code id} или {@code x:Name}; пустая строка, если не задан
+     * @param known             {@code true}, если тип есть в схеме
+     * @param structureEditable {@code false} для содержимого property-элементов
+     * @param childCount        число вложенных узлов
+     */
+    public record Row(UiNode node, NodePath path, int depth, String typeName, String id, boolean known,
+                      boolean structureEditable, int childCount) {
+        /**
+         * @return подпись строки: {@code Тип} или {@code Тип #id}
+         */
+        public String label() {
+            return id.isEmpty() ? typeName : typeName + " #" + id;
+        }
     }
 }

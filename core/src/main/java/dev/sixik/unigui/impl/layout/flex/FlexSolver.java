@@ -1,15 +1,6 @@
 package dev.sixik.unigui.impl.layout.flex;
 
-import dev.sixik.unigui.api.layout.Align;
-import dev.sixik.unigui.api.layout.AlignContent;
-import dev.sixik.unigui.api.layout.Alignment;
-import dev.sixik.unigui.api.layout.AutoMargins;
-import dev.sixik.unigui.api.layout.EdgeInsets;
-import dev.sixik.unigui.api.layout.FlexDirection;
-import dev.sixik.unigui.api.layout.FlexWrap;
-import dev.sixik.unigui.api.layout.Justify;
-import dev.sixik.unigui.api.layout.PositionType;
-import dev.sixik.unigui.api.layout.SizeValue;
+import dev.sixik.unigui.api.layout.*;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,174 +28,11 @@ public final class FlexSolver {
     }
 
     /**
-     * Конфигурация flex-контейнера на главной/поперечной осях.
-     *
-     * @param direction направление главной оси
-     * @param wrap переносятся ли дети на несколько линий
-     * @param padding внутренний отступ контейнера; размеры контента его исключают
-     * @param mainGap промежуток между элементами на главной оси
-     * @param crossGap промежуток между линиями на поперечной оси
-     * @param alignItems выравнивание детей по поперечной оси по умолчанию
-     * @param alignContent распределение линий на поперечной оси
-     * @param justifyContent распределение свободного места на главной оси
-     */
-    public record ContainerConfig(
-            FlexDirection direction,
-            FlexWrap wrap,
-            EdgeInsets padding,
-            float mainGap,
-            float crossGap,
-            Align alignItems,
-            AlignContent alignContent,
-            Justify justifyContent) {
-        public ContainerConfig {
-            direction = direction == null ? FlexDirection.COLUMN : direction;
-            wrap = wrap == null ? FlexWrap.NOWRAP : wrap;
-            padding = padding == null ? EdgeInsets.ZERO : padding;
-            mainGap = sanitizeGap(mainGap);
-            crossGap = sanitizeGap(crossGap);
-            alignItems = alignItems == null ? Align.STRETCH : alignItems;
-            alignContent = alignContent == null ? AlignContent.STRETCH : alignContent;
-            justifyContent = justifyContent == null ? Justify.START : justifyContent;
-        }
-
-        /**
-         * Строит конфигурацию из стиля контейнера с явными переопределениями осей.
-         *
-         * <p>Живые контейнеры передают направление/перенос/промежутки из состояния ориентации;
-         * путь снапшотов передаёт собственные значения стиля узла.</p>
-         *
-         * @param container стиль контейнера или {@code null} для значений по умолчанию
-         * @param direction направление главной оси
-         * @param wrap режим переноса
-         * @param rowGap вертикальный промежуток
-         * @param columnGap горизонтальный промежуток
-         * @return конфигурация контейнера с промежутками, отображёнными на главную/поперечную оси
-         */
-        public static ContainerConfig of(FlexStyleView container,
-                                         FlexDirection direction,
-                                         FlexWrap wrap,
-                                         float rowGap,
-                                         float columnGap) {
-            FlexDirection resolved = direction == null ? FlexDirection.COLUMN : direction;
-            boolean row = isRow(resolved);
-            EdgeInsets padding = container == null ? EdgeInsets.ZERO : container.padding();
-            Align alignItems = container == null ? Align.STRETCH : container.alignItems();
-            AlignContent alignContent = container == null ? AlignContent.STRETCH : container.alignContent();
-            Justify justify = container == null ? Justify.START : container.justifyContent();
-            return new ContainerConfig(resolved, wrap, padding,
-                    row ? columnGap : rowGap, row ? rowGap : columnGap,
-                    alignItems, alignContent, justify);
-        }
-
-        private static float sanitizeGap(float value) {
-            return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
-        }
-    }
-
-    /**
-     * Один участвующий flex-элемент с заранее измеренным размером контента.
-     *
-     * @param style стиль элемента
-     * @param legacyCrossFallback устаревшее выравнивание по поперечной оси для живого пути
-     *                            или {@code null} для чистого CSS-поведения выравнивания
-     * @param measuredMain заранее измеренный размер контента на главной оси
-     * @param measuredCross заранее измеренный размер контента на поперечной оси
-     * @param baseline базовая линия контента от начального края поперечной оси рамки
-     *                 или {@code NaN}, если у элемента её нет
-     * @param order порядок раскладки; элементы сортируются по возрастанию, равные сохраняют порядок дерева
-     * @param intrinsic собственные размеры контента или {@code null}, если не измерены
-     */
-    public record ItemInput(
-            FlexStyleView style,
-            Alignment legacyCrossFallback,
-            float measuredMain,
-            float measuredCross,
-            float baseline,
-            int order,
-            IntrinsicContent intrinsic) {
-        public ItemInput {
-            Objects.requireNonNull(style, "style");
-            measuredMain = sanitizeMeasured(measuredMain);
-            measuredCross = sanitizeMeasured(measuredCross);
-        }
-
-        /**
-         * Создаёт входные данные элемента с порядком по умолчанию.
-         *
-         * @param style стиль элемента
-         * @param legacyCrossFallback устаревшее выравнивание по поперечной оси или {@code null}
-         * @param measuredMain заранее измеренный размер контента на главной оси
-         * @param measuredCross заранее измеренный размер контента на поперечной оси
-         */
-        public ItemInput(FlexStyleView style,
-                         Alignment legacyCrossFallback,
-                         float measuredMain,
-                         float measuredCross) {
-            this(style, legacyCrossFallback, measuredMain, measuredCross, Float.NaN, style.order(), null);
-        }
-
-        /**
-         * Создаёт входные данные элемента с базовой линией и собственными размерами по умолчанию.
-         *
-         * @param style стиль элемента
-         * @param legacyCrossFallback устаревшее выравнивание по поперечной оси или {@code null}
-         * @param measuredMain заранее измеренный размер контента на главной оси
-         * @param measuredCross заранее измеренный размер контента на поперечной оси
-         * @param baseline базовая линия контента или {@code NaN}
-         * @param order порядок раскладки
-         */
-        public ItemInput(FlexStyleView style,
-                         Alignment legacyCrossFallback,
-                         float measuredMain,
-                         float measuredCross,
-                         float baseline,
-                         int order) {
-            this(style, legacyCrossFallback, measuredMain, measuredCross, baseline, order, null);
-        }
-
-        private static float sanitizeMeasured(float value) {
-            return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
-        }
-    }
-
-    /**
-     * Вычисленный прямоугольник элемента в координатах контента контейнера на главной/поперечной осях.
-     * Отступы (margins) уже включены в {@code mainStart}/{@code crossStart}.
-     *
-     * @param index индекс во входном списке фронтенда
-     * @param mainStart смещение на главной оси с учётом начального отступа
-     * @param crossStart смещение на поперечной оси с учётом начального отступа
-     * @param mainSize вычисленный размер контента на главной оси
-     * @param crossSize вычисленный размер контента на поперечной оси
-     */
-    public record CellPlacement(
-            int index,
-            float mainStart,
-            float crossStart,
-            float mainSize,
-            float crossSize) {
-    }
-
-    /**
-     * Желаемый размер контента без отступов контейнера.
-     *
-     * @param main размер контента на главной оси
-     * @param cross размер контента на поперечной оси
-     */
-    public record ContentSize(float main, float cross) {
-        public ContentSize {
-            main = Float.isFinite(main) ? Math.max(0.0f, main) : 0.0f;
-            cross = Float.isFinite(cross) ? Math.max(0.0f, cross) : 0.0f;
-        }
-    }
-
-    /**
      * Измеряет желаемый размер контента для уже измеренных элементов.
      *
-     * @param config конфигурация контейнера
-     * @param items участвующие элементы
-     * @param availableMain доступный размер на главной оси
+     * @param config         конфигурация контейнера
+     * @param items          участвующие элементы
+     * @param availableMain  доступный размер на главной оси
      * @param availableCross доступный размер на поперечной оси
      * @return размер контента без отступов контейнера
      */
@@ -234,9 +62,9 @@ public final class FlexSolver {
     /**
      * Раскладывает уже измеренные элементы внутри заданного размера контента.
      *
-     * @param config конфигурация контейнера
-     * @param items участвующие элементы
-     * @param availableMain размер контента на главной оси
+     * @param config         конфигурация контейнера
+     * @param items          участвующие элементы
+     * @param availableMain  размер контента на главной оси
      * @param availableCross размер контента на поперечной оси
      * @return размещения в координатах главной/поперечной осей контента контейнера
      */
@@ -598,9 +426,9 @@ public final class FlexSolver {
     /**
      * Вычисляет явный размер относительно доступного места с запасным значением.
      *
-     * @param value значение размера или {@code null} для запасного значения
+     * @param value     значение размера или {@code null} для запасного значения
      * @param available доступное место; проценты откатываются при неопределённом месте
-     * @param fallback значение для {@code auto}
+     * @param fallback  значение для {@code auto}
      * @return вычисленный размер
      */
     public static float resolveSize(SizeValue value, float available, float fallback) {
@@ -616,7 +444,7 @@ public final class FlexSolver {
     /**
      * Вычисляет максимальный размер; {@code auto} означает отсутствие ограничения.
      *
-     * @param value значение размера или {@code null}
+     * @param value     значение размера или {@code null}
      * @param available доступное место
      * @return вычисленный максимум
      */
@@ -631,7 +459,7 @@ public final class FlexSolver {
      * Вычитает занятое место из доступного, сохраняя бесконечность бесконечной.
      *
      * @param available доступное место
-     * @param consumed занятое место
+     * @param consumed  занятое место
      * @return оставшееся место
      */
     public static float subtractAvailable(float available, float consumed) {
@@ -643,7 +471,7 @@ public final class FlexSolver {
     /**
      * Вычисляет сдвиг относительного позиционирования на горизонтальной оси.
      *
-     * @param style стиль элемента или {@code null}
+     * @param style     стиль элемента или {@code null}
      * @param hostWidth ширина содержащего блока для процентных отступов
      * @return сдвиг в пикселях, ноль для неотносительно позиционированных
      */
@@ -662,7 +490,7 @@ public final class FlexSolver {
     /**
      * Вычисляет сдвиг относительного позиционирования на вертикальной оси.
      *
-     * @param style стиль элемента или {@code null}
+     * @param style      стиль элемента или {@code null}
      * @param hostHeight высота содержащего блока для процентных отступов
      * @return сдвиг в пикселях, ноль для неотносительно позиционированных
      */
@@ -681,7 +509,7 @@ public final class FlexSolver {
     /**
      * Вычисляет одну сторону отступа относительно доступного места.
      *
-     * @param value значение отступа или {@code null}
+     * @param value     значение отступа или {@code null}
      * @param available доступное место
      * @return вычисленный отступ или {@code NaN} для {@code auto}
      */
@@ -693,31 +521,20 @@ public final class FlexSolver {
     }
 
     /**
-     * Собственные размеры контента одного элемента, если измерены.
-     *
-     * @param minMain минимальный контент на главной оси
-     * @param maxMain максимальный контент на главной оси
-     * @param minCross минимальный контент на поперечной оси
-     * @param maxCross максимальный контент на поперечной оси
-     */
-    public record IntrinsicContent(float minMain, float maxMain, float minCross, float maxCross) {
-    }
-
-    /**
      * Вычисляет собственное или обычное значение размера.
      *
-     * @param value значение размера или {@code null} для запасного значения
+     * @param value      значение размера или {@code null} для запасного значения
      * @param minContent минимальный размер контента или {@code NaN}
      * @param maxContent максимальный размер контента или {@code NaN}
-     * @param available доступное место для процентов
-     * @param fallback значение для {@code auto}
+     * @param available  доступное место для процентов
+     * @param fallback   значение для {@code auto}
      * @return вычисленный размер
      */
     public static float resolveIntrinsic(SizeValue value,
-                                          float minContent,
-                                          float maxContent,
-                                          float available,
-                                          float fallback) {
+                                         float minContent,
+                                         float maxContent,
+                                         float available,
+                                         float fallback) {
         if (value == null || value.isAuto()) {
             return fallback;
         }
@@ -739,7 +556,7 @@ public final class FlexSolver {
      * Проверяет, нужны ли flex-разрешению собственные размеры контента элемента.
      *
      * @param style стиль элемента или {@code null}
-     * @param row горизонтальна ли главная ось
+     * @param row   горизонтальна ли главная ось
      * @return {@code true}, если любой размер main/min/max/cross собственный или минимум — auto
      */
     public static boolean needsIntrinsicContent(FlexStyleView style, boolean row) {
@@ -773,7 +590,7 @@ public final class FlexSolver {
     /**
      * Проверяет, определён ли размер относительно доступного места.
      *
-     * @param value значение размера или {@code null}
+     * @param value     значение размера или {@code null}
      * @param available доступное место
      * @return {@code true} для пикселей и для процентов при конечном доступном месте
      */
@@ -791,12 +608,186 @@ public final class FlexSolver {
      * Ограничивает размер между минимумом и максимумом, не ниже нуля.
      *
      * @param value ограничиваемое значение
-     * @param min минимум
-     * @param max максимум
+     * @param min   минимум
+     * @param max   максимум
      * @return ограниченное значение
      */
     public static float clamp(float value, float min, float max) {
         return Math.max(min, Math.min(max, Math.max(0.0f, value)));
+    }
+
+    /**
+     * Конфигурация flex-контейнера на главной/поперечной осях.
+     *
+     * @param direction      направление главной оси
+     * @param wrap           переносятся ли дети на несколько линий
+     * @param padding        внутренний отступ контейнера; размеры контента его исключают
+     * @param mainGap        промежуток между элементами на главной оси
+     * @param crossGap       промежуток между линиями на поперечной оси
+     * @param alignItems     выравнивание детей по поперечной оси по умолчанию
+     * @param alignContent   распределение линий на поперечной оси
+     * @param justifyContent распределение свободного места на главной оси
+     */
+    public record ContainerConfig(
+            FlexDirection direction,
+            FlexWrap wrap,
+            EdgeInsets padding,
+            float mainGap,
+            float crossGap,
+            Align alignItems,
+            AlignContent alignContent,
+            Justify justifyContent) {
+        public ContainerConfig {
+            direction = direction == null ? FlexDirection.COLUMN : direction;
+            wrap = wrap == null ? FlexWrap.NOWRAP : wrap;
+            padding = padding == null ? EdgeInsets.ZERO : padding;
+            mainGap = sanitizeGap(mainGap);
+            crossGap = sanitizeGap(crossGap);
+            alignItems = alignItems == null ? Align.STRETCH : alignItems;
+            alignContent = alignContent == null ? AlignContent.STRETCH : alignContent;
+            justifyContent = justifyContent == null ? Justify.START : justifyContent;
+        }
+
+        /**
+         * Строит конфигурацию из стиля контейнера с явными переопределениями осей.
+         *
+         * <p>Живые контейнеры передают направление/перенос/промежутки из состояния ориентации;
+         * путь снапшотов передаёт собственные значения стиля узла.</p>
+         *
+         * @param container стиль контейнера или {@code null} для значений по умолчанию
+         * @param direction направление главной оси
+         * @param wrap      режим переноса
+         * @param rowGap    вертикальный промежуток
+         * @param columnGap горизонтальный промежуток
+         * @return конфигурация контейнера с промежутками, отображёнными на главную/поперечную оси
+         */
+        public static ContainerConfig of(FlexStyleView container,
+                                         FlexDirection direction,
+                                         FlexWrap wrap,
+                                         float rowGap,
+                                         float columnGap) {
+            FlexDirection resolved = direction == null ? FlexDirection.COLUMN : direction;
+            boolean row = isRow(resolved);
+            EdgeInsets padding = container == null ? EdgeInsets.ZERO : container.padding();
+            Align alignItems = container == null ? Align.STRETCH : container.alignItems();
+            AlignContent alignContent = container == null ? AlignContent.STRETCH : container.alignContent();
+            Justify justify = container == null ? Justify.START : container.justifyContent();
+            return new ContainerConfig(resolved, wrap, padding,
+                    row ? columnGap : rowGap, row ? rowGap : columnGap,
+                    alignItems, alignContent, justify);
+        }
+
+        private static float sanitizeGap(float value) {
+            return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
+        }
+    }
+
+    /**
+     * Один участвующий flex-элемент с заранее измеренным размером контента.
+     *
+     * @param style               стиль элемента
+     * @param legacyCrossFallback устаревшее выравнивание по поперечной оси для живого пути
+     *                            или {@code null} для чистого CSS-поведения выравнивания
+     * @param measuredMain        заранее измеренный размер контента на главной оси
+     * @param measuredCross       заранее измеренный размер контента на поперечной оси
+     * @param baseline            базовая линия контента от начального края поперечной оси рамки
+     *                            или {@code NaN}, если у элемента её нет
+     * @param order               порядок раскладки; элементы сортируются по возрастанию, равные сохраняют порядок дерева
+     * @param intrinsic           собственные размеры контента или {@code null}, если не измерены
+     */
+    public record ItemInput(
+            FlexStyleView style,
+            Alignment legacyCrossFallback,
+            float measuredMain,
+            float measuredCross,
+            float baseline,
+            int order,
+            IntrinsicContent intrinsic) {
+        public ItemInput {
+            Objects.requireNonNull(style, "style");
+            measuredMain = sanitizeMeasured(measuredMain);
+            measuredCross = sanitizeMeasured(measuredCross);
+        }
+
+        /**
+         * Создаёт входные данные элемента с порядком по умолчанию.
+         *
+         * @param style               стиль элемента
+         * @param legacyCrossFallback устаревшее выравнивание по поперечной оси или {@code null}
+         * @param measuredMain        заранее измеренный размер контента на главной оси
+         * @param measuredCross       заранее измеренный размер контента на поперечной оси
+         */
+        public ItemInput(FlexStyleView style,
+                         Alignment legacyCrossFallback,
+                         float measuredMain,
+                         float measuredCross) {
+            this(style, legacyCrossFallback, measuredMain, measuredCross, Float.NaN, style.order(), null);
+        }
+
+        /**
+         * Создаёт входные данные элемента с базовой линией и собственными размерами по умолчанию.
+         *
+         * @param style               стиль элемента
+         * @param legacyCrossFallback устаревшее выравнивание по поперечной оси или {@code null}
+         * @param measuredMain        заранее измеренный размер контента на главной оси
+         * @param measuredCross       заранее измеренный размер контента на поперечной оси
+         * @param baseline            базовая линия контента или {@code NaN}
+         * @param order               порядок раскладки
+         */
+        public ItemInput(FlexStyleView style,
+                         Alignment legacyCrossFallback,
+                         float measuredMain,
+                         float measuredCross,
+                         float baseline,
+                         int order) {
+            this(style, legacyCrossFallback, measuredMain, measuredCross, baseline, order, null);
+        }
+
+        private static float sanitizeMeasured(float value) {
+            return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
+        }
+    }
+
+    /**
+     * Вычисленный прямоугольник элемента в координатах контента контейнера на главной/поперечной осях.
+     * Отступы (margins) уже включены в {@code mainStart}/{@code crossStart}.
+     *
+     * @param index      индекс во входном списке фронтенда
+     * @param mainStart  смещение на главной оси с учётом начального отступа
+     * @param crossStart смещение на поперечной оси с учётом начального отступа
+     * @param mainSize   вычисленный размер контента на главной оси
+     * @param crossSize  вычисленный размер контента на поперечной оси
+     */
+    public record CellPlacement(
+            int index,
+            float mainStart,
+            float crossStart,
+            float mainSize,
+            float crossSize) {
+    }
+
+    /**
+     * Желаемый размер контента без отступов контейнера.
+     *
+     * @param main  размер контента на главной оси
+     * @param cross размер контента на поперечной оси
+     */
+    public record ContentSize(float main, float cross) {
+        public ContentSize {
+            main = Float.isFinite(main) ? Math.max(0.0f, main) : 0.0f;
+            cross = Float.isFinite(cross) ? Math.max(0.0f, cross) : 0.0f;
+        }
+    }
+
+    /**
+     * Собственные размеры контента одного элемента, если измерены.
+     *
+     * @param minMain  минимальный контент на главной оси
+     * @param maxMain  максимальный контент на главной оси
+     * @param minCross минимальный контент на поперечной оси
+     * @param maxCross максимальный контент на поперечной оси
+     */
+    public record IntrinsicContent(float minMain, float maxMain, float minCross, float maxCross) {
     }
 
     private static final class Line {
@@ -988,11 +979,11 @@ public final class FlexSolver {
             float min = crossMin.isAuto()
                     ? (Float.isFinite(contentMin(false)) ? Math.max(0.0f, contentMin(false)) : 0.0f)
                     : crossMin.isIntrinsic()
-                            ? resolveIntrinsic(crossMin, contentMin(false), contentMax(false), available, 0.0f)
-                            : resolveSize(crossMin, available, 0.0f);
+                    ? resolveIntrinsic(crossMin, contentMin(false), contentMax(false), available, 0.0f)
+                    : resolveSize(crossMin, available, 0.0f);
             float max = crossMax.isIntrinsic()
                     ? resolveIntrinsic(crossMax, contentMin(false), contentMax(false), available,
-                            Float.POSITIVE_INFINITY)
+                    Float.POSITIVE_INFINITY)
                     : resolveMaximum(crossMax, available);
             float resolved;
             if (crossFollowsMain) {
@@ -1045,11 +1036,11 @@ public final class FlexSolver {
             float min = crossMin.isAuto()
                     ? (Float.isFinite(contentMin(false)) ? Math.max(0.0f, contentMin(false)) : 0.0f)
                     : crossMin.isIntrinsic()
-                            ? resolveIntrinsic(crossMin, contentMin(false), contentMax(false), available, 0.0f)
-                            : resolveSize(crossMin, available, 0.0f);
+                    ? resolveIntrinsic(crossMin, contentMin(false), contentMax(false), available, 0.0f)
+                    : resolveSize(crossMin, available, 0.0f);
             float max = crossMax.isIntrinsic()
                     ? resolveIntrinsic(crossMax, contentMin(false), contentMax(false), available,
-                            Float.POSITIVE_INFINITY)
+                    Float.POSITIVE_INFINITY)
                     : resolveMaximum(crossMax, available);
             if (crossFollowsMain) {
                 return clamp(resolvedMain * crossFactor(), min, max);

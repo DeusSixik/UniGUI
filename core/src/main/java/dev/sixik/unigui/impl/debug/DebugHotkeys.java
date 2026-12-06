@@ -19,7 +19,7 @@ public final class DebugHotkeys {
     /**
      * Checks whether a key chord is bound to a profiler or an overlay scale adjustment.
      *
-     * @param keyCode normalized key code
+     * @param keyCode   normalized key code
      * @param modifiers normalized modifier bits
      * @return whether the key chord matches
      */
@@ -34,8 +34,8 @@ public final class DebugHotkeys {
     /**
      * Applies a binding once per physical press while consuming key-repeat callbacks.
      *
-     * @param context destination UI context
-     * @param keyCode normalized key code
+     * @param context   destination UI context
+     * @param keyCode   normalized key code
      * @param modifiers normalized modifier bits
      * @return true if the event was consumed
      */
@@ -50,8 +50,8 @@ public final class DebugHotkeys {
     /**
      * Applies one matching key press after the backend has filtered repeats.
      *
-     * @param context destination UI context
-     * @param keyCode normalized key code
+     * @param context   destination UI context
+     * @param keyCode   normalized key code
      * @param modifiers normalized modifier bits
      * @return true if the press was handled
      */

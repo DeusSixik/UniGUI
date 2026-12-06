@@ -1,16 +1,7 @@
 package dev.sixik.unigui.widgets.graph;
 
 
-
-
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 
 @AiDoc(summary = "Identifies a specific port belonging to an item in a node graph.")
 @WikiPage(
@@ -35,15 +26,15 @@ public record NodeGraphPortRef(
         portId = normalize(portId);
     }
 
+    private static String normalize(String value) {
+        return value == null ? "" : value.trim();
+    }
+
     @AiDoc(summary = "Returns true if either item ID or port ID is empty.")
     @WikiMethod(summary = "<key:node.graph.port.ref.method.empty>")
     @WikiReturn("<key:node.graph.port.ref.return.empty>")
     public boolean empty() {
         return itemId.isEmpty() || portId.isEmpty();
-    }
-
-    private static String normalize(String value) {
-        return value == null ? "" : value.trim();
     }
 }
 

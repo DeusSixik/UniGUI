@@ -1,13 +1,6 @@
 package dev.sixik.unigui.xaml.format;
 
-import dev.sixik.unigui.xaml.SourceLocation;
-import dev.sixik.unigui.xaml.UiContent;
-import dev.sixik.unigui.xaml.UiDocument;
-import dev.sixik.unigui.xaml.UiName;
-import dev.sixik.unigui.xaml.UiNode;
-import dev.sixik.unigui.xaml.UiParseException;
-import dev.sixik.unigui.xaml.UiProperty;
-import dev.sixik.unigui.xaml.UiValue;
+import dev.sixik.unigui.xaml.*;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -38,6 +31,30 @@ final class XamlReader {
         this.maxDepth = maxDepth;
     }
 
+    private static void flushText(UiNode node, StringBuilder text) {
+        if (text.length() == 0) return;
+        node.add(new UiContent.Text(text.toString()));
+        text.setLength(0);
+    }
+
+    // ------------------------------------------------------------------ prolog / misc
+
+    /**
+     * Если рядом с текстом есть элементы или комментарии, пробельный текст между ними — это форматирование.
+     */
+    private static void dropFormattingWhitespace(UiNode node, boolean structural) {
+        if (!structural) return;
+        List<UiContent> blank = new ArrayList<>();
+        for (UiContent item : node.content()) {
+            if (item instanceof UiContent.Text text && text.blank()) blank.add(item);
+        }
+        for (UiContent item : blank) node.remove(item);
+    }
+
+    private static UiParseException fail(String message, SourceLocation at) {
+        return new UiParseException(message, at);
+    }
+
     UiDocument read() {
         if (source.isBlank()) throw fail("XAML source must not be blank", SourceLocation.UNKNOWN);
         if (peek() == '﻿') advance();
@@ -52,7 +69,7 @@ final class XamlReader {
         return new UiDocument(root, prolog);
     }
 
-    // ------------------------------------------------------------------ prolog / misc
+    // ------------------------------------------------------------------ elements
 
     private void skipMisc(List<String> comments) {
         while (true) {
@@ -84,8 +101,6 @@ final class XamlReader {
         advanceTo(close + 3);
         return value;
     }
-
-    // ------------------------------------------------------------------ elements
 
     private UiNode readElement(Scope parent, int depth) {
         SourceLocation elementLocation = location();
@@ -192,6 +207,8 @@ final class XamlReader {
         }
     }
 
+    // ------------------------------------------------------------------ attributes
+
     /**
      * Превращает дочерний {@code <Owner.Member>} в свойство родителя.
      */
@@ -236,6 +253,8 @@ final class XamlReader {
         }
         parent.set(new UiProperty(member, owner, value, UiProperty.Form.ELEMENT, child.location()));
     }
+
+    // ------------------------------------------------------------------ text
 
     private UiProperty toProperty(RawAttribute attribute, Scope scope) {
         String qualified = attribute.name;
@@ -291,8 +310,6 @@ final class XamlReader {
         return new UiName(namespace, local, prefix);
     }
 
-    // ------------------------------------------------------------------ attributes
-
     private RawAttribute readAttribute(List<RawAttribute> existing) {
         SourceLocation at = location();
         String name = readName("attribute name");
@@ -332,8 +349,6 @@ final class XamlReader {
         return new RawAttribute(name, value.toString(), at);
     }
 
-    // ------------------------------------------------------------------ text
-
     private void readText(StringBuilder out) {
         while (!eof() && peek() != '<') {
             char c = peek();
@@ -349,23 +364,7 @@ final class XamlReader {
         }
     }
 
-    private static void flushText(UiNode node, StringBuilder text) {
-        if (text.length() == 0) return;
-        node.add(new UiContent.Text(text.toString()));
-        text.setLength(0);
-    }
-
-    /**
-     * Если рядом с текстом есть элементы или комментарии, пробельный текст между ними — это форматирование.
-     */
-    private static void dropFormattingWhitespace(UiNode node, boolean structural) {
-        if (!structural) return;
-        List<UiContent> blank = new ArrayList<>();
-        for (UiContent item : node.content()) {
-            if (item instanceof UiContent.Text text && text.blank()) blank.add(item);
-        }
-        for (UiContent item : blank) node.remove(item);
-    }
+    // ------------------------------------------------------------------ low level
 
     private String readEntity() {
         SourceLocation at = location();
@@ -395,8 +394,6 @@ final class XamlReader {
         advanceTo(semicolon + 1);
         return replacement;
     }
-
-    // ------------------------------------------------------------------ low level
 
     private String readName(String what) {
         int begin = pos;
@@ -449,10 +446,6 @@ final class XamlReader {
 
     private SourceLocation location() {
         return new SourceLocation(line, column);
-    }
-
-    private static UiParseException fail(String message, SourceLocation at) {
-        return new UiParseException(message, at);
     }
 
     private record RawAttribute(String name, String value, SourceLocation location) {

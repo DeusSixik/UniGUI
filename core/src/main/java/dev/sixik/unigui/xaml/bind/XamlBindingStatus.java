@@ -106,6 +106,14 @@ public final class XamlBindingStatus {
                 List.of(new UiDiagnostic(message == null ? "XML binding failed" : message)));
     }
 
+    static String normalizePath(String path) {
+        return path == null ? "" : path.trim();
+    }
+
+    static String typeName(Class<?> type) {
+        return type == null ? "<missing>" : type.getSimpleName();
+    }
+
     /**
      * Возвращает машинно-читаемое состояние binding-а.
      *
@@ -215,13 +223,5 @@ public final class XamlBindingStatus {
          * Binding не удалось создать из-за отсутствия source, несовместимого типа или другой ошибки.
          */
         ERROR
-    }
-
-    static String normalizePath(String path) {
-        return path == null ? "" : path.trim();
-    }
-
-    static String typeName(Class<?> type) {
-        return type == null ? "<missing>" : type.getSimpleName();
     }
 }

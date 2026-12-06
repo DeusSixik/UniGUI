@@ -14,15 +14,16 @@ import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.layout.AbsoluteLayoutEngine;
 import dev.sixik.unigui.impl.layout.SlotLayout;
 import dev.sixik.unigui.widgets.containers.DockSide;
-
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
-import dev.sixik.unigui.widgets.containers.DockPanel;
 
-/** V3-адаптер миграции для последовательного алгоритма стыковки по краям DockPanel. */
+/**
+ * V3-адаптер миграции для последовательного алгоритма стыковки по краям DockPanel.
+ */
 public final class LayoutV3DockAdapter {
     private static final LayoutNodeId ROOT_ID = LayoutNodeId.of("root");
 
@@ -137,7 +138,8 @@ public final class LayoutV3DockAdapter {
                         rect = childRect(child, left, bottom - height, Math.max(0.0f, right - left), height);
                         bottom -= height;
                     }
-                    default -> rect = childRect(child, left, top, Math.max(0.0f, right - left), Math.max(0.0f, bottom - top));
+                    default ->
+                            rect = childRect(child, left, top, Math.max(0.0f, right - left), Math.max(0.0f, bottom - top));
                 }
             }
             addResult(output, widgets, id, child, rect, bounds);

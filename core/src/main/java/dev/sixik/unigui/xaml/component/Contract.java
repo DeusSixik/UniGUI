@@ -23,69 +23,6 @@ public final class Contract {
      * Имя события жизненного цикла: компонент освобождается.
      */
     public static final String DESTRUCT = "Destruct";
-
-    /**
-     * Направление события относительно компонента.
-     */
-    public enum Direction {
-        /**
-         * Событие приходит в компонент (Java или внешний граф вызывает {@code send}).
-         */
-        IN,
-        /**
-         * Компонент сам сообщает наружу (кнопка нажата, товар куплен).
-         */
-        OUT
-    }
-
-    /**
-     * Параметр.
-     *
-     * @param name        имя; совпадает с именем свойства при использовании компонента как тега
-     * @param type        тип
-     * @param defaultText значение по умолчанию текстом или {@code null}, если задан тип по умолчанию
-     * @param value       значение по умолчанию после разбора
-     * @param description подсказка для редактора
-     * @param location    позиция в документе
-     */
-    public record Param(String name, ParamType type, String defaultText, Object value, String description,
-                        SourceLocation location) {
-    }
-
-    /**
-     * Аргумент события.
-     *
-     * @param name имя
-     * @param type тип
-     */
-    public record Arg(String name, ParamType type) {
-    }
-
-    /**
-     * Событие.
-     *
-     * @param name      имя
-     * @param direction направление
-     * @param args      аргументы по порядку объявления
-     * @param coalesce  {@code true}: несколько входящих событий за кадр сливаются в последнее
-     * @param location  позиция в документе
-     */
-    public record Event(String name, Direction direction, List<Arg> args, boolean coalesce,
-                        SourceLocation location) {
-        public Event {
-            args = List.copyOf(args);
-        }
-
-        /**
-         * @param argument имя аргумента
-         * @return аргумент или пусто
-         */
-        public Optional<Arg> arg(String argument) {
-            for (Arg arg : args) if (arg.name().equals(argument)) return Optional.of(arg);
-            return Optional.empty();
-        }
-    }
-
     private final Map<String, Param> params = new LinkedHashMap<>();
     private final Map<String, Param> vars = new LinkedHashMap<>();
     private final Map<String, Event> events = new LinkedHashMap<>();
@@ -167,5 +104,67 @@ public final class Contract {
      */
     public String eventNames() {
         return events.isEmpty() ? "none" : String.join(", ", events.keySet());
+    }
+
+    /**
+     * Направление события относительно компонента.
+     */
+    public enum Direction {
+        /**
+         * Событие приходит в компонент (Java или внешний граф вызывает {@code send}).
+         */
+        IN,
+        /**
+         * Компонент сам сообщает наружу (кнопка нажата, товар куплен).
+         */
+        OUT
+    }
+
+    /**
+     * Параметр.
+     *
+     * @param name        имя; совпадает с именем свойства при использовании компонента как тега
+     * @param type        тип
+     * @param defaultText значение по умолчанию текстом или {@code null}, если задан тип по умолчанию
+     * @param value       значение по умолчанию после разбора
+     * @param description подсказка для редактора
+     * @param location    позиция в документе
+     */
+    public record Param(String name, ParamType type, String defaultText, Object value, String description,
+                        SourceLocation location) {
+    }
+
+    /**
+     * Аргумент события.
+     *
+     * @param name имя
+     * @param type тип
+     */
+    public record Arg(String name, ParamType type) {
+    }
+
+    /**
+     * Событие.
+     *
+     * @param name      имя
+     * @param direction направление
+     * @param args      аргументы по порядку объявления
+     * @param coalesce  {@code true}: несколько входящих событий за кадр сливаются в последнее
+     * @param location  позиция в документе
+     */
+    public record Event(String name, Direction direction, List<Arg> args, boolean coalesce,
+                        SourceLocation location) {
+        public Event {
+            args = List.copyOf(args);
+        }
+
+        /**
+         * @param argument имя аргумента
+         * @return аргумент или пусто
+         */
+        public Optional<Arg> arg(String argument) {
+            for (Arg arg : args) if (arg.name().equals(argument)) return Optional.of(arg);
+            return Optional.empty();
+        }
     }
 }

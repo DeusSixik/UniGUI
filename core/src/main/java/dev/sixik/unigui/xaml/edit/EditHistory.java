@@ -153,6 +153,15 @@ public final class EditHistory {
     }
 
     /**
+     * Забывает всю историю (например, после замены документа целиком).
+     */
+    public void clear() {
+        undo.clear();
+        redo.clear();
+        groupFloor = -1;
+    }
+
+    /**
      * Несколько правок как одна: применяются по порядку, откатываются в обратном.
      */
     private static final class Group implements Edit {
@@ -178,14 +187,5 @@ public final class EditHistory {
         public void undo() {
             for (int i = members.size() - 1; i >= 0; i--) members.get(i).undo();
         }
-    }
-
-    /**
-     * Забывает всю историю (например, после замены документа целиком).
-     */
-    public void clear() {
-        undo.clear();
-        redo.clear();
-        groupFloor = -1;
     }
 }

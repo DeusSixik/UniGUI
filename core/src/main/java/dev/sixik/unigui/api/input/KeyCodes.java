@@ -31,6 +31,7 @@ public final class KeyCodes {
     public static final int HOME = 268;
     public static final int END = 269;
     public static final int MINUS = 45;
+    public static final int SLASH = 47;
     public static final int EQUAL = 61;
     public static final int F1 = 290;
     public static final int F2 = 291;

@@ -17,11 +17,11 @@ public final class CursorResolver {
     /**
      * Определяет курсор.
      *
-     * @param hit виджет под указателем или {@code null}
+     * @param hit    виджет под указателем или {@code null}
      * @param localX X указателя в координатах {@code hit}
      * @param localY Y указателя в координатах {@code hit}
-     * @param rootX X указателя в root-координатах
-     * @param rootY Y указателя в root-координатах
+     * @param rootX  X указателя в root-координатах
+     * @param rootY  Y указателя в root-координатах
      * @return курсор, не {@code null}
      */
     public static MouseCursor resolve(Widget hit, float localX, float localY, float rootX, float rootY) {

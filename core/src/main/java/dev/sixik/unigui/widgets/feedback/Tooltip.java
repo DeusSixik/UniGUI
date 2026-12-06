@@ -1,22 +1,10 @@
 package dev.sixik.unigui.widgets.feedback;
 
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
-import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.FrameContext;
-import dev.sixik.unigui.api.event.EventSubscription;
-import dev.sixik.unigui.api.event.PointerEnteredEvent;
-import dev.sixik.unigui.api.event.PointerEvent;
-import dev.sixik.unigui.api.event.PointerExitedEvent;
-import dev.sixik.unigui.api.event.PointerMovedEvent;
+import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.layout.Overflow;
 import dev.sixik.unigui.api.layout.PositionType;
@@ -26,19 +14,19 @@ import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.RenderContext;
+import dev.sixik.unigui.api.style.Style;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.Visibility;
-import dev.sixik.unigui.api.style.Style;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.impl.layout.AbsoluteLayoutEngine;
+import dev.sixik.unigui.impl.text.TextEngine;
+import dev.sixik.unigui.widgets.WidgetStyles;
+import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
-import dev.sixik.unigui.impl.text.TextEngine;
-import dev.sixik.unigui.impl.layout.AbsoluteLayoutEngine;
 
 import java.util.List;
 import java.util.Objects;
-import dev.sixik.unigui.widgets.containers.Box;
-import dev.sixik.unigui.widgets.WidgetStyles;
 
 @XamlWidget("Tooltip")
 @AiDoc(summary = "Hover-activated informative tooltip box displaying text or RichText formatted content anchored to a widget.")
@@ -75,6 +63,10 @@ public class Tooltip extends Box implements OverlayHostAware {
     private static final float DEFAULT_MAX_WIDTH = 220.0f;
 
     private final MutableColor textColor = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
+    /**
+     * Последняя позиция курсора над якорем в координатах корня окна; нулевой прямоугольник служит «якорем» размещения.
+     */
+    private final MutableRect pointerAnchor = new MutableRect(0.0f, 0.0f, 0.0f, 0.0f);
     private Widget anchor;
     private String text = "";
     private RichText richText = RichText.plain("");
@@ -83,8 +75,6 @@ public class Tooltip extends Box implements OverlayHostAware {
     private EventSubscription anchorMovedSubscription;
     private boolean followPointer;
     private boolean pointerKnown;
-    /** Последняя позиция курсора над якорем в координатах корня окна; нулевой прямоугольник служит «якорем» размещения. */
-    private final MutableRect pointerAnchor = new MutableRect(0.0f, 0.0f, 0.0f, 0.0f);
     private float offsetX = 8.0f;
     private float offsetY = 10.0f;
     private float maxWidth = DEFAULT_MAX_WIDTH;
@@ -93,7 +83,7 @@ public class Tooltip extends Box implements OverlayHostAware {
     private float lastAnchorWidth = Float.NaN;
     private float lastAnchorHeight = Float.NaN;
 
-        @AiDoc(summary = "Constructs an empty Tooltip.")
+    @AiDoc(summary = "Constructs an empty Tooltip.")
     @WikiMethod(summary = "<key:tooltip.method.ctorDefault>")
     public Tooltip() {
         applyComponentStyleDefaults(WidgetStyles.Tooltip.DEFAULT);
@@ -103,6 +93,55 @@ public class Tooltip extends Box implements OverlayHostAware {
                 .maxWidthPercent(100.0f)
                 .overflow(Overflow.HIDDEN));
         textColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
+    }
+
+    @AiDoc(summary = "Constructs a Tooltip anchored to a widget with plain text.")
+    @WikiMethod(summary = "<key:tooltip.method.ctorAnchorText>")
+    public Tooltip(
+            @WikiParameter(description = "<key:tooltip.param.anchor>")
+            Widget anchor,
+            @WikiParameter(description = "<key:tooltip.param.text>")
+            String text
+    ) {
+        this();
+        anchor(anchor);
+        text(text);
+    }
+
+    @AiDoc(summary = "Constructs a Tooltip anchored to a widget with RichText.")
+    @WikiMethod(summary = "<key:tooltip.method.ctorAnchorRich>")
+    public Tooltip(
+            @WikiParameter(description = "<key:tooltip.param.anchor>")
+            Widget anchor,
+            @WikiParameter(description = "<key:tooltip.param.richText>")
+            RichText text
+    ) {
+        this();
+        anchor(anchor);
+        richText(text);
+    }
+
+    private static boolean isAnchorHovered(Widget anchor) {
+        if (anchor == null || anchor.visibility() != Visibility.VISIBLE) return false;
+        if (anchor.hovered()) return true;
+        for (Widget child : anchor.children()) {
+            if (isAnchorHovered(child)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Якорь и все его предки должны быть VISIBLE. Без этого тултип зависает:
+     * при сворачивании якоря (фильтр поиска, скрытие панели) PointerExited
+     * не прилетает, флаг hovered остаётся, и тултип висит над пустым местом.
+     */
+    private static boolean isEffectivelyVisible(Widget widget) {
+        Widget current = widget;
+        while (current != null) {
+            if (current.visibility() != Visibility.VISIBLE) return false;
+            current = current.parent();
+        }
+        return true;
     }
 
     /**
@@ -125,40 +164,14 @@ public class Tooltip extends Box implements OverlayHostAware {
         return STYLE_TYPE;
     }
 
-        @AiDoc(summary = "Constructs a Tooltip anchored to a widget with plain text.")
-    @WikiMethod(summary = "<key:tooltip.method.ctorAnchorText>")
-    public Tooltip(
-            @WikiParameter(description = "<key:tooltip.param.anchor>")
-            Widget anchor,
-            @WikiParameter(description = "<key:tooltip.param.text>")
-            String text
-    ) {
-        this();
-        anchor(anchor);
-        text(text);
-    }
-
-        @AiDoc(summary = "Constructs a Tooltip anchored to a widget with RichText.")
-    @WikiMethod(summary = "<key:tooltip.method.ctorAnchorRich>")
-    public Tooltip(
-            @WikiParameter(description = "<key:tooltip.param.anchor>")
-            Widget anchor,
-            @WikiParameter(description = "<key:tooltip.param.richText>")
-            RichText text
-    ) {
-        this();
-        anchor(anchor);
-        richText(text);
-    }
-
-        @AiDoc(summary = "Returns the anchor widget this tooltip observes.")
+    @AiDoc(summary = "Returns the anchor widget this tooltip observes.")
     @WikiMethod(summary = "<key:tooltip.method.anchorGet>")
     @WikiReturn("<key:tooltip.return.anchor>")
     public Widget anchor() {
         return anchor;
     }
 
-        @AiDoc(summary = "Sets the anchor widget this tooltip observes.")
+    @AiDoc(summary = "Sets the anchor widget this tooltip observes.")
     @WikiMethod(summary = "<key:tooltip.method.anchorSet>")
     @WikiReturn("<key:tooltip.return.this>")
     public Tooltip anchor(
@@ -178,7 +191,7 @@ public class Tooltip extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Returns the tooltip plain text.")
+    @AiDoc(summary = "Returns the tooltip plain text.")
     @WikiMethod(summary = "<key:tooltip.method.textGet>")
     @WikiReturn("<key:tooltip.return.text>")
     public String text() {
@@ -186,7 +199,7 @@ public class Tooltip extends Box implements OverlayHostAware {
     }
 
     @XamlProperty(value = "text", category = "Content", defaultValue = "", description = "Plain tooltip text.")
-        @AiDoc(summary = "Sets the tooltip plain text.")
+    @AiDoc(summary = "Sets the tooltip plain text.")
     @WikiMethod(summary = "<key:tooltip.method.textSet>")
     @WikiReturn("<key:tooltip.return.this>")
     public Tooltip text(
@@ -202,14 +215,14 @@ public class Tooltip extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Returns the formatted RichText content.")
+    @AiDoc(summary = "Returns the formatted RichText content.")
     @WikiMethod(summary = "<key:tooltip.method.richTextGet>")
     @WikiReturn("<key:tooltip.return.richText>")
     public RichText richText() {
         return richText;
     }
 
-        @AiDoc(summary = "Sets the formatted RichText content.")
+    @AiDoc(summary = "Sets the formatted RichText content.")
     @WikiMethod(summary = "<key:tooltip.method.richTextSet>")
     @WikiReturn("<key:tooltip.return.this>")
     public Tooltip richText(
@@ -224,7 +237,7 @@ public class Tooltip extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Sets cursor displacement offset in UI pixels.")
+    @AiDoc(summary = "Sets cursor displacement offset in UI pixels.")
     @WikiMethod(summary = "<key:tooltip.method.offset>")
     @WikiReturn("<key:tooltip.return.this>")
     public Tooltip offset(
@@ -271,7 +284,7 @@ public class Tooltip extends Box implements OverlayHostAware {
         return followPointer;
     }
 
-        @AiDoc(summary = "Returns the maximum tooltip wrap width.")
+    @AiDoc(summary = "Returns the maximum tooltip wrap width.")
     @WikiMethod(summary = "<key:tooltip.method.maxWidthGet>")
     @WikiReturn("<key:tooltip.return.maxWidth>")
     public float maxWidth() {
@@ -279,7 +292,7 @@ public class Tooltip extends Box implements OverlayHostAware {
     }
 
     @XamlProperty(value = "maxWidth", category = "Layout", defaultValue = "220", description = "Maximum tooltip width in UI pixels.")
-        @AiDoc(summary = "Sets the maximum tooltip wrap width.")
+    @AiDoc(summary = "Sets the maximum tooltip wrap width.")
     @WikiMethod(summary = "<key:tooltip.method.maxWidthSet>")
     @WikiReturn("<key:tooltip.return.this>")
     public Tooltip maxWidth(
@@ -293,42 +306,19 @@ public class Tooltip extends Box implements OverlayHostAware {
         return this;
     }
 
-        @AiDoc(summary = "Returns the mutable text foreground color.")
+    @AiDoc(summary = "Returns the mutable text foreground color.")
     @WikiMethod(summary = "<key:tooltip.method.textColor>")
     @WikiReturn("<key:tooltip.return.textColor>")
     public MutableColor textColor() {
         return textColor;
     }
 
-        @AiDoc(summary = "Returns true if the tooltip is currently visible.")
+    @AiDoc(summary = "Returns true if the tooltip is currently visible.")
     @WikiMethod(summary = "<key:tooltip.method.showing>")
     @WikiReturn("<key:tooltip.return.showing>")
     public boolean showing() {
         return visibility() == Visibility.VISIBLE && anchor != null && isAnchorHovered(anchor)
                 && isEffectivelyVisible(anchor) && !text.isEmpty();
-    }
-
-    private static boolean isAnchorHovered(Widget anchor) {
-        if (anchor == null || anchor.visibility() != Visibility.VISIBLE) return false;
-        if (anchor.hovered()) return true;
-        for (Widget child : anchor.children()) {
-            if (isAnchorHovered(child)) return true;
-        }
-        return false;
-    }
-
-    /**
-     * Якорь и все его предки должны быть VISIBLE. Без этого тултип зависает:
-     * при сворачивании якоря (фильтр поиска, скрытие панели) PointerExited
-     * не прилетает, флаг hovered остаётся, и тултип висит над пустым местом.
-     */
-    private static boolean isEffectivelyVisible(Widget widget) {
-        Widget current = widget;
-        while (current != null) {
-            if (current.visibility() != Visibility.VISIBLE) return false;
-            current = current.parent();
-        }
-        return true;
     }
 
     @Override
@@ -370,7 +360,7 @@ public class Tooltip extends Box implements OverlayHostAware {
     }
 
     @Override
-        @AiDoc(summary = "Clamps and positions the tooltip relative to pointer within host bounds.")
+    @AiDoc(summary = "Clamps and positions the tooltip relative to pointer within host bounds.")
     @WikiMethod(summary = "<key:tooltip.method.arrangeInHost>")
     public void arrangeInHost(
             @WikiParameter(description = "<key:tooltip.param.bounds>")

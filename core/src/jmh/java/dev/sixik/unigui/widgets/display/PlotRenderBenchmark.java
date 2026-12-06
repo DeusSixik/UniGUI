@@ -5,16 +5,7 @@ import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.render.DrawList;
 import dev.sixik.unigui.impl.render.DefaultRenderContext;
 import dev.sixik.unigui.widgets.graph.GraphView;
-import org.openjdk.jmh.annotations.Benchmark;
-import org.openjdk.jmh.annotations.BenchmarkMode;
-import org.openjdk.jmh.annotations.Fork;
-import org.openjdk.jmh.annotations.Measurement;
-import org.openjdk.jmh.annotations.Mode;
-import org.openjdk.jmh.annotations.OutputTimeUnit;
-import org.openjdk.jmh.annotations.Scope;
-import org.openjdk.jmh.annotations.Setup;
-import org.openjdk.jmh.annotations.State;
-import org.openjdk.jmh.annotations.Warmup;
+import org.openjdk.jmh.annotations.*;
 
 import java.util.concurrent.TimeUnit;
 
@@ -34,11 +25,17 @@ import java.util.concurrent.TimeUnit;
 @Measurement(iterations = 5, time = 1)
 @Fork(1)
 public class PlotRenderBenchmark {
-    /** Число точек линии: типичный график телеметрии за минуту с шагом в секунду. */
+    /**
+     * Число точек линии: типичный график телеметрии за минуту с шагом в секунду.
+     */
     private static final int LINE_POINTS = 60;
-    /** Число столбцов гистограммы. */
+    /**
+     * Число столбцов гистограммы.
+     */
     private static final int BARS = 24;
-    /** Число узлов диаграммы связей. */
+    /**
+     * Число узлов диаграммы связей.
+     */
     private static final int NODES = 30;
 
     private Sparkline sparkline;
@@ -48,7 +45,14 @@ public class PlotRenderBenchmark {
     private DrawList list;
     private DefaultRenderContext context;
 
-    /** Создаёт виджеты, раскладывает их и рисует один кадр, чтобы кэши раскладки были прогреты. */
+    private static void layout(dev.sixik.unigui.api.widget.Widget widget, float width, float height) {
+        widget.measure(new LayoutContext(width, height));
+        widget.arrange(new MutableRect(0.0f, 0.0f, width, height));
+    }
+
+    /**
+     * Создаёт виджеты, раскладывает их и рисует один кадр, чтобы кэши раскладки были прогреты.
+     */
     @Setup
     public void setup() {
         float[] series = new float[LINE_POINTS];
@@ -76,11 +80,6 @@ public class PlotRenderBenchmark {
         renderAll();
     }
 
-    private static void layout(dev.sixik.unigui.api.widget.Widget widget, float width, float height) {
-        widget.measure(new LayoutContext(width, height));
-        widget.arrange(new MutableRect(0.0f, 0.0f, width, height));
-    }
-
     private void renderAll() {
         list.clear();
         sparkline.render(context);
@@ -89,7 +88,9 @@ public class PlotRenderBenchmark {
         graph.render(context);
     }
 
-    /** Кадр Sparkline из 60 точек: заливка, линия, маркеры экстремумов. */
+    /**
+     * Кадр Sparkline из 60 точек: заливка, линия, маркеры экстремумов.
+     */
     @Benchmark
     public int sparklineFrame() {
         list.clear();
@@ -97,7 +98,9 @@ public class PlotRenderBenchmark {
         return list.commands().size();
     }
 
-    /** Кадр линейного Chart: сетка, подписи осей и ряд. */
+    /**
+     * Кадр линейного Chart: сетка, подписи осей и ряд.
+     */
     @Benchmark
     public int lineChartFrame() {
         list.clear();
@@ -105,7 +108,9 @@ public class PlotRenderBenchmark {
         return list.commands().size();
     }
 
-    /** Кадр столбчатого Chart из 24 столбцов с подписями значений. */
+    /**
+     * Кадр столбчатого Chart из 24 столбцов с подписями значений.
+     */
     @Benchmark
     public int barChartFrame() {
         list.clear();
@@ -113,7 +118,9 @@ public class PlotRenderBenchmark {
         return list.commands().size();
     }
 
-    /** Кадр GraphView из 30 узлов и 58 рёбер со стрелками и подписями. */
+    /**
+     * Кадр GraphView из 30 узлов и 58 рёбер со стрелками и подписями.
+     */
     @Benchmark
     public int graphFrame() {
         list.clear();

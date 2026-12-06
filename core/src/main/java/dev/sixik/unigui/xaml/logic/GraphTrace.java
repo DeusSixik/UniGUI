@@ -25,46 +25,20 @@ public final class GraphTrace implements GraphExecutor.Trace {
      * Предел шагов в одном запуске.
      */
     public static final int MAX_STEPS = 500;
-
-    /**
-     * Один шаг.
-     *
-     * @param nodeId        идентификатор ноды
-     * @param type          тип ноды
-     * @param pure          {@code true} для чистой ноды, вычисленной по запросу
-     * @param outputs       выданные значения данных в виде текста
-     * @param continuations выходы потока, по которым пошло исполнение
-     */
-    public record Step(String nodeId, String type, boolean pure, Map<String, String> outputs,
-                       List<String> continuations) {
-        public Step {
-            outputs = Map.copyOf(outputs);
-            continuations = List.copyOf(continuations);
-        }
-    }
-
-    /**
-     * Один запуск графа.
-     *
-     * @param entry      идентификатор ноды, с которой начался запуск
-     * @param steps      шаги по порядку
-     * @param error      ошибка запуска или пустая строка
-     * @param failedNode нода, на которой запуск упал, или пустая строка
-     */
-    public record Run(String entry, List<Step> steps, String error, String failedNode) {
-        public Run {
-            steps = List.copyOf(steps);
-            error = error == null ? "" : error;
-            failedNode = failedNode == null ? "" : failedNode;
-        }
-    }
-
     private final List<Run> runs = new ArrayList<>();
     private final List<Runnable> listeners = new ArrayList<>();
     private String entry;
     private List<Step> steps;
     private String failedNode = "";
     private int depth;
+
+    /**
+     * Ключ поведения имеет вид {@code тип#идентификатор}; в записи нужен только тип.
+     */
+    private static String baseType(String behaviorKey) {
+        int hash = behaviorKey.indexOf('#');
+        return hash < 0 ? behaviorKey : behaviorKey.substring(0, hash);
+    }
 
     /**
      * Начинает запуск.
@@ -106,14 +80,6 @@ public final class GraphTrace implements GraphExecutor.Trace {
     }
 
     /**
-     * Ключ поведения имеет вид {@code тип#идентификатор}; в записи нужен только тип.
-     */
-    private static String baseType(String behaviorKey) {
-        int hash = behaviorKey.indexOf('#');
-        return hash < 0 ? behaviorKey : behaviorKey.substring(0, hash);
-    }
-
-    /**
      * @return запуски от старых к новым
      */
     public List<Run> runs() {
@@ -142,5 +108,38 @@ public final class GraphTrace implements GraphExecutor.Trace {
      */
     public void onChange(Runnable listener) {
         listeners.add(listener);
+    }
+
+    /**
+     * Один шаг.
+     *
+     * @param nodeId        идентификатор ноды
+     * @param type          тип ноды
+     * @param pure          {@code true} для чистой ноды, вычисленной по запросу
+     * @param outputs       выданные значения данных в виде текста
+     * @param continuations выходы потока, по которым пошло исполнение
+     */
+    public record Step(String nodeId, String type, boolean pure, Map<String, String> outputs,
+                       List<String> continuations) {
+        public Step {
+            outputs = Map.copyOf(outputs);
+            continuations = List.copyOf(continuations);
+        }
+    }
+
+    /**
+     * Один запуск графа.
+     *
+     * @param entry      идентификатор ноды, с которой начался запуск
+     * @param steps      шаги по порядку
+     * @param error      ошибка запуска или пустая строка
+     * @param failedNode нода, на которой запуск упал, или пустая строка
+     */
+    public record Run(String entry, List<Step> steps, String error, String failedNode) {
+        public Run {
+            steps = List.copyOf(steps);
+            error = error == null ? "" : error;
+            failedNode = failedNode == null ? "" : failedNode;
+        }
     }
 }

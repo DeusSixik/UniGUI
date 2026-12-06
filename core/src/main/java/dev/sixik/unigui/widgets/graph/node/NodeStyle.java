@@ -43,6 +43,10 @@ public class NodeStyle {
     public NodeStyle() {
     }
 
+    private static float positive(float value, float fallback) {
+        return Float.isFinite(value) && value > 0.0f ? value : fallback;
+    }
+
     /**
      * @return независимая копия
      */
@@ -191,9 +195,5 @@ public class NodeStyle {
     public NodeStyle minWidth(float minWidth) {
         this.minWidth = positive(minWidth, this.minWidth);
         return this;
-    }
-
-    private static float positive(float value, float fallback) {
-        return Float.isFinite(value) && value > 0.0f ? value : fallback;
     }
 }

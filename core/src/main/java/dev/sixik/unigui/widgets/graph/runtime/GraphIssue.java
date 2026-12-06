@@ -14,6 +14,12 @@ import dev.sixik.unigui.api.docs.WikiSection;
 @WikiPage(title = "GraphIssue", slug = "graph-issue", category = "<key:graph.runtime.category>", summary = "<key:graph.issue.summary>")
 @WikiSection(title = "<key:wiki.section.overview.title>", markdown = "<key:graph.issue.overview>", order = 10)
 public record GraphIssue(Severity severity, String itemId, String portId, String message) {
+    public GraphIssue {
+        itemId = itemId == null ? "" : itemId;
+        portId = portId == null ? "" : portId;
+        message = message == null ? "" : message;
+    }
+
     /**
      * Серьёзность проблемы.
      */
@@ -26,11 +32,5 @@ public record GraphIssue(Severity severity, String itemId, String portId, String
          * Граф исполнить нельзя или он завершится ошибкой.
          */
         ERROR
-    }
-
-    public GraphIssue {
-        itemId = itemId == null ? "" : itemId;
-        portId = portId == null ? "" : portId;
-        message = message == null ? "" : message;
     }
 }

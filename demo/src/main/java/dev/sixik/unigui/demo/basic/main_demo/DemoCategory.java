@@ -116,6 +116,14 @@ abstract class DemoCategory {
                     draw.line(x + width - 8.0f, cy - 1.0f, x + width - 5.5f, cy + 1.5f, stroke);
                     draw.line(x + width - 5.5f, cy + 1.5f, x + width - 3.0f, cy - 1.0f, stroke);
                 }
+                case "code-editor" -> {
+                    // </>: две угловые скобки и косая черта
+                    draw.line(x + 5.0f, y + 4.0f, x + 1.5f, cy, stroke);
+                    draw.line(x + 1.5f, cy, x + 5.0f, y + height - 4.0f, stroke);
+                    draw.line(x + width - 5.0f, y + 4.0f, x + width - 1.5f, cy, stroke);
+                    draw.line(x + width - 1.5f, cy, x + width - 5.0f, y + height - 4.0f, stroke);
+                    draw.line(cx + 1.5f, y + 2.5f, cx - 1.5f, y + height - 2.5f, stroke);
+                }
                 case "typography" -> {
                     draw.line(x + 2.0f, y + height - 2.0f, cx, y + 2.0f, stroke);
                     draw.line(cx, y + 2.0f, x + width - 2.0f, y + height - 2.0f, stroke);

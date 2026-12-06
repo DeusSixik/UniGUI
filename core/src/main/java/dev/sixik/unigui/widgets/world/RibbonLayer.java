@@ -1,23 +1,10 @@
 package dev.sixik.unigui.widgets.world;
 
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
-import dev.sixik.unigui.api.render.DrawMesh;
-import dev.sixik.unigui.api.render.DrawPoint;
-import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.render.RibbonMesh;
-import dev.sixik.unigui.api.render.RibbonOptions;
-import dev.sixik.unigui.api.render.TextureHandle;
+import dev.sixik.unigui.api.render.*;
 import dev.sixik.unigui.api.viewport.ViewportPoint;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
@@ -84,23 +71,45 @@ public final class RibbonLayer implements WorldLayer {
      * mesh, а {@link DrawMesh#isEmpty()} в render отсекает draw-команду.</p>
      */
     private static final DrawMesh EMPTY_MESH = new DrawMesh(List.of());
-    /** Путь ленты в мировых координатах. */
+    /**
+     * Путь ленты в мировых координатах.
+     */
     private final ObjectArrayList<ViewportPoint> path = new ObjectArrayList<>();
-    /** Ревизия пути: растёт при каждом изменении точек, инвалидирует кэш mesh. */
-    private long pathRevision;
-    /** Кэшированный world-space bbox пути: minX; NaN — bbox не посчитан. */
-    private float pathMinX = Float.NaN;
-    /** Кэшированный world-space bbox пути: minY. */
-    private float pathMinY;
-    /** Кэшированный world-space bbox пути: maxX. */
-    private float pathMaxX;
-    /** Кэшированный world-space bbox пути: maxY. */
-    private float pathMaxY;
-    /** Текстура ленты; {@code null} даёт сплошную цветную ленту. */
-    private TextureHandle texture;
-    /** Tint-цвет вершин ленты. */
+    /**
+     * Tint-цвет вершин ленты.
+     */
     private final MutableColor tint = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
-    /** Копия tint на момент кэширования mesh; {@code null} — кэш пуст. */
+    /**
+     * Переиспользуемый список точек проекции для билдера mesh.
+     */
+    private final ObjectArrayList<DrawPoint> projectionPoints = new ObjectArrayList<>();
+    /**
+     * Ревизия пути: растёт при каждом изменении точек, инвалидирует кэш mesh.
+     */
+    private long pathRevision;
+    /**
+     * Кэшированный world-space bbox пути: minX; NaN — bbox не посчитан.
+     */
+    private float pathMinX = Float.NaN;
+    /**
+     * Кэшированный world-space bbox пути: minY.
+     */
+    private float pathMinY;
+    /**
+     * Кэшированный world-space bbox пути: maxX.
+     */
+    private float pathMaxX;
+    /**
+     * Кэшированный world-space bbox пути: maxY.
+     */
+    private float pathMaxY;
+    /**
+     * Текстура ленты; {@code null} даёт сплошную цветную ленту.
+     */
+    private TextureHandle texture;
+    /**
+     * Копия tint на момент кэширования mesh; {@code null} — кэш пуст.
+     */
     private MutableColor cachedTint;
     /**
      * Кэшированный mesh спроецированной ленты.
@@ -109,7 +118,9 @@ public final class RibbonLayer implements WorldLayer {
      * {@link #EMPTY_MESH} — лента невидима, хит без draw-команды.</p>
      */
     private DrawMesh cachedMesh;
-    /** Ревизия пути, для которой построен кэш. */
+    /**
+     * Ревизия пути, для которой построен кэш.
+     */
     private long cachedPathRevision = -1L;
     /**
      * Параметры ленты на момент кэширования.
@@ -119,37 +130,65 @@ public final class RibbonLayer implements WorldLayer {
      * и точное сравнение консистентно с width/tile ниже.</p>
      */
     private RibbonOptions cachedOptions;
-    /** Ширина ленты в мировых единицах на момент кэширования. */
+    /**
+     * Ширина ленты в мировых единицах на момент кэширования.
+     */
     private float cachedWidth = Float.NaN;
-    /** Длина тайла в мировых единицах на момент кэширования. */
+    /**
+     * Длина тайла в мировых единицах на момент кэширования.
+     */
     private float cachedTextureLength = Float.NaN;
-    /** X viewport'а на момент кэширования. */
+    /**
+     * X viewport'а на момент кэширования.
+     */
     private float cachedViewportX = Float.NaN;
-    /** Y viewport'а на момент кэширования. */
+    /**
+     * Y viewport'а на момент кэширования.
+     */
     private float cachedViewportY = Float.NaN;
-    /** Zoom viewport'а на момент кэширования. */
+    /**
+     * Zoom viewport'а на момент кэширования.
+     */
     private float cachedViewportZoom = Float.NaN;
-    /** X layout-bounds canvas'а на момент кэширования. */
+    /**
+     * X layout-bounds canvas'а на момент кэширования.
+     */
     private float cachedCanvasX = Float.NaN;
-    /** Y layout-bounds canvas'а на момент кэширования. */
+    /**
+     * Y layout-bounds canvas'а на момент кэширования.
+     */
     private float cachedCanvasY = Float.NaN;
-    /** Ширина layout-bounds canvas'а на момент кэширования. */
+    /**
+     * Ширина layout-bounds canvas'а на момент кэширования.
+     */
     private float cachedCanvasWidth = Float.NaN;
-    /** Высота layout-bounds canvas'а на момент кэширования. */
+    /**
+     * Высота layout-bounds canvas'а на момент кэширования.
+     */
     private float cachedCanvasHeight = Float.NaN;
-    /** Переиспользуемый буфер проекции пути в root-space (пары x/y). */
+    /**
+     * Переиспользуемый буфер проекции пути в root-space (пары x/y).
+     */
     private float[] projectionBuffer = new float[32];
-    /** Переиспользуемый список точек проекции для билдера mesh. */
-    private final ObjectArrayList<DrawPoint> projectionPoints = new ObjectArrayList<>();
-    /** Число хитов кэша mesh (диагностика). */
+    /**
+     * Число хитов кэша mesh (диагностика).
+     */
     private long cacheHits;
-    /** Число ребилдов кэша mesh (диагностика). */
+    /**
+     * Число ребилдов кэша mesh (диагностика).
+     */
     private long cacheRebuilds;
-    /** Ширина ленты в мировых единицах. */
+    /**
+     * Ширина ленты в мировых единицах.
+     */
     private float width = 8.0f;
-    /** Длина одного текстурного тайла в мировых единицах. */
+    /**
+     * Длина одного текстурного тайла в мировых единицах.
+     */
     private float textureLength = 32.0f;
-    /** Параметры генерации ленты. */
+    /**
+     * Параметры генерации ленты.
+     */
     private RibbonOptions options = RibbonOptions.defaults();
 
     /**
@@ -157,7 +196,7 @@ public final class RibbonLayer implements WorldLayer {
      *
      * @return handle текстуры или {@code null} для сплошной цветной ленты
      */
-        @AiDoc(summary = "Returns the texture handle applied to this ribbon, or null for solid color fill.")
+    @AiDoc(summary = "Returns the texture handle applied to this ribbon, or null for solid color fill.")
     @WikiMethod(summary = "<key:ribbon.layer.method.textureGet>")
     @WikiReturn("<key:ribbon.layer.return.texture>")
     public TextureHandle texture() {
@@ -170,7 +209,7 @@ public final class RibbonLayer implements WorldLayer {
      * @param texture handle текстуры или {@code null} для сплошной заливки
      * @return этот слой для fluent-настройки
      */
-        @AiDoc(summary = "Sets the texture applied to this ribbon.")
+    @AiDoc(summary = "Sets the texture applied to this ribbon.")
     @WikiMethod(summary = "<key:ribbon.layer.method.textureSet>")
     @WikiReturn("<key:ribbon.layer.return.this>")
     public RibbonLayer texture(
@@ -189,7 +228,7 @@ public final class RibbonLayer implements WorldLayer {
      *
      * @return изменяемый цвет
      */
-        @AiDoc(summary = "Returns the mutable vertex tint color of the ribbon.")
+    @AiDoc(summary = "Returns the mutable vertex tint color of the ribbon.")
     @WikiMethod(summary = "<key:ribbon.layer.method.tintGet>")
     @WikiReturn("<key:ribbon.layer.return.mutableColor>")
     public MutableColor tint() {
@@ -202,7 +241,7 @@ public final class RibbonLayer implements WorldLayer {
      * @param tint новый цвет; {@code null} игнорируется
      * @return этот слой для fluent-настройки
      */
-        @AiDoc(summary = "Sets the vertex tint color of the ribbon.")
+    @AiDoc(summary = "Sets the vertex tint color of the ribbon.")
     @WikiMethod(summary = "<key:ribbon.layer.method.tintSet>")
     @WikiReturn("<key:ribbon.layer.return.this>")
     public RibbonLayer tint(
@@ -221,7 +260,7 @@ public final class RibbonLayer implements WorldLayer {
      *
      * @return ширина мира
      */
-        @AiDoc(summary = "Returns the ribbon width in world units.")
+    @AiDoc(summary = "Returns the ribbon width in world units.")
     @WikiMethod(summary = "<key:ribbon.layer.method.widthGet>")
     @WikiReturn("<key:ribbon.layer.return.dimension>")
     public float width() {
@@ -237,7 +276,7 @@ public final class RibbonLayer implements WorldLayer {
      * @param width ширина; неположительные значения дают невидимую ленту
      * @return этот слой для fluent-настройки
      */
-        @AiDoc(summary = "Sets the ribbon width in world units.")
+    @AiDoc(summary = "Sets the ribbon width in world units.")
     @WikiMethod(summary = "<key:ribbon.layer.method.widthSet>")
     @WikiReturn("<key:ribbon.layer.return.this>")
     public RibbonLayer width(
@@ -256,7 +295,7 @@ public final class RibbonLayer implements WorldLayer {
      *
      * @return длина тайла
      */
-        @AiDoc(summary = "Returns the world-space distance corresponding to one full texture tile repeat.")
+    @AiDoc(summary = "Returns the world-space distance corresponding to one full texture tile repeat.")
     @WikiMethod(summary = "<key:ribbon.layer.method.textureLengthGet>")
     @WikiReturn("<key:ribbon.layer.return.dimension>")
     public float textureLength() {
@@ -269,7 +308,7 @@ public final class RibbonLayer implements WorldLayer {
      * @param textureLength длина тайла вдоль пути
      * @return этот слой для fluent-настройки
      */
-        @AiDoc(summary = "Sets the world-space distance for one full texture tile repeat.")
+    @AiDoc(summary = "Sets the world-space distance for one full texture tile repeat.")
     @WikiMethod(summary = "<key:ribbon.layer.method.textureLengthSet>")
     @WikiReturn("<key:ribbon.layer.return.this>")
     public RibbonLayer textureLength(
@@ -288,7 +327,7 @@ public final class RibbonLayer implements WorldLayer {
      *
      * @return текущий immutable options-объект
      */
-        @AiDoc(summary = "Returns the active ribbon generation options.")
+    @AiDoc(summary = "Returns the active ribbon generation options.")
     @WikiMethod(summary = "<key:ribbon.layer.method.optionsGet>")
     @WikiReturn("<key:ribbon.layer.return.options>")
     public RibbonOptions options() {
@@ -301,7 +340,7 @@ public final class RibbonLayer implements WorldLayer {
      * @param options новые параметры; {@code null} означает {@link RibbonOptions#defaults()}
      * @return этот слой для fluent-настройки
      */
-        @AiDoc(summary = "Sets the ribbon generation options.")
+    @AiDoc(summary = "Sets the ribbon generation options.")
     @WikiMethod(summary = "<key:ribbon.layer.method.optionsSet>")
     @WikiReturn("<key:ribbon.layer.return.this>")
     public RibbonLayer options(
@@ -321,7 +360,7 @@ public final class RibbonLayer implements WorldLayer {
      *
      * @return лимит в половинах ширины
      */
-        @AiDoc(summary = "Returns the miter join bevel threshold.")
+    @AiDoc(summary = "Returns the miter join bevel threshold.")
     @WikiMethod(summary = "<key:ribbon.layer.method.miterLimitGet>")
     @WikiReturn("<key:ribbon.layer.return.dimension>")
     public float miterLimit() {
@@ -334,7 +373,7 @@ public final class RibbonLayer implements WorldLayer {
      * @param miterLimit лимит в половинах ширины ленты
      * @return этот слой для fluent-настройки
      */
-        @AiDoc(summary = "Sets the miter join bevel threshold.")
+    @AiDoc(summary = "Sets the miter join bevel threshold.")
     @WikiMethod(summary = "<key:ribbon.layer.method.miterLimitSet>")
     @WikiReturn("<key:ribbon.layer.return.this>")
     public RibbonLayer miterLimit(
@@ -349,7 +388,7 @@ public final class RibbonLayer implements WorldLayer {
      *
      * @return {@code true}, если конец соединяется с началом
      */
-        @AiDoc(summary = "Returns true if the ribbon path forms a closed loop.")
+    @AiDoc(summary = "Returns true if the ribbon path forms a closed loop.")
     @WikiMethod(summary = "<key:ribbon.layer.method.closedGet>")
     @WikiReturn("<key:ribbon.layer.return.flag>")
     public boolean closed() {
@@ -362,7 +401,7 @@ public final class RibbonLayer implements WorldLayer {
      * @param closed {@code true} для замкнутого контура
      * @return этот слой для fluent-настройки
      */
-        @AiDoc(summary = "Configures whether the ribbon path connects its end back to its start.")
+    @AiDoc(summary = "Configures whether the ribbon path connects its end back to its start.")
     @WikiMethod(summary = "<key:ribbon.layer.method.closedSet>")
     @WikiReturn("<key:ribbon.layer.return.this>")
     public RibbonLayer closed(
@@ -377,7 +416,7 @@ public final class RibbonLayer implements WorldLayer {
      *
      * @return {@code true}, если {@code u} идёт вдоль пути, а {@code v} — поперёк
      */
-        @AiDoc(summary = "Returns true if U and V texture axes are swapped.")
+    @AiDoc(summary = "Returns true if U and V texture axes are swapped.")
     @WikiMethod(summary = "<key:ribbon.layer.method.swapUvGet>")
     @WikiReturn("<key:ribbon.layer.return.flag>")
     public boolean swapUv() {
@@ -393,7 +432,7 @@ public final class RibbonLayer implements WorldLayer {
      * @param swapUv {@code true}, чтобы поменять U и V местами
      * @return этот слой для fluent-настройки
      */
-        @AiDoc(summary = "Configures swapping of U and V texture axes.")
+    @AiDoc(summary = "Configures swapping of U and V texture axes.")
     @WikiMethod(summary = "<key:ribbon.layer.method.swapUvSet>")
     @WikiReturn("<key:ribbon.layer.return.this>")
     public RibbonLayer swapUv(
@@ -408,7 +447,7 @@ public final class RibbonLayer implements WorldLayer {
      *
      * @return {@code true}, если U отражается
      */
-        @AiDoc(summary = "Returns true if the horizontal U texture coordinate is inverted.")
+    @AiDoc(summary = "Returns true if the horizontal U texture coordinate is inverted.")
     @WikiMethod(summary = "<key:ribbon.layer.method.flipUGet>")
     @WikiReturn("<key:ribbon.layer.return.flag>")
     public boolean flipU() {
@@ -421,7 +460,7 @@ public final class RibbonLayer implements WorldLayer {
      * @param flipU {@code true}, чтобы отразить U
      * @return этот слой для fluent-настройки
      */
-        @AiDoc(summary = "Configures horizontal inversion of the texture U coordinate.")
+    @AiDoc(summary = "Configures horizontal inversion of the texture U coordinate.")
     @WikiMethod(summary = "<key:ribbon.layer.method.flipUSet>")
     @WikiReturn("<key:ribbon.layer.return.this>")
     public RibbonLayer flipU(
@@ -436,7 +475,7 @@ public final class RibbonLayer implements WorldLayer {
      *
      * @return {@code true}, если V отражается
      */
-        @AiDoc(summary = "Returns true if the vertical V texture coordinate is inverted.")
+    @AiDoc(summary = "Returns true if the vertical V texture coordinate is inverted.")
     @WikiMethod(summary = "<key:ribbon.layer.method.flipVGet>")
     @WikiReturn("<key:ribbon.layer.return.flag>")
     public boolean flipV() {
@@ -452,7 +491,7 @@ public final class RibbonLayer implements WorldLayer {
      * @param flipV {@code true}, чтобы отразить V
      * @return этот слой для fluent-настройки
      */
-        @AiDoc(summary = "Configures vertical inversion of the texture V coordinate.")
+    @AiDoc(summary = "Configures vertical inversion of the texture V coordinate.")
     @WikiMethod(summary = "<key:ribbon.layer.method.flipVSet>")
     @WikiReturn("<key:ribbon.layer.return.this>")
     public RibbonLayer flipV(
@@ -467,7 +506,7 @@ public final class RibbonLayer implements WorldLayer {
      *
      * @return {@code true}, если стыки включены
      */
-        @AiDoc(summary = "Returns true if rounded joint filler dots are rendered at path vertices.")
+    @AiDoc(summary = "Returns true if rounded joint filler dots are rendered at path vertices.")
     @WikiMethod(summary = "<key:ribbon.layer.method.jointDotsGet>")
     @WikiReturn("<key:ribbon.layer.return.flag>")
     public boolean jointDots() {
@@ -483,7 +522,7 @@ public final class RibbonLayer implements WorldLayer {
      * @param jointDots {@code true}, чтобы рисовать диски на стыках
      * @return этот слой для fluent-настройки
      */
-        @AiDoc(summary = "Configures rendering of rounded joint filler dots at path vertices.")
+    @AiDoc(summary = "Configures rendering of rounded joint filler dots at path vertices.")
     @WikiMethod(summary = "<key:ribbon.layer.method.jointDotsSet>")
     @WikiReturn("<key:ribbon.layer.return.this>")
     public RibbonLayer jointDots(
@@ -498,7 +537,7 @@ public final class RibbonLayer implements WorldLayer {
      *
      * @return число сегментов; {@code 0} означает авто-подбор по радиусу
      */
-        @AiDoc(summary = "Returns the segment count used for rounded joint circles.")
+    @AiDoc(summary = "Returns the segment count used for rounded joint circles.")
     @WikiMethod(summary = "<key:ribbon.layer.method.jointSegmentsGet>")
     @WikiReturn("<key:ribbon.layer.return.count>")
     public int jointSegments() {
@@ -511,7 +550,7 @@ public final class RibbonLayer implements WorldLayer {
      * @param jointSegments число сегментов диска; {@code 0} — авто-подбор по радиусу
      * @return этот слой для fluent-настройки
      */
-        @AiDoc(summary = "Sets the segment count used for rounded joint circles.")
+    @AiDoc(summary = "Sets the segment count used for rounded joint circles.")
     @WikiMethod(summary = "<key:ribbon.layer.method.jointSegmentsSet>")
     @WikiReturn("<key:ribbon.layer.return.this>")
     public RibbonLayer jointSegments(
@@ -526,7 +565,7 @@ public final class RibbonLayer implements WorldLayer {
      *
      * @return число render-вызовов, переиспользовавших mesh без ребилда
      */
-        @AiDoc(summary = "Returns the count of successful mesh cache hits.")
+    @AiDoc(summary = "Returns the count of successful mesh cache hits.")
     @WikiMethod(summary = "<key:ribbon.layer.method.cacheHits>")
     @WikiReturn("<key:ribbon.layer.return.count>")
     public long cacheHits() {
@@ -538,23 +577,27 @@ public final class RibbonLayer implements WorldLayer {
      *
      * @return число render-вызовов, перестроивших mesh
      */
-        @AiDoc(summary = "Returns the count of mesh cache rebuilds.")
+    @AiDoc(summary = "Returns the count of mesh cache rebuilds.")
     @WikiMethod(summary = "<key:ribbon.layer.method.cacheRebuilds>")
     @WikiReturn("<key:ribbon.layer.return.count>")
     public long cacheRebuilds() {
         return cacheRebuilds;
     }
 
-    /** Сбрасывает диагностические счётчики кэша. */
-        @AiDoc(summary = "Resets mesh caching diagnostic statistics.")
+    /**
+     * Сбрасывает диагностические счётчики кэша.
+     */
+    @AiDoc(summary = "Resets mesh caching diagnostic statistics.")
     @WikiMethod(summary = "<key:ribbon.layer.method.resetCacheStats>")
     public void resetCacheStats() {
         cacheHits = 0L;
         cacheRebuilds = 0L;
     }
 
-    /** Принудительно сбрасывает кэш mesh: следующий render перестроит ленту. */
-        @AiDoc(summary = "Forces invalidation of the cached mesh geometry.")
+    /**
+     * Принудительно сбрасывает кэш mesh: следующий render перестроит ленту.
+     */
+    @AiDoc(summary = "Forces invalidation of the cached mesh geometry.")
     @WikiMethod(summary = "<key:ribbon.layer.method.invalidateCache>")
     public void invalidateCache() {
         cachedMesh = null;
@@ -571,7 +614,7 @@ public final class RibbonLayer implements WorldLayer {
      * @param points путь; {@code null} очищает слой
      * @return этот слой для fluent-настройки
      */
-        @AiDoc(summary = "Replaces the entire ribbon path with the given list of world points.")
+    @AiDoc(summary = "Replaces the entire ribbon path with the given list of world points.")
     @WikiMethod(summary = "<key:ribbon.layer.method.pathSet>")
     @WikiReturn("<key:ribbon.layer.return.this>")
     public RibbonLayer path(
@@ -597,7 +640,7 @@ public final class RibbonLayer implements WorldLayer {
      * @param worldY Y в мировых координатах
      * @return этот слой для fluent-настройки
      */
-        @AiDoc(summary = "Appends a new point in world coordinates to the end of the ribbon path.")
+    @AiDoc(summary = "Appends a new point in world coordinates to the end of the ribbon path.")
     @WikiMethod(summary = "<key:ribbon.layer.method.addPoint>")
     @WikiReturn("<key:ribbon.layer.return.this>")
     public RibbonLayer addPoint(
@@ -618,7 +661,7 @@ public final class RibbonLayer implements WorldLayer {
      *
      * @return этот слой для fluent-настройки
      */
-        @AiDoc(summary = "Clears all points from the ribbon path.")
+    @AiDoc(summary = "Clears all points from the ribbon path.")
     @WikiMethod(summary = "<key:ribbon.layer.method.clear>")
     @WikiReturn("<key:ribbon.layer.return.this>")
     public RibbonLayer clear() {
@@ -636,7 +679,7 @@ public final class RibbonLayer implements WorldLayer {
      *
      * @return независимый список точек
      */
-        @AiDoc(summary = "Returns an unmodifiable view of all world points along the ribbon path.")
+    @AiDoc(summary = "Returns an unmodifiable view of all world points along the ribbon path.")
     @WikiMethod(summary = "<key:ribbon.layer.method.pathGet>")
     @WikiReturn("<key:ribbon.layer.return.points>")
     public List<ViewportPoint> path() {
@@ -644,7 +687,7 @@ public final class RibbonLayer implements WorldLayer {
     }
 
     @Override
-        @AiDoc(summary = "Renders the ribbon mesh into the canvas draw scope.")
+    @AiDoc(summary = "Renders the ribbon mesh into the canvas draw scope.")
     @WikiMethod(summary = "<key:ribbon.layer.method.render>")
     public void render(
             @WikiParameter(description = "<key:ribbon.layer.param.canvas>")
@@ -683,11 +726,11 @@ public final class RibbonLayer implements WorldLayer {
      * ребилд. Tint сравнивается покомпонентно: live-цвет могут менять
      * напрямую через {@link #tint()}, минуя сеттеры.</p>
      *
-     * @param canvas canvas для чтения viewport
-     * @param zoom текущий zoom viewport'а
-     * @param canvasX X layout-bounds canvas'а
-     * @param canvasY Y layout-bounds canvas'а
-     * @param canvasWidth ширина layout-bounds canvas'а
+     * @param canvas       canvas для чтения viewport
+     * @param zoom         текущий zoom viewport'а
+     * @param canvasX      X layout-bounds canvas'а
+     * @param canvasY      Y layout-bounds canvas'а
+     * @param canvasWidth  ширина layout-bounds canvas'а
      * @param canvasHeight высота layout-bounds canvas'а
      * @return {@code true}, если {@link #cachedMesh} можно переиспользовать
      */
@@ -726,14 +769,14 @@ public final class RibbonLayer implements WorldLayer {
      * Невидимая лента кэшируется сентинелом {@link #EMPTY_MESH} и хитает,
      * как видимая.</p>
      *
-     * @param canvas canvas для проекции
-     * @param zoom текущий zoom viewport'а
-     * @param canvasX X layout-bounds canvas'а
-     * @param canvasY Y layout-bounds canvas'а
-     * @param canvasWidth ширина layout-bounds canvas'а
+     * @param canvas       canvas для проекции
+     * @param zoom         текущий zoom viewport'а
+     * @param canvasX      X layout-bounds canvas'а
+     * @param canvasY      Y layout-bounds canvas'а
+     * @param canvasWidth  ширина layout-bounds canvas'а
      * @param canvasHeight высота layout-bounds canvas'а
-     * @param screenWidth ширина ленты на экране
-     * @param screenTile длина тайла на экране
+     * @param screenWidth  ширина ленты на экране
+     * @param screenTile   длина тайла на экране
      * @return новый mesh или {@link #EMPTY_MESH}, если лента невидима
      */
     private DrawMesh rebuild(WorldCanvas canvas, float zoom,
@@ -795,10 +838,10 @@ public final class RibbonLayer implements WorldLayer {
      * Видимый rect вычисляется из layout-размера canvas'а через обратную
      * проекцию углов. O(1) после первого расчёта — против O(N) проекции.</p>
      *
-     * @param canvas canvas для обратной проекции углов
-     * @param canvasWidth ширина layout-bounds canvas'а
+     * @param canvas       canvas для обратной проекции углов
+     * @param canvasWidth  ширина layout-bounds canvas'а
      * @param canvasHeight высота layout-bounds canvas'а
-     * @param margin запас вокруг bbox пути в мировых единицах
+     * @param margin       запас вокруг bbox пути в мировых единицах
      * @return {@code true}, если путь может быть виден
      */
     private boolean worldBoundsVisible(WorldCanvas canvas, float canvasWidth, float canvasHeight, float margin) {
@@ -853,13 +896,13 @@ public final class RibbonLayer implements WorldLayer {
     /**
      * Запоминает состояние, для которого построен кэш.
      *
-     * @param canvas canvas для чтения viewport
-     * @param zoom текущий zoom viewport'а
-     * @param canvasX X layout-bounds canvas'а
-     * @param canvasY Y layout-bounds canvas'а
-     * @param canvasWidth ширина layout-bounds canvas'а
+     * @param canvas       canvas для чтения viewport
+     * @param zoom         текущий zoom viewport'а
+     * @param canvasX      X layout-bounds canvas'а
+     * @param canvasY      Y layout-bounds canvas'а
+     * @param canvasWidth  ширина layout-bounds canvas'а
      * @param canvasHeight высота layout-bounds canvas'а
-     * @param mesh построенный mesh или {@link #EMPTY_MESH}, если лента невидима
+     * @param mesh         построенный mesh или {@link #EMPTY_MESH}, если лента невидима
      */
     private void snapshotCacheState(WorldCanvas canvas, float zoom,
                                     float canvasX, float canvasY, float canvasWidth, float canvasHeight,

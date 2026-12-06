@@ -35,6 +35,14 @@ public final class AssetPackWriter {
         this.manifest = java.util.Objects.requireNonNull(manifest, "manifest");
     }
 
+    private static void put(ZipOutputStream zip, String name, byte[] data) throws IOException {
+        ZipEntry entry = new ZipEntry(name);
+        entry.setTime(FIXED_TIME);
+        zip.putNextEntry(entry);
+        zip.write(data);
+        zip.closeEntry();
+    }
+
     /**
      * Добавляет файл.
      *
@@ -95,13 +103,5 @@ public final class AssetPackWriter {
      */
     public void write(Path path) throws IOException {
         Files.write(path, toBytes());
-    }
-
-    private static void put(ZipOutputStream zip, String name, byte[] data) throws IOException {
-        ZipEntry entry = new ZipEntry(name);
-        entry.setTime(FIXED_TIME);
-        zip.putNextEntry(entry);
-        zip.write(data);
-        zip.closeEntry();
     }
 }
