@@ -34,7 +34,9 @@ final class SchemaEquivalenceTest {
             "XmlCodeEditor.autoIndent", "XmlCodeEditor.autoClosePairs",
             // Этап 3: язык из реестра и автопроверка с задержкой.
             "CodeEditor.language", "CodeEditor.autoValidate", "CodeEditor.validationDelayMs",
-            "XmlCodeEditor.language", "XmlCodeEditor.autoValidate", "XmlCodeEditor.validationDelayMs");
+            "XmlCodeEditor.language", "XmlCodeEditor.autoValidate", "XmlCodeEditor.validationDelayMs",
+            // Адаптивная сетка: число колонок по доступной ширине (auto-fill).
+            "GridBox.minColumnWidth", "GridBox.maxColumns");
 
     /**
      * Типы, добавленные после прежнего реестра: в нём их нет, сверять не с чем.

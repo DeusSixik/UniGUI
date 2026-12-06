@@ -1573,8 +1573,10 @@ GridBox category=Widgets children=true
   @left:SIZE_VALUE default=auto category=Layout
   @margin:INSETS default=0 category=Layout
   @marginAuto:STRING default=none category=Layout
+  @maxColumns:NUMBER default=0 category=Layout
   @maxHeight:SIZE_VALUE default=auto category=Layout
   @maxWidth:SIZE_VALUE default=auto category=Layout
+  @minColumnWidth:NUMBER default=0 category=Layout
   @minHeight:SIZE_VALUE default=0 category=Layout
   @minWidth:SIZE_VALUE default=0 category=Layout
   @opacity:NUMBER default=1 category=Appearance
