@@ -254,4 +254,17 @@ public final class StyleIds {
         private Widget() {
         }
     }
+
+    /**
+     * Style classes that built-in widgets assign to their inner parts.
+     */
+    public static final class Part {
+        /**
+         * Option row of an opened {@code ComboBox} list; the row itself has the {@link Widget#TOGGLE_BUTTON} type.
+         */
+        public static final String COMBO_BOX_OPTION = "combo-box-option";
+
+        private Part() {
+        }
+    }
 }

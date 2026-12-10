@@ -31,6 +31,20 @@ class DefaultStylePackTest {
     }
 
     @Test
+    void comboBoxOption_hasNoBackgroundUntilSelected() {
+        var classes = java.util.List.of(StyleIds.Part.COMBO_BOX_OPTION);
+        for (Theme theme : java.util.List.of(DefaultTheme.INSTANCE, DefaultStylePack.copy())) {
+            var option = theme.styleFor("ToggleButton", "", classes);
+            assertEquals(0.0f, option.get(StyleKeys.BACKGROUND_COLOR, WidgetState.NORMAL, null).a(), 0.00001f);
+            assertEquals(0x4C / 255.0f,
+                    option.get(StyleKeys.BACKGROUND_COLOR, WidgetState.CHECKED, null).r(), 0.00001f);
+            var button = theme.styleFor("ToggleButton", "", java.util.List.of());
+            assertEquals(0x2A / 255.0f,
+                    button.get(StyleKeys.BACKGROUND_COLOR, WidgetState.NORMAL, null).r(), 0.00001f);
+        }
+    }
+
+    @Test
     void stylePackCopy_mutationsDoNotChangeSourceStyles() {
         MutableColor originalColor = new MutableColor().set(0.2f, 0.3f, 0.4f, 1.0f);
         MutableStyle originalStyle = new MutableStyle()

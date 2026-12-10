@@ -15,9 +15,11 @@ import dev.sixik.unigui.api.event.EventListener;
 import dev.sixik.unigui.api.event.EventSubscription;
 import dev.sixik.unigui.api.event.ExpandedChangedEvent;
 import dev.sixik.unigui.api.layout.LayoutConstraints;
+import dev.sixik.unigui.api.style.WidgetState;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.widgets.ControlMetrics;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
 
@@ -52,9 +54,9 @@ import dev.sixik.unigui.widgets.interaction.ToggleButton;
 public class ExpandablePanel extends LinearBox {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.EXPANDABLE_PANEL;
 
-    private static final float HEADER_HEIGHT = 32.0f;
+    private static final float HEADER_HEIGHT = ControlMetrics.CONTROL_HEIGHT;
 
-    private final ToggleButton headerButton = new ToggleButton();
+    private final ToggleButton headerButton = new HeaderButton();
     private final VBox contentHost = new VBox();
     private String title = "";
     private RichText richTitle = RichText.plain("");
@@ -79,7 +81,7 @@ public class ExpandablePanel extends LinearBox {
 
         headerButton.layout(style -> style.size(LayoutConstraints.AUTO, HEADER_HEIGHT).flexGrow(0).flexShrink(0.0f));
         headerButton.chevronVisible(true);
-        headerButton.radius(4.0f);
+        headerButton.radius(ControlMetrics.CONTROL_RADIUS);
         headerButton.silentChecked(expanded);
         headerButton.onCheckedChanged(event -> expanded(event.newValue()));
 
@@ -287,5 +289,22 @@ public class ExpandablePanel extends LinearBox {
 
     private static String normalize(String title) {
         return title == null ? "" : title;
+    }
+
+    /**
+     * Заголовок панели. Раскрытие показывает шеврон, поэтому цвета состояния {@link WidgetState#CHECKED}
+     * к заголовку не применяются: раскрытая панель — не выбранный элемент.
+     */
+    private static final class HeaderButton extends ToggleButton {
+        @Override
+        protected String styleType() {
+            return ToggleButton.STYLE_TYPE;
+        }
+
+        @Override
+        protected WidgetState styleState() {
+            if (!enabled() || pressed()) return super.styleState();
+            return hovered() ? WidgetState.HOVERED : WidgetState.NORMAL;
+        }
     }
 }

@@ -8,6 +8,7 @@ import dev.sixik.unigui.api.docs.WikiPage;
 import dev.sixik.unigui.api.docs.WikiParameter;
 import dev.sixik.unigui.api.docs.WikiReturn;
 import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.widgets.ControlMetrics;
 import dev.sixik.unigui.xaml.XamlWidget;
 
 /** Icon-only toolbar button convenience wrapper. */
@@ -41,7 +42,7 @@ public final class IconButton extends ToolButton {
 
     public IconButton() {
         displayMode(DisplayMode.ICON_ONLY);
-        layout(style -> style.size(22.0f, 22.0f).flexGrow(0.0f).flexShrink(0.0f));
+        layout(style -> style.size(ControlMetrics.CONTROL_HEIGHT, ControlMetrics.CONTROL_HEIGHT).flexGrow(0.0f).flexShrink(0.0f));
     }
 
     public IconButton(String icon) {

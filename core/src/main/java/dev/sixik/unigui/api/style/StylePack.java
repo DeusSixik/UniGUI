@@ -574,6 +574,11 @@ public final class StylePack implements Theme {
         return resolveStyleFor(widgetType, "", List.of());
     }
 
+    @Override
+    public Style styleFor(String widgetType, String styleId, Collection<String> styleClasses) {
+        return resolveStyleFor(widgetType, styleId, styleClasses);
+    }
+
     private Optional<StyleDefinition> definitionByBindingOrType(String widgetType) {
         if (widgetType == null || widgetType.isEmpty()) return Optional.empty();
         String boundStyleId = widgetBindings.get(widgetType);

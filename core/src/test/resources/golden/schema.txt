@@ -954,7 +954,7 @@ ComboBox category=Controls children=false
   @optionHoverBackground:COLOR default=#3D4759EB category=Appearance
   @optionHoverShader:RESOURCE_ID default= category=Assets
   @optionHoverTexture:RESOURCE_ID default= category=Assets
-  @optionRowHeight:NUMBER default=28 category=Layout
+  @optionRowHeight:NUMBER default=18 category=Layout
   @order:NUMBER default=0 category=Layout
   @orientation:ENUM default=vertical category=Layout
   @overflow:ENUM default=visible category=Layout
@@ -2348,9 +2348,9 @@ NumberField category=Controls children=false
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
   @text:STRING default= category=Content
-  @textPaddingLeft:NUMBER default=12 category=Layout
-  @textPaddingRight:NUMBER default=12 category=Layout
-  @textPaddingX:NUMBER default=12 category=Layout
+  @textPaddingLeft:NUMBER default=8 category=Layout
+  @textPaddingRight:NUMBER default=8 category=Layout
+  @textPaddingX:NUMBER default=8 category=Layout
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
   @value:NUMBER default=0 category=Behavior
@@ -2622,9 +2622,9 @@ PasswordField category=Controls children=false
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
   @text:STRING default= category=Content
-  @textPaddingLeft:NUMBER default=12 category=Layout
-  @textPaddingRight:NUMBER default=12 category=Layout
-  @textPaddingX:NUMBER default=12 category=Layout
+  @textPaddingLeft:NUMBER default=8 category=Layout
+  @textPaddingRight:NUMBER default=8 category=Layout
+  @textPaddingX:NUMBER default=8 category=Layout
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
   @verticalAlignment:ENUM default=stretch category=Layout
@@ -3331,9 +3331,9 @@ SearchField category=Controls children=false
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
   @text:STRING default= category=Content
-  @textPaddingLeft:NUMBER default=12 category=Layout
-  @textPaddingRight:NUMBER default=12 category=Layout
-  @textPaddingX:NUMBER default=12 category=Layout
+  @textPaddingLeft:NUMBER default=8 category=Layout
+  @textPaddingRight:NUMBER default=8 category=Layout
+  @textPaddingX:NUMBER default=8 category=Layout
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
   @verticalAlignment:ENUM default=stretch category=Layout
@@ -4334,9 +4334,9 @@ TextField category=Widgets children=false
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
   @text:STRING default= category=Content
-  @textPaddingLeft:NUMBER default=12 category=Layout
-  @textPaddingRight:NUMBER default=12 category=Layout
-  @textPaddingX:NUMBER default=12 category=Layout
+  @textPaddingLeft:NUMBER default=8 category=Layout
+  @textPaddingRight:NUMBER default=8 category=Layout
+  @textPaddingX:NUMBER default=8 category=Layout
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
   @verticalAlignment:ENUM default=stretch category=Layout
@@ -4423,9 +4423,9 @@ TextInput category=Controls children=false
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
   @text:STRING default= category=Content
-  @textPaddingLeft:NUMBER default=12 category=Layout
-  @textPaddingRight:NUMBER default=12 category=Layout
-  @textPaddingX:NUMBER default=12 category=Layout
+  @textPaddingLeft:NUMBER default=8 category=Layout
+  @textPaddingRight:NUMBER default=8 category=Layout
+  @textPaddingX:NUMBER default=8 category=Layout
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
   @verticalAlignment:ENUM default=stretch category=Layout
@@ -4668,9 +4668,9 @@ TimeSpanField category=Controls children=false
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
   @text:STRING default= category=Content
-  @textPaddingLeft:NUMBER default=12 category=Layout
-  @textPaddingRight:NUMBER default=12 category=Layout
-  @textPaddingX:NUMBER default=12 category=Layout
+  @textPaddingLeft:NUMBER default=8 category=Layout
+  @textPaddingRight:NUMBER default=8 category=Layout
+  @textPaddingX:NUMBER default=8 category=Layout
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
   @value:STRING default=00:00:00 category=Behavior
@@ -5482,7 +5482,7 @@ TreeListPicker category=Controls children=false
   @optionHoverBackground:COLOR default=#3D4759EB category=Appearance
   @optionHoverShader:RESOURCE_ID default= category=Assets
   @optionHoverTexture:RESOURCE_ID default= category=Assets
-  @optionRowHeight:NUMBER default=28 category=Layout
+  @optionRowHeight:NUMBER default=18 category=Layout
   @order:NUMBER default=0 category=Layout
   @orientation:ENUM default=vertical category=Layout
   @overflow:ENUM default=visible category=Layout

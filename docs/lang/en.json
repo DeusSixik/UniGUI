@@ -6242,7 +6242,7 @@
   "tab.control.return.tabButton": "The ToggleButton for the specified tab.",
   "tab.control.return.self": "This instance for chaining.",
   "tab.control.return.subscription": "The event subscription handle.",
-  "tool.bar.method.ctorDefault": "Constructs a horizontal ToolBar instance with default 26px height and spacing.",
+  "tool.bar.method.ctorDefault": "Constructs a horizontal ToolBar instance with default 22px height and spacing.",
   "tool.bar.method.commandManagerGet": "Returns the CommandManager associated with this toolbar.",
   "tool.bar.method.commandManagerSet": "Sets the CommandManager used by toolbar command buttons.",
   "tool.bar.method.commandId": "Adds a command button by ID using text-only display mode.",

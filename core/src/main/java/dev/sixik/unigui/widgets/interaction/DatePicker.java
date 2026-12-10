@@ -18,6 +18,7 @@ import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.widgets.ControlMetrics;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.impl.text.TextEngine;
@@ -80,6 +81,7 @@ public final class DatePicker extends LinearBox {
     private static final float DAY_CELL_WIDTH = 24.0f;
     private static final float DAY_CELL_HEIGHT = 20.0f;
     private static final float DAY_GAP = 2.0f;
+    private static final float COMPACT_BUTTON_PADDING_X = 2.0f;
     private static final int WEEK_ROWS = 6;
     private static final float DAYS_PANEL_WIDTH = 7.0f * DAY_CELL_WIDTH + 6.0f * DAY_GAP;
     private static final float DAYS_PANEL_HEIGHT = WEEK_ROWS * DAY_CELL_HEIGHT + (WEEK_ROWS - 1.0f) * DAY_GAP;
@@ -114,10 +116,15 @@ public final class DatePicker extends LinearBox {
         super(Orientation.HORIZONTAL);
         spacing(3.0f);
 
-        previous.layout(style -> style.size(22.0f, 22.0f).flexGrow(0).flexShrink(0.0f));
-        field.layout(style -> style.size(92.0f, 22.0f).flexGrow(0).flexShrink(0.0f));
-        next.layout(style -> style.size(22.0f, 22.0f).flexGrow(0).flexShrink(0.0f));
-        calendarButton.layout(style -> style.size(22.0f, 22.0f).flexGrow(0).flexShrink(0.0f));
+        previous.layout(style -> style.size(ControlMetrics.CONTROL_HEIGHT, ControlMetrics.CONTROL_HEIGHT).flexGrow(0).flexShrink(0.0f));
+        field.layout(style -> style.size(92.0f, ControlMetrics.CONTROL_HEIGHT).flexGrow(0).flexShrink(0.0f));
+        next.layout(style -> style.size(ControlMetrics.CONTROL_HEIGHT, ControlMetrics.CONTROL_HEIGHT).flexGrow(0).flexShrink(0.0f));
+        calendarButton.layout(style -> style.size(ControlMetrics.CONTROL_HEIGHT, ControlMetrics.CONTROL_HEIGHT).flexGrow(0).flexShrink(0.0f));
+
+        // Квадратным кнопкам с одним символом обычный отступ не оставляет места под текст.
+        previous.textPaddingX(COMPACT_BUTTON_PADDING_X);
+        next.textPaddingX(COMPACT_BUTTON_PADDING_X);
+        calendarButton.textPaddingX(COMPACT_BUTTON_PADDING_X);
 
         addChild(previous);
         addChild(field);
@@ -392,6 +399,11 @@ public final class DatePicker extends LinearBox {
         private DateField() {
             placeholder("YYYY-MM-DD");
             maxLength(10);
+        }
+
+        @Override
+        protected String styleType() {
+            return TextField.STYLE_TYPE;
         }
 
         @Override

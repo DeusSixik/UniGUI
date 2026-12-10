@@ -45,10 +45,23 @@ final class SchemaEquivalenceTest {
             "Structure");
 
     /**
-     * Значения по умолчанию, изменённые осознанно: размер текста приведён к ванильному шрифту (9 вместо 10).
+     * Значения по умолчанию, изменённые осознанно: размер текста приведён к ванильному шрифту (9 вместо 10),
+     * отступы полей и высота строки выпадающего списка — к общей шкале {@code ControlMetrics}.
      */
-    private static final Set<String> CHANGED_DEFAULTS = Set.of(
-            "TextArea.@fontSize", "CodeEditor.@fontSize", "XmlCodeEditor.@fontSize");
+    private static final Set<String> CHANGED_DEFAULTS = changedDefaults();
+
+    private static Set<String> changedDefaults() {
+        Set<String> result = new TreeSet<>(Set.of(
+                "TextArea.@fontSize", "CodeEditor.@fontSize", "XmlCodeEditor.@fontSize",
+                "ComboBox.@optionRowHeight", "TreeListPicker.@optionRowHeight"));
+        for (String field : new String[]{"TextInput", "TextField", "NumberField", "PasswordField", "SearchField",
+                "TimeSpanField"}) {
+            for (String property : new String[]{"textPaddingX", "textPaddingLeft", "textPaddingRight"}) {
+                result.add(field + ".@" + property);
+            }
+        }
+        return result;
+    }
 
     private static final Map<String, Type> LEGACY = parse(Golden.read("registry-schema.txt"));
     private static final Map<String, Type> CURRENT = parse(SchemaDump.dump(Schema.builtIns()));

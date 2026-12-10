@@ -6292,7 +6292,7 @@
   "tab.control.return.tabButton": "Кнопка ToggleButton для указанной вкладки.",
   "tab.control.return.self": "Текущий экземпляр для цепочки вызовов.",
   "tab.control.return.subscription": "Дескриптор подписки на событие.",
-  "tool.bar.method.ctorDefault": "Создает горизонтальную панель инструментов ToolBar с высотой 26px по умолчанию.",
+  "tool.bar.method.ctorDefault": "Создает горизонтальную панель инструментов ToolBar с высотой 22px по умолчанию.",
   "tool.bar.method.commandManagerGet": "Возвращает связанный с панелью менеджер команд CommandManager.",
   "tool.bar.method.commandManagerSet": "Устанавливает менеджер команд CommandManager для кнопок панели.",
   "tool.bar.method.commandId": "Добавляет кнопку команды по ее идентификатору в текстовом режиме.",

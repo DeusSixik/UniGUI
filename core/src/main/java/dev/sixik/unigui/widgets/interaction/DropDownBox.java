@@ -16,6 +16,7 @@ import dev.sixik.unigui.api.render.DrawPoint;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.widgets.ControlMetrics;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
 
@@ -73,10 +74,10 @@ import dev.sixik.unigui.api.docs.WikiSection;
 public class DropDownBox extends LinearBox {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.DROP_DOWN_BOX;
 
-    private static final float HEADER_HEIGHT = 36.0f;
-    private static final float CONTENT_INSET = 2.0f;
+    private static final float HEADER_HEIGHT = ControlMetrics.CONTROL_HEIGHT;
+    private static final float CONTENT_INSET = 4.0f;
     private static final float DEFAULT_DROP_DOWN_ROW_HEIGHT = HEADER_HEIGHT;
-    private static final int DEFAULT_MAX_VISIBLE_ROWS = 6;
+    private static final int DEFAULT_MAX_VISIBLE_ROWS = 12;
     private static final float DEFAULT_MAX_CONTENT_HEIGHT = DEFAULT_DROP_DOWN_ROW_HEIGHT * DEFAULT_MAX_VISIBLE_ROWS;
     /** Фон хоста контента: --bg-1. */
     private static final float HOST_BG_R = 0.118f;
@@ -112,13 +113,13 @@ public class DropDownBox extends LinearBox {
 
         headerButton.style(style -> style.putAll(WidgetStyles.Selection.DROPDOWN_HEADER));
         headerButton.layout(style -> style.size(LayoutConstraints.AUTO, HEADER_HEIGHT).flexGrow(0).flexShrink(0.0f));
-        headerButton.textPaddingX(12.0f);
+        headerButton.textPaddingX(ControlMetrics.CONTROL_PADDING_X);
         headerButton.chevronVisible(true);
         headerButton.onClick(event -> toggle());
 
         contentHost.backgroundVisible(true);
         contentHost.borderVisible(true);
-        contentHost.radius(8.0f);
+        contentHost.radius(ControlMetrics.CONTROL_RADIUS);
         contentHost.background().set(HOST_BG_R, HOST_BG_G, HOST_BG_B, 0.97f);
         contentHost.borderColor().set(HOST_BORDER_R, HOST_BORDER_G, HOST_BORDER_B, 1.0f);
         contentHost.visibility(Visibility.COLLAPSED);
@@ -146,7 +147,7 @@ public class DropDownBox extends LinearBox {
         contentHost.addChild(contentScroll);
 
         dropDownPopup.anchor(headerButton);
-        dropDownPopup.offset(0.0f, 6.0f);
+        dropDownPopup.offset(0.0f, ControlMetrics.POPUP_GAP);
         dropDownPopup.padding(EdgeInsets.all(0.0f));
         dropDownPopup.backgroundVisible(false);
         dropDownPopup.borderVisible(false);

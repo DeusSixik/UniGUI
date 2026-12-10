@@ -12,6 +12,7 @@ import dev.sixik.unigui.api.style.Style;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.widgets.ControlMetrics;
 import dev.sixik.unigui.widgets.WidgetStyles;
 import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.containers.VBox;
@@ -173,7 +174,7 @@ public final class ContextMenu extends Box implements OverlayHostAware {
     ) {
         if (button == null) return this;
         int itemIndex = itemButtons.size();
-        button.layout(style -> style.size(132.0f, 20.0f).flexGrow(0).flexShrink(0.0f));
+        button.layout(style -> style.size(132.0f, ControlMetrics.ROW_HEIGHT).flexGrow(0).flexShrink(0.0f));
         button.onClick(event -> {
             selectItem(itemIndex);
             emitItemSelected(itemIndex);
@@ -220,7 +221,7 @@ public final class ContextMenu extends Box implements OverlayHostAware {
         }
         RichText normalizedText = text == null ? RichText.plain("▶") : text;
         Button button = new Button(normalizedText);
-        button.layout(style -> style.size(132.0f, 20.0f).flexGrow(0).flexShrink(0.0f));
+        button.layout(style -> style.size(132.0f, ControlMetrics.ROW_HEIGHT).flexGrow(0).flexShrink(0.0f));
         return submenu(button, submenu);
     }
 

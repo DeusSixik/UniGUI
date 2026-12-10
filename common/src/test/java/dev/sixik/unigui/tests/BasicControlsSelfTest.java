@@ -960,7 +960,7 @@ public final class BasicControlsSelfTest {
         DrawList measuredDrawList = new DrawList();
         measuredField.render(new DefaultRenderContext(measuredDrawList).backend(new FixedTextMetricsBackend(2.0f)));
         int caretIndex = lastCommandIndex(measuredDrawList, DrawCommandType.RECT);
-        expect(caretIndex >= 0 && near(measuredDrawList.commands().get(caretIndex).bounds().x(), 22.0f), "TextInput caret should use backend text metrics instead of fixed approximate width");
+        expect(caretIndex >= 0 && near(measuredDrawList.commands().get(caretIndex).bounds().x(), 18.0f), "TextInput caret should use backend text metrics instead of fixed approximate width");
 
         TextField longField = new TextField("abcdefghijklmnopqrstuvwxyz");
         longField.setUiContextInternal(uiContext);
@@ -991,9 +991,9 @@ public final class BasicControlsSelfTest {
         DrawList dragWarmup = new DrawList();
         dragField.render(new DefaultRenderContext(dragWarmup));
         uiContext.routedEvents().dispatch(new PointerPressedEvent(dragField, 4.0f, 8.0f, 4.0f, 8.0f, 0, PointerButton.PRIMARY));
-        uiContext.routedEvents().dispatch(new PointerMovedEvent(dragField, 30.0f, 8.0f, 30.0f, 8.0f, 0));
+        uiContext.routedEvents().dispatch(new PointerMovedEvent(dragField, 26.0f, 8.0f, 26.0f, 8.0f, 0));
         expect(dragField.hasSelection() && dragField.selectedText().equals("abc"), "Dragging inside TextInput should select the covered character range");
-        uiContext.routedEvents().dispatch(new PointerReleasedEvent(dragField, 30.0f, 8.0f, 30.0f, 8.0f, 0, PointerButton.PRIMARY));
+        uiContext.routedEvents().dispatch(new PointerReleasedEvent(dragField, 26.0f, 8.0f, 26.0f, 8.0f, 0, PointerButton.PRIMARY));
         expect(uiContext.capturedPointer(0) == null, "TextInput should release pointer capture after drag selection");
 
         dragField.select(0, 2);
@@ -2492,11 +2492,11 @@ public final class BasicControlsSelfTest {
 
     private void testTextFieldModernChrome() {
         TextField field = new TextField();
-        expect(near(field.background().r(), 0.08f) && near(field.background().g(), 0.086f) && near(field.radius(), 8.0f), "TextField chrome should use the modern input surface and radius");
+        expect(near(field.background().r(), 0.08f) && near(field.background().g(), 0.086f) && near(field.radius(), 4.0f), "TextField chrome should use the modern input surface and radius");
         field.measure(new LayoutContext(300.0f, 100.0f));
-        expect(near(field.desiredSize().height(), 36.0f), "Single-line field should default to control height");
+        expect(near(field.desiredSize().height(), 18.0f), "Single-line field should default to control height");
         field.measure(new LayoutContext(300.0f, 100.0f));
-        expect(near(field.desiredSize().width(), 24.0f), "Empty field width should be symmetric horizontal padding");
+        expect(near(field.desiredSize().width(), 16.0f), "Empty field width should be symmetric horizontal padding");
     }
 
     private void testTextFieldFocusRingAndBorder() {
@@ -4325,10 +4325,10 @@ public final class BasicControlsSelfTest {
         combo.measure(new LayoutContext(200.0f, 160.0f));
         combo.arrange(new MutableRect(0.0f, 0.0f, 200.0f, combo.desiredSize().height()));
 
-        expect(near(combo.headerButton().layoutBounds().height(), 36.0f), "DropDown header should be 36px tall (--control-h)");
-        expect(near(combo.headerButton().textPaddingX(), 12.0f), "DropDown header text should keep a 12px padding (--pad-x)");
+        expect(near(combo.headerButton().layoutBounds().height(), 18.0f), "DropDown header should share the 18px control height");
+        expect(near(combo.headerButton().textPaddingX(), 8.0f), "DropDown header text should keep the shared 8px padding");
         expect(combo.headerButton().richText().plainText().equals("Medium") && combo.headerButton().chevronVisible() && !combo.headerButton().chevronUp(), "Closed header should show plain text with a downward slot chevron, not an inline arrow");
-        expect(near(combo.optionsHost().radius(), 8.0f) && near(combo.optionsHost().borderColor().r(), 0.180f) && near(combo.optionsHost().borderColor().g(), 0.200f) && near(combo.optionsHost().borderColor().b(), 0.231f), "Options host should use radius 8 and a subtle border instead of the legacy cyan frame");
+        expect(near(combo.optionsHost().radius(), 4.0f) && near(combo.optionsHost().borderColor().r(), 0.180f) && near(combo.optionsHost().borderColor().g(), 0.200f) && near(combo.optionsHost().borderColor().b(), 0.231f), "Options host should use radius 4 and a subtle border instead of the legacy cyan frame");
 
         StylePack dropdownSkin = StylePack.create("dropdown-host-skin").put(StyleDefinition.of("dropdown.host.square", new MutableStyle().put(StyleKeys.BACKGROUND_COLOR, MutableColor.rgba(0.04f, 0.05f, 0.07f, 1.0f)).put(StyleKeys.BORDER_COLOR, MutableColor.rgba(0.2f, 0.22f, 0.25f, 1.0f)).put(StyleKeys.RADIUS, 0.0f)).target(StyleIds.Widget.BOX).styleClass("destiny-dropdown-host"));
         DefaultUIContext dropdownContext = new DefaultUIContext();
@@ -4348,9 +4348,9 @@ public final class BasicControlsSelfTest {
         combo.render(new DefaultRenderContext(openDrawList));
         expect(near(combo.optionsHost().radius(), 0.0f) && near(combo.optionsHost().background().r(), 0.04f) && near(combo.optionsHost().background().g(), 0.05f), "ComboBox host should let its StylePack replace component surface defaults");
         expect(hasSelectedPill(openDrawList, combo.optionsHost()), "Selected option should render as an inset pill, not a full-bleed row");
-        expect(near(combo.optionButton(0).layoutBounds().height(), 28.0f) && combo.optionButton(0).textAlignment() == Alignment.START && near(combo.optionButton(0).textPaddingX(), 12.0f), "Option rows should be 28px tall with left-aligned padded text");
+        expect(near(combo.optionButton(0).layoutBounds().height(), 18.0f) && combo.optionButton(0).textAlignment() == Alignment.START && near(combo.optionButton(0).textPaddingX(), 8.0f), "Option rows should be 18px tall with left-aligned padded text");
         expect(!combo.optionButton(0).borderVisible() && !combo.optionsScroll().overlayScrollBars(), "Option rows should have no boxes of their own and the list scrollbar should keep a reserved lane");
-        expect(near(optionTextX(openDrawList, "Small") - combo.optionButton(0).layoutBounds().x(), 12.0f), "Option text should start at a 12px padding like the header");
+        expect(near(optionTextX(openDrawList, "Small") - combo.optionButton(0).layoutBounds().x(), 8.0f), "Option text should start at an 8px padding like the header");
 
         ComboBox overlayCombo = new ComboBox().items(java.util.List.of("Alpha", "Beta")).silentSelectedIndex(0);
         VBox overlayContent = new VBox();
@@ -4363,12 +4363,12 @@ public final class BasicControlsSelfTest {
         overlayLayer.arrange(new MutableRect(0.0f, 0.0f, 200.0f, 200.0f));
         float anchorBottom = overlayCombo.headerButton().layoutBounds().y() + overlayCombo.headerButton().layoutBounds().height();
         float popupTop = overlayCombo.dropDownPopup().layoutBounds().y();
-        expect(overlayCombo.dropDownPopup().opened() && near(popupTop - anchorBottom, 6.0f), "Overlay popup should open with a 6px gap below the header (--popup-gap)");
+        expect(overlayCombo.dropDownPopup().opened() && near(popupTop - anchorBottom, 2.0f), "Overlay popup should open with a 2px gap below the header");
 
         DropDownBox box = new DropDownBox().headerText("Tools");
         box.measure(new LayoutContext(200.0f, 120.0f));
         box.arrange(new MutableRect(0.0f, 0.0f, 200.0f, box.desiredSize().height()));
-        expect(near(box.headerButton().layoutBounds().height(), 36.0f) && box.headerButton().richText().plainText().equals("Tools") && box.headerButton().chevronVisible() && near(box.contentHost().radius(), 8.0f) && !box.contentScroll().overlayScrollBars(), "DropDownBox header should share the modern chrome with ComboBox");
+        expect(near(box.headerButton().layoutBounds().height(), 18.0f) && box.headerButton().richText().plainText().equals("Tools") && box.headerButton().chevronVisible() && near(box.contentHost().radius(), 4.0f) && !box.contentScroll().overlayScrollBars(), "DropDownBox header should share the modern chrome with ComboBox");
     }
 
     private void testScrollViewNoOverscrollPastContent() {

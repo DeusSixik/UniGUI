@@ -25,6 +25,7 @@ import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.widgets.ControlMetrics;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.impl.text.TextEngine;
@@ -66,8 +67,11 @@ import dev.sixik.unigui.widgets.interaction.ToggleButton;
 public class TabControl extends LinearBox {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.TAB_CONTROL;
 
-    private static final float TAB_HEIGHT = 22.0f;
-    private static final float TAB_HEADER_HEIGHT = 36.0f;
+    private static final float TAB_HEIGHT = ControlMetrics.CONTROL_HEIGHT;
+    /**
+     * Высота вкладки плюс полоса под тонкий горизонтальный скроллбар.
+     */
+    private static final float TAB_HEADER_HEIGHT = ControlMetrics.BAR_HEIGHT;
     private static final float TAB_TEXT_PADDING_X = 10.0f;
     private static final float TAB_TEXT_WIDTH_SAFETY = 10.0f;
 
