@@ -6,6 +6,7 @@ import dev.sixik.unigui.api.render.*;
 import dev.sixik.unigui.api.text.FontFace;
 import dev.sixik.unigui.api.text.FontMetrics;
 import dev.sixik.unigui.api.text.RichText;
+import dev.sixik.unigui.api.text.TextRun;
 import dev.sixik.unigui.api.text.TextTransform;
 import dev.sixik.unigui.impl.render.DefaultRenderContext;
 import dev.sixik.unigui.impl.text.TextEngine;
@@ -104,7 +105,7 @@ public final class RenderPolishSelfTest {
                 .backend(new MetricsBackend(face));
         RichText text = RichText.plain("centered");
 
-        assertClose(10.0f, TextEngine.measureTextHeight(text),
+        assertClose(TextEngine.LINE_HEIGHT, TextEngine.measureTextHeight(text),
                 "context-free height should preserve fallback metrics");
         assertClose(24.0f, TextEngine.measureTextHeight(context, text),
                 "render-time height should use backend default font metrics");
@@ -138,7 +139,7 @@ public final class RenderPolishSelfTest {
         TextEngine.drawInline(new DrawScope(context, null), fitting,
                 10.0f, 40.0f, 30.0f, 10.0f,
                 Paint.fill(new MutableColor(1.0f, 1.0f, 1.0f, 1.0f)));
-        assertClose(20.0f, indicatorX[0],
+        assertClose(10.0f + TextRun.DEFAULT_PIXEL_SIZE, indicatorX[0],
                 "fitting trailing inline content should keep natural text flow");
     }
 

@@ -44,6 +44,12 @@ final class SchemaEquivalenceTest {
     private static final Set<String> NEW_TYPES = Set.of("RenderToTexture", "Scene3D", "Block", "Item", "Entity",
             "Structure");
 
+    /**
+     * Значения по умолчанию, изменённые осознанно: размер текста приведён к ванильному шрифту (9 вместо 10).
+     */
+    private static final Set<String> CHANGED_DEFAULTS = Set.of(
+            "TextArea.@fontSize", "CodeEditor.@fontSize", "XmlCodeEditor.@fontSize");
+
     private static final Map<String, Type> LEGACY = parse(Golden.read("registry-schema.txt"));
     private static final Map<String, Type> CURRENT = parse(SchemaDump.dump(Schema.builtIns()));
 
@@ -156,7 +162,8 @@ final class SchemaEquivalenceTest {
                 String newDefault = field(after, "default=");
                 String oldCategory = field(line.getValue(), "category=");
                 String newCategory = field(after, "category=");
-                if (!oldDefault.isEmpty() && !oldDefault.equals(newDefault)) {
+                if (!oldDefault.isEmpty() && !oldDefault.equals(newDefault)
+                        && !CHANGED_DEFAULTS.contains(type.getKey() + "." + line.getKey())) {
                     poorer.add(type.getKey() + "." + line.getKey() + " default '" + oldDefault + "' -> '" + newDefault + "'");
                 }
                 if (!newCategory.equals(oldCategory) && newCategory.equals("Common")) {

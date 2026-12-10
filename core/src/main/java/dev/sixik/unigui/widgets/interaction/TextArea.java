@@ -237,7 +237,7 @@ public class TextArea extends Box {
         return pixelSize;
     }
 
-    @XamlProperty(value = "fontSize", category = "Appearance", defaultValue = "10", description = "Default text size in UI pixels.")
+    @XamlProperty(value = "fontSize", category = "Appearance", defaultValue = "9", description = "Default text size in UI pixels.")
     public TextArea fontSize(float pixelSize) {
         return font(font, pixelSize);
     }

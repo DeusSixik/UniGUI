@@ -70,8 +70,15 @@ import java.util.List;
         code = "<key:text.engine.example.draw.code>",
         order = 20)
 public final class TextEngine {
+    /**
+     * Ширина символа для замеров без шрифта: advance обычной буквы ванильного шрифта при
+     * {@link TextRun#DEFAULT_PIXEL_SIZE}.
+     */
     public static final float APPROX_CHAR_WIDTH = 6.0f;
-    public static final float LINE_HEIGHT = 10.0f;
+    /**
+     * Высота строки для замеров без шрифта, равна высоте строки ванильного шрифта.
+     */
+    public static final float LINE_HEIGHT = 9.0f;
 
     private TextEngine() {
     }
@@ -228,7 +235,14 @@ public final class TextEngine {
         return measureTextHeight(text, defaultFace);
     }
 
-    private static float measureTextHeight(RichText text, FontFace defaultFace) {
+    /**
+     * Измеряет высоту текста с явно заданным шрифтом по умолчанию.
+     *
+     * @param text        rich text или {@code null}
+     * @param defaultFace шрифт для run'ов без явного font face или {@code null} для fallback-метрик
+     * @return высота в UI-пикселях
+     */
+    public static float measureTextHeight(RichText text, FontFace defaultFace) {
         if (text == null || text.isEmpty()) return 0.0f;
         float total = 0.0f;
         float lineHeight = 0.0f;
@@ -280,6 +294,20 @@ public final class TextEngine {
             RichText text,
             @WikiParameter(name = "maxWidth", description = "<key:text.engine.method.wrap_lines_ctx_rich.max_width>")
             float maxWidth) {
+        return wrapLines(text, maxWidth, context == null || context.backend() == null
+                ? null
+                : context.backend().defaultTextFace());
+    }
+
+    /**
+     * Переносит текст по ширине с явно заданным шрифтом по умолчанию.
+     *
+     * @param text        rich text или {@code null}
+     * @param maxWidth    максимальная ширина строки в UI-пикселях
+     * @param defaultFace шрифт для run'ов без явного font face или {@code null} для fallback-метрик
+     * @return изменяемый список строк
+     */
+    public static List<RichText> wrapLines(RichText text, float maxWidth, FontFace defaultFace) {
         List<RichText> lines = new ObjectArrayList<>();
         if (text == null || text.isEmpty()) return lines;
         if (!Float.isFinite(maxWidth) || maxWidth <= 0.0f) {
@@ -288,9 +316,6 @@ public final class TextEngine {
         }
 
         String plain = text.plainText();
-        FontFace defaultFace = context == null || context.backend() == null
-                ? null
-                : context.backend().defaultTextFace();
         int paragraphStart = 0;
         while (paragraphStart <= plain.length()) {
             int paragraphEnd = nextLineBreak(plain, paragraphStart);
@@ -327,6 +352,19 @@ public final class TextEngine {
         return line == null || line.isEmpty()
                 ? LINE_HEIGHT
                 : Math.max(LINE_HEIGHT, measureTextHeight(context, line));
+    }
+
+    /**
+     * Возвращает высоту строки с явно заданным шрифтом по умолчанию.
+     *
+     * @param line        строка rich text или {@code null}
+     * @param defaultFace шрифт для run'ов без явного font face или {@code null} для fallback-метрик
+     * @return высота строки в UI-пикселях
+     */
+    public static float lineHeight(RichText line, FontFace defaultFace) {
+        return line == null || line.isEmpty()
+                ? LINE_HEIGHT
+                : Math.max(LINE_HEIGHT, measureTextHeight(line, defaultFace));
     }
 
     @WikiMethod(

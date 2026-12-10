@@ -736,7 +736,7 @@ CodeEditor category=Controls children=false
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
-  @fontSize:NUMBER default=10 category=Appearance
+  @fontSize:NUMBER default=9 category=Appearance
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -4115,7 +4115,7 @@ TextArea category=Controls children=false
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
-  @fontSize:NUMBER default=10 category=Appearance
+  @fontSize:NUMBER default=9 category=Appearance
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -6032,7 +6032,7 @@ XmlCodeEditor category=Controls children=false
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
-  @fontSize:NUMBER default=10 category=Appearance
+  @fontSize:NUMBER default=9 category=Appearance
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
