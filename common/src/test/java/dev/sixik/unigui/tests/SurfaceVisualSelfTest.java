@@ -411,15 +411,15 @@ public final class SurfaceVisualSelfTest {
 
         ComboBox comboBox = new ComboBox();
         comboBox.render(new DefaultRenderContext(new DrawList()));
-        expect(!((Button) comboBox.children().get(0)).borderVisible(),
-                "ComboBox header should retain its borderless component style during rendering");
+        expect(((Button) comboBox.children().get(0)).borderVisible(),
+                "ComboBox header should keep the same border as other controls during rendering");
         comboBox.items(java.util.List.of("A"));
         expect(comboBox.optionButton(0).themeEnabled(),
                 "ComboBox options should participate in StylePack theme lookup");
         DropDownBox dropDownBox = new DropDownBox();
         dropDownBox.render(new DefaultRenderContext(new DrawList()));
-        expect(!((Button) dropDownBox.children().get(0)).borderVisible(),
-                "DropDownBox header should retain its borderless component style during rendering");
+        expect(((Button) dropDownBox.children().get(0)).borderVisible(),
+                "DropDownBox header should keep the same border as other controls during rendering");
 
         String stylePackXml = "<StylePack id=\"state-textures\"><Style id=\"Search\" target=\"TextField\">"
                 + "<Setter property=\"background.kind\" value=\"texture\"/>"

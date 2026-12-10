@@ -16,6 +16,7 @@ import dev.sixik.unigui.api.editor.EditorCommand;
 import dev.sixik.unigui.api.event.EventSubscription;
 import dev.sixik.unigui.api.layout.Overflow;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.widgets.ControlMetrics;
 import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.containers.LinearBox;
@@ -59,12 +60,12 @@ public final class ToolBar extends LinearBox {
     private CommandManager commandManager = new CommandManager();
     private EventSubscription commandSubscription;
 
-        @AiDoc(summary = "Constructs a horizontal ToolBar instance with default 26px height and spacing.")
+        @AiDoc(summary = "Constructs a horizontal ToolBar instance with default 22px height and spacing.")
     @WikiMethod(summary = "<key:tool.bar.method.ctorDefault>")
     public ToolBar() {
         super(Orientation.HORIZONTAL);
         spacing(3.0f);
-        layout(style -> style.height(26.0f).flexShrink(0.0f).overflow(Overflow.HIDDEN));
+        layout(style -> style.height(ControlMetrics.BAR_HEIGHT).flexShrink(0.0f).overflow(Overflow.HIDDEN));
         subscribeToCommandManager();
     }
 
@@ -147,7 +148,7 @@ public final class ToolBar extends LinearBox {
     @WikiReturn("<key:tool.bar.return.self>")
     public ToolBar separator() {
         Separator separator = new Separator().orientation(Orientation.VERTICAL).thickness(1.0f);
-        separator.layout(style -> style.size(1.0f, 18.0f).flexGrow(0.0f).flexShrink(0.0f).margin(2.0f, 3.0f));
+        separator.layout(style -> style.size(1.0f, ControlMetrics.CONTROL_HEIGHT - 4.0f).flexGrow(0.0f).flexShrink(0.0f).margin(2.0f, 3.0f));
         addChild(separator);
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;

@@ -1934,9 +1934,7 @@ public abstract class WidgetBase implements Widget {
         }
 
         String type = styleType();
-        Style themeStyle = theme instanceof StylePack stylePack
-                ? stylePack.resolveStyleFor(type, styleId(), styleClasses())
-                : theme.styleFor(type);
+        Style themeStyle = theme.styleFor(type, styleId(), styleClasses());
         Object value = defaultStyle().get(StyleKeys.RENDERER, null, null);
         value = themeStyle.get(StyleKeys.RENDERER, null, value);
         if ((value == null || value.equals("")) && theme instanceof StylePack stylePack) {
@@ -1988,9 +1986,7 @@ public abstract class WidgetBase implements Widget {
         Theme theme = context == null ? Theme.EMPTY : context.theme();
         String type = styleType();
         S value = defaultStyle().get(key, state, fallback);
-        Style themeStyle = theme instanceof StylePack stylePack
-                ? stylePack.resolveStyleFor(type, styleId(), styleClasses())
-                : theme.styleFor(type);
+        Style themeStyle = theme.styleFor(type, styleId(), styleClasses());
         value = themeStyle.get(key, state, value);
         for (Widget current : styleLookupChain()) {
             value = current.localStyle(type).get(key, state, value);

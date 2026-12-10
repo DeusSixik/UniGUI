@@ -30,6 +30,7 @@ import dev.sixik.unigui.api.utils.reactive.SignalSubscription;
 import dev.sixik.unigui.api.utils.reactive.StringSignal;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.render.WidgetRole;
+import dev.sixik.unigui.widgets.ControlMetrics;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.impl.text.TextEngine;
@@ -122,12 +123,12 @@ public class TextInput extends Box {
         }
     }
 
-    protected static final float TEXT_PADDING = 12.0f;
+    protected static final float TEXT_PADDING = ControlMetrics.CONTROL_PADDING_X;
     /** Дефолтный горизонтальный отступ текста от краёв (синхронно с Button.textPaddingX). */
     protected static final float DEFAULT_TEXT_PADDING_X = TEXT_PADDING;
     protected static final float APPROX_CHAR_WIDTH = TextEngine.APPROX_CHAR_WIDTH;
-    /** Дефолтная высота однострочного поля: место под текст + вертикальный воздух. */
-    protected static final float DEFAULT_FIELD_HEIGHT = 36.0f;
+    /** Дефолтная высота однострочного поля, общая с кнопкой. */
+    protected static final float DEFAULT_FIELD_HEIGHT = ControlMetrics.CONTROL_HEIGHT;
     /** Ширина каретки в пикселях UI-пространства. */
     protected static final float CARET_WIDTH = 2.0f;
     /** Период мигания каретки в секундах (50% duty). */
@@ -366,7 +367,7 @@ public class TextInput extends Box {
      * @param textPaddingLeft новый отступ, отрицательные клампятся к нулю
      * @return этот виджет для chained-настройки
      */
-    @XamlProperty(value = "textPaddingLeft", category = "Layout", defaultValue = "12", description = "Inset between the left edge and editable text.")
+    @XamlProperty(value = "textPaddingLeft", category = "Layout", defaultValue = "8", description = "Inset between the left edge and editable text.")
     public TextInput textPaddingLeft(float textPaddingLeft) {
         float normalized = Float.isFinite(textPaddingLeft) ? Math.max(0.0f, textPaddingLeft) : DEFAULT_TEXT_PADDING_X;
         if (this.textPaddingLeft == normalized && explicitTextPadding) return this;
@@ -391,7 +392,7 @@ public class TextInput extends Box {
      * @param textPaddingRight новый отступ, отрицательные клампятся к нулю
      * @return этот виджет для chained-настройки
      */
-    @XamlProperty(value = "textPaddingRight", category = "Layout", defaultValue = "12", description = "Inset between editable text and the right edge.")
+    @XamlProperty(value = "textPaddingRight", category = "Layout", defaultValue = "8", description = "Inset between editable text and the right edge.")
     public TextInput textPaddingRight(float textPaddingRight) {
         float normalized = Float.isFinite(textPaddingRight) ? Math.max(0.0f, textPaddingRight) : DEFAULT_TEXT_PADDING_X;
         if (this.textPaddingRight == normalized && explicitTextPadding) return this;
@@ -410,7 +411,7 @@ public class TextInput extends Box {
      * @param textPaddingX новый отступ с обеих сторон
      * @return этот виджет для chained-настройки
      */
-    @XamlProperty(value = "textPaddingX", category = "Layout", defaultValue = "12", description = "Symmetric inset between both edges and editable text.")
+    @XamlProperty(value = "textPaddingX", category = "Layout", defaultValue = "8", description = "Symmetric inset between both edges and editable text.")
     public TextInput textPaddingX(float textPaddingX) {
         float normalized = Float.isFinite(textPaddingX) ? Math.max(0.0f, textPaddingX) : DEFAULT_TEXT_PADDING_X;
         if (this.textPaddingLeft == normalized && this.textPaddingRight == normalized && explicitTextPadding) return this;

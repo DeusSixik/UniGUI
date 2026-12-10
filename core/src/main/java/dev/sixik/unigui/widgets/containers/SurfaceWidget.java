@@ -38,7 +38,6 @@ import dev.sixik.unigui.api.style.MutableStyle;
 import dev.sixik.unigui.api.style.Style;
 import dev.sixik.unigui.api.style.StyleKey;
 import dev.sixik.unigui.api.style.StyleKeys;
-import dev.sixik.unigui.api.style.StylePack;
 import dev.sixik.unigui.api.style.Theme;
 import dev.sixik.unigui.api.style.WidgetState;
 import dev.sixik.unigui.api.widget.Visibility;
@@ -1260,9 +1259,7 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
         Theme theme = themeEnabled && context != null ? context.theme() : Theme.EMPTY;
         String type = styleType();
         S value = defaultStyle().get(key, state, fallback);
-        Style themeStyle = theme instanceof StylePack stylePack
-                ? stylePack.resolveStyleFor(type, styleId(), styleClasses())
-                : theme.styleFor(type);
+        Style themeStyle = theme.styleFor(type, styleId(), styleClasses());
         value = themeStyle.get(key, state, value);
         for (Widget current : styleLookupChain()) {
             Style localStyle = current.localStyle(type);

@@ -30,8 +30,11 @@ public record TextRun(String text, FontFace font, float pixelSize, ColorView col
                       float tracking, TextTransform transform) implements RichTextSpan {
     /**
      * Standard text size for plain widgets and fallback measurements.
+     *
+     * <p>Equals the native size of the Minecraft font, so default text is drawn at scale 1 and takes
+     * exactly as much space as the same text drawn by vanilla.</p>
      */
-    public static final float DEFAULT_PIXEL_SIZE = 10.0f;
+    public static final float DEFAULT_PIXEL_SIZE = 9.0f;
 
     /**
      * Normalizes the text run: null text becomes an empty string, pixel size is clamped to at least

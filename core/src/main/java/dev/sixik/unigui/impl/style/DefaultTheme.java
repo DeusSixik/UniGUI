@@ -4,6 +4,7 @@ import dev.sixik.unigui.api.animation.AnimationEasing;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.style.*;
 
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +37,10 @@ public final class DefaultTheme implements Theme {
 
     private final Style fallback;
     private final Map<String, Style> styles = new HashMap<>();
+    /**
+     * Стиль строки выпадающего списка: по типу это {@code ToggleButton}, но собственного фона у строки нет.
+     */
+    private final Style comboBoxOption = comboBoxOptionStyle();
     private final ThemeTokens tokens;
 
     private DefaultTheme(ThemeTokens tokens) {
@@ -58,6 +63,9 @@ public final class DefaultTheme implements Theme {
 
         register(StyleIds.Widget.BOX, fallback);
         register(StyleIds.Widget.BUTTON, controlStyle());
+        register(StyleIds.Widget.ICON_BUTTON, controlStyle());
+        register(StyleIds.Widget.TOOL_BUTTON, controlStyle());
+        register(StyleIds.Widget.TOGGLE_TOOL_BUTTON, toggleStyle());
         register(StyleIds.Widget.TOGGLE_BUTTON, toggleStyle());
         register(StyleIds.Widget.TOGGLE_SWITCH, switchStyle());
         register(StyleIds.Widget.CHECKBOX, checkboxStyle());
@@ -119,6 +127,13 @@ public final class DefaultTheme implements Theme {
                 .put(StyleKeys.ACCENT_COLOR, WidgetState.HOVERED, ACCENT_HI)
                 .put(StyleKeys.ACCENT_COLOR, WidgetState.CHECKED, TEXT_ON_ACCENT)
                 .put(StyleKeys.RADIUS, RADIUS);
+    }
+
+    private static Style comboBoxOptionStyle() {
+        return new MutableStyle()
+                .putAll(toggleStyle())
+                .put(StyleKeys.BACKGROUND_COLOR, color(0, 0, 0, 0))
+                .put(StyleKeys.BACKGROUND_COLOR, WidgetState.DISABLED, color(0, 0, 0, 0));
     }
 
     private static Style checkedControlStyle() {
@@ -234,6 +249,15 @@ public final class DefaultTheme implements Theme {
     }
 
     @Override
+    public Style styleFor(String widgetType, String styleId, Collection<String> styleClasses) {
+        if (StyleIds.Widget.TOGGLE_BUTTON.equals(widgetType)
+                && styleClasses.contains(StyleIds.Part.COMBO_BOX_OPTION)) {
+            return ResolvedStyle.of(List.of(comboBoxOption, tokens.asStyle()));
+        }
+        return styleFor(widgetType);
+    }
+
+    @Override
     public ThemeTokens tokens() {
         return tokens;
     }
@@ -259,6 +283,9 @@ public final class DefaultTheme implements Theme {
                     StyleBackend.declarative(style), Map.of()));
             pack.bind(widgetType, styleId);
         }
+        pack.put(new StyleDefinition("default.ComboBoxOption",
+                new StyleSelector(StyleIds.Widget.TOGGLE_BUTTON, StyleIds.Part.COMBO_BOX_OPTION, ""),
+                StyleBackend.declarative(new MutableStyle().putAll(comboBoxOption)), Map.of()));
         return pack;
     }
 

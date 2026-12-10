@@ -34,6 +34,7 @@ import dev.sixik.unigui.api.text.TextTransform;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.render.WidgetRole;
 import dev.sixik.unigui.api.widget.visual.BackgroundKind;
+import dev.sixik.unigui.widgets.ControlMetrics;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.impl.text.TextEngine;
@@ -134,9 +135,9 @@ public class Button extends SurfaceWidget<Button> {
         }
     }
 
-    protected static final float DEFAULT_TEXT_PADDING_X = 8.0f;
+    protected static final float DEFAULT_TEXT_PADDING_X = ControlMetrics.CONTROL_PADDING_X;
     protected static final float TEXT_PADDING_X = DEFAULT_TEXT_PADDING_X;
-    protected static final float DEFAULT_HEIGHT = 18.0f;
+    protected static final float DEFAULT_HEIGHT = ControlMetrics.CONTROL_HEIGHT;
     protected static final float DEFAULT_TEXT_PADDING_Y = (DEFAULT_HEIGHT - TextEngine.LINE_HEIGHT) * 0.5f;
     protected static final float APPROX_CHAR_WIDTH = TextEngine.APPROX_CHAR_WIDTH;
     /**

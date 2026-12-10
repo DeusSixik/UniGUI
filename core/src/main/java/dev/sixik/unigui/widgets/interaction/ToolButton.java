@@ -13,6 +13,7 @@ import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.style.WidgetState;
 import dev.sixik.unigui.api.text.RichText;
+import dev.sixik.unigui.widgets.ControlMetrics;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.api.widget.render.WidgetRole;
@@ -56,7 +57,7 @@ public class ToolButton extends Button {
 
     public ToolButton() {
         textPadding(6.0f, 2.0f);
-        layout(style -> style.height(22.0f).flexGrow(0.0f).flexShrink(0.0f));
+        layout(style -> style.height(ControlMetrics.CONTROL_HEIGHT).flexGrow(0.0f).flexShrink(0.0f));
         refreshText();
     }
 

@@ -23,6 +23,7 @@ import dev.sixik.unigui.api.layout.Overflow;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.widgets.ControlMetrics;
 import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.widgets.containers.LinearBox;
 import dev.sixik.unigui.widgets.containers.PanelWidget;
@@ -80,7 +81,7 @@ public final class MenuBar extends LinearBox {
         super(Orientation.HORIZONTAL);
         focusable(true);
         spacing(2.0f);
-        layout(style -> style.height(22.0f).flexShrink(0.0f).overflow(Overflow.VISIBLE));
+        layout(style -> style.height(ControlMetrics.BAR_HEIGHT).flexShrink(0.0f).overflow(Overflow.VISIBLE));
         subscribeToCommandManager();
     }
 
@@ -277,7 +278,7 @@ public final class MenuBar extends LinearBox {
             Menu menu = menus.get(index);
             Button button = new Button(menu.label());
             button.textPadding(8.0f, 2.0f);
-            button.layout(style -> style.height(20.0f).flexGrow(0.0f).flexShrink(0.0f));
+            button.layout(style -> style.height(ControlMetrics.CONTROL_HEIGHT).flexGrow(0.0f).flexShrink(0.0f));
             final int menuIndex = index;
             button.onClick(event -> openMenu(menuIndex));
             button.on(PointerEnteredEvent.TYPE, event -> {

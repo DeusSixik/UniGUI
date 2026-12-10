@@ -24,6 +24,7 @@ import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.widgets.ControlMetrics;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
 
@@ -66,8 +67,8 @@ import dev.sixik.unigui.widgets.WidgetStyles;
 public class Carousel extends LinearBox {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.CAROUSEL;
 
-    private static final float NAV_HEIGHT = 28.0f;
-    private static final float NAV_BUTTON = 28.0f;
+    private static final float NAV_HEIGHT = ControlMetrics.CONTROL_HEIGHT;
+    private static final float NAV_BUTTON = ControlMetrics.CONTROL_HEIGHT;
     private static final float DOT = 6.0f;
     private static final float DOT_GAP = 6.0f;
     /** --text-lo #5f6772. */
@@ -263,6 +264,11 @@ public class Carousel extends LinearBox {
         private NavButton(boolean forward) {
             super("");
             this.forward = forward;
+        }
+
+        @Override
+        protected String styleType() {
+            return Button.STYLE_TYPE;
         }
 
         @Override

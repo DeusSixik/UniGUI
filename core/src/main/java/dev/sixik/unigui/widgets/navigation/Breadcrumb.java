@@ -19,6 +19,7 @@ import dev.sixik.unigui.api.layout.LayoutConstraints;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.text.RichText;
+import dev.sixik.unigui.widgets.ControlMetrics;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
 
@@ -56,7 +57,7 @@ import dev.sixik.unigui.widgets.WidgetStyles;
 public class Breadcrumb extends PanelWidget {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.BREADCRUMB;
 
-    private static final float ITEM_HEIGHT = 20.0f;
+    private static final float ITEM_HEIGHT = ControlMetrics.CONTROL_HEIGHT;
     private static final float SEPARATOR_WIDTH = 10.0f;
 
     private final WrapPanel host = new WrapPanel();

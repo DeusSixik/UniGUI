@@ -44,6 +44,25 @@ final class SchemaEquivalenceTest {
     private static final Set<String> NEW_TYPES = Set.of("RenderToTexture", "Scene3D", "Block", "Item", "Entity",
             "Structure");
 
+    /**
+     * Значения по умолчанию, изменённые осознанно: размер текста приведён к ванильному шрифту (9 вместо 10),
+     * отступы полей и высота строки выпадающего списка — к общей шкале {@code ControlMetrics}.
+     */
+    private static final Set<String> CHANGED_DEFAULTS = changedDefaults();
+
+    private static Set<String> changedDefaults() {
+        Set<String> result = new TreeSet<>(Set.of(
+                "TextArea.@fontSize", "CodeEditor.@fontSize", "XmlCodeEditor.@fontSize",
+                "ComboBox.@optionRowHeight", "TreeListPicker.@optionRowHeight"));
+        for (String field : new String[]{"TextInput", "TextField", "NumberField", "PasswordField", "SearchField",
+                "TimeSpanField"}) {
+            for (String property : new String[]{"textPaddingX", "textPaddingLeft", "textPaddingRight"}) {
+                result.add(field + ".@" + property);
+            }
+        }
+        return result;
+    }
+
     private static final Map<String, Type> LEGACY = parse(Golden.read("registry-schema.txt"));
     private static final Map<String, Type> CURRENT = parse(SchemaDump.dump(Schema.builtIns()));
 
@@ -156,7 +175,8 @@ final class SchemaEquivalenceTest {
                 String newDefault = field(after, "default=");
                 String oldCategory = field(line.getValue(), "category=");
                 String newCategory = field(after, "category=");
-                if (!oldDefault.isEmpty() && !oldDefault.equals(newDefault)) {
+                if (!oldDefault.isEmpty() && !oldDefault.equals(newDefault)
+                        && !CHANGED_DEFAULTS.contains(type.getKey() + "." + line.getKey())) {
                     poorer.add(type.getKey() + "." + line.getKey() + " default '" + oldDefault + "' -> '" + newDefault + "'");
                 }
                 if (!newCategory.equals(oldCategory) && newCategory.equals("Common")) {

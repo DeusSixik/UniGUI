@@ -6,9 +6,10 @@ import net.minecraft.client.model.ModelRenderer;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.Tessellator;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Streams boxes under their animated matrix instead of replaying an opaque GL display list.
@@ -16,21 +17,18 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 @Mixin(ModelRenderer.class)
 public abstract class MixinSceneModelRenderer {
     /**
-     * @param scale model units per block
-     */
-    @Shadow
-    protected abstract void compileDisplayList(float scale);
-
-    /**
-     * Skips recording a display list while its underlying quads are captured.
+     * Skips recording a display list while its underlying quads are captured. The part stays uncompiled, so its next
+     * normal render records the list.
      *
-     * @param part  current model part
+     * <p>Not a {@code @Shadow} plus {@code @Redirect}: the build does not rename shadowed members to SRG, so a shadow
+     * of a vanilla member works in dev and crashes the released jar.</p>
+     *
      * @param scale model units per block
+     * @param ci    display-list compilation
      */
-    @Redirect(method = {"render", "renderWithRotation", "postRender"},
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/model/ModelRenderer;compileDisplayList(F)V"))
-    private void unigui$compile(ModelRenderer part, float scale) {
-        if (!CleanroomSceneCapture.active()) compileDisplayList(scale);
+    @Inject(method = "compileDisplayList(F)V", at = @At("HEAD"), cancellable = true, require = 1)
+    private void unigui$compile(float scale, CallbackInfo ci) {
+        if (CleanroomSceneCapture.active()) ci.cancel();
     }
 
     /**

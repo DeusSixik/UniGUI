@@ -22,6 +22,7 @@ import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.utils.reactive.*;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.widgets.ControlMetrics;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.widgets.WidgetStyles;
@@ -68,8 +69,8 @@ import java.util.Objects;
 public class ComboBox extends LinearBox {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.COMBO_BOX;
 
-    private static final float HEADER_HEIGHT = 36.0f;
-    private static final float OPTION_HEIGHT = 28.0f;
+    private static final float HEADER_HEIGHT = ControlMetrics.CONTROL_HEIGHT;
+    private static final float OPTION_HEIGHT = ControlMetrics.ROW_HEIGHT;
     private static final float OPTIONS_INSET = 2.0f;
     private static final int DEFAULT_MAX_VISIBLE_OPTIONS = 6;
     /**
@@ -134,7 +135,7 @@ public class ComboBox extends LinearBox {
 
         headerButton.style(style -> style.putAll(WidgetStyles.Selection.DROPDOWN_HEADER));
         headerButton.layout(style -> style.size(LayoutConstraints.AUTO, HEADER_HEIGHT).flexGrow(0).flexShrink(0.0f));
-        headerButton.textPaddingX(12.0f);
+        headerButton.textPaddingX(ControlMetrics.CONTROL_PADDING_X);
         headerButton.chevronVisible(true);
         headerButton.onClick(event -> toggle());
 
@@ -162,7 +163,7 @@ public class ComboBox extends LinearBox {
         optionsHost.addChild(optionsScroll);
 
         dropDownPopup.anchor(headerButton);
-        dropDownPopup.offset(0.0f, 6.0f);
+        dropDownPopup.offset(0.0f, ControlMetrics.POPUP_GAP);
         dropDownPopup.padding(EdgeInsets.all(0.0f));
         dropDownPopup.backgroundVisible(false);
         dropDownPopup.borderVisible(false);
@@ -511,7 +512,7 @@ public class ComboBox extends LinearBox {
         return optionRowHeight;
     }
 
-    @XamlProperty(value = "optionRowHeight", category = "Layout", defaultValue = "28", description = "Height of each option row in UI pixels.")
+    @XamlProperty(value = "optionRowHeight", category = "Layout", defaultValue = "18", description = "Height of each option row in UI pixels.")
     public ComboBox optionRowHeight(float height) {
         float normalized = Float.isFinite(height) && height > 0.0f ? height : OPTION_HEIGHT;
         if (optionRowHeight == normalized) return this;
@@ -699,7 +700,7 @@ public class ComboBox extends LinearBox {
             // Отступы сохраняют вид строки-пилюли, а состояние её поверхности
             // задаётся компонентным или внешним стилем.
             option.textAlignment(Alignment.START);
-            option.textPaddingX(12.0f);
+            option.textPaddingX(ControlMetrics.CONTROL_PADDING_X);
             option.hoverTexture(optionHoverTexture);
             option.hoverShader(optionHoverShader)
                     .hoverShaderUniforms(optionHoverShaderUniforms)
@@ -766,6 +767,7 @@ public class ComboBox extends LinearBox {
     private static final class ComboBoxOptionButton extends ToggleButton {
         private ComboBoxOptionButton(RichText text) {
             super(text);
+            addStyleClass(dev.sixik.unigui.api.style.StyleIds.Part.COMBO_BOX_OPTION);
             applyComponentStyleDefaults(WidgetStyles.Selection.DROPDOWN_OPTION);
         }
 

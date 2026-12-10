@@ -28,7 +28,7 @@ public final class WidgetStyles {
                 .put(StyleKeys.BACKGROUND_COLOR, MutableColor.rgba(0.08f, 0.086f, 0.10f, 1.0f))
                 .put(StyleKeys.BORDER_VISIBLE, true)
                 .put(StyleKeys.BORDER_COLOR, MutableColor.rgba(0.18f, 0.20f, 0.23f, 1.0f))
-                .put(StyleKeys.RADIUS, 8.0f);
+                .put(StyleKeys.RADIUS, ControlMetrics.CONTROL_RADIUS);
 
         /**
          * Вариант без рамки и кольца фокуса, сохраняющий остальное оформление поля.
@@ -334,7 +334,7 @@ public final class WidgetStyles {
          * Стандартное оформление строк и маркеров TreeView.
          */
         public static final Style TREE_VIEW = new MutableStyle()
-                .put(StyleKeys.TREE_ROW_HEIGHT, 28.0f)
+                .put(StyleKeys.TREE_ROW_HEIGHT, ControlMetrics.ROW_HEIGHT)
                 .put(StyleKeys.TREE_ROW_STYLE, dev.sixik.unigui.api.style.TreeRowStyle.PILL)
                 .put(StyleKeys.TREE_DISCLOSURE_STYLE, dev.sixik.unigui.api.style.TreeDisclosureStyle.CHEVRON)
                 .put(StyleKeys.TREE_ROW_RADIUS, 4.0f)
@@ -359,7 +359,7 @@ public final class WidgetStyles {
         public static final Style NAVIGATION_VIEW = new MutableStyle()
                 .put(StyleKeys.BACKGROUND_VISIBLE, false)
                 .put(StyleKeys.BORDER_VISIBLE, false)
-                .put(StyleKeys.TREE_ROW_HEIGHT, 34.0f)
+                .put(StyleKeys.TREE_ROW_HEIGHT, ControlMetrics.BAR_HEIGHT)
                 .put(StyleKeys.TREE_ROW_STYLE, dev.sixik.unigui.api.style.TreeRowStyle.FULL_WIDTH)
                 .put(StyleKeys.TREE_DISCLOSURE_STYLE, dev.sixik.unigui.api.style.TreeDisclosureStyle.CHEVRON)
                 .put(StyleKeys.TREE_INDENT_WIDTH, 16.0f)
@@ -426,7 +426,7 @@ public final class WidgetStyles {
          * Поверхность без рамки для кнопок-заголовков {@code ComboBox} и {@code DropDownBox}.
          */
         public static final Style DROPDOWN_HEADER = new MutableStyle()
-                .put(StyleKeys.BORDER_VISIBLE, false);
+                .put(StyleKeys.BORDER_VISIBLE, true);
 
         /**
          * Стандартная поверхность списка ComboBox; уступает теме и локальным стилям.
@@ -436,7 +436,7 @@ public final class WidgetStyles {
                 .put(StyleKeys.BACKGROUND_COLOR, MutableColor.rgba(0.118f, 0.129f, 0.149f, 0.97f))
                 .put(StyleKeys.BORDER_VISIBLE, true)
                 .put(StyleKeys.BORDER_COLOR, MutableColor.rgba(0.180f, 0.200f, 0.231f, 1.0f))
-                .put(StyleKeys.RADIUS, 8.0f);
+                .put(StyleKeys.RADIUS, ControlMetrics.CONTROL_RADIUS);
 
         /**
          * Прозрачная поверхность без рамки для строк вариантов {@code ComboBox}.

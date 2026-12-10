@@ -33,6 +33,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import dev.sixik.unigui.widgets.ControlMetrics;
 import dev.sixik.unigui.widgets.containers.LinearBox;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.containers.VBox;
@@ -455,7 +456,7 @@ public abstract class SearchableGridPickerWidget<T> extends LinearBox {
         dialogPanel.layout(style -> style.widthPercent(100.0f).heightPercent(100.0f).flexGrow(1.0f).flexShrink(1.0f));
 
         searchField.placeholder("Search...");
-        searchField.layout(style -> style.widthPercent(100.0f).height(22.0f).flexShrink(0.0f));
+        searchField.layout(style -> style.widthPercent(100.0f).height(ControlMetrics.CONTROL_HEIGHT).flexShrink(0.0f));
         searchField.onTextChanged(event -> applyFilter());
 
         resultGrid.viewMode(VirtualListView.ViewMode.GRID)

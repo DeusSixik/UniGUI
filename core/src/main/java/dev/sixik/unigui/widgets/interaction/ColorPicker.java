@@ -16,6 +16,7 @@ import dev.sixik.unigui.api.style.StyleKeys;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.api.widget.render.WidgetRender;
+import dev.sixik.unigui.widgets.ControlMetrics;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.impl.widget.WidgetBase;
@@ -63,7 +64,7 @@ public final class ColorPicker extends LinearBox {
     private static final float PICKER_WIDTH = 304.0f;
     private static final float COLOR_PLANE_SIZE = 196.0f;
     private static final float HUE_BAR_WIDTH = 18.0f;
-    private static final float ROW_HEIGHT = 20.0f;
+    private static final float ROW_HEIGHT = ControlMetrics.ROW_HEIGHT;
     private static final float CHANNEL_FIELD_WIDTH = 42.0f;
     private static final float CHANNEL_LABEL_WIDTH = 18.0f;
     private static final float CHANNEL_SLIDER_WIDTH = 184.0f;
@@ -112,7 +113,7 @@ public final class ColorPicker extends LinearBox {
         preview.backgroundVisible(true);
         preview.borderVisible(true);
         preview.radius(3.0f);
-        preview.layout(style -> style.size(LayoutConstraints.AUTO, 22.0f).flexGrow(1).flexShrink(1.0f));
+        preview.layout(style -> style.size(LayoutConstraints.AUTO, ControlMetrics.CONTROL_HEIGHT).flexGrow(1).flexShrink(1.0f));
         preview.onClick(event -> togglePopup());
         addChild(preview);
 

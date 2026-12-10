@@ -97,7 +97,7 @@ class InlineMarkersTest {
         InlineContentSpan span = (InlineContentSpan) RichText.resolve("{key:mod:item@meta}").spans().get(0);
         assertEquals("key:mod:item@meta", span.id());
         InlineContentSpan sized = (InlineContentSpan) RichText.resolve("{key:jump@1.5em}").spans().get(0);
-        assertEquals(15.0f, sized.width(), EPS);
+        assertEquals(1.5f * TextRun.DEFAULT_PIXEL_SIZE, sized.width(), EPS);
     }
 
     @Test

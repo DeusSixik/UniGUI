@@ -16,6 +16,7 @@ import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.layout.Alignment;
 import dev.sixik.unigui.api.layout.PositionType;
+import dev.sixik.unigui.widgets.ControlMetrics;
 import dev.sixik.unigui.widgets.interaction.TextInput;
 import dev.sixik.unigui.api.layout.LayoutConstraints;
 import dev.sixik.unigui.api.layout.LayoutContext;
@@ -72,16 +73,21 @@ import java.util.function.Consumer;
 public class TreeView extends LinearBox {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.TREE_VIEW;
 
-    private static final float ROW_HEIGHT = 28.0f;
+    private static final float ROW_HEIGHT = ControlMetrics.ROW_HEIGHT;
     /**
      * Шаг глубины равен слоту шеврона: стрелка ребёнка встаёт под иконку родителя.
      */
     private static final float INDENT_WIDTH = 18.0f;
     private static final float ROW_INSET_X = 4.0f;
     private static final float ROW_INSET_Y = 1.0f;
-    private static final float ROW_RADIUS = 4.0f;
+    private static final float ROW_RADIUS = ControlMetrics.CONTROL_RADIUS;
     private static final float DISCLOSURE_SLOT = 14.0f;
     private static final float ICON_SLOT = 16.0f;
+    /**
+     * Размер встроенных контурных иконок: меньше слота, чтобы в плотных строках соседние иконки не слипались.
+     */
+    private static final float OUTLINE_GLYPH_SIZE = 12.0f;
+    private static final float OUTLINE_GLYPH_INSET = (ICON_SLOT - OUTLINE_GLYPH_SIZE) * 0.5f;
     private static final float SLOT_GAP = 4.0f;
     private static final float CHEVRON_HALF = 3.5f;
     private static final float CHEVRON_RISE = 2.0f;
@@ -1159,14 +1165,16 @@ public class TreeView extends LinearBox {
                 return;
             }
             Paint paint = Paint.stroke(tree.styledIconColor(), ICON_STROKE);
-            float tabWidth = ICON_SLOT * 0.45f;
-            float tabHeight = ICON_SLOT * 0.22f;
+            x += OUTLINE_GLYPH_INSET;
+            y += OUTLINE_GLYPH_INSET;
+            float tabWidth = OUTLINE_GLYPH_SIZE * 0.45f;
+            float tabHeight = OUTLINE_GLYPH_SIZE * 0.22f;
             draw.line(x + 1.0f, y + tabHeight, x + 1.0f, y + 1.0f, paint);
             draw.line(x + 1.0f, y + 1.0f, x + tabWidth, y + 1.0f, paint);
             draw.line(x + tabWidth, y + 1.0f, x + tabWidth + 1.5f, y + tabHeight, paint);
             float bodyTop = y + tabHeight + 1.0f;
-            float bodyBottom = y + ICON_SLOT - 1.0f;
-            float bodyRight = x + ICON_SLOT - 1.0f;
+            float bodyBottom = y + OUTLINE_GLYPH_SIZE - 1.0f;
+            float bodyRight = x + OUTLINE_GLYPH_SIZE - 1.0f;
             draw.line(x + 1.0f, bodyTop, bodyRight, bodyTop, paint);
             draw.line(bodyRight, bodyTop, bodyRight, bodyBottom, paint);
             draw.line(bodyRight, bodyBottom, x + 1.0f, bodyBottom, paint);
@@ -1182,11 +1190,13 @@ public class TreeView extends LinearBox {
          */
         private void renderFileGlyph(DrawScope draw, float x, float y) {
             Paint paint = Paint.stroke(tree.styledIconColor(), ICON_STROKE);
-            float left = x + 2.5f;
-            float right = x + ICON_SLOT - 2.5f;
+            x += OUTLINE_GLYPH_INSET;
+            y += OUTLINE_GLYPH_INSET;
+            float left = x + 1.5f;
+            float right = x + OUTLINE_GLYPH_SIZE - 1.5f;
             float top = y + 1.0f;
-            float bottom = y + ICON_SLOT - 1.0f;
-            float fold = 4.0f;
+            float bottom = y + OUTLINE_GLYPH_SIZE - 1.0f;
+            float fold = 3.0f;
             draw.line(left, top, right - fold, top, paint);
             draw.line(right - fold, top, right, top + fold, paint);
             draw.line(right, top + fold, right, bottom, paint);

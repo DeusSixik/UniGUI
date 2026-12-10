@@ -13,8 +13,10 @@ import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
+import dev.sixik.unigui.api.render.RenderBackend;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.style.Style;
+import dev.sixik.unigui.api.text.FontFace;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
@@ -82,6 +84,12 @@ public class Tooltip extends Box implements OverlayHostAware {
     private float lastAnchorY = Float.NaN;
     private float lastAnchorWidth = Float.NaN;
     private float lastAnchorHeight = Float.NaN;
+    /**
+     * Шрифт backend'а, которым измерен текущий размер; {@code null} — размер посчитан по fallback-метрикам.
+     */
+    private FontFace layoutFace;
+    private LayoutContext lastLayoutContext;
+    private boolean measured;
 
     @AiDoc(summary = "Constructs an empty Tooltip.")
     @WikiMethod(summary = "<key:tooltip.method.ctorDefault>")
@@ -329,6 +337,8 @@ public class Tooltip extends Box implements OverlayHostAware {
 
     @Override
     public void measure(LayoutContext context) {
+        lastLayoutContext = context;
+        measured = true;
         if (visibility() == Visibility.COLLAPSED) {
             setDesiredSize(0.0f, 0.0f);
             return;
@@ -341,15 +351,17 @@ public class Tooltip extends Box implements OverlayHostAware {
         float availableWidth = context == null ? maxWidth : Math.max(0.0f, context.availableWidth());
         float widthLimit = availableWidth > 0.0f ? Math.min(maxWidth, availableWidth) : maxWidth;
         float textWidthLimit = Math.max(TextEngine.APPROX_CHAR_WIDTH, widthLimit - HORIZONTAL_PADDING * 2.0f);
-        List<RichText> lines = wrappedLines(null, textWidthLimit);
+        List<RichText> lines = wrappedLines(layoutFace, textWidthLimit);
         float widestLine = 0.0f;
         float textHeight = 0.0f;
         for (RichText line : lines) {
-            widestLine = Math.max(widestLine, TextEngine.measureLineWidth(line));
-            textHeight += TextEngine.lineHeight(line);
+            widestLine = Math.max(widestLine, TextEngine.measureLineWidth(line, layoutFace));
+            textHeight += TextEngine.lineHeight(line, layoutFace);
         }
 
-        float width = Math.min(widthLimit, widestLine + HORIZONTAL_PADDING * 2.0f);
+        // Целая ширина переживает вычитание padding'ов при отрисовке без погрешности, иначе самая широкая
+        // строка могла бы перенестись ещё раз и вытолкнуть последнюю за границы.
+        float width = Math.min(widthLimit, (float) Math.ceil(widestLine) + HORIZONTAL_PADDING * 2.0f);
         float height = textHeight + VERTICAL_PADDING * 2.0f;
         setDesiredSize(resolveDesiredSize(context, width, height));
     }
@@ -371,11 +383,7 @@ public class Tooltip extends Box implements OverlayHostAware {
             return;
         }
 
-        float width = desiredSize().width();
-        float height = desiredSize().height();
-        mutableLayoutBounds().set(AbsoluteLayoutEngine.placeBelow(
-                bounds, placementAnchor(), width, height, offsetX, offsetY, true, true));
-        rememberAnchorBounds();
+        placeInHost(bounds, placementAnchor());
     }
 
     /**
@@ -399,10 +407,13 @@ public class Tooltip extends Box implements OverlayHostAware {
         }
         RectView hostBounds = parent() == null ? null : parent().layoutBounds();
         if (hostBounds == null) return;
-        float width = desiredSize().width();
-        float height = desiredSize().height();
+        placeInHost(hostBounds, anchorBounds);
+    }
+
+    private void placeInHost(RectView hostBounds, RectView anchorBounds) {
         mutableLayoutBounds().set(AbsoluteLayoutEngine.placeBelow(
-                hostBounds, anchorBounds, width, height, offsetX, offsetY, true, true));
+                hostBounds, anchorBounds, desiredSize().width(), desiredSize().height(),
+                offsetX, offsetY, true, true));
         rememberAnchorBounds();
     }
 
@@ -438,7 +449,27 @@ public class Tooltip extends Box implements OverlayHostAware {
     @Override
     public void render(RenderContext context) {
         if (!showing()) return;
+        syncLayoutFace(context);
         super.render(context);
+    }
+
+    /**
+     * Пересчитывает размер, если backend рисует не тем шрифтом, которым подсказка измерена.
+     *
+     * <p>Layout не знает шрифт backend'а, поэтому первый замер идёт по приблизительной ширине символа. Если реальные
+     * глифы шире, при отрисовке строк получается больше, чем заложено в высоту, и последние пропадают. Шрифт меняется
+     * редко, поэтому повторный замер выполняется один раз — перед первой отрисовкой.</p>
+     */
+    private void syncLayoutFace(RenderContext context) {
+        RenderBackend backend = context == null ? null : context.backend();
+        FontFace face = backend == null ? null : backend.defaultTextFace();
+        if (face == layoutFace) return;
+        layoutFace = face;
+        RectView hostBounds = parent() == null ? null : parent().layoutBounds();
+        RectView anchorBounds = placementAnchor();
+        if (!measured || hostBounds == null || anchorBounds == null) return;
+        measure(lastLayoutContext);
+        placeInHost(hostBounds, anchorBounds);
     }
 
     @Override
@@ -450,13 +481,13 @@ public class Tooltip extends Box implements OverlayHostAware {
         float textY = layoutBounds().y() + VERTICAL_PADDING;
         float textWidth = Math.max(0.0f, layoutBounds().width() - HORIZONTAL_PADDING * 2.0f);
         float textHeight = Math.max(0.0f, layoutBounds().height() - VERTICAL_PADDING * 2.0f);
-        List<RichText> lines = wrappedLines(draw.context(), textWidth);
+        List<RichText> lines = wrappedLines(layoutFace, textWidth);
         draw.pushTextClip(textX, textY, textWidth, textHeight);
         try {
             float lineY = textY;
             float limitY = textY + textHeight;
             for (int i = 0; i < lines.size(); i++) {
-                float lineHeight = TextEngine.lineHeight(lines.get(i));
+                float lineHeight = lineHeight(lines.get(i));
                 if (lineY >= limitY) break;
                 TextEngine.drawInline(draw,
                         lines.get(i),
@@ -480,7 +511,8 @@ public class Tooltip extends Box implements OverlayHostAware {
      */
     public List<RichText> wrappedLines(RenderContext context) {
         float textWidth = Math.max(0.0f, layoutBounds().width() - HORIZONTAL_PADDING * 2.0f);
-        return wrappedLines(context, textWidth);
+        RenderBackend backend = context == null ? null : context.backend();
+        return wrappedLines(backend == null ? null : backend.defaultTextFace(), textWidth);
     }
 
     /**
@@ -490,7 +522,7 @@ public class Tooltip extends Box implements OverlayHostAware {
      * @return высота строки
      */
     public float lineHeight(RichText line) {
-        return TextEngine.lineHeight(line);
+        return TextEngine.lineHeight(line, layoutFace);
     }
 
     /**
@@ -503,7 +535,7 @@ public class Tooltip extends Box implements OverlayHostAware {
         if (lines == null || lines.isEmpty()) return new float[0];
         float[] heights = new float[lines.size()];
         for (int i = 0; i < lines.size(); i++) {
-            heights[i] = TextEngine.lineHeight(lines.get(i));
+            heights[i] = lineHeight(lines.get(i));
         }
         return heights;
     }
@@ -534,11 +566,11 @@ public class Tooltip extends Box implements OverlayHostAware {
         }
     }
 
-    private List<RichText> wrappedLines(RenderContext context, float textWidthLimit) {
+    private List<RichText> wrappedLines(FontFace defaultFace, float textWidthLimit) {
         List<RichText> lines = TextEngine.wrapLines(
-                context,
                 richText,
-                Math.max(TextEngine.APPROX_CHAR_WIDTH, textWidthLimit));
+                Math.max(TextEngine.APPROX_CHAR_WIDTH, textWidthLimit),
+                defaultFace);
         if (lines.isEmpty()) {
             lines.add(RichText.plain(""));
         }

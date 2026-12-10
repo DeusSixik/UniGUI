@@ -211,7 +211,7 @@ public class CodeEditor extends TextArea {
     }
 
     @Override
-    @XamlProperty(value = "fontSize", category = "Appearance", defaultValue = "10", description = "Default editor text size in UI pixels.")
+    @XamlProperty(value = "fontSize", category = "Appearance", defaultValue = "9", description = "Default editor text size in UI pixels.")
     public CodeEditor fontSize(float pixelSize) {
         super.fontSize(pixelSize);
         clearSyntaxCache();

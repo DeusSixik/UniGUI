@@ -5,6 +5,8 @@ import dev.sixik.unigui.api.docs.WikiLink;
 import dev.sixik.unigui.api.docs.WikiPage;
 import dev.sixik.unigui.api.docs.WikiSection;
 
+import java.util.Collection;
+
 /**
  * Style source for a widget tree.
  *
@@ -84,4 +86,18 @@ public interface Theme {
      * @return style for the widget type or the fallback style
      */
     Style styleFor(String widgetType);
+
+    /**
+     * Returns the style for a concrete widget, taking its style id and classes into account.
+     *
+     * <p>Themes without selectors ignore the id and classes and resolve by type only.</p>
+     *
+     * @param widgetType   widget type id, usually from {@link StyleIds.Widget}
+     * @param styleId      explicit widget style id or an empty string
+     * @param styleClasses widget style classes
+     * @return style for the widget or the fallback style
+     */
+    default Style styleFor(String widgetType, String styleId, Collection<String> styleClasses) {
+        return styleFor(widgetType);
+    }
 }
