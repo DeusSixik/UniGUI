@@ -9,6 +9,9 @@ import dev.sixik.unigui.widgets.display.TextWidget;
 import dev.sixik.unigui.widgets.interaction.Button;
 import dev.sixik.unigui.xaml.*;
 import dev.sixik.unigui.xaml.bind.*;
+import dev.sixik.unigui.xaml.component.ComponentDefinition;
+import dev.sixik.unigui.xaml.component.ComponentHost;
+import dev.sixik.unigui.xaml.component.WidgetRoot;
 import dev.sixik.unigui.xaml.format.MarkupExtensions;
 import dev.sixik.unigui.xaml.format.UiFormat;
 import dev.sixik.unigui.xaml.format.XamlFormat;
@@ -62,9 +65,6 @@ public final class XamlLoader {
     private static boolean isElementForm(UiProperty property) {
         return property.form() == UiProperty.Form.ELEMENT || property.value() instanceof UiValue.Elements;
     }
-
-    // ------------------------------------------------------------------ вспомогательное
-
     private static String valueText(UiValue value) {
         return value instanceof UiValue.Elements ? "<elements>" : MarkupExtensions.write(value);
     }
@@ -90,6 +90,24 @@ public final class XamlLoader {
     }
 
     /**
+     * Загружает экран из байтов: BAML ({@link dev.sixik.unigui.xaml.format.Baml}) или текст XAML в UTF-8.
+     *
+     * @param data байты документа
+     * @return корень, масштаб и сессия привязок
+     */
+    public LoadedScreen<Widget> loadScreen(byte[] data) {
+        if (data == null || data.length == 0) throw new XamlLoadException("XAML source must not be empty.");
+        if (!dev.sixik.unigui.xaml.format.Baml.isBaml(data)) {
+            return loadScreen(new String(data, java.nio.charset.StandardCharsets.UTF_8));
+        }
+        try {
+            return loadScreen(dev.sixik.unigui.xaml.format.Baml.read(data, new UiFormat.ReadOptions(options.maxDepth() + 1)));
+        } catch (UiParseException failure) {
+            throw new XamlLoadException("Cannot read BAML: " + failure.reason(), failure.location(), failure);
+        }
+    }
+
+    /**
      * Загружает экран из готового дерева разметки.
      *
      * @param document документ
@@ -97,6 +115,7 @@ public final class XamlLoader {
      */
     public LoadedScreen<Widget> loadScreen(UiDocument document) {
         if (document == null) throw new IllegalArgumentException("document must not be null");
+        if (schema.library() != null) document.root().library(schema.library());
         return new Run().screen(document);
     }
 
@@ -127,7 +146,7 @@ public final class XamlLoader {
         /**
          * Не final: параметризованная команда подменяет реестр команд на слой с привязанными копиями.
          */
-        private LoadContext load = new LoadContext(options.textureResolver(), options.commands());
+        private LoadContext load = new LoadContext(options.textureResolver(), options.commands(), options.print());
         private XamlCommandRegistry commandLayer;
         private int boundCommands;
 
@@ -152,6 +171,9 @@ public final class XamlLoader {
             try {
                 UiNode root = document.root();
                 if (isScreen(root)) return readScreen(root);
+                if (WidgetRoot.isComponent(root) && !schema.contains(root.type())) {
+                    return ComponentHost.screen(ComponentDefinition.parse("screen", document), schema, options);
+                }
                 Widget widget = readNode(root, ResourceScope.EMPTY, 0);
                 return new LoadedScreen<>(widget, UIScaleProvider.IDENTITY, true, session);
             } catch (RuntimeException failure) {
@@ -162,8 +184,6 @@ public final class XamlLoader {
                 inline.close();
             }
         }
-
-        // -------------------------------------------------------------- виджеты
 
         private Widget readNode(UiNode node, ResourceScope scope, int depth) {
             if (depth > options.maxDepth()) {
@@ -226,8 +246,6 @@ public final class XamlLoader {
             }
             return id == null ? "" : id;
         }
-
-        // -------------------------------------------------------------- атрибуты
 
         private <T extends Widget> void applyAttributes(UiNode node, TypeInfo<T> type, T widget, ResourceScope scope) {
             List<Pending<T>> pending = new ArrayList<>();
@@ -338,8 +356,6 @@ public final class XamlLoader {
             }
         }
 
-        // -------------------------------------------------------------- property-элементы
-
         private <T extends Widget> void applyElementProperties(UiNode node, TypeInfo<T> type, T widget,
                                                                ResourceScope scope, int depth) {
             for (UiProperty property : node.properties()) {
@@ -396,8 +412,6 @@ public final class XamlLoader {
             }
         }
 
-        // -------------------------------------------------------------- шаблоны
-
         /**
          * Передаёт слоту шаблон вместо готового виджета. Шаблон сразу пробно создаётся один раз с пустой подстановкой
          * {@code {Item}}, чтобы опечатки в нём находились при загрузке документа, а не при показе первой строки.
@@ -453,8 +467,6 @@ public final class XamlLoader {
             }
         }
 
-        // -------------------------------------------------------------- текст
-
         private <T extends Widget> void applyText(UiNode node, TypeInfo<T> type, T widget) {
             String text = node.text().trim();
             if (text.isEmpty()) return;
@@ -468,8 +480,6 @@ public final class XamlLoader {
             if (widget instanceof TextWidget textWidget) textWidget.text(text);
             else if (widget instanceof Button button) button.text(text);
         }
-
-        // -------------------------------------------------------------- ресурсы
 
         private ResourceScope resourcesOf(UiNode node, ResourceScope parent) {
             for (UiProperty property : node.properties()) {
@@ -519,8 +529,6 @@ public final class XamlLoader {
                 throw fail(entry.location(), "Duplicate resource key '" + key + "'.");
             }
         }
-
-        // -------------------------------------------------------------- экран
 
         private boolean isScreen(UiNode root) {
             UiName name = root.type();
@@ -628,8 +636,6 @@ public final class XamlLoader {
             return values;
         }
 
-        // -------------------------------------------------------------- возможности для расширений
-
         /**
          * Цель, которая не пишет в виджет, а запоминает значение: так вычисляются вложенные расширения.
          */
@@ -724,15 +730,13 @@ public final class XamlLoader {
                         layer.register(name, load.commands().command(name).orElseThrow());
                     }
                     commandLayer = layer;
-                    load = new LoadContext(options.textureResolver(), layer);
+                    load = new LoadContext(options.textureResolver(), layer, options.print());
                 }
                 String bound = command + "#" + (++boundCommands);
                 commandLayer.register(bound, (source, event) -> withParameter.execute(source, event, parameter));
                 return bound;
             }
         }
-
-        // -------------------------------------------------------------- цель для расширений
 
         private final class Target<T extends Widget> implements PropertyTarget {
             private final T widget;

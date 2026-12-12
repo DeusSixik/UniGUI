@@ -38,6 +38,7 @@ public final class ComponentPreview implements AutoCloseable {
 
     private final Schema schema;
     private final LoadContext context;
+    private final LoadOptions options;
     private final Map<String, Object> samples = new LinkedHashMap<>();
     private final List<String> events = new ArrayList<>();
     private final GraphTrace trace = new GraphTrace();
@@ -45,10 +46,13 @@ public final class ComponentPreview implements AutoCloseable {
     private ComponentHost host;
     private UiNode shownRoot;
     private java.util.function.Consumer<String> eventListener;
+    private java.util.function.Consumer<LogEntry> logListener;
+    private GraphTrace.Run lastRun;
     private Map<UiNode, Widget> widgets = new IdentityHashMap<>();
     private List<Map.Entry<UiNode, Widget>> order = List.of();
     private String error = "";
     private boolean closed;
+    private boolean still;
 
     /**
      * Создаёт предпросмотр.
@@ -73,7 +77,9 @@ public final class ComponentPreview implements AutoCloseable {
         this.schema = schema;
         this.debugger = debugger;
         LoadOptions effective = options == null ? LoadOptions.DEFAULT : options;
-        this.context = new LoadContext(effective.textureResolver(), effective.commands());
+        this.options = effective.print(line -> log(LogKind.PRINT, line));
+        this.context = new LoadContext(effective.textureResolver(), effective.commands(), line -> log(LogKind.PRINT, line));
+        trace.onChange(this::logFailure);
     }
 
     private static String format(Args args) {
@@ -102,13 +108,14 @@ public final class ComponentPreview implements AutoCloseable {
         List<Map.Entry<UiNode, Widget>> createdInOrder = new ArrayList<>();
         try {
             ComponentDefinition definition = ComponentDefinition.parse("preview", document);
-            ComponentHost next = new ComponentHost(definition, schema).observe((node, widget) -> {
+            ComponentHost next = new ComponentHost(definition, schema).asScreen(options).observe((node, widget) -> {
                 created.put(node, widget);
                 createdInOrder.add(Map.entry(node, widget));
             });
             trace.clear();
             next.traceTo(trace);
             next.debugTo(debugger);
+            if (still) next.still();
             applySamples(next, definition.contract());
             subscribe(next, definition.contract());
             next.build(context);
@@ -143,14 +150,65 @@ public final class ComponentPreview implements AutoCloseable {
     private void subscribe(ComponentHost target, Contract contract) {
         for (Contract.Event event : contract.events()) {
             if (event.direction() != Contract.Direction.OUT) continue;
-            target.instance().onEvent(event.name(), args -> log(event.name() + format(args)));
+            target.instance().onEvent(event.name(), args -> log(LogKind.EVENT, event.name() + format(args)));
         }
     }
 
-    private void log(String line) {
+    private void log(LogKind kind, String line) {
         events.add(line);
         while (events.size() > MAX_EVENTS) events.remove(0);
+        if (logListener != null) logListener.accept(new LogEntry(kind, line, ""));
         if (eventListener != null) eventListener.accept(line);
+    }
+
+    /**
+     * Ошибка графа не событие компонента: в {@link #events()} её нет, а в журнал редактора она попадает.
+     */
+    private void logFailure() {
+        GraphTrace.Run run = trace.last();
+        if (run == lastRun) return;
+        lastRun = run;
+        if (run != null && !run.error().isEmpty() && logListener != null) {
+            logListener.accept(new LogEntry(LogKind.ERROR, run.error(), run.failedNode()));
+        }
+    }
+
+    /**
+     * Подписывает наблюдателя на всё, что пишет запущенный компонент: исходящие события, строки {@code Debug.Print} и
+     * ошибки графа.
+     *
+     * @param listener получает записи по мере появления или {@code null}
+     */
+    public void onLog(java.util.function.Consumer<LogEntry> listener) {
+        this.logListener = listener;
+    }
+
+    /**
+     * Вид записи журнала.
+     */
+    public enum LogKind {
+        /**
+         * Исходящее событие компонента.
+         */
+        EVENT,
+        /**
+         * Строка ноды {@code Debug.Print}.
+         */
+        PRINT,
+        /**
+         * Граф остановился с ошибкой.
+         */
+        ERROR
+    }
+
+    /**
+     * Запись журнала.
+     *
+     * @param kind вид
+     * @param text текст
+     * @param node нода, на которой граф остановился; пустая строка, если неизвестна
+     */
+    public record LogEntry(LogKind kind, String text, String node) {
     }
 
     /**
@@ -219,6 +277,16 @@ public final class ComponentPreview implements AutoCloseable {
     }
 
     /**
+     * Делает предпросмотр чертежом: анимации из графа не запускаются, кадр выбирает редактор.
+     *
+     * @return этот предпросмотр
+     */
+    public ComponentPreview still() {
+        this.still = true;
+        return this;
+    }
+
+    /**
      * @return отладчик графа: точки останова переживают пересборку предпросмотра
      */
     public GraphDebugger debugger() {
@@ -226,7 +294,7 @@ public final class ComponentPreview implements AutoCloseable {
     }
 
     /**
-     * @return журнал исходящих событий, старые записи первыми
+     * @return журнал исходящих событий и строк ноды {@code Debug.Print}, старые записи первыми
      */
     public List<String> events() {
         return List.copyOf(events);
@@ -256,6 +324,13 @@ public final class ComponentPreview implements AutoCloseable {
      */
     public Optional<ComponentHost> host() {
         return Optional.ofNullable(host);
+    }
+
+    /**
+     * @return тело компонента вместе с настройками масштаба его {@code <Screen>} или пусто, если ничего не показано
+     */
+    public Optional<dev.sixik.unigui.xaml.load.LoadedScreen<Widget>> screen() {
+        return host().flatMap(ComponentHost::screen);
     }
 
     /**

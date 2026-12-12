@@ -177,6 +177,7 @@ final class CleanroomWidgetLayer implements CleanroomLayerRegistry.LayerRenderer
     public void mouseMoved(double mouseX, double mouseY) {
         float scale = effectiveScale();
         inputHandle.pointerMoved((float) mouseX / scale, (float) mouseY / scale, 0);
+        CleanroomHeldButtons.releaseLost(inputHandle);
     }
 
     @Override

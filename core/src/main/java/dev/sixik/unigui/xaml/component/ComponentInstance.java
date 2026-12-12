@@ -55,7 +55,23 @@ public final class ComponentInstance {
         return direction == Contract.Direction.IN ? "incoming" : "outgoing";
     }
 
-    // ------------------------------------------------------------------ параметры
+    private dev.sixik.unigui.xaml.animation.WidgetAnimations animations;
+
+    /**
+     * Анимации этого экземпляра. Доступны, когда тело собрано: в обработчиках событий и в поведении из Java.
+     *
+     * @return проигрыватель анимаций
+     */
+    public dev.sixik.unigui.xaml.animation.WidgetAnimations animations() {
+        if (animations == null) throw new IllegalStateException("The widget is not built yet");
+        return animations;
+    }
+
+    void animations(dev.sixik.unigui.xaml.animation.WidgetAnimations value) {
+        this.animations = value;
+        // Первым среди работ кадра: граф в этом же кадре видит уже сдвинутые значения.
+        tickers.add(0, value::advance);
+    }
 
     /**
      * @return описание компонента
@@ -115,8 +131,6 @@ public final class ComponentInstance {
         args.asMap().forEach(this::set);
         return this;
     }
-
-    // ------------------------------------------------------------------ события
 
     /**
      * Подписывается на изменения параметра.
@@ -217,8 +231,6 @@ public final class ComponentInstance {
         dispatch(name, check(event, args));
     }
 
-    // ------------------------------------------------------------------ время
-
     /**
      * Выполняет накопленные входящие события. Хост вызывает метод каждый кадр перед раскладкой; вызывайте сами
      * в тестах и там, где кадра нет.
@@ -246,8 +258,6 @@ public final class ComponentInstance {
     public int pendingEvents() {
         return queue.size();
     }
-
-    // ------------------------------------------------------------------ жизненный цикл
 
     /**
      * Подписывает действие на ход времени компонента: хост вызывает {@link #advance(float)} каждый кадр. Так
@@ -277,8 +287,6 @@ public final class ComponentInstance {
         constructed = true;
         dispatch(Contract.CONSTRUCT, Args.empty());
     }
-
-    // ------------------------------------------------------------------ внутреннее
 
     /**
      * Освобождает экземпляр: вызывает {@code Destruct}, сбрасывает очередь и обработчики.

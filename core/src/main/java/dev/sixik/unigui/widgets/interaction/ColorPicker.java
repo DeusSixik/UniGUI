@@ -4,6 +4,7 @@ import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.UIContext;
 import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.event.*;
+import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.layout.EdgeInsets;
 import dev.sixik.unigui.api.layout.LayoutConstraints;
@@ -100,6 +101,10 @@ public final class ColorPicker extends LinearBox {
     private OverlayLayer attachedOverlayLayer;
     private Type type = Type.HSV;
     private boolean syncing;
+    /**
+     * Цвет посчитан из оттенка и насыщенности: обратный расчёт потерял бы их на чёрном и сером.
+     */
+    private boolean fromHsv;
     private float hue;
     private float saturation;
     private float value = 1.0f;
@@ -135,6 +140,9 @@ public final class ColorPicker extends LinearBox {
 
         syncFieldsAndSliders();
         type(Type.HSV);
+        on(KeyPressedEvent.TYPE, this::closeOnEscape);
+        popup.on(KeyPressedEvent.TYPE, this::closeOnEscape);
+        popup.focusable(true); // щелчок по палитре оставляет клавиши у неё
     }
 
     @Override
@@ -285,6 +293,15 @@ public final class ColorPicker extends LinearBox {
         syncPopupAttachment();
     }
 
+    /**
+     * Escape закрывает палитру, а не экран, на котором она открыта.
+     */
+    private void closeOnEscape(KeyPressedEvent event) {
+        if (event.phase() == EventPhase.CAPTURE || !popup.opened() || event.keyCode() != KeyCodes.ESCAPE) return;
+        popup.close();
+        event.cancel();
+    }
+
     private void togglePopup() {
         syncPopupAttachment();
         if (attachedOverlayLayer == null) return;
@@ -293,6 +310,7 @@ public final class ColorPicker extends LinearBox {
             updateSwatches();
         }
         popup.toggle();
+        if (popup.opened() && uiContext() != null) uiContext().focusManager().requestFocus(popup);
     }
 
     private void syncPopupAttachment() {
@@ -375,7 +393,6 @@ public final class ColorPicker extends LinearBox {
 
         argbPanel.spacing(5.0f);
         argbPanel.layout(style -> style.flexGrow(0).flexShrink(0.0f));
-        argbPanel.addChild(channelRow("A", alpha, alphaSlider));
         argbPanel.addChild(channelRow("R", red, redSlider));
         argbPanel.addChild(channelRow("G", green, greenSlider));
         argbPanel.addChild(channelRow("B", blue, blueSlider));
@@ -383,6 +400,7 @@ public final class ColorPicker extends LinearBox {
         pickerPanel.addChild(rgbRow);
         pickerPanel.addChild(hexRow);
         pickerPanel.addChild(hsvPanel);
+        pickerPanel.addChild(channelRow("A", alpha, alphaSlider)); // прозрачность нужна в обоих режимах
         pickerPanel.addChild(argbPanel);
     }
 
@@ -460,7 +478,12 @@ public final class ColorPicker extends LinearBox {
         MutableColor oldColor = color.copy();
         float[] rgb = hsvToRgb(hue, saturation, value);
         color.set(rgb[0], rgb[1], rgb[2], alpha.value255() / 255.0f);
-        syncFieldsAndSliders();
+        fromHsv = true;
+        try {
+            syncFieldsAndSliders();
+        } finally {
+            fromHsv = false;
+        }
         invalidate(InvalidationFlags.VISUAL);
         dispatchColorChanged(oldColor);
     }
@@ -532,6 +555,7 @@ public final class ColorPicker extends LinearBox {
     }
 
     private void syncHsvFromColor() {
+        if (fromHsv) return;
         float previousHue = hue;
         float[] hsv = rgbToHsv(color.r(), color.g(), color.b());
         hue = hsv[1] <= 0.00001f ? previousHue : hsv[0];

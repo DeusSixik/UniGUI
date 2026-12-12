@@ -144,6 +144,32 @@ public final class EditorIcons {
         p.line(4, 8.5f, 2, 14, 7.5f, 12);
     });
 
+    // ------------------------------------------------------------------ ассеты
+
+    /** Залитая папка: дерево и плитки Content Browser. */
+    public static final UiIcon FOLDER = icon(p -> {
+        p.fill(1.5f, 3, 6, 3, 0.8f);
+        p.fill(1.5f, 4.5f, 13, 9, 1.0f);
+    });
+    public static final UiIcon IMAGE = icon(p -> {
+        p.rect(2, 3, 12, 10, 1.2f);
+        p.dot(5.5f, 6, 1.2f);
+        p.line(3, 11.5f, 6.5f, 8.5f, 8.5f, 10.5f, 10.5f, 8, 13, 10.5f);
+    });
+    public static final UiIcon SHADER = icon(p -> {
+        p.ring(8, 8, 6);
+        p.line(3.5f, 10, 6, 8, 8.5f, 9.5f, 12.8f, 6);
+    });
+    public static final UiIcon CUBE = icon(p -> {
+        p.loop(8, 1.8f, 13.5f, 4.8f, 13.5f, 11.2f, 8, 14.2f, 2.5f, 11.2f, 2.5f, 4.8f);
+        p.line(2.5f, 4.8f, 8, 7.8f, 13.5f, 4.8f);
+        p.line(8, 7.8f, 8, 14.2f);
+    });
+    public static final UiIcon ENTITY = icon(p -> {
+        p.ring(8, 5, 2.8f);
+        p.line(3, 14, 3.6f, 10.8f, 6, 9.5f, 10, 9.5f, 12.4f, 10.8f, 13, 14);
+    });
+
     // ------------------------------------------------------------------ действия
 
     public static final UiIcon PLAY = icon(p -> p.solid(4.5f, 2.5f, 13.5f, 8, 4.5f, 13.5f));
@@ -186,6 +212,11 @@ public final class EditorIcons {
         p.line(13.5f, 10.5f, 2.5f, 10.5f);
         p.line(5.5f, 7.5f, 2.5f, 10.5f, 5.5f, 13.5f);
     });
+    public static final UiIcon MAGNET = icon(p -> {
+        p.loop(3, 2.5f, 6.4f, 2.5f, 6.4f, 8, 8, 9.6f, 9.6f, 8, 9.6f, 2.5f, 13, 2.5f, 13, 8.6f, 11.4f, 12, 8, 13.4f, 4.6f, 12, 3, 8.6f);
+        p.line(3, 5.5f, 6.4f, 5.5f);
+        p.line(9.6f, 5.5f, 13, 5.5f);
+    });
     public static final UiIcon STEP = icon(p -> {
         p.solid(3, 3, 10, 8, 3, 13);
         p.fill(11, 3, 2, 10, 0.5f);
@@ -195,6 +226,25 @@ public final class EditorIcons {
         p.fill(3, 3, 2, 10, 0.5f);
     });
     public static final UiIcon BREAKPOINT = icon(p -> p.dot(8, 8, 4.5f));
+    public static final UiIcon ANIMATION = icon(p -> {
+        p.line(1.5f, 4, 14.5f, 4);
+        p.line(1.5f, 11, 14.5f, 11);
+        p.solid(5, 1.2f, 7.8f, 4, 5, 6.8f, 2.2f, 4);
+        p.solid(11, 8.2f, 13.8f, 11, 11, 13.8f, 8.2f, 11);
+    });
+    public static final UiIcon KEY = icon(p -> p.loop(8, 3.2f, 12.8f, 8, 8, 12.8f, 3.2f, 8));
+    public static final UiIcon KEY_SET = icon(p -> p.solid(8, 2.6f, 13.4f, 8, 8, 13.4f, 2.6f, 8));
+    public static final UiIcon PLAY_BACK = icon(p -> p.solid(12, 3, 3.5f, 8, 12, 13));
+    public static final UiIcon TO_START = icon(p -> {
+        p.solid(13.5f, 3, 6, 8, 13.5f, 13);
+        p.fill(2.5f, 3, 2, 10, 0.5f);
+    });
+    public static final UiIcon LOOP = icon(p -> {
+        p.line(3, 8.5f, 3, 4.5f, 12, 4.5f);
+        p.line(10, 2.5f, 12.5f, 4.5f, 10, 6.5f);
+        p.line(13, 7.5f, 13, 11.5f, 4, 11.5f);
+        p.line(6, 9.5f, 3.5f, 11.5f, 6, 13.5f);
+    });
     public static final UiIcon CLEAR = icon(p -> {
         p.line(3, 4.5f, 13, 4.5f);
         p.line(6, 4.5f, 6, 2.5f, 10, 2.5f, 10, 4.5f);
@@ -210,6 +260,11 @@ public final class EditorIcons {
         p.line(2.5f, 9.5f, 2.5f, 13.5f, 13.5f, 13.5f, 13.5f, 9.5f);
     });
     public static final UiIcon BOLT = icon(p -> p.loop(9, 1.8f, 3.5f, 9, 7.5f, 9, 6.5f, 14.2f, 12.5f, 6.8f, 8.5f, 6.8f));
+    public static final UiIcon LINK = icon(p -> {
+        p.ring(4.2f, 8, 2.4f);
+        p.ring(11.8f, 8, 2.4f);
+        p.line(6.6f, 8, 9.4f, 8);
+    });
     public static final UiIcon ANCHOR_OFF = icon(p -> p.dot(8, 8, 1.6f));
     public static final UiIcon CHECK = icon(p -> p.line(3, 8.5f, 6.5f, 12, 13, 4.5f));
     public static final UiIcon ERROR = icon(p -> {

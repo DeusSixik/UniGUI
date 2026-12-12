@@ -1,14 +1,16 @@
 package dev.sixik.unigui.editor;
 
 import dev.sixik.unigui.api.event.EventSubscription;
+import dev.sixik.unigui.editorkit.EditorSelection;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Общие службы одного редактора: шина событий, выбор, команды, текущий документ и реестр сервисов.
+ * Общие службы одного редактора: шина событий, команды, открытые документы с их выбором и реестр сервисов.
  *
  * <p>Панели получают контекст при создании и общаются только через него. Контекст не зависит от виджетов, поэтому
  * его можно создавать и проверять без экрана.</p>
@@ -31,9 +33,21 @@ public final class EditorContext {
     public record DocumentEdited(EditorDocument document) {
     }
 
+    /**
+     * Выбор текущего документа изменился или текущим стал документ с другим выбором.
+     *
+     * @param items выбранные объекты
+     */
+    public record SelectionChanged(List<Object> items) {
+        public SelectionChanged {
+            items = List.copyOf(items);
+        }
+    }
+
     private final EditorEvents events = new EditorEvents();
-    private final EditorSelection selection = new EditorSelection(events);
-    private final EditorCommands commands = new EditorCommands();
+    private final EditorDocuments documents = new EditorDocuments(this);
+    private List<Object> announced = List.of();
+    private final EditorCommands commands = new EditorCommands(this);
     private final Map<Class<?>, Object> services = new LinkedHashMap<>();
     private EditorDocument document;
     private EventSubscription documentSubscription;
@@ -47,9 +61,39 @@ public final class EditorContext {
         return events;
     }
 
-    /** @return общий выбор */
-    public EditorSelection selection() {
-        return selection;
+    /** @return открытые документы */
+    public EditorDocuments documents() {
+        return documents;
+    }
+
+    /**
+     * Выбор принадлежит документу: у каждого открытого документа он свой и возвращается вместе с ним.
+     *
+     * @return выбор текущего документа; без документа — отдельный выбор окна
+     */
+    public EditorSelection<Object> selection() {
+        return documents.state(document, DocumentSelection.class, () -> new DocumentSelection(this)).items;
+    }
+
+    /** Выбор одного документа; об изменениях текущего узнают подписчики {@link SelectionChanged}. */
+    private static final class DocumentSelection {
+        private final EditorSelection<Object> items = new EditorSelection<>();
+        private boolean ready;
+
+        private DocumentSelection(EditorContext context) {
+            // Подписка сразу отдаёт исходное пустое состояние: сообщать о нём незачем.
+            items.subscribe(state -> {
+                if (ready) context.announceSelection();
+            });
+            ready = true;
+        }
+    }
+
+    private void announceSelection() {
+        List<Object> items = selection().state().items();
+        if (items.equals(announced)) return;
+        announced = items;
+        events.post(new SelectionChanged(items));
     }
 
     /** @return реестр команд */
@@ -63,9 +107,10 @@ public final class EditorContext {
     }
 
     /**
-     * Делает документ текущим. Выбор сбрасывается, потому что выбранные объекты принадлежали прежнему документу.
+     * Делает документ текущим и, если он ещё не открыт, добавляет его к открытым. Прежний документ остаётся
+     * открытым; закрывает документы {@link EditorDocuments#close}.
      *
-     * @param next документ или {@code null}, чтобы закрыть текущий
+     * @param next документ или {@code null}, чтобы не показывать ни одного
      */
     public void document(EditorDocument next) {
         if (next == document) return;
@@ -73,9 +118,10 @@ public final class EditorContext {
         documentSubscription = null;
         EditorDocument previous = document;
         document = next;
-        selection.clear();
+        if (next != null) documents.add(next);
         if (next != null) documentSubscription = next.onChanged(() -> events.post(new DocumentEdited(next)));
         events.post(new DocumentChanged(previous, next));
+        announceSelection();
     }
 
     /**

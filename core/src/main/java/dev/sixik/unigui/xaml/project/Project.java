@@ -1,6 +1,8 @@
 package dev.sixik.unigui.xaml.project;
 
 import dev.sixik.unigui.xaml.*;
+import dev.sixik.unigui.xaml.component.ComponentDefinition;
+import dev.sixik.unigui.xaml.component.Library;
 import dev.sixik.unigui.xaml.edit.DocumentSource;
 import dev.sixik.unigui.xaml.edit.EditorSession;
 import dev.sixik.unigui.xaml.format.XamlFormat;
@@ -9,6 +11,9 @@ import dev.sixik.unigui.xaml.pack.AssetPack;
 import dev.sixik.unigui.xaml.pack.AssetPackWriter;
 import dev.sixik.unigui.xaml.pack.PackInstallation;
 import dev.sixik.unigui.xaml.pack.PackManifest;
+import dev.sixik.unigui.xaml.schema.Schema;
+import dev.sixik.unigui.xaml.schema.TypeInfo;
+import dev.sixik.unigui.xaml.struct.StructType;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -36,7 +41,17 @@ public final class Project {
      * Глубина истории структурных правок проекта.
      */
     public static final int HISTORY_LIMIT = 50;
+    private static final Schema BUILT_INS = Schema.builtIns();
     private static final Pattern NAME = Pattern.compile("[A-Za-z][A-Za-z0-9_]*");
+    private static final Pattern FOLDER = Pattern.compile("[A-Za-z0-9_][A-Za-z0-9_.\\-]*");
+    /**
+     * Папки, созданные явно: пустая папка видна, пока её не удалят. Папки с файлами видны и без этого.
+     */
+    private final java.util.Set<String> folders = new java.util.TreeSet<>();
+    /**
+     * Папки, которые проект видел на диске: при сохранении пустые удалённые убираются.
+     */
+    private final java.util.Set<String> knownFolders = new java.util.TreeSet<>();
     private final Map<String, byte[]> files = new TreeMap<>();
     private final Map<String, EditorSession> sessions = new LinkedHashMap<>();
     private final List<Runnable> listeners = new ArrayList<>();
@@ -44,8 +59,23 @@ public final class Project {
     private final java.util.ArrayDeque<Snapshot> redoStack = new java.util.ArrayDeque<>();
     private PackManifest manifest;
     private PackInstallation installation;
+    private Schema schema;
+    private final Map<String, ComponentType> componentTypes = new TreeMap<>();
+    private final Map<String, StructType> structs = new TreeMap<>();
+    private final Map<String, Object> structContents = new LinkedHashMap<>();
+    private boolean readingStructs;
+    private long libraryVersion;
+    /**
+     * Пути, которые проект когда-либо содержал: при сохранении удалённые и переименованные убираются с диска.
+     */
+    private final java.util.Set<String> knownPaths = new java.util.TreeSet<>();
+    /**
+     * Содержимое файлов на диске, каким его видел проект: по нему узнаются несохранённые правки.
+     */
+    private final Map<String, String> savedTexts = new TreeMap<>();
     private boolean structureDirty;
     private String lastSignature = "";
+
     private Project(PackManifest manifest) {
         this.manifest = manifest;
     }
@@ -72,8 +102,16 @@ public final class Project {
         Project project = new Project(pack.manifest());
         for (String name : pack.names()) {
             if (name.equals(PackManifest.FILE)) continue;
+            if (name.endsWith(AssetPack.BAML)) {
+                // Двоичный документ редактор правит текстом.
+                String text = pack.documentText(name).orElseThrow();
+                project.files.put(name.substring(0, name.length() - AssetPack.BAML.length()) + AssetPack.XAML,
+                        text.getBytes(StandardCharsets.UTF_8));
+                continue;
+            }
             project.files.put(name, pack.bytes(name).orElseThrow());
         }
+        project.folders.addAll(pack.folders());
         return project;
     }
 
@@ -89,13 +127,25 @@ public final class Project {
         if (!Files.isRegularFile(manifestFile)) throw new IOException("No " + PackManifest.FILE + " in " + folder);
         Project project = new Project(PackManifest.parse(Files.readString(manifestFile, StandardCharsets.UTF_8)));
         try (Stream<Path> walk = Files.walk(folder)) {
-            for (Path file : (Iterable<Path>) walk.filter(Files::isRegularFile)::iterator) {
+            for (Path file : (Iterable<Path>) walk.filter(Project::belongs)::iterator) {
                 String name = folder.relativize(file).toString().replace('\\', '/');
                 if (name.equals(PackManifest.FILE)) continue;
                 project.files.put(name, Files.readAllBytes(file));
+                project.rememberSaved(name);
             }
         }
+        try (Stream<Path> walk = Files.walk(folder)) {
+            for (Path directory : (Iterable<Path>) walk.filter(Files::isDirectory)::iterator) {
+                if (directory.equals(folder)) continue;
+                project.folders.add(folder.relativize(directory).toString().replace('\\', '/') + "/");
+            }
+        }
+        project.knownFolders.addAll(project.folders());
         return project;
+    }
+
+    private static boolean belongs(Path file) {
+        return Files.isRegularFile(file) && !SafeFiles.temporary(file);
     }
 
     private static String signatureOf(Path folder) throws IOException {
@@ -109,8 +159,6 @@ public final class Project {
         }
         return text.toString();
     }
-
-    // ------------------------------------------------------------------ отмена структурных правок
 
     /**
      * Путь файла документа по виду и имени.
@@ -138,7 +186,11 @@ public final class Project {
             found.add(new Usage(path, "<" + label.trim() + ">"));
         for (var property : node.properties()) {
             if (property.value() instanceof dev.sixik.unigui.xaml.UiValue.Literal literal && mentions(kind, key, literal.text())) {
-                if (kind != Kind.COMPONENT) found.add(new Usage(path, label + "." + property.name().local()));
+                // Тег виджета — обычное слово: ссылка на него это только атрибут Component ноды или тип component:Тег.
+                if (kind != Kind.COMPONENT || property.name().local().equals("Component")
+                        || literal.text().contains("component:" + key)) {
+                    found.add(new Usage(path, label + "." + property.name().local()));
+                }
             } else if (property.value() instanceof dev.sixik.unigui.xaml.UiValue.Elements elements) {
                 for (var item : elements.content())
                     if (item instanceof UiNode nested) scan(nested, kind, key, path, found);
@@ -148,10 +200,13 @@ public final class Project {
     }
 
     private static boolean mentions(Kind kind, String key, String text) {
+        if (kind == Kind.COMPONENT) {
+            return text.equals(key) || text.matches("(?s).*(^|[\\s,:])component:" + Pattern.quote(key) + "($|[\\s,]).*");
+        }
         if (kind == Kind.STRUCT) {
             return text.matches("(?s).*(^|[\\s,:])struct:" + Pattern.quote(key) + "($|[\\s,]).*") || text.equals(key);
         }
-        if (kind == Kind.TEXTURE || kind == Kind.OTHER) {
+        if (kind == Kind.TEXTURE || kind == Kind.SHADER || kind == Kind.OTHER) {
             return text.equals(key) || text.matches("(?s).*[\\s,(\"']" + Pattern.quote(key) + "($|[\\s,)\"']).*");
         }
         return false;
@@ -230,7 +285,18 @@ public final class Project {
             node.type(UiName.of(newTag));
             changed[0] = true;
         }
-        for (var property : node.properties()) {
+        for (var property : List.copyOf(node.properties())) {
+            if (property.value() instanceof dev.sixik.unigui.xaml.UiValue.Literal literal) {
+                String text = literal.text();
+                String next = property.name().local().equals("Component") && text.equals(oldTag) ? newTag
+                        : text.replaceAll("(^|[\\s,:])component:" + Pattern.quote(oldTag) + "(?=$|[\\s,])",
+                        "$1component:" + newTag);
+                if (!next.equals(text)) {
+                    node.set(new UiProperty(property.name(), property.owner(), new UiValue.Literal(next),
+                            property.form(), property.location()));
+                    changed[0] = true;
+                }
+            }
             if (property.value() instanceof dev.sixik.unigui.xaml.UiValue.Elements elements) {
                 for (var item : elements.content())
                     if (item instanceof UiNode nested) visit(nested, oldTag, newTag, changed);
@@ -238,8 +304,6 @@ public final class Project {
         }
         for (UiNode child : node.children()) visit(child, oldTag, newTag, changed);
     }
-
-    // ------------------------------------------------------------------ создание и открытие
 
     private static Entry entry(String path) {
         Kind kind = Kind.of(path);
@@ -254,7 +318,8 @@ public final class Project {
      */
     private void record(String label) {
         sync();
-        undoStack.push(new Snapshot(label, manifest, new TreeMap<>(files)));
+        knownPaths.addAll(files.keySet());
+        undoStack.push(new Snapshot(label, manifest, new TreeMap<>(files), new java.util.TreeSet<>(folders)));
         while (undoStack.size() > HISTORY_LIMIT) undoStack.removeLast();
         redoStack.clear();
     }
@@ -300,12 +365,10 @@ public final class Project {
         if (previous == null) return false;
         sync();
         undoStack.pop();
-        redoStack.push(new Snapshot(previous.label(), manifest, new TreeMap<>(files)));
+        redoStack.push(new Snapshot(previous.label(), manifest, new TreeMap<>(files), new java.util.TreeSet<>(folders)));
         restore(previous);
         return true;
     }
-
-    // ------------------------------------------------------------------ содержимое
 
     /**
      * Возвращает последнюю отменённую структурную правку.
@@ -317,15 +380,34 @@ public final class Project {
         if (next == null) return false;
         sync();
         redoStack.pop();
-        undoStack.push(new Snapshot(next.label(), manifest, new TreeMap<>(files)));
+        undoStack.push(new Snapshot(next.label(), manifest, new TreeMap<>(files), new java.util.TreeSet<>(folders)));
         restore(next);
         return true;
     }
 
+    /**
+     * Заменяет содержимое проекта файлами пака одной структурной правкой: её можно отменить. Диск не меняется, а
+     * документы, чей текст отличается от лежащего там, считаются несохранёнными.
+     *
+     * @param pack  новое содержимое
+     * @param label описание правки для истории
+     */
+    public void restore(AssetPack pack, String label) {
+        record(label);
+        Map<String, byte[]> content = new TreeMap<>();
+        for (String name : pack.names()) {
+            if (!name.equals(PackManifest.FILE)) content.put(name, pack.bytes(name).orElseThrow());
+        }
+        restore(new Snapshot(label, pack.manifest(), content, pack.folders()));
+    }
+
     private void restore(Snapshot snapshot) {
+        knownPaths.addAll(files.keySet());
         manifest = snapshot.manifest();
         files.clear();
         files.putAll(snapshot.files());
+        folders.clear();
+        folders.addAll(snapshot.folders());
         // Сессии файлов, чьё содержимое изменилось или которых больше нет, устарели.
         sessions.entrySet().removeIf(entry -> {
             byte[] now = files.get(entry.getKey());
@@ -336,7 +418,79 @@ public final class Project {
     }
 
     /**
-     * Записывает проект в папку: паспорт, документы (с несохранёнными правками) и ресурсы.
+     * Тексты нужны только документам: картинки и звуки в проекте не правятся.
+     */
+    private void rememberSaved(String path) {
+        if (Kind.of(path).document()) savedTexts.put(path, new String(files.get(path), StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Записывает на диск один документ, не трогая остальные. Если проекта в папке ещё нет, записывается весь проект.
+     *
+     * @param folder папка проекта
+     * @param path   путь документа
+     * @throws IOException при ошибке записи
+     */
+    public void save(Path folder, String path) throws IOException {
+        if (!files.containsKey(path)) throw new IllegalArgumentException("No file '" + path + "' in this project.");
+        if (!Files.isRegularFile(folder.resolve(PackManifest.FILE))) {
+            save(folder);
+            return;
+        }
+        EditorSession session = sessions.get(path);
+        if (session != null && session.dirty()) session.save();
+        SafeFiles.write(folder.resolve(path), files.get(path));
+        rememberSaved(path);
+    }
+
+    /**
+     * В отличие от {@link #dirty(String)} сравнивает документ с диском: структурные правки проекта переносят тексты
+     * документов в его память, но не в файлы.
+     *
+     * @param path путь документа
+     * @return {@code true}, если на диске другой текст или файла там ещё нет
+     */
+    public boolean unsaved(String path) {
+        return files.containsKey(path) && !text(path).orElse("").equals(savedTexts.get(path));
+    }
+
+    /**
+     * В отличие от {@link #dirty()} сравнивает с диском, как и {@link #unsaved(String)}.
+     *
+     * @return {@code true}, если на диске не всё, что есть в проекте
+     */
+    public boolean unsaved() {
+        if (structureDirty) return true;
+        for (String path : files.keySet()) if (Kind.of(path).document() && unsaved(path)) return true;
+        return false;
+    }
+
+    /**
+     * @return файлы с учётом несохранённых правок: текст открытого изменённого документа или байты
+     */
+    Map<String, Object> liveFiles() {
+        Map<String, Object> live = new TreeMap<>(files);
+        sessions.forEach((path, session) -> {
+            if (session.dirty() && files.containsKey(path)) live.put(path, session.text());
+        });
+        return live;
+    }
+
+    /**
+     * Возвращает документ к виду на диске; у документа, который ещё не сохраняли, отменяет правки с момента создания.
+     *
+     * @param path путь документа
+     */
+    public void revert(String path) {
+        String saved = savedTexts.get(path);
+        if (saved != null && files.containsKey(path)) files.put(path, saved.getBytes(StandardCharsets.UTF_8));
+        EditorSession session = sessions.get(path);
+        if (session != null) session.revert();
+    }
+
+    /**
+     * Записывает проект в папку: паспорт, документы (с несохранёнными правками) и ресурсы. Файлы, удалённые или
+     * переименованные в проекте, удаляются и из папки; чужие файлы в ней не трогаются.
      *
      * @param folder папка; создаётся
      * @throws IOException при ошибке записи
@@ -344,12 +498,31 @@ public final class Project {
     public void save(Path folder) throws IOException {
         sync();
         Files.createDirectories(folder);
-        Files.writeString(folder.resolve(PackManifest.FILE), manifest.toXaml(), StandardCharsets.UTF_8);
+        SafeFiles.write(folder.resolve(PackManifest.FILE), manifest.toXaml().getBytes(StandardCharsets.UTF_8));
+        // Сначала удаление: на Windows после смены регистра в имени старый и новый путь указывают на один файл.
+        for (String path : knownPaths) if (!files.containsKey(path)) Files.deleteIfExists(folder.resolve(path));
         for (Map.Entry<String, byte[]> file : files.entrySet()) {
-            Path target = folder.resolve(file.getKey());
-            Files.createDirectories(target.getParent());
-            Files.write(target, file.getValue());
+            SafeFiles.write(folder.resolve(file.getKey()), file.getValue());
         }
+        List<String> all = folders();
+        for (String path : all) Files.createDirectories(folder.resolve(path));
+        // Папки, которых в проекте больше нет: сначала вложенные. Папку с чужими файлами не трогаем.
+        List<String> gone = new ArrayList<>(knownFolders);
+        gone.removeAll(all);
+        gone.sort(java.util.Comparator.comparingInt(String::length).reversed());
+        for (String path : gone) {
+            try {
+                Files.deleteIfExists(folder.resolve(path));
+            } catch (java.nio.file.DirectoryNotEmptyException foreign) {
+                // В папке остались файлы, которых проект не знает.
+            }
+        }
+        knownFolders.clear();
+        knownFolders.addAll(all);
+        knownPaths.clear();
+        knownPaths.addAll(files.keySet());
+        savedTexts.clear();
+        files.keySet().forEach(this::rememberSaved);
         structureDirty = false;
         lastSignature = signatureOf(folder);
     }
@@ -371,6 +544,7 @@ public final class Project {
     public byte[] toArchive() {
         sync();
         AssetPackWriter writer = new AssetPackWriter(manifest);
+        for (String path : folders) writer.addFolder(path);
         files.forEach(writer::add);
         return writer.toBytes();
     }
@@ -419,8 +593,6 @@ public final class Project {
     public List<Entry> entries(Kind kind) {
         return entries().stream().filter(entry -> entry.kind() == kind).toList();
     }
-
-    // ------------------------------------------------------------------ обновление с диска
 
     /**
      * @param path путь
@@ -490,12 +662,10 @@ public final class Project {
                 if (files.containsKey(path)) files.put(path, text.getBytes(StandardCharsets.UTF_8));
             }
         };
-        EditorSession session = EditorSession.open(source);
+        EditorSession session = EditorSession.open(source, schema());
         sessions.put(path, session);
         return session;
     }
-
-    // ------------------------------------------------------------------ создание, переименование, удаление
 
     /**
      * Записывает правки всех открытых документов в проект.
@@ -537,7 +707,7 @@ public final class Project {
         }
         java.util.Set<String> onDisk = new java.util.HashSet<>();
         try (Stream<Path> walk = Files.walk(folder)) {
-            for (Path file : (Iterable<Path>) walk.filter(Files::isRegularFile)::iterator) {
+            for (Path file : (Iterable<Path>) walk.filter(Project::belongs)::iterator) {
                 String name = folder.relativize(file).toString().replace('\\', '/');
                 if (name.equals(PackManifest.FILE)) continue;
                 onDisk.add(name);
@@ -545,6 +715,7 @@ public final class Project {
                 byte[] known = files.get(name);
                 if (known == null) {
                     files.put(name, data);
+                    rememberSaved(name);
                     added.add(name);
                 } else if (!java.util.Arrays.equals(known, data)) {
                     EditorSession open = sessions.get(name);
@@ -552,6 +723,7 @@ public final class Project {
                         conflicts.add(name);
                     } else {
                         files.put(name, data);
+                        rememberSaved(name);
                         sessions.remove(name);
                         changedFiles.add(name);
                     }
@@ -600,7 +772,18 @@ public final class Project {
      * @return запись
      */
     public Entry createScreen(String name) {
-        return create(Kind.SCREEN, name, "<VBox id=\"root\" spacing=\"6\" padding=\"10\">\n</VBox>\n");
+        return createScreenIn(Kind.SCREEN.folder(), name);
+    }
+
+    /**
+     * Создаёт экран во вложенной папке.
+     *
+     * @param folder папка внутри {@code screens/}, например {@code screens/menus/}
+     * @param name   имя файла без расширения
+     * @return запись
+     */
+    public Entry createScreenIn(String folder, String name) {
+        return create(Kind.SCREEN, folder, name, "<VBox id=\"root\" spacing=\"6\" padding=\"10\">\n</VBox>\n");
     }
 
     /**
@@ -610,8 +793,30 @@ public final class Project {
      * @return запись
      */
     public Entry createComponent(String name) {
-        return create(Kind.COMPONENT, name, "<Component x:Name=\"" + name + "\" xmlns:x=\"" + XamlNamespaces.LANGUAGE
+        return createComponentIn(Kind.COMPONENT.folder(), name);
+    }
+
+    /**
+     * Создаёт компонент во вложенной папке; тег компонента совпадает с именем.
+     *
+     * @param folder папка внутри {@code components/}
+     * @param name   имя в виде идентификатора (оно же имя тега)
+     * @return запись
+     */
+    public Entry createComponentIn(String folder, String name) {
+        return create(Kind.COMPONENT, folder, name, "<Component x:Name=\"" + name + "\" xmlns:x=\"" + XamlNamespaces.LANGUAGE
                 + "\">\n  <Component.Contract>\n  </Component.Contract>\n  <VBox id=\"root\">\n  </VBox>\n</Component>\n");
+    }
+
+    /**
+     * Создаёт компонент с готовым содержимым.
+     *
+     * @param name имя в виде идентификатора (оно же имя тега)
+     * @param text документ; {@code x:Name} в нём должен совпадать с именем
+     * @return запись
+     */
+    public Entry createComponent(String name, String text) {
+        return create(Kind.COMPONENT, name, text);
     }
 
     /**
@@ -621,7 +826,18 @@ public final class Project {
      * @return запись
      */
     public Entry createStruct(String name) {
-        return create(Kind.STRUCT, name, "<Struct x:Name=\"" + name + "\" xmlns:x=\"" + XamlNamespaces.LANGUAGE
+        return createStructIn(Kind.STRUCT.folder(), name);
+    }
+
+    /**
+     * Создаёт структуру во вложенной папке.
+     *
+     * @param folder папка внутри {@code structs/}
+     * @param name   имя структуры
+     * @return запись
+     */
+    public Entry createStructIn(String folder, String name) {
+        return create(Kind.STRUCT, folder, name, "<Struct x:Name=\"" + name + "\" xmlns:x=\"" + XamlNamespaces.LANGUAGE
                 + "\">\n</Struct>\n");
     }
 
@@ -645,10 +861,18 @@ public final class Project {
     }
 
     private Entry create(Kind kind, String name, String text) {
+        return create(kind, kind.folder(), name, text);
+    }
+
+    private Entry create(Kind kind, String folder, String name, String text) {
         if (!NAME.matcher(name).matches()) {
             throw new IllegalArgumentException("'" + name + "' is not a valid name. Start with a letter; use letters, digits and underscores.");
         }
-        String path = kind.folder() + fileName(name, kind);
+        String parent = folder == null || folder.isEmpty() ? kind.folder() : folder.endsWith("/") ? folder : folder + "/";
+        if (!parent.startsWith(kind.folder()) || !validFolder(parent)) {
+            throw new IllegalArgumentException("'" + folder + "' is not a folder inside " + kind.folder() + ".");
+        }
+        String path = parent + fileName(name, kind);
         if (files.containsKey(path)) throw new IllegalArgumentException("'" + path + "' already exists.");
         record("Create " + path);
         files.put(path, text.getBytes(StandardCharsets.UTF_8));
@@ -657,7 +881,194 @@ public final class Project {
         return entry(path);
     }
 
-    // ------------------------------------------------------------------ ссылки
+    /**
+     * @return папка файла с завершающим {@code /}; у файла в корне пустая строка
+     */
+    private static String folderOf(String path) {
+        return path.substring(0, path.lastIndexOf('/', path.length() - 2) + 1);
+    }
+
+    /**
+     * Каждая часть пути — допустимое имя папки.
+     */
+    private static boolean validFolder(String folder) {
+        for (String part : folder.split("/")) if (!part.isEmpty() && !FOLDER.matcher(part).matches()) return false;
+        return !folder.contains("..");
+    }
+
+    /**
+     * @return все папки проекта с завершающим {@code /} по алфавиту: созданные явно и те, где лежат файлы
+     */
+    public List<String> folders() {
+        java.util.Set<String> all = new java.util.TreeSet<>(folders);
+        for (String path : files.keySet()) {
+            for (int slash = path.indexOf('/'); slash >= 0; slash = path.indexOf('/', slash + 1)) {
+                all.add(path.substring(0, slash + 1));
+            }
+        }
+        return List.copyOf(all);
+    }
+
+    /**
+     * @param folder папка с завершающим {@code /}
+     * @return {@code true}, если папка есть
+     */
+    public boolean hasFolder(String folder) {
+        return folders().contains(folder);
+    }
+
+    /**
+     * Создаёт папку. Пустая папка сохраняется на диск и в пак.
+     *
+     * @param parent папка, в которой создать, с завершающим {@code /}, например {@code screens/}
+     * @param name   имя: латинские буквы, цифры и {@code _ . -}
+     * @return путь новой папки
+     * @throws IllegalArgumentException если имя неверное или папка уже есть
+     */
+    public String createFolder(String parent, String name) {
+        if (name == null || !FOLDER.matcher(name).matches()) {
+            throw new IllegalArgumentException("'" + name + "' is not a valid folder name. Use letters, digits and _ . -");
+        }
+        String base = parent == null ? "" : parent.isEmpty() || parent.endsWith("/") ? parent : parent + "/";
+        if (!validFolder(base)) throw new IllegalArgumentException("'" + parent + "' is not a valid folder.");
+        String path = base + name + "/";
+        if (hasFolder(path)) throw new IllegalArgumentException("'" + path + "' already exists.");
+        record("Create folder " + path);
+        folders.add(path);
+        structureDirty = true;
+        changed();
+        return path;
+    }
+
+    /**
+     * Папки видов ({@code screens/}, {@code textures/}…) нельзя переименовать, перенести или удалить.
+     */
+    private static boolean kindRoot(String folder) {
+        for (Kind kind : Kind.values()) if (!kind.folder().isEmpty() && kind.folder().equals(folder)) return true;
+        return false;
+    }
+
+    /**
+     * Ресурс, на который ссылаются документы, переносить нельзя: ссылки по имени файла сломаются.
+     */
+    private String usedResource(java.util.Collection<String> paths) {
+        for (String path : paths) {
+            if (Kind.of(path).document()) continue;
+            List<Usage> used = usages(path);
+            if (!used.isEmpty()) {
+                return "'" + path + "' is used by " + used.get(0).path() + "; moving it would break the link.";
+            }
+        }
+        return "";
+    }
+
+    private List<String> filesIn(String folder) {
+        List<String> inside = new ArrayList<>();
+        for (String path : files.keySet()) if (path.startsWith(folder)) inside.add(path);
+        return inside;
+    }
+
+    /**
+     * Переносит файлы из одной папки в другую одной правкой: пути документов меняются, теги компонентов и имена
+     * структур остаются. Ресурсы, на которые есть ссылки, не переносятся.
+     */
+    private String relocate(String label, Map<String, String> moves, String oldFolder, String newFolder) {
+        for (Map.Entry<String, String> move : moves.entrySet()) {
+            if (files.containsKey(move.getValue()) && !moves.containsKey(move.getValue())) {
+                return "'" + move.getValue() + "' already exists.";
+            }
+        }
+        String used = usedResource(moves.keySet());
+        if (!used.isEmpty()) return used;
+        record(label);
+        Map<String, byte[]> moved = new TreeMap<>();
+        for (Map.Entry<String, String> move : moves.entrySet()) {
+            moved.put(move.getValue(), files.remove(move.getKey()));
+            sessions.remove(move.getKey());
+        }
+        files.putAll(moved);
+        if (oldFolder != null) {
+            List<String> renamed = new ArrayList<>();
+            folders.removeIf(path -> {
+                if (!path.startsWith(oldFolder)) return false;
+                renamed.add(newFolder + path.substring(oldFolder.length()));
+                return true;
+            });
+            folders.addAll(renamed);
+        }
+        structureDirty = true;
+        changed();
+        return "";
+    }
+
+    /**
+     * Переименовывает папку вместе со всем содержимым.
+     *
+     * @param folder  папка с завершающим {@code /}
+     * @param newName новое имя
+     * @return пустая строка при успехе или причина отказа
+     */
+    public String renameFolder(String folder, String newName) {
+        if (!hasFolder(folder)) return "No folder '" + folder + "'.";
+        if (kindRoot(folder)) return "'" + folder + "' cannot be renamed.";
+        if (newName == null || !FOLDER.matcher(newName).matches())
+            return "'" + newName + "' is not a valid folder name.";
+        String target = folderOf(folder) + newName + "/";
+        if (target.equals(folder)) return "";
+        if (hasFolder(target)) return "'" + target + "' already exists.";
+        Map<String, String> moves = new TreeMap<>();
+        for (String path : filesIn(folder)) moves.put(path, target + path.substring(folder.length()));
+        return relocate("Rename " + folder + " to " + target, moves, folder, target);
+    }
+
+    /**
+     * Переносит файл или папку в другую папку того же вида: экран — только в {@code screens/…}, компонент — в
+     * {@code components/…}.
+     *
+     * @param path   путь файла или папки (с завершающим {@code /})
+     * @param target папка назначения с завершающим {@code /}
+     * @return пустая строка при успехе или причина отказа
+     */
+    public String move(String path, String target) {
+        boolean folder = path.endsWith("/");
+        if (folder ? !hasFolder(path) : !files.containsKey(path)) return "No '" + path + "'.";
+        if (!hasFolder(target)) return "No folder '" + target + "'.";
+        if (folder && kindRoot(path)) return "'" + path + "' cannot be moved.";
+        Kind kind = Kind.of(path);
+        if (kind != Kind.of(target + "x")) {
+            return "'" + path + "' can only move inside " + (kind.folder().isEmpty() ? "other files" : kind.folder()) + ".";
+        }
+        if (folder && target.startsWith(path)) return "A folder cannot move into itself.";
+        String name = path.substring(folderOf(path).length());
+        String destination = target + name;
+        if (destination.equals(path)) return "";
+        if (folder) {
+            if (hasFolder(destination)) return "'" + destination + "' already exists.";
+            Map<String, String> moves = new TreeMap<>();
+            for (String file : filesIn(path)) moves.put(file, destination + file.substring(path.length()));
+            return relocate("Move " + path + " to " + target, moves, path, destination);
+        }
+        return relocate("Move " + path + " to " + target, Map.of(path, destination), null, null);
+    }
+
+    /**
+     * Удаляет папку со всем содержимым одной правкой: её можно отменить.
+     *
+     * @param folder папка с завершающим {@code /}
+     * @return {@code true}, если папка была
+     */
+    public boolean deleteFolder(String folder) {
+        if (!hasFolder(folder) || kindRoot(folder)) return false;
+        record("Delete " + folder);
+        for (String path : filesIn(folder)) {
+            files.remove(path);
+            sessions.remove(path);
+        }
+        folders.removeIf(path -> path.startsWith(folder));
+        structureDirty = true;
+        changed();
+        return true;
+    }
 
     /**
      * Удаляет файл вместе с открытой сессией.
@@ -690,7 +1101,7 @@ public final class Project {
         if (!entry.kind().document()) return "Only documents can be renamed.";
         if (entry.kind() == Kind.STRUCT) return renameStruct(path, newName);
         if (!NAME.matcher(newName).matches()) return "'" + newName + "' is not a valid name.";
-        String target = entry.kind().folder() + fileName(newName, entry.kind());
+        String target = folderOf(path) + fileName(newName, entry.kind());
         if (!target.equals(path) && files.containsKey(target)) return "'" + target + "' already exists.";
 
         String oldTag = null;
@@ -744,6 +1155,16 @@ public final class Project {
         return found;
     }
 
+    /**
+     * Имя структуры, которое объявляет документ: по нему её называют типы {@code struct:Имя}. Имя файла может отличаться.
+     *
+     * @param path путь документа структуры
+     * @return имя; пусто, если документ не читается или имени в нём нет
+     */
+    public Optional<String> declaredStruct(String path) {
+        return Optional.ofNullable(structName(path)).filter(name -> !name.isEmpty());
+    }
+
     private String structName(String path) {
         try {
             for (var property : XamlFormat.INSTANCE.read(text(path).orElse("")).root().properties()) {
@@ -793,7 +1214,7 @@ public final class Project {
                 return "The struct '" + newName + "' already exists.";
             }
         }
-        String target = Kind.STRUCT.folder() + fileName(newName, Kind.STRUCT);
+        String target = folderOf(path) + fileName(newName, Kind.STRUCT);
         if (!target.equals(path) && files.containsKey(target)) return "'" + target + "' already exists.";
 
         record("Rename struct " + oldName + " to " + newName);
@@ -843,7 +1264,8 @@ public final class Project {
             return found.isEmpty() ? "The field cannot be renamed." : found.get(0).message();
         }
         session.save();
-        for (Entry entry : entries(Kind.COMPONENT)) {
+        for (Entry entry : entries()) {
+            if (entry.kind() != Kind.COMPONENT && entry.kind() != Kind.SCREEN) continue;
             UiDocument document;
             try {
                 document = XamlFormat.INSTANCE.read(text(entry.path()).orElse(""));
@@ -852,9 +1274,15 @@ public final class Project {
             }
             boolean[] changed = {false};
             for (var property : document.root().properties()) {
-                if (property.value() instanceof dev.sixik.unigui.xaml.UiValue.Elements elements
-                        && property.name().local().equals("Graph")) {
+                if (!(property.value() instanceof dev.sixik.unigui.xaml.UiValue.Elements elements)) continue;
+                if (property.name().local().equals("Graph")) {
                     renameFieldInGraph(elements.content(), struct, oldField, newField, changed);
+                } else if (property.name().local().equals("Functions")) {
+                    for (var item : elements.content()) {
+                        if (item instanceof UiNode function) {
+                            renameFieldInGraph(function.content(), struct, oldField, newField, changed);
+                        }
+                    }
                 }
             }
             if (changed[0]) {
@@ -929,8 +1357,6 @@ public final class Project {
                 .map(path -> path.substring(folder.length())).toList();
     }
 
-    // ------------------------------------------------------------------ теги компонентов
-
     /**
      * Проверяет все документы проекта. Сначала проект ставится в рантайм, чтобы компоненты и структуры видели друг
      * друга, затем каждый документ проходит {@link DocumentValidator}.
@@ -959,6 +1385,141 @@ public final class Project {
             installed.close();
         }
         return problems;
+    }
+
+    /**
+     * Схема проекта: типы библиотеки и компоненты самого проекта в их текущем виде, включая несохранённые правки.
+     * Компоненты видны только документам проекта и не регистрируются в игре.
+     *
+     * @return схема; у проекта она одна
+     */
+    public Schema schema() {
+        if (schema == null) {
+            schema = Schema.builtIns();
+            dev.sixik.unigui.xaml.schema.SchemaContributions.applyTo(schema);
+            schema.dynamicTypes(this::componentTypes);
+            schema.library(new ProjectLibrary());
+        }
+        return schema;
+    }
+
+    /**
+     * Структуры и виджеты проекта в их текущем виде, с несохранёнными правками.
+     */
+    private final class ProjectLibrary implements Library {
+        @Override
+        public Optional<StructType> struct(String name) {
+            refreshStructs();
+            return structs.values().stream().filter(struct -> struct.name().equals(name)).findFirst();
+        }
+
+        @Override
+        public List<String> structs() {
+            refreshStructs();
+            return structs.values().stream().map(StructType::name).toList();
+        }
+
+        @Override
+        public Optional<ComponentDefinition> component(String name) {
+            componentTypes();
+            return componentTypes.values().stream().map(ComponentType::definition)
+                    .filter(definition -> definition != null && definition.tag().local().equals(name)).findFirst();
+        }
+
+        @Override
+        public List<String> components() {
+            componentTypes();
+            return componentTypes.values().stream().map(ComponentType::definition).filter(java.util.Objects::nonNull)
+                    .map(definition -> definition.tag().local()).toList();
+        }
+
+        @Override
+        public long version() {
+            componentTypes();
+            return libraryVersion;
+        }
+    }
+
+    private Object content(String path) {
+        EditorSession session = sessions.get(path);
+        return session == null ? files.get(path) : session.text();
+    }
+
+    /**
+     * Перечитывает структуры, если изменилась хоть одна: они могут ссылаться друг на друга. Структура, которая сейчас
+     * не читается, остаётся в последнем рабочем виде.
+     */
+    private void refreshStructs() {
+        if (readingStructs) return; // структура ищет другую структуру: берётся то, что уже прочитано
+        Map<String, Object> now = new LinkedHashMap<>();
+        for (String path : files.keySet()) {
+            if (Kind.of(path) == Kind.STRUCT && path.endsWith(".xaml")) now.put(path, content(path));
+        }
+        boolean same = now.keySet().equals(structContents.keySet());
+        for (Map.Entry<String, Object> entry : now.entrySet()) {
+            same &= structContents.get(entry.getKey()) == entry.getValue();
+        }
+        if (same) return;
+        structContents.clear();
+        structContents.putAll(now);
+        Map<String, StructType> previous = new LinkedHashMap<>(structs);
+        structs.clear();
+        readingStructs = true;
+        try {
+            List<String> pending = new ArrayList<>(now.keySet());
+            boolean progress = true;
+            while (progress && !pending.isEmpty()) {
+                progress = pending.removeIf(path -> {
+                    try {
+                        UiDocument document = XamlFormat.INSTANCE.read(text(path).orElse(""));
+                        document.root().library(schema.library());
+                        structs.put(path, StructType.parse(document));
+                        return true;
+                    } catch (RuntimeException notYet) {
+                        return false;
+                    }
+                });
+            }
+            for (String path : pending) if (previous.containsKey(path)) structs.put(path, previous.get(path));
+        } finally {
+            readingStructs = false;
+        }
+        componentTypes.replaceAll((path, known) -> new ComponentType(null, known.type(), known.definition()));
+        libraryVersion++;
+    }
+
+    private List<TypeInfo<?>> componentTypes() {
+        refreshStructs();
+        List<TypeInfo<?>> types = new ArrayList<>();
+        if (componentTypes.keySet().retainAll(files.keySet())) libraryVersion++;
+        for (String path : files.keySet()) {
+            if (Kind.of(path) != Kind.COMPONENT || !path.endsWith(".xaml")) continue;
+            Object content = content(path);
+            ComponentType known = componentTypes.get(path);
+            // Сравнение ссылок: текст сессии и байты файла заменяются целиком, а не правятся на месте.
+            if (known == null || known.content() != content) {
+                TypeInfo<?> type = known == null ? null : known.type();
+                ComponentDefinition definition = known == null ? null : known.definition();
+                try {
+                    UiDocument document = XamlFormat.INSTANCE.read(text(path).orElse(""));
+                    document.root().library(schema.library());
+                    String file = path.substring(Kind.COMPONENT.folder().length(), path.length() - ".xaml".length());
+                    definition = ComponentDefinition.parse(manifest.id() + "/" + file, document);
+                    type = BUILT_INS.contains(definition.tag()) ? null
+                            : dev.sixik.unigui.xaml.component.Components.typeOf(definition, schema);
+                } catch (RuntimeException unfinished) {
+                    // Недописанный компонент остаётся в последнем рабочем виде: экраны с ним не ломаются.
+                }
+                known = new ComponentType(content, type, definition);
+                libraryVersion++;
+                componentTypes.put(path, known);
+            }
+            if (known.type() != null) types.add(known.type());
+        }
+        return types;
+    }
+
+    private record ComponentType(Object content, TypeInfo<?> type, ComponentDefinition definition) {
     }
 
     /**
@@ -994,8 +1555,6 @@ public final class Project {
         for (Runnable listener : List.copyOf(listeners)) listener.run();
     }
 
-    // ------------------------------------------------------------------ проверка и рантайм
-
     /**
      * Вид файла проекта; определяется папкой.
      */
@@ -1016,6 +1575,10 @@ public final class Project {
          * Текстура и другие бинарные ресурсы.
          */
         TEXTURE("textures/"),
+        /**
+         * Шейдер интерфейса.
+         */
+        SHADER("shaders/"),
         /**
          * Любой другой файл.
          */
@@ -1068,12 +1631,11 @@ public final class Project {
     public record Problem(String path, String message) {
     }
 
-    // ------------------------------------------------------------------ события
-
     /**
      * Состояние проекта до структурной правки: паспорт и файлы (массивы не меняются на месте, поэтому копируются ссылки).
      */
-    private record Snapshot(String label, PackManifest manifest, Map<String, byte[]> files) {
+    private record Snapshot(String label, PackManifest manifest, Map<String, byte[]> files,
+                            java.util.Set<String> folders) {
     }
 
     /**

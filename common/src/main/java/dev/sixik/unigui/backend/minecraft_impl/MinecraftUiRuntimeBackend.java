@@ -23,10 +23,14 @@ public final class MinecraftUiRuntimeBackend implements UniGuiBackend {
     private final Map<UniScreen, MinecraftWidgetScreen> openScreens = new IdentityHashMap<>();
 
     /**
-     * Creates the runtime bridge and installs the 3D scene platform for unified block, item and entity nodes.
+     * Creates the runtime bridge and installs the 3D scene platform for unified block, item and entity nodes, and the
+     * game assets shown by the UI editor, whichever mod opens it.
      */
     public MinecraftUiRuntimeBackend() {
         ScenePlatform.install(MinecraftScene.PLATFORM);
+        dev.sixik.unigui.widgets.minecraft.MinecraftGameAssets.install();
+        // Паки из config/unigui/packs: туда экспортирует редактор.
+        dev.sixik.unigui.xaml.pack.UiPacks.useDefaultLibrary();
     }
 
     /**
@@ -125,6 +129,11 @@ public final class MinecraftUiRuntimeBackend implements UniGuiBackend {
             case SCREEN_OVERLAY -> ScreenOverlayRender.clear();
             case LOADING_SCREEN -> LoadingScreenRender.clear();
         }
+    }
+
+    @Override
+    public dev.sixik.unigui.api.input.ClipboardService clipboard() {
+        return new MinecraftClipboardService();
     }
 
     @Override

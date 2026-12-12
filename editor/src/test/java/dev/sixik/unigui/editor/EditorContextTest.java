@@ -66,35 +66,24 @@ final class EditorContextTest {
     @Test
     void selectionAnnouncesChangesOnlyWhenTheContentDiffers() {
         EditorContext context = new EditorContext();
-        List<EditorSelection.Changed> seen = new ArrayList<>();
-        context.events().on(EditorSelection.Changed.class, seen::add);
+        List<EditorContext.SelectionChanged> seen = new ArrayList<>();
+        context.events().on(EditorContext.SelectionChanged.class, seen::add);
 
-        context.selection().set("a");
-        context.selection().set("a");
-        context.selection().set(List.of("a", 5));
-        context.selection().clear();
-        context.selection().clear();
+        context.selection().set(List.of("a"), "a");
+        context.selection().set(List.of("a"), "a");
+        context.selection().set(List.of("a", 5), 5);
+        context.selection().set(List.of(), null);
+        context.selection().set(List.of(), null);
 
         assertEquals(3, seen.size());
         assertEquals(List.of("a", 5), seen.get(1).items());
-        assertTrue(context.selection().isEmpty());
-    }
-
-    @Test
-    void selectionFindsTheFirstObjectOfAType() {
-        EditorContext context = new EditorContext();
-        context.selection().set(List.of("text", 42, 7));
-        assertEquals(42, context.selection().first(Integer.class).orElseThrow());
-        assertEquals("text", context.selection().first().orElseThrow());
-        assertTrue(context.selection().first(Double.class).isEmpty());
-        assertTrue(context.selection().contains(7));
-        assertThrows(NullPointerException.class, () -> context.selection().set(java.util.Arrays.asList("a", null)));
+        assertTrue(seen.get(2).items().isEmpty());
     }
 
     // ------------------------------------------------------------------ документ
 
     @Test
-    void switchingTheDocumentClearsTheSelectionAndAnnouncesIt() {
+    void everyDocumentKeepsItsOwnSelection() {
         EditorContext context = new EditorContext();
         List<Object> log = new ArrayList<>();
         context.events().on(EditorContext.DocumentChanged.class, log::add);
@@ -102,10 +91,13 @@ final class EditorContextTest {
         XamlEditorDocument second = document("<HBox/>");
 
         context.document(first);
-        context.selection().set("node");
+        context.selection().set(List.of("node"), "node");
+        List<EditorContext.SelectionChanged> selections = new ArrayList<>();
+        context.events().on(EditorContext.SelectionChanged.class, selections::add);
         context.document(second);
 
-        assertTrue(context.selection().isEmpty(), "selected objects belonged to the old document");
+        assertTrue(context.selection().state().items().isEmpty(), "selected objects belonged to the old document");
+        assertEquals(1, selections.size(), "listeners learn that another selection is current");
         assertEquals(2, log.size());
         EditorContext.DocumentChanged change = (EditorContext.DocumentChanged) log.get(1);
         assertEquals(first, change.previous());
@@ -113,8 +105,50 @@ final class EditorContextTest {
 
         context.document(second); // повтор не шумит
         assertEquals(2, log.size());
+        context.document(first);
+        assertEquals(List.of("node"), context.selection().state().items(), "it comes back with its document");
         context.document(null);
         assertTrue(context.document().isEmpty());
+        assertEquals(List.of(first, second), context.documents().open(), "hiding a document does not close it");
+    }
+
+    @Test
+    void closingADocumentShowsItsNeighbourAndForgetsItsState() {
+        EditorContext context = new EditorContext();
+        XamlEditorDocument first = document("<VBox/>");
+        XamlEditorDocument second = document("<HBox/>");
+        XamlEditorDocument third = document("<Box/>");
+        for (XamlEditorDocument document : List.of(first, second, third)) context.document(document);
+        StringBuilder state = context.documents().state(second, StringBuilder.class, StringBuilder::new);
+        assertSame(state, context.documents().state(second, StringBuilder.class, StringBuilder::new));
+
+        context.document(second);
+        context.documents().close(second);
+        assertSame(third, context.document().orElseThrow());
+        context.documents().close(third);
+        assertSame(first, context.document().orElseThrow());
+        context.documents().close(second); // уже закрыт
+        assertEquals(List.of(first), context.documents().open());
+        org.junit.jupiter.api.Assertions.assertNotSame(state,
+                context.documents().state(second, StringBuilder.class, StringBuilder::new));
+        context.documents().close(first);
+        assertTrue(context.document().isEmpty());
+    }
+
+    @Test
+    void aReplacedDocumentKeepsItsPlaceAndState() {
+        EditorContext context = new EditorContext();
+        XamlEditorDocument first = document("<VBox/>");
+        XamlEditorDocument second = document("<HBox/>");
+        XamlEditorDocument renamed = document("<VBox/>");
+        context.document(first);
+        context.document(second);
+        context.document(first);
+        Object state = context.documents().state(first, StringBuilder.class, StringBuilder::new);
+        context.documents().replace(first, renamed);
+        assertSame(renamed, context.document().orElseThrow());
+        assertEquals(List.of(renamed, second), context.documents().open());
+        assertSame(state, context.documents().state(renamed, StringBuilder.class, StringBuilder::new));
     }
 
     @Test

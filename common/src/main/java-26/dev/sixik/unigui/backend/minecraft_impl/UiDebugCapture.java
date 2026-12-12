@@ -58,6 +58,13 @@ public final class UiDebugCapture {
      */
     private static final String SCROLL = System.getProperty("unigui.debug.scroll", "");
     /**
+     * Необязательные действия над виджетами экрана через {@code ;}: {@code id} нажимает кнопку, {@code id=0.6} двигает
+     * ползунок. Выполняются по одному, по {@link #ACTION_FRAMES} кадров на каждое; захват ждёт последнего.
+     */
+    private static final String[] ACTIONS = System.getProperty("unigui.debug.widgets", "").split(";");
+    private static final int ACTION_FRAMES = 8;
+    private static int nextAction;
+    /**
      * Сколько кадров замерять время extract экрана перед захватом (0 — без замера).
      */
     private static final int BENCH_FRAMES = Integer.getInteger("unigui.debug.bench", 0);
@@ -118,6 +125,8 @@ public final class UiDebugCapture {
                     dev.sixik.unigui.tests.SceneTutorialDemo.open();
                 } else if ("scene_furnace".equals(MODE)) {
                     dev.sixik.unigui.tests.SceneTutorialDemo.openFurnace();
+                } else if ("editor".equals(MODE)) {
+                    dev.sixik.unigui.demo.ui.editor.UiEditorScreen.open();
                 } else if ("complex".equals(MODE)) {
                     dev.sixik.unigui.tests.ComplexUiDemo.openDemo();
                 } else {
@@ -143,6 +152,11 @@ public final class UiDebugCapture {
                 else logBench();
             }
         }
+        if (nextAction < ACTIONS.length && !ACTIONS[0].isEmpty() && screenFrames == CLICK_FRAME) {
+            act(screen, ACTIONS[nextAction++]);
+            screenFrames -= ACTION_FRAMES;
+            return;
+        }
         if (screenFrames == CLICK_FRAME && !SCROLL.isEmpty()) scroll(screen);
         if (screenFrames == CLICK_FRAME && !CLICK.isEmpty()) click(screen);
         if (screenFrames == CLICK_FRAME + 2 && !CLICK.isEmpty()) {
@@ -161,6 +175,87 @@ public final class UiDebugCapture {
             dump(MinecraftGpuCompat.mainRenderTarget().getColorTexture(), "screen", true);
             finished = true;
         }
+    }
+
+    private static void act(Screen screen, String action) {
+        if (!(screen instanceof MinecraftWidgetScreen widgets)) return;
+        if (action.startsWith("@")) { // @x,y — щелчок в точке окна, в пикселях
+            String[] point = action.substring(1).split(",");
+            double scale = Minecraft.getInstance().getWindow().getGuiScale();
+            double x = Double.parseDouble(point[0].trim()) / scale;
+            double y = Double.parseDouble(point[1].trim()) / scale;
+            LOGGER.info("UniGUI capture: click {} -> {}", action, widgets.mouseClicked(x, y, 0));
+            widgets.mouseReleased(x, y, 0);
+            return;
+        }
+        if (!action.isEmpty() && "+-~^".indexOf(action.charAt(0)) >= 0) {
+            input(widgets, action);
+            return;
+        }
+        int value = action.lastIndexOf('=');
+        dev.sixik.unigui.api.widget.Widget target = find(widgets.root(), value < 0 ? action : action.substring(0, value));
+        LOGGER.info("UniGUI capture: {} -> {}", action, target == null ? "not found" : target.getClass().getSimpleName());
+        if (target instanceof dev.sixik.unigui.widgets.interaction.Button button) button.click();
+        if (target instanceof dev.sixik.unigui.widgets.interaction.Slider slider && value > 0) {
+            slider.value(Float.parseFloat(action.substring(value + 1)));
+        }
+    }
+
+    /**
+     * Ввод через обработчики Minecraft, как от настоящих мыши и клавиатуры: {@code +id,x,y} нажимает левую кнопку,
+     * {@code ~id,x,y} ведёт мышь, {@code -id,x,y} отпускает; {@code ^код,модификаторы} нажимает клавишу (коды GLFW).
+     * Точка отсчитывается от левого верхнего угла виджета, отрицательная — от правого нижнего. С {@code r} в конце
+     * ({@code +id,x,y,r}) кнопка правая.
+     */
+    private static void input(MinecraftWidgetScreen screen, String action) {
+        Minecraft minecraft = Minecraft.getInstance();
+        long window = minecraft.getWindow().handle();
+        String[] parts = action.substring(1).split(",");
+        try {
+            if (action.charAt(0) == '^') {
+                java.lang.reflect.Method press = net.minecraft.client.KeyboardHandler.class.getDeclaredMethod("keyPress",
+                        long.class, int.class, net.minecraft.client.input.KeyEvent.class);
+                press.setAccessible(true);
+                var event = MinecraftInputCompat.keyEvent(Integer.parseInt(parts[0]), 0, Integer.parseInt(parts[1]));
+                press.invoke(minecraft.keyboardHandler, window, 1, event);
+                press.invoke(minecraft.keyboardHandler, window, 0, event);
+            } else {
+                var bounds = find(screen.root(), parts[0]).layoutBounds();
+                float x = Float.parseFloat(parts[1]);
+                float y = Float.parseFloat(parts[2]);
+                double scale = screen.uiScale();
+                double windowX = (bounds.x() + x + (x < 0.0f ? bounds.width() : 0.0f)) * scale;
+                double windowY = (bounds.y() + y + (y < 0.0f ? bounds.height() : 0.0f)) * scale;
+                var mouse = minecraft.mouseHandler;
+                java.lang.reflect.Method move = mouse.getClass().getDeclaredMethod("onMove",
+                        long.class, double.class, double.class, double.class, double.class);
+                java.lang.reflect.Method button = mouse.getClass().getDeclaredMethod("onButton",
+                        long.class, MouseButtonInfo.class, int.class);
+                move.setAccessible(true);
+                button.setAccessible(true);
+                move.invoke(mouse, window, windowX, windowY, windowX - mouse.xpos(), windowY - mouse.ypos());
+                mouse.handleAccumulatedMovement();
+                if (action.charAt(0) != '~') {
+                    MouseButtonInfo info = new MouseButtonInfo(MinecraftInputCompat.nativeMouseButton(parts.length > 3 ? 1 : 0), 0);
+                    button.invoke(mouse, window, info, action.charAt(0) == '+' ? 1 : 0);
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException failure) {
+            LOGGER.warn("UniGUI capture: input {} failed", action, failure);
+        }
+        var focused = screen.uiContext().focusManager().focusedWidget();
+        LOGGER.info("UniGUI capture: input {} -> focused {}{}", action, focused,
+                focused instanceof dev.sixik.unigui.widgets.interaction.TextArea area
+                        ? " scroll " + area.scrollX() + "," + area.scrollY() + " selected '" + area.selectedText() + "'" : "");
+    }
+
+    private static dev.sixik.unigui.api.widget.Widget find(dev.sixik.unigui.api.widget.Widget widget, String id) {
+        if (id.equals(widget.id())) return widget;
+        for (dev.sixik.unigui.api.widget.Widget child : widget.children()) {
+            dev.sixik.unigui.api.widget.Widget found = find(child, id);
+            if (found != null) return found;
+        }
+        return null;
     }
 
     private static void scroll(Screen screen) {

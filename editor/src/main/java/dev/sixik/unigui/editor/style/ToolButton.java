@@ -1,5 +1,6 @@
 package dev.sixik.unigui.editor.style;
 
+import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.RectView;
@@ -91,7 +92,9 @@ public class ToolButton extends Button {
      * @return эта кнопка
      */
     public ToolButton icon(UiIcon value) {
+        if (value == icon) return this;
         this.icon = value;
+        invalidate(InvalidationFlags.VISUAL);
         return this;
     }
 
@@ -100,7 +103,9 @@ public class ToolButton extends Button {
      * @return эта кнопка
      */
     public ToolButton variant(Variant value) {
+        if (value == variant) return this;
         this.variant = value;
+        invalidate(InvalidationFlags.VISUAL);
         return this;
     }
 
@@ -111,7 +116,9 @@ public class ToolButton extends Button {
      * @return эта кнопка
      */
     public ToolButton active(boolean value) {
+        if (value == active) return this;
         this.active = value;
+        invalidate(InvalidationFlags.VISUAL); // отрисовка кэшируется: сама по себе отметка на экране не появится
         return this;
     }
 

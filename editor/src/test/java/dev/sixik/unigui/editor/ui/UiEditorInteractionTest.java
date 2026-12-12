@@ -8,7 +8,7 @@ import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.editor.EditorShell;
+import dev.sixik.unigui.editor.DocumentEditor;
 import dev.sixik.unigui.editor.XamlEditorDocument;
 import dev.sixik.unigui.impl.core.DefaultUIContext;
 import dev.sixik.unigui.widgets.containers.HBox;
@@ -46,7 +46,7 @@ final class UiEditorInteractionTest {
 
     private EditorSession session;
     private XamlEditorDocument document;
-    private EditorShell shell;
+    private DocumentEditor shell;
     private InputHandle input;
     private DefaultUIContext uiContext;
 
@@ -124,6 +124,33 @@ final class UiEditorInteractionTest {
         for (Widget child : widget.children()) collect(child, type, into);
     }
 
+    // ------------------------------------------------------------------ захват мыши
+
+    /** Маркер размера тянут за пределы Viewport и отпускают над Inspector: перетаскивание там и кончается. */
+    @Test
+    void aResizeReleasedOverAnotherPanelEnds() {
+        ViewportPanel viewport = (ViewportPanel) shell.panel(UiEditor.VIEWPORT).orElseThrow();
+        click(find(viewport.previewRoot(), "ok"));
+        RectView box = viewport.onScreen(viewport.selectedWidget().layoutBounds());
+        float x = box.x() + box.width();
+        float y = box.y() + box.height();
+        int steps = session.undoCount();
+        input.pointerMoved(x, y, 0);
+        input.pointerPressed(x, y, 0, PointerButton.PRIMARY);
+        RectView inspector = EditorPanes.pane(shell, UiEditor.INSPECTOR).content().layoutBounds();
+        float outsideX = inspector.x() + inspector.width() / 2.0f;
+        input.pointerMoved(outsideX, y + 10.0f, 0);
+        String width = node("ok").attributeText("width", "");
+        assertFalse(width.isEmpty(), "the drag goes on outside the viewport");
+        input.pointerReleased(outsideX, y + 10.0f, 0, PointerButton.PRIMARY);
+        assertEquals(steps + 1, session.undoCount());
+
+        input.pointerMoved(x, y, 0);
+        input.pointerMoved(x + 5.0f, y + 5.0f, 0);
+        assertEquals(width, node("ok").attributeText("width", ""), "the handle is not held any more");
+        assertNull(uiContext.capturedPointer(0));
+    }
+
     // ------------------------------------------------------------------ выбор щелчком
 
     @Test
@@ -187,6 +214,21 @@ final class UiEditorInteractionTest {
     }
 
     @Test
+    void widgetsAreCopiedCutAndPastedFromTheKeyboard() {
+        focusEditor();
+        session.select(node("ok"));
+        layout();
+        input.keyPressed(KeyCodes.C, 0, KeyModifiers.CONTROL);
+        input.keyPressed(KeyCodes.V, 0, KeyModifiers.CONTROL);
+        assertEquals(3, session.document().root().children().size());
+        input.keyPressed(KeyCodes.X, 0, KeyModifiers.CONTROL);
+        assertEquals(2, session.document().root().children().size());
+        input.keyPressed(KeyCodes.V, 0, KeyModifiers.CONTROL);
+        assertEquals(3, session.document().root().children().size());
+        assertTrue(uiContext.clipboard().getText().contains("<Button"));
+    }
+
+    @Test
     void ctrlSSavesAndShortcutsStaySilentWithoutAMatchingCommand() {
         focusEditor();
         session.select(node("title"));
@@ -205,17 +247,17 @@ final class UiEditorInteractionTest {
     void shellHandlesKeysDirectlyAndRespectsTextFocus() {
         session.select(node("ok"));
         TextField typing = new TextField("abc");
-        assertFalse(shell.handleKey(KeyCodes.DELETE, 0, typing), "Delete belongs to the text field");
+        assertFalse(shell.shell().handleKey(KeyCodes.DELETE, 0, typing), "Delete belongs to the text field");
         assertEquals(2, session.document().root().children().size());
 
-        assertTrue(shell.handleKey(KeyCodes.DELETE, 0, null));
+        assertTrue(shell.shell().handleKey(KeyCodes.DELETE, 0, null));
         assertEquals(1, session.document().root().children().size());
     }
 
     // ------------------------------------------------------------------ списки значений
 
     private ComboBox comboFor(String displayName) {
-        for (HBox row : all(shell.dock().findPane(UiEditor.INSPECTOR).content(), HBox.class)) {
+        for (HBox row : all(EditorPanes.pane(shell, UiEditor.INSPECTOR).content(), HBox.class)) {
             List<Label> labels = all(row, Label.class);
             if (!labels.isEmpty() && displayName.equals(labels.get(0).text())) {
                 List<ComboBox> combos = all(row, ComboBox.class);
@@ -228,7 +270,7 @@ final class UiEditorInteractionTest {
     @Test
     void booleanPropertiesAreChosenFromAList() {
         session.select(node("title"));
-        applyAll(shell.dock().findPane(UiEditor.INSPECTOR).content());
+        applyAll(EditorPanes.pane(shell, UiEditor.INSPECTOR).content());
         ComboBox enabled = comboFor("Enabled");
         assertEquals(List.of("(default)", "true", "false"), enabled.items());
         assertEquals(0, enabled.selectedIndex(), "an unset property shows the default entry");
@@ -243,7 +285,7 @@ final class UiEditorInteractionTest {
 
     /** Строка свойства в инспекторе; группы раскрываются по одной, пока строка не окажется в видимой части окна. */
     private Label visibleRowLabel(String name) {
-        Widget content = shell.dock().findPane(UiEditor.INSPECTOR).content();
+        Widget content = EditorPanes.pane(shell, UiEditor.INSPECTOR).content();
         List<dev.sixik.unigui.widgets.interaction.Button> headers = all(content,
                 dev.sixik.unigui.widgets.interaction.Button.class).stream()
                 .filter(button -> button.id().startsWith("inspector.group.")).toList();
@@ -267,7 +309,7 @@ final class UiEditorInteractionTest {
     @Test
     void theRowContextMenuReturnsAPropertyToItsDefault() {
         session.select(node("title"));
-        applyAll(shell.dock().findPane(UiEditor.INSPECTOR).content());
+        applyAll(EditorPanes.pane(shell, UiEditor.INSPECTOR).content());
         comboFor("Enabled").selectedIndex(1);
         assertEquals("true", node("title").attributeText("enabled", ""));
 
@@ -279,7 +321,7 @@ final class UiEditorInteractionTest {
         input.pointerPressed(x, y, 0, PointerButton.SECONDARY);
         input.pointerReleased(x, y, 0, PointerButton.SECONDARY);
 
-        for (dev.sixik.unigui.widgets.feedback.ContextMenu menu : all(shell.overlay(),
+        for (dev.sixik.unigui.widgets.feedback.ContextMenu menu : all(shell.shell().overlay(),
                 dev.sixik.unigui.widgets.feedback.ContextMenu.class)) {
             for (Widget entry : menu.itemWidgets()) {
                 if (entry instanceof dev.sixik.unigui.widgets.interaction.Button button
@@ -292,7 +334,7 @@ final class UiEditorInteractionTest {
     @Test
     void inspectorGroupsCollapseAndExpand() {
         session.select(node("title"));
-        Widget content = shell.dock().findPane(UiEditor.INSPECTOR).content();
+        Widget content = EditorPanes.pane(shell, UiEditor.INSPECTOR).content();
         applyAll(content);
         List<dev.sixik.unigui.widgets.interaction.Button> headers = all(content,
                 dev.sixik.unigui.widgets.interaction.Button.class).stream()
@@ -308,9 +350,9 @@ final class UiEditorInteractionTest {
 
     @Test
     void hoveringARowInTheHierarchyHighlightsItsWidgetInThePreview() {
-        applyAll(shell.dock().findPane(UiEditor.HIERARCHY).content());
+        applyAll(EditorPanes.pane(shell, UiEditor.HIERARCHY).content());
         layout();
-        dev.sixik.unigui.widgets.interaction.Button row = all(shell.dock().findPane(UiEditor.HIERARCHY).content(),
+        dev.sixik.unigui.widgets.interaction.Button row = all(EditorPanes.pane(shell, UiEditor.HIERARCHY).content(),
                 dev.sixik.unigui.widgets.interaction.Button.class).stream()
                 .filter(button -> button.text().contains("#title")).findFirst().orElseThrow();
         RectView bounds = row.layoutBounds();
@@ -338,19 +380,19 @@ final class UiEditorInteractionTest {
     }
 
     private dev.sixik.unigui.widgets.interaction.Button hierarchyRow(String text) {
-        applyAll(shell.dock().findPane(UiEditor.HIERARCHY).content());
-        return all(shell.dock().findPane(UiEditor.HIERARCHY).content(), dev.sixik.unigui.widgets.interaction.Button.class)
+        applyAll(EditorPanes.pane(shell, UiEditor.HIERARCHY).content());
+        return all(EditorPanes.pane(shell, UiEditor.HIERARCHY).content(), dev.sixik.unigui.widgets.interaction.Button.class)
                 .stream().filter(button -> button.text().contains(text)).findFirst().orElseThrow();
     }
 
     private Widget paletteTile(String name) {
-        applyAll(shell.dock().findPane(UiEditor.PALETTE).content());
+        applyAll(EditorPanes.pane(shell, UiEditor.PALETTE).content());
         // Список длинный: поиск оставляет одну плитку в видимой части панели.
-        all(shell.dock().findPane(UiEditor.PALETTE).content(), dev.sixik.unigui.widgets.interaction.TextField.class)
+        all(EditorPanes.pane(shell, UiEditor.PALETTE).content(), dev.sixik.unigui.widgets.interaction.TextField.class)
                 .get(0).text(name);
-        applyAll(shell.dock().findPane(UiEditor.PALETTE).content());
+        applyAll(EditorPanes.pane(shell, UiEditor.PALETTE).content());
         layout();
-        return all(shell.dock().findPane(UiEditor.PALETTE).content(), dev.sixik.unigui.widgets.interaction.Button.class)
+        return all(EditorPanes.pane(shell, UiEditor.PALETTE).content(), dev.sixik.unigui.widgets.interaction.Button.class)
                 .stream().filter(button -> name.equals(button.text())).findFirst().orElseThrow();
     }
 
@@ -391,6 +433,7 @@ final class UiEditorInteractionTest {
         ViewportPanel viewport = (ViewportPanel) shell.panel(UiEditor.VIEWPORT).orElseThrow();
         layout();
         assertTrue(viewport.previewRoot().layoutBounds().width() < 1280.0f, "by default the preview fills the panel");
+        viewport.guiScale(1);
         viewport.screen("1280x720");
         layout();
         Widget root = viewport.previewRoot();
@@ -405,9 +448,48 @@ final class UiEditorInteractionTest {
         assertTrue(viewport.previewRoot().layoutBounds().width() < 854.0f, "Free fills the panel instead");
     }
 
+    private ComboBox combo(String id) {
+        return (ComboBox) find(shell.root(), id);
+    }
+
+    /** Окно игры делится на GUI Scale так же, как в Minecraft: Auto, а слишком большой масштаб недоступен. */
+    @Test
+    void thePreviewFollowsGuiScale() {
+        ViewportPanel viewport = (ViewportPanel) shell.panel(UiEditor.VIEWPORT).orElseThrow();
+        assertFalse(combo("viewport.guiScale").enabled(), "without a window there is nothing to scale");
+        viewport.screen("1920x1080");
+        layout();
+        assertEquals(480.0f, viewport.previewRoot().layoutBounds().width(), 0.5f, "Auto is 4 here");
+        assertEquals(List.of("GUI Auto: 4", "GUI 1", "GUI 2", "GUI 3", "GUI 4"), combo("viewport.guiScale").items());
+        combo("viewport.guiScale").selectedIndex(2);
+        layout();
+        assertEquals(960.0f, viewport.previewRoot().layoutBounds().width(), 0.5f);
+        assertEquals(540.0f, viewport.previewRoot().layoutBounds().height(), 0.5f);
+
+        viewport.guiScale(4);
+        viewport.screen("854x480");
+        layout();
+        assertEquals(427.0f, viewport.previewRoot().layoutBounds().width(), 0.5f, "the game would reduce 4 to 2");
+        assertEquals(2, combo("viewport.guiScale").selectedIndex());
+    }
+
+    /** Экран, который не зависит от GUI Scale, в предпросмотре тоже от него не зависит; правка масштаба видна сразу. */
+    @Test
+    void theOwnScaleOfAScreenIsRespected() {
+        ViewportPanel viewport = (ViewportPanel) shell.panel(UiEditor.VIEWPORT).orElseThrow();
+        viewport.screen("1920x1080");
+        session.replaceText("<Screen scaleWithMinecraftGui=\"false\"><VBox/></Screen>");
+        layout();
+        assertEquals(1920.0f, viewport.previewRoot().layoutBounds().width(), 0.5f);
+        session.replaceText("<Screen uiScale=\"2\" scaleWithMinecraftGui=\"false\"><VBox/></Screen>");
+        layout();
+        assertEquals(960.0f, viewport.previewRoot().layoutBounds().width(), 0.5f);
+    }
+
     @Test
     void clickingAZoomedPreviewStillSelectsTheWidgetUnderThePointer() {
         ViewportPanel viewport = (ViewportPanel) shell.panel(UiEditor.VIEWPORT).orElseThrow();
+        viewport.guiScale(1);
         viewport.screen("1280x720");
         layout();
         viewport.zoom(0.5f);
@@ -466,18 +548,69 @@ final class UiEditorInteractionTest {
             extra.set("id", "extra" + i);
             session.apply(dev.sixik.unigui.xaml.edit.Edits.addChild(root, root.children().size(), extra));
         }
-        applyAll(shell.dock().findPane(UiEditor.HIERARCHY).content());
+        applyAll(EditorPanes.pane(shell, UiEditor.HIERARCHY).content());
         layout();
         HierarchyPanel hierarchy = (HierarchyPanel) shell.panel(UiEditor.HIERARCHY).orElseThrow();
         session.select(root.children().get(root.children().size() - 1));
-        applyAll(shell.dock().findPane(UiEditor.HIERARCHY).content());
+        applyAll(EditorPanes.pane(shell, UiEditor.HIERARCHY).content());
         layout();
 
         assertTrue(hierarchy.revealSelected(), "the scroll was done when the layout was known");
-        RectView row = all(shell.dock().findPane(UiEditor.HIERARCHY).content(), dev.sixik.unigui.widgets.interaction.Button.class)
+        RectView row = all(EditorPanes.pane(shell, UiEditor.HIERARCHY).content(), dev.sixik.unigui.widgets.interaction.Button.class)
                 .stream().filter(button -> button.text().contains("#extra59")).findFirst().orElseThrow().layoutBounds();
-        RectView panel = shell.dock().findPane(UiEditor.HIERARCHY).content().layoutBounds();
+        RectView panel = EditorPanes.pane(shell, UiEditor.HIERARCHY).content().layoutBounds();
         assertTrue(row.y() >= panel.y() && row.y() + row.height() <= panel.y() + panel.height() + 1.0f,
                 "the selected row is inside the visible area: " + row + " in " + panel);
+    }
+
+    private java.util.List<String> keys(String property) {
+        return dev.sixik.unigui.xaml.animation.AnimationEdits.all(session.document().root()).get(0).track("ok", property)
+                .map(track -> track.keys().stream().map(key -> key.time() + "=" + key.value()).toList()).orElse(List.of());
+    }
+
+    private void drag(float x, float y, float toX, float toY) {
+        input.pointerMoved(x, y, 0);
+        input.pointerPressed(x, y, 0, PointerButton.PRIMARY);
+        input.pointerMoved((x + toX) / 2.0f, (y + toY) / 2.0f, 0);
+        input.pointerMoved(toX, toY, 0);
+        input.pointerReleased(toX, toY, 0, PointerButton.PRIMARY);
+        layout();
+    }
+
+    /** Запись мышью: бегунок тянут по линейке, виджет — по предпросмотру, ключ — по дорожке; Delete убирает ключ. */
+    @Test
+    void animationsAreRecordedAndEditedWithTheMouse() {
+        shell.shell().openPanel(UiEditor.ANIMATIONS);
+        layout();
+        ((AnimationsPanel) shell.panel(UiEditor.ANIMATIONS).orElseThrow()).add();
+        dev.sixik.unigui.xaml.component.WidgetVariables.find(session.document().root(), "ok").ifPresent(session::select);
+        layout();
+        click(find(shell.root(), "animations.record"));
+        layout();
+        // Дорожек ещё нет, поэтому шкалы тоже нет: первый ключ ставится в начале.
+        ViewportPanel viewport = (ViewportPanel) shell.panel(UiEditor.VIEWPORT).orElseThrow();
+        RectView ok = viewport.onScreen(viewport.selectedWidget().layoutBounds());
+        float okX = ok.x() + ok.width() / 2.0f;
+        float okY = ok.y() + ok.height() / 2.0f;
+        drag(okX, okY, okX + 10.0f, okY);
+        assertEquals(List.of("0.0=10"), keys("x"));
+        assertEquals(List.of(), keys("y"), "the widget did not move down");
+
+        RectView ruler = find(shell.root(), "timeline.ruler").layoutBounds();
+        float left = ruler.x() + 144.0f;
+        float second = ruler.width() - 160.0f; // на шкале пустой анимации одна секунда
+        drag(left, ruler.y() + 5.0f, left + second * 0.5f, ruler.y() + 5.0f);
+        assertEquals("0.5", ((TextField) find(shell.root(), "animations.time")).text());
+        drag(okX, okY, okX + 30.0f, okY);
+        assertEquals(List.of("0.0=10", "0.5=40"), keys("x"));
+
+        Widget rows = find(shell.root(), "timeline.rows");
+        float y = rows.layoutBounds().y() + 17.0f * 1.5f;
+        drag(left + second * 0.5f, y, left + second * 0.8f, y);
+        assertEquals(List.of("0.0=10", "0.8=40"), keys("x"));
+        int widgets = session.document().root().children().get(0).children().size();
+        input.keyPressed(KeyCodes.DELETE, 0, 0);
+        assertEquals(List.of("0.0=10"), keys("x"));
+        assertEquals(widgets, session.document().root().children().get(0).children().size(), "the widget itself stays");
     }
 }

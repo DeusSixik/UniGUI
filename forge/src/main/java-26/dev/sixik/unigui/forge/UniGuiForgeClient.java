@@ -57,5 +57,9 @@ public final class UniGuiForgeClient {
             return ScreenOverlayRender.charTyped(
                 event.getScreen(), event.getCodePoint(), 0);
         });
+        // Паки из папок uipacks/ всех модов (рядом с assets/).
+        java.util.List<java.nio.file.Path> roots = new java.util.ArrayList<>();
+        net.minecraftforge.fml.ModList.forEachModFile(file -> roots.add(file.getFilePath()));
+        dev.sixik.unigui.xaml.pack.UiPacks.useModPacks(roots);
     }
 }

@@ -129,6 +129,19 @@ public class NodeType {
     }
 
     /**
+     * @param targetType тип входа, к которому ведут провод
+     * @param types      реестр типов портов
+     * @return первый выход, который подойдёт к этому входу, или {@code null}
+     */
+    public String firstCompatibleOutput(String targetType, PortTypeRegistry types) {
+        for (PortSketch port : ports()) {
+            boolean output = port.kind() == NodeGraphPortKind.OUTPUT || port.kind() == NodeGraphPortKind.BIDIRECTIONAL;
+            if (output && types.canConnect(port.type(), targetType)) return port.id();
+        }
+        return null;
+    }
+
+    /**
      * @return id типа
      */
     public String id() {

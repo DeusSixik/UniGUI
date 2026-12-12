@@ -46,11 +46,18 @@ final class JsonLanguage implements CodeLanguage {
     }
 
     @Override
+    public FoldingProvider foldingProvider() {
+        return FoldingProvider.BRACKETS;
+    }
+
+    @Override
     public CodeValidator validator() {
         return context -> new Parser(context.text()).validate();
     }
 
-    /** Построчная подсветка. Состояние: {@code 1} — строка продолжает блочный комментарий. */
+    /**
+     * Построчная подсветка. Состояние: {@code 1} — строка продолжает блочный комментарий.
+     */
     static final class Tokenizer implements CodeLineTokenizer, CodeTokenizer {
         private static final int NORMAL = 0;
         private static final int BLOCK_COMMENT = 1;
@@ -117,7 +124,9 @@ final class JsonLanguage implements CodeLanguage {
             return NORMAL;
         }
 
-        /** @return индекс после закрывающей кавычки или конец строки, если строка не закрыта */
+        /**
+         * @return индекс после закрывающей кавычки или конец строки, если строка не закрыта
+         */
         static int stringEnd(String line, int open) {
             int i = open + 1;
             while (i < line.length()) {
@@ -139,7 +148,9 @@ final class JsonLanguage implements CodeLanguage {
             return i < line.length() && line.charAt(i) == ':';
         }
 
-        /** @return конец числа или {@code start}, если числа здесь нет */
+        /**
+         * @return конец числа или {@code start}, если числа здесь нет
+         */
         static int numberEnd(String line, int start) {
             int i = start;
             int length = line.length();
@@ -163,7 +174,9 @@ final class JsonLanguage implements CodeLanguage {
         }
     }
 
-    /** Рекурсивный разбор JSON до первой ошибки. Позиции в диагностике — строка и столбец с единицы. */
+    /**
+     * Рекурсивный разбор JSON до первой ошибки. Позиции в диагностике — строка и столбец с единицы.
+     */
     static final class Parser {
         private static final int MAX_DEPTH = 512;
 

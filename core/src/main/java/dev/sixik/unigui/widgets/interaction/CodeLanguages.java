@@ -1,5 +1,7 @@
 package dev.sixik.unigui.widgets.interaction;
 
+import dev.sixik.unigui.xaml.text.XamlAssist;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -13,7 +15,9 @@ import java.util.Optional;
  * и потокобезопасен.
  */
 public final class CodeLanguages {
-    /** Обычный текст: без подсветки, скобки и автозакрытие по умолчанию. */
+    /**
+     * Обычный текст: без подсветки, скобки и автозакрытие по умолчанию.
+     */
     public static final CodeLanguage PLAIN = new CodeLanguage() {
         @Override
         public String id() {
@@ -36,7 +40,9 @@ public final class CodeLanguages {
         }
     };
 
-    /** XAML/XML: теги, атрибуты, комментарии, сущности; отступ после открывающего тега. */
+    /**
+     * XAML/XML: подсветка, отступ после открывающего тега, подсказки и исправления по встроенным виджетам.
+     */
     public static final CodeLanguage XAML = new CodeLanguage() {
         @Override
         public String id() {
@@ -62,9 +68,31 @@ public final class CodeLanguages {
         public CodeEditingRules editingRules() {
             return CodeEditingRules.XAML;
         }
+
+        @Override
+        public CompletionProvider completionProvider() {
+            return XamlAssist.DEFAULT;
+        }
+
+        @Override
+        public CodeHoverProvider hoverProvider() {
+            return XamlAssist.DEFAULT;
+        }
+
+        @Override
+        public CodeActionProvider actionProvider() {
+            return XamlAssist.DEFAULT;
+        }
+
+        @Override
+        public FoldingProvider foldingProvider() {
+            return FoldingProvider.TAGS;
+        }
     };
 
-    /** JSON с комментариями; проверка синтаксиса до первой ошибки. */
+    /**
+     * JSON с комментариями; проверка синтаксиса до первой ошибки.
+     */
     public static final CodeLanguage JSON = JsonLanguage.INSTANCE;
 
     private static final Map<String, CodeLanguage> LANGUAGES = new LinkedHashMap<>();
@@ -128,7 +156,9 @@ public final class CodeLanguages {
         return PLAIN;
     }
 
-    /** @return зарегистрированные языки в порядке регистрации */
+    /**
+     * @return зарегистрированные языки в порядке регистрации
+     */
     public static List<CodeLanguage> all() {
         synchronized (LANGUAGES) {
             return List.copyOf(new ArrayList<>(LANGUAGES.values()));
@@ -139,7 +169,9 @@ public final class CodeLanguages {
         return id == null ? "" : id.trim().toLowerCase(Locale.ROOT);
     }
 
-    /** Токенизатор без токенов. */
+    /**
+     * Токенизатор без токенов.
+     */
     private static final class PlainTokenizer implements CodeLineTokenizer, CodeTokenizer {
         static final PlainTokenizer INSTANCE = new PlainTokenizer();
 

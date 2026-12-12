@@ -147,7 +147,7 @@ final class MinecraftSceneXmlTest {
                 </Scene3D>
                 """, schema);
         var shell = UiEditor.shell(new XamlEditorDocument("scene", "Scene", session));
-        Scene3D widget = findScene(shell.dock().findPane(UiEditor.VIEWPORT).content());
+        Scene3D widget = findScene(shell.shell().dock().findPane(UiEditor.VIEWPORT).content());
         assertNotNull(widget);
         assertTrue(widget.highlightBlocks());
         var structure = assertInstanceOf(StructureNode.class, widget.scene().roots().get(0));

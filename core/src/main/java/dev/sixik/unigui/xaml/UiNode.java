@@ -1,5 +1,6 @@
 package dev.sixik.unigui.xaml;
 
+import dev.sixik.unigui.xaml.component.Library;
 import dev.sixik.unigui.xaml.format.MarkupExtensions;
 
 import java.util.*;
@@ -20,6 +21,7 @@ public final class UiNode implements UiContent {
     private final List<UiContent> content = new ArrayList<>();
     private UiName type;
     private SourceLocation location = SourceLocation.UNKNOWN;
+    private Library library;
 
     /**
      * Создаёт узел указанного типа.
@@ -28,6 +30,24 @@ public final class UiNode implements UiContent {
      */
     public UiNode(UiName type) {
         this.type = require(type);
+    }
+
+    /**
+     * @return библиотека проекта, которому принадлежит документ с этим корнем; {@code null} у остальных узлов
+     */
+    public Library library() {
+        return library;
+    }
+
+    /**
+     * Привязывает документ к проекту. Вызывается для корня.
+     *
+     * @param value библиотека или {@code null}
+     * @return этот узел
+     */
+    public UiNode library(Library value) {
+        this.library = value;
+        return this;
     }
 
     /**
@@ -173,6 +193,17 @@ public final class UiNode implements UiContent {
      */
     public UiNode declareNamespace(String prefix, String uri) {
         namespaces.put(prefix == null ? "" : prefix, uri == null ? "" : uri);
+        return this;
+    }
+
+    /**
+     * Убирает объявление namespace.
+     *
+     * @param prefix префикс
+     * @return этот узел
+     */
+    public UiNode removeNamespace(String prefix) {
+        namespaces.remove(prefix == null ? "" : prefix);
         return this;
     }
 
@@ -395,7 +426,7 @@ public final class UiNode implements UiContent {
      * @return независимая копия
      */
     public UiNode copy() {
-        UiNode copy = new UiNode(type).location(location);
+        UiNode copy = new UiNode(type).location(location).library(library);
         copy.namespaces.putAll(namespaces);
         for (UiProperty property : properties) {
             copy.properties.add(new UiProperty(property.name(), property.owner(), copyValue(property.value()),

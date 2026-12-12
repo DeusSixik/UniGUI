@@ -29,6 +29,10 @@ public final class UniGuiForgeClient {
         MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST, UniGuiForgeClient::keyPressed);
         MinecraftForge.EVENT_BUS.addListener(UniGuiForgeClient::keyReleased);
         MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST, UniGuiForgeClient::characterTyped);
+        // Паки из папок uipacks/ всех модов (рядом с assets/).
+        java.util.List<java.nio.file.Path> roots = new java.util.ArrayList<>();
+        net.minecraftforge.fml.ModList.get().forEachModFile(file -> roots.add(file.getFilePath()));
+        dev.sixik.unigui.xaml.pack.UiPacks.useModPacks(roots);
     }
 
     private static void mousePressed(ScreenEvent.MouseButtonPressed.Pre event) {

@@ -15,6 +15,12 @@ import java.util.regex.Pattern;
 public final class ValueEditing {
     private static final Pattern HEX = Pattern.compile("#?([0-9a-fA-F]{6}|[0-9a-fA-F]{8})");
 
+    /**
+     * Свойства, значение которых берётся из реестров игры: файлов проекта для них не бывает.
+     */
+    private static final java.util.Map<String, GameAssets.Kind> GAME_ONLY = java.util.Map.of("item", GameAssets.Kind.ITEM,
+            "block", GameAssets.Kind.BLOCK, "entitytype", GameAssets.Kind.ENTITY);
+
     private ValueEditing() {
     }
 
@@ -37,8 +43,10 @@ public final class ValueEditing {
             case INSETS -> new Insets();
             case SIZE_VALUE -> new Size();
             case RESOURCE_ID -> {
+                // Список предметов или текстур пишется одной строкой через пробел: выбирать из каталога в нём нечего.
+                if (view.name().equals("items") || view.name().equals("textures")) yield new Text();
                 String folder = folderOf(view.name());
-                yield new Resource(folder, resources.ids(folder));
+                yield new Resource(folder, folder.isEmpty() ? List.of() : resources.ids(folder));
             }
             default -> new Text();
         };
@@ -56,20 +64,43 @@ public final class ValueEditing {
         String name = type == null ? "" : type.trim().toLowerCase(Locale.ROOT);
         return switch (name) {
             case "bool" -> new Toggle();
-            case "int" -> new Number(true);
+            case "int", "long" -> new Number(true);
             case "float", "double" -> new Number(false);
             case "color" -> new Color();
             case "texture" ->
                     new Resource("textures/", (catalog == null ? ResourceCatalog.NONE : catalog).ids("textures/"));
+            case "shader" ->
+                    new Resource("shaders/", (catalog == null ? ResourceCatalog.NONE : catalog).ids("shaders/"));
             default -> new Text();
         };
     }
 
-    private static String folderOf(String property) {
+    /**
+     * @param property имя свойства, которое принимает ресурс
+     * @return папка его ресурсов: {@code textures/}, {@code fonts/} или {@code shaders/}
+     */
+    public static String folderOf(String property) {
         String name = property.toLowerCase(Locale.ROOT);
         if (name.contains("font")) return "fonts/";
         if (name.contains("shader")) return "shaders/";
-        return "textures/";
+        return GAME_ONLY.containsKey(name) ? "" : "textures/";
+    }
+
+    /**
+     * Вид ассета, который ставится в свойство: по нему редактор выбирает картинки, шейдеры или предметы игры.
+     *
+     * @param property имя свойства
+     * @param editor   редактор его значения
+     * @return вид; пусто, если значение — не ассет, например шрифт
+     */
+    public static java.util.Optional<GameAssets.Kind> assetOf(String property, Editor editor) {
+        if (!(editor instanceof Resource resource)) return java.util.Optional.empty();
+        return switch (resource.folder()) {
+            case "textures/" -> java.util.Optional.of(GameAssets.Kind.TEXTURE);
+            case "shaders/" -> java.util.Optional.of(GameAssets.Kind.SHADER);
+            case "" -> java.util.Optional.ofNullable(GAME_ONLY.get(property.toLowerCase(Locale.ROOT)));
+            default -> java.util.Optional.empty();
+        };
     }
 
     /**
@@ -95,6 +126,13 @@ public final class ValueEditing {
     }
 
     private static String normalizeNumber(Number editor, String value) {
+        if (editor.integer()) {
+            try {
+                return Long.toString(Long.parseLong(value)); // через дробное большое целое потеряло бы младшие цифры
+            } catch (NumberFormatException notWhole) {
+                // запись вида 5.0 тоже целое: её разберёт общая ветка
+            }
+        }
         double parsed;
         try {
             parsed = Double.parseDouble(value);
@@ -124,7 +162,9 @@ public final class ValueEditing {
     }
 
     private static String normalizeResource(Resource resource, String value) {
-        if (resource.candidates().isEmpty() || resource.candidates().contains(value)) return value;
+        // Имя с двоеточием — ресурс игры или мода: его наличие проверяет сама игра.
+        if (resource.candidates().isEmpty() || resource.candidates().contains(value) || value.indexOf(':') > 0)
+            return value;
         throw new IllegalArgumentException("The project has no " + resource.folder() + value + ". Available: "
                 + resource.candidates() + ".");
     }
@@ -136,8 +176,6 @@ public final class ValueEditing {
         return value == Math.rint(value) && Math.abs(value) < 1e15 ? Long.toString((long) value)
                 : Double.toString(Math.round(value * 1000.0) / 1000.0);
     }
-
-    // ------------------------------------------------------------------ выбор редактора
 
     /**
      * Способ ввода значения.
@@ -159,8 +197,6 @@ public final class ValueEditing {
     public record Number(boolean integer) implements Editor {
     }
 
-    // ------------------------------------------------------------------ нормализация
-
     /**
      * Логическое значение.
      */
@@ -179,7 +215,7 @@ public final class ValueEditing {
     }
 
     /**
-     * Цвет: {@code #RRGGBB} или {@code #AARRGGBB}.
+     * Цвет: {@code #RRGGBB} или {@code #RRGGBBAA}.
      */
     public record Color() implements Editor {
     }
@@ -208,8 +244,6 @@ public final class ValueEditing {
         }
     }
 
-    // ------------------------------------------------------------------ значения
-
     /**
      * Цвет в каналах 0..255.
      *
@@ -227,7 +261,7 @@ public final class ValueEditing {
         }
 
         /**
-         * Разбирает {@code #RRGGBB}, {@code #AARRGGBB} (решётка необязательна).
+         * Разбирает {@code #RRGGBB} и {@code #RRGGBBAA}, как это делает загрузчик XAML (решётка необязательна).
          *
          * @param text запись цвета
          * @return цвет
@@ -236,13 +270,11 @@ public final class ValueEditing {
         public static ColorValue parse(String text) {
             var matcher = HEX.matcher(text.trim());
             if (!matcher.matches())
-                throw new IllegalArgumentException("'" + text + "' is not a color. Use #RRGGBB or #AARRGGBB.");
+                throw new IllegalArgumentException("'" + text + "' is not a color. Use #RRGGBB or #RRGGBBAA.");
             String digits = matcher.group(1);
-            int offset = digits.length() == 8 ? 2 : 0;
-            int alpha = digits.length() == 8 ? Integer.parseInt(digits.substring(0, 2), 16) : 255;
-            return new ColorValue(Integer.parseInt(digits.substring(offset, offset + 2), 16),
-                    Integer.parseInt(digits.substring(offset + 2, offset + 4), 16),
-                    Integer.parseInt(digits.substring(offset + 4, offset + 6), 16), alpha);
+            return new ColorValue(Integer.parseInt(digits.substring(0, 2), 16),
+                    Integer.parseInt(digits.substring(2, 4), 16), Integer.parseInt(digits.substring(4, 6), 16),
+                    digits.length() == 8 ? Integer.parseInt(digits.substring(6, 8), 16) : 255);
         }
 
         private static int clamp(int value) {
@@ -250,11 +282,11 @@ public final class ValueEditing {
         }
 
         /**
-         * @return {@code #RRGGBB} для непрозрачного цвета, иначе {@code #AARRGGBB}; буквы заглавные
+         * @return {@code #RRGGBB} для непрозрачного цвета, иначе {@code #RRGGBBAA}; буквы заглавные
          */
         public String format() {
             String rgb = String.format("%02X%02X%02X", red, green, blue);
-            return alpha == 255 ? "#" + rgb : "#" + String.format("%02X", alpha) + rgb;
+            return "#" + rgb + (alpha == 255 ? "" : String.format("%02X", alpha));
         }
 
         /**

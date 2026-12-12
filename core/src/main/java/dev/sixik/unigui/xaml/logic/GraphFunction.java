@@ -22,6 +22,7 @@ public final class GraphFunction {
     private final boolean pure;
     private final String description;
     private final Function<Args, Object> body;
+
     private GraphFunction(Builder builder) {
         this.name = builder.name;
         this.params = List.copyOf(builder.params);

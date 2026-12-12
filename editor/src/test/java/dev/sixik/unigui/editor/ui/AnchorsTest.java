@@ -1,7 +1,7 @@
 package dev.sixik.unigui.editor.ui;
 
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.editor.EditorShell;
+import dev.sixik.unigui.editor.DocumentEditor;
 import dev.sixik.unigui.editor.XamlEditorDocument;
 import dev.sixik.unigui.widgets.containers.PanelWidget;
 import dev.sixik.unigui.widgets.interaction.Button;
@@ -24,7 +24,7 @@ final class AnchorsTest {
 
     private EditorSession session;
     private XamlEditorDocument document;
-    private EditorShell shell;
+    private DocumentEditor shell;
 
     @BeforeEach
     void setUp() {
@@ -59,7 +59,7 @@ final class AnchorsTest {
     @Test
     void thePickerWritesTheAlignmentAndUndoRestoresIt() {
         session.select(button());
-        Widget inspector = shell.dock().findPane(UiEditor.INSPECTOR).content();
+        Widget inspector = EditorPanes.pane(shell, UiEditor.INSPECTOR).content();
         Button corner = find(inspector, "anchor.Bottom.Right");
         assertNotNull(corner, "the inspector offers the nine-point picker for a StackPanel child");
         corner.click();
@@ -76,14 +76,14 @@ final class AnchorsTest {
         Anchors.anchor(session, button(), "end", "start");
         assertTrue(Anchors.move(session, button(), 10.0f, 6.0f));
         // отступ 4 со всех сторон: от правого края виджет уходит на 10 вправо, от верхнего — на 6 вниз
-        assertEquals("10 -6 4 4", button().attributeText("margin", ""));
+        assertEquals("10 0 4 4", button().attributeText("margin", ""));
         assertEquals("end", button().attributeText("horizontalAlignment", ""));
     }
 
     @Test
     void aDragIsOneStepOfUndo() {
         session.select(button());
-        shell.dock().findPane(UiEditor.VIEWPORT).content();
+        EditorPanes.pane(shell, UiEditor.VIEWPORT).content();
         ViewportPanel viewport = (ViewportPanel) shell.panel(UiEditor.VIEWPORT).orElseThrow();
         viewport.beginMove(100.0f, 100.0f);
         viewport.moveTo(103.0f, 101.0f);

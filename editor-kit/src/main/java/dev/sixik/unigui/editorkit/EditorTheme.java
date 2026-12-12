@@ -152,6 +152,15 @@ public interface EditorTheme {
     }
 
     /**
+     * Sets the vertical space reserved for the status bar.
+     *
+     * @return status bar height in UI units
+     */
+    default float statusBarHeight() {
+        return 20.0f;
+    }
+
+    /**
      * Sets the width of the menu command rows.
      *
      * @return menu item width in UI units

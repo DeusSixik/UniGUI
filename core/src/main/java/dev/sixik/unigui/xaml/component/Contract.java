@@ -26,6 +26,10 @@ public final class Contract {
     private final Map<String, Param> params = new LinkedHashMap<>();
     private final Map<String, Param> vars = new LinkedHashMap<>();
     private final Map<String, Event> events = new LinkedHashMap<>();
+    /**
+     * Проект, в котором прочитан контракт: по нему же разбирается граф.
+     */
+    private final Library library = Library.current();
 
     Contract(List<Param> params, List<Event> events) {
         this(params, List.of(), events);
@@ -35,6 +39,74 @@ public final class Contract {
         for (Param param : params) this.params.put(param.name(), param);
         for (Param variable : vars) this.vars.put(variable.name(), variable);
         for (Event event : events) this.events.put(event.name(), event);
+    }
+
+    private final Map<String, String> widgets = new LinkedHashMap<>();
+
+    Contract widgets(Map<String, String> value) {
+        widgets.putAll(value);
+        return this;
+    }
+
+    /**
+     * Тип виджета, на который граф ссылается по имени.
+     *
+     * @param name {@code id} виджета в теле
+     * @return тег виджета; пусто, если такого виджета нет
+     */
+    public Optional<String> widget(String name) {
+        return Optional.ofNullable(widgets.get(name));
+    }
+
+    private final Map<String, dev.sixik.unigui.xaml.logic.FunctionDefinition> functions = new LinkedHashMap<>();
+
+    Contract functions(List<dev.sixik.unigui.xaml.logic.FunctionDefinition> value) {
+        for (var function : value) functions.put(function.name(), function);
+        return this;
+    }
+
+    /**
+     * @return функции, собранные автором в графе, по порядку объявления
+     */
+    public List<dev.sixik.unigui.xaml.logic.FunctionDefinition> functions() {
+        return List.copyOf(functions.values());
+    }
+
+    /**
+     * @param name имя функции
+     * @return функция или пусто
+     */
+    public Optional<dev.sixik.unigui.xaml.logic.FunctionDefinition> function(String name) {
+        return Optional.ofNullable(functions.get(name));
+    }
+
+    private final Map<String, dev.sixik.unigui.xaml.animation.AnimationDefinition> animations = new LinkedHashMap<>();
+
+    Contract animations(List<dev.sixik.unigui.xaml.animation.AnimationDefinition> value) {
+        for (var animation : value) animations.put(animation.name(), animation);
+        return this;
+    }
+
+    /**
+     * @return анимации виджета по порядку объявления
+     */
+    public List<dev.sixik.unigui.xaml.animation.AnimationDefinition> animations() {
+        return List.copyOf(animations.values());
+    }
+
+    /**
+     * @param name имя анимации
+     * @return анимация или пусто
+     */
+    public Optional<dev.sixik.unigui.xaml.animation.AnimationDefinition> animation(String name) {
+        return Optional.ofNullable(animations.get(name));
+    }
+
+    /**
+     * @return библиотека проекта, в котором прочитан контракт, или {@code null}
+     */
+    public Library library() {
+        return library;
     }
 
     /**

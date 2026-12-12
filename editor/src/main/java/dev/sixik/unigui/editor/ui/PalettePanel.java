@@ -1,9 +1,9 @@
 package dev.sixik.unigui.editor.ui;
 
+import dev.sixik.unigui.editorkit.EditorWorkspace;
 import dev.sixik.unigui.api.render.UiIcon;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.EditorContext;
-import dev.sixik.unigui.editor.PanelSlot;
 import dev.sixik.unigui.editor.style.EditorIcons;
 import dev.sixik.unigui.editor.style.EditorStyles;
 import dev.sixik.unigui.widgets.containers.ScrollView;
@@ -54,8 +54,8 @@ final class PalettePanel extends SessionPanel {
     }
 
     @Override
-    public PanelSlot slot() {
-        return PanelSlot.LEFT;
+    public EditorWorkspace.Slot slot() {
+        return EditorWorkspace.Slot.LEFT;
     }
 
     @Override
@@ -78,10 +78,15 @@ final class PalettePanel extends SessionPanel {
         ScrollView scroll = new ScrollView(tree);
         EditorStyles.styleScroll(scroll);
         scroll.layout(style -> style.widthPercent(100.0f).flexGrow(1.0f).flexShrink(1.0f));
+        editorContext.events().on(TypesChanged.class, event -> refresh());
         root.addChild(EditorStyles.searchBar(filter));
         root.addChild(scroll);
         root.applyQueuedMutations();
         return root;
+    }
+
+    /** Набор типов изменился: в проекте появился, исчез или получил другое имя виджет. */
+    record TypesChanged() {
     }
 
     @Override

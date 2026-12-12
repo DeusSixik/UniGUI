@@ -1,7 +1,7 @@
 package dev.sixik.unigui.editor.ui;
 
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.editor.EditorShell;
+import dev.sixik.unigui.editor.DocumentEditor;
 import dev.sixik.unigui.editor.XamlEditorDocument;
 import dev.sixik.unigui.widgets.containers.PanelWidget;
 import dev.sixik.unigui.widgets.display.Label;
@@ -42,19 +42,19 @@ final class ComponentEditorTest {
 
     private EditorSession session;
     private XamlEditorDocument document;
-    private EditorShell shell;
+    private DocumentEditor shell;
 
     @BeforeEach
     void setUp() {
         session = EditorSession.open(DocumentSource.memory("card", "Card", SOURCE));
         document = new XamlEditorDocument("card", "Card", session);
-        shell = ComponentEditor.shell(document);
+        shell = UiEditor.shell(document);
     }
 
     // ------------------------------------------------------------------ вспомогательное
 
     private Widget content(String panel) {
-        Widget widget = shell.dock().findPane(panel).content();
+        Widget widget = EditorPanes.pane(shell, panel).content();
         applyAll(widget);
         return widget;
     }
@@ -75,7 +75,7 @@ final class ComponentEditorTest {
 
     /** Поиск виджета там, где живёт всё, что относится к контракту: список, инспектор и панель запуска. */
     private Widget contract(String id) {
-        for (String panel : List.of(ComponentEditor.CONTRACT, UiEditor.INSPECTOR, ComponentEditor.RUN)) {
+        for (String panel : List.of(UiEditor.CONTRACT, UiEditor.INSPECTOR, UiEditor.RUN)) {
             Widget found = findId(content(panel), id);
             if (found != null) return found;
         }
@@ -93,6 +93,10 @@ final class ComponentEditorTest {
 
     /** Выбирает пункт выпадающего списка панели контракта. */
     private void choose(String id, String item) {
+        if (contract(id) instanceof TypePicker picker) {
+            picker.choose(item);
+            return;
+        }
         ComboBox combo = (ComboBox) requireNonNull(contract(id), id);
         combo.selectedIndex(combo.items().indexOf(item));
     }
@@ -116,8 +120,8 @@ final class ComponentEditorTest {
 
     /** Выбирает пункт меню, которое открывается правой кнопкой по записи контракта. */
     private void chooseFromMenu(String kind, String name, String item) {
-        content(ComponentEditor.CONTRACT);
-        ContractPanel panel = (ContractPanel) shell.panel(ComponentEditor.CONTRACT).orElseThrow();
+        content(UiEditor.CONTRACT);
+        ContractPanel panel = (ContractPanel) shell.panel(UiEditor.CONTRACT).orElseThrow();
         panel.menuOf(new ComponentView.Entry(kind, name)).stream().filter(entry -> item.equals(entry.title())).findFirst()
                 .orElseThrow(() -> new AssertionError("no menu item '" + item + "'")).action().run();
     }
@@ -149,7 +153,7 @@ final class ComponentEditorTest {
     }
 
     private String contractProblem() {
-        return all(content(ComponentEditor.CONTRACT), Label.class).stream()
+        return all(content(UiEditor.CONTRACT), Label.class).stream()
                 .map(Label::text).filter(text -> text.contains("already") || text.contains("declared")
                         || text.contains("duplicate") || text.contains("Duplicate")).findFirst().orElse("");
     }
@@ -178,11 +182,11 @@ final class ComponentEditorTest {
     @Test
     void thePanelListsTheDeclaredParametersAndEvents() {
         select("Param", "Title");
-        assertEquals("string", ((ComboBox) contract("param.Title.Type")).selectedItem());
+        assertEquals("string", ((TypePicker) contract("param.Title.Type")).type());
         assertEquals("idle", field("param.Title.Default").text());
         select("Event", "Buy");
         assertEquals("id", field("arg.Buy.id.name").text());
-        assertEquals("string", ((ComboBox) contract("arg.Buy.id.type")).selectedItem());
+        assertEquals("string", ((TypePicker) contract("arg.Buy.id.type")).type());
         assertNotNull(contract("entry.Event.Refresh"));
     }
 
@@ -223,7 +227,7 @@ final class ComponentEditorTest {
         chooseFromMenu("Param", "Title", "Delete");
         assertSame(before, viewport().previewRoot(), "the preview keeps the last good instance");
         assertTrue(all(content(UiEditor.VIEWPORT), Label.class).stream()
-                .anyMatch(label -> label.text().startsWith("Preview:") && label.text().contains("Title")));
+                .anyMatch(label -> label.text().equals("ERROR: see Output Log")));
         assertTrue(session.diagnostics(EditorSession.Channel.VALIDATION).stream()
                 .anyMatch(d -> d.message().contains("Title")), "the validator names the missing parameter");
     }
@@ -257,17 +261,36 @@ final class ComponentEditorTest {
         assertEquals(1, received.size());
 
         host.instance().emit("Buy", Args.of("id", "sword"));
-        assertTrue(all(content(ComponentEditor.RUN), Label.class).stream()
-                .anyMatch(label -> label.text().equals("Buy(id=sword)")), "the log shows the event");
+        assertTrue(log().stream().anyMatch(line -> line.endsWith("Event: Card: Buy(id=sword)")), log().toString());
+        assertTrue(log().stream().anyMatch(line -> line.endsWith("Event: Sent Refresh")), "sent events are there too");
     }
 
     // ------------------------------------------------------------------ типы, имена и запуск
 
     @Test
+    void aDroppedStructBecomesAVariableOrANode() {
+        dev.sixik.unigui.xaml.struct.Structs.register(dev.sixik.unigui.xaml.struct.StructType.parse(
+                "<Struct x:Name=\"DropItem\" xmlns:x=\"https://unigui.dev/xaml\"><Field Name=\"title\" Type=\"string\"/></Struct>"));
+        try {
+            Widget header = requireNonNull(contract("group.VARIABLES"), "header");
+            dev.sixik.unigui.widgets.dnd.DropHarness.drop(header.parent(), dev.sixik.unigui.widgets.dnd.DragPayload.of(
+                    "DropItem", TypePicker.PAYLOAD_TYPE, "DropItem", "struct:DropItem"));
+            assertTrue(session.text().contains("Type=\"struct:DropItem\""), session.text());
+            assertTrue(session.text().contains("<Var "), session.text());
+            assertEquals(List.of("Make DropItem", "Break DropItem"), graphPanel().typeMenu("struct:DropItem", 0, 0)
+                    .stream().map(option -> option.title()).toList());
+            graphPanel().typeMenu("struct:DropItem", 0, 0).get(0).action().run();
+            assertTrue(session.text().contains("Struct=\"DropItem\""), session.text());
+        } finally {
+            dev.sixik.unigui.xaml.struct.Structs.unregister("DropItem");
+        }
+    }
+
+    @Test
     void theTypeIsPickedFromTheRegisteredTypes() {
         select("Param", "Title");
-        ComboBox type = (ComboBox) contract("param.Title.Type");
-        assertTrue(type.items().containsAll(List.of("string", "int", "float", "bool", "color")), type.items().toString());
+        List<String> types = TypePicker.names(null, TypePicker.Scope.ANY);
+        assertTrue(types.containsAll(List.of("string", "int", "long", "float", "bool", "color", "object")), types.toString());
         choose("param.Title.Type", "int");
         assertTrue(session.text().contains("Name=\"Title\" Type=\"int\""), session.text());
         assertFalse(session.text().contains("Default=\"idle\""), "a default that does not fit the new type is dropped");
@@ -288,9 +311,9 @@ final class ComponentEditorTest {
     @Test
     void entriesAreGroupedAndTheirDetailsLiveInTheInspector() {
         for (String group : List.of("GRAPHS", "PARAMETERS", "VARIABLES", "INCOMING EVENTS", "OUTGOING EVENTS", "CUSTOM EVENTS")) {
-            assertNotNull(findId(content(ComponentEditor.CONTRACT), "group." + group), group);
+            assertNotNull(findId(content(UiEditor.CONTRACT), "group." + group), group);
         }
-        assertNull(findId(content(ComponentEditor.CONTRACT), "param.Title.Type"), "the list only shows names and types");
+        assertNull(findId(content(UiEditor.CONTRACT), "param.Title.Type"), "the list only shows names and types");
         select("Event", "Refresh");
         assertNotNull(findId(content(UiEditor.INSPECTOR), "event.Refresh.Coalesce"));
         select("Event", "Buy");
@@ -382,6 +405,116 @@ final class ComponentEditorTest {
         assertEquals(1, onCopy.size(), "stopped means stopped");
     }
 
+    private OutputLogPanel logPanel() {
+        content(UiEditor.LOG);
+        return (OutputLogPanel) shell.panel(UiEditor.LOG).orElseThrow();
+    }
+
+    private List<String> log() {
+        OutputLogPanel panel = logPanel();
+        panel.refresh();
+        return panel.shown();
+    }
+
+    @Test
+    void aClickOnAnErrorInTheLogShowsItsNode() {
+        content(UiEditor.VIEWPORT);
+        session.apply(dev.sixik.unigui.xaml.logic.GraphEdits.addNode(session.document().root(), "say", "Debug.Print",
+                java.util.Map.of("value", "x"), 200, 0));
+        viewport().playing(true);
+        logPanel().log().add(OutputLog.Kind.ERROR, "Card", "Boom", "say");
+        assertTrue(log().stream().anyMatch(line -> line.endsWith("Error: Card: Boom")));
+        frame();
+        LogView view = (LogView) findId(content(UiEditor.LOG), "log.lines");
+        view.scrollTo(0.0f, 0.0f);
+        float x = view.layoutBounds().x() + 8.0f;
+        float y = view.layoutBounds().y() + 4.0f + view.effectiveLineHeight() * (log().size() - 0.5f);
+        for (int i = 0; i < 2; i++) {
+            assertFalse(shell.shell().isOpen(UiEditor.GRAPH), "one click only places the caret");
+            view.handle(new dev.sixik.unigui.api.event.PointerPressedEvent(view, x, y, 8, 0, 0,
+                    dev.sixik.unigui.api.input.PointerButton.PRIMARY));
+        }
+        assertTrue(shell.shell().isOpen(UiEditor.GRAPH));
+    }
+
+    @Test
+    void theLogIsSelectedCopiedAndScrolledSideways() {
+        content(UiEditor.VIEWPORT);
+        OutputLog log = logPanel().log();
+        for (int i = 0; i < 40; i++) log.add(OutputLog.Kind.PRINT, "Card", "line " + i, "");
+        log.add(OutputLog.Kind.PRINT, "Card", "first\nsecond " + "long ".repeat(200), "");
+        shell.shell().dock().selectPane(UiEditor.LOG);
+        logPanel().refresh();
+        frame();
+        LogView view = (LogView) findId(content(UiEditor.LOG), "log.lines");
+        assertTrue(view.readOnly());
+        logPanel().refresh();
+        assertTrue(view.scrollY() > 0.0f, "the end of the log is shown");
+        view.scrollTo(Float.MAX_VALUE, view.scrollY());
+        view.scrollTo(1.0e6f, view.scrollY());
+        assertTrue(view.scrollX() > 100.0f, "a long line is reached by scrolling");
+
+        int start = view.text().indexOf("line 7");
+        view.handle(new dev.sixik.unigui.api.event.FocusGainedEvent(view, null));
+        view.select(start, start + 6);
+        float x = view.scrollX();
+        float y = view.scrollY();
+        log.add(OutputLog.Kind.PRINT, "Card", "one more", "");
+        logPanel().refresh();
+        assertEquals("line 7", view.selectedText());
+        assertEquals(x, view.scrollX());
+        assertEquals(y, view.scrollY(), "the text does not run away while something is selected");
+
+        for (int i = 0; i < OutputLog.LIMIT; i++) log.add(OutputLog.Kind.EVENT, "Card", "e" + i, "");
+        logPanel().refresh();
+        view.select(view.text().indexOf("e1000"), view.text().indexOf("e1000") + 5);
+        for (int i = 0; i < 300; i++) log.add(OutputLog.Kind.EVENT, "Card", "x" + i, "");
+        logPanel().refresh();
+        assertFalse(view.text().contains("line 30"), "old lines are gone");
+        assertEquals("e1000", view.selectedText(), "the selection stays on the same text");
+    }
+
+    @Test
+    void anErrorOnTheScreenIsShortAndTheReasonIsInTheLog() {
+        Widget viewport = content(UiEditor.VIEWPORT);
+        Label status = (Label) findId(viewport, "viewport.error");
+        assertEquals("", status.text());
+        session.replaceText(SOURCE.replace("<Button id=\"buy\"", "<Buttn id=\"buy\""));
+        assertEquals("ERROR: see Output Log", status.text());
+        assertTrue(log().stream().anyMatch(line -> line.contains("Error: Card: ") && line.contains("Buttn")), log().toString());
+        int size = log().size();
+        session.replaceText(SOURCE.replace("<Button id=\"buy\"", "<Buttn id=\"buy\" "));
+        assertEquals(size, log().size(), "the same error is written once");
+        session.replaceText(SOURCE);
+        assertEquals("", status.text());
+    }
+
+    /** Чертёж молчит, а запущенная копия пишет Print в журнал. */
+    @Test
+    void printIsShownInTheLogWhilePlaying() {
+        content(UiEditor.VIEWPORT);
+        var root = session.document().root();
+        assertTrue(session.apply(dev.sixik.unigui.xaml.logic.GraphEdits.addNode(root, "boot", "Event.Construct", java.util.Map.of(), 0, 0)));
+        assertTrue(session.apply(dev.sixik.unigui.xaml.logic.GraphEdits.addNode(root, "say", "Debug.Print", java.util.Map.of("value", "Hi there"), 200, 0)));
+        assertTrue(session.apply(dev.sixik.unigui.xaml.logic.GraphEdits.connect(root, "boot.then", "say.exec")));
+        assertEquals(List.of(), log());
+        viewport().playing(true);
+        frame();
+        assertTrue(log().stream().anyMatch(line -> line.endsWith("Print: Card: Hi there")), log().toString());
+
+        viewport().playing(false);
+        assertTrue(log().get(log().size() - 1).endsWith("Play: Play stopped"));
+        assertEquals(3, log().size(), "the log outlives Play");
+
+        ((Button) findId(content(UiEditor.LOG), "log.filter.Print")).click();
+        assertEquals(2, log().size());
+        ((Button) findId(content(UiEditor.LOG), "log.filter.Print")).click();
+        ((TextField) findId(content(UiEditor.LOG), "log.search")).text("hi THERE");
+        assertEquals(1, log().size());
+        ((Button) findId(content(UiEditor.LOG), "log.clear")).click();
+        assertEquals(List.of(), log());
+    }
+
     @Test
     void previewValuesCarryIntoPlay() {
         field("sample.Title").text("Sword");
@@ -409,12 +542,13 @@ final class ComponentEditorTest {
     void sendBecomesAvailableOnTheFrameAfterPlayStarts() {
         content(UiEditor.VIEWPORT);
         Button send = button("send.Refresh");
-        shell.dock().selectPane(ComponentEditor.RUN);
+        shell.shell().dock().selectPane(UiEditor.RUN);
         applyAll(shell.root());
         frame();
         assertFalse(send.enabled(), "nothing is running");
 
         viewport().playing(true);
+        shell.shell().dock().selectPane(UiEditor.RUN);
         applyAll(shell.root());
         frame();
         assertTrue(send.enabled(), "Play makes it clickable without any repaint");
@@ -425,11 +559,12 @@ final class ComponentEditorTest {
     }
 
     @Test
-    void playBringsTheRunPanelForward() {
+    void playOpensTheLogAndTheRunPanel() {
         content(UiEditor.VIEWPORT);
         viewport().playing(true);
-        assertEquals(ComponentEditor.RUN, shell.dock().findPane(ComponentEditor.RUN).id());
-        assertTrue(shell.isOpen(ComponentEditor.RUN));
+        assertEquals(UiEditor.RUN, EditorPanes.pane(shell, UiEditor.RUN).id());
+        assertTrue(shell.shell().isOpen(UiEditor.RUN), "the component accepts an event, so it can be sent");
+        assertTrue(shell.shell().isOpen(UiEditor.LOG));
     }
 
     @Test
@@ -447,8 +582,8 @@ final class ComponentEditorTest {
     // ------------------------------------------------------------------ перетаскивание записей
 
     private GraphPanel graphPanel() {
-        content(ComponentEditor.GRAPH);
-        return (GraphPanel) shell.panel(ComponentEditor.GRAPH).orElseThrow();
+        content(UiEditor.GRAPH);
+        return (GraphPanel) shell.panel(UiEditor.GRAPH).orElseThrow();
     }
 
     private void drop(ComponentView.Entry entry, String item) {

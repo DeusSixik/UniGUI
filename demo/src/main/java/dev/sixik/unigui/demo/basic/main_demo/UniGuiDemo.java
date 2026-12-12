@@ -16,7 +16,7 @@ import dev.sixik.unigui.api.utils.reactive.FloatSignal;
 import dev.sixik.unigui.api.utils.reactive.SignalSubscription;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.core.DefaultUIContext;
-import dev.sixik.unigui.impl.input.MemoryClipboardService;
+import dev.sixik.unigui.impl.input.SystemClipboardService;
 import dev.sixik.unigui.impl.style.DefaultStylePack;
 import dev.sixik.unigui.widgets.containers.*;
 import dev.sixik.unigui.widgets.core.Orientation;
@@ -41,7 +41,7 @@ public final class UniGuiDemo {
     }
 
     public static UniScreen openGui() {
-        return openGui(new MemoryClipboardService());
+        return openGui(new SystemClipboardService());
     }
 
     public static UniScreen openGui(ClipboardService service) {
@@ -57,7 +57,7 @@ public final class UniGuiDemo {
 
     public static UniScreen createScreen() {
         final UnityLikeUIScaleProvider scale = new UnityLikeUIScaleProvider();
-        UIContext context = new DefaultUIContext(new MemoryClipboardService())
+        UIContext context = new DefaultUIContext(new SystemClipboardService())
                 .scaleProvider(new UnityLikeUIScaleProvider());
         return createScreen(context, scale::userScale);
     }

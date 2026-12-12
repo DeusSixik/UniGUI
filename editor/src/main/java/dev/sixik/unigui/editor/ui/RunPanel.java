@@ -1,8 +1,8 @@
 package dev.sixik.unigui.editor.ui;
 
+import dev.sixik.unigui.editorkit.EditorWorkspace;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.EditorContext;
-import dev.sixik.unigui.editor.PanelSlot;
 import dev.sixik.unigui.editor.style.EditorIcons;
 import dev.sixik.unigui.editor.style.EditorStyles;
 import dev.sixik.unigui.editor.style.ToolButton;
@@ -24,9 +24,10 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Запуск компонента: примерные значения параметров для предпросмотра, отправка входящих событий и журнал исходящих.
+ * Запуск компонента: примерные значения параметров для предпросмотра и отправка входящих событий. Что компонент пишет в
+ * ответ, показывает {@link OutputLogPanel}.
  *
- * <p>Отправка и журнал работают только с копией, запущенной по Play: предпросмотр остаётся чертежом. Идентификаторы
+ * <p>Отправка работает только с копией, запущенной по Play: предпросмотр остаётся чертежом. Идентификаторы
  * виджетов {@code sample.Имя}, {@code send.Имя}, {@code send.Событие.Аргумент} стабильны и нужны тестам.</p>
  */
 final class RunPanel extends SessionPanel {
@@ -36,7 +37,6 @@ final class RunPanel extends SessionPanel {
     private final ComponentView componentView;
     private final VBox samples = column();
     private final VBox sends = column();
-    private final VBox log = new VBox();
     private final Label problem = new Label("");
     private ComponentDefinition shown;
     private boolean syncing;
@@ -61,8 +61,8 @@ final class RunPanel extends SessionPanel {
     }
 
     @Override
-    public PanelSlot slot() {
-        return PanelSlot.BOTTOM;
+    public EditorWorkspace.Slot slot() {
+        return EditorWorkspace.Slot.BOTTOM;
     }
 
     private static VBox column() {
@@ -77,19 +77,17 @@ final class RunPanel extends SessionPanel {
         HBox columns = new HBox();
         columns.spacing(16.0f);
         columns.layout(style -> style.widthPercent(100.0f).padding(8.0f, 6.0f, 8.0f, 8.0f));
-        VBox logColumn = column();
-        logColumn.addChild(title("Event log"));
-        log.spacing(1.0f);
-        log.layout(style -> style.widthPercent(100.0f).flexShrink(0.0f));
-        logColumn.addChild(log);
-        problem.color(EditorStyles.ERROR_RED);
-        logColumn.addChild(problem);
-        logColumn.applyQueuedMutations();
         columns.addChild(samples);
         columns.addChild(sends);
-        columns.addChild(logColumn);
         columns.applyQueuedMutations();
-        ScrollView scroll = new ScrollView(columns);
+        problem.color(EditorStyles.ERROR_RED);
+        problem.layout(style -> style.margin(8.0f, 0.0f));
+        VBox content = new VBox();
+        content.layout(style -> style.widthPercent(100.0f));
+        content.addChild(columns);
+        content.addChild(problem);
+        content.applyQueuedMutations();
+        ScrollView scroll = new ScrollView(content);
         EditorStyles.styleScroll(scroll);
         scroll.layout(style -> style.sizePercent(100.0f, 100.0f));
         componentView.subscribe(this::changed);
@@ -101,11 +99,10 @@ final class RunPanel extends SessionPanel {
         rebuild();
     }
 
-    /** Поля пересобираются только с новым определением: иначе запись журнала сбрасывала бы набранное значение. */
+    /** Поля пересобираются только с новым определением: иначе событие сбрасывало бы набранное значение. */
     private void changed() {
         ComponentDefinition next = componentView.preview().flatMap(ComponentPreview::definition).orElse(null);
         if (next != shown) rebuild();
-        else refreshLog();
     }
 
     private void rebuild() {
@@ -130,7 +127,6 @@ final class RunPanel extends SessionPanel {
         sends.applyQueuedMutations();
         EditorStyles.apply(samples);
         EditorStyles.apply(sends);
-        refreshLog();
     }
 
     private void sampleRows(ComponentPreview preview) {
@@ -185,6 +181,8 @@ final class RunPanel extends SessionPanel {
                     arguments.put(arg.name(), arg.type().parse(value.text(), LoadContext.DEFAULT));
                 }
             }
+            componentView.log().add(OutputLog.Kind.EVENT, "", "Sent " + event.name()
+                    + (arguments.isEmpty() ? "" : arguments.toString()), "");
             running.send(event.name(), Args.of(arguments));
             problem.text("");
         } catch (RuntimeException failure) {
@@ -199,15 +197,6 @@ final class RunPanel extends SessionPanel {
         } catch (RuntimeException failure) {
             problem.text("Sample " + param.name() + ": " + failure.getMessage());
         }
-    }
-
-    private void refreshLog() {
-        log.clearChildren();
-        ComponentPreview running = componentView.running().orElse(null);
-        List<String> lines = running == null ? List.of() : running.events();
-        if (lines.isEmpty()) log.addChild(EditorStyles.caption(running == null ? "Press Play to see events" : "No events yet"));
-        for (String line : lines) log.addChild(new Label(line));
-        log.applyQueuedMutations();
     }
 
     private static HBox row(String name, TextField field) {

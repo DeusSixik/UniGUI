@@ -32,6 +32,12 @@ public final class GraphRuntime {
      * Предел вложенности вызовов пользовательских событий: защита от события, которое вызывает само себя.
      */
     private static final int MAX_CALL_DEPTH = 64;
+    /**
+     * Циклы делают больше шагов, чем обычная цепочка, но бесконечный граф всё равно останавливается.
+     */
+    private static final int MAX_STEPS = 200_000;
+    private static final dev.sixik.unigui.api.backend.UniGuiLogger LOGGER =
+            dev.sixik.unigui.api.backend.UniGuiRuntime.logger(GraphRuntime.class);
     private final ComponentInstance instance;
     private final Schema schema;
     private final LoadContext loadContext;
@@ -42,6 +48,12 @@ public final class GraphRuntime {
     private final List<Binding> bindings = new ArrayList<>();
     private final List<ComponentInstance> created = new ArrayList<>();
     private final java.util.ArrayDeque<Fire> queued = new java.util.ArrayDeque<>();
+    private final java.util.ArrayDeque<Frame> frames = new java.util.ArrayDeque<>();
+    private final Map<String, GraphExecutor> functionExecutors = new LinkedHashMap<>();
+    /**
+     * Запуск, нода которого сейчас исполняется: из него задержка берёт уже посчитанные значения.
+     */
+    private GraphExecutor.Run active;
     private Args eventArgs = Args.empty();
     private Object sender;
     private int depth;
@@ -49,9 +61,6 @@ public final class GraphRuntime {
     private Paused paused;
     private boolean running;
     private GraphDebugger debugger;
-
-    // ------------------------------------------------------------------ для поведения нод
-
     private GraphRuntime(ComponentInstance instance, GraphProgram program, Schema schema, LoadContext loadContext) {
         this.instance = instance;
         this.schema = schema;
@@ -60,7 +69,7 @@ public final class GraphRuntime {
         for (Contract.Param variable : instance.definition().contract().vars()) {
             variables.put(variable.name(), variable.value());
         }
-        this.executor = program.executor(this);
+        this.executor = program.executor(this).maxSteps(MAX_STEPS);
     }
 
     /**
@@ -77,6 +86,11 @@ public final class GraphRuntime {
                                       LoadContext loadContext) {
         GraphRuntime runtime = new GraphRuntime(instance, program, schema, loadContext);
         for (GraphProgram.Entry entry : program.entries()) {
+            if (entry.event().startsWith(GraphProgram.FINISHED)) {
+                instance.animations().onFinished(entry.event().substring(GraphProgram.FINISHED.length()), reversed ->
+                        runtime.fire(entry.nodeId(), Args.of(Map.of("reversed", reversed)), null));
+                continue;
+            }
             // Исходящее событие тоже можно обработать в графе: нода On срабатывает, когда компонент его поднимает.
             boolean outgoing = instance.definition().contract().event(entry.event())
                     .filter(event -> event.direction() == Contract.Direction.OUT).isPresent();
@@ -96,13 +110,74 @@ public final class GraphRuntime {
         return hash < 0 ? key : key.substring(0, hash);
     }
 
-    private static ComponentInstance asInstance(Object reference, String what) {
+    static ComponentInstance asInstance(Object reference, String what) {
         if (reference instanceof ComponentInstance found) return found;
         throw new IllegalStateException(what + " needs a component reference, got "
                 + (reference == null ? "nothing" : reference.getClass().getSimpleName()));
     }
 
-    ComponentInstance instance() {
+    /**
+     * Значение для человека: у виджета тип и идентификатор, у компонента имя, содержимое коллекций по одному.
+     */
+    private static String printed(Object value) {
+        if (value == null) return "None";
+        if (value instanceof ComponentInstance made) return made.definition().id();
+        if (value instanceof Widget widget) {
+            String id = widget.id();
+            return widget.getClass().getSimpleName() + (id == null || id.isEmpty() ? "" : "#" + id);
+        }
+        if (value instanceof java.util.Collection<?> items) {
+            return items.stream().map(GraphRuntime::printed).collect(java.util.stream.Collectors.joining(", ", "[", "]"));
+        }
+        if (value instanceof Map<?, ?> map) {
+            return map.entrySet().stream().map(entry -> printed(entry.getKey()) + ": " + printed(entry.getValue()))
+                    .collect(java.util.stream.Collectors.joining(", ", "{", "}"));
+        }
+        return ParamType.text(value);
+    }
+
+    /**
+     * Приводит значение из провода к типу: запись числа читается, число печатается, дробное без остатка становится целым.
+     *
+     * @param type  тип
+     * @param value значение
+     * @return значение этого типа
+     */
+    public static Object convert(ParamType type, Object value) {
+        Object converted = value;
+        if (value instanceof String text && type.textual() && type != ParamType.STRING) {
+            converted = type.parse(text, LoadContext.DEFAULT);
+        } else if (value != null && type == ParamType.STRING) {
+            converted = ParamType.text(value);
+        }
+        return type.coerce(converted);
+    }
+
+    private static Object filled(Contract.Arg arg, Object value) {
+        return value == null ? arg.type().defaultValue() : convert(arg.type(), value);
+    }
+
+    /**
+     * Виджет, на который указывает значение провода.
+     */
+    private static Widget asWidget(Object reference, String what) {
+        if (reference instanceof Widget found) return found;
+        if (reference instanceof ComponentInstance made) return made.widget();
+        throw new IllegalStateException(what + " needs a widget reference, got "
+                + (reference == null ? "nothing" : reference.getClass().getSimpleName()));
+    }
+
+    private static PanelWidget container(Widget found) {
+        if (found instanceof PanelWidget panel) return panel;
+        String name = found.id() == null ? "" : "'" + found.id() + "' ";
+        throw new IllegalStateException("Widget " + name + "(" + found.getClass().getSimpleName()
+                + ") cannot hold child widgets");
+    }
+
+    /**
+     * @return компонент, граф которого выполняется: его параметры, события и анимации
+     */
+    public ComponentInstance instance() {
         return instance;
     }
 
@@ -117,17 +192,102 @@ public final class GraphRuntime {
         return sender;
     }
 
+    /**
+     * Печатает значение ноды {@code Debug.Print}: в журнал запуска редактора, а в игре в её лог с именем компонента.
+     */
+    public void print(Object value) {
+        String text = printed(value);
+        if (loadContext != null && loadContext.print() != null) loadContext.print().accept(text);
+        else LOGGER.info("[{}] {}", instance.definition().id(), text);
+    }
+
     Object variable(String name) {
         return variables.get(name);
     }
 
+    Object local(String name) {
+        return frames.peek().locals.get(name);
+    }
+
+    void setLocal(Contract.Param variable, Object value) {
+        frames.peek().locals.put(variable.name(), convert(variable.type(), value));
+    }
+
+    void returns(Map<String, Object> results) {
+        frames.peek().results = results;
+    }
+
+    /**
+     * Вызывает функцию автора. Она исполняется целиком внутри шага вызвавшей её ноды, поэтому отладчик в ней не
+     * останавливается.
+     *
+     * @param function функция
+     * @param inputs   значения входов; недостающие получают значение типа по умолчанию
+     * @return значения всех выходов
+     */
+    Map<String, Object> callFunction(FunctionDefinition function, Map<String, Object> inputs) {
+        GraphProgram body = program.functions().get(function.name());
+        if (frames.size() >= MAX_CALL_DEPTH) {
+            throw new IllegalStateException("Functions call each other more than " + MAX_CALL_DEPTH
+                    + " levels deep at '" + function.name() + "'; does the function call itself without an exit?");
+        }
+        Map<String, Object> arguments = new LinkedHashMap<>();
+        for (Contract.Arg input : function.inputs())
+            arguments.put(input.name(), filled(input, inputs.get(input.name())));
+        Frame frame = new Frame();
+        for (Contract.Param local : function.locals()) frame.locals.put(local.name(), local.value());
+        String entry = body.model().nodes().stream()
+                .filter(node -> typeOf(node).equals(FunctionDefinition.ENTRY)).findFirst().orElseThrow().id();
+        Args previousArgs = eventArgs;
+        eventArgs = Args.of(arguments);
+        frames.push(frame);
+        try {
+            GraphExecutor functionExecutor = functionExecutors.get(function.name());
+            if (functionExecutor == null) {
+                functionExecutor = body.executor(this).maxSteps(MAX_STEPS);
+                functionExecutors.put(function.name(), functionExecutor);
+            }
+            functionExecutor.fire(body.model(), entry);
+        } finally {
+            frames.pop();
+            eventArgs = previousArgs;
+        }
+        Map<String, Object> results = new LinkedHashMap<>();
+        for (Contract.Arg output : function.outputs()) {
+            results.put(output.name(), filled(output, frame.results.get(output.name())));
+        }
+        return results;
+    }
+
+    /**
+     * Вычисляет функцию без входов, к которой привязано свойство.
+     *
+     * @param name имя функции
+     * @return значение её единственного выхода
+     */
+    public Object evaluate(String name) {
+        FunctionDefinition function = instance.definition().contract().function(name).orElseThrow();
+        return callFunction(function, Map.of()).get(function.outputs().get(0).name());
+    }
+
+    /**
+     * Ссылка на виджет дерева: у виджета с контрактом это его экземпляр, у остальных — сам виджет.
+     */
+    Object reference(String widgetId) {
+        Widget found = widget(widgetId);
+        return found instanceof dev.sixik.unigui.xaml.component.ComponentHost host ? host.instance() : found;
+    }
+
+    /**
+     * Виджет ноды: названный атрибутом {@code Target} или пришедший по проводу.
+     */
+    Widget target(String widgetId, Object reference, String what) {
+        return widgetId == null ? asWidget(reference, what) : widget(widgetId);
+    }
+
     void setVariable(String name, Object value) {
         Contract.Param declared = instance.definition().contract().var(name).orElseThrow();
-        Object coerced = value;
-        if (value instanceof String text && declared.type().textual() && declared.type() != ParamType.STRING) {
-            coerced = declared.type().parse(text, LoadContext.DEFAULT);
-        }
-        Object stored = declared.type().coerce(coerced);
+        Object stored = convert(declared.type(), value);
         variables.put(name, stored);
         instance.publishVariable(name, stored);
     }
@@ -162,7 +322,10 @@ public final class GraphRuntime {
     }
 
     private void fire(String nodeId, Args args, Object eventSender) {
-        Fire request = new Fire(nodeId, args, eventSender);
+        fire(new Fire(nodeId, args, eventSender, Map.of()));
+    }
+
+    private void fire(Fire request) {
         if (running) {
             // Вложенный запуск (пользовательское событие из ноды) идёт тут же и без остановок.
             runNested(request);
@@ -182,12 +345,15 @@ public final class GraphRuntime {
         sender = request.sender();
         if (trace != null) trace.begin(request.nodeId());
         String error = null;
+        GraphExecutor.Run outer = active;
         try {
-            executor.fire(program.model(), request.nodeId());
+            active = executor.begin(program.model(), request.nodeId()).restore(request.outputs());
+            active.resume(node -> false, false);
         } catch (RuntimeException failure) {
             error = failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage();
             throw failure;
         } finally {
+            active = outer;
             eventArgs = previousArgs;
             sender = previousSender;
             if (trace != null) trace.end(error);
@@ -195,7 +361,7 @@ public final class GraphRuntime {
     }
 
     private void start(Fire request) {
-        GraphExecutor.Run run = executor.begin(program.model(), request.nodeId());
+        GraphExecutor.Run run = executor.begin(program.model(), request.nodeId()).restore(request.outputs());
         if (trace != null) trace.begin(request.nodeId());
         drive(run, request, true, false);
     }
@@ -210,6 +376,7 @@ public final class GraphRuntime {
         eventArgs = request.args();
         sender = request.sender();
         running = true;
+        active = run;
         String error = null;
         boolean stopped = false;
         try {
@@ -225,6 +392,7 @@ public final class GraphRuntime {
             throw failure;
         } finally {
             running = false;
+            active = null;
             eventArgs = previousArgs;
             sender = previousSender;
             if (stopped) {
@@ -300,7 +468,8 @@ public final class GraphRuntime {
      * прежнее ожидание (задержка «перезапускаемая»), а не складывает их.
      */
     void schedule(String nodeId, double seconds) {
-        pending.put(nodeId, new Pending(Math.max(0.0, seconds), eventArgs, sender));
+        pending.put(nodeId, new Pending(Math.max(0.0, seconds),
+                new Fire(nodeId, eventArgs, sender, active == null ? Map.of() : active.outputs())));
     }
 
     void cancel(String nodeId) {
@@ -317,43 +486,38 @@ public final class GraphRuntime {
                 due.add(Map.entry(entry.getKey(), entry.getValue()));
                 it.remove();
             } else {
-                entry.setValue(new Pending(left, entry.getValue().args(), entry.getValue().sender()));
+                entry.setValue(new Pending(left, entry.getValue().fire()));
             }
         }
         for (Map.Entry<String, Pending> entry : due) {
             for (GraphModel.Wire wire : program.model().outgoing(entry.getKey(), "then")) {
-                fire(wire.toNode(), entry.getValue().args(), entry.getValue().sender());
+                Fire from = entry.getValue().fire();
+                fire(new Fire(wire.toNode(), from.args(), from.sender(), from.outputs()));
             }
         }
     }
-
-    // ------------------------------------------------------------------ время
-
     ComponentInstance create(String componentId, Args args) {
-        ComponentInstance made = Components.get(componentId).create(args);
+        dev.sixik.unigui.xaml.component.ComponentDefinition definition = dev.sixik.unigui.xaml.component.Library.in(
+                instance.definition().contract().library(), () -> Components.find(componentId)).orElseThrow(
+                () -> new IllegalStateException("No widget '" + componentId + "' to create"));
+        dev.sixik.unigui.xaml.component.ComponentHost host =
+                new dev.sixik.unigui.xaml.component.ComponentHost(definition, schema);
+        host.instance().set(args);
+        host.build(loadContext);
+        ComponentInstance made = host.instance();
         created.add(made);
         return made;
     }
 
-    private PanelWidget container(String id) {
-        Widget found = Xaml.find(instance.widget(), id).orElseThrow(() -> new IllegalStateException(
-                "Component " + instance.definition().tag().local() + " has no widget with id '" + id + "'"));
-        if (found instanceof PanelWidget panel) return panel;
-        throw new IllegalStateException("Widget '" + id + "' (" + found.getClass().getSimpleName()
-                + ") cannot hold child widgets");
-    }
-
-    void addChild(String targetId, Object child) {
+    void addChild(Widget target, Object child) {
         ComponentInstance made = asInstance(child, "Widget.AddChild");
-        PanelWidget panel = container(targetId);
+        PanelWidget panel = container(target);
         panel.addChild(made.widget());
         panel.applyQueuedMutations();
     }
 
-    // ------------------------------------------------------------------ компоненты и диспетчеры
-
-    void clearChildren(String targetId) {
-        PanelWidget panel = container(targetId);
+    void clearChildren(Widget target) {
+        PanelWidget panel = container(target);
         created.removeIf(made -> {
             boolean inside = made.widget().parent() == panel;
             if (inside) made.widget().dispose();
@@ -366,14 +530,17 @@ public final class GraphRuntime {
     /**
      * Подписывает пользовательское событие на исходящее событие другого компонента. Аргументы события передаются
      * обработчику по именам; недостающие остаются пустыми, а {@code sender} — ссылка на компонент-источник.
+     *
+     * @param captured значения, заданные при подписке: обработчик получает их вместе с аргументами события
      */
-    void bind(Object target, String event, String handler) {
+    void bind(Object target, String event, String handler, Map<String, Object> captured) {
         ComponentInstance source = asInstance(target, "Dispatcher.Bind");
         GraphProgram.CustomEvent custom = program.customEvents().get(handler);
         EventSubscription subscription = source.onEvent(event, args -> {
             Map<String, Object> values = new LinkedHashMap<>();
             for (Contract.Arg arg : custom.args())
                 if (args.has(arg.name())) values.put(arg.name(), args.get(arg.name()));
+            values.putAll(captured);
             callCustom(handler, Args.of(values), source);
         });
         bindings.add(new Binding(source, event, subscription));
@@ -400,20 +567,14 @@ public final class GraphRuntime {
      * Задаёт свойство виджета внутри компонента. Строка разбирается конвертером свойства (так же, как в
      * документе), остальные значения подставляются по типу.
      *
-     * @param widgetId id виджета в теле компонента
+     * @param widget   виджет
      * @param property имя свойства
      * @param value    значение
      * @throws IllegalStateException если виджета или свойства нет
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
-    void setWidgetProperty(String widgetId, String property, Object value) {
-        Optional<Widget> found = Xaml.find(instance.widget(), widgetId);
-        Widget widget = found.orElseThrow(() -> new IllegalStateException(
-                "Component " + instance.definition().tag().local() + " has no widget with id '" + widgetId + "'"));
-        TypeInfo<?> type = schema.typeOf(widget.getClass()).orElseThrow(() -> new IllegalStateException(
-                "No XAML type is registered for " + widget.getClass().getSimpleName()));
-        PropertyInfo info = type.property(property).orElseThrow(() -> new IllegalStateException(
-                widget.getClass().getSimpleName() + " has no property '" + property + "'"));
+    void setWidgetProperty(Widget widget, String property, Object value) {
+        PropertyInfo info = propertyOf(widget, property);
         if (value instanceof String text) {
             info.apply(widget, text, loadContext);
         } else {
@@ -421,7 +582,45 @@ public final class GraphRuntime {
         }
     }
 
-    private record Pending(double remaining, Args args, Object sender) {
+    /**
+     * Читает свойство виджета внутри компонента. Значения без своего типа в графе (перечисления, размеры, отступы)
+     * отдаются текстом, который примет та же нода записи.
+     *
+     * @param widget   виджет
+     * @param property имя свойства
+     * @return значение или {@code null}
+     * @throws IllegalStateException если виджета нет или свойство не читается
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    Object widgetProperty(Widget widget, String property) {
+        PropertyInfo info = propertyOf(widget, property);
+        if (!info.readable()) {
+            throw new IllegalStateException(widget.getClass().getSimpleName() + "." + property + " cannot be read");
+        }
+        return ParamType.needsText(info.valueType()) ? info.readText(widget) : info.get(widget);
+    }
+
+    private Widget widget(String widgetId) {
+        return Xaml.find(instance.widget(), widgetId).orElseThrow(() -> new IllegalStateException(
+                "Component " + instance.definition().tag().local() + " has no widget with id '" + widgetId + "'"));
+    }
+
+    private PropertyInfo<?, ?> propertyOf(Widget widget, String property) {
+        TypeInfo<?> type = schema.typeOf(widget.getClass()).orElseThrow(() -> new IllegalStateException(
+                "No XAML type is registered for " + widget.getClass().getSimpleName()));
+        return type.property(property).orElseThrow(() -> new IllegalStateException(
+                widget.getClass().getSimpleName() + " has no property '" + property + "'"));
+    }
+
+    /**
+     * Один вызов функции: её локальные переменные и то, что она вернула.
+     */
+    private static final class Frame {
+        private final Map<String, Object> locals = new LinkedHashMap<>();
+        private Map<String, Object> results = Map.of();
+    }
+
+    private record Pending(double remaining, Fire fire) {
     }
 
     private record Binding(ComponentInstance target, String event, EventSubscription subscription) {
@@ -430,10 +629,8 @@ public final class GraphRuntime {
     /**
      * Запуск графа с входа: что выполнять и с какими данными события.
      */
-    private record Fire(String nodeId, Args args, Object sender) {
+    private record Fire(String nodeId, Args args, Object sender, Map<String, Map<String, Object>> outputs) {
     }
-
-    // ------------------------------------------------------------------ виджеты
 
     /**
      * Остановленный запуск: ждёт продолжения, данные события нужны, пока он не закончится.

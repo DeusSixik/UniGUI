@@ -2,6 +2,7 @@ package dev.sixik.unigui.editor;
 
 import dev.sixik.unigui.api.render.UiIcon;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.editorkit.EditorWorkspace;
 
 import java.util.Objects;
 import java.util.function.Function;
@@ -34,8 +35,8 @@ public interface EditorPanel {
     }
 
     /** @return область, в которую панель попадает при открытии через меню Window */
-    default PanelSlot slot() {
-        return PanelSlot.CENTER;
+    default EditorWorkspace.Slot slot() {
+        return EditorWorkspace.Slot.CENTER;
     }
 
     /**
@@ -61,7 +62,7 @@ public interface EditorPanel {
      * @param factory создаёт содержимое
      * @return панель
      */
-    static EditorPanel of(String id, String title, PanelSlot slot, Function<EditorContext, Widget> factory) {
+    static EditorPanel of(String id, String title, EditorWorkspace.Slot slot, Function<EditorContext, Widget> factory) {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(title, "title");
         Objects.requireNonNull(slot, "slot");
@@ -83,7 +84,7 @@ public interface EditorPanel {
             }
 
             @Override
-            public PanelSlot slot() {
+            public EditorWorkspace.Slot slot() {
                 return slot;
             }
         };

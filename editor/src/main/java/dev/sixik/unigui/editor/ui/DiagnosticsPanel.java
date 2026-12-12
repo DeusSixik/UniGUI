@@ -1,11 +1,14 @@
 package dev.sixik.unigui.editor.ui;
 
+import dev.sixik.unigui.editorkit.EditorWorkspace;
+import dev.sixik.unigui.api.event.PointerEnteredEvent;
+import dev.sixik.unigui.api.event.PointerExitedEvent;
+import dev.sixik.unigui.api.event.PointerPressedEvent;
 import dev.sixik.unigui.api.layout.Align;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.UiIcon;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.EditorContext;
-import dev.sixik.unigui.editor.PanelSlot;
 import dev.sixik.unigui.editor.style.EditorIcons;
 import dev.sixik.unigui.editor.style.EditorStyles;
 import dev.sixik.unigui.widgets.containers.HBox;
@@ -18,9 +21,12 @@ import dev.sixik.unigui.xaml.edit.EditorSession;
 import dev.sixik.unigui.xaml.edit.SessionChange;
 
 /**
- * Проблемы документа: ошибки разбора, проверки по схеме и отклонённых правок, каждая с позицией.
+ * Проблемы документа: ошибки разбора, проверки по схеме и отклонённых правок. Щелчок по проблеме с позицией открывает
+ * текст на этом месте.
  */
 final class DiagnosticsPanel extends SessionPanel {
+    private static final MutableColor TRANSPARENT = MutableColor.rgba255(0, 0, 0, 0);
+
     private final VBox lines = new VBox();
 
     @Override
@@ -39,8 +45,8 @@ final class DiagnosticsPanel extends SessionPanel {
     }
 
     @Override
-    public PanelSlot slot() {
-        return PanelSlot.BOTTOM;
+    public EditorWorkspace.Slot slot() {
+        return EditorWorkspace.Slot.BOTTOM;
     }
 
     @Override
@@ -79,14 +85,26 @@ final class DiagnosticsPanel extends SessionPanel {
                     EditorStyles.TEXT_MUTED));
         } else {
             for (UiDiagnostic diagnostic : session.allDiagnostics()) {
-                lines.addChild(row(EditorIcons.ERROR, EditorStyles.ERROR_RED, diagnostic.toString(),
-                        EditorStyles.TEXT_PRIMARY));
+                HBox row = row(EditorIcons.ERROR, EditorStyles.ERROR_RED, diagnostic.toString(),
+                        EditorStyles.TEXT_PRIMARY);
+                if (diagnostic.hasLocation()) openOnClick(row, diagnostic);
+                lines.addChild(row);
             }
         }
         lines.applyQueuedMutations();
     }
 
-    private static Widget row(UiIcon icon, MutableColor tint, String text, MutableColor color) {
+    private void openOnClick(HBox row, UiDiagnostic diagnostic) {
+        row.on(PointerEnteredEvent.TYPE, event -> row.background().set(EditorStyles.BG_HEADER_HOVER));
+        row.on(PointerExitedEvent.TYPE, event -> row.background().set(TRANSPARENT));
+        row.on(PointerPressedEvent.TYPE, event -> {
+            context().service(DocumentModes.class).ifPresent(modes -> modes.show(DocumentModes.Mode.XAML));
+            context().events().post(new CodePanel.Reveal(diagnostic.line(), diagnostic.column()));
+            event.cancel();
+        });
+    }
+
+    private static HBox row(UiIcon icon, MutableColor tint, String text, MutableColor color) {
         HBox row = new HBox();
         row.spacing(6.0f);
         row.layout(style -> style.widthPercent(100.0f).flexShrink(0.0f).alignItems(Align.CENTER));

@@ -11,12 +11,15 @@ import dev.sixik.unigui.widgets.containers.PanelWidget;
 import dev.sixik.unigui.xaml.UiDocument;
 import dev.sixik.unigui.xaml.UiValue;
 import dev.sixik.unigui.xaml.bind.XamlCommandRegistry;
+import dev.sixik.unigui.xaml.bind.XamlBindingSession;
 import dev.sixik.unigui.xaml.load.*;
 import dev.sixik.unigui.xaml.logic.GraphDebugger;
 import dev.sixik.unigui.xaml.logic.GraphRuntime;
 import dev.sixik.unigui.xaml.logic.GraphTrace;
 import dev.sixik.unigui.xaml.schema.LoadContext;
+import dev.sixik.unigui.xaml.schema.PropertyInfo;
 import dev.sixik.unigui.xaml.schema.Schema;
+import dev.sixik.unigui.xaml.schema.TypeInfo;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -48,7 +51,9 @@ public final class ComponentHost extends PanelWidget {
     private String key = "";
     private LoadOptions.NodeObserver observer;
     private GraphTrace trace;
+    private LoadOptions base = LoadOptions.DEFAULT;
     private GraphDebugger debugger;
+    private boolean still;
 
     /**
      * Создаёт хост без тела.
@@ -156,6 +161,17 @@ public final class ComponentHost extends PanelWidget {
     }
 
     /**
+     * Замораживает анимации: виджет показывает обычный вид, даже если граф запускает их при создании. Вызывается до
+     * {@link #build}.
+     *
+     * @return этот хост
+     */
+    public ComponentHost still() {
+        this.still = true;
+        return this;
+    }
+
+    /**
      * Подключает отладчик графа. Вызывается до {@link #build}.
      *
      * @param value отладчик или {@code null}
@@ -165,8 +181,6 @@ public final class ComponentHost extends PanelWidget {
         this.debugger = value;
         return this;
     }
-
-    // ------------------------------------------------------------------ расширения тела
 
     /**
      * @return экземпляр: параметры и события
@@ -180,6 +194,13 @@ public final class ComponentHost extends PanelWidget {
      */
     public ComponentDefinition definition() {
         return definition;
+    }
+
+    /**
+     * @return построенное тело вместе с настройками масштаба его {@code <Screen>}; пусто до {@link #build}
+     */
+    public java.util.Optional<LoadedScreen<Widget>> screen() {
+        return java.util.Optional.ofNullable(body);
     }
 
     /**
@@ -197,6 +218,43 @@ public final class ComponentHost extends PanelWidget {
      * @throws IllegalStateException если компоненты вложены глубже {@value #MAX_NESTING} уровней
      */
     public void build(LoadContext context) {
+        build(context, base);
+    }
+
+    /**
+     * Делает хост целым экраном, а не вставкой в чужой документ: тело видит источники привязок, расширения разметки
+     * и строгость из настроек загрузки, а сам хост занимает всё отведённое место. Вызывается до {@link #build}.
+     *
+     * @param options настройки загрузки экрана
+     * @return этот хост
+     */
+    public ComponentHost asScreen(LoadOptions options) {
+        this.base = options;
+        layout(style -> style.sizePercent(100.0f, 100.0f));
+        return this;
+    }
+
+    /**
+     * Загружает документ {@code <Component>} как целый экран (см. {@link #asScreen}): контракт берёт значения по
+     * умолчанию, граф работает, а масштаб берётся из {@code <Screen>}, если он стоит корнем тела.
+     *
+     * @param definition определение
+     * @param schema     схема типов
+     * @param options    настройки загрузки экрана
+     * @return экран; корень — хост компонента, закрытие экрана останавливает граф
+     */
+    public static LoadedScreen<Widget> screen(ComponentDefinition definition, Schema schema, LoadOptions options) {
+        ComponentHost host = new ComponentHost(definition, schema).asScreen(options)
+                .observe(options.nodeObserver());
+        host.build(new LoadContext(options.textureResolver(), options.commands(), options.print()));
+        XamlBindingSession session = new XamlBindingSession().onClose(() -> {
+            host.instance.dispose();
+            host.body.close();
+        });
+        return new LoadedScreen<>(host, host.body.scaleProvider(), host.body.scaleWithMinecraftGui(), session);
+    }
+
+    private void build(LoadContext context, LoadOptions base) {
         if (body != null) return;
         int[] depth = DEPTH.get();
         if (depth[0] >= MAX_NESTING) {
@@ -206,15 +264,17 @@ public final class ComponentHost extends PanelWidget {
         depth[0]++;
         LoadedScreen<Widget> loaded;
         try {
-            MarkupExtensionRegistry extensions = MarkupExtensionRegistry.builtIns()
-                    .register("Param", paramExtension())
-                    .register("Var", varExtension())
-                    .register("Raise", raiseExtension());
-            LoadOptions options = LoadOptions.DEFAULT
+            MarkupExtensionRegistry extensions = base.extensions().copy()
+                    .replace("Param", paramExtension())
+                    .replace("Var", varExtension())
+                    .replace("Function", functionExtension())
+                    .replace("Raise", raiseExtension());
+            LoadOptions options = base
                     .textureResolver(context.textures())
                     .commands(commandsFor(context.commands()))
-                    .extensions(extensions);
-            if (observer != null) options = options.nodeObserver(observer);
+                    .extensions(extensions)
+                    .print(context.print())
+                    .nodeObserver(observer);
             loaded = new XamlLoader(schema, options).loadScreen(UiDocument.of(definition.body()));
         } catch (XamlLoadException failure) {
             var location = failure.diagnostics().isEmpty()
@@ -227,13 +287,79 @@ public final class ComponentHost extends PanelWidget {
         body = loaded;
         addChild(loaded.root());
         applyQueuedMutations();
+        instance.animations(new dev.sixik.unigui.xaml.animation.WidgetAnimations(definition.contract().animations(),
+                definition.body(), loaded.root(), schema, context));
+        if (still) instance.animations().freeze();
         definition.applyBehaviors(instance);
-        if (!definition.graph().isEmpty()) {
-            GraphRuntime runtime = GraphRuntime.attach(instance, definition.program(), schema, context);
+        GraphRuntime runtime = null;
+        if (!definition.graph().isEmpty() || !definition.contract().functions().isEmpty()) {
+            runtime = GraphRuntime.attach(instance, definition.program(), schema, context);
             if (trace != null) runtime.trace(trace);
             if (debugger != null) runtime.debugger(debugger);
         }
         instance.construct();
+        if (runtime != null && !computed.isEmpty()) {
+            GraphRuntime source = runtime;
+            refreshComputed(source);
+            instance.onTick(seconds -> refreshComputed(source));
+        }
+    }
+
+    /**
+     * Свойство, привязанное к функции: последнее значение хранится, чтобы не трогать виджет каждый кадр.
+     */
+    private static final class Computed {
+        private final String function;
+        private final Consumer<Object> apply;
+        private Object last;
+        private boolean known;
+
+        private Computed(String function, Consumer<Object> apply) {
+            this.function = function;
+            this.apply = apply;
+        }
+    }
+
+    private final java.util.List<Computed> computed = new java.util.ArrayList<>();
+
+    /**
+     * Пересчитывает привязки к функциям. Упавшая функция отключается, чтобы ошибка не повторялась каждый кадр.
+     */
+    private void refreshComputed(GraphRuntime runtime) {
+        for (java.util.Iterator<Computed> it = computed.iterator(); it.hasNext(); ) {
+            Computed binding = it.next();
+            try {
+                Object value = runtime.evaluate(binding.function);
+                if (binding.known && java.util.Objects.equals(binding.last, value)) continue;
+                binding.last = value;
+                binding.known = true;
+                binding.apply.accept(value);
+            } catch (RuntimeException failure) {
+                it.remove();
+                throw failure;
+            }
+        }
+    }
+
+    /**
+     * {@code {Function Name}}: свойство показывает результат чистой функции графа и пересчитывается каждый кадр.
+     */
+    private MarkupExtension functionExtension() {
+        return (context, use, target) -> {
+            requireOnlyName(use, "Function");
+            String name = literal(use.argument("Name", 0));
+            var function = definition.contract().function(name == null ? "" : name.trim()).orElseThrow(
+                    () -> new IllegalArgumentException("Component " + definition.tag().local()
+                            + " has no function '" + name + "'."));
+            if (!function.bindable()) {
+                throw new IllegalArgumentException("Function '" + function.name() + "' cannot be bound: it must be pure, "
+                        + "without inputs and with exactly one output");
+            }
+            Contract.Arg output = function.outputs().get(0);
+            Contract.Param declared = new Contract.Param(function.name(), output.type(), null,
+                    output.type().defaultValue(), "", function.location());
+            computed.add(new Computed(function.name(), binder(declared, target, "Function")));
+        };
     }
 
     /**
@@ -299,7 +425,8 @@ public final class ComponentHost extends PanelWidget {
 
     /**
      * Команды тела: все команды документа-владельца плюс служебные команды {@code @raise:Событие}. Аргументы
-     * события берутся из параметров с теми же именами.
+     * события приходят от источника: от события вложенного компонента или из изменившегося значения виджета; остальные
+     * берутся из параметров с теми же именами.
      */
     private XamlCommandRegistry commandsFor(XamlCommandRegistry outer) {
         XamlCommandRegistry registry = XamlCommandRegistry.empty();
@@ -307,25 +434,48 @@ public final class ComponentHost extends PanelWidget {
         for (String name : outer.names()) outer.command(name).ifPresent(command -> registry.register(name, command));
         for (Contract.Event event : definition.contract().events()) {
             if (event.direction() != Contract.Direction.OUT) continue;
-            registry.register(RAISE_PREFIX + event.name(), (source, ignored) -> instance.emit(event.name(), argsFor(event)));
+            registry.register(RAISE_PREFIX + event.name(), (source, cause) -> {
+                // Пока тело собирается, значения приходят из документа, а не от пользователя.
+                if (body != null) instance.emit(event.name(), argsFor(event, source, cause));
+            });
         }
         return registry;
     }
 
-    private Args argsFor(Contract.Event event) {
+    private Args argsFor(Contract.Event event, Widget source, dev.sixik.unigui.api.event.Event cause) {
+        Map<String, Object> carried = carried(source, cause);
         Map<String, Object> values = new LinkedHashMap<>();
         for (Contract.Arg arg : event.args()) {
-            if (definition.contract().param(arg.name()).isEmpty()) continue;
+            Object value;
+            if (carried.containsKey(arg.name())) value = carried.get(arg.name());
+            else if (definition.contract().param(arg.name()).isPresent()) value = instance.get(arg.name());
+            else continue;
             try {
-                values.put(arg.name(), arg.type().coerce(instance.get(arg.name())));
+                values.put(arg.name(), arg.type().coerce(value));
             } catch (IllegalArgumentException mismatch) {
-                // параметр с таким именем другого типа: аргумент остаётся пустым, а не ломает клик
+                // значение с таким именем другого типа: аргумент остаётся пустым, а не ломает клик
             }
         }
         return Args.of(values);
     }
 
-    // ------------------------------------------------------------------ раскладка и кадр
+    /**
+     * Данные, которые принёс источник: аргументы события компонента или значения из {@code payload} действий виджета.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private Map<String, Object> carried(Widget source, dev.sixik.unigui.api.event.Event cause) {
+        if (cause instanceof ComponentEvent component) return component.args().asMap();
+        Map<String, Object> values = new LinkedHashMap<>();
+        TypeInfo<?> type = source == null ? null : schema.typeOf(source.getClass()).orElse(null);
+        if (type == null) return values;
+        for (PropertyInfo<?, ?> action : type.properties()) {
+            if (!action.action() || action.payload().isEmpty()) continue;
+            String name = action.payload().substring(0, action.payload().indexOf(':'));
+            PropertyInfo value = type.property(name).orElse(null);
+            if (value != null && value.readable()) values.put(name, value.get(source));
+        }
+        return values;
+    }
 
     @Override
     public void measure(LayoutContext context) {

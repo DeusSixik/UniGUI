@@ -113,10 +113,11 @@ final class NodeCatalogTest {
         try {
             EditorSession session = EditorSession.create(COMPONENT);
             ComponentDefinition definition = ComponentDefinition.parse("t", COMPONENT);
-            List<NodeCatalog.Entry> entries = NodeCatalog.entries(definition.contract(), List.of("label"),
+            List<NodeCatalog.Entry> entries = NodeCatalog.entries(definition.contract(),
+                    List.of(new NodeCatalog.Target("label", List.of("text"), List.of("text"), List.of("text"), true)),
                     List.of("CustomEvent"));
             List<String> types = entries.stream().map(NodeCatalog.Entry::type).toList();
-            assertTrue(types.containsAll(List.of("Widget.Set", "Widget.AddChild", "Widget.Clear", "Struct.Make",
+            assertTrue(types.containsAll(List.of("Widget.Get", "Widget.Set", "Widget.AddChild", "Widget.Clear", "Struct.Make",
                     "Struct.Break", "Struct.With", "Component.Create", "Event.Custom", "Event.Call")), types.toString());
 
             // Event.Call ссылается на объявленное в графе событие: сначала объявляем.
@@ -138,5 +139,13 @@ final class NodeCatalogTest {
             dev.sixik.unigui.xaml.struct.Structs.unregister("CatItem");
             dev.sixik.unigui.xaml.component.Components.unregister("cat:other");
         }
+    }
+
+    @Test
+    void nodeFieldsKeepTheirDeclarationOrder() throws Exception {
+        ComponentDefinition definition = ComponentDefinition.parse("t", COMPONENT);
+        GraphDefinition graph = GraphDefinition.empty();
+        assertEquals(List.of("ValueType", "Value"), List.copyOf(GraphCompiler.shape(definition.contract(), graph,
+                node("Value.Literal", Map.of())).attributes()));
     }
 }

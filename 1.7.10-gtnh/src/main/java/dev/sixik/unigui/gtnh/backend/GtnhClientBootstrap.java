@@ -8,6 +8,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 import dev.sixik.unigui.api.backend.UniGuiRuntime;
 import dev.sixik.unigui.api.scene.ScenePlatform;
 import dev.sixik.unigui.demo.ui.DemoAssets;
+import dev.sixik.unigui.xaml.edit.GameAssets;
 import dev.sixik.unigui.demo.ui.minecraft.DemoMinecraft;
 import dev.sixik.unigui.gtnh.commands.CommandUniGUI;
 import dev.sixik.unigui.gtnh.demo.GtnhMinecraftDemoHost;
@@ -44,7 +45,14 @@ public final class GtnhClientBootstrap {
         // Screens without an explicit default font still fall back to the vanilla face.
         DemoAssets.provider(GtnhDemoAssets::load);
         DemoMinecraft.host(new GtnhMinecraftDemoHost());
+        GameAssets.install(new GtnhGameAssets()); // Game Assets section and asset fields of the UI editor
         UniGuiRuntime.install(current);
+        dev.sixik.unigui.xaml.pack.UiPacks.useDefaultLibrary(); // packs from config/unigui/packs, the editor exports there
+        java.util.List<java.nio.file.Path> modRoots = new java.util.ArrayList<>(); // packs from the uipacks/ folder of every mod
+        for (cpw.mods.fml.common.ModContainer mod : cpw.mods.fml.common.Loader.instance().getModList()) {
+            if (mod.getSource() != null) modRoots.add(mod.getSource().toPath());
+        }
+        dev.sixik.unigui.xaml.pack.UiPacks.useModPacks(modRoots);
         ScenePlatform.install(GtnhScene.PLATFORM);
         MinecraftForge.EVENT_BUS.register(new GtnhClientEvents());
         ClientCommandHandler.instance.registerCommand(new CommandUniGUI());

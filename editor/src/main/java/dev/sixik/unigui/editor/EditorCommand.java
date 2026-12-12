@@ -1,5 +1,6 @@
 package dev.sixik.unigui.editor;
 
+import dev.sixik.unigui.api.editor.KeyBinding;
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -17,7 +18,7 @@ public final class EditorCommand {
     private final String menu;
     private final int order;
     private final String shortcut;
-    private final EditorShortcut binding;
+    private final KeyBinding binding;
     private final Predicate<EditorContext> enabled;
     private final Consumer<EditorContext> action;
 
@@ -27,7 +28,7 @@ public final class EditorCommand {
         this.menu = builder.menu;
         this.order = builder.order;
         this.shortcut = builder.shortcutLabel == null ? builder.shortcut : builder.shortcutLabel;
-        this.binding = builder.shortcut.isBlank() ? null : EditorShortcut.parse(builder.shortcut);
+        this.binding = builder.shortcut.isBlank() ? null : KeyBinding.parse(builder.shortcut);
         this.enabled = builder.enabled;
         this.action = builder.action;
     }
@@ -68,7 +69,7 @@ public final class EditorCommand {
     }
 
     /** @return разобранное сочетание клавиш или {@code null}, если оно не задано */
-    public EditorShortcut binding() {
+    public KeyBinding binding() {
         return binding;
     }
 
@@ -145,7 +146,7 @@ public final class EditorCommand {
          */
         public Builder shortcut(String value) {
             String normalized = value == null ? "" : value.trim();
-            if (!normalized.isEmpty()) EditorShortcut.parse(normalized); // опечатка находится сразу, а не при нажатии
+            if (!normalized.isEmpty()) KeyBinding.parse(normalized); // опечатка находится сразу, а не при нажатии
             this.shortcut = normalized;
             return this;
         }

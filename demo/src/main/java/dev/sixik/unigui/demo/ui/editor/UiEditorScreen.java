@@ -4,14 +4,11 @@ import dev.sixik.unigui.api.core.UnityLikeUIScaleProvider;
 import dev.sixik.unigui.api.render.UiRenderPolicy;
 import dev.sixik.unigui.api.screen.UniScreen;
 import dev.sixik.unigui.api.text.Fonts;
-import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.editor.EditorShell;
-import dev.sixik.unigui.editor.EditorTheme;
+import dev.sixik.unigui.editor.DocumentEditor;
+import dev.sixik.unigui.editor.UiEditorTheme;
 import dev.sixik.unigui.editor.XamlEditorDocument;
 import dev.sixik.unigui.editor.style.EditorIcons;
 import dev.sixik.unigui.editor.style.ToolButton;
-import dev.sixik.unigui.editor.ui.ComponentEditor;
-import dev.sixik.unigui.editor.ui.ProjectEditor;
 import dev.sixik.unigui.editor.ui.UiEditor;
 import dev.sixik.unigui.impl.core.DefaultUIContext;
 import dev.sixik.unigui.xaml.edit.DocumentSource;
@@ -21,12 +18,16 @@ import dev.sixik.unigui.xaml.pack.PackLibrary;
 import dev.sixik.unigui.xaml.pack.PackManifest;
 import dev.sixik.unigui.xaml.project.Project;
 
+import dev.sixik.unigui.api.backend.UniGuiRuntime;
+
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.function.Function;
 
 /**
- * Демонстрация редактора интерфейса: документ XAML с иерархией, палитрой виджетов, инспектором свойств, живым
- * предпросмотром, текстом документа и списком проблем. Документ хранится в памяти: сохранение (File → Save)
- * записывает его в источник, но не на диск.
+ * Демонстрация редактора интерфейса: проект с экраном, виджетом и структурой, а также те же документы по одному.
+ * Проект сохраняется в {@code config/unigui/projects}; одиночные документы живут только в памяти.
  */
 public final class UiEditorScreen {
     /** Документ, который открывается в редакторе. */
@@ -47,7 +48,7 @@ public final class UiEditorScreen {
             </VBox>
             """;
 
-    /** Компонент, который открывается в редакторе компонентов: карточка товара с контрактом и графом. */
+    /** Виджет с поведением: карточка товара с контрактом и графом. */
     public static final String COMPONENT_SAMPLE = """
             <Component x:Name="ProductCard" xmlns:x="https://unigui.dev/xaml">
               <Component.Contract>
@@ -82,37 +83,82 @@ public final class UiEditorScreen {
     private UiEditorScreen() {
     }
 
+    /** Открывает редактор проекта демо. */
     public static void open() {
-        createScreen().openGui();
+        createProjectScreen().openGui();
     }
 
-    /** @return экран редактора компонентов; из него можно перейти к другим редакторам демо */
-    public static UniScreen createComponentScreen() {
-        return screen("Component Editor Demo", 1);
-    }
-
+    /** @return редактор одного файла с экраном */
     public static UniScreen createScreen() {
-        return screen("UI Editor Demo", 0);
+        return screen("UI Editor Demo", close -> single("profile.xaml", SAMPLE, close).root());
     }
 
-    /** @return экран редактора проекта: список файлов, создание, проверка, сохранение и экспорт пака */
+    /** @return редактор одного файла с виджетом, у которого есть контракт и граф */
+    public static UniScreen createComponentScreen() {
+        return screen("Widget Editor Demo", close -> single("product_card.xaml", COMPONENT_SAMPLE, close).root());
+    }
+
+    /** @return редактор проекта: файлы, вкладки документов, проверка, сохранение и экспорт пака */
     public static UniScreen createProjectScreen() {
-        return screen("Project Editor Demo", 2);
+        return createProjectScreen(Path.of("config", "unigui"));
     }
 
-    /** Проект демо: экран профиля, компонент карточки и структура товара; лежит в памяти, пока его не сохранят. */
+    /**
+     * @param config папка настроек библиотеки: проекты в {@code projects/}, готовые паки в {@code packs/}
+     * @return редактор проекта, сохранённого в этой папке, или примера, если его там ещё нет
+     */
+    public static UniScreen createProjectScreen(Path config) {
+        PackLibrary library = PackLibrary.open(config);
+        return screen("UI Editor Demo", close -> {
+            // Редактор проекта лежит в рамке: при переходе к другому проекту библиотеки он пересобирается на её месте.
+            dev.sixik.unigui.widgets.containers.Box host = new dev.sixik.unigui.widgets.containers.Box();
+            host.layout(style -> style.sizePercent(100.0f, 100.0f));
+            host.addChild(project(library, close, host).root());
+            host.applyQueuedMutations();
+            return host;
+        });
+    }
+
+    /** Шейдер проекта: его можно перетащить на фон виджета. */
+    private static final String SUNSET = """
+            #version 150
+
+            in vec2 uv;
+            out vec4 FragColor;
+
+            void main() {
+                vec3 sky = mix(vec3(0.10, 0.12, 0.30), vec3(0.95, 0.45, 0.30), uv.y);
+                float sun = smoothstep(0.16, 0.14, distance(uv, vec2(0.5, 0.62)));
+                FragColor = vec4(mix(sky, vec3(1.0, 0.85, 0.45), sun), 1.0);
+            }
+            """;
+
+    /**
+     * Проект демо: экран профиля, карточка с графом, структура, готовый магазин из {@link ShopSample} и окно
+     * с анимациями из {@link WindowSample}, пример шейдера; лежит в памяти, пока его не
+     * сохранят.
+     */
     public static Project sampleProject() {
         Project project = Project.create(new PackManifest("demo", "1.0", "Demo shop", "Sample project of the editor demo"));
         project.createScreen("profile");
         project.createComponent("ProductCard");
         project.createStruct("Product");
         project.session("screens/profile.xaml").replaceText(SAMPLE);
-        project.session("components/productCard.xaml").replaceText(COMPONENT_SAMPLE.replace("ProductCard", "ProductCard"));
+        project.session("components/productCard.xaml").replaceText(COMPONENT_SAMPLE);
+        project.createStruct("Item");
+        project.createComponent("ItemCard");
+        project.createScreen("shop");
+        project.createScreen("window");
+        project.session("structs/item.xaml").replaceText(ShopSample.ITEM);
+        project.session("components/itemCard.xaml").replaceText(ShopSample.CARD);
+        project.session("screens/shop.xaml").replaceText(ShopSample.SHOP);
+        project.session("screens/window.xaml").replaceText(WindowSample.WINDOW);
+        project.addResource("shaders/sunset.fsh", SUNSET.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         project.sync();
         return project;
     }
 
-    private static UniScreen screen(String title, int mode) {
+    private static UniScreen screen(String title, Function<Runnable, dev.sixik.unigui.api.widget.Widget> create) {
         DefaultUIContext context = new DefaultUIContext();
         context.scaleProvider(new UnityLikeUIScaleProvider()
                 .referenceResolution(1920.0f, 1080.0f)
@@ -121,58 +167,70 @@ public final class UiEditorScreen {
                 .userScale(1.8f));
 
         UniScreen[] screen = new UniScreen[1];
-        Runnable close = () -> {
+        dev.sixik.unigui.api.widget.Widget root = create.apply(() -> {
             if (screen[0] != null) screen[0].closeGui();
-        };
-        Runnable swap = () -> {
-            close.run();
-            (mode == 0 ? createComponentScreen() : mode == 1 ? createProjectScreen() : createScreen()).openGui();
-        };
-        Widget root = mode == 1 ? buildComponentRoot(close, swap) : mode == 2 ? buildProjectRoot(close, swap)
-                : buildRoot(close, swap);
+        });
         screen[0] = new UniScreen(title, root, context)
                 .scaleWithGameGui(false)
                 .renderPolicy(UiRenderPolicy.vsync()).defaultFont(Fonts.defaultFace());
         return screen[0];
     }
 
-    private static Widget buildComponentRoot(Runnable closeAction, Runnable swapAction) {
-        String id = "demo/product_card.xaml";
-        XamlEditorDocument document = new XamlEditorDocument(id, "product_card.xaml",
-                EditorSession.open(DocumentSource.memory(id, "product_card.xaml", COMPONENT_SAMPLE)));
-        EditorShell shell = ComponentEditor.shell(document, LoadOptions.DEFAULT, EditorTheme.dark(),
-                builder -> builder.menuBarTrailing(owner -> swapButton("Project editor", swapAction))
-                        .menuBarTrailing(owner -> closeButton(closeAction)));
-        return shell.root();
+    private static DocumentEditor single(String name, String text, Runnable closeAction) {
+        String id = "demo/" + name;
+        XamlEditorDocument document = new XamlEditorDocument(id, name,
+                EditorSession.open(DocumentSource.memory(id, name, text)));
+        return UiEditor.shell(document, LoadOptions.DEFAULT, UiEditorTheme.dark(),
+                builder -> builder.frame(frame -> frame.menuBarTrailing(owner -> closeButton(closeAction))));
     }
 
-    private static Widget buildProjectRoot(Runnable closeAction, Runnable swapAction) {
-        // Папка настроек библиотеки: проекты в config/unigui/projects, готовые паки в config/unigui/packs.
-        PackLibrary library = PackLibrary.open(Path.of("config", "unigui"));
-        Project sample = sampleProject();
-        EditorShell shell = ProjectEditor.shell(sample, library.projects().resolve(sample.manifest().id()),
-                library.packs().resolve(sample.manifest().id() + ".zip"),
-                LoadOptions.DEFAULT, EditorTheme.dark(),
-                builder -> builder.menuBarTrailing(owner -> swapButton("Screen editor", swapAction))
-                        .menuBarTrailing(owner -> closeButton(closeAction)));
-        ProjectEditor.openFirst(shell);
-        return shell.root();
+    /** @return сохранённый проект */
+    private static Project openProject(Path folder, Project sample) throws IOException {
+        Project saved = Project.open(folder);
+        // Если сохраняли отдельные документы, остальных файлов примера в папке нет, а документы на них ссылаются.
+        if (!saved.check().isEmpty()) {
+            for (Project.Entry entry : sample.entries()) {
+                if (!saved.has(entry.path())) saved.addResource(entry.path(), sample.bytes(entry.path()).orElseThrow());
+            }
+        }
+        return saved;
     }
 
-    private static Widget buildRoot(Runnable closeAction, Runnable swapAction) {
-        String id = "demo/profile.xaml";
-        XamlEditorDocument document = new XamlEditorDocument(id, "profile.xaml",
-                EditorSession.open(DocumentSource.memory(id, "profile.xaml", SAMPLE)));
-        EditorShell shell = UiEditor.shell(document, LoadOptions.DEFAULT, EditorTheme.dark(),
-                builder -> builder.menuBarTrailing(owner -> swapButton("Component editor", swapAction))
-                        .menuBarTrailing(owner -> closeButton(closeAction)));
-        return shell.root();
+    private static DocumentEditor project(PackLibrary library, Runnable closeAction,
+                                          dev.sixik.unigui.widgets.containers.Box host) {
+        Path folder = library.projects().resolve("demo");
+        Project project = sampleProject();
+        if (Files.isRegularFile(folder.resolve(PackManifest.FILE))) {
+            try {
+                project = openProject(folder, project);
+            } catch (IOException | RuntimeException failure) {
+                // Пример показать можно, а сохранять его поверх нечитаемого проекта нельзя.
+                UniGuiRuntime.logger(UiEditorScreen.class).error("Cannot open the project in {}", folder, failure);
+                folder = null;
+            }
+        }
+        if (folder == null) {
+            DocumentEditor editor = UiEditor.project(project, null,
+                    library.packs().resolve(project.manifest().id() + ".zip"), LoadOptions.DEFAULT, UiEditorTheme.dark(),
+                    builder -> builder.frame(frame -> frame.menuBarTrailing(owner -> closeButton(closeAction))));
+            UiEditor.openFirst(editor);
+            return editor;
+        }
+        return open(project, folder, library, closeAction, host);
     }
 
-    private static ToolButton swapButton(String target, Runnable swapAction) {
-        ToolButton swap = new ToolButton(EditorIcons.SWAP, target, ToolButton.Variant.SOLID);
-        swap.onClick(event -> swapAction.run());
-        return swap;
+    /** Редактор проекта библиотеки, из которого можно перейти к другому её проекту. */
+    private static DocumentEditor open(Project project, Path folder, PackLibrary library, Runnable closeAction,
+                                       dev.sixik.unigui.widgets.containers.Box host) {
+        DocumentEditor editor = UiEditor.project(project, folder, library, LoadOptions.DEFAULT, UiEditorTheme.dark(),
+                builder -> builder.frame(frame -> frame.menuBarTrailing(owner -> closeButton(closeAction))),
+                (next, nextFolder) -> {
+                    host.clearChildren();
+                    host.addChild(open(next, nextFolder, library, closeAction, host).root());
+                    host.applyQueuedMutations();
+                });
+        UiEditor.openFirst(editor);
+        return editor;
     }
 
     private static ToolButton closeButton(Runnable closeAction) {

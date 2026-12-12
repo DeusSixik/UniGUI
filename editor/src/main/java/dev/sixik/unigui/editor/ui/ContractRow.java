@@ -1,7 +1,6 @@
 package dev.sixik.unigui.editor.ui;
 
 import dev.sixik.unigui.api.math.ColorView;
-import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
@@ -28,20 +27,20 @@ final class ContractRow extends Button {
 
     private final UiIcon icon;
     private final String trailing;
-    private final MutableColor pill;
+    private final UiIcon type;
     private boolean selected;
 
     /**
      * @param text     имя
      * @param icon     значок слева или {@code null}
      * @param trailing подпись справа: тип или число аргументов
-     * @param pill     цвет метки типа или {@code null}
+     * @param type     значок типа перед подписью или {@code null}
      */
-    ContractRow(String text, UiIcon icon, String trailing, MutableColor pill) {
+    ContractRow(String text, UiIcon icon, String trailing, UiIcon type) {
         super(text);
         this.icon = icon;
         this.trailing = trailing == null ? "" : trailing;
-        this.pill = pill;
+        this.type = type;
         themeEnabled(false);
         focusRingVisible(false);
         focusable(false);
@@ -94,9 +93,9 @@ final class ContractRow extends Button {
                 draw.popClip();
             }
             right = tailX - 5.0f;
-            if (pill != null) {
-                draw.roundedRectFilled(right - 11.0f, y + (h - 5.0f) * 0.5f, 11.0f, 5.0f, 2.5f, pill);
-                right -= 16.0f;
+            if (type != null) {
+                type.draw(draw, right - ICON, y + (h - ICON) * 0.5f, ICON, EditorStyles.TEXT_LABEL);
+                right -= ICON + 5.0f;
             }
         }
 

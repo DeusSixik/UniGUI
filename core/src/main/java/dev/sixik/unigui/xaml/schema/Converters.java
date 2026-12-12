@@ -31,6 +31,9 @@ public final class Converters {
     public static final ValueConverter<Integer> INT =
             ValueConverter.of(Integer.class, ValueKind.NUMBER, value -> Integer.parseInt(required(value).trim()),
                     Object::toString);
+    public static final ValueConverter<Long> LONG =
+            ValueConverter.of(Long.class, ValueKind.NUMBER, value -> Long.parseLong(required(value).trim()),
+                    Object::toString);
     public static final ValueConverter<Float> FLOAT =
             ValueConverter.of(Float.class, ValueKind.NUMBER, value -> Float.parseFloat(required(value).trim()),
                     value -> number(((Number) value).floatValue()));
@@ -129,10 +132,6 @@ public final class Converters {
         if (type.isEnum()) return enumOf((Class) type);
         return null;
     }
-
-    // ------------------------------------------------------------------ parsing
-
-    // ------------------------------------------------------------------ запись значений
 
     /**
      * Самое короткое представление, которое {@code Float.parseFloat} разберёт в то же число.

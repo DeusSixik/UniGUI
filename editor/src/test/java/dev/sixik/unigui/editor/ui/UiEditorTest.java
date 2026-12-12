@@ -1,12 +1,17 @@
 package dev.sixik.unigui.editor.ui;
 
+import dev.sixik.unigui.api.input.PointerButton;
+import dev.sixik.unigui.api.event.PointerPressedEvent;
+import dev.sixik.unigui.api.event.FocusLostEvent;
+import dev.sixik.unigui.api.core.FramePhase;
+import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.event.FocusGainedEvent;
 import dev.sixik.unigui.api.event.KeyPressedEvent;
 import dev.sixik.unigui.api.event.TextInputEvent;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.KeyModifiers;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.editor.EditorShell;
+import dev.sixik.unigui.editor.DocumentEditor;
 import dev.sixik.unigui.editor.XamlEditorDocument;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.PanelWidget;
@@ -37,7 +42,7 @@ final class UiEditorTest {
     private DocumentSource source;
     private EditorSession session;
     private XamlEditorDocument document;
-    private EditorShell shell;
+    private DocumentEditor shell;
 
     @BeforeEach
     void setUp() {
@@ -50,7 +55,7 @@ final class UiEditorTest {
     // ------------------------------------------------------------------ вспомогательное
 
     private Widget content(String panel) {
-        Widget widget = shell.dock().findPane(panel).content();
+        Widget widget = EditorPanes.pane(shell, panel).content();
         applyAll(widget);
         return widget;
     }
@@ -70,6 +75,17 @@ final class UiEditorTest {
         if (type.isInstance(widget)) into.add(type.cast(widget));
         if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
         for (Widget child : widget.children()) collect(child, type, into);
+    }
+
+    private XmlCodeEditor code() {
+        return all(content(UiEditor.CODE), XmlCodeEditor.class).get(0);
+    }
+
+    /** Автор перестал печатать: поле проверяет текст. */
+    private static void pause(XmlCodeEditor editor) {
+        for (int i = 0; i < 10; i++) {
+            editor.tick(new FrameContext(i, 0.05f, 0.0f, FramePhase.values()[0]));
+        }
     }
 
     private List<String> buttonTexts(String panel) {
@@ -116,7 +132,7 @@ final class UiEditorTest {
 
         button(UiEditor.HIERARCHY, rows.get(1)).click();
         assertSame(node("title"), session.selected().orElseThrow());
-        assertSame(node("title"), shell.context().selection().first(UiNode.class).orElseThrow(),
+        assertSame(node("title"), shell.context().selection().state().active(),
                 "the shared selection mirrors the session");
     }
 
@@ -292,10 +308,27 @@ final class UiEditorTest {
         // Документ разобрался, но тип неизвестен: предпросмотр не меняется, причина показана.
         assertSame(before, viewport().previewRoot());
         assertTrue(all(content(UiEditor.VIEWPORT), Label.class).stream()
-                .anyMatch(label -> label.text().startsWith("Preview:")));
+                .anyMatch(label -> label.text().equals("ERROR: see Output Log")));
     }
 
     // ------------------------------------------------------------------ текст и диагностика
+
+    @Test
+    void tabIndentsTheWayTheFileDoes() {
+        XmlCodeEditor editor = code();
+        editor.handle(new dev.sixik.unigui.api.event.FocusGainedEvent(editor, null));
+        session.replaceText("<VBox>\n    <Label/>\n</VBox>");
+        editor.cursorIndex(7);
+        var tab = new dev.sixik.unigui.api.event.KeyPressedEvent(editor, dev.sixik.unigui.api.input.KeyCodes.TAB, 0, 0);
+        editor.handle(tab);
+        assertTrue(tab.isCancelled(), "the focus stays in the text");
+        assertEquals("<VBox>\n        <Label/>\n</VBox>", editor.text());
+
+        session.replaceText("<VBox>\n\t<Label/>\n</VBox>");
+        editor.cursorIndex(7);
+        editor.handle(new dev.sixik.unigui.api.event.KeyPressedEvent(editor, dev.sixik.unigui.api.input.KeyCodes.TAB, 0, 0));
+        assertEquals("<VBox>\n\t\t<Label/>\n</VBox>", editor.text());
+    }
 
     @Test
     void codePanelMirrorsTheDocumentBothWays() {
@@ -307,6 +340,10 @@ final class UiEditorTest {
         assertEquals(session.text(), editor.text(), "an inspector edit reaches the text");
 
         editor.text("<VBox id=\"root\"><Label id=\"title\" text=\"FromCode\"/></VBox>");
+        assertEquals("FromInspector", ((Label) find(viewport().previewRoot(), "title")).text(),
+                "the document waits for a pause");
+        assertTrue(session.dirty() && session.text().contains("FromCode"), "but saving would not lose the text");
+        pause(editor);
         assertEquals("FromCode", ((Label) find(viewport().previewRoot(), "title")).text(),
                 "typing valid XAML updates the preview");
         assertEquals(2, buttonTexts(UiEditor.HIERARCHY).size());
@@ -323,7 +360,7 @@ final class UiEditorTest {
         assertTrue(editor.canUndo(), "the session echo must not clear the field's history");
 
         // Оболочка отдаёт Ctrl+Z полю, пока в нём печатают.
-        assertFalse(shell.handleKey(KeyCodes.Z, KeyModifiers.CONTROL, editor));
+        assertFalse(shell.shell().handleKey(KeyCodes.Z, KeyModifiers.CONTROL, editor));
         editor.handle(new KeyPressedEvent(editor, KeyCodes.Z, 0, KeyModifiers.CONTROL));
         assertEquals(original, editor.text());
         assertEquals(original, session.text(), "the undone text reaches the session");
@@ -332,11 +369,14 @@ final class UiEditorTest {
     @Test
     void codeEditorShortcuts_areNotTakenByTheShell() {
         XmlCodeEditor editor = all(content(UiEditor.CODE), XmlCodeEditor.class).get(0);
-        assertFalse(shell.handleKey(KeyCodes.SLASH, KeyModifiers.CONTROL, editor));
-        assertFalse(shell.handleKey(KeyCodes.D, KeyModifiers.CONTROL | KeyModifiers.SHIFT, editor));
-        assertFalse(shell.handleKey(KeyCodes.UP, KeyModifiers.ALT, editor));
-        assertFalse(shell.handleKey(KeyCodes.DOWN, KeyModifiers.ALT, editor));
-        assertFalse(shell.handleKey(KeyCodes.Z, KeyModifiers.CONTROL | KeyModifiers.SHIFT, editor));
+        assertFalse(shell.shell().handleKey(KeyCodes.SLASH, KeyModifiers.CONTROL, editor));
+        assertFalse(shell.shell().handleKey(KeyCodes.D, KeyModifiers.CONTROL | KeyModifiers.SHIFT, editor));
+        assertFalse(shell.shell().handleKey(KeyCodes.UP, KeyModifiers.ALT, editor));
+        assertFalse(shell.shell().handleKey(KeyCodes.ENTER, KeyModifiers.ALT, editor));
+        assertFalse(shell.shell().handleKey(KeyCodes.SPACE, KeyModifiers.CONTROL, editor));
+        assertFalse(shell.shell().handleKey(KeyCodes.F8, KeyModifiers.SHIFT, editor));
+        assertFalse(shell.shell().handleKey(KeyCodes.DOWN, KeyModifiers.ALT, editor));
+        assertFalse(shell.shell().handleKey(KeyCodes.Z, KeyModifiers.CONTROL | KeyModifiers.SHIFT, editor));
     }
 
     @Test
@@ -344,6 +384,8 @@ final class UiEditorTest {
         XmlCodeEditor editor = all(content(UiEditor.CODE), XmlCodeEditor.class).get(0);
         String good = session.text();
         editor.text("<VBox><Label");
+        pause(editor);
+        assertEquals(1, editor.diagnostics().size());
         assertTrue(session.document().root().children().size() == 2, "the parsed document is unchanged");
         assertFalse(session.allDiagnostics().isEmpty());
         assertEquals(good.contains("Hello"), true);
@@ -351,6 +393,57 @@ final class UiEditorTest {
         List<Label> lines = all(content(UiEditor.DIAGNOSTICS), Label.class);
         assertFalse(lines.isEmpty());
         assertFalse(lines.stream().anyMatch(label -> "No problems".equals(label.text())));
+    }
+
+    @Test
+    void typedTextBecomesTheDocumentWhenTheFieldLosesFocus() {
+        XmlCodeEditor editor = code();
+        editor.handle(new FocusGainedEvent(editor, null));
+        editor.text(session.text().replace("Hello", "Bye"));
+        editor.handle(new FocusLostEvent(editor, null));
+        assertEquals("Bye", ((Label) find(viewport().previewRoot(), "title")).text());
+    }
+
+    @Test
+    void caretSelectsTheWidgetAndSelectionMovesTheCaret() {
+        XmlCodeEditor editor = code();
+        editor.handle(new FocusGainedEvent(editor, null));
+        editor.cursorIndex(session.text().indexOf("Hello"));
+        pause(editor);
+        assertSame(node("title"), session.selected().orElseThrow());
+
+        // Пока пишут в тексте, выбор в других панелях каретку не уводит.
+        int caret = editor.cursorIndex();
+        session.select(node("ok"));
+        assertEquals(caret, editor.cursorIndex());
+
+        editor.handle(new FocusLostEvent(editor, null));
+        session.select(node("title"));
+        session.select(node("ok"));
+        assertEquals(session.text().indexOf("<Button") + 1, editor.cursorIndex());
+    }
+
+    @Test
+    void windowsLineBreaksDoNotBreakTheLink() {
+        session.replaceText("<VBox id=\"root\">\r\n  <Label id=\"title\"/>\r\n  <Label txet=\"a\"/>\r\n</VBox>");
+        XmlCodeEditor editor = code();
+        session.select(node("title"));
+        assertEquals(editor.text().indexOf("<Label") + 1, editor.cursorIndex());
+        assertTrue(session.text().contains("\r\n"), "looking at the text does not rewrite it");
+        pause(editor);
+        assertEquals(3, editor.diagnostics().get(0).line());
+        assertEquals(10, editor.diagnostics().get(0).column());
+    }
+
+    @Test
+    void clickingAProblemOpensItsPlaceInTheText() {
+        session.replaceText("<VBox id=\"root\">\n  <Label id=\"title\" txet=\"Hello\"/>\n</VBox>");
+        shell.context().require(DocumentModes.class).show(DocumentModes.Mode.DESIGNER);
+        HBox row = all(content(UiEditor.DIAGNOSTICS), HBox.class).get(0);
+        row.handle(new PointerPressedEvent(row, 0.0f, 0.0f, 0.0f, 0.0f, 0, PointerButton.PRIMARY));
+        assertEquals(DocumentModes.Mode.XAML, shell.context().require(DocumentModes.class).current());
+        assertEquals(session.text().indexOf("txet"), code().cursorIndex());
+        assertSame(node("title"), session.selected().orElseThrow());
     }
 
     @Test
@@ -401,14 +494,36 @@ final class UiEditorTest {
 
     @Test
     void layoutsSwitchTheCenterTab() {
-        assertEquals(UiEditor.DESIGN_LAYOUT, shell.currentLayout());
-        assertEquals(UiEditor.VIEWPORT, shell.dock().manager().snapshot().activePaneId());
-        shell.applyLayout(UiEditor.CODE_LAYOUT);
-        assertEquals(UiEditor.CODE, shell.dock().manager().snapshot().activePaneId());
-        assertTrue(shell.isOpen(UiEditor.INSPECTOR));
-        assertFalse(shell.isOpen(UiEditor.HIERARCHY));
-        shell.openPanel(UiEditor.HIERARCHY);
-        assertTrue(shell.isOpen(UiEditor.HIERARCHY));
+        assertEquals(UiEditor.DESIGNER_LAYOUT, shell.shell().currentLayout());
+        assertEquals(UiEditor.VIEWPORT, shell.shell().dock().manager().snapshot().activePaneId());
+        shell.shell().applyLayout(UiEditor.XAML_LAYOUT);
+        assertEquals(UiEditor.CODE, shell.shell().dock().manager().snapshot().activePaneId());
+        assertTrue(shell.shell().isOpen(UiEditor.INSPECTOR));
+        assertFalse(shell.shell().isOpen(UiEditor.HIERARCHY));
+        shell.shell().openPanel(UiEditor.HIERARCHY);
+        assertTrue(shell.shell().isOpen(UiEditor.HIERARCHY));
+    }
+
+    @Test
+    void foldedBlocksStayWithTheirDocument() {
+        String text = "<VBox id=\"root\">\n  <HBox id=\"row\">\n    <Label id=\"title\" text=\"Hello\"/>\n  </HBox>\n</VBox>";
+        EditorSession foldedSession = EditorSession.open(DocumentSource.memory("folded", "Folded", text));
+        XamlEditorDocument foldedDocument = new XamlEditorDocument("folded", "Folded", foldedSession);
+        shell.context().document(foldedDocument);
+        XmlCodeEditor editor = all(content(UiEditor.CODE), XmlCodeEditor.class).get(0);
+        editor.fold(2);
+        assertTrue(editor.isLineHidden(3));
+
+        foldedSession.replaceText(text.replace("Hello", "Hi there"));
+        assertTrue(editor.text().contains("Hi there"));
+        assertEquals(List.of(2), editor.foldedLines(), "an edit from another panel keeps the fold");
+
+        shell.context().document(document);
+        assertEquals(List.of(), editor.foldedLines());
+        shell.context().document(foldedDocument);
+        assertEquals(List.of(2), editor.foldedLines(), "the fold comes back with the document");
+        assertFalse(shell.shell().handleKey(KeyCodes.LEFT_BRACKET, KeyModifiers.CONTROL | KeyModifiers.SHIFT, editor));
+        assertFalse(shell.shell().handleKey(KeyCodes.G, KeyModifiers.CONTROL, editor));
     }
 
     @Test

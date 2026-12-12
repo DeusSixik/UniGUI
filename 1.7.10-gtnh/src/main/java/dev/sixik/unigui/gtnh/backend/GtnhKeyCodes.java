@@ -29,6 +29,8 @@ final class GtnhKeyCodes {
             case Keyboard.KEY_END -> KeyCodes.END;
             case Keyboard.KEY_EQUALS -> KeyCodes.EQUAL;
             case Keyboard.KEY_MINUS -> KeyCodes.MINUS;
+            case Keyboard.KEY_LBRACKET -> KeyCodes.LEFT_BRACKET;
+            case Keyboard.KEY_RBRACKET -> KeyCodes.RIGHT_BRACKET;
             case Keyboard.KEY_LSHIFT -> KeyCodes.LEFT_SHIFT;
             case Keyboard.KEY_LCONTROL -> KeyCodes.LEFT_CONTROL;
             case Keyboard.KEY_LMENU -> KeyCodes.LEFT_ALT;

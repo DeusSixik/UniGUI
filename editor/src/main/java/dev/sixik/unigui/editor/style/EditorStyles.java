@@ -64,6 +64,9 @@ public final class EditorStyles {
     public static final MutableColor TEXT_PRIMARY = MutableColor.rgba255(217, 219, 224, 255); // #D9DBE0
     public static final MutableColor TEXT_LABEL = MutableColor.rgba255(163, 167, 176, 255); // #A3A7B0
     public static final MutableColor TEXT_MUTED = MutableColor.rgba255(108, 112, 122, 255); // #6C707A
+    /** Папки обозревателя: приглушённый цвет, чтобы картинки рядом были заметнее. */
+    public static final MutableColor FOLDER = MutableColor.rgba255(150, 158, 172, 255);
+    public static final MutableColor WHITE = MutableColor.rgba255(255, 255, 255, 255);
     public static final MutableColor TEXT_BOLD = MutableColor.rgba255(243, 244, 246, 255); // #F3F4F6
     public static final MutableColor TEXT_HELP_BOX = MutableColor.rgba255(163, 167, 176, 255); // #A3A7B0
 
@@ -118,6 +121,8 @@ public final class EditorStyles {
     public static final float SCROLLBAR_SIZE = 6.0f;
 
     // --- Смысловые цвета ---
+    /** Подложка найденного текста. */
+    public static final MutableColor FOUND = MutableColor.rgba255(230, 180, 60, 90);
     public static final MutableColor ACCENT_SOFT = MutableColor.rgba255(76, 141, 255, 40);
     public static final MutableColor TEXT_SECONDARY = MutableColor.rgba255(139, 144, 155, 255);
     public static final MutableColor ERROR_RED = MutableColor.rgba255(235, 96, 96, 255);
@@ -385,6 +390,19 @@ public final class EditorStyles {
         button.textColor().set(TEXT_PRIMARY);
     }
 
+    /**
+     * Образец цвета размером со строку: щелчок открывает палитру.
+     *
+     * @param picker палитра
+     */
+    public static void styleColorPicker(dev.sixik.unigui.widgets.interaction.ColorPicker picker) {
+        picker.layout(style -> style.size(ROW_HEIGHT, ROW_HEIGHT).flexGrow(0.0f).flexShrink(0.0f));
+        Button swatch = picker.preview();
+        swatch.layout(style -> style.size(ROW_HEIGHT, ROW_HEIGHT).flexGrow(0.0f).flexShrink(0.0f));
+        swatch.radius(RADIUS);
+        swatch.borderColor().set(BORDER_BUTTON);
+    }
+
     public static Box separatorLine() {
         Box line = new Box();
         line.themeEnabled(false);
@@ -458,6 +476,11 @@ public final class EditorStyles {
             TextEngine.drawInline(draw, srt, sX, sY, shortcutWidth - 8.0f, sHeight, Paint.fill(sColor));
         }
 
+        if (btn instanceof UnityContextMenuItem item && item.icon != null) {
+            item.icon.draw(draw, x + 7.0f, y + (h - 11.0f) * 0.5f, 11.0f, textColor);
+            padX = 25.0f;
+        }
+
         float contentWidth = Math.max(0.0f, w - padX * 2.0f - shortcutWidth);
         float textHeight = TextEngine.measureTextHeight(draw.context(), rt);
         float drawY = y + Math.max(0.0f, h - textHeight) * 0.5f;
@@ -512,6 +535,7 @@ public final class EditorStyles {
      */
     public static class UnityContextMenuItem extends Button {
         private String shortcut;
+        private dev.sixik.unigui.api.render.UiIcon icon;
 
         public UnityContextMenuItem(String text) {
             this(text, null);
@@ -542,6 +566,23 @@ public final class EditorStyles {
         menu.item(btn);
         btn.layout(style -> style.size(menuWidth, 19.0f).flexGrow(0.0f).flexShrink(0.0f));
         return btn;
+    }
+
+    /**
+     * Пункт меню со значком слева.
+     *
+     * @param menu      меню
+     * @param text      подпись
+     * @param icon      значок
+     * @param menuWidth ширина пункта
+     * @param action    действие
+     * @return кнопка пункта
+     */
+    public static Button addContextMenuItem(ContextMenu menu, String text, dev.sixik.unigui.api.render.UiIcon icon,
+                                            float menuWidth, Runnable action) {
+        Button button = addContextMenuItem(menu, text, null, true, menuWidth, action);
+        ((UnityContextMenuItem) button).icon = icon;
+        return button;
     }
 
     public static Button addContextMenuItem(ContextMenu menu, String text, boolean enabled, float menuWidth, Runnable action) {
@@ -910,7 +951,7 @@ public final class EditorStyles {
      * @param scroll область прокрутки
      */
     public static void styleScroll(dev.sixik.unigui.widgets.containers.ScrollView scroll) {
-        scroll.overlayScrollBars(true);
+        scroll.overlayScrollBars(false); // у полосы своё место: она не закрывает поля и кнопки у края
         scroll.scrollbarSize(SCROLLBAR_SIZE);
         scroll.scrollbarGap(1.0f);
         scroll.scrollStep(ROW_HEIGHT);
@@ -936,14 +977,25 @@ public final class EditorStyles {
      * @return цвет {@code 0xAARRGGBB}
      */
     public static int pinColor(String type) {
+        // Коллекция того же цвета, что её элемент, а словарь — того же, что ключ: вид коллекции показывает форма.
+        if (type != null && type.startsWith("list:")) return pinColor(type.substring("list:".length()));
+        if (type != null && type.startsWith("set:")) return pinColor(type.substring("set:".length()));
+        if (type != null && type.startsWith("map:")) {
+            int colon = type.indexOf(':', "map:".length());
+            return pinColor(colon < 0 ? null : type.substring("map:".length(), colon));
+        }
+        if (type != null && type.startsWith("struct:")) return 0xFF1F6FE0;
+        if (type != null && (type.startsWith("component") || type.startsWith("widget:"))) return pinColor("widget");
         return switch (type == null ? "" : type) {
-            case "bool" -> 0xFFE05A5A;
-            case "int" -> 0xFF3CCBB2;
-            case "float", "double" -> 0xFF8FD65A;
-            case "string" -> 0xFFE872D2;
-            case "color" -> 0xFFF0B72F;
-            case "widget" -> 0xFF5AA2FF;
-            default -> 0xFF9BA1AC;
+            case "bool" -> 0xFFA80A0A;
+            case "int" -> 0xFF1FE2AF;
+            case "long" -> 0xFF6ACB6A;
+            case "float", "double" -> 0xFFA1FF45;
+            case "string" -> 0xFFFF00D4;
+            case "color" -> 0xFFFFCA23;
+            case "widget", "texture" -> 0xFF00A8F6;
+            case "shader" -> 0xFFB98CFF;
+            default -> 0xFF8C8383;
         };
     }
 
@@ -971,6 +1023,7 @@ public final class EditorStyles {
             styleComboBox(combo);
             return;
         }
+        if (root instanceof dev.sixik.unigui.widgets.interaction.ColorPicker) return; // образец цвета оформлен сам
         if (root instanceof FlatField) return; // поле-подпись оформлено само
         if (root instanceof Checkbox checkbox) {
             styleCheckbox(checkbox);

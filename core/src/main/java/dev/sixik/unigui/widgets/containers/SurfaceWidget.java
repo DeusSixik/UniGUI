@@ -336,6 +336,8 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
     @XamlProperty(value = "backgroundKind", category = "Appearance", defaultValue = "", description = "Background source: none, color, texture or shader. Empty means automatic.")
     public T backgroundKind(BackgroundKind kind) {
         surface.backgroundKind(kind);
+        // Выбранный фон виден сразу, как и заданный цвет: отдельно включать его не нужно.
+        if (kind != null && kind != BackgroundKind.NONE) backgroundVisible(true);
         return self();
     }
 
@@ -357,6 +359,7 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
     @XamlProperty(value = "backgroundShader", category = "Appearance", defaultValue = "", description = "Shader resource id used as background when background kind is shader.")
     public T backgroundShader(ShaderHandle shader) {
         surface.backgroundShader(shader);
+        if (shader != null) backgroundVisible(true);
         return self();
     }
 
@@ -368,8 +371,7 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
      */
     public T backgroundShader(String shaderId) {
         String normalized = shaderId == null ? "" : shaderId.trim();
-        surface.backgroundShader(normalized.isEmpty() ? null : ShaderHandle.resource(normalized));
-        return self();
+        return backgroundShader(normalized.isEmpty() ? null : ShaderHandle.resource(normalized));
     }
 
     /**
@@ -430,6 +432,7 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
     @XamlProperty(value = "backgroundTexture", displayName = "Background Texture", category = "Assets", defaultValue = "", description = "Texture resource id resolved through XmlWidgetOptions.textureResolver.")
     public T backgroundTexture(TextureHandle backgroundTexture) {
         surface.backgroundTexture(backgroundTexture);
+        if (backgroundTexture != null) backgroundVisible(true);
         return self();
     }
 
@@ -1004,8 +1007,14 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
                 case SHADER -> {
                     ShaderHandle shader = surface.backgroundShader();
                     if (shader != null) {
-                        draw.shader(shader, x, y, width, height,
-                                surface.shaderUniforms(), surface.shaderOptions());
+                        // Шейдер без своей вершинной стадии закрашивает весь экран: фон не выходит за виджет.
+                        draw.pushClip(x, y, width, height);
+                        try {
+                            draw.shader(shader, x, y, width, height,
+                                    surface.shaderUniforms(), surface.shaderOptions());
+                        } finally {
+                            draw.popClip();
+                        }
                     } else {
                         draw.roundedRectFilled(x, y, width, height, radius,
                                 surface.background());

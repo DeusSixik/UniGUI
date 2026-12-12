@@ -45,10 +45,17 @@ public class RerouteModule implements NodeModule {
      */
     public static final String FLOW_TYPE_ID = "reroute.flow";
 
+    /**
+     * Расстояние от середины точки на проводе до её входа и выхода.
+     */
+    public static final float KNOT_GAP = 3.0f;
+    private static final float KNOT_WIDTH = 28.0f;
+    private static final float KNOT_HEIGHT = 16.0f;
     private static final float WIDTH = 36.0f;
     private static final float HEIGHT = 20.0f;
 
     private final String portType;
+    private boolean knot;
     private NodeGraphPort input;
     private NodeGraphPort output;
     private NodeGraphItem item;
@@ -73,6 +80,32 @@ public class RerouteModule implements NodeModule {
         node.addModule(new RerouteModule(flow ? PortTypeRegistry.FLOW.id() : PortTypeRegistry.ANY.id()));
         node.typeId(flow ? FLOW_TYPE_ID : DATA_TYPE_ID);
         return node;
+    }
+
+    /**
+     * Собирает reroute-ноду в виде точки на проводе, без тела и рамки, как в Blueprint.
+     *
+     * @param id   id ноды
+     * @param flow {@code true} для exec-reroute
+     * @return нода с одним модулем
+     */
+    public static NodeGraphItem createKnot(String id, boolean flow) {
+        NodeGraphItem node = new NodeGraphItem(id);
+        node.style(new NodeStyle().minWidth(KNOT_WIDTH).cornerRadius(KNOT_HEIGHT * 0.5f).padding(0.0f)
+                .bodyColor(0x00000000));
+        node.style().border().set(0.0f, 0.0f, 0.0f, 0.0f);
+        RerouteModule module = new RerouteModule(flow ? PortTypeRegistry.FLOW.id() : PortTypeRegistry.ANY.id());
+        module.knot = true;
+        node.addModule(module);
+        node.typeId(flow ? FLOW_TYPE_ID : DATA_TYPE_ID);
+        return node;
+    }
+
+    /**
+     * @return {@code true}, если нода рисуется точкой на проводе
+     */
+    public boolean knot() {
+        return knot;
     }
 
     /**
@@ -124,17 +157,18 @@ public class RerouteModule implements NodeModule {
 
     @Override
     public float measureWidth(NodeLayoutContext context) {
-        return WIDTH;
+        return knot ? KNOT_WIDTH : WIDTH;
     }
 
     @Override
     public float measureHeight(NodeLayoutContext context, float width) {
-        return HEIGHT;
+        return knot ? KNOT_HEIGHT : HEIGHT;
     }
 
     @Override
     public void arrange(NodeLayoutContext context, float x, float y, float width, float height) {
-        if (input != null) context.anchor(input, 0.0f, y + height * 0.5f);
-        if (output != null) context.anchor(output, width, y + height * 0.5f);
+        float gap = knot ? KNOT_GAP : width * 0.5f;
+        if (input != null) context.anchor(input, width * 0.5f - gap, y + height * 0.5f);
+        if (output != null) context.anchor(output, width * 0.5f + gap, y + height * 0.5f);
     }
 }

@@ -141,8 +141,6 @@ public final class PackLibrary {
         return root.resolve(PROJECTS);
     }
 
-    // ------------------------------------------------------------------ состав
-
     /**
      * @return файл настроек UI
      */
@@ -157,7 +155,64 @@ public final class PackLibrary {
         return UiSettings.load(settingsFile());
     }
 
-    // ------------------------------------------------------------------ установка
+    /**
+     * @return имена папок проектов в {@code projects/}, где есть {@code pack.xaml}, по алфавиту
+     */
+    public List<String> projectNames() {
+        List<String> names = new ArrayList<>();
+        if (!Files.isDirectory(projects())) return names;
+        try (Stream<Path> folders = Files.list(projects())) {
+            folders.filter(folder -> Files.isRegularFile(folder.resolve(PackManifest.FILE)))
+                    .map(folder -> folder.getFileName().toString()).sorted().forEach(names::add);
+        } catch (IOException failure) {
+            // Нечитаемая папка проектов — проектов нет.
+        }
+        return names;
+    }
+
+    /**
+     * Открывает проект из {@code projects/<name>}.
+     *
+     * @param name имя папки проекта
+     * @return проект
+     * @throws IOException если проекта нет или он не читается
+     */
+    public Project openProject(String name) throws IOException {
+        return Project.open(projects().resolve(name));
+    }
+
+    /**
+     * Создаёт проект в {@code projects/<пространство имён>} с пустым экраном {@code main} и записывает его.
+     *
+     * @param manifest паспорт нового пака
+     * @return проект
+     * @throws IOException если папка уже есть или запись не удалась
+     */
+    public Project createProject(PackManifest manifest) throws IOException {
+        Path folder = projects().resolve(manifest.id());
+        if (Files.exists(folder)) throw new IOException("The project '" + manifest.id() + "' already exists.");
+        Project project = Project.create(manifest);
+        project.createScreen("main");
+        project.save(folder);
+        return project;
+    }
+
+    /**
+     * Превращает готовый пак обратно в проект: {@code packs/x.zip} становится {@code projects/<пространство имён>}.
+     * Так в редактор попадает пак, который прислали или собрали без него.
+     *
+     * @param pack файл пака
+     * @return проект
+     * @throws IOException если пак не читается или проект с таким пространством имён уже есть
+     */
+    public Project importPack(Path pack) throws IOException {
+        AssetPack opened = AssetPack.open(pack);
+        Path folder = projects().resolve(opened.namespace());
+        if (Files.exists(folder)) throw new IOException("The project '" + opened.namespace() + "' already exists.");
+        Project project = Project.of(opened);
+        project.save(folder);
+        return project;
+    }
 
     /**
      * Просматривает папку паков, не устанавливая их.
@@ -269,8 +324,6 @@ public final class PackLibrary {
         return Optional.empty();
     }
 
-    // ------------------------------------------------------------------ запись
-
     private record Bundled(ClassLoader loader, String resource) {
     }
 
@@ -326,8 +379,6 @@ public final class PackLibrary {
             packs.clear();
         }
     }
-
-    // ------------------------------------------------------------------ слежение
 
     private record Candidate(AssetPack pack, String source) {
     }

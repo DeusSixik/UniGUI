@@ -2,6 +2,8 @@ package dev.sixik.unigui.xaml.edit;
 
 import dev.sixik.unigui.xaml.UiNode;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -120,54 +122,102 @@ public final class Anchoring {
      * @return {@code true}, если отступы изменены
      */
     public static boolean move(EditorSession session, UiNode node, float dx, float dy) {
+        if (mode(session, node) == Mode.NONE) return false;
+        List<Edit> edits = moveEdits(session, node, dx, dy);
+        if (edits.isEmpty()) return mode(session, node) == Mode.ABSOLUTE;
+        return session.apply(edits.size() == 1 ? edits.get(0) : Edits.group("Move", edits));
+    }
+
+    /**
+     * Правки, которые сдвигают виджет, не трогая якорь. Ничего не применяет: так сдвиг нескольких виджетов
+     * складывается в одну правку.
+     *
+     * @param session сессия
+     * @param node    узел
+     * @param dx      сдвиг вправо
+     * @param dy      сдвиг вниз
+     * @return правки; пусто, если узел стоит в потоке или его отступы заданы не числами
+     */
+    public static List<Edit> moveEdits(EditorSession session, UiNode node, float dx, float dy) {
+        return moveEdits(session, node, node, dx, dy);
+    }
+
+    /**
+     * То же, но сдвиг считается от исходных отступов. Отступ в ячейке не бывает отрицательным, поэтому виджет упирается
+     * в край; счёт от начала жеста не теряет пройденное за краем расстояние.
+     *
+     * @param session сессия
+     * @param node    узел
+     * @param origin  копия узла, снятая в начале жеста
+     * @param dx      сдвиг вправо от начала
+     * @param dy      сдвиг вниз от начала
+     * @return правки; пусто, если узел стоит в потоке или его отступы заданы не числами
+     */
+    public static List<Edit> moveEdits(EditorSession session, UiNode node, UiNode origin, float dx, float dy) {
         Mode mode = mode(session, node);
-        if (mode == Mode.NONE) return false;
+        if (mode == Mode.NONE) return List.of();
         String horizontal = alignment(session, node, true);
         String vertical = alignment(session, node, false);
         if (mode == Mode.SLOT) {
             ValueEditing.InsetsValue margin;
             try {
-                margin = ValueEditing.InsetsValue.parse(node.attributeText("margin", "0"));
+                margin = ValueEditing.InsetsValue.parse(origin.attributeText("margin", "0"));
             } catch (IllegalArgumentException failure) {
-                return false;
+                return List.of();
             }
-            double top = margin.top();
-            double right = margin.right();
-            double bottom = margin.bottom();
-            double left = margin.left();
-            if (horizontal.equals("end")) right -= dx;
-            else if (horizontal.equals("center")) {
-                left += dx;
-                right -= dx;
-            } else left += dx;
-            if (vertical.equals("end")) bottom -= dy;
-            else if (vertical.equals("center")) {
-                top += dy;
-                bottom -= dy;
-            } else top += dy;
-            return session.apply(Edits.setProperty(node, "margin",
-                    new ValueEditing.InsetsValue(top, right, bottom, left).format()));
+            double[] insets = {margin.top(), margin.right(), margin.bottom(), margin.left()};
+            if (dx != 0.0f) shiftInsets(insets, 3, 1, horizontal, dx);
+            if (dy != 0.0f) shiftInsets(insets, 0, 2, vertical, dy);
+            return List.of(Edits.setProperty(node, "margin",
+                    new ValueEditing.InsetsValue(insets[0], insets[1], insets[2], insets[3]).format()));
         }
-        return session.transaction("Move", () -> shift(session, node, "left", horizontal.equals("end") ? 0 : dx)
-                && shift(session, node, "right", horizontal.equals("start") ? 0 : -dx)
-                && shift(session, node, "top", vertical.equals("end") ? 0 : dy)
-                && shift(session, node, "bottom", vertical.equals("start") ? 0 : -dy));
+        List<Edit> edits = new ArrayList<>();
+        shift(edits, node, origin, "left", horizontal.equals("end") ? 0 : dx);
+        shift(edits, node, origin, "right", horizontal.equals("start") ? 0 : -dx);
+        shift(edits, node, origin, "top", vertical.equals("end") ? 0 : dy);
+        shift(edits, node, origin, "bottom", vertical.equals("start") ? 0 : -dy);
+        return edits;
+    }
+
+    /**
+     * Сдвигает виджет в ячейке отступами одной оси. Раскладка считает отрицательный отступ нулём, поэтому писать его
+     * нельзя: виджет отстал бы от указателя. У центра место задаёт разность отступов, и весь сдвиг достаётся одному.
+     *
+     * @param insets    отступы «верх, право, низ, лево»; меняются на месте
+     * @param first     место левого или верхнего отступа
+     * @param last      место правого или нижнего отступа
+     * @param alignment якорь по этой оси
+     * @param delta     сдвиг вправо или вниз
+     */
+    static void shiftInsets(double[] insets, int first, int last, String alignment, double delta) {
+        double start = Math.max(0.0, insets[first]);
+        double end = Math.max(0.0, insets[last]);
+        if (alignment.equals("end")) {
+            insets[last] = Math.max(0.0, end - delta);
+        } else if (alignment.equals("center")) {
+            double both = Math.min(start, end);
+            double offset = start - end + 2.0 * delta;
+            insets[first] = both + Math.max(0.0, offset);
+            insets[last] = both + Math.max(0.0, -offset);
+        } else {
+            insets[first] = Math.max(0.0, start + delta);
+        }
     }
 
     /**
      * Меняет заданный абсолютный отступ на величину; незаданный не трогает.
      */
-    private static boolean shift(EditorSession session, UiNode node, String property, float delta) {
-        if (delta == 0.0f) return true;
-        Optional<String> current = node.attributeText(property);
-        if (current.isEmpty()) return true;
+    private static void shift(List<Edit> edits, UiNode node, UiNode origin, String property, float delta) {
+        if (delta == 0.0f && node == origin) return;
+        Optional<String> current = origin.attributeText(property);
+        if (current.isEmpty()) return;
         double base;
         try {
             base = Double.parseDouble(current.get().trim().replace("px", ""));
         } catch (NumberFormatException failure) {
-            return true; // проценты и auto не сдвигаем
+            return; // проценты и auto не сдвигаем
         }
-        return session.apply(Edits.setProperty(node, property, ValueEditing.SizeValue.parse(String.valueOf(base + delta)).format()));
+        edits.add(Edits.setProperty(node, property, ValueEditing.SizeValue.parse(String.valueOf(base + delta)).format()));
     }
 
     private static boolean refuse(EditorSession session, String reason) {

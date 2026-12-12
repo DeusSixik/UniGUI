@@ -5,6 +5,8 @@ import dev.sixik.unigui.xaml.UiNode;
 import dev.sixik.unigui.xaml.bind.XamlBindingContext;
 import dev.sixik.unigui.xaml.bind.XamlCommandRegistry;
 
+import java.util.function.Consumer;
+
 /**
  * Настройки загрузки документа.
  *
@@ -17,6 +19,8 @@ import dev.sixik.unigui.xaml.bind.XamlCommandRegistry;
  * @param commands         именованные команды для {@code onClick} и {@code {Command}}; {@code null} — пустой набор
  * @param bindingContext   источники данных для {@code {Binding}}; {@code null} — пустой контекст на загрузку
  * @param extensions       доступные markup extension; {@code null} — {@link MarkupExtensionRegistry#DEFAULT}
+ * @param nodeObserver     узнаёт, какой виджет создан из какого узла; {@code null} — никто
+ * @param print            получает строки ноды {@code Debug.Print}; {@code null} — они идут в лог игры
  */
 public record LoadOptions(
         boolean strictAttributes,
@@ -25,7 +29,8 @@ public record LoadOptions(
         XamlCommandRegistry commands,
         XamlBindingContext bindingContext,
         MarkupExtensionRegistry extensions,
-        NodeObserver nodeObserver) {
+        NodeObserver nodeObserver,
+        Consumer<String> print) {
     /**
      * Строгая загрузка, глубина 128, всё остальное по умолчанию.
      */
@@ -36,6 +41,15 @@ public record LoadOptions(
         textureResolver = textureResolver == null ? XamlTextureResolver.DEFAULT : textureResolver;
         commands = commands == null ? XamlCommandRegistry.none() : commands;
         extensions = extensions == null ? MarkupExtensionRegistry.DEFAULT : extensions;
+    }
+
+    /**
+     * Настройки, при которых нода {@code Debug.Print} пишет в лог игры.
+     */
+    public LoadOptions(boolean strictAttributes, int maxDepth, XamlTextureResolver textureResolver,
+                       XamlCommandRegistry commands, XamlBindingContext bindingContext,
+                       MarkupExtensionRegistry extensions, NodeObserver nodeObserver) {
+        this(strictAttributes, maxDepth, textureResolver, commands, bindingContext, extensions, nodeObserver, null);
     }
 
     /**
@@ -53,27 +67,27 @@ public record LoadOptions(
     }
 
     public LoadOptions strictAttributes(boolean value) {
-        return new LoadOptions(value, maxDepth, textureResolver, commands, bindingContext, extensions, nodeObserver);
+        return new LoadOptions(value, maxDepth, textureResolver, commands, bindingContext, extensions, nodeObserver, print);
     }
 
     public LoadOptions maxDepth(int value) {
-        return new LoadOptions(strictAttributes, value, textureResolver, commands, bindingContext, extensions, nodeObserver);
+        return new LoadOptions(strictAttributes, value, textureResolver, commands, bindingContext, extensions, nodeObserver, print);
     }
 
     public LoadOptions textureResolver(XamlTextureResolver value) {
-        return new LoadOptions(strictAttributes, maxDepth, value, commands, bindingContext, extensions, nodeObserver);
+        return new LoadOptions(strictAttributes, maxDepth, value, commands, bindingContext, extensions, nodeObserver, print);
     }
 
     public LoadOptions commands(XamlCommandRegistry value) {
-        return new LoadOptions(strictAttributes, maxDepth, textureResolver, value, bindingContext, extensions, nodeObserver);
+        return new LoadOptions(strictAttributes, maxDepth, textureResolver, value, bindingContext, extensions, nodeObserver, print);
     }
 
     public LoadOptions bindingContext(XamlBindingContext value) {
-        return new LoadOptions(strictAttributes, maxDepth, textureResolver, commands, value, extensions, nodeObserver);
+        return new LoadOptions(strictAttributes, maxDepth, textureResolver, commands, value, extensions, nodeObserver, print);
     }
 
     public LoadOptions extensions(MarkupExtensionRegistry value) {
-        return new LoadOptions(strictAttributes, maxDepth, textureResolver, commands, bindingContext, value, nodeObserver);
+        return new LoadOptions(strictAttributes, maxDepth, textureResolver, commands, bindingContext, value, nodeObserver, print);
     }
 
     /**
@@ -84,7 +98,17 @@ public record LoadOptions(
      * @return новые настройки
      */
     public LoadOptions nodeObserver(NodeObserver value) {
-        return new LoadOptions(strictAttributes, maxDepth, textureResolver, commands, bindingContext, extensions, value);
+        return new LoadOptions(strictAttributes, maxDepth, textureResolver, commands, bindingContext, extensions, value, print);
+    }
+
+    /**
+     * Задаёт, куда граф пишет строки ноды {@code Debug.Print}, в том числе из вложенных компонентов.
+     *
+     * @param value получатель строк; {@code null} — лог игры
+     * @return новые настройки
+     */
+    public LoadOptions print(Consumer<String> value) {
+        return new LoadOptions(strictAttributes, maxDepth, textureResolver, commands, bindingContext, extensions, nodeObserver, value);
     }
 
     /**

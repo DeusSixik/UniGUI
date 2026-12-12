@@ -150,6 +150,12 @@ public final class SnapshotRenderer implements RenderBackend {
         return total;
     }
 
+    /** Как рендереры игры: размер каждого куска текста учитывается. */
+    @Override
+    public float measureTextWidth(RichText text) {
+        return dev.sixik.unigui.impl.text.TextEngine.measureLineWidth(text, face);
+    }
+
     @Override
     public FontFace defaultTextFace() {
         return face;
@@ -186,7 +192,22 @@ public final class SnapshotRenderer implements RenderBackend {
             case MESH -> mesh(command);
             case TEXTURE, SHADER -> {
                 graphics.setTransform(matrix(command));
-                graphics.setClip(clips.peek() == null ? null : deviceClip());
+                if (clips.peek() == null) graphics.setClip(null);
+                else {
+                    AffineTransform current = graphics.getTransform();
+                    graphics.setTransform(new AffineTransform());
+                    graphics.setClip(deviceClip());
+                    graphics.setTransform(current);
+                }
+                if (command.texture() != null && command.texture().nativeHandle() instanceof java.awt.image.BufferedImage image) {
+                    RectView uv = command.uv();
+                    graphics.drawImage(image, Math.round(bx(command)), Math.round(by(command)),
+                            Math.round(bx(command) + bw(command)), Math.round(by(command) + bh(command)),
+                            Math.round(uv.x() * image.getWidth()), Math.round(uv.y() * image.getHeight()),
+                            Math.round((uv.x() + uv.width()) * image.getWidth()),
+                            Math.round((uv.y() + uv.height()) * image.getHeight()), null);
+                    return;
+                }
                 graphics.setColor(new Color(90, 90, 90, 120));
                 graphics.fill(new Rectangle2D.Float(bx(command), by(command), bw(command), bh(command)));
             }
@@ -307,6 +328,8 @@ public final class SnapshotRenderer implements RenderBackend {
         return path;
     }
 
+    private java.awt.Paint meshPaint;
+
     private void mesh(DrawCommand command) {
         DrawMesh mesh = command.mesh();
         if (mesh == null) return;
@@ -321,8 +344,32 @@ public final class SnapshotRenderer implements RenderBackend {
             triangle.lineTo(b.x(), b.y());
             triangle.lineTo(c.x(), c.y());
             triangle.closePath();
+            java.awt.Paint plain = graphics.getPaint();
+            meshPaint = null;
+            gradient(command, a, b, c);
+            gradient(command, b, c, a);
+            gradient(command, c, a, b);
+            graphics.setPaint(meshPaint != null ? meshPaint : plain);
             graphics.fill(triangle);
         }
+    }
+
+    /** Линейный переход, если у ребра {@code ab} один цвет, а у вершины {@code c} другой. */
+    private void gradient(DrawCommand command, DrawVertex a, DrawVertex b, DrawVertex c) {
+        prepare(command, c.color());
+        java.awt.Color far = graphics.getColor();
+        prepare(command, b.color());
+        java.awt.Color same = graphics.getColor();
+        prepare(command, a.color());
+        java.awt.Color near = graphics.getColor();
+        float dx = b.x() - a.x();
+        float dy = b.y() - a.y();
+        float length = dx * dx + dy * dy;
+        if (!near.equals(same) || near.equals(far) || length <= 0.0f) return;
+        float t = ((c.x() - a.x()) * dx + (c.y() - a.y()) * dy) / length;
+        java.awt.geom.Point2D foot = new java.awt.geom.Point2D.Float(a.x() + dx * t, a.y() + dy * t);
+        java.awt.geom.Point2D tip = new java.awt.geom.Point2D.Float(c.x(), c.y());
+        if (foot.distance(tip) > 0.01) meshPaint = new java.awt.GradientPaint(foot, near, tip, far);
     }
 
     private void text(DrawCommand command) {

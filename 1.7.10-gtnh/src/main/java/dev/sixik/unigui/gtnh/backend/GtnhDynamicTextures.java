@@ -13,6 +13,7 @@ import net.minecraft.util.ResourceLocation;
 
 import org.lwjgl.opengl.GL11;
 
+import java.awt.image.BufferedImage;
 import java.nio.ByteBuffer;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -73,6 +74,12 @@ public final class GtnhDynamicTextures {
      * @param id texture id
      * @return the registered handle, or {@code null}
      */
+    public static synchronized TextureHandle replace(String id, BufferedImage image, TextureOptions options) {
+        int width = image.getWidth();
+        int height = image.getHeight();
+        return put(normalizeId(id), width, height, image.getRGB(0, 0, width, height, null, 0, width), options);
+    }
+
     public static synchronized TextureHandle get(String id) {
         if (id == null || id.isBlank()) return null;
         Registered registered = REGISTRY.get(new ResourceLocation(id).toString());

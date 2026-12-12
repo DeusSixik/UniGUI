@@ -25,11 +25,20 @@ import java.util.regex.Pattern;
  */
 public final class GraphDefinition {
     private static final Pattern IDENTIFIER = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
+    private static final Set<String> TRIMMED = Set.of("Id", "Type", "X", "Y", "Width", "Height", "From", "To", "Name",
+            "Of", "Count", "Op", "ValueType", "Args", "Target", "Property", "Struct", "Field", "Component", "Event",
+            "Handler");
     private static final Set<String> RESERVED = Set.of("Id", "Type", "X", "Y", "Comment");
     private final List<Node> nodes;
     private final List<Wire> wires;
+    private final List<Comment> comments;
 
     GraphDefinition(List<Node> nodes, List<Wire> wires) {
+        this(nodes, wires, List.of());
+    }
+
+    private GraphDefinition(List<Node> nodes, List<Wire> wires, List<Comment> comments) {
+        this.comments = List.copyOf(comments);
         this.nodes = List.copyOf(nodes);
         this.wires = List.copyOf(wires);
     }
@@ -51,19 +60,38 @@ public final class GraphDefinition {
      */
     public static GraphDefinition read(UiProperty property,
                                        BiFunction<SourceLocation, String, XamlLoadException> fail) {
-        if (property.value() instanceof UiValue.Literal blank && blank.text().isBlank()) return empty();
+        if (property.value() instanceof UiValue.Literal blank && blank.text().isBlank()) {
+            return empty();
+        }
         if (!(property.value() instanceof UiValue.Elements elements)) {
             throw fail.apply(property.location(), "Component.Graph must contain <Node> and <Wire> elements.");
         }
+        return read(elements.content(), property.location(), "Component.Graph", Set.of(), fail);
+    }
+
+    /**
+     * Читает граф из списка элементов.
+     *
+     * @param content  элементы
+     * @param location место графа в документе
+     * @param owner    чей это граф: имя для сообщений
+     * @param skipped  элементы, которые читает владелец графа
+     * @param fail     создаёт исключение загрузки
+     * @return граф
+     */
+    public static GraphDefinition read(List<UiContent> content, SourceLocation location, String owner,
+                                       Set<String> skipped,
+                                       BiFunction<SourceLocation, String, XamlLoadException> fail) {
+        List<Comment> comments = new ArrayList<>();
         List<Node> nodes = new ArrayList<>();
         List<Wire> wires = new ArrayList<>();
         Map<String, Node> byId = new LinkedHashMap<>();
-        for (UiContent item : elements.content()) {
+        for (UiContent item : content) {
             if (item instanceof UiContent.Text text) {
-                if (!text.blank()) throw fail.apply(property.location(), "Component.Graph cannot contain text.");
+                if (!text.blank()) throw fail.apply(location, owner + " cannot contain text.");
                 continue;
             }
-            if (!(item instanceof UiNode element)) continue;
+            if (!(item instanceof UiNode element) || skipped.contains(element.type().local())) continue;
             switch (element.type().local()) {
                 case "Node" -> {
                     Node node = readNode(element, fail);
@@ -73,11 +101,19 @@ public final class GraphDefinition {
                     nodes.add(node);
                 }
                 case "Wire" -> wires.add(readWire(element, fail));
-                default -> throw fail.apply(element.location(), "Component.Graph can hold <Node> and <Wire>, got <"
+                case "Comment" -> comments.add(readComment(element, fail));
+                default -> throw fail.apply(element.location(), owner + " can hold <Node>, <Wire> and <Comment>, got <"
                         + element.type().qualified() + ">.");
             }
         }
-        return new GraphDefinition(nodes, wires);
+        return new GraphDefinition(nodes, wires, comments);
+    }
+
+    private static Comment readComment(UiNode element, BiFunction<SourceLocation, String, XamlLoadException> fail) {
+        Map<String, String> values = attributes(element, fail);
+        return new Comment(required(element, values, "Id", fail), values.getOrDefault("Text", ""),
+                number(element, values, "X", fail), number(element, values, "Y", fail),
+                number(element, values, "Width", fail), number(element, values, "Height", fail));
     }
 
     private static Node readNode(UiNode element, BiFunction<SourceLocation, String, XamlLoadException> fail) {
@@ -126,7 +162,10 @@ public final class GraphDefinition {
                 throw fail.apply(property.location(), "<" + element.type().local() + "> only takes plain attributes, got '"
                         + property.displayName() + "'.");
             }
-            if (values.putIfAbsent(property.name().local(), literal.text().trim()) != null) {
+            String name = property.name().local();
+            String text = literal.text();
+            // Пробелы в значении пина значимы: « монет» после числа. У служебных атрибутов они всегда случайны.
+            if (values.putIfAbsent(name, TRIMMED.contains(name) ? text.trim() : text) != null) {
                 throw fail.apply(property.location(), "Attribute '" + property.name().local() + "' is set twice.");
             }
         }
@@ -171,10 +210,30 @@ public final class GraphDefinition {
     }
 
     /**
+     * @return комментарии-рамки; на работу графа не влияют
+     */
+    public List<Comment> comments() {
+        return comments;
+    }
+
+    /**
      * @return {@code true}, если в графе нет нод
      */
     public boolean isEmpty() {
         return nodes.isEmpty();
+    }
+
+    /**
+     * Комментарий-рамка вокруг нод.
+     *
+     * @param id     идентификатор
+     * @param text   подпись
+     * @param x      положение
+     * @param y      положение
+     * @param width  ширина
+     * @param height высота
+     */
+    public record Comment(String id, String text, float x, float y, float width, float height) {
     }
 
     /**

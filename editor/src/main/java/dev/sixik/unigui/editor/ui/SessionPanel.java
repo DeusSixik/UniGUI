@@ -21,6 +21,7 @@ abstract class SessionPanel implements EditorPanel {
     private EditorContext context;
     private EditorSession session;
     private EventSubscription sessionSubscription;
+    private DocumentView view = new DocumentView();
 
     @Override
     public final Widget create(EditorContext editorContext) {
@@ -38,6 +39,19 @@ abstract class SessionPanel implements EditorPanel {
      * @return корневой виджет
      */
     protected abstract Widget build(EditorContext editorContext);
+
+    /**
+     * Вызывается перед сменой документа: панель ещё показывает прежний и может запомнить свой вид.
+     *
+     * @param previous состояние вида документа, который сейчас уйдёт с экрана
+     */
+    protected void leaving(DocumentView previous) {
+    }
+
+    /** @return состояние вида документа, который показывает панель */
+    protected final DocumentView documentView() {
+        return view;
+    }
 
     /**
      * Вызывается, когда текущим стал другой документ или документ закрыт.
@@ -76,6 +90,8 @@ abstract class SessionPanel implements EditorPanel {
     }
 
     private void rebind() {
+        leaving(view);
+        view = DocumentModes.viewOf(context);
         if (sessionSubscription != null) sessionSubscription.unsubscribe();
         sessionSubscription = null;
         session = context.document()

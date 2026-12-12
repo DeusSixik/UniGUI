@@ -4,6 +4,7 @@ import dev.sixik.unigui.api.docs.AiDoc;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.KeyModifiers;
 
+import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -54,6 +55,66 @@ public record KeyBinding(int keyCode, int modifiers, String shortcutText) {
             summary = "Creates a Ctrl+<keyCode> KeyBinding.")
     public static KeyBinding ctrl(int keyCode) {
         return of(keyCode, KeyModifiers.CONTROL);
+    }
+
+    /**
+     * Parses a chord such as {@code Ctrl+Shift+S}, {@code Delete} or {@code F5}; case and spaces are ignored.
+     *
+     * @param text chord with one key and any modifiers (Ctrl, Shift, Alt, Cmd/Super/Meta)
+     * @return binding that keeps the given text as its label
+     * @throws IllegalArgumentException if the text is blank, has no key, has two keys or an unknown key
+     */
+    @AiDoc(section = "Factories", sectionOrder = 10, order = 40,
+            summary = "Parses chord text such as Ctrl+Shift+S and rejects unknown keys.")
+    public static KeyBinding parse(String text) {
+        if (text == null || text.isBlank()) throw new IllegalArgumentException("shortcut must not be blank");
+        int mods = 0;
+        Integer key = null;
+        for (String raw : text.split("\\+")) {
+            String token = raw.trim().toUpperCase(Locale.ROOT);
+            if (token.isEmpty()) throw new IllegalArgumentException("Bad shortcut '" + text + "'");
+            switch (token) {
+                case "CTRL", "CONTROL" -> mods |= KeyModifiers.CONTROL;
+                case "SHIFT" -> mods |= KeyModifiers.SHIFT;
+                case "ALT" -> mods |= KeyModifiers.ALT;
+                case "CMD", "SUPER", "META" -> mods |= KeyModifiers.SUPER;
+                default -> {
+                    if (key != null) throw new IllegalArgumentException("Shortcut '" + text + "' has two keys");
+                    key = parseKey(token, text);
+                }
+            }
+        }
+        if (key == null) throw new IllegalArgumentException("Shortcut '" + text + "' has no key");
+        return new KeyBinding(key, mods, text);
+    }
+
+    private static int parseKey(String token, String whole) {
+        if (token.length() == 1) {
+            char c = token.charAt(0);
+            if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) return c; // GLFW letter and digit codes equal ASCII
+        }
+        return switch (token) {
+            case "ENTER", "RETURN" -> KeyCodes.ENTER;
+            case "ESC", "ESCAPE" -> KeyCodes.ESCAPE;
+            case "TAB" -> KeyCodes.TAB;
+            case "SPACE" -> KeyCodes.SPACE;
+            case "BACKSPACE" -> KeyCodes.BACKSPACE;
+            case "DELETE", "DEL" -> KeyCodes.DELETE;
+            case "UP" -> KeyCodes.UP;
+            case "DOWN" -> KeyCodes.DOWN;
+            case "LEFT" -> KeyCodes.LEFT;
+            case "RIGHT" -> KeyCodes.RIGHT;
+            case "HOME" -> KeyCodes.HOME;
+            case "END" -> KeyCodes.END;
+            case "PAGEUP" -> KeyCodes.PAGE_UP;
+            case "PAGEDOWN" -> KeyCodes.PAGE_DOWN;
+            default -> {
+                if (token.matches("F([1-9]|1[0-2])")) {
+                    yield 290 + Integer.parseInt(token.substring(1)) - 1; // GLFW_KEY_F1 = 290
+                }
+                throw new IllegalArgumentException("Unknown key '" + token + "' in shortcut '" + whole + "'");
+            }
+        };
     }
 
     private static int normalizeKeyCode(int keyCode) {

@@ -130,7 +130,10 @@ final class ContractWorkflowTest {
         assertEquals(List.of("Seen"),
                 NodeCatalog.attributeOptions(contract, "Var.Set", "Name", Map.of(), List.of(), List.of()));
         assertEquals(List.of("a", "b"),
-                NodeCatalog.attributeOptions(contract, "Widget.Set", "Target", Map.of(), List.of("a", "b"), List.of()));
+                NodeCatalog.attributeOptions(contract, "Widget.Set", "Target", Map.of(),
+                        List.of(target("a"), target("b")), List.of()));
+        assertEquals(List.of("text", "wrap"), NodeCatalog.attributeOptions(contract, "Widget.Set", "Property",
+                Map.of("Target", "b"), List.of(target("a"), target("b")), List.of()));
         assertEquals(List.of("false", "true"), NodeCatalog.attributeOptions(contract, "Value.Literal", "Value",
                 Map.of("ValueType", "bool"), List.of(), List.of()));
         assertTrue(NodeCatalog.attributeOptions(contract, "Value.Literal", "Value", Map.of("ValueType", "string"),
@@ -284,13 +287,15 @@ final class ContractWorkflowTest {
     }
 
     @Test
-    void identifiersActionsAndScreensCannotBePromoted() {
+    void identifiersActionsAndStructsCannotBePromoted() {
         EditorSession session = EditorSession.create(CARD);
         assertFalse(Promotions.supported(session, node(session, "title"), "id"));
         assertFalse(Promotions.supported(session, node(session, "buy"), "onClick"));
         EditorSession screen = EditorSession.create("<VBox><Label id=\"a\" text=\"x\"/></VBox>");
-        assertFalse(Promotions.supported(screen, screen.document().root().children().get(0), "text"),
-                "a screen has no contract");
+        assertTrue(Promotions.supported(screen, screen.document().root().children().get(0), "text"),
+                "a screen gets its contract with the first promotion");
+        EditorSession struct = EditorSession.create("<Struct x:Name=\"S\" xmlns:x=\"https://unigui.dev/xaml\"/>");
+        assertFalse(Promotions.supported(struct, struct.document().root(), "text"));
     }
 
     @Test
@@ -372,7 +377,12 @@ final class ContractWorkflowTest {
         String name = Promotions.promote(session, node(session, "title"), "visibility", Promotions.Kind.VARIABLE).orElseThrow();
         ComponentPreview preview = show(wired(session, "Var", name, "Sideways"));
         var label = find(preview.host().orElseThrow(), "title");
+        List<ComponentPreview.LogEntry> log = new java.util.ArrayList<>();
+        preview.onLog(log::add);
         RuntimeException failure = assertThrows(RuntimeException.class, () -> preview.send("Go", Args.empty()));
+        assertEquals(1, log.size(), log.toString());
+        assertEquals(ComponentPreview.LogKind.ERROR, log.get(0).kind());
+        assertFalse(log.get(0).node().isEmpty(), "the log leads to the node");
         assertTrue(String.valueOf(failure.getMessage()).contains(name), failure.toString());
         assertEquals(dev.sixik.unigui.api.widget.Visibility.VISIBLE, label.visibility(), "the widget keeps its value");
     }
@@ -427,5 +437,9 @@ final class ContractWorkflowTest {
     @Test
     void aHostIsReachableFromThePreview() {
         assertInstanceOf(ComponentHost.class, show(CARD).host().orElseThrow());
+    }
+
+    private static NodeCatalog.Target target(String name) {
+        return new NodeCatalog.Target(name, List.of("text"), List.of("text"), List.of("text", "wrap"), true);
     }
 }

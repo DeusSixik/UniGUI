@@ -73,4 +73,18 @@ final class EditTransactionTest {
         assertTrue(session.transaction("Nothing", () -> true));
         assertEquals(steps, session.undoCount());
     }
+
+    /** Действие внутри действия — его часть: отменяется вместе с ним и вместе с ним откатывается. */
+    @Test
+    void aNestedActionBelongsToTheOuterOne() {
+        int steps = session.undoCount();
+        assertTrue(session.transaction("Outer", () -> session.transaction("Inner",
+                () -> session.apply(Edits.setProperty(a(), "text", "x"))) && session.apply(Edits.setProperty(a(), "width", "20"))));
+        assertEquals(steps + 1, session.undoCount());
+        assertTrue(session.undo());
+        assertEquals("1", a().attributeText("text", ""));
+        assertFalse(session.transaction("Outer", () -> session.transaction("Inner",
+                () -> session.apply(Edits.setProperty(a(), "text", "x"))) && false));
+        assertEquals("1", a().attributeText("text", ""));
+    }
 }

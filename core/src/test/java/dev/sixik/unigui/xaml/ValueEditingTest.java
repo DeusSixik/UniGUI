@@ -50,12 +50,12 @@ final class ValueEditingTest {
     @Test
     void colorsAreParsedFormattedAndEditedByChannel() {
         assertEquals("#FF8800", ValueEditing.normalize(new ValueEditing.Color(), "ff8800"));
-        assertEquals("#80FF8800", ValueEditing.normalize(new ValueEditing.Color(), "#80ff8800"));
-        assertEquals("#FF8800", ValueEditing.normalize(new ValueEditing.Color(), "#FFFF8800"), "opaque colors drop the alpha");
+        assertEquals("#FF880080", ValueEditing.normalize(new ValueEditing.Color(), "#ff880080"));
+        assertEquals("#FF8800", ValueEditing.normalize(new ValueEditing.Color(), "#FF8800FF"), "opaque colors drop the alpha");
         ValueEditing.ColorValue color = ValueEditing.ColorValue.parse("#102030");
         assertEquals(0x10, color.red());
         assertEquals("#102030", color.format());
-        assertEquals("#80102030", color.with('a', 128).format());
+        assertEquals("#10203080", color.with('a', 128).format());
         assertEquals("#FF2030", color.with('r', 999).format(), "channels are clamped");
         assertThrows(IllegalArgumentException.class, () -> ValueEditing.normalize(new ValueEditing.Color(), "red"));
         assertThrows(IllegalArgumentException.class, () -> ValueEditing.normalize(new ValueEditing.Color(), "#12345"));

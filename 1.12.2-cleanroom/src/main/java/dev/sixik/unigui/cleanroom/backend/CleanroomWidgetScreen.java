@@ -158,6 +158,7 @@ final class CleanroomWidgetScreen extends GuiScreen implements CleanroomRenderHo
             inputHandle.pointerMoved(pointer.x() / scale, pointer.y() / scale, 0);
         }
         deliverWheel(scale);
+        CleanroomHeldButtons.releaseLost(inputHandle);
         float logicalWidth = width / scale;
         float logicalHeight = height / scale;
         long now = System.nanoTime();

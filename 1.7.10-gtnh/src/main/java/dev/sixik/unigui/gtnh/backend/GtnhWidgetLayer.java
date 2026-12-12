@@ -152,6 +152,7 @@ final class GtnhWidgetLayer implements GtnhLayerRegistry.LayerRenderer, GtnhRend
     public void mouseMoved(double mouseX, double mouseY) {
         float scale = effectiveScale();
         inputHandle.pointerMoved((float) mouseX / scale, (float) mouseY / scale, 0);
+        GtnhHeldButtons.releaseLost(inputHandle);
     }
 
     @Override

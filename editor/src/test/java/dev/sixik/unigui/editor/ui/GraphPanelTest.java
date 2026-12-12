@@ -2,7 +2,7 @@ package dev.sixik.unigui.editor.ui;
 
 import dev.sixik.unigui.api.event.NodeGraphItemMoveEndedEvent;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.editor.EditorShell;
+import dev.sixik.unigui.editor.DocumentEditor;
 import dev.sixik.unigui.editor.XamlEditorDocument;
 import dev.sixik.unigui.widgets.containers.PanelWidget;
 import dev.sixik.unigui.widgets.graph.NodeGraph;
@@ -43,18 +43,18 @@ final class GraphPanelTest {
 
     private EditorSession session;
     private XamlEditorDocument document;
-    private EditorShell shell;
+    private DocumentEditor shell;
 
     @BeforeEach
     void setUp() {
         session = EditorSession.open(DocumentSource.memory("card", "Card", SOURCE));
         document = new XamlEditorDocument("card", "Card", session);
-        shell = ComponentEditor.shell(document);
+        shell = UiEditor.shell(document);
     }
 
     private GraphPanel panel() {
-        shell.dock().findPane(ComponentEditor.GRAPH).content();
-        return (GraphPanel) shell.panel(ComponentEditor.GRAPH).orElseThrow();
+        EditorPanes.pane(shell, UiEditor.GRAPH).content();
+        return (GraphPanel) shell.panel(UiEditor.GRAPH).orElseThrow();
     }
 
     private NodeGraph graph() {
@@ -102,6 +102,193 @@ final class GraphPanelTest {
         assertNotNull(set.port("value"));
         assertNotNull(set.port("then"));
         assertNotNull(graph().item("refresh").port("then"));
+    }
+
+    // ------------------------------------------------------------------ куски графа и функции
+
+    private java.util.List<String> ids(String graph) {
+        return GraphEdits.read(root(), graph).nodes().stream().map(GraphDefinition.Node::id).toList();
+    }
+
+    private ComponentView view() {
+        try {
+            var field = GraphPanel.class.getDeclaredField("componentView");
+            field.setAccessible(true);
+            return (ComponentView) field.get(panel());
+        } catch (ReflectiveOperationException failure) {
+            throw new AssertionError(failure);
+        }
+    }
+
+    private static void choose(java.util.List<dev.sixik.unigui.editor.ContextMenus.Entry> menu, String title) {
+        menu.stream().filter(entry -> title.equals(entry.title())).findFirst().orElseThrow().action().run();
+    }
+
+    @Test
+    void aWireOffersOnlyNodesItCanEnter() {
+        assertNotNull(graph().spawn("Param_Get_Title", 0, 200));
+        var offered = panel().matches(ref("Param_Get_1", "value"));
+        var titles = offered.stream().map(match -> match.entry().title()).toList();
+        assertTrue(titles.contains("Concat") && titles.contains("Set Title"), titles.toString());
+        assertFalse(titles.contains("For each") || titles.contains("Get Title"), titles.toString());
+        var contains = offered.stream().filter(match -> match.entry().title().equals("Contains text")).findFirst().orElseThrow();
+        String id = panel().addFromWire(contains, ref("Param_Get_1", "value"), 200, 200).orElseThrow();
+        assertTrue(definition().wires().stream().anyMatch(wire -> wire.toNode().equals(id) && wire.toPort().equals("text")));
+        document.undo();
+        assertFalse(ids("").contains(id), "the node and its wire are one step");
+        assertEquals(1, definition().wires().size());
+        assertEquals(java.util.List.of(), panel().matches(ref("set", "value")), "an input offers nothing");
+    }
+
+    @Test
+    void severalNodesAndCommentsAreSelectedCopiedAndDeletedTogether() {
+        assertEquals(dev.sixik.unigui.widgets.graph.NodeGraphControls.UNREAL, graph().controls());
+        assertEquals(dev.sixik.unigui.widgets.graph.NodeGraphSelectionMode.MULTIPLE, graph().selectionMode());
+        graph().selectItem("set");
+        panel().addComment();
+        graph().selectAllItems();
+        assertEquals(2, graph().selectedItemIds().size());
+        assertEquals(1, graph().selectedRegions().size());
+        String text = panel().selectionText();
+        assertTrue(text.contains("Comment") && text.contains("Param.Set"), text);
+
+        choose(panel().nodeMenu(), "Delete");
+        assertEquals(0, definition().nodes().size());
+        assertEquals(0, definition().comments().size());
+        document.undo();
+        assertEquals(2, definition().nodes().size());
+        assertEquals(1, definition().comments().size(), "one step brings everything back");
+    }
+
+    @Test
+    void theSelectionSurvivesARebuildOfTheCanvas() {
+        graph().selectItem("set");
+        assertTrue(session.apply(GraphEdits.setAttribute(root(), "", "set", "value", "hello")));
+        assertEquals(java.util.List.of("set"), graph().selectedItemIds());
+    }
+
+    @Test
+    void linksAreBrokenAndMovedInOneStep() {
+        assertTrue(session.apply(GraphEdits.addNode(root(), "other", "Param.Set", Map.of("Name", "Title"), 200, 200)));
+        assertTrue(graph().moveLinks(ref("set", "exec"), ref("other", "exec")));
+        assertEquals("other", definition().wires().get(0).toNode());
+        document.undo();
+        assertEquals("set", definition().wires().get(0).toNode());
+
+        assertTrue(graph().breakLinks(ref("refresh", "then")));
+        assertEquals(0, definition().wires().size());
+        document.undo();
+        choose(panel().pinMenu(ref("set", "exec")), "Break Link");
+        assertEquals(0, definition().wires().size());
+        assertEquals(0, graph().connections().size());
+    }
+
+    @Test
+    void aFlowExitKeepsOneWire() {
+        assertTrue(session.apply(GraphEdits.addNode(root(), "other", "Param.Set", Map.of("Name", "Title"), 200, 200)));
+        assertTrue(session.apply(GraphEdits.connect(root(), "refresh.then", "other.exec")));
+        assertEquals(1, definition().wires().size(), "the new wire replaces the old one");
+        assertEquals("other", definition().wires().get(0).toNode());
+    }
+
+    @Test
+    void anInputOffersTheNodesThatFeedIt() {
+        var offered = panel().sources(ref("set", "value"));
+        var concat = offered.stream().filter(match -> match.entry().title().equals("Concat")).findFirst().orElseThrow();
+        String id = panel().addToWire(concat, ref("set", "value"), 0, 200).orElseThrow();
+        assertTrue(definition().wires().stream().anyMatch(wire -> wire.fromNode().equals(id) && wire.toNode().equals("set")));
+        assertEquals(java.util.List.of(id), graph().selectedItemIds());
+    }
+
+    @Test
+    void aPinIsPromotedToAVariable() {
+        assertTrue(session.apply(GraphEdits.setAttribute(root(), "", "set", "value", "hello")));
+        choose(panel().pinMenu(ref("set", "value")), "Promote to Variable");
+        assertEquals("", panel().problemText());
+        var variable = dev.sixik.unigui.xaml.component.WidgetRoot.contract(root()).vars().get(0);
+        assertEquals("hello", variable.defaultText());
+        assertTrue(definition().wires().stream().anyMatch(wire -> wire.toPort().equals("value") && wire.toNode().equals("set")));
+        document.undo();
+        assertEquals(0, dev.sixik.unigui.xaml.component.WidgetRoot.contract(root()).vars().size());
+        assertEquals(2, definition().nodes().size());
+    }
+
+    @Test
+    void pinNamesReadLikeInBlueprint() {
+        assertEquals("Item Count", GraphPanel.pinName("itemCount"));
+        assertEquals("True", GraphPanel.pinName("true"));
+        assertEquals("A", GraphPanel.pinName("a"));
+    }
+
+    @Test
+    void aBendStandsOnTheWireInTheDocument() {
+        var wire = graph().connections().get(0);
+        assertNotNull(graph().insertReroute(wire.id(), 120, 40));
+        assertEquals(3, definition().nodes().size());
+        assertEquals(2, definition().wires().size());
+        assertEquals("Flow.Reroute", definition().nodes().get(2).type());
+        assertTrue(session.allDiagnostics().isEmpty(), session.allDiagnostics().toString());
+        document.undo();
+        assertEquals(Map.of("nodes", 2, "wires", 1), panel().counts());
+    }
+
+    @Test
+    void aCommentIsStoredRenamedAndRemoved() {
+        graph().selectItem("set");
+        panel().addComment();
+        assertEquals(1, definition().comments().size());
+        var region = graph().regions().get(0);
+        graph().renameRegion(region, "Title");
+        assertEquals("Title", definition().comments().get(0).text());
+        String id = region.id();
+        session.apply(GraphEdits.removeComment(root(), "", id));
+        assertEquals(0, graph().regions().size(), "the canvas follows the document");
+    }
+
+    @Test
+    void copiedNodesArePastedIntoAnotherGraph() {
+        graph().selectItem("set");
+        String text = panel().selectionText();
+        assertTrue(text.contains("Param.Set"), text);
+        session.apply(dev.sixik.unigui.xaml.component.FunctionEdits.add(root(), "Work"));
+        view().graph("Work");
+        panel().paste(text, 100, 100);
+        assertEquals(java.util.List.of("entry", "result", "set"), ids("Work"));
+        assertEquals(java.util.List.of("set"), graph().selectedItemIds());
+        assertEquals(2, ids("").size(), "the event graph is untouched");
+        view().graph("");
+        assertEquals(Map.of("nodes", 2, "wires", 1), panel().counts());
+    }
+
+    @Test
+    void theSelectionBecomesAFunctionAndOpensFromItsCall() {
+        graph().selectItem("set");
+        panel().collapse();
+        assertEquals("", panel().problemText());
+        assertTrue(dev.sixik.unigui.xaml.component.FunctionEdits.find(root(), "Function1").isPresent());
+        assertTrue(ids("").contains("Function_Call_1"), ids("").toString());
+        graph().selectItem("Function_Call_1");
+        choose(panel().nodeMenu(), "Open Function");
+        assertEquals("Function1", view().graph());
+        assertNotNull(graph().item("set"), "the moved node is in the function");
+        document.undo();
+        assertEquals("", view().graph(), "the function is gone, so the event graph is shown");
+        assertEquals(Map.of("nodes", 2, "wires", 1), panel().counts());
+
+        graph().selectItem("refresh");
+        panel().collapse();
+        assertTrue(panel().problemText().contains("must stay"), panel().problemText());
+    }
+
+    @Test
+    void deletingAWidgetUsedByAFunctionRemovesTheNodeThere() {
+        session.apply(dev.sixik.unigui.xaml.component.FunctionEdits.add(root(), "Work"));
+        session.apply(GraphEdits.addNode(root(), "Work", "show", "Widget.Set", Map.of("Target", "title", "Property", "text"), 0, 0));
+        var usage = dev.sixik.unigui.xaml.component.WidgetVariables.usages(root(), java.util.List.of("title"));
+        assertEquals(1, usage.size());
+        assertEquals("Work", usage.get(0).graph());
+        GraphPanel.show(shell.context(), view(), usage.get(0).graph(), usage.get(0).node().id());
+        assertEquals(java.util.List.of("show"), graph().selectedItemIds());
     }
 
     @Test
@@ -205,7 +392,7 @@ final class GraphPanelTest {
 
     private void runRefresh() {
         assertTrue(session.apply(GraphEdits.setAttribute(root(), "set", "value", "done")));
-        shell.dock().findPane(UiEditor.VIEWPORT).content();
+        EditorPanes.pane(shell, UiEditor.VIEWPORT).content();
         dev.sixik.unigui.xaml.component.ComponentHost host =
                 (dev.sixik.unigui.xaml.component.ComponentHost) ((ViewportPanel) shell.panel(UiEditor.VIEWPORT).orElseThrow())
                         .previewRoot();
@@ -215,7 +402,7 @@ final class GraphPanelTest {
 
     @Test
     void theDebugBarWalksThroughTheLastRunAndSelectsEachNode() {
-        Widget content = shell.dock().findPane(ComponentEditor.GRAPH).content();
+        Widget content = EditorPanes.pane(shell, UiEditor.GRAPH).content();
         assertTrue(panel().debugText().startsWith("No runs yet"), panel().debugText());
 
         runRefresh();
@@ -238,7 +425,7 @@ final class GraphPanelTest {
 
     @Test
     void clearingTheRecordResetsTheDebugBar() {
-        Widget content = shell.dock().findPane(ComponentEditor.GRAPH).content();
+        Widget content = EditorPanes.pane(shell, UiEditor.GRAPH).content();
         runRefresh();
         find(content, "graph.debug.clear").click();
         assertTrue(panel().debugText().startsWith("No runs yet"), panel().debugText());
@@ -247,7 +434,7 @@ final class GraphPanelTest {
     // ------------------------------------------------------------------ точки останова
 
     private dev.sixik.unigui.xaml.logic.GraphDebugger debugger() {
-        shell.dock().findPane(UiEditor.VIEWPORT).content();
+        EditorPanes.pane(shell, UiEditor.VIEWPORT).content();
         var host = (dev.sixik.unigui.xaml.component.ComponentHost)
                 ((ViewportPanel) shell.panel(UiEditor.VIEWPORT).orElseThrow()).previewRoot();
         assertNotNull(host);
@@ -268,14 +455,14 @@ final class GraphPanelTest {
 
     @Test
     void aBreakpointIsMarkedAndStopsTheRunBeforeItsNode() {
-        Widget content = shell.dock().findPane(ComponentEditor.GRAPH).content();
+        Widget content = EditorPanes.pane(shell, UiEditor.GRAPH).content();
         assertTrue(session.apply(GraphEdits.setAttribute(root(), "set", "value", "done")));
         graph().selectItem("set");
         find(content, "graph.debug.break").click();
         assertEquals(1, graph().item("set").issueLevel(), "the node carries the breakpoint mark");
         assertTrue(debugger().isBreakpoint("set"));
 
-        shell.dock().findPane(UiEditor.VIEWPORT).content();
+        EditorPanes.pane(shell, UiEditor.VIEWPORT).content();
         var host = (dev.sixik.unigui.xaml.component.ComponentHost)
                 ((ViewportPanel) shell.panel(UiEditor.VIEWPORT).orElseThrow()).previewRoot();
         host.instance().send("Refresh", dev.sixik.unigui.xaml.component.Args.empty());
@@ -292,12 +479,12 @@ final class GraphPanelTest {
 
     @Test
     void stepNodeWalksOneNodeAtATime() {
-        Widget content = shell.dock().findPane(ComponentEditor.GRAPH).content();
+        Widget content = EditorPanes.pane(shell, UiEditor.GRAPH).content();
         assertTrue(session.apply(GraphEdits.setAttribute(root(), "set", "value", "done")));
         graph().selectItem("refresh");
         find(content, "graph.debug.break").click();
 
-        shell.dock().findPane(UiEditor.VIEWPORT).content();
+        EditorPanes.pane(shell, UiEditor.VIEWPORT).content();
         var host = (dev.sixik.unigui.xaml.component.ComponentHost)
                 ((ViewportPanel) shell.panel(UiEditor.VIEWPORT).orElseThrow()).previewRoot();
         host.instance().send("Refresh", dev.sixik.unigui.xaml.component.Args.empty());
@@ -314,7 +501,7 @@ final class GraphPanelTest {
 
     @Test
     void deletingANodeDropsItsBreakpoint() {
-        Widget content = shell.dock().findPane(ComponentEditor.GRAPH).content();
+        Widget content = EditorPanes.pane(shell, UiEditor.GRAPH).content();
         // Без значения у обязательного входа граф не запускается и экземпляра нет: сначала делаем граф полным.
         assertTrue(session.apply(GraphEdits.setAttribute(root(), "set", "value", "done")));
         var debugger = debugger();
@@ -376,6 +563,13 @@ final class GraphPanelTest {
         throw new AssertionError("no attribute list " + node + "." + attribute);
     }
 
+    private TypePicker typeOf(String node, String attribute) {
+        for (var widget : graph().item(node).allWidgets()) {
+            if (findId(widget, "graph.attr." + node + "." + attribute) instanceof TypePicker picker) return picker;
+        }
+        throw new AssertionError("no type " + node + "." + attribute);
+    }
+
     private void addNode(String id, String type, java.util.Map<String, String> attributes) {
         assertTrue(session.apply(GraphEdits.addNode(root(), id, type, attributes, 0.0f, 200.0f)));
     }
@@ -393,14 +587,60 @@ final class GraphPanelTest {
     @Test
     void aParameterNodePicksItsNameFromTheContract() {
         addNode("get", "Param.Get", java.util.Map.of("Name", "Title"));
-        assertEquals(java.util.List.of("Title"), attribute("get", "Name").items());
+        assertTrue(session.apply(dev.sixik.unigui.xaml.component.ContractEdits.addParam(root(), "Other", "string", null)));
+        graph().selectItem("get");
+        var replace = panel().nodeMenu().stream().filter(entry -> "Replace Variable".equals(entry.title())).findFirst().orElseThrow();
+        assertEquals(java.util.List.of("Other"), replace.children().stream().map(entry -> entry.title()).toList());
+        replace.children().get(0).action().run();
+        assertTrue(definition().nodes().stream().anyMatch(node -> "Other".equals(node.attributes().get("Name"))));
+    }
+
+    private java.util.List<GraphPanel.Match> offered(String node, String pin) {
+        return panel().matches(new dev.sixik.unigui.widgets.graph.NodeGraphPortRef(node, pin));
+    }
+
+    @Test
+    void propertiesAreOfferedByTheWireOfAWidget() {
+        assertTrue(session.apply(GraphEdits.addNode(root(), "ref", "Widget.Reference", java.util.Map.of("Target", "title"), 0, 0)));
+        assertEquals("widget:Label", graph().port(new dev.sixik.unigui.widgets.graph.NodeGraphPortRef("ref", "value")).type());
+        var titles = offered("ref", "value").stream().map(match -> match.entry().title()).toList();
+        assertTrue(titles.containsAll(java.util.List.of("Get Text", "Set Text", "Get Visibility", "Set Visibility")), titles.toString());
+        assertTrue(titles.stream().noneMatch(title -> title.contains(".") || title.equals("Add child")
+                || title.equals("Set property of a widget")), titles.toString());
+
+        var show = offered("ref", "value").stream().filter(match -> match.entry().title().equals("Set Visibility"))
+                .findFirst().orElseThrow();
+        String id = panel().addFromWire(show, new dev.sixik.unigui.widgets.graph.NodeGraphPortRef("ref", "value"), 200, 0)
+                .orElseThrow();
+        assertTrue(session.text().contains("To=\"" + id + ".target\""), session.text());
+        assertTrue(!session.text().contains("Property=\"visibility\" Target"), session.text());
+        var get = offered("ref", "value").stream().filter(match -> match.entry().title().equals("Get Text")).findFirst().orElseThrow();
+        String text = panel().addFromWire(get, new dev.sixik.unigui.widgets.graph.NodeGraphPortRef("ref", "value"), 200, 90)
+                .orElseThrow();
+        assertEquals("string", graph().port(new dev.sixik.unigui.widgets.graph.NodeGraphPortRef(text, "value")).type());
+    }
+
+    @Test
+    void mapNodesPickTheirTypesAndShowTableAndGridPins() {
+        addNode("map", "Map.Make", java.util.Map.of("KeyType", "string", "Of", "string", "Count", "1",
+                "key0", "sword", "value0", "sharp"));
+        typeOf("map", "Of").choose("int");
+        assertTrue(session.text().contains("sword") && !session.text().contains("sharp"), session.text());
+        document.undo();
+        assertTrue(session.text().contains("sharp"), "the type and the dropped value come back in one step");
+        typeOf("map", "KeyType").choose("int");
+        var types = graph().portTypes();
+        assertEquals(dev.sixik.unigui.widgets.graph.node.PortShape.TABLE, types.get("map:int:string").shape());
+        assertEquals(dev.sixik.unigui.editor.style.EditorStyles.pinColor("int"), types.get("map:int:string").argb());
+        addNode("unique", "Set.Make", java.util.Map.of("Of", "int", "Count", "1"));
+        assertEquals(dev.sixik.unigui.widgets.graph.node.PortShape.BRACES, types.get("set:int").shape());
+        assertEquals("Map of Integer to String", TypeIcons.title("map:int:string"));
     }
 
     @Test
     void changingTheLiteralTypeDropsAValueThatNoLongerFits() {
         addNode("lit", "Value.Literal", java.util.Map.of("ValueType", "string", "Value", "hello"));
-        var type = attribute("lit", "ValueType");
-        type.selectedIndex(type.items().indexOf("int"));
+        typeOf("lit", "ValueType").choose("int");
         assertTrue(session.text().contains("ValueType=\"int\""), session.text());
         assertTrue(!session.text().contains("hello"), session.text());
     }
@@ -410,7 +650,7 @@ final class GraphPanelTest {
         panel();
         assertTrue(session.apply(GraphEdits.setAttribute(root(), "set", "value", "x")));
         var viewport = (ViewportPanel) shell.panel(UiEditor.VIEWPORT).orElseThrow();
-        shell.dock().findPane(UiEditor.VIEWPORT).content();
+        EditorPanes.pane(shell, UiEditor.VIEWPORT).content();
         viewport.playing(true);
         var host = (dev.sixik.unigui.xaml.component.ComponentHost) viewport.playRoot();
         host.instance().send("Refresh", dev.sixik.unigui.xaml.component.Args.empty());
@@ -427,7 +667,7 @@ final class GraphPanelTest {
 
     /** Нажатие идёт настоящим маршрутом: корень окна, затем цель, затем обратно к корню. */
     private void press(dev.sixik.unigui.api.widget.Widget target, int key) {
-        shell.dock().selectPane(ComponentEditor.GRAPH);
+        shell.shell().dock().selectPane(UiEditor.GRAPH);
         attach(shell.root());
         dev.sixik.unigui.impl.event.DefaultRoutedEventDispatcher.INSTANCE.dispatch(
                 new dev.sixik.unigui.api.event.KeyPressedEvent(target, key, 0, 0));
@@ -479,7 +719,7 @@ final class GraphPanelTest {
         session.replaceText(session.text().replace("<Label id=\"title\" text=\"{Param Title}\"/>",
                 "<VBox id=\"body\"><Label id=\"title\" text=\"{Param Title}\"/></VBox>"));
         session.select(root().children().get(0).children().get(0));
-        var inspector = shell.dock().findPane(UiEditor.INSPECTOR).content();
+        var inspector = EditorPanes.pane(shell, UiEditor.INSPECTOR).content();
         attach(shell.root());
         dev.sixik.unigui.impl.event.DefaultRoutedEventDispatcher.INSTANCE.dispatch(
                 new dev.sixik.unigui.api.event.KeyPressedEvent(inspector, dev.sixik.unigui.api.input.KeyCodes.DELETE, 0, 0));

@@ -6,6 +6,9 @@ import dev.sixik.unigui.widgets.interaction.Button;
 import dev.sixik.unigui.xaml.*;
 import dev.sixik.unigui.xaml.component.ComponentDefinition;
 import dev.sixik.unigui.xaml.component.Contract;
+import dev.sixik.unigui.xaml.component.WidgetRoot;
+import dev.sixik.unigui.xaml.component.WidgetVariables;
+import dev.sixik.unigui.xaml.struct.StructType;
 import dev.sixik.unigui.xaml.format.MarkupExtensions;
 import dev.sixik.unigui.xaml.format.XamlFormat;
 import dev.sixik.unigui.xaml.logic.GraphCompiler;
@@ -58,11 +61,6 @@ public final class DocumentValidator {
         this.strictAttributes = strictAttributes;
     }
 
-    private static boolean isComponentDocument(UiNode root) {
-        return root.type().local().equals("Component")
-                && (root.type().namespace().isEmpty() || root.type().namespace().equals(Schema.UI_NAMESPACE));
-    }
-
     private static boolean isElementForm(UiProperty property) {
         return property.form() == UiProperty.Form.ELEMENT || property.value() instanceof UiValue.Elements;
     }
@@ -102,11 +100,25 @@ public final class DocumentValidator {
     public Result validate(UiDocument document) {
         if (document == null) throw new IllegalArgumentException("document must not be null");
         UiNode root = document.root();
-        if (isComponentDocument(root)) return new Result(document, validateComponent(document));
+        if (schema.library() != null) root.library(schema.library());
+        if (WidgetRoot.isComponent(root)) return new Result(document, validateComponent(document));
+        if (!WidgetRoot.canHaveGraph(root)) return new Result(document, validateStruct(document));
         Run run = new Run();
         if (run.isScreen(root)) run.screen(root);
         else run.node(root, ResourceScope.EMPTY);
         return new Result(document, run.problems);
+    }
+
+    /**
+     * Структура — не дерево виджетов: у неё проверяются только имя и поля.
+     */
+    private static List<UiDiagnostic> validateStruct(UiDocument document) {
+        try {
+            StructType.parse(document);
+            return List.of();
+        } catch (XamlLoadException failure) {
+            return failure.diagnostics();
+        }
     }
 
     /**
@@ -127,15 +139,30 @@ public final class DocumentValidator {
                 })
                 .replace("Var", (context, use, target) -> {
                 })
+                .replace("Function", (context, use, target) -> {
+                })
                 .replace("Raise", (context, use, target) -> {
                 });
         DocumentValidator body = new DocumentValidator(schema, inside, strictAttributes);
         body.contract = definition.contract();
         Run run = body.new Run();
-        run.node(definition.body(), ResourceScope.EMPTY);
+        if (run.isScreen(definition.body())) run.screen(definition.body());
+        else run.node(definition.body(), ResourceScope.EMPTY);
         problems.addAll(run.problems);
+        for (var animation : definition.contract().animations()) {
+            problems.addAll(dev.sixik.unigui.xaml.animation.AnimationTracks.check(animation, definition.body(), schema));
+        }
         try {
             GraphCompiler.check("component", definition.graph(), definition.contract());
+            List<dev.sixik.unigui.xaml.logic.GraphDefinition.Node> nodes = new ArrayList<>(definition.graph().nodes());
+            for (var function : definition.contract().functions()) nodes.addAll(function.graph().nodes());
+            for (var node : nodes) {
+                String target = node.attributes().get("Target");
+                if (!WidgetVariables.references(node.type()) || target == null || target.isEmpty()
+                        || WidgetVariables.find(document.root(), target).isPresent()) continue;
+                problems.add(new UiDiagnostic("Graph node '" + node.id() + "' refers to widget '" + target
+                        + "' which is not in the tree.", node.location()));
+            }
         } catch (XamlLoadException failure) {
             problems.addAll(failure.diagnostics());
         }
@@ -175,8 +202,6 @@ public final class DocumentValidator {
         private void add(SourceLocation at, String message) {
             problems.add(new UiDiagnostic(message, at));
         }
-
-        // -------------------------------------------------------------- виджеты
 
         void node(UiNode node, ResourceScope parentScope) {
             TypeInfo<?> type = schema.type(node.type()).orElse(null);
@@ -288,7 +313,7 @@ public final class DocumentValidator {
                     return;
                 }
                 String name = extension.name().local();
-                if (contract != null && (name.equals("Param") || name.equals("Var") || name.equals("Raise"))) {
+                if (contract != null && List.of("Param", "Var", "Raise", "Function").contains(name)) {
                     checkComponentUse(name, extension, info, property, where);
                 } else if (name.equals("Binding") && !info.bindable()) {
                     add(property.location(), where + "Attribute '" + property.displayName()
@@ -322,6 +347,22 @@ public final class DocumentValidator {
                 return;
             }
             String name = literal.text().trim();
+            if (kind.equals("Function")) {
+                var function = contract.function(name).orElse(null);
+                if (function == null) {
+                    add(property.location(), where + "the component has no function '" + name + "'.");
+                } else if (!function.bindable()) {
+                    add(property.location(), where + "function '" + name
+                            + "' cannot be bound: it must be pure, without inputs and with exactly one output.");
+                } else if (!function.outputs().get(0).type().fits(info.valueType())
+                        && !(function.outputs().get(0).type() == dev.sixik.unigui.xaml.component.ParamType.STRING
+                        && dev.sixik.unigui.xaml.component.ParamType.needsText(info.valueType()))) {
+                    add(property.location(), where + "function '" + name + "' returns "
+                            + function.outputs().get(0).type().name() + " but '" + property.displayName() + "' expects "
+                            + info.valueType().getSimpleName() + ".");
+                }
+                return;
+            }
             if (kind.equals("Param") || kind.equals("Var")) {
                 boolean parameter = kind.equals("Param");
                 Contract.Param declared = (parameter ? contract.param(name) : contract.var(name)).orElse(null);
@@ -413,8 +454,6 @@ public final class DocumentValidator {
             if (!textLike) add(node.location(), "Widget " + type.name().local() + " cannot contain text content.");
         }
 
-        // -------------------------------------------------------------- ресурсы
-
         private ResourceScope resources(UiNode node, ResourceScope parent) {
             for (UiProperty property : node.properties()) {
                 if (!isElementForm(property) || !property.name().local().equals("Resources")) continue;
@@ -505,8 +544,6 @@ public final class DocumentValidator {
                     && SCREEN_NAMES.contains(ScreenConfig.normalize(root.type().local()))
                     && !schema.contains(root.type());
         }
-
-        // -------------------------------------------------------------- экран
 
         void screen(UiNode node) {
             ResourceScope scope = resources(node, ResourceScope.EMPTY);

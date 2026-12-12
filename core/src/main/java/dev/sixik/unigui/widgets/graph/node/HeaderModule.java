@@ -8,6 +8,7 @@ import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.TextureHandle;
+import dev.sixik.unigui.api.render.UiIcon;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.display.TextureWidget;
@@ -48,9 +49,12 @@ public class HeaderModule implements NodeModule {
     private static final float ARROW_HIT = 18.0f;
     private static final float ICON_SIZE = 14.0f;
     private static final float GAP = 6.0f;
+    private static final float GLYPH_SIZE = 12.0f;
+    private static final float GLYPH_GAP = 5.0f;
 
     private final Label title;
     private TextureWidget icon;
+    private UiIcon glyph = UiIcon.NONE;
     private boolean collapsible = true;
     private NodeGraphItem item;
 
@@ -91,6 +95,18 @@ public class HeaderModule implements NodeModule {
         } else {
             icon.texture(texture);
         }
+        if (item != null) item.refreshModules();
+        return this;
+    }
+
+    /**
+     * Задаёт векторную иконку слева от названия; иконка-текстура важнее.
+     *
+     * @param icon иконка; {@code null} убирает
+     * @return этот модуль
+     */
+    public HeaderModule glyph(UiIcon icon) {
+        glyph = icon == null ? UiIcon.NONE : icon;
         if (item != null) item.refreshModules();
         return this;
     }
@@ -145,6 +161,7 @@ public class HeaderModule implements NodeModule {
         float padding = context.style().padding();
         float width = padding * 2.0f + context.preferredWidth(title);
         if (icon != null) width += ICON_SIZE + GAP;
+        else if (!glyph.isNone()) width += GLYPH_SIZE + GLYPH_GAP;
         if (collapsible) width += ARROW_SIZE + GAP;
         return width;
     }
@@ -161,6 +178,8 @@ public class HeaderModule implements NodeModule {
         if (icon != null) {
             context.place(icon, cursor, y + (height - ICON_SIZE) * 0.5f, ICON_SIZE, ICON_SIZE);
             cursor += ICON_SIZE + GAP;
+        } else if (!glyph.isNone()) {
+            cursor += GLYPH_SIZE + GLYPH_GAP;
         }
         float right = x + width - padding - (collapsible ? ARROW_SIZE + GAP : 0.0f);
         context.place(title, cursor, y, Math.max(0.0f, right - cursor), height);
@@ -176,11 +195,39 @@ public class HeaderModule implements NodeModule {
         float screenHeight = context.scale(height);
         float radius = Math.min(context.scale(style.cornerRadius()), screenHeight * 0.5f);
         Paint paint = Paint.fill(style.header());
-        draw.roundedRect(screenX, screenY, screenWidth, screenHeight, radius, paint);
-        if (!context.item().collapsed()) {
-            draw.rect(screenX, screenY + screenHeight - radius, screenWidth, radius, paint);
+        if (style.headerFade()) {
+            paintFade(draw, style, screenX, screenY, screenWidth, screenHeight, radius, !context.item().collapsed());
+        } else {
+            draw.roundedRect(screenX, screenY, screenWidth, screenHeight, radius, paint);
+            if (!context.item().collapsed()) {
+                draw.rect(screenX, screenY + screenHeight - radius, screenWidth, radius, paint);
+            }
+        }
+        if (icon == null && !glyph.isNone()) {
+            float size = context.scale(GLYPH_SIZE);
+            glyph.draw(draw, context.x(x + style.padding()), screenY + (screenHeight - size) * 0.5f, size, style.title());
         }
         if (collapsible) paintArrow(context, x, y, width, height);
+    }
+
+    /** Шапка, цвет которой растворяется вправо: углы скруглены сплошными заплатками, середина — градиент. */
+    private static void paintFade(DrawScope draw, NodeStyle style, float x, float y, float width, float height,
+                                  float radius, boolean open) {
+        MutableColor from = new MutableColor().set(style.header());
+        MutableColor body = style.body();
+        MutableColor to = new MutableColor(from.r() * 0.22f + body.r() * 0.78f, from.g() * 0.22f + body.g() * 0.78f,
+                from.b() * 0.22f + body.b() * 0.78f, from.a());
+        float cap = Math.min(radius * 2.0f, width * 0.5f);
+        draw.roundedRect(x, y, cap, height, radius, Paint.fill(from));
+        draw.roundedRect(x + width - cap, y, cap, height, radius, Paint.fill(to));
+        if (open) {
+            draw.rect(x, y + height - radius, radius, radius, Paint.fill(from));
+            draw.rect(x + width - radius, y + height - radius, radius, radius, Paint.fill(to));
+        }
+        draw.addRectFilledMultiColor(x + radius, y, width - radius * 2.0f, height, from, to, to, from);
+        // Светлая полоска по верхнему краю даёт шапке объём.
+        draw.rect(x + radius, y, width - radius * 2.0f, Math.max(1.0f, height * 0.06f),
+                Paint.fill(new MutableColor(1.0f, 1.0f, 1.0f, 0.10f)));
     }
 
     private void paintArrow(NodePaintContext context, float x, float y, float width, float height) {

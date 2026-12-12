@@ -35,10 +35,15 @@ public final class Schema {
     public static final String UI_NAMESPACE = "https://unigui.dev/ui";
 
     private final Map<String, Entry> entries = new ConcurrentHashMap<>();
-    private final Map<String, String> attached = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<String, String> attached = new ConcurrentHashMap<>();
     private final Map<String, String> aliases = new ConcurrentHashMap<>();
     private volatile Map<Class<?>, TypeInfo<?>> classIndex;
     private volatile int classIndexSize = -1;
+    /**
+     * Типы, набор которых меняется со временем (компоненты открытого проекта).
+     */
+    private volatile Supplier<List<TypeInfo<?>>> dynamicTypes = List::of;
+    private volatile dev.sixik.unigui.xaml.component.Library library;
 
     /**
      * Создаёт пустой реестр.
@@ -164,6 +169,38 @@ public final class Schema {
     }
 
     /**
+     * Подключает типы, набор которых меняется после создания реестра: например, компоненты открытого в редакторе
+     * проекта. Такой тип важнее определённого с тем же именем. Поставщик вызывается при каждом поиске и должен
+     * сам кэшировать результат.
+     *
+     * @param source поставщик типов
+     * @return этот реестр
+     */
+    public Schema dynamicTypes(Supplier<List<TypeInfo<?>>> source) {
+        if (source == null) throw new IllegalArgumentException("source must not be null");
+        dynamicTypes = source;
+        return this;
+    }
+
+    /**
+     * @return библиотека проекта, документы которого читаются по этой схеме, или {@code null}
+     */
+    public dev.sixik.unigui.xaml.component.Library library() {
+        return library;
+    }
+
+    /**
+     * Связывает схему с проектом: структуры и виджеты библиотеки видны контрактам и графам его документов.
+     *
+     * @param value библиотека или {@code null}
+     * @return этот реестр
+     */
+    public Schema library(dev.sixik.unigui.xaml.component.Library value) {
+        library = value;
+        return this;
+    }
+
+    /**
      * Определяет тип по аннотациям {@code @XamlWidget} и {@code @XamlProperty} на классе виджета.
      *
      * <p>Класс должен иметь конструктор без аргументов; для остальных случаев используйте перегрузку с
@@ -257,6 +294,9 @@ public final class Schema {
 
     public Optional<TypeInfo<?>> type(UiName name) {
         String key = key(name.namespace(), name.local());
+        for (TypeInfo<?> type : dynamicTypes.get()) {
+            if (key(type.name().namespace(), type.name().local()).equals(key)) return Optional.of(type);
+        }
         String target = aliases.get(key);
         Entry entry = entries.get(target != null ? target : key);
         return entry == null ? Optional.empty() : Optional.of(entry.get());
@@ -312,7 +352,9 @@ public final class Schema {
      */
     public boolean contains(UiName name) {
         String key = key(name.namespace(), name.local());
-        return entries.containsKey(key) || aliases.containsKey(key);
+        if (entries.containsKey(key) || aliases.containsKey(key)) return true;
+        return dynamicTypes.get().stream()
+                .anyMatch(type -> key(type.name().namespace(), type.name().local()).equals(key));
     }
 
     /**
@@ -324,7 +366,13 @@ public final class Schema {
         List<String> keys = new ArrayList<>(entries.keySet());
         Collections.sort(keys);
         List<TypeInfo<?>> result = new ArrayList<>(keys.size());
-        for (String key : keys) result.add(entries.get(key).get());
+        List<TypeInfo<?>> dynamic = dynamicTypes.get();
+        for (String key : keys) {
+            if (dynamic.stream().noneMatch(type -> key(type.name().namespace(), type.name().local()).equals(key))) {
+                result.add(entries.get(key).get());
+            }
+        }
+        result.addAll(dynamic);
         return result;
     }
 

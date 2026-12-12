@@ -35,6 +35,8 @@ public class PortType {
     private final PortShape shape;
     private final boolean flow;
     private final MutableColor color;
+    private int accentArgb;
+    private MutableColor accent;
 
     protected PortType(String id, String displayName, int argb, PortShape shape, boolean flow) {
         this.id = Objects.requireNonNull(id, "id");
@@ -43,6 +45,28 @@ public class PortType {
         this.shape = shape == null ? PortShape.CIRCLE : shape;
         this.flow = flow;
         this.color = NodeColors.argb(argb);
+        this.accentArgb = argb;
+        this.accent = color;
+    }
+
+    /**
+     * Второй цвет маркера: у словаря им рисуются значения, а основным — ключи и провод.
+     *
+     * @param argb цвет {@code 0xAARRGGBB}
+     * @return копия с другим вторым цветом
+     */
+    public PortType accent(int argb) {
+        PortType copy = new PortType(id, displayName, this.argb, shape, flow);
+        copy.accentArgb = argb;
+        copy.accent = NodeColors.argb(argb);
+        return copy;
+    }
+
+    /**
+     * @return второй цвет маркера; без {@link #accent(int)} совпадает с основным. Не модифицируйте его
+     */
+    public ColorView accent() {
+        return accent;
     }
 
     /**
@@ -71,14 +95,14 @@ public class PortType {
      * @return копия с другой формой маркера
      */
     public PortType shape(PortShape shape) {
-        return new PortType(id, displayName, argb, shape, flow);
+        return new PortType(id, displayName, argb, shape, flow).accent(accentArgb);
     }
 
     /**
      * @return копия с другой подписью
      */
     public PortType displayName(String displayName) {
-        return new PortType(id, displayName, argb, shape, flow);
+        return new PortType(id, displayName, argb, shape, flow).accent(accentArgb);
     }
 
     /**
@@ -127,13 +151,13 @@ public class PortType {
     public boolean equals(Object other) {
         if (this == other) return true;
         if (!(other instanceof PortType that)) return false;
-        return argb == that.argb && flow == that.flow && shape == that.shape
+        return argb == that.argb && accentArgb == that.accentArgb && flow == that.flow && shape == that.shape
                 && id.equals(that.id) && displayName.equals(that.displayName);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(id, displayName, argb, shape, flow);
+        return Objects.hash(id, displayName, argb, accentArgb, shape, flow);
     }
 
     @Override

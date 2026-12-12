@@ -140,6 +140,10 @@ public interface UIContext {
      * <p>Pointer capture is used for drag, resize, and slider interactions: after press, move events
      * continue routing to the capturing widget even when the cursor leaves its bounds.</p>
      *
+     * <p>{@code DefaultUIContext} also captures implicitly: when a pressed widget does not capture the pointer
+     * itself, the pointer stays with it until the same button is released, so a drag that starts on a widget always
+     * ends on it. An explicit {@link #capturePointer} replaces the implicit capture.</p>
+     *
      * @param pointerId pointer or mouse identifier
      * @return capturing widget, or {@code null}
      */

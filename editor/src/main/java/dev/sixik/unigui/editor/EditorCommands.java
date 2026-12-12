@@ -1,5 +1,8 @@
 package dev.sixik.unigui.editor;
 
+import dev.sixik.unigui.api.editor.CommandManager;
+import dev.sixik.unigui.widgets.navigation.Menu;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -9,10 +12,24 @@ import java.util.Optional;
 
 /**
  * Реестр команд редактора. Меню строятся из него, поэтому панель или мод добавляет пункт, зарегистрировав команду.
+ *
+ * <p>Реестр хранит то, что каркасу неизвестно: меню, порядок и контекст. Клавиши и выполнение ведёт общий
+ * {@link CommandManager}, в который попадает каждая команда.</p>
  */
 public final class EditorCommands {
     private final Map<String, EditorCommand> commands = new LinkedHashMap<>();
     private final List<String> menuOrder = new ArrayList<>();
+    private final CommandManager manager = new CommandManager();
+    private final EditorContext context;
+
+    EditorCommands(EditorContext context) {
+        this.context = context;
+    }
+
+    /** @return команды в виде, который понимает каркас {@link dev.sixik.unigui.editorkit.EditorShell} */
+    public CommandManager manager() {
+        return manager;
+    }
 
     /**
      * Регистрирует команду.
@@ -26,6 +43,14 @@ public final class EditorCommands {
             throw new IllegalArgumentException("Duplicate command id: " + command.id());
         }
         declareMenu(command.menu());
+        manager.register(command.id(), command.title(), () -> command.run(context))
+                .enabledWhen(() -> command.enabled(context));
+        // Занятое сочетание остаётся у команды, которая объявила его первой.
+        var binding = command.binding();
+        if (binding != null && manager.commandForKey(binding.keyCode(), binding.modifiers()).isEmpty()) {
+            manager.bind(command.id(), binding);
+        }
+        manager.requireCommand(command.id()).shortcutText(command.shortcut());
         return this;
     }
 
@@ -68,6 +93,17 @@ public final class EditorCommands {
     /** @return имена меню в порядке объявления */
     public List<String> menus() {
         return List.copyOf(menuOrder);
+    }
+
+    /** @return описание всех меню для каркаса: имена в порядке объявления, внутри — команды */
+    List<Menu> menuModels() {
+        List<Menu> result = new ArrayList<>();
+        for (String name : menuOrder) {
+            Menu model = new Menu(name);
+            for (EditorCommand command : menu(name)) model.command(command.id());
+            result.add(model);
+        }
+        return result;
     }
 
     /**

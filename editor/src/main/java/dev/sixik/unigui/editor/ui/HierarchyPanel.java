@@ -1,13 +1,14 @@
 package dev.sixik.unigui.editor.ui;
 
+import dev.sixik.unigui.editorkit.EditorWorkspace;
 import dev.sixik.unigui.api.event.PointerEnteredEvent;
 import dev.sixik.unigui.api.event.PointerExitedEvent;
+import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.render.UiIcon;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.ContextMenus;
 import dev.sixik.unigui.editor.EditorContext;
-import dev.sixik.unigui.editor.PanelSlot;
 import dev.sixik.unigui.editor.style.EditorIcons;
 import dev.sixik.unigui.editor.style.EditorStyles;
 import dev.sixik.unigui.widgets.containers.ScrollView;
@@ -39,7 +40,16 @@ import java.util.Set;
  * правая кнопка открывает меню действий.
  */
 final class HierarchyPanel extends SessionPanel {
-    private final TreeView tree = new TreeView();
+    private final TreeView tree = new TreeView() {
+        @Override
+        protected boolean toggleExpansionOnRowClick() {
+            return !held(KeyCodes.LEFT_CONTROL, KeyCodes.RIGHT_CONTROL, KeyCodes.LEFT_SHIFT, KeyCodes.RIGHT_SHIFT);
+        }
+    };
+    /** Строка, с которой Shift и щелчок начинает диапазон. */
+    private UiNode rangeStart;
+    /** Узел, щелчок по которому уже обработан событием выбора дерева. */
+    private UiNode handled;
     private final TextField filter = EditorStyles.searchField();
     private final Map<UiNode, TreeViewNode> nodes = new IdentityHashMap<>();
     /** Свёрнутые автором узлы; сравниваются по идентичности, потому что правка документа не создаёт узлы заново. */
@@ -49,6 +59,11 @@ final class HierarchyPanel extends SessionPanel {
     private boolean scrollPending;
     private UiNode revealed;
     private boolean hoverBound;
+    private final ComponentView componentView;
+
+    HierarchyPanel(ComponentView componentView) {
+        this.componentView = componentView;
+    }
 
     @Override
     public String id() {
@@ -66,8 +81,8 @@ final class HierarchyPanel extends SessionPanel {
     }
 
     @Override
-    public PanelSlot slot() {
-        return PanelSlot.LEFT;
+    public EditorWorkspace.Slot slot() {
+        return EditorWorkspace.Slot.LEFT;
     }
 
     @Override
@@ -90,7 +105,10 @@ final class HierarchyPanel extends SessionPanel {
             if (syncing) return;
             TreeViewNode selected = tree.selectedNode();
             EditorSession session = session().orElse(null);
-            if (session != null && selected != null && selected.userData() instanceof UiNode node) session.select(node);
+            if (session != null && selected != null && selected.userData() instanceof UiNode node) {
+                handled = node;
+                click(session, node);
+            }
         });
         scroll = new ScrollView(tree);
         EditorStyles.styleScroll(scroll);
@@ -194,6 +212,8 @@ final class HierarchyPanel extends SessionPanel {
                     tree.silentSelect(node);
                 }
             }
+            tree.alsoSelected(session == null ? List.of() : session.selection().stream().map(nodes::get)
+                    .filter(java.util.Objects::nonNull).toList());
             revealed = selected;
         } finally {
             syncing = false;
@@ -208,6 +228,12 @@ final class HierarchyPanel extends SessionPanel {
         EditorSession session = session().orElse(null);
         if (session == null) return;
 
+        // Щелчок по другой строке дерево сообщает само, а по уже главной — нет: с Ctrl и Shift он тоже что-то меняет.
+        row.on(dev.sixik.unigui.api.event.PointerPressedEvent.TYPE, event -> handled = null);
+        row.onClick(event -> {
+            if (handled != uiNode) click(session, uiNode);
+            handled = null;
+        });
         row.on(PointerEnteredEvent.TYPE, event -> hover().set(uiNode));
         row.on(PointerExitedEvent.TYPE, event -> {
             if (hover().node() == uiNode) hover().set(null);
@@ -221,15 +247,37 @@ final class HierarchyPanel extends SessionPanel {
                     .ghost(DragGhost.text());
         }
         ContextMenus.onSecondaryClick(row, context(), () -> {
-            session.select(uiNode);
-            boolean movable = UiEdits.hasMovableSelection(session);
-            return List.of(
-                    ContextMenus.Entry.of("Duplicate", movable, () -> UiEdits.duplicateSelected(session)),
-                    ContextMenus.Entry.of("Delete", movable, () -> UiEdits.deleteSelected(session)),
-                    ContextMenus.Entry.separator(),
-                    ContextMenus.Entry.of("Move Up", movable, () -> UiEdits.moveSelected(session, -1)),
-                    ContextMenus.Entry.of("Move Down", movable, () -> UiEdits.moveSelected(session, 1)));
+            if (!session.selection().contains(uiNode)) session.select(uiNode);
+            return WidgetMenu.entries(context(), componentView, session);
         });
+    }
+
+    private boolean held(int... keys) {
+        return tree.uiContext() != null && tree.uiContext().keyboard().isAnyDown(keys);
+    }
+
+    private void click(EditorSession session, UiNode node) {
+        click(session, node, held(KeyCodes.LEFT_CONTROL, KeyCodes.RIGHT_CONTROL), held(KeyCodes.LEFT_SHIFT, KeyCodes.RIGHT_SHIFT));
+    }
+
+    /**
+     * Выбор щелчком: с Ctrl узел добавляется или убирается, с Shift выбираются все видимые строки от прошлого щелчка.
+     */
+    void click(EditorSession session, UiNode node, boolean toggle, boolean range) {
+        List<UiNode> rows = tree.visibleNodes().stream().map(TreeViewNode::userData).filter(UiNode.class::isInstance)
+                .map(UiNode.class::cast).toList();
+        int from = rows.indexOf(rangeStart);
+        int to = rows.indexOf(node);
+        if (range && from >= 0 && to >= 0) {
+            List<UiNode> chosen = new ArrayList<>(rows.subList(Math.min(from, to), Math.max(from, to) + 1));
+            chosen.remove(node);
+            chosen.add(node); // главным остаётся узел под указателем
+            session.selectAll(chosen);
+            return;
+        }
+        rangeStart = node;
+        if (toggle) session.toggleSelection(node);
+        else session.select(node);
     }
 
     // ------------------------------------------------------------------ прокрутка

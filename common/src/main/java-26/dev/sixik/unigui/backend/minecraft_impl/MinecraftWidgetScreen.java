@@ -81,6 +81,11 @@ public class MinecraftWidgetScreen extends Screen {
     private int cachedWidth;
     private int cachedHeight;
     private long lastCachedRenderNanos;
+    /**
+     * На экране есть предметы, сущности или ванильные подсказки: в кэш-текстуру они не рисуются, поэтому пока они видны,
+     * экран рисуется сразу в окно.
+     */
+    private boolean vanillaOnScreen;
     private MouseCursor activeMouseCursor = MouseCursor.DEFAULT;
     /**
      * Включён ли сейчас ввод текста окна для этого экрана (нужно в 26.3, см. {@link #updateTextInput()}).
@@ -664,7 +669,7 @@ public class MinecraftWidgetScreen extends Screen {
             }
 
             try (ProfileScope ignored = uiContext.profiler().scope("buildDrawList")) {
-                if (renderPolicy.mode() == UiRenderPolicy.Mode.CONTINUOUS) {
+                if (renderPolicy.mode() == UiRenderPolicy.Mode.CONTINUOUS || vanillaOnScreen) {
                     if (profileScopes) {
                         try (ProfileScope renderScope = profiler.scope("buildDrawList.root.render")) {
                             root.renderCached(renderContext);
@@ -692,7 +697,10 @@ public class MinecraftWidgetScreen extends Screen {
                         }
                     }
 
-                    if (cachedTexture != null) {
+                    if (vanillaOnScreen) {
+                        cachedTexture = null;
+                        root.renderCached(renderContext);
+                    } else if (cachedTexture != null) {
                         if (profileScopes) {
                             try (ProfileScope textureScope = profiler.scope("buildDrawList.cache.textureCommand")) {
                                 renderContext.texture(cachedTexture, 0.0f, 0.0f, logicalWidth, logicalHeight,
@@ -720,6 +728,7 @@ public class MinecraftWidgetScreen extends Screen {
                     backendDrawList = scaledDrawList(drawList, uiScale, scaledDrawList);
                 }
                 UiPostEffectRenderer.render(backend, backendDrawList, screenPostEffectBounds(), postEffect);
+                if (vanillaOnScreen) vanillaOnScreen = backend.vanillaSubmitted();
             }
         } finally {
             backend.profiler(UiProfiler.NOOP);
@@ -1151,6 +1160,7 @@ public class MinecraftWidgetScreen extends Screen {
             root.renderCached(cacheRenderContext);
         }
 
+        backend.beginCacheLayer();
         DrawList textureDrawList;
         if (profileDetails) {
             try (ProfileScope ignored = uiContext.profiler().scope("cache.scaleDrawList")) {
@@ -1176,6 +1186,8 @@ public class MinecraftWidgetScreen extends Screen {
                     RenderTargetOptions.COLOR_DEPTH);
         }
 
+        // Эффект на весь экран и так рисует через текстуру: там ванильные элементы не появятся в любом режиме.
+        vanillaOnScreen = backend.endCacheLayer() && postEffect.isNone();
         lastCachedRenderNanos = System.nanoTime();
         if (profileDetails) {
             try (ProfileScope ignored = uiContext.profiler().scope("cache.clearInvalidation")) {

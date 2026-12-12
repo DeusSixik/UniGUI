@@ -12,5 +12,9 @@ public final class UniGuiNeoForgeClient {
     public static void init() {
         UniGuiRuntime.install(new MinecraftUiRuntimeBackend());
         MinecraftRendererPlatformHook.set(new NeoForgeMinecraftRendererPlatformHook());
+        // Паки из папок uipacks/ всех модов (рядом с assets/).
+        java.util.List<java.nio.file.Path> roots = new java.util.ArrayList<>();
+        net.neoforged.fml.ModList.get().forEachModFile(file -> roots.add(file.getFilePath()));
+        dev.sixik.unigui.xaml.pack.UiPacks.useModPacks(roots);
     }
 }

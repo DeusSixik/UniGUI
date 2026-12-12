@@ -37,8 +37,6 @@ final class XamlReader {
         text.setLength(0);
     }
 
-    // ------------------------------------------------------------------ prolog / misc
-
     /**
      * Если рядом с текстом есть элементы или комментарии, пробельный текст между ними — это форматирование.
      */
@@ -68,8 +66,6 @@ final class XamlReader {
         if (!eof()) throw fail("Unexpected content after the root element", location());
         return new UiDocument(root, prolog);
     }
-
-    // ------------------------------------------------------------------ elements
 
     private void skipMisc(List<String> comments) {
         while (true) {
@@ -126,6 +122,7 @@ final class XamlReader {
                 selfClosing = true;
                 break;
             }
+            if (c == '<') throw fail("Tag <" + qualifiedName + "> is not closed with '>'", elementLocation);
             attributes.add(readAttribute(attributes));
         }
 
@@ -207,8 +204,6 @@ final class XamlReader {
         }
     }
 
-    // ------------------------------------------------------------------ attributes
-
     /**
      * Превращает дочерний {@code <Owner.Member>} в свойство родителя.
      */
@@ -253,8 +248,6 @@ final class XamlReader {
         }
         parent.set(new UiProperty(member, owner, value, UiProperty.Form.ELEMENT, child.location()));
     }
-
-    // ------------------------------------------------------------------ text
 
     private UiProperty toProperty(RawAttribute attribute, Scope scope) {
         String qualified = attribute.name;
@@ -314,11 +307,11 @@ final class XamlReader {
         SourceLocation at = location();
         String name = readName("attribute name");
         skipSpaces();
-        if (eof() || peek() != '=') throw fail("Expected '=' after attribute '" + name + "'", location());
+        if (eof() || peek() != '=') throw fail("Expected '=' after attribute '" + name + "'", at);
         advance();
         skipSpaces();
         if (eof() || (peek() != '"' && peek() != '\'')) {
-            throw fail("Attribute '" + name + "' value must be quoted", location());
+            throw fail("Attribute '" + name + "' value must be quoted", at);
         }
         for (RawAttribute other : existing) {
             if (other.name.equals(name)) throw fail("Duplicate attribute '" + name + "'", at);
@@ -332,7 +325,7 @@ final class XamlReader {
                 advance();
                 break;
             }
-            if (c == '<') throw fail("'<' is not allowed in attribute values", location());
+            if (c == '<') throw fail("'<' is not allowed in attribute values", at);
             if (c == '&') {
                 value.append(readEntity());
             } else if (c == '\r') {
@@ -363,8 +356,6 @@ final class XamlReader {
             }
         }
     }
-
-    // ------------------------------------------------------------------ low level
 
     private String readEntity() {
         SourceLocation at = location();

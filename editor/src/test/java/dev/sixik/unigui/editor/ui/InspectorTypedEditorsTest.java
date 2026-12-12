@@ -1,7 +1,7 @@
 package dev.sixik.unigui.editor.ui;
 
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.editor.EditorShell;
+import dev.sixik.unigui.editor.DocumentEditor;
 import dev.sixik.unigui.editor.XamlEditorDocument;
 import dev.sixik.unigui.widgets.containers.PanelWidget;
 import dev.sixik.unigui.widgets.display.Label;
@@ -26,7 +26,7 @@ final class InspectorTypedEditorsTest {
     private static final String SOURCE = "<VBox id=\"root\"><Label id=\"l\" text=\"Hi\"/><Button id=\"b\"/></VBox>";
 
     private EditorSession session;
-    private EditorShell shell;
+    private DocumentEditor shell;
 
     @BeforeEach
     void setUp() {
@@ -39,7 +39,7 @@ final class InspectorTypedEditorsTest {
     }
 
     private Widget inspector() {
-        Widget content = shell.dock().findPane(UiEditor.INSPECTOR).content();
+        Widget content = EditorPanes.pane(shell, UiEditor.INSPECTOR).content();
         applyAll(content);
         return content;
     }
@@ -91,7 +91,7 @@ final class InspectorTypedEditorsTest {
         assertEquals("#FF1000", field("inspector.color.color").text());
 
         field("inspector.color.color.a").text("128");
-        assertEquals("#80FF1000", label().attributeText("color", ""));
+        assertEquals("#FF100080", label().attributeText("color", ""));
     }
 
     @Test
@@ -130,18 +130,21 @@ final class InspectorTypedEditorsTest {
         project.addResource("textures/icons/sword.png", new byte[]{1});
         project.addResource("textures/bg.png", new byte[]{1});
         project.session("screens/main.xaml").replaceText("<VBox><Button id=\"b\"/></VBox>");
-        EditorShell editor = ProjectEditor.shell(project, null, null);
-        ProjectPanel panel = (ProjectPanel) editor.panel(ProjectEditor.PROJECT).orElseThrow();
-        editor.dock().findPane(ProjectEditor.PROJECT).content();
+        DocumentEditor editor = UiEditor.project(project, null, null);
+        ContentBrowser panel = (ContentBrowser) editor.panel(UiEditor.CONTENT).orElseThrow();
+        EditorPanes.pane(editor, UiEditor.CONTENT).content();
         panel.open("screens/main.xaml");
         EditorSession main = project.session("screens/main.xaml");
         main.select(main.document().root().children().get(0));
 
-        Widget inspector = editor.dock().findPane(UiEditor.INSPECTOR).content();
+        Widget inspector = EditorPanes.pane(editor, UiEditor.INSPECTOR).content();
         applyAll(inspector);
-        ComboBox combo = (ComboBox) find(inspector, "inspector.resource.hoverTexture");
-        assertNotNull(combo, "a texture property becomes a list of the project's textures");
-        combo.selectedIndex(2);
+        AssetField asset = (AssetField) find(inspector, "inspector.resource.hoverTexture");
+        assertNotNull(asset, "a texture property becomes a list of the project's textures");
+        asset.click();
+        assertEquals(List.of("bg.png", "icons/sword.png"), asset.picker().values());
+        asset.picker().search("swo");
+        ((dev.sixik.unigui.widgets.interaction.Button) asset.picker().row(0)).click();
         assertEquals("icons/sword.png", main.document().root().children().get(0).attributeText("hoverTexture", ""));
     }
 }

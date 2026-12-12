@@ -1,5 +1,8 @@
 package dev.sixik.unigui.widgets.interaction;
 
+import dev.sixik.unigui.api.core.FrameContext;
+import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.core.UIContext;
 import dev.sixik.unigui.api.docs.AiDoc;
 import dev.sixik.unigui.api.docs.WikiExample;
 import dev.sixik.unigui.api.docs.WikiLink;
@@ -8,9 +11,6 @@ import dev.sixik.unigui.api.docs.WikiPage;
 import dev.sixik.unigui.api.docs.WikiParameter;
 import dev.sixik.unigui.api.docs.WikiReturn;
 import dev.sixik.unigui.api.docs.WikiSection;
-import dev.sixik.unigui.api.core.InvalidationFlags;
-import dev.sixik.unigui.api.core.FrameContext;
-import dev.sixik.unigui.api.core.UIContext;
 import dev.sixik.unigui.api.editor.CommandManager;
 import dev.sixik.unigui.api.editor.KeyBinding;
 import dev.sixik.unigui.api.event.Event;
@@ -21,12 +21,14 @@ import dev.sixik.unigui.api.event.FocusGainedEvent;
 import dev.sixik.unigui.api.event.FocusLostEvent;
 import dev.sixik.unigui.api.event.KeyPressedEvent;
 import dev.sixik.unigui.api.event.PointerEvent;
+import dev.sixik.unigui.api.event.PointerExitedEvent;
 import dev.sixik.unigui.api.event.PointerMovedEvent;
 import dev.sixik.unigui.api.event.PointerPressedEvent;
 import dev.sixik.unigui.api.event.PointerReleasedEvent;
 import dev.sixik.unigui.api.event.ScrollEvent;
 import dev.sixik.unigui.api.event.TextChangedEvent;
 import dev.sixik.unigui.api.event.TextInputEvent;
+import dev.sixik.unigui.api.event.WidgetEvent;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.KeyModifiers;
 import dev.sixik.unigui.api.input.MouseCursor;
@@ -40,18 +42,19 @@ import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.RenderContext;
+import dev.sixik.unigui.api.style.Style;
+import dev.sixik.unigui.api.style.StyleKeys;
+import dev.sixik.unigui.api.style.WidgetState;
 import dev.sixik.unigui.api.text.FontFace;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.text.TextRun;
-import dev.sixik.unigui.api.style.StyleKeys;
-import dev.sixik.unigui.api.style.Style;
-import dev.sixik.unigui.api.style.WidgetState;
 import dev.sixik.unigui.api.widget.Visibility;
+import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.impl.text.TextEngine;
+import dev.sixik.unigui.widgets.WidgetStyles;
+import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
-import dev.sixik.unigui.impl.text.TextEngine;
-import dev.sixik.unigui.widgets.containers.Box;
-import dev.sixik.unigui.widgets.WidgetStyles;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -95,28 +98,44 @@ public class TextArea extends Box {
     protected static final float APPROX_CHAR_WIDTH = TextEngine.APPROX_CHAR_WIDTH;
     private static final float SCROLLBAR_SIZE = 3.0f;
     private static final float SCROLLBAR_MIN_THUMB = 8.0f;
+    /**
+     * Полоса у края поля, отданная прокрутке, когда она не лежит поверх текста.
+     */
+    private static final float SCROLLBAR_LANE = SCROLLBAR_SIZE + 2.0f;
     private static final MutableColor SCROLLBAR_TRACK = new MutableColor(0.0f, 0.0f, 0.0f, 0.24f);
     private static final MutableColor SCROLLBAR_THUMB = new MutableColor(0.55f, 0.62f, 0.72f, 0.72f);
+    private static final MutableColor SCROLLBAR_THUMB_ACTIVE = new MutableColor(0.72f, 0.79f, 0.90f, 1.0f);
+    /**
+     * На сколько полоса под указателем толще обычной и насколько шире её область нажатия со стороны текста.
+     */
+    private static final float SCROLLBAR_GROWTH = 2.0f;
 
     private final TextEditorModel editor = new TextEditorModel();
     private final MutableColor textColor = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
     private final MutableColor placeholderColor = new MutableColor(0.65f, 0.65f, 0.65f, 0.9f);
     private final MutableColor caretColor = new MutableColor(0.25f, 0.78f, 1.0f, 1.0f);
+    private final MutableColor selectionColor = new MutableColor(0.29f, 0.62f, 1.0f, 0.35f);
     private String placeholder = "";
     private FontFace font;
     private float pixelSize = TextRun.DEFAULT_PIXEL_SIZE;
     private float explicitLineHeight;
     private int visibleLines = 6;
     private float scrollStep = 16.0f;
-    /** Команда отмены последнего действия (по умолчанию Ctrl+Z). */
+    /**
+     * Команда отмены последнего действия (по умолчанию Ctrl+Z).
+     */
     public static final String COMMAND_UNDO = "text.undo";
-    /** Команда повтора отменённого действия (по умолчанию Ctrl+Y и Ctrl+Shift+Z). */
+    /**
+     * Команда повтора отменённого действия (по умолчанию Ctrl+Y и Ctrl+Shift+Z).
+     */
     public static final String COMMAND_REDO = "text.redo";
 
     private static final float CARET_BLINK_PERIOD_SECONDS = 1.0f;
     private static final long MULTI_CLICK_NANOS = 400_000_000L;
     private static final float MULTI_CLICK_DISTANCE = 4.0f;
-    /** Скорость автопрокрутки при выделении за краем поля: пикселей в секунду на пиксель выхода за край. */
+    /**
+     * Скорость автопрокрутки при выделении за краем поля: пикселей в секунду на пиксель выхода за край.
+     */
     private static final float AUTO_SCROLL_SPEED = 12.0f;
     private static final int SELECT_CHARS = 0;
     private static final int SELECT_WORDS = 1;
@@ -151,7 +170,9 @@ public class TextArea extends Box {
     private boolean metricsValid;
     private Object measuredMetricsSource;
     private RenderContext metricsContext;
-    /** true, если отображается не text() (placeholder), и строки берутся из ownLines. */
+    /**
+     * true, если отображается не text() (placeholder), и строки берутся из ownLines.
+     */
     private boolean usingOwnLines;
     private String ownDisplayText = "";
     private final TextLineIndex ownLines = new TextLineIndex();
@@ -160,8 +181,11 @@ public class TextArea extends Box {
     private float measuredTextWidth;
     private boolean visualOnlyTextChanges;
     private boolean readOnly;
+    private boolean overlayScrollBars = true;
     private boolean followCaretRequested = true;
     private ScrollDragAxis draggingScrollAxis = ScrollDragAxis.NONE;
+    private ScrollDragAxis hoveredScrollAxis = ScrollDragAxis.NONE;
+    private boolean selectionKeptWithoutFocus;
     private float scrollDragPointerOffsetPixels;
 
     public TextArea() {
@@ -181,6 +205,7 @@ public class TextArea extends Box {
         textColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         placeholderColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         caretColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
+        selectionColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         applyComponentStyleDefaults(WidgetStyles.TextArea.DEFAULT);
     }
 
@@ -427,6 +452,13 @@ public class TextArea extends Box {
         return caretColor;
     }
 
+    /**
+     * @return заливка выделенного текста; полупрозрачная, чтобы текст под ней читался
+     */
+    public MutableColor selectionColor() {
+        return selectionColor;
+    }
+
     public boolean visualOnlyTextChanges() {
         return visualOnlyTextChanges;
     }
@@ -436,6 +468,68 @@ public class TextArea extends Box {
         if (this.visualOnlyTextChanges == visualOnlyTextChanges) return this;
         this.visualOnlyTextChanges = visualOnlyTextChanges;
         return this;
+    }
+
+    /**
+     * @return {@code true}, если полосы прокрутки лежат поверх текста
+     */
+    public boolean overlayScrollBars() {
+        return overlayScrollBars;
+    }
+
+    /**
+     * @param overlayScrollBars {@code false} оставляет полосам прокрутки место справа и снизу, и текст они не закрывают
+     * @return это поле
+     */
+    @XamlProperty(value = "overlayScrollBars", category = "Behavior", defaultValue = "true", description = "Whether scrollbars float above the text without reserving space.")
+    public TextArea overlayScrollBars(boolean overlayScrollBars) {
+        if (this.overlayScrollBars == overlayScrollBars) return this;
+        this.overlayScrollBars = overlayScrollBars;
+        invalidate(InvalidationFlags.VISUAL);
+        return this;
+    }
+
+    /**
+     * @return остаётся ли выделение, когда поле теряет фокус
+     */
+    public boolean selectionKeptWithoutFocus() {
+        return selectionKeptWithoutFocus;
+    }
+
+    /**
+     * @param kept {@code true} оставляет выделение и показывает его без фокуса, например пока открыто меню поля
+     * @return это поле
+     */
+    public TextArea selectionKeptWithoutFocus(boolean kept) {
+        if (selectionKeptWithoutFocus == kept) return this;
+        selectionKeptWithoutFocus = kept;
+        invalidate(InvalidationFlags.VISUAL);
+        return this;
+    }
+
+    /**
+     * Над полосой прокрутки обычная стрелка, а не текстовый курсор.
+     */
+    @Override
+    public MouseCursor mouseCursorAt(float localX, float localY) {
+        MouseCursor cursor = super.mouseCursorAt(localX, localY);
+        if (cursor != MouseCursor.TEXT || selectingWithPointer) return cursor;
+        return draggingScrollAxis != ScrollDragAxis.NONE || hitScrollBar(localX, localY) != ScrollDragAxis.NONE
+                ? MouseCursor.DEFAULT : cursor;
+    }
+
+    private void hoverScrollBar(ScrollDragAxis axis) {
+        if (hoveredScrollAxis == axis) return;
+        hoveredScrollAxis = axis;
+        invalidate(InvalidationFlags.VISUAL);
+    }
+
+    private boolean scrollBarActive(ScrollDragAxis axis) {
+        return draggingScrollAxis == axis || draggingScrollAxis == ScrollDragAxis.NONE && hoveredScrollAxis == axis;
+    }
+
+    private float scrollbarLane() {
+        return overlayScrollBars ? 0.0f : SCROLLBAR_LANE;
     }
 
     public EventSubscription onTextChanged(EventListener<? super TextChangedEvent> listener) {
@@ -472,7 +566,7 @@ public class TextArea extends Box {
     public void handle(Event event) {
         if (visibility() != Visibility.VISIBLE || !enabled()) return;
         super.handle(event);
-        if (event.isCancelled()) return;
+        if (event.isCancelled() || fromChild(event)) return;
 
         if (event instanceof FocusGainedEvent) {
             setFocused(true);
@@ -485,11 +579,17 @@ public class TextArea extends Box {
             if (context != null) {
                 context.releasePointer(0, this);
             }
-            clearSelection();
+            if (!selectionKeptWithoutFocus) clearSelection();
             setFocused(false);
             return;
         }
         if (event instanceof PointerEvent pointerEvent && pointerEvent.phase() == EventPhase.CAPTURE) return;
+
+        if (event instanceof PointerExitedEvent) {
+            hoverScrollBar(ScrollDragAxis.NONE);
+        } else if (event instanceof PointerMovedEvent pointer && !selectingWithPointer) {
+            hoverScrollBar(hitScrollBar(localXFromRoot(pointer.rootX()), localYFromRoot(pointer.rootY())));
+        }
 
         if (event instanceof PointerMovedEvent pointer && draggingScrollAxis != ScrollDragAxis.NONE) {
             updateScrollBarDrag(pointer.rootX(), pointer.rootY());
@@ -606,6 +706,18 @@ public class TextArea extends Box {
         }
     }
 
+    /**
+     * @param event событие
+     * @return {@code true}, если оно пришло от виджета, вложенного в поле: тексту оно не предназначено
+     */
+    protected final boolean fromChild(Event event) {
+        if (!(event instanceof WidgetEvent widgetEvent)) return false;
+        Widget target = widgetEvent.target();
+        if (target == this) return false;
+        while (target != null && target != this) target = target.parent();
+        return target == this;
+    }
+
     @Override
     protected void renderContent(RenderContext context) {
         applyTheme();
@@ -643,11 +755,12 @@ public class TextArea extends Box {
         boolean showingPlaceholder = isShowingPlaceholder();
         draw.pushTextClip(viewportX, viewportY, viewportWidth, viewportHeight);
         try {
-            if (focused && hasSelection() && !showingPlaceholder) {
+            if ((focused || selectionKeptWithoutFocus) && hasSelection() && !showingPlaceholder) {
                 renderTextSelection(draw, viewportX, viewportY, viewportHeight, lineHeight);
             }
-            for (int line = firstVisibleLine(), last = lastVisibleLine(); line <= last; line++) {
-                float lineY = viewportY + line * lineHeight - verticalScrollPixels;
+            for (int row = firstVisibleRow(), last = lastVisibleRow(); row <= last; row++) {
+                int line = lineOfRow(row);
+                float lineY = viewportY + row * lineHeight - verticalScrollPixels;
                 if (lineLayouts.get(line).width <= 0.0f && lineEndOf(line) == lineStartOf(line)) continue;
                 drawTextLine(draw, line,
                         viewportX - horizontalScrollPixels,
@@ -660,7 +773,7 @@ public class TextArea extends Box {
                 int caretLine = displayLineOf(cursorIndex());
                 int localCursor = Math.max(0, Math.min(lineLength(caretLine), cursorIndex() - lineStartOf(caretLine)));
                 float caretX = viewportX + prefixWidth(caretLine, localCursor) - horizontalScrollPixels;
-                float caretY = viewportY + caretLine * lineHeight - verticalScrollPixels;
+                float caretY = viewportY + rowOfLine(caretLine) * lineHeight - verticalScrollPixels;
                 draw.rect(caretX,
                         caretY,
                         1.0f,
@@ -677,10 +790,11 @@ public class TextArea extends Box {
         int selectionStart = Math.min(selectionStart(), selectionEnd());
         int selectionEnd = Math.max(selectionStart(), selectionEnd());
         int lineCount = displayLineCount();
-        int first = Math.max(firstVisibleLine(), displayLineOf(selectionStart));
-        int last = Math.min(lastVisibleLine(), displayLineOf(selectionEnd));
-        for (int line = first; line <= last; line++) {
-            float lineY = viewportY + line * lineHeight - verticalScrollPixels;
+        int first = Math.max(firstVisibleRow(), rowOfLine(displayLineOf(selectionStart)));
+        int last = Math.min(lastVisibleRow(), rowOfLine(displayLineOf(selectionEnd)));
+        for (int row = first; row <= last; row++) {
+            int line = lineOfRow(row);
+            float lineY = viewportY + row * lineHeight - verticalScrollPixels;
             int start = lineStartOf(line);
             int end = lineEndOf(line);
 
@@ -708,32 +822,37 @@ public class TextArea extends Box {
                     lineY,
                     Math.max(1.0f, selectionEndX - selectionX),
                     lineHeight,
-                    Paint.fill(caretColor));
+                    Paint.fill(selectionColor));
         }
     }
 
     private void renderTextScrollbars(DrawScope draw, float viewportX, float viewportY,
                                       float viewportWidth, float viewportHeight, float lineHeight) {
-        float contentHeight = displayLineCount() * lineHeight;
+        float contentHeight = rowCount() * lineHeight;
         float maxY = Math.max(0.0f, contentHeight - viewportHeight);
         float maxX = Math.max(0.0f, measuredTextWidth - viewportWidth);
         if (maxY > 0.0f && viewportHeight > 0.0f) {
-            float trackX = viewportX + Math.max(0.0f, viewportWidth - SCROLLBAR_SIZE);
+            float trackX = layoutBounds().x() + verticalScrollbarLocalX();
             float thumbHeight = Math.max(SCROLLBAR_MIN_THUMB,
                     viewportHeight * Math.min(1.0f, viewportHeight / Math.max(viewportHeight, contentHeight)));
             float thumbTravel = Math.max(1.0f, viewportHeight - thumbHeight);
             float thumbY = viewportY + thumbTravel * Math.min(1.0f, verticalScrollPixels / maxY);
-            draw.rect(trackX, viewportY, SCROLLBAR_SIZE, viewportHeight, Paint.fill(SCROLLBAR_TRACK));
-            draw.rect(trackX, thumbY, SCROLLBAR_SIZE, thumbHeight, Paint.fill(SCROLLBAR_THUMB));
+            boolean active = scrollBarActive(ScrollDragAxis.VERTICAL);
+            float size = SCROLLBAR_SIZE + (active ? SCROLLBAR_GROWTH : 0.0f);
+            draw.rect(trackX, viewportY, size, viewportHeight, Paint.fill(SCROLLBAR_TRACK));
+            draw.rect(trackX, thumbY, size, thumbHeight, Paint.fill(active ? SCROLLBAR_THUMB_ACTIVE : SCROLLBAR_THUMB));
+            renderScrollMarks(draw, trackX, viewportY, size, viewportHeight);
         }
         if (maxX > 0.0f && viewportWidth > 0.0f) {
-            float trackY = viewportY + Math.max(0.0f, viewportHeight - SCROLLBAR_SIZE);
+            float trackY = layoutBounds().y() + horizontalScrollbarLocalY();
             float thumbWidth = Math.max(SCROLLBAR_MIN_THUMB,
                     viewportWidth * Math.min(1.0f, viewportWidth / Math.max(viewportWidth, measuredTextWidth)));
             float thumbTravel = Math.max(1.0f, viewportWidth - thumbWidth);
             float thumbX = viewportX + thumbTravel * Math.min(1.0f, horizontalScrollPixels / maxX);
-            draw.rect(viewportX, trackY, viewportWidth, SCROLLBAR_SIZE, Paint.fill(SCROLLBAR_TRACK));
-            draw.rect(thumbX, trackY, thumbWidth, SCROLLBAR_SIZE, Paint.fill(SCROLLBAR_THUMB));
+            boolean active = scrollBarActive(ScrollDragAxis.HORIZONTAL);
+            float size = SCROLLBAR_SIZE + (active ? SCROLLBAR_GROWTH : 0.0f);
+            draw.rect(viewportX, trackY, viewportWidth, size, Paint.fill(SCROLLBAR_TRACK));
+            draw.rect(thumbX, trackY, thumbWidth, size, Paint.fill(active ? SCROLLBAR_THUMB_ACTIVE : SCROLLBAR_THUMB));
         }
     }
 
@@ -743,6 +862,18 @@ public class TextArea extends Box {
      * @param draw область рисования поля без клипа текста
      */
     protected void renderTextBackground(DrawScope draw) {
+    }
+
+    /**
+     * Рисует отметки поверх вертикальной полосы прокрутки, пока она видна. По умолчанию ничего не рисует.
+     *
+     * @param draw   область рисования поля
+     * @param x      левый край полосы
+     * @param y      верх полосы
+     * @param width  ширина полосы
+     * @param height высота полосы; строка экрана {@code r} из {@link #rowCount()} лежит на {@code y + r * height / rowCount()}
+     */
+    protected void renderScrollMarks(DrawScope draw, float x, float y, float width, float height) {
     }
 
     /**
@@ -770,10 +901,17 @@ public class TextArea extends Box {
      * @return номер строки с нуля
      */
     protected int firstVisibleLine() {
+        return lineOfRow(firstVisibleRow());
+    }
+
+    /**
+     * @return первая видимая строка экрана, хотя бы касающаяся области текста, с нуля
+     */
+    protected int firstVisibleRow() {
         ensureLineMetrics();
         float lineHeight = Math.max(1.0f, effectiveLineHeight());
-        int line = (int) Math.ceil(verticalScrollPixels / lineHeight - 1.0f);
-        return clamp(line, 0, displayLineCount() - 1);
+        int row = (int) Math.ceil(verticalScrollPixels / lineHeight - 1.0f);
+        return clamp(row, 0, rowCount() - 1);
     }
 
     /**
@@ -782,10 +920,51 @@ public class TextArea extends Box {
      * @return номер строки с нуля
      */
     protected int lastVisibleLine() {
+        return lineOfRow(lastVisibleRow());
+    }
+
+    /**
+     * @return последняя видимая строка экрана, хотя бы касающаяся области текста, с нуля
+     */
+    protected int lastVisibleRow() {
         ensureLineMetrics();
         float lineHeight = Math.max(1.0f, effectiveLineHeight());
-        int line = (int) Math.floor((verticalScrollPixels + textViewportHeight()) / lineHeight);
-        return clamp(line, 0, displayLineCount() - 1);
+        int row = (int) Math.floor((verticalScrollPixels + textViewportHeight()) / lineHeight);
+        return clamp(row, 0, rowCount() - 1);
+    }
+
+    /**
+     * Строки на экране. Наследник может спрятать строки текста (свернуть блок); тогда строк экрана меньше, чем строк
+     * текста, и все расчёты высоты, прокрутки и навигации идут по ним.
+     *
+     * @return число строк экрана, не меньше 1
+     */
+    protected int rowCount() {
+        return displayLineCount();
+    }
+
+    /**
+     * @param line строка текста с нуля
+     * @return строка экрана, на которой она видна; у спрятанной — строка, за которой она спрятана
+     */
+    protected int rowOfLine(int line) {
+        return line;
+    }
+
+    /**
+     * @param row строка экрана с нуля
+     * @return строка текста, которая на ней видна
+     */
+    protected int lineOfRow(int row) {
+        return row;
+    }
+
+    /**
+     * @param line строка текста с нуля
+     * @return {@code true}, если строка спрятана и не рисуется
+     */
+    protected final boolean lineHidden(int line) {
+        return lineOfRow(rowOfLine(line)) != line;
     }
 
     protected String displayText() {
@@ -821,11 +1000,11 @@ public class TextArea extends Box {
     }
 
     protected float textViewportWidth() {
-        return Math.max(0.0f, layoutBounds().width() - leftTextPadding() - rightTextPadding());
+        return Math.max(0.0f, layoutBounds().width() - leftTextPadding() - rightTextPadding() - scrollbarLane());
     }
 
     protected float textViewportHeight() {
-        return Math.max(0.0f, layoutBounds().height() - topTextPadding() - bottomTextPadding());
+        return Math.max(0.0f, layoutBounds().height() - topTextPadding() - bottomTextPadding() - scrollbarLane());
     }
 
     protected void copySelection() {
@@ -873,7 +1052,9 @@ public class TextArea extends Box {
         rebuildLineMetrics();
     }
 
-    /** Сбрасывает кэш строк и ширин глифов; следующий доступ перестроит его целиком. */
+    /**
+     * Сбрасывает кэш строк и ширин глифов; следующий доступ перестроит его целиком.
+     */
     protected void clearLineMetrics() {
         metricsValid = false;
         glyphWidths.clear();
@@ -985,7 +1166,25 @@ public class TextArea extends Box {
         return width;
     }
 
+    /**
+     * @return ширина табуляции в пробелах
+     */
+    protected int tabColumns() {
+        return 4;
+    }
+
+    /**
+     * Шрифты не знают ширины табуляции, поэтому рисуется она пробелами.
+     *
+     * @param text часть строки
+     * @return она же с пробелами вместо табуляций
+     */
+    protected final String drawnText(String text) {
+        return text.indexOf('\t') < 0 ? text : text.replace("\t", " ".repeat(tabColumns()));
+    }
+
     private float glyphWidth(int codePoint) {
+        if (codePoint == '\t') return glyphWidth(' ') * tabColumns();
         float cached = glyphWidths.get(codePoint);
         if (!Float.isNaN(cached)) return cached;
         float width = TextEngine.measureLineWidth(metricsContext, richText(new String(Character.toChars(codePoint))));
@@ -1086,7 +1285,7 @@ public class TextArea extends Box {
         ensureLineMetrics();
         LineLayout layout = lineLayouts.get(clamp(line, 0, lineLayouts.size() - 1));
         if (layout.richText == null) {
-            layout.richText = richText(lineText(line));
+            layout.richText = richText(drawnText(lineText(line)));
         }
         return layout.richText;
     }
@@ -1109,7 +1308,7 @@ public class TextArea extends Box {
             horizontalScrollPixels = caretX;
         }
 
-        float lineTop = line * lineHeight;
+        float lineTop = rowOfLine(line) * lineHeight;
         float lineBottom = lineTop + lineHeight;
         float viewportHeight = textViewportHeight();
         if (viewportHeight <= 0.0f || contentHeight() <= viewportHeight) {
@@ -1124,29 +1323,39 @@ public class TextArea extends Box {
         verticalScrollPixels = clamp(verticalScrollPixels, 0.0f, maxScrollY());
     }
 
-    private int indexAtLocal(float localX, float localY) {
+    /**
+     * @return контекст последнего кадра, по которому меряется текст, или {@code null} до первого кадра
+     */
+    protected final RenderContext metricsContext() {
+        return metricsContext;
+    }
+
+    protected int indexAtLocal(float localX, float localY) {
         updateLineMetrics(null);
         float lineHeight = effectiveLineHeight();
-        int lineIndex = (int) Math.floor((localY - topTextPadding() + verticalScrollPixels) / Math.max(1.0f, lineHeight));
-        lineIndex = clamp(lineIndex, 0, displayLineCount() - 1);
+        int row = (int) Math.floor((localY - topTextPadding() + verticalScrollPixels) / Math.max(1.0f, lineHeight));
+        int lineIndex = lineOfRow(clamp(row, 0, rowCount() - 1));
         float x = Math.max(0.0f, localX - leftTextPadding() + horizontalScrollPixels);
         return indexAtLineX(lineIndex, x);
     }
 
+    /**
+     * Полоса тонкая, поэтому нажимается вся область от неё до края поля и немного со стороны текста.
+     */
     private ScrollDragAxis hitScrollBar(float localX, float localY) {
         updateLineMetrics(null);
         if (verticalScrollbarVisible()
-                && localX >= verticalScrollbarLocalX()
-                && localX <= verticalScrollbarLocalX() + SCROLLBAR_SIZE
-                && localY >= topTextPadding()
+                && localX >= verticalScrollbarLocalX() - (overlayScrollBars ? 0.0f : SCROLLBAR_GROWTH)
+                && localX <= layoutBounds().width()
+                && localY >= 0.0f
                 && localY <= topTextPadding() + textViewportHeight()) {
             return ScrollDragAxis.VERTICAL;
         }
         if (horizontalScrollbarVisible()
                 && localX >= leftTextPadding()
                 && localX <= leftTextPadding() + textViewportWidth()
-                && localY >= horizontalScrollbarLocalY()
-                && localY <= horizontalScrollbarLocalY() + SCROLLBAR_SIZE) {
+                && localY >= horizontalScrollbarLocalY() - (overlayScrollBars ? 0.0f : SCROLLBAR_GROWTH)
+                && localY <= layoutBounds().height()) {
             return ScrollDragAxis.HORIZONTAL;
         }
         return ScrollDragAxis.NONE;
@@ -1214,11 +1423,11 @@ public class TextArea extends Box {
     }
 
     private float verticalScrollbarLocalX() {
-        return leftTextPadding() + Math.max(0.0f, textViewportWidth() - SCROLLBAR_SIZE);
+        return leftTextPadding() + Math.max(0.0f, textViewportWidth() + scrollbarLane() - SCROLLBAR_SIZE);
     }
 
     private float horizontalScrollbarLocalY() {
-        return topTextPadding() + Math.max(0.0f, textViewportHeight() - SCROLLBAR_SIZE);
+        return topTextPadding() + Math.max(0.0f, textViewportHeight() + scrollbarLane() - SCROLLBAR_SIZE);
     }
 
     private float verticalScrollbarThumbHeight() {
@@ -1431,7 +1640,7 @@ public class TextArea extends Box {
         if (!Float.isFinite(desiredCursorXPixels)) {
             desiredCursorXPixels = prefixWidth(current, cursorIndex() - lineStartOf(current));
         }
-        int targetLineIndex = clamp(current + lineDelta, 0, displayLineCount() - 1);
+        int targetLineIndex = lineOfRow(clamp(rowOfLine(current) + lineDelta, 0, rowCount() - 1));
         int targetIndex = indexAtLineX(targetLineIndex, desiredCursorXPixels);
         moveCursor(targetIndex, extendSelection, true);
     }
@@ -1463,7 +1672,9 @@ public class TextArea extends Box {
         insertText(typed);
     }
 
-    /** Вставляет перевод строки. Наследники переопределяют метод для автоотступа. */
+    /**
+     * Вставляет перевод строки. Наследники переопределяют метод для автоотступа.
+     */
     protected void insertNewline() {
         insertText("\n");
     }
@@ -1558,7 +1769,9 @@ public class TextArea extends Box {
         return editor.hasSelection() ? editor.selectionAnchor() : cursorIndex();
     }
 
-    /** @return история правок поля */
+    /**
+     * @return история правок поля
+     */
     public TextHistory history() {
         return history;
     }
@@ -1735,7 +1948,9 @@ public class TextArea extends Box {
         }
     }
 
-    /** Прокручивает поле, пока указатель при выделении находится за краем области текста. */
+    /**
+     * Прокручивает поле, пока указатель при выделении находится за краем области текста.
+     */
     private void autoScrollSelection(float delta) {
         float left = leftTextPadding();
         float top = topTextPadding();
@@ -1750,7 +1965,9 @@ public class TextArea extends Box {
         extendPointerSelection();
     }
 
-    /** @return {@code true}, если каретка в текущей фазе мигания видна */
+    /**
+     * @return {@code true}, если каретка в текущей фазе мигания видна
+     */
     public boolean caretVisible() {
         return caretVisible;
     }
@@ -1762,7 +1979,7 @@ public class TextArea extends Box {
     }
 
     protected float textIndexY(int index) {
-        return textViewportY() + displayLineOf(index) * effectiveLineHeight() - verticalScrollPixels;
+        return textViewportY() + rowOfLine(displayLineOf(index)) * effectiveLineHeight() - verticalScrollPixels;
     }
 
     protected float textRangeWidth(int startIndex, int endIndex) {
@@ -1815,7 +2032,7 @@ public class TextArea extends Box {
     }
 
     protected float contentHeight() {
-        return displayLineCount() * effectiveLineHeight();
+        return rowCount() * effectiveLineHeight();
     }
 
     protected float maxScrollX() {
@@ -1865,7 +2082,9 @@ public class TextArea extends Box {
         VERTICAL
     }
 
-    /** Кэш одной строки: ширина всегда, остальное лениво. */
+    /**
+     * Кэш одной строки: ширина всегда, остальное лениво.
+     */
     private static final class LineLayout {
         final float width;
         float[] prefixWidths;
@@ -1877,7 +2096,9 @@ public class TextArea extends Box {
         }
     }
 
-    /** Ширины глифов текущего шрифта и backend'а: массив для частых символов, таблица для остальных. */
+    /**
+     * Ширины глифов текущего шрифта и backend'а: массив для частых символов, таблица для остальных.
+     */
     private static final class GlyphWidths {
         private static final int DIRECT = 256;
         private final float[] direct = new float[DIRECT];

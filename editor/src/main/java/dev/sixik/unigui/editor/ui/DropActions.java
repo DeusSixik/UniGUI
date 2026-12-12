@@ -32,7 +32,7 @@ final class DropActions {
             return UiEdits.insertInto(session, type, target).isPresent();
         }
         if (payload.matchesType(NODE_TYPE) && payload.data() instanceof UiNode node) {
-            return UiEdits.moveOnto(session, node, target);
+            return UiEdits.moveAllOnto(session, node, target);
         }
         return false;
     }

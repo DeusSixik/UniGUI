@@ -97,6 +97,18 @@ public final class MinecraftGuiRenderBackend implements RenderBackend, UiPostEff
     private float activeRenderTargetScaleY = 1.0f;
     private float nestedClipCoordinateScale = 1.0f;
     private float lastFrameGpuMillis = -1.0f;
+    /**
+     * Вложенность offscreen-целей: единица — сама цель, в которую рисует экран.
+     */
+    private int targetDepth;
+    private boolean cacheLayer;
+    private boolean cacheLayerNeedsScreen;
+    private boolean vanillaSubmitted;
+    /**
+     * Сущности превью по типу: модель рисуется каждый кадр, а создавать её каждый раз дорого.
+     */
+    private final java.util.Map<EntityType<?>, LivingEntity> previewEntities = new java.util.HashMap<>();
+    private net.minecraft.world.level.Level previewLevel;
 
     public MinecraftGuiRenderBackend(GuiGraphicsExtractor graphics) {
         this(graphics, Minecraft.getInstance(), SimpleDrawBatcher.INSTANCE);
@@ -256,6 +268,32 @@ public final class MinecraftGuiRenderBackend implements RenderBackend, UiPostEff
         clearScissorStack();
         pollGpuTimer();
         fastItemRenderer.beginFrame();
+        vanillaSubmitted = false;
+    }
+
+    /**
+     * Начинает запись экрана в кэш-текстуру. Ванильные элементы в неё не попадают, поэтому бэкенд запоминает,
+     * встретились ли они.
+     */
+    void beginCacheLayer() {
+        cacheLayer = true;
+        cacheLayerNeedsScreen = false;
+    }
+
+    /**
+     * @return {@code true}, если в кэш-текстуру не попали предметы, сущности или подсказки: такой экран надо рисовать
+     * сразу в окно
+     */
+    boolean endCacheLayer() {
+        cacheLayer = false;
+        return cacheLayerNeedsScreen;
+    }
+
+    /**
+     * @return {@code true}, если в этом кадре в очередь GUI ушёл хотя бы один ванильный элемент
+     */
+    boolean vanillaSubmitted() {
+        return vanillaSubmitted;
     }
 
     public float lastFrameGpuMillis() {
@@ -396,7 +434,14 @@ public final class MinecraftGuiRenderBackend implements RenderBackend, UiPostEff
      * Проверяет, можно ли сейчас отправить ванильный элемент: только при рисовании на экран, не в offscreen-цель.
      */
     private boolean canSubmitVanilla() {
-        if (activeRenderTarget == null && (!UiGpu.hasTarget() || UiLayerCompositor.drawingToScreen())) return true;
+        if (activeRenderTarget == null && (!UiGpu.hasTarget() || UiLayerCompositor.drawingToScreen())) {
+            vanillaSubmitted = true;
+            return true;
+        }
+        if (cacheLayer && targetDepth == 1) {
+            cacheLayerNeedsScreen = true; // экран нарисует себя заново, уже без кэш-текстуры
+            return false;
+        }
         if (!offscreenVanillaWarned) {
             offscreenVanillaWarned = true;
             LOGGER.warn("UniGUI: vanilla items/tooltips/entities cannot be drawn into offscreen targets on Minecraft 26.1; skipped");
@@ -461,7 +506,7 @@ public final class MinecraftGuiRenderBackend implements RenderBackend, UiPostEff
                                        float mouseX, float mouseY, float opacity) {
         if (entityType == null || minecraft.level == null || size <= 0.0f) return false;
         if (!canSubmitVanilla()) return false;
-        LivingEntity entity = MinecraftClientCompat.previewEntity(entityType, minecraft.level);
+        LivingEntity entity = previewEntity(entityType);
         if (entity == null) return false;
 
         // Picture-in-picture не учитывает позу extractor'а: прямоугольник, масштаб и курсор переводятся
@@ -479,6 +524,22 @@ public final class MinecraftGuiRenderBackend implements RenderBackend, UiPostEff
         graphics.submitClippedInGuiSpace(extractor -> MinecraftEntityPreviewCompat.render(extractor, x0, y0, x1, y1,
                 entityScale, mouse.x(), mouse.y(), entity));
         return true;
+    }
+
+    private LivingEntity previewEntity(EntityType<? extends LivingEntity> type) {
+        if (previewLevel != minecraft.level) {
+            previewEntities.clear();
+            previewLevel = minecraft.level;
+        }
+        if (previewEntities.containsKey(type)) return previewEntities.get(type);
+        LivingEntity entity = null;
+        try {
+            entity = MinecraftClientCompat.previewEntity(type, minecraft.level);
+        } catch (RuntimeException broken) {
+            LOGGER.warn("UniGUI: cannot create a preview of {}: {}", type, broken.toString());
+        }
+        previewEntities.put(type, entity);
+        return entity;
     }
 
     @Override
@@ -736,9 +797,11 @@ public final class MinecraftGuiRenderBackend implements RenderBackend, UiPostEff
         UiGpu.pushTarget(target.beginWrite(),
                 Math.max(1.0f, target.width() / activeRenderTargetScaleX),
                 Math.max(1.0f, target.height() / activeRenderTargetScaleY));
+        targetDepth++;
         try {
             renderBatches(drawList);
         } finally {
+            targetDepth--;
             clearScissorStack();
             UiGpu.popTarget();
             activeRenderTarget = previousTarget;
@@ -909,6 +972,8 @@ public final class MinecraftGuiRenderBackend implements RenderBackend, UiPostEff
             sceneRenderer = null;
         }
         textureBindings.clear();
+        previewEntities.clear();
+        previewLevel = null;
         fastItemRenderer.close();
         shapeBatchRenderer.close();
         shaderQuadRenderer.close();

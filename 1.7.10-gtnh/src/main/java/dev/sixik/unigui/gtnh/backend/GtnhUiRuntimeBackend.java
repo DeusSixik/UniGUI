@@ -40,6 +40,11 @@ public final class GtnhUiRuntimeBackend implements UniGuiBackend {
         Keyboard::areRepeatEventsEnabled, Keyboard::enableRepeatEvents));
 
     @Override
+    public dev.sixik.unigui.api.input.ClipboardService clipboard() {
+        return new GtnhClipboardService();
+    }
+
+    @Override
     public void openScreen(UniScreen screen) {
         Objects.requireNonNull(screen, "screen");
         Minecraft minecraft = Minecraft.getMinecraft();

@@ -14,11 +14,20 @@ import java.util.Optional;
 final class ComponentView {
     /** Вид записи пользовательского события; остальные совпадают с именами элементов контракта. */
     static final String CUSTOM = "Custom";
+    /** Вид записи именованного виджета; сам виджет показывает инспектор, как обычный выбранный узел. */
+    static final String WIDGET = "Widget";
+    /** Вид записи функции графа. */
+    static final String FUNCTION = "Function";
+    /** Вид записи анимации. */
+    static final String ANIMATION = "Animation";
+    /** Вид записи локальной переменной открытой функции. */
+    static final String LOCAL = "Local";
 
     /**
      * Запись панели контракта.
      *
-     * @param kind {@code Param}, {@code Var}, {@code Event} или {@link #CUSTOM}
+     * @param kind {@code Param}, {@code Var}, {@code Event}, {@link #CUSTOM}, {@link #WIDGET}, {@link #FUNCTION},
+     *             {@link #LOCAL} или {@link #ANIMATION}
      * @param name имя
      */
     record Entry(String kind, String name) {
@@ -26,10 +35,26 @@ final class ComponentView {
 
     private final List<Runnable> listeners = new ArrayList<>();
     private final List<Runnable> entryListeners = new ArrayList<>();
+    private final List<Runnable> revealListeners = new ArrayList<>();
+    private String revealing;
+    private final List<Runnable> graphListeners = new ArrayList<>();
+    private String graph = "";
     private Entry entry;
+    private final AnimationView animation = new AnimationView();
+    private final OutputLog log = new OutputLog();
     private String problem = "";
     private ComponentPreview preview;
     private ComponentPreview running;
+
+    /** @return правимая анимация и показанный её момент */
+    AnimationView animation() {
+        return animation;
+    }
+
+    /** @return журнал запусков; один на всё окно */
+    OutputLog log() {
+        return log;
+    }
 
     /** @return предпросмотр компонента или пусто, если открыт не компонент */
     Optional<ComponentPreview> preview() {
@@ -82,6 +107,67 @@ final class ComponentView {
      */
     void onEntry(Runnable listener) {
         entryListeners.add(listener);
+    }
+
+    /** @return показанный граф: имя функции или пустая строка для графа событий */
+    String graph() {
+        return graph;
+    }
+
+    /**
+     * Переключает полотно на другой граф документа.
+     *
+     * @param name имя функции или пустая строка
+     */
+    void graph(String name) {
+        if (graph.equals(name)) return;
+        this.graph = name;
+        for (Runnable listener : List.copyOf(graphListeners)) listener.run();
+    }
+
+    /**
+     * @param listener вызывается при смене показанного графа
+     */
+    void onGraph(Runnable listener) {
+        graphListeners.add(listener);
+    }
+
+    /**
+     * Просит показать ноду в графе функции или событий.
+     *
+     * @param graphName имя функции или пустая строка
+     * @param nodeId    идентификатор ноды
+     */
+    void reveal(String graphName, String nodeId) {
+        graph(graphName);
+        reveal(nodeId);
+    }
+
+    /**
+     * Просит граф показать ноду. Полотно может быть ещё не построено или скрыто: просьба ждёт, пока его покажут.
+     *
+     * @param nodeId идентификатор ноды
+     */
+    void reveal(String nodeId) {
+        this.revealing = nodeId;
+        for (Runnable listener : List.copyOf(revealListeners)) listener.run();
+    }
+
+    /** @return нода, которую граф ещё не показал */
+    Optional<String> revealing() {
+        return Optional.ofNullable(revealing);
+    }
+
+    /** Граф показал ноду. */
+    void revealed() {
+        this.revealing = null;
+    }
+
+    /**
+     * @param listener вызывается, когда просят показать ноду
+     */
+    void onReveal(Runnable listener) {
+        revealListeners.add(listener);
     }
 
     /** @return копия, запущенная по Play, или пусто: только в неё отправляются события */

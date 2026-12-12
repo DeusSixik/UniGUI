@@ -30,6 +30,7 @@ public final class Preview implements AutoCloseable {
     private List<Map.Entry<UiNode, Widget>> order = List.of();
     private String error = "";
     private boolean closed;
+
     /**
      * Создаёт предпросмотр.
      *
@@ -91,6 +92,13 @@ public final class Preview implements AutoCloseable {
      */
     public Optional<Widget> root() {
         return screen == null ? Optional.empty() : Optional.of(screen.root());
+    }
+
+    /**
+     * @return показанный экран вместе с его настройками масштаба или пусто, если ничего не показано
+     */
+    public Optional<LoadedScreen<Widget>> screen() {
+        return Optional.ofNullable(screen);
     }
 
     /**

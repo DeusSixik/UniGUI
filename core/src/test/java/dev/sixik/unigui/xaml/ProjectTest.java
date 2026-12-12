@@ -391,4 +391,39 @@ final class ProjectTest {
         while (project.undo()) undone++;
         assertEquals(Project.HISTORY_LIMIT, undone);
     }
+
+    @Test
+    void screensSeeTheComponentsOfTheirOwnProjectWithoutInstallingThem() {
+        Project project = Project.create(new PackManifest("live", "1", "Live", ""));
+        project.createComponent("LiveCard");
+        project.createScreen("main");
+        EditorSession screen = project.session("screens/main.xaml");
+        assertTrue(screen.schema().contains(UiName.of("LiveCard")));
+        assertFalse(Xaml.defaultSchema().contains(UiName.of("LiveCard")), "the running game is not affected");
+
+        EditorSession card = project.session("components/liveCard.xaml");
+        assertTrue(card.apply(dev.sixik.unigui.xaml.component.ContractEdits.addParam(card.document().root(), "Title", "string", "Hi")));
+        assertTrue(screen.schema().type("LiveCard").orElseThrow().property("Title").isPresent(), "unsaved edits are visible");
+        card.replaceText("<Component");
+        assertTrue(screen.schema().contains(UiName.of("LiveCard")), "a half-typed component keeps its last working form");
+        project.delete("components/liveCard.xaml");
+        assertFalse(screen.schema().contains(UiName.of("LiveCard")));
+    }
+
+    @Test
+    void savingRemovesRenamedAndDeletedFilesButNotForeignOnes(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder)
+            throws java.io.IOException {
+        Project project = Project.create(new PackManifest("disk", "1", "Disk", ""));
+        project.createScreen("menu");
+        project.createScreen("old");
+        project.save(folder);
+        java.nio.file.Files.writeString(folder.resolve("notes.txt"), "mine");
+
+        assertEquals("", project.rename("screens/menu.xaml", "Menu"));
+        project.delete("screens/old.xaml");
+        project.save(folder);
+        assertEquals(List.of("screens/Menu.xaml"), Project.open(folder).entries(Project.Kind.SCREEN).stream()
+                .map(Project.Entry::path).toList());
+        assertTrue(java.nio.file.Files.exists(folder.resolve("notes.txt")));
+    }
 }

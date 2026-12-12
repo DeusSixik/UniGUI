@@ -55,9 +55,16 @@ public final class ElementListEdit {
             return new Rejected(label, failure.getMessage());
         }
         UiProperty after = new UiProperty(before == null ? UiName.of(member) : before.name(),
-                before == null ? root.type() : before.owner(), new UiValue.Elements(items),
+                before == null ? ownerOf(root, owner) : before.owner(), new UiValue.Elements(items),
                 UiProperty.Form.ELEMENT, before == null ? null : before.location());
         return new Swap(root, label, before, after, check, mergeKey);
+    }
+
+    /**
+     * Имя владельца берётся из запроса: правку могут собрать до того, как корень получит нужный тип.
+     */
+    private static UiName ownerOf(UiNode root, String owner) {
+        return root.type().local().equals(owner) ? root.type() : UiName.of(root.type().namespace(), owner);
     }
 
     private static Optional<UiProperty> find(UiNode root, String owner, String member) {

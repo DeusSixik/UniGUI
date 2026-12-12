@@ -1,6 +1,7 @@
 package dev.sixik.unigui.editorkit;
 
 import dev.sixik.unigui.api.editor.CommandManager;
+import dev.sixik.unigui.api.editor.KeyBinding;
 import dev.sixik.unigui.api.input.InputHandle;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.KeyModifiers;
@@ -99,6 +100,43 @@ class EditorShellTest {
     }
 
     @Test
+    void switchLayout_keepsTheArrangementOfEachLayout() {
+        EditorShell shell = EditorShell.builder()
+                .panel(new EditorShell.Panel("main", "Main", EditorWorkspace.Slot.CENTER, overlay -> new Box()))
+                .panel(new EditorShell.Panel("inspect", "Inspector", EditorWorkspace.Slot.RIGHT, overlay -> new Box()))
+                .layout("First", () -> new EditorLayout().center("main").build())
+                .layout("Second", () -> new EditorLayout().center("inspect").build())
+                .build();
+        shell.openPanel("inspect");
+        shell.switchLayout("Second");
+        assertNull(shell.dock().findPane("main"));
+        shell.switchLayout("First");
+        assertTrue(shell.isOpen("inspect"), "the panel opened by the user is still there");
+
+        shell.applyLayout("First");
+        assertFalse(shell.isOpen("inspect"), "applying a layout resets it");
+        shell.switchLayout("Second");
+        shell.switchLayout("First");
+        assertFalse(shell.isOpen("inspect"));
+        assertThrows(IllegalArgumentException.class, () -> shell.switchLayout("Third"));
+    }
+
+    @Test
+    void documentBar_liesBetweenTheMenuAndTheWorkspace() {
+        Box bar = new Box();
+        bar.layout(style -> style.widthPercent(100.0f).height(20.0f));
+        EditorShell shell = EditorShell.builder().title("Test")
+                .panel(new EditorShell.Panel("main", "Main", EditorWorkspace.Slot.CENTER, overlay -> new Box()))
+                .layout("Default", () -> new EditorLayout().center("main").build())
+                .documentBar(owner -> bar)
+                .build();
+        layoutMenus(shell);
+        assertTrue(bar.layoutBounds().y() >= shell.theme().menuBarHeight(), "below the menu");
+        assertEquals(600.0f, bar.layoutBounds().width(), 0.5f);
+        assertTrue(shell.dock().layoutBounds().y() >= bar.layoutBounds().y() + 20.0f, "above the panes");
+    }
+
+    @Test
     void commandAvailability_appliesToMenuAndHotkeyWithoutInterceptingText() {
         AtomicInteger runs = new AtomicInteger();
         AtomicBoolean available = new AtomicBoolean(false);
@@ -127,6 +165,47 @@ class EditorShellTest {
         context.focusManager().requestFocus(input);
         keys.keyPressed(KeyCodes.D, 0, KeyModifiers.CONTROL);
         assertEquals(2, runs.get());
+    }
+
+    /** With the option enabled, chords unused by text run while typing and the field keeps its own editing keys. */
+    @Test
+    void shortcutsInTextFields_leaveEditingKeysToTheField() {
+        CommandManager commands = new CommandManager();
+        for (String chord : List.of("Ctrl+S", "Ctrl+Z", "Ctrl+C", "Alt+Up", "Delete", "F2")) {
+            commands.register(chord, chord, () -> {
+            });
+            commands.bind(chord, KeyBinding.parse(chord));
+        }
+        TextInput input = new TextInput("");
+        EditorShell shell = EditorShell.builder().commands(commands).shortcutsInTextFields()
+                .panel(new EditorShell.Panel("text", "Text", EditorWorkspace.Slot.CENTER, overlay -> input))
+                .build();
+
+        assertTrue(shell.handleKey(KeyCodes.S, KeyModifiers.CONTROL, input));
+        assertTrue(shell.handleKey(KeyCodes.UP, KeyModifiers.ALT, input));
+        assertFalse(shell.handleKey(KeyCodes.Z, KeyModifiers.CONTROL, input));
+        assertFalse(shell.handleKey(KeyCodes.C, KeyModifiers.CONTROL, input));
+        assertFalse(shell.handleKey(KeyCodes.DELETE, 0, input));
+        assertFalse(shell.handleKey(KeyCodes.F2, 0, input));
+        assertTrue(shell.handleKey(KeyCodes.DELETE, 0, shell.root()));
+    }
+
+    /** Menus from a source follow its current entries, and the status bar is created on request. */
+    @Test
+    void menuSourceAndStatusBar_areAddedToTheShell() {
+        CommandManager commands = new CommandManager();
+        commands.register("one", "One", () -> {
+        });
+        Menu tools = new Menu("Tools");
+        Box status = new Box();
+        EditorShell shell = EditorShell.builder().commands(commands).menusFrom(() -> List.of(tools))
+                .statusBar(EditorShell.Toolbar.RIGHT, owner -> status)
+                .build();
+
+        assertEquals(0, shell.buildMenu("Tools").itemCount());
+        tools.command("one");
+        assertEquals(1, shell.buildMenu("Tools").itemCount());
+        assertNotNull(status.parent());
     }
 
     /** Combines both declaration styles and resolves command metadata each time the popup is built. */

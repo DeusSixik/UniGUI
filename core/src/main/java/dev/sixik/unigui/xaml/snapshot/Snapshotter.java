@@ -129,6 +129,8 @@ public final class Snapshotter {
                         + " cannot be read back from the widget and were not saved");
                 return node;
             }
+            // Дети, добавленные из кода, до первого layout стоят в очереди.
+            if (widget instanceof dev.sixik.unigui.widgets.containers.PanelWidget panel) panel.applyQueuedMutations();
             int index = 0;
             for (Widget child : type.exportChildren(typed)) {
                 String label = (child.id() == null || child.id().isBlank())

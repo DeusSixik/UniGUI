@@ -5,7 +5,7 @@ import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.demo.ui.editor.UiEditorScreen;
-import dev.sixik.unigui.editor.EditorShell;
+import dev.sixik.unigui.editor.DocumentEditor;
 import dev.sixik.unigui.editor.XamlEditorDocument;
 import dev.sixik.unigui.editor.ui.UiEditor;
 import dev.sixik.unigui.widgets.containers.PanelWidget;
@@ -79,16 +79,32 @@ class UiEditorLayoutTest {
     }
 
     @Test
-    void theComponentEditorGivesTheContractAndThePreviewRealSpace() {
+    void bothModesOfAWidgetGiveTheirPanelsRealSpace() {
         Widget root = UiEditorScreen.createComponentScreen().root();
         layout(root);
         DockingRoot dock = dock(root);
         assertNotNull(dock);
 
-        RectView contract = dock.findPane("contract").content().layoutBounds();
-        assertTrue(contract.width() > 150.0f && contract.height() > 100.0f, "the contract panel is usable: " + contract);
         RectView viewport = dock.findPane("viewport").content().layoutBounds();
         assertTrue(viewport.width() > 300.0f && viewport.height() > 200.0f, "the preview area is usable: " + viewport);
+        List<Widget> everything = new ArrayList<>();
+        collect(dock.findPane("viewport").content(), everything);
+        for (String id : List.of("card", "title", "price", "buy")) {
+            Widget widget = everything.stream().filter(candidate -> id.equals(candidate.id())).findFirst().orElse(null);
+            assertNotNull(widget, "the card body has '" + id + "'");
+            assertTrue(widget.layoutBounds().width() > 0.0f && widget.layoutBounds().height() > 0.0f,
+                    id + " has a real size: " + widget.layoutBounds());
+        }
+
+        everything.clear();
+        collect(root, everything);
+        ((dev.sixik.unigui.widgets.interaction.Button) everything.stream()
+                .filter(widget -> "toolbar.mode.Graph".equals(widget.id())).findFirst().orElseThrow()).click();
+        layout(root);
+        RectView graph = dock.findPane("graph").content().layoutBounds();
+        assertTrue(graph.width() > 300.0f && graph.height() > 200.0f, "the graph area is usable: " + graph);
+        RectView contract = dock.findPane("contract").content().layoutBounds();
+        assertTrue(contract.width() > 150.0f && contract.height() > 100.0f, "the contract panel is usable: " + contract);
 
         // Ничто в панели контракта не вылезает за её границы: подписи и поля не обрезаются.
         List<Widget> inContract = new ArrayList<>();
@@ -100,22 +116,13 @@ class UiEditorLayoutTest {
                     widget.getClass().getSimpleName() + " '" + widget.id() + "' leaves the contract panel: " + bounds
                             + " in " + contract);
         }
-
-        List<Widget> everything = new ArrayList<>();
-        collect(dock.findPane("viewport").content(), everything);
-        for (String id : List.of("card", "title", "price", "buy")) {
-            Widget widget = everything.stream().filter(candidate -> id.equals(candidate.id())).findFirst().orElse(null);
-            assertNotNull(widget, "the card body has '" + id + "'");
-            assertTrue(widget.layoutBounds().width() > 0.0f && widget.layoutBounds().height() > 0.0f,
-                    id + " has a real size: " + widget.layoutBounds());
-        }
     }
 
     @Test
     void nothingInTheInspectorLeavesThePanel() {
         XamlEditorDocument document = new XamlEditorDocument("demo", "demo.xaml",
                 EditorSession.open(DocumentSource.memory("demo", "demo.xaml", UiEditorScreen.SAMPLE)));
-        EditorShell shell = UiEditor.shell(document);
+        DocumentEditor shell = UiEditor.shell(document);
         document.session().select(document.session().document().root());
         Widget root = shell.root();
         layout(root);

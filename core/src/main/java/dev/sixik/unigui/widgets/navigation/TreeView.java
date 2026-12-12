@@ -99,6 +99,7 @@ public class TreeView extends LinearBox {
     private final List<TreeViewNode> roots = new ObjectArrayList<>();
     private final List<TreeViewNode> visibleNodes = new ObjectArrayList<>();
     private TreeViewNode selectedNode;
+    private java.util.Set<TreeViewNode> alsoSelected = java.util.Set.of();
     private TreeIconMode iconMode = TreeIconMode.FOLDERS;
     private float rowTextHoverScrollSpeed = ROW_TEXT_HOVER_SCROLL_SPEED;
     private int batchDepth;
@@ -297,7 +298,7 @@ public class TreeView extends LinearBox {
         if (!node.selectable()) {
             return styleValue(StyleKeys.TREE_DISABLED_TEXT_COLOR, (ColorView) null);
         }
-        return node == selectedNode
+        return shownSelected(node)
                 ? styleValue(StyleKeys.TREE_SELECTED_TEXT_COLOR, (ColorView) null)
                 : styleValue(StyleKeys.TREE_TEXT_COLOR, (ColorView) null);
     }
@@ -496,6 +497,26 @@ public class TreeView extends LinearBox {
     public TreeView silentSelect(@WikiParameter(name = "node", description = "<key:tree.view.param.node>") TreeViewNode node) {
         setSelectedNode(node, false);
         return this;
+    }
+
+    /**
+     * Подсвечивает строки вместе с {@link #selectedNode()}: так приложение показывает выбор нескольких узлов. Сам список
+     * выбранного ведёт приложение, клавиатура и события по-прежнему работают с одним узлом.
+     *
+     * @param nodes узлы; пустой набор убирает подсветку
+     * @return это дерево
+     */
+    @AiDoc(summary = "Highlights extra rows as selected; the application owns the multi-selection.")
+    public TreeView alsoSelected(java.util.Collection<TreeViewNode> nodes) {
+        alsoSelected = nodes == null || nodes.isEmpty() ? java.util.Set.of() : java.util.Set.copyOf(nodes);
+        syncRowStates();
+        invalidate(InvalidationFlags.VISUAL);
+        return this;
+    }
+
+    /** @return {@code true}, если строка узла показана выбранной */
+    private boolean shownSelected(TreeViewNode node) {
+        return node == selectedNode || alsoSelected.contains(node);
     }
 
     @AiDoc(summary = "Clears any current node selection.")
@@ -1011,7 +1032,7 @@ public class TreeView extends LinearBox {
          * @param height высота строки в пикселях
          */
         private void renderRowPill(DrawScope draw, float x, float y, float width, float height) {
-            boolean selected = tree.selectedNode() == node;
+            boolean selected = tree.shownSelected(node);
             if (!selected && !hovered()) return;
             if (tree.styleValue(StyleKeys.TREE_ROW_STYLE, TreeRowStyle.PILL) == TreeRowStyle.FULL_WIDTH) {
                 draw.rectFilled(x, y, width, height, tree.styledRowColor(selected));

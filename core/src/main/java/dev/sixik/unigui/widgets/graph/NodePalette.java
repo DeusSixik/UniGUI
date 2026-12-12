@@ -8,17 +8,20 @@ import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.layout.*;
+import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.RenderContext;
+import dev.sixik.unigui.api.render.UiIcon;
 import dev.sixik.unigui.api.style.Style;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.WidgetStyles;
 import dev.sixik.unigui.widgets.containers.Box;
+import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.LinearBox;
 import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.core.Orientation;
@@ -28,12 +31,15 @@ import dev.sixik.unigui.widgets.feedback.OverlayHostAware;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.graph.node.NodeType;
 import dev.sixik.unigui.widgets.graph.node.NodeTypeRegistry;
+import dev.sixik.unigui.widgets.interaction.Checkbox;
+import dev.sixik.unigui.widgets.interaction.ScrollBar;
 import dev.sixik.unigui.widgets.interaction.SearchField;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 /**
@@ -75,16 +81,28 @@ public class NodePalette extends Box implements OverlayHostAware, OverlayDismiss
     private static final float INDENT = 14.0f;
     private static final float ROW_LEFT = 16.0f;
     private static final int MAX_VISIBLE = 12;
-    private static final String EMPTY_TEXT = "No matching nodes";
+    private static final int WHEEL_ROWS = 3;
+    private static final float BAR_WIDTH = 8.0f;
+    private static final float ICON_SIZE = 12.0f;
 
     private final NodePaletteModel model;
     private final VBox column = new VBox();
     private final VBox rows = new VBox();
+    private final HBox list = new HBox();
+    private final HBox caption = new HBox();
+    private final Label captionText = new Label("").textAlignment(Alignment.START);
+    private final Checkbox contextToggle = new Checkbox("Context Sensitive");
+    private final ScrollBar scrollBar = new ScrollBar();
     private final SearchField search = new SearchField();
     private final List<PaletteRow> rowWidgets = new ArrayList<>();
     private final EdgeInsets padding = EdgeInsets.all(5.0f);
     private Consumer<NodeType> onPick = type -> {
     };
+    private Predicate<NodeType> relevant;
+    private Function<NodeType, UiIcon> icons = type -> UiIcon.NONE;
+    private Function<NodeType, ColorView> tints;
+    private String emptyText = "No matching nodes";
+    private boolean plain;
     private boolean open;
     private boolean focusPending;
     private float x;
@@ -94,6 +112,14 @@ public class NodePalette extends Box implements OverlayHostAware, OverlayDismiss
      * @param registry каталог типов нод, по которому ищет палитра
      */
     public NodePalette(NodeTypeRegistry registry) {
+        this(registry, MAX_VISIBLE);
+    }
+
+    /**
+     * @param registry    каталог типов нод, по которому ищет палитра
+     * @param visibleRows сколько строк видно без прокрутки
+     */
+    public NodePalette(NodeTypeRegistry registry, int visibleRows) {
         applyComponentStyleDefaults(WidgetStyles.ContextMenu.DEFAULT);
         layout(style -> style.position(PositionType.ABSOLUTE).overflow(Overflow.VISIBLE));
         background(new MutableColor(0.105f, 0.11f, 0.125f, 0.98f));
@@ -101,7 +127,7 @@ public class NodePalette extends Box implements OverlayHostAware, OverlayDismiss
         radius(6.0f);
         visible(false);
         focusable(true);
-        model = new NodePaletteModel(registry, MAX_VISIBLE);
+        model = new NodePaletteModel(registry, Math.max(1, visibleRows));
 
         column.spacing(4.0f);
         rows.spacing(1.0f);
@@ -112,15 +138,47 @@ public class NodePalette extends Box implements OverlayHostAware, OverlayDismiss
             model.query(event.newText());
             refresh();
         });
-        for (int i = 0; i < MAX_VISIBLE; i++) {
+        for (int i = 0; i < model.maxVisible(); i++) {
             int index = i;
             PaletteRow row = new PaletteRow(() -> activateRow(index), () -> hoverRow(index));
             rowWidgets.add(row);
             rows.addChild(row);
         }
         rows.applyQueuedMutations();
+        // Полоса держит окно списка: её значение — номер первой видимой строки.
+        scrollBar.orientation(Orientation.VERTICAL).idleThickness(5.0f).hoverThickness(BAR_WIDTH);
+        scrollBar.id("node.palette.scroll");
+        scrollBar.layout(style -> style.width(BAR_WIDTH).flexGrow(0.0f).flexShrink(0.0f));
+        scrollBar.onValueChanged(event -> {
+            model.scroll(Math.round(scrollBar.value()) - model.windowStart());
+            refresh();
+            focusPending = true; // печатать можно сразу после прокрутки
+        });
+        list.layout(style -> style.width(WIDTH).flexGrow(0.0f).flexShrink(0.0f));
+        list.addChild(rows);
+        list.addChild(scrollBar);
+        list.applyQueuedMutations();
+
+        captionText.layout(style -> style.flexGrow(1.0f).flexShrink(1.0f).height(ROW_HEIGHT));
+        contextToggle.id("node.palette.context");
+        contextToggle.layout(style -> style.height(ROW_HEIGHT).flexShrink(0.0f));
+        contextToggle.boxSize(11.0f).silentChecked(true);
+        contextToggle.focusable(false);
+        contextToggle.onStateChanged(event -> {
+            model.filter(contextToggle.checked() ? relevant : null);
+            refresh();
+            focusPending = true;
+        });
+        caption.layout(style -> style.width(WIDTH).height(ROW_HEIGHT).padding(4.0f, 0.0f).alignItems(Align.CENTER));
+        caption.addChild(captionText);
+        caption.addChild(contextToggle);
+        caption.applyQueuedMutations();
+        caption.visibility(Visibility.COLLAPSED);
+        contextToggle.visibility(Visibility.COLLAPSED);
+
+        column.addChild(caption);
         column.addChild(search);
-        column.addChild(rows);
+        column.addChild(list);
         column.applyQueuedMutations();
         addChild(column);
         applyQueuedMutations();
@@ -171,6 +229,94 @@ public class NodePalette extends Box implements OverlayHostAware, OverlayDismiss
         model.filter(filter);
         refresh();
         return this;
+    }
+
+    /**
+     * Подпись над поиском, например «All Actions for this Blueprint».
+     *
+     * @param text подпись; пустая убирает строку
+     * @return эта палитра
+     */
+    public NodePalette caption(String text) {
+        captionText.text(text == null ? "" : text);
+        caption.visibility(captionText.text().isEmpty() ? Visibility.COLLAPSED : Visibility.VISIBLE);
+        return this;
+    }
+
+    /**
+     * Показывает флажок «Context Sensitive»: пока он стоит, видны только подходящие типы, без него — весь каталог.
+     *
+     * @param relevant какие типы подходят; {@code null} убирает флажок
+     * @return эта палитра
+     */
+    public NodePalette contextSensitive(Predicate<NodeType> relevant) {
+        this.relevant = relevant;
+        contextToggle.silentChecked(true);
+        contextToggle.visibility(relevant == null ? Visibility.COLLAPSED : Visibility.VISIBLE);
+        return filter(relevant);
+    }
+
+    /**
+     * @return флажок «Context Sensitive»
+     */
+    public Checkbox contextToggle() {
+        return contextToggle;
+    }
+
+    /**
+     * Иконки нод вместо цветной полоски.
+     *
+     * @param icons иконка типа; {@link UiIcon#NONE} оставляет полоску
+     * @param tints цвет иконки; {@code null} оставляет цвет категории
+     * @return эта палитра
+     */
+    public NodePalette icons(Function<NodeType, UiIcon> icons, Function<NodeType, ColorView> tints) {
+        this.icons = icons == null ? type -> UiIcon.NONE : icons;
+        this.tints = tints;
+        refresh();
+        return this;
+    }
+
+    /**
+     * Вид и поиск как в меню Blueprint: группы без цвета и счётчиков, найденное показано деревом, а высота списка не
+     * меняется, когда группы сворачивают и разворачивают.
+     *
+     * @return эта палитра
+     */
+    public NodePalette blueprintLook() {
+        plain = true;
+        background(new MutableColor(0.094f, 0.094f, 0.098f, 1.0f));
+        model.treeSearch(true);
+        refresh();
+        return this;
+    }
+
+    /**
+     * @param text что написать, когда ничего не нашлось
+     * @return эта палитра
+     */
+    public NodePalette emptyText(String text) {
+        emptyText = text == null ? "" : text;
+        refresh();
+        return this;
+    }
+
+    /**
+     * Показывает типы в порядке каталога: без группы — первыми, без сортировки по алфавиту.
+     *
+     * @return эта палитра
+     */
+    public NodePalette catalogOrder() {
+        model.catalogOrder(true);
+        refresh();
+        return this;
+    }
+
+    /**
+     * @return полоса прокрутки списка; видна, когда строк больше, чем помещается
+     */
+    public ScrollBar scrollBar() {
+        return scrollBar;
     }
 
     /**
@@ -309,17 +455,25 @@ public class NodePalette extends Box implements OverlayHostAware, OverlayDismiss
      */
     private void refresh() {
         List<NodePaletteModel.Entry> visible = model.visible();
-        boolean searching = !model.query().isBlank();
+        boolean searching = !model.query().isBlank() && !model.treeSearch();
         for (int i = 0; i < rowWidgets.size(); i++) {
             PaletteRow row = rowWidgets.get(i);
             if (model.isEmpty() && i == 0) {
-                row.showEmpty(EMPTY_TEXT);
+                row.showEmpty(emptyText);
             } else if (i < visible.size()) {
                 row.show(visible.get(i), model.windowStart() + i == model.selectedIndex(), searching);
+                if (plain && row.isCategory()) row.plainCategory();
+                if (visible.get(i) instanceof NodePaletteModel.NodeEntry node) {
+                    row.icon(icons.apply(node.type()), tints == null ? null : tints.apply(node.type()));
+                }
             } else {
-                row.hide();
+                row.hide(plain);
             }
         }
+        int hidden = model.entries().size() - model.maxVisible();
+        scrollBar.visibility(hidden > 0 ? Visibility.VISIBLE : Visibility.HIDDEN);
+        scrollBar.range(0.0f, Math.max(0.0f, hidden)).pageSize(model.maxVisible()).step(1.0f);
+        scrollBar.silentValue(model.windowStart());
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
     }
 
@@ -332,7 +486,7 @@ public class NodePalette extends Box implements OverlayHostAware, OverlayDismiss
         }
         if (event instanceof ScrollEvent scroll) {
             if (scroll.deltaY() != 0.0f) {
-                model.scroll(scroll.deltaY() < 0.0f ? 1 : -1);
+                model.scroll(scroll.deltaY() < 0.0f ? WHEEL_ROWS : -WHEEL_ROWS);
                 refresh();
                 event.cancel();
             }
@@ -437,6 +591,7 @@ public class NodePalette extends Box implements OverlayHostAware, OverlayDismiss
         private final Box spacer = new Box();
         private final MutableColor selectedFill = new MutableColor(1.0f, 1.0f, 1.0f, 0.09f);
         private final MutableColor accent = new MutableColor(0.62f, 0.64f, 0.68f, 1.0f);
+        private UiIcon icon = UiIcon.NONE;
         private final Runnable onActivate;
         private final Runnable onHover;
         private boolean category;
@@ -448,7 +603,7 @@ public class NodePalette extends Box implements OverlayHostAware, OverlayDismiss
             super(Orientation.HORIZONTAL);
             this.onActivate = onActivate;
             this.onHover = onHover;
-            layout(style -> style.size(WIDTH, ROW_HEIGHT).flexGrow(0).flexShrink(0.0f));
+            layout(style -> style.size(WIDTH - BAR_WIDTH, ROW_HEIGHT).flexGrow(0).flexShrink(0.0f));
             backgroundVisible(false);
             borderVisible(false);
             spacer.backgroundVisible(false);
@@ -526,6 +681,7 @@ public class NodePalette extends Box implements OverlayHostAware, OverlayDismiss
         private void show(NodePaletteModel.Entry entry, boolean selected, boolean searching) {
             visibility(Visibility.VISIBLE);
             inert = false;
+            icon = UiIcon.NONE;
             depth = entry.depth();
             spacer.layout(style -> style.size(ROW_LEFT + depth * INDENT, ROW_HEIGHT));
             if (entry instanceof NodePaletteModel.CategoryEntry group) {
@@ -564,8 +720,20 @@ public class NodePalette extends Box implements OverlayHostAware, OverlayDismiss
             invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         }
 
-        private void hide() {
-            visibility(Visibility.COLLAPSED);
+        private void plainCategory() {
+            accent.set(0.75f, 0.75f, 0.75f, 1.0f);
+            title.color(new MutableColor(0.90f, 0.90f, 0.90f, 1.0f));
+            hint.text("");
+        }
+
+        private void icon(UiIcon next, ColorView tint) {
+            icon = next == null ? UiIcon.NONE : next;
+            if (tint != null) accent.set(tint);
+            if (!icon.isNone()) spacer.layout(style -> style.size(ROW_LEFT + 6.0f + depth * INDENT, ROW_HEIGHT));
+        }
+
+        private void hide(boolean keepSpace) {
+            visibility(keepSpace ? Visibility.HIDDEN : Visibility.COLLAPSED);
             inert = true;
             backgroundVisible(false);
         }
@@ -602,6 +770,8 @@ public class NodePalette extends Box implements OverlayHostAware, OverlayDismiss
                         draw.pathLineTo(left + 6.0f, centerY);
                     }
                     draw.pathFillConvex(accent);
+                } else if (!icon.isNone()) {
+                    icon.draw(draw, left, centerY - ICON_SIZE * 0.5f, ICON_SIZE, accent);
                 } else {
                     float barHeight = layoutBounds().height() - 8.0f;
                     draw.rect(left + 2.0f, layoutBounds().y() + 4.0f, 3.0f, barHeight, Paint.fill(accent));

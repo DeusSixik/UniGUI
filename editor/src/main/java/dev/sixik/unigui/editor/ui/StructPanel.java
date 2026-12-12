@@ -1,15 +1,16 @@
 package dev.sixik.unigui.editor.ui;
 
+import dev.sixik.unigui.editorkit.EditorWorkspace;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.ContextMenus;
 import dev.sixik.unigui.editor.EditorContext;
-import dev.sixik.unigui.editor.PanelSlot;
 import dev.sixik.unigui.editor.style.EditorStyles;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.ScrollView;
 import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.display.Label;
+import dev.sixik.unigui.widgets.dnd.DropController;
 import dev.sixik.unigui.widgets.interaction.Button;
 import dev.sixik.unigui.widgets.interaction.TextField;
 import dev.sixik.unigui.xaml.UiNode;
@@ -20,7 +21,8 @@ import dev.sixik.unigui.xaml.struct.StructEdits;
 import java.util.List;
 
 /**
- * Поля структуры данных ({@code <Struct>}): имя и тип каждого поля, добавление, удаление, перестановка. Все правки идут
+ * Поля структуры данных ({@code <Struct>}): имя и тип каждого поля, добавление, удаление, перестановка. Тип выбирается из
+ * списка ({@link TypePicker}); структура или виджет, брошенные на панель, становятся новым полем. Все правки идут
  * через {@link StructEdits}: неверное имя, повтор или неизвестный тип отклоняются с причиной под таблицей, а документ
  * остаётся прежним.
  *
@@ -54,8 +56,8 @@ final class StructPanel extends SessionPanel {
     }
 
     @Override
-    public PanelSlot slot() {
-        return PanelSlot.RIGHT;
+    public EditorWorkspace.Slot slot() {
+        return EditorWorkspace.Slot.RIGHT;
     }
 
     @Override
@@ -66,10 +68,15 @@ final class StructPanel extends SessionPanel {
     @Override
     protected Widget build(EditorContext editorContext) {
         content.spacing(3.0f);
-        content.layout(style -> style.widthPercent(100.0f).padding(6.0f, 6.0f, 8.0f, 10.0f));
+        content.layout(style -> style.widthPercent(100.0f).padding(6.0f, 6.0f, 4.0f, 10.0f));
         problem.color(PROBLEM);
         ScrollView scroll = new ScrollView(content);
+        EditorStyles.styleScroll(scroll);
         scroll.layout(style -> style.sizePercent(100.0f, 100.0f));
+        // Поле типа внутри принимает брошенное само; всё, что мимо него, — новое поле структуры.
+        DropController.attach(scroll).accepts(TypePicker.ACCEPTED)
+                .accepts(payload -> struct() != null && TypePicker.declares(payload, struct().library()))
+                .onDrop(event -> session().ifPresent(session -> addField(session, TypePicker.dragged(event.payload()))));
         return scroll;
     }
 
@@ -87,6 +94,12 @@ final class StructPanel extends SessionPanel {
             case REVERTED -> rebuild();
             default -> { }
         }
+    }
+
+    /** @return корень открытой структуры или {@code null} */
+    private UiNode struct() {
+        UiNode root = session().map(session -> session.document().root()).orElse(null);
+        return root != null && root.type().local().equals("Struct") ? root : null;
     }
 
     private void rebuild() {
@@ -108,7 +121,7 @@ final class StructPanel extends SessionPanel {
             title.layout(style -> style.flexGrow(1.0f).height(EditorStyles.ROW_HEIGHT + 2.0f));
             Button add = new dev.sixik.unigui.editor.style.ToolButton(dev.sixik.unigui.editor.style.EditorIcons.PLUS, "Add");
             add.id("struct.add");
-            add.onClick(click -> addField(session));
+            add.onClick(click -> addField(session, "string"));
             header.addChild(title);
             header.addChild(add);
             header.applyQueuedMutations();
@@ -124,16 +137,12 @@ final class StructPanel extends SessionPanel {
 
     private Widget fieldRow(EditorSession session, UiNode field) {
         String[] current = {field.attributeText("Name", "")};
-        VBox card = new VBox();
-        card.spacing(2.0f);
-        card.layout(style -> style.widthPercent(100.0f).flexShrink(0.0f));
-
-        HBox head = new HBox();
-        head.spacing(4.0f);
-        head.layout(style -> style.widthPercent(100.0f).flexShrink(0.0f));
+        HBox row = new HBox();
+        row.spacing(4.0f);
+        row.layout(style -> style.widthPercent(100.0f).flexShrink(0.0f));
         TextField name = new TextField(current[0]);
         name.id("struct.field." + current[0] + ".name");
-        name.layout(style -> style.flexGrow(1.0f).flexShrink(1.0f));
+        name.layout(style -> style.flexGrow(0.8f).flexShrink(1.0f).width(10.0f).minWidth(0.0f));
         name.onTextChanged(event -> {
             if (syncing || name.text().equals(current[0])) return;
             if (commit(session, () -> StructEdits.renameField(session, current[0], name.text()))) current[0] = name.text();
@@ -144,30 +153,22 @@ final class StructPanel extends SessionPanel {
                 ContextMenus.Entry.separator(),
                 ContextMenus.Entry.of("Remove", () -> structural(session, () -> StructEdits.removeField(session, current[0])))));
         menu.id("struct.menu." + current[0]);
-        head.addChild(name);
-        head.addChild(menu);
-        head.applyQueuedMutations();
-
-        TextField type = new TextField(field.attributeText("Type", ""));
-        type.id("struct.field." + current[0] + ".type");
-        type.placeholder("string, int, struct:Name…");
-        type.layout(style -> style.widthPercent(100.0f).flexShrink(1.0f));
-        type.onTextChanged(event -> {
-            if (!syncing) commit(session, () -> StructEdits.setType(session, current[0], type.text()));
-        });
-        card.addChild(head);
-        card.addChild(type);
-        card.applyQueuedMutations();
-        return card;
+        row.addChild(name);
+        row.addChild(new TypePicker(context(), session.document().root().library(), "struct.field." + current[0] + ".type",
+                field.attributeText("Type", ""), TypePicker.Scope.ANY,
+                next -> structural(session, () -> StructEdits.setType(session, current[0], next))));
+        row.addChild(menu);
+        row.applyQueuedMutations();
+        return row;
     }
 
-    private void addField(EditorSession session) {
+    private void addField(EditorSession session, String type) {
         UiNode root = session.document().root();
         int index = root.children().size() + 1;
         String name = "field" + index;
         while (exists(root, name)) name = "field" + (++index);
         String chosen = name;
-        structural(session, () -> StructEdits.addField(session, chosen, "string"));
+        structural(session, () -> StructEdits.addField(session, chosen, type));
     }
 
     private static boolean exists(UiNode root, String name) {

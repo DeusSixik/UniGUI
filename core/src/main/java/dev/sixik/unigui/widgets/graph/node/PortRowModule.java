@@ -39,6 +39,7 @@ import java.util.Map;
 @WikiPage(title = "PortRowModule", slug = "port-row-module", category = "<key:graph.category>", summary = "<key:port.row.module.summary>")
 @WikiSection(title = "<key:wiki.section.overview.title>", markdown = "<key:port.row.module.overview>", order = 10)
 public class PortRowModule implements NodeModule {
+    private static final String FLOW_TYPE = PortTypeRegistry.FLOW.id();
     private static final float LABEL_INSET = 8.0f;
     private static final float GAP = 6.0f;
     private static final float DEFAULT_INLINE_WIDTH = 84.0f;
@@ -58,6 +59,7 @@ public class PortRowModule implements NodeModule {
     private ValueEditor editor;
     private boolean required;
     private float inlineWidth = DEFAULT_INLINE_WIDTH;
+    private boolean stretchInline = true;
     private NodeGraphPort in;
     private NodeGraphPort out;
     private NodeGraphItem item;
@@ -231,14 +233,14 @@ public class PortRowModule implements NodeModule {
         if (inId != null) {
             in = new NodeGraphPort(inId, NodeGraphPortKind.INPUT, NodeGraphPortSide.LEFT, 0.5f)
                     .type(inType)
-                    .capacity(flow ? 0 : 1)
+                    .capacity(flow || FLOW_TYPE.equals(inType) ? 0 : 1)
                     .required(required);
             item.addPort(in, this);
         }
         if (outId != null) {
             out = new NodeGraphPort(outId, NodeGraphPortKind.OUTPUT, NodeGraphPortSide.RIGHT, 0.5f)
                     .type(outType)
-                    .capacity(flow ? 1 : 0);
+                    .capacity(flow || FLOW_TYPE.equals(outType) ? 1 : 0);
             item.addPort(out, this);
         }
     }
@@ -284,9 +286,9 @@ public class PortRowModule implements NodeModule {
             left += (inLabel != null ? GAP : 0.0f) + inlineWidth;
         }
         float right = outLabel != null ? context.preferredWidth(outLabel) : 0.0f;
-        float width = padding * 2.0f + left + right;
-        if (in != null && left > 0.0f) width += LABEL_INSET;
-        if (out != null && right > 0.0f) width += LABEL_INSET;
+        float width = left + right;
+        width += in != null && left > 0.0f ? context.style().pinSide(LABEL_INSET) : padding;
+        width += out != null && right > 0.0f ? context.style().pinSide(LABEL_INSET) : padding;
         if (left > 0.0f && right > 0.0f) width += MIDDLE_GAP;
         return width;
     }
@@ -310,16 +312,18 @@ public class PortRowModule implements NodeModule {
     public void arrange(NodeLayoutContext context, float x, float y, float width, float height) {
         float padding = context.style().padding();
         float centerY = y + height * 0.5f;
-        if (in != null) context.anchor(in, 0.0f, centerY);
-        if (out != null) context.anchor(out, width, centerY);
+        float inset = context.style().pinInset();
+        float side = context.style().pinSide(LABEL_INSET);
+        if (in != null) context.anchor(in, inset, centerY);
+        if (out != null) context.anchor(out, width - inset, centerY);
 
-        float rightEdge = width - padding - (out != null ? LABEL_INSET : 0.0f);
+        float rightEdge = width - (out != null ? side : padding);
         float outWidth = outLabel != null ? context.preferredWidth(outLabel) : 0.0f;
         if (outLabel != null) {
             context.place(outLabel, rightEdge - outWidth, y, outWidth, height);
         }
 
-        float cursor = padding + (in != null ? LABEL_INSET : 0.0f);
+        float cursor = in != null ? side : padding;
         if (inLabel != null) {
             float labelWidth = context.preferredWidth(inLabel);
             context.place(inLabel, cursor, y, labelWidth, height);
@@ -328,10 +332,20 @@ public class PortRowModule implements NodeModule {
         if (inline != null && !inputConnected()) {
             float limit = outLabel != null ? rightEdge - outWidth - MIDDLE_GAP : rightEdge;
             float available = Math.max(0.0f, limit - cursor);
-            float editorWidth = outLabel != null ? Math.min(inlineWidth, available) : available;
+            float editorWidth = outLabel != null || !stretchInline ? Math.min(inlineWidth, available) : available;
             float editorHeight = Math.min(height - 2.0f, Math.max(context.preferredHeight(inline), 1.0f));
             context.place(inline, cursor, y + (height - editorHeight) * 0.5f, editorWidth, editorHeight);
         }
+    }
+
+    /**
+     * @param stretch {@code true}, чтобы поле значения занимало всю свободную ширину ноды; {@code false} оставляет ему
+     *                собственную ширину, как в Blueprint
+     * @return этот модуль
+     */
+    public PortRowModule stretchInline(boolean stretch) {
+        stretchInline = stretch;
+        return this;
     }
 
     private boolean inputConnected() {

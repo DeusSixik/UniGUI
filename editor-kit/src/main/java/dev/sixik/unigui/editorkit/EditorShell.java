@@ -2,8 +2,11 @@ package dev.sixik.unigui.editorkit;
 
 import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.editor.CommandManager;
+import dev.sixik.unigui.api.editor.KeyBinding;
 import dev.sixik.unigui.api.event.EventPhase;
 import dev.sixik.unigui.api.event.KeyPressedEvent;
+import dev.sixik.unigui.api.input.KeyCodes;
+import dev.sixik.unigui.api.input.KeyModifiers;
 import dev.sixik.unigui.api.layout.Align;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.UiIcon;
@@ -11,6 +14,7 @@ import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.StackPanel;
+import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.docking.DockLayoutSnapshot;
 import dev.sixik.unigui.widgets.docking.DockPane;
 import dev.sixik.unigui.widgets.docking.DockingRoot;
@@ -95,6 +99,11 @@ public final class EditorShell {
      */
     private static final String WINDOW_MENU = "Window";
     /**
+     * Control chords that text controls use for their own editing.
+     */
+    private static final Set<Integer> TEXT_EDITING_KEYS = Set.of(KeyCodes.Z, KeyCodes.Y, KeyCodes.C, KeyCodes.V,
+            KeyCodes.X, KeyCodes.A);
+    /**
      * Shared key and command dispatcher.
      */
     private final CommandManager commands;
@@ -114,6 +123,19 @@ public final class EditorShell {
      * Snapshot of the items under each top-level menu.
      */
     private final Map<String, List<MenuItem>> menus = new LinkedHashMap<>();
+    private final Map<String, DockLayoutSnapshot> arrangements = new HashMap<>();
+    /**
+     * Menus whose entries may change after the shell is built.
+     */
+    private final List<Supplier<List<Menu>>> menuSources;
+    /**
+     * Additional scope applied to the focus path.
+     */
+    private final Predicate<Widget> shortcutScope;
+    /**
+     * Whether chords that text controls do not use also work while typing.
+     */
+    private final boolean shortcutsInTextFields;
     /**
      * Root to mount in the hosting screen.
      */
@@ -150,7 +172,9 @@ public final class EditorShell {
         panels = List.copyOf(builder.panels.values());
         layouts = new LinkedHashMap<>(builder.layouts);
         builder.menus.forEach((name, menu) -> menus.put(name, menu.copy().items()));
-        menus.putIfAbsent(WINDOW_MENU, List.of());
+        menuSources = List.copyOf(builder.menuSources);
+        shortcutScope = builder.shortcutScope;
+        shortcutsInTextFields = builder.shortcutsInTextFields;
         for (Panel panel : panels) {
             Widget content = panel.content.apply(overlay);
             DockPane pane = panel.slot == EditorWorkspace.Slot.CENTER
@@ -162,14 +186,25 @@ public final class EditorShell {
         else applyLayout(layouts.keySet().iterator().next());
 
         root.focusable(true);
-        Predicate<Widget> scope = builder.shortcutScope;
         root.on(KeyPressedEvent.TYPE, event -> {
-            if (event.phase() != EventPhase.CAPTURE && allowsShortcut(event.target(), scope)) commands.handleKey(event);
+            // Text controls may consume a chord, so theirs are offered before delivery; the focused pane goes first otherwise.
+            if ((event.phase() == EventPhase.CAPTURE) != typing(event.target())) return;
+            if (handleKey(event.keyCode(), event.modifiers(), event.target())) event.cancel();
         });
-        HBox menu = menuBar(builder);
-        HBox toolbar = builder.toolbar.values().stream().allMatch(List::isEmpty) ? null : toolbar(builder);
+        Widget menu = menuBar(builder);
+        if (builder.documentBar != null) {
+            VBox top = new VBox();
+            top.layout(style -> style.widthPercent(100.0f).flexShrink(0.0f));
+            top.addChild(menu);
+            top.addChild(builder.documentBar.apply(this));
+            top.applyQueuedMutations();
+            menu = top;
+        }
+        HBox toolbar = builder.toolbar.values().stream().allMatch(List::isEmpty) ? null
+                : bar(theme.toolbarHeight(), 8.0f, builder.toolbar);
         workspace.assemble(root, theme.workspaceBackground(), menu, toolbar == null ? null : theme.separator(),
-                toolbar, null);
+                toolbar, builder.statusBar.values().stream().allMatch(List::isEmpty) ? null
+                        : bar(theme.statusBarHeight(), 12.0f, builder.statusBar));
     }
 
     /**
@@ -185,30 +220,56 @@ public final class EditorShell {
     }
 
     /**
+     * Checks whether the focus owner is a text control or a part of one.
+     *
+     * @param target focused widget
+     * @return whether pressed keys edit text
+     */
+    private static boolean typing(Widget target) {
+        for (Widget widget = target; widget != null; widget = widget.parent()) {
+            if (widget instanceof TextInput || widget instanceof TextArea) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Checks whether a chord has no meaning for text controls: it has Ctrl, Alt or Super and is not an editing key.
+     *
+     * @param binding shortcut
+     * @return whether the shortcut may run while a text control is focused
+     */
+    private static boolean worksInTextFields(KeyBinding binding) {
+        boolean control = KeyModifiers.has(binding.modifiers(), KeyModifiers.CONTROL);
+        boolean chord = control || KeyModifiers.has(binding.modifiers(), KeyModifiers.ALT)
+                || KeyModifiers.has(binding.modifiers(), KeyModifiers.SUPER);
+        return chord && !(control && TEXT_EDITING_KEYS.contains(binding.keyCode()));
+    }
+
+    /**
      * Checks whether this focus path allows editor shortcuts.
      *
      * @param target focused widget
-     * @param scope  editor's additional shortcut filter
-     * @return whether the editor may handle the focus owner's unconsumed key
+     * @return whether the editor may handle the focus owner's key
      */
-    private static boolean allowsShortcut(Widget target, Predicate<Widget> scope) {
+    private boolean allowsShortcut(Widget target) {
         for (Widget widget = target; widget != null; widget = widget.parent()) {
-            if (widget instanceof TextInput || widget instanceof TextArea || widget instanceof ContextMenu
-                    || widget instanceof Popup || widget instanceof WindowWidget window && window.modal()
-                    || !scope.test(widget)) return false;
+            if (widget instanceof ContextMenu || widget instanceof Popup
+                    || widget instanceof WindowWidget window && window.modal()
+                    || !shortcutScope.test(widget)) return false;
         }
         return true;
     }
 
     /**
-     * Creates a bar with the shared toolbar spacing.
+     * Creates a bar with the shared toolbar padding.
      *
-     * @param height bar height in UI units
+     * @param height  bar height in UI units
+     * @param spacing gap between controls in UI units
      * @return shared horizontal bar layout
      */
-    private static HBox bar(float height) {
+    private static HBox bar(float height, float spacing) {
         HBox bar = new HBox();
-        bar.spacing(8.0f);
+        bar.spacing(spacing);
         bar.layout(style -> style.widthPercent(100.0f).height(height).padding(8.0f, 0.0f, 8.0f, 0.0f)
                 .alignItems(Align.CENTER).flexGrow(0.0f).flexShrink(0.0f));
         return bar;
@@ -296,6 +357,24 @@ public final class EditorShell {
     }
 
     /**
+     * Shows another layout and remembers the arrangement of the one being left. Returning to it restores that
+     * arrangement; {@link #applyLayout(String)} resets it to the preset.
+     *
+     * @param name registered preset name
+     * @throws IllegalArgumentException if the name or a referenced pane is unknown
+     */
+    @WikiMethod(order = 35, summary = "<key:editor.kit.editor-shell.switch_layout>")
+    @AiDoc(order = 35, summary = "Switches to a layout while keeping the user's arrangement of the previous one.")
+    public void switchLayout(String name) {
+        if (name.equals(currentLayout)) return;
+        if (!layouts.containsKey(name)) throw new IllegalArgumentException("Unknown layout '" + name + "'");
+        if (!currentLayout.isEmpty()) arrangements.put(currentLayout, dock.manager().snapshot());
+        DockLayoutSnapshot arrangement = arrangements.get(name);
+        workspace.restore(arrangement == null ? layouts.get(name).get() : arrangement);
+        currentLayout = name;
+    }
+
+    /**
      * Applies the selected preset to all registered panes.
      *
      * @param name registered preset name
@@ -307,6 +386,7 @@ public final class EditorShell {
         Supplier<DockLayoutSnapshot> layout = layouts.get(name);
         if (layout == null) throw new IllegalArgumentException("Unknown layout '" + name + "'");
         workspace.restore(layout.get());
+        arrangements.remove(name);
         currentLayout = name;
     }
 
@@ -320,6 +400,25 @@ public final class EditorShell {
     public void restoreLayout(DockLayoutSnapshot snapshot) {
         workspace.restore(snapshot);
         currentLayout = "";
+    }
+
+    /**
+     * Lists the registered panels.
+     *
+     * @return panel descriptors in registration order
+     */
+    public List<Panel> panels() {
+        return panels;
+    }
+
+    /**
+     * Checks whether a pane is currently part of the layout.
+     *
+     * @param id registered pane ID
+     * @return whether the pane is open
+     */
+    public boolean isOpen(String id) {
+        return workspace.isOpen(id);
     }
 
     /**
@@ -357,8 +456,50 @@ public final class EditorShell {
                 theme.addMenuItem(menu, panel.title, "", true, width, () -> openPanel(panel.id));
             }
         }
-        addMenuItems(menu, menus.getOrDefault(name, List.of()), width);
+        addMenuItems(menu, menuItems(name), width);
         return menu;
+    }
+
+    /**
+     * Collects the entries declared for a menu and the current entries of the menu sources.
+     *
+     * @param name top-level menu label
+     * @return entries in display order
+     */
+    private List<MenuItem> menuItems(String name) {
+        List<MenuItem> items = new ArrayList<>(menus.getOrDefault(name, List.of()));
+        for (Supplier<List<Menu>> source : menuSources) {
+            for (Menu menu : source.get()) if (menu.label().equals(name)) items.addAll(menu.items());
+        }
+        return items;
+    }
+
+    /**
+     * Lists the menu bar labels: declared menus, then menus of the sources, then Window unless it was placed earlier.
+     *
+     * @return labels in display order
+     */
+    private Set<String> menuNames() {
+        Set<String> names = new LinkedHashSet<>(menus.keySet());
+        for (Supplier<List<Menu>> source : menuSources) for (Menu menu : source.get()) names.add(menu.label());
+        names.add(WINDOW_MENU);
+        return names;
+    }
+
+    /**
+     * Runs the command bound to a chord if the focus owner leaves this chord to the editor.
+     *
+     * @param keyCode   pressed key
+     * @param modifiers pressed modifiers
+     * @param target    focused widget or {@code null}
+     * @return whether an enabled command ran
+     */
+    public boolean handleKey(int keyCode, int modifiers, Widget target) {
+        if (!allowsShortcut(target)) return false;
+        if (typing(target) && !(shortcutsInTextFields && worksInTextFields(KeyBinding.of(keyCode, modifiers)))) {
+            return false;
+        }
+        return commands.handleKey(keyCode, modifiers);
     }
 
     /**
@@ -428,9 +569,9 @@ public final class EditorShell {
      * @return top bar in menu registration order
      */
     private HBox menuBar(Builder builder) {
-        HBox bar = bar(theme.menuBarHeight());
+        HBox bar = bar(theme.menuBarHeight(), 8.0f);
         builder.leading.forEach(factory -> bar.addChild(factory.apply(this)));
-        for (String name : menus.keySet()) {
+        for (String name : menuNames()) {
             Button button = theme.menuButton(name);
             button.onClick(event -> openMenu(name, button.layoutBounds()));
             bar.addChild(button);
@@ -443,23 +584,25 @@ public final class EditorShell {
     }
 
     /**
-     * Places tools within their configured groups.
+     * Places widgets within their configured groups.
      *
-     * @param builder widgets grouped by toolbar position
-     * @return toolbar with flexible gaps between groups
+     * @param height  bar height in UI units
+     * @param spacing gap between controls in UI units
+     * @param groups  widget factories by position
+     * @return bar with flexible gaps between groups
      */
-    private HBox toolbar(Builder builder) {
-        HBox bar = bar(theme.toolbarHeight());
+    private HBox bar(float height, float spacing, Map<Toolbar, List<Function<EditorShell, Widget>>> groups) {
+        HBox bar = bar(height, spacing);
         for (Toolbar group : Toolbar.values()) {
             if (group != Toolbar.LEFT) bar.addChild(spacer());
-            builder.toolbar.get(group).forEach(factory -> bar.addChild(factory.apply(this)));
+            groups.get(group).forEach(factory -> bar.addChild(factory.apply(this)));
         }
         bar.applyQueuedMutations();
         return bar;
     }
 
     /**
-     * Toolbar groups from the left edge to the right edge.
+     * Toolbar and status bar groups from the left edge to the right edge.
      */
     public enum Toolbar {
         /**
@@ -552,6 +695,14 @@ public final class EditorShell {
          */
         private final Map<Toolbar, List<Function<EditorShell, Widget>>> toolbar = new EnumMap<>(Toolbar.class);
         /**
+         * Widget factories for each status bar group.
+         */
+        private final Map<Toolbar, List<Function<EditorShell, Widget>>> statusBar = new EnumMap<>(Toolbar.class);
+        /**
+         * Suppliers of menus that follow the application's state.
+         */
+        private final List<Supplier<List<Menu>>> menuSources = new ArrayList<>();
+        /**
          * Commands shared by this editor's panels.
          */
         private CommandManager commands = new CommandManager();
@@ -567,12 +718,20 @@ public final class EditorShell {
          * Additional scope applied to the event target and its ancestors.
          */
         private Predicate<Widget> shortcutScope = widget -> true;
+        /**
+         * Whether chords unused by text controls also work while typing.
+         */
+        private boolean shortcutsInTextFields;
+        private Function<EditorShell, Widget> documentBar;
 
         /**
          * Initializes an empty configuration with default styling.
          */
         private Builder() {
-            for (Toolbar group : Toolbar.values()) toolbar.put(group, new ArrayList<>());
+            for (Toolbar group : Toolbar.values()) {
+                toolbar.put(group, new ArrayList<>());
+                statusBar.put(group, new ArrayList<>());
+            }
         }
 
         /**
@@ -683,6 +842,29 @@ public final class EditorShell {
         }
 
         /**
+         * Adds menus read again each time a popup opens. The menu bar lists the labels known when the shell is built,
+         * after the panels are created, so panels can contribute commands to them.
+         *
+         * @param source supplies menus in display order
+         * @return this builder
+         */
+        public Builder menusFrom(Supplier<List<Menu>> source) {
+            menuSources.add(Objects.requireNonNull(source, "source"));
+            return this;
+        }
+
+        /**
+         * Runs shortcuts while a text control is focused if the control has no use for them. Chords such as Ctrl+S
+         * work there, while plain keys and Ctrl+Z, Y, C, V, X and A stay with the text.
+         *
+         * @return this builder
+         */
+        public Builder shortcutsInTextFields() {
+            shortcutsInTextFields = true;
+            return this;
+        }
+
+        /**
          * Filters shortcuts by the focused widget's ancestry.
          *
          * @param filter additional shortcut scope applied to each focus ancestor
@@ -724,6 +906,29 @@ public final class EditorShell {
          */
         public Builder toolbar(Toolbar group, Function<EditorShell, Widget> factory) {
             toolbar.get(group).add(Objects.requireNonNull(factory, "factory"));
+            return this;
+        }
+
+        /**
+         * Places a full-width widget between the menu bar and the toolbar, usually the tabs of open documents.
+         *
+         * @param factory creates the widget
+         * @return this builder
+         */
+        public Builder documentBar(Function<EditorShell, Widget> factory) {
+            documentBar = Objects.requireNonNull(factory, "factory");
+            return this;
+        }
+
+        /**
+         * Appends a widget to the status bar below the workspace. The bar appears when it has at least one widget.
+         *
+         * @param group   status bar position
+         * @param factory creates a widget for that group
+         * @return this builder
+         */
+        public Builder statusBar(Toolbar group, Function<EditorShell, Widget> factory) {
+            statusBar.get(group).add(Objects.requireNonNull(factory, "factory"));
             return this;
         }
 

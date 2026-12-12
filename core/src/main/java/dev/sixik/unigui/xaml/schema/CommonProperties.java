@@ -79,6 +79,9 @@ final class CommonProperties {
                 w -> w.transform().scale().x() != w.transform().scale().y() ? w.transform().scale().y() : null,
                 Float.class, "Appearance", "1", "Local transform scale on the Y axis.");
 
+        add(out, "transformOrigin", Converters.enumOf(dev.sixik.unigui.api.animation.TransformOrigin.class),
+                (widget, value) -> widget.transformOrigin(value), WidgetBase::transformOrigin, null, "Appearance", "custom",
+                "Point that scale and rotation keep in place: center, a side or a corner; custom keeps the pivot set from code.");
         // --- Размеры и отступы
         layout(out, "width", Converters.SIZE, (w, v) -> w.layout(s -> s.width(v)), LayoutStyle::width, "auto",
                 "Preferred layout width; accepts px, percent or auto values.");

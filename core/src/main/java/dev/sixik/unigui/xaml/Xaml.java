@@ -70,8 +70,6 @@ public final class Xaml {
         return dev.sixik.unigui.xaml.component.Components.get(id);
     }
 
-    // ------------------------------------------------------------------ загрузка
-
     /**
      * Загружает корневой виджет.
      *
@@ -216,7 +214,7 @@ public final class Xaml {
      * @return корень
      */
     public static Widget loadResource(String path) {
-        return load(readResource(path));
+        return load(readResourceBytes(path));
     }
 
     /**
@@ -238,6 +236,10 @@ public final class Xaml {
      * @return содержимое
      */
     public static String readResource(String path) {
+        return dev.sixik.unigui.xaml.format.Baml.textOf(readResourceBytes(path));
+    }
+
+    private static byte[] readResourceBytes(String path) {
         if (path == null || path.isBlank()) {
             throw new XamlLoadException("XAML resource path must not be blank.");
         }
@@ -250,13 +252,88 @@ public final class Xaml {
         }
         if (stream == null) throw new XamlLoadException("XAML resource '" + path + "' was not found.");
         try (InputStream in = stream) {
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            return in.readAllBytes();
         } catch (IOException failure) {
             throw new XamlLoadException("Cannot read XAML resource '" + path + "'.", SourceLocation.UNKNOWN, failure);
         }
     }
 
-    // ------------------------------------------------------------------ поиск по id
+    /**
+     * Загружает корневой виджет из байтов: BAML или текст XAML в UTF-8.
+     *
+     * @param data байты документа
+     * @return корень
+     */
+    public static Widget load(byte[] data) {
+        return load(data, LoadOptions.DEFAULT);
+    }
+
+    /**
+     * Загружает корневой виджет из байтов: BAML или текст XAML в UTF-8.
+     *
+     * @param data    байты документа
+     * @param options настройки
+     * @return корень
+     */
+    public static Widget load(byte[] data, LoadOptions options) {
+        return loadScreen(data, options).root();
+    }
+
+    /**
+     * Загружает экран из байтов: BAML или текст XAML в UTF-8. Так открывается интерфейс, присланный по сети.
+     *
+     * @param data    байты документа
+     * @param options настройки
+     * @return экран; закройте его, когда он больше не нужен
+     */
+    public static LoadedScreen<Widget> loadScreen(byte[] data, LoadOptions options) {
+        return new XamlLoader(defaultSchema(), options).loadScreen(data);
+    }
+
+    /**
+     * Загружает экран из готового дерева разметки.
+     *
+     * @param document документ
+     * @param options  настройки
+     * @return экран
+     */
+    public static LoadedScreen<Widget> loadScreen(UiDocument document, LoadOptions options) {
+        return new XamlLoader(defaultSchema(), options).loadScreen(document);
+    }
+
+    /**
+     * Записывает живое дерево виджетов в документ (см. {@link dev.sixik.unigui.xaml.snapshot.Snapshotter}).
+     *
+     * @param root корень
+     * @return документ и замечания о том, что записать не удалось
+     * @throws IllegalArgumentException если для класса корня нет типа XAML
+     */
+    public static dev.sixik.unigui.xaml.snapshot.Snapshotter.Result snapshot(Widget root) {
+        return new dev.sixik.unigui.xaml.snapshot.Snapshotter(defaultSchema()).snapshot(root);
+    }
+
+    /**
+     * Записывает живое дерево виджетов в текст XAML. {@code Xaml.load(Xaml.save(w))} даёт такое же дерево.
+     *
+     * <p>Не записывается то, что задано только кодом: обработчики событий, содержимое без обратного чтения. Что
+     * именно потеряно, говорит {@link #snapshot(Widget)}.</p>
+     *
+     * @param root корень
+     * @return текст XAML
+     */
+    public static String save(Widget root) {
+        return dev.sixik.unigui.xaml.format.XamlFormat.INSTANCE.write(snapshot(root).document());
+    }
+
+    /**
+     * Записывает живое дерево виджетов в BAML: короткий двоичный вид для сети и паков.
+     *
+     * @param root корень
+     * @return байты BAML; читаются {@link #load(byte[])}
+     */
+    public static byte[] saveBaml(Widget root) {
+        return dev.sixik.unigui.xaml.format.Baml.write(snapshot(root).document());
+    }
 
     /**
      * Ищет виджет по {@code id} (или {@code x:Name}) в поддереве.

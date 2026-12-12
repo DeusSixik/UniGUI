@@ -28,6 +28,7 @@ public final class StructType {
     private final List<Field> fields;
     private final Class<?> recordClass;
     private final ParamType paramType;
+
     private StructType(String name, List<Field> fields, Class<?> recordClass) {
         if (name == null || !IDENTIFIER.matcher(name).matches()) {
             throw new IllegalArgumentException("Struct name '" + name + "' must be letters, digits and underscores");
@@ -82,11 +83,13 @@ public final class StructType {
         if (java == String.class) return ParamType.STRING;
         if (java == int.class || java == Integer.class || java == short.class || java == Short.class
                 || java == byte.class || java == Byte.class) return ParamType.INT;
+        if (java == long.class || java == Long.class) return ParamType.LONG;
         if (java == float.class || java == Float.class) return ParamType.FLOAT;
         if (java == double.class || java == Double.class) return ParamType.DOUBLE;
         if (java == boolean.class || java == Boolean.class) return ParamType.BOOL;
         if (java == MutableColor.class) return ParamType.COLOR;
         if (java == TextureHandle.class) return ParamType.TEXTURE;
+        if (java == dev.sixik.unigui.api.render.shaders.ShaderHandle.class) return ParamType.SHADER;
         StructType nested = Structs.findByClass(java).orElse(null);
         return nested == null ? ParamType.OBJECT : nested.paramType();
     }
@@ -126,6 +129,21 @@ public final class StructType {
         } catch (dev.sixik.unigui.xaml.UiParseException failure) {
             throw new XamlLoadException("Cannot parse struct: " + failure.reason(), failure.location(), failure);
         }
+        return parse(document);
+    }
+
+    /**
+     * Читает структуру из уже разобранного документа.
+     *
+     * @param document документ с корнем {@code <Struct>}
+     * @return тип структуры (в реестр не добавляется)
+     * @throws XamlLoadException если документ неверен, с позицией
+     */
+    public static StructType parse(UiDocument document) {
+        return dev.sixik.unigui.xaml.component.Library.in(document.root().library(), () -> read(document));
+    }
+
+    private static StructType read(UiDocument document) {
         UiNode root = document.root();
         if (!root.type().local().equals("Struct")) {
             throw fail(root.location(), "A struct document must start with <Struct>, got <" + root.type().qualified() + ">.");
@@ -185,8 +203,6 @@ public final class StructType {
         return value;
     }
 
-    // ------------------------------------------------------------------ доступ
-
     /**
      * @return имя структуры
      */
@@ -230,8 +246,6 @@ public final class StructType {
     public boolean isRecord() {
         return recordClass != null;
     }
-
-    // ------------------------------------------------------------------ значения
 
     /**
      * Создаёт значение. Не заданные поля получают значение по умолчанию своего типа (ноль, пустая строка, пусто).

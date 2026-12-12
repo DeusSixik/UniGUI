@@ -1,0 +1,357 @@
+package dev.sixik.unigui.editor.ui;
+
+import dev.sixik.unigui.api.render.SimpleTextureHandle;
+import dev.sixik.unigui.api.render.TextureHandle;
+import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.editor.DocumentEditor;
+import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.dnd.DragPayload;
+import dev.sixik.unigui.widgets.interaction.Button;
+import dev.sixik.unigui.widgets.interaction.ComboBox;
+import dev.sixik.unigui.xaml.UiNode;
+import dev.sixik.unigui.xaml.edit.EditorSession;
+import dev.sixik.unigui.xaml.edit.GameAssets;
+import dev.sixik.unigui.xaml.pack.PackManifest;
+import dev.sixik.unigui.xaml.project.Project;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** Ассеты игры и проекта в обозревателе, группа фона и значения-ассеты у переменных. */
+final class AssetsAndBackgroundTest {
+    private static final String MAIN = "screens/main.xaml";
+    private static final String STONE = "minecraft:textures/block/stone.png";
+    private static final String PLASMA = "unigui:shaders/plasma.fsh";
+
+    private static final class Game implements GameAssets {
+        private int calls;
+
+        @Override
+        public List<String> ids(Kind kind) {
+            calls++;
+            return switch (kind) {
+                case TEXTURE -> List.of(STONE, "minecraft:textures/gui/panel.png", "mod:textures/icon.png");
+                case SHADER -> List.of(PLASMA);
+                case ITEM -> List.of("minecraft:apple", "minecraft:stone");
+                case BLOCK -> List.of("minecraft:stone");
+                case ENTITY -> List.of("Zombie", "minecraft:cow");
+            };
+        }
+
+        @Override
+        public TextureHandle texture(String id) {
+            return new SimpleTextureHandle(id, 32, 48);
+        }
+    }
+
+    private final Game game = new Game();
+    private Project project;
+    private DocumentEditor editor;
+    private EditorSession session;
+
+    @BeforeEach
+    void setUp() {
+        GameAssets.install(game);
+        project = Project.create(new PackManifest("ui", "1", "UI", ""));
+        project.createScreen("main");
+        project.addResource("shaders/glow.fsh", "in vec2 uv; void main(){}".getBytes());
+        project.session(MAIN).replaceText("<VBox><Button id=\"b\" background=\"#112233\"/><Label id=\"l\" text=\"t\"/></VBox>");
+        editor = UiEditor.project(project, null, null);
+        EditorPanes.pane(editor, UiEditor.CONTENT).content();
+        browser().open(MAIN);
+        session = project.session(MAIN);
+    }
+
+    @AfterEach
+    void tearDown() {
+        GameAssets.install(null);
+    }
+
+    private ContentBrowser browser() {
+        return (ContentBrowser) editor.panel(UiEditor.CONTENT).orElseThrow();
+    }
+
+    private InspectorPanel inspector() {
+        EditorPanes.pane(editor, UiEditor.INSPECTOR).content();
+        return (InspectorPanel) editor.panel(UiEditor.INSPECTOR).orElseThrow();
+    }
+
+    private UiNode node(int index) {
+        return session.document().root().children().get(index);
+    }
+
+    private static Widget find(Widget widget, String id) {
+        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (id.equals(widget.id())) return widget;
+        for (Widget child : widget.children()) {
+            Widget found = find(child, id);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    private Widget inInspector(String id) {
+        return find(EditorPanes.pane(editor, UiEditor.INSPECTOR).content(), id);
+    }
+
+    private Widget inBrowser(String id) {
+        return find(EditorPanes.pane(editor, UiEditor.CONTENT).content(), id);
+    }
+
+    // ------------------------------------------------------------------ папки
+
+    @Test
+    void theTreeHasProjectFoldersAndGameAssets() {
+        ContentTree tree = new ContentTree(project);
+        assertEquals(List.of("Scenes", "Widgets", "Structs", "Shaders"),
+                tree.folders(ContentTree.PROJECT).stream().map(ContentTree::title).toList());
+        assertEquals(List.of("Textures", "Shaders", "Entities", "Items"),
+                tree.folders(ContentTree.GAME).stream().map(ContentTree::title).toList());
+        assertEquals(List.of("game:Textures/minecraft/", "game:Textures/mod/"), tree.folders("game:Textures/"));
+        assertEquals(List.of("stone"), tree.items("game:Textures/minecraft/block/", "").stream().map(ContentTree.Item::title).toList());
+        assertEquals(List.of("Zombie"), tree.items("game:Entities/", "").stream().map(ContentTree.Item::title).toList(),
+                "1.7.10 names entities without a namespace");
+        assertEquals("game:Textures/minecraft/", ContentTree.parent("game:Textures/minecraft/block/").orElseThrow());
+        assertEquals(ContentTree.GAME, ContentTree.parent("game:Textures/").orElseThrow());
+        assertFalse(tree.exists("textures/"));
+    }
+
+    @Test
+    void searchLooksIntoNestedFolders() {
+        ContentTree tree = new ContentTree(project);
+        assertEquals(List.of(STONE, "minecraft:stone"),
+                tree.items(ContentTree.GAME, "stone").stream().map(item -> item.asset().id()).toList());
+        assertEquals(List.of(), tree.items(ContentTree.PROJECT, "stone"));
+    }
+
+    @Test
+    void gameAssetsAreReadOnlyWhenTheirFolderIsOpened() {
+        game.calls = 0;
+        new ContentTree(project).folders(ContentTree.GAME);
+        assertEquals(0, game.calls);
+    }
+
+    @Test
+    void theSmallestSizeIsAListAndFoldersOpenWithTwoClicks() {
+        browser().clock = () -> 5_000L;
+        browser().show("game:Textures/");
+        ((Button) inBrowser("content.open.game:Textures/minecraft/")).click();
+        assertEquals("game:Textures/", browser().shownFolder(), "one click only selects");
+        ((Button) inBrowser("content.open.game:Textures/minecraft/")).click();
+        assertEquals("game:Textures/minecraft/", browser().shownFolder());
+        browser().show("game:Textures/minecraft/block/");
+        assertNotNull(inBrowser("content.asset.TEXTURE." + STONE));
+        var size = (dev.sixik.unigui.widgets.interaction.Slider) inBrowser("content.size");
+        var grid = (dev.sixik.unigui.widgets.data.VirtualListView) inBrowser("content.grid");
+        size.value(1.0f);
+        assertEquals(dev.sixik.unigui.widgets.data.VirtualListView.ViewMode.GRID, grid.viewMode());
+        size.value(0.0f);
+        assertEquals(dev.sixik.unigui.widgets.data.VirtualListView.ViewMode.LIST, grid.viewMode());
+        assertNotNull(inBrowser("content.asset.TEXTURE." + STONE), "the list shows the same files");
+    }
+
+    // ------------------------------------------------------------------ фон
+
+    private void choose(String title) {
+        ComboBox type = (ComboBox) inInspector("inspector.background.type");
+        type.selectedIndex(type.items().indexOf(title));
+    }
+
+    @Test
+    void theBackgroundShowsOnlyTheFieldsOfItsType() {
+        session.select(node(0));
+        inspector();
+        assertEquals("Color", ((ComboBox) inInspector("inspector.background.type")).selectedItem());
+        assertNotNull(inInspector("inspector.color.background"));
+        assertNull(inInspector("inspector.resource.backgroundTexture"));
+
+        choose("Shader");
+        assertEquals("shader", node(0).attributeText("backgroundKind", ""));
+        assertNotNull(inInspector("inspector.resource.backgroundShader"));
+        assertNull(inInspector("inspector.color.background"));
+
+        choose("None");
+        assertEquals("none", node(0).attributeText("backgroundKind", ""));
+        assertNull(inInspector("inspector.resource.backgroundShader"));
+        assertEquals("#112233", node(0).attributeText("background", ""), "the color is kept for later");
+
+        choose("Color");
+        assertNotNull(inInspector("inspector.color.background"));
+
+        choose("Default");
+        assertEquals("", node(0).attributeText("background", "") + node(0).attributeText("backgroundKind", ""));
+        session.undo();
+        assertEquals("#112233", node(0).attributeText("background", ""), "one undo step brings everything back");
+    }
+
+    @Test
+    void aDroppedTextureChoosesTheTypeAndItsRealSize() {
+        session.select(node(0));
+        assertTrue(inspector().dropBackground(new Assets.Ref(GameAssets.Kind.TEXTURE, STONE)));
+        assertEquals("texture", node(0).attributeText("backgroundKind", ""));
+        assertEquals(STONE, node(0).attributeText("backgroundTexture", ""));
+        assertEquals("32", node(0).attributeText("backgroundTextureWidth", ""));
+        assertEquals("48", node(0).attributeText("backgroundTextureHeight", ""));
+        assertEquals(STONE, ((AssetField) inInspector("inspector.resource.backgroundTexture")).value());
+
+        assertTrue(inspector().dropBackground(new Assets.Ref(GameAssets.Kind.SHADER, PLASMA)));
+        assertEquals("shader", node(0).attributeText("backgroundKind", ""));
+        assertEquals(PLASMA, node(0).attributeText("backgroundShader", ""));
+        session.undo();
+        assertEquals("texture", node(0).attributeText("backgroundKind", ""));
+    }
+
+    @Test
+    void aLabelHasNoShaderAndItsTypeFollowsFromTheAttributes() {
+        session.select(node(1));
+        inspector();
+        ComboBox type = (ComboBox) inInspector("inspector.background.type");
+        assertEquals(List.of("Default", "None", "Color", "Texture"), List.copyOf(type.items()));
+        assertFalse(inspector().dropBackground(new Assets.Ref(GameAssets.Kind.SHADER, PLASMA)));
+        choose("Texture");
+        assertNotNull(inInspector("inspector.resource.backgroundTexture"), "the field is shown before a texture is chosen");
+        assertTrue(inspector().dropBackground(new Assets.Ref(GameAssets.Kind.TEXTURE, STONE)));
+        assertEquals("Texture", ((ComboBox) inInspector("inspector.background.type")).selectedItem());
+        choose("None");
+        assertEquals("false", node(1).attributeText("backgroundVisible", ""));
+        choose("Color");
+        assertEquals("", node(1).attributeText("backgroundTexture", "") + node(1).attributeText("backgroundVisible", ""));
+    }
+
+    // ------------------------------------------------------------------ рамка
+
+    private void border(String title) {
+        ComboBox type = (ComboBox) inInspector("inspector.border.type");
+        type.selectedIndex(type.items().indexOf(title));
+    }
+
+    private void body(String attributes) {
+        session.replaceText("<VBox><Button id=\"b\" " + attributes + "/><Label id=\"l\" text=\"t\"/></VBox>");
+        session.select(node(0));
+        inspector();
+    }
+
+    @Test
+    void theBorderHasOneColorThatTurnsItOn() {
+        for (int index = 0; index < 2; index++) {
+            session.select(node(index));
+            inspector();
+            assertEquals("Default", ((ComboBox) inInspector("inspector.border.type")).selectedItem());
+            assertNull(inInspector("inspector.color.border"));
+            assertNull(inInspector("inspector.color.borderColor"), "the second color is not offered");
+            assertNull(inInspector("inspector.number.borderWidth"));
+            assertNotNull(inInspector("inspector.number.radius"), "the radius rounds the background too");
+
+            border("Color");
+            assertEquals("#FFFFFF", node(index).attributeText("border", ""));
+            assertNotNull(inInspector("inspector.color.border"));
+            assertNotNull(inInspector("inspector.number.borderWidth"));
+
+            border("None");
+            assertEquals("false", node(index).attributeText("borderVisible", ""));
+            assertEquals("#FFFFFF", node(index).attributeText("border", ""), "the color is kept for later");
+            assertNull(inInspector("inspector.color.border"));
+
+            border("Default");
+            assertTrue(node(index).property("border").isEmpty() && node(index).property("borderVisible").isEmpty());
+            session.undo();
+            assertEquals("None", ((ComboBox) inInspector("inspector.border.type")).selectedItem(), "one undo step");
+        }
+    }
+
+    @Test
+    void aBorderColorAlreadyInTheDocumentIsReadAndMovedWhenATypeIsChosen() {
+        body("borderColor=\"#FF0000\" radius=\"3\"");
+        assertEquals("Default", ((ComboBox) inInspector("inspector.border.type")).selectedItem(), "it does not turn the border on");
+        assertNotNull(inInspector("inspector.color.borderColor"), "a written value can be changed and removed");
+        border("Color");
+        assertEquals("#FF0000", node(0).attributeText("border", ""));
+        assertTrue(node(0).property("borderColor").isEmpty());
+        border("Default");
+        assertEquals("3", node(0).attributeText("radius", ""));
+
+        body("borderColor=\"#FF0000\" borderVisible=\"true\"");
+        assertEquals("Color", ((ComboBox) inInspector("inspector.border.type")).selectedItem());
+        assertNotNull(inInspector("inspector.color.borderColor"));
+        assertNull(inInspector("inspector.color.border"));
+
+        body("borderVisible=\"false\" border=\"#00FF00\"");
+        assertEquals("Color", ((ComboBox) inInspector("inspector.border.type")).selectedItem(), "the later border wins, as at run time");
+    }
+
+    @Test
+    void aTexturePinOfTheGraphIsAnAssetField() {
+        project.createComponent("Card");
+        EditorSession card = project.session("components/card.xaml");
+        card.replaceText("""
+                <Component xmlns:x="https://unigui.dev/xaml" x:Name="Card">
+                    <Component.Contract>
+                        <Var Name="Icon" Type="texture" Default="%s"/>
+                    </Component.Contract>
+                    <Component.Graph>
+                        <Node Id="start" Type="Event.Construct" X="0" Y="0"/>
+                        <Node Id="set" Type="Var.Set" Name="Icon" X="200" Y="0"/>
+                        <Wire From="start.then" To="set.exec"/>
+                    </Component.Graph>
+                    <VBox/>
+                </Component>
+                """.formatted(STONE));
+        browser().open("components/card.xaml");
+        var pane = EditorPanes.pane(editor, UiEditor.GRAPH);
+        pane.content();
+        var graph = graphIn(pane.content());
+        assertNotNull(graph);
+        AssetField field = (AssetField) graph.item("set").editor("value").widget();
+        field.click();
+        assertTrue(field.picker().values().contains(STONE));
+        ((Button) field.picker().row(0)).click();
+        assertTrue(card.text().contains("value=\"" + STONE + "\""), card.text());
+    }
+
+    private static dev.sixik.unigui.widgets.graph.NodeGraph graphIn(Widget widget) {
+        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof dev.sixik.unigui.widgets.graph.NodeGraph graph) return graph;
+        for (Widget child : widget.children()) {
+            var found = graphIn(child);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    // ------------------------------------------------------------------ перетаскивание
+
+    @Test
+    void fieldsAcceptOnlyTheirKind() {
+        DragPayload stone = new Assets.Ref(GameAssets.Kind.ITEM, "minecraft:stone").payload();
+        assertEquals("minecraft:stone", Assets.dropped(stone, GameAssets.Kind.ITEM).orElseThrow());
+        assertEquals("minecraft:stone", Assets.dropped(stone, GameAssets.Kind.BLOCK).orElseThrow(), "an item of a block is that block");
+        assertTrue(Assets.dropped(stone, GameAssets.Kind.TEXTURE).isEmpty());
+        assertTrue(Assets.dropped(new Assets.Ref(GameAssets.Kind.ITEM, "minecraft:apple").payload(), GameAssets.Kind.BLOCK).isEmpty());
+    }
+
+    @Test
+    void projectShadersAreOfferedBeforeGameOnes() {
+        session.select(node(0));
+        inspector();
+        choose("Shader");
+        AssetField field = (AssetField) inInspector("inspector.resource.backgroundShader");
+        field.click();
+        assertEquals(List.of("glow.fsh", PLASMA), field.picker().values());
+        ((Button) field.picker().row(0)).click();
+        assertEquals("glow.fsh", node(0).attributeText("backgroundShader", ""));
+        field = (AssetField) inInspector("inspector.resource.backgroundShader");
+        field.click();
+        assertEquals("", field.picker().values().get(0), "a chosen value can be cleared");
+        field.picker().search("mymod:shaders/own.fsh");
+        ((Button) field.picker().row(0)).click();
+        assertEquals("mymod:shaders/own.fsh", node(0).attributeText("backgroundShader", ""), "an unknown id can be typed");
+    }
+}

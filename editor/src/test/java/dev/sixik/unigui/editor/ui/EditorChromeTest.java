@@ -1,7 +1,7 @@
 package dev.sixik.unigui.editor.ui;
 
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.editor.EditorShell;
+import dev.sixik.unigui.editor.DocumentEditor;
 import dev.sixik.unigui.editor.XamlEditorDocument;
 import dev.sixik.unigui.editor.style.EditorIcons;
 import dev.sixik.unigui.editor.style.EditorStyles;
@@ -27,7 +27,7 @@ class EditorChromeTest {
 
     private XamlEditorDocument document;
     private EditorSession session;
-    private EditorShell shell;
+    private DocumentEditor shell;
 
     @BeforeEach
     void open() {
@@ -75,14 +75,14 @@ class EditorChromeTest {
     }
 
     @Test
-    void theLayoutSwitchMarksTheCurrentLayout() {
-        ToolButton design = (ToolButton) find(shell.root(), "toolbar.layout." + UiEditor.DESIGN_LAYOUT);
-        ToolButton code = (ToolButton) find(shell.root(), "toolbar.layout." + UiEditor.CODE_LAYOUT);
+    void theModeSwitchMarksTheCurrentMode() {
+        ToolButton design = (ToolButton) find(shell.root(), "toolbar.mode.Designer");
+        ToolButton code = (ToolButton) find(shell.root(), "toolbar.mode.XAML");
         assertTrue(design.active());
         assertFalse(code.active());
 
         code.click();
-        assertEquals(UiEditor.CODE_LAYOUT, shell.currentLayout());
+        assertEquals(UiEditor.XAML_LAYOUT, shell.shell().currentLayout());
         assertTrue(code.active());
         assertFalse(design.active());
     }

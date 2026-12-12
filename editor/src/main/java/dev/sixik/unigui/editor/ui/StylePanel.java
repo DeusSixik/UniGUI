@@ -1,10 +1,11 @@
 package dev.sixik.unigui.editor.ui;
 
+import dev.sixik.unigui.xaml.component.WidgetRoot;
+import dev.sixik.unigui.editorkit.EditorWorkspace;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.ContextMenus;
 import dev.sixik.unigui.editor.EditorContext;
-import dev.sixik.unigui.editor.PanelSlot;
 import dev.sixik.unigui.editor.style.EditorStyles;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.ScrollView;
@@ -60,8 +61,8 @@ final class StylePanel extends SessionPanel {
     }
 
     @Override
-    public PanelSlot slot() {
-        return PanelSlot.RIGHT;
+    public EditorWorkspace.Slot slot() {
+        return EditorWorkspace.Slot.RIGHT;
     }
 
     @Override
@@ -72,13 +73,14 @@ final class StylePanel extends SessionPanel {
     @Override
     protected Widget build(EditorContext editorContext) {
         content.spacing(3.0f);
-        content.layout(style -> style.widthPercent(100.0f).padding(6.0f, 6.0f, 8.0f, 10.0f));
+        content.layout(style -> style.widthPercent(100.0f).padding(6.0f, 6.0f, 4.0f, 10.0f));
         problem.color(PROBLEM);
         newKey.id("style.key");
         newKey.placeholder("new style key");
         newTarget.id("style.target");
         newTarget.placeholder("target type (optional)");
         ScrollView scroll = new ScrollView(content);
+        EditorStyles.styleScroll(scroll);
         scroll.layout(style -> style.sizePercent(100.0f, 100.0f));
         return scroll;
     }
@@ -103,8 +105,7 @@ final class StylePanel extends SessionPanel {
     private static UiNode host(EditorSession session) {
         UiNode root = session.document().root();
         if (root.type().local().equals("Struct")) return null;
-        if (root.type().local().equals("Component")) return root.children().isEmpty() ? null : root.children().get(0);
-        return root;
+        return WidgetRoot.body(root).orElse(null);
     }
 
     private void rebuild() {
@@ -182,6 +183,9 @@ final class StylePanel extends SessionPanel {
                     ContextMenus.Entry.of("Remove setter", () -> structural(session,
                             StyleEdits.removeSetter(session.document(), host, key, property, session.schema())))));
             row.addChild(name);
+            if (color(session, target, property, value.text())) {
+                row.addChild(new ColorSwatch("style." + key + ".setter." + property + ".pick", value, null).widget());
+            }
             row.addChild(value);
             row.addChild(remove);
             row.applyQueuedMutations();
@@ -215,6 +219,17 @@ final class StylePanel extends SessionPanel {
         card.addChild(adder);
         card.applyQueuedMutations();
         return card;
+    }
+
+    /** Цвет ли это свойство: по схеме целевого типа, а у стиля без типа — по самой записи. */
+    private static boolean color(EditorSession session, String target, String property, String value) {
+        var type = target.isEmpty() ? java.util.Optional.<dev.sixik.unigui.xaml.schema.TypeInfo<?>>empty()
+                : session.schema().type(target);
+        if (type.isEmpty()) return value.startsWith("#");
+        for (var info : type.get().properties()) {
+            if (info.name().equals(property)) return info.kind() == dev.sixik.unigui.xaml.schema.ValueKind.COLOR;
+        }
+        return value.startsWith("#");
     }
 
     private void addStyle(EditorSession session, UiNode host) {

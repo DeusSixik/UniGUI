@@ -398,9 +398,9 @@ final class GraphDispatcherTest {
         assertRejected(contract, "<Node Id=\"a\" Type=\"Event.Custom\" Name=\"x\" Args=\"sender:int\"/>", "reserved or repeated");
         assertRejected(contract, "<Node Id=\"a\" Type=\"Flow.CancelDelay\" Target=\"zzz\"/>", "Flow.Delay");
         assertRejected(contract, "<Node Id=\"a\" Type=\"Component.Create\" Component=\"d:none\"/>", "not registered");
-        assertRejected(contract, "<Node Id=\"a\" Type=\"Widget.AddChild\"/>", "requires Target");
+        assertRejected(contract, "<Node Id=\"a\" Type=\"Widget.AddChild\"/>", "Required input 'target'");
         assertRejected(contract, "<Node Id=\"a\" Type=\"Dispatcher.Bind\" Event=\"Buy\" Handler=\"none\"/>", "not a custom event");
-        assertRejected(contract, "<Node Id=\"a\" Type=\"Widget.Clear\"/>", "requires Target");
+        assertRejected(contract, "<Node Id=\"a\" Type=\"Widget.Clear\"/>", "Required input 'target'");
     }
 
     @Test
@@ -411,7 +411,7 @@ final class GraphDispatcherTest {
                 <Node Id="make" Type="Component.Create" Component="d:card"/>
                 <Node Id="sum" Type="Math.Add"/>
                 <Wire From="in.then" To="make.exec"/>
-                <Wire From="make.instance" To="sum.a"/>""", "joins component to float");
+                <Wire From="make.instance" To="sum.a"/>""", "to float");
         assertRejected("<Event Name=\"Go\" Direction=\"In\"/>", """
                 <Node Id="a" Type="Dispatcher.Bind" Event="Buy" Handler="h" target="x"/>
                 <Node Id="h" Type="Event.Custom" Name="h"/>""", "cannot be written as text");

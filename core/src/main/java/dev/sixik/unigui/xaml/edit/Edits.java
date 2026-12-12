@@ -20,8 +20,6 @@ public final class Edits {
     private Edits() {
     }
 
-    // ------------------------------------------------------------------ свойства
-
     /**
      * Задаёт значение атрибута. Текст разбирается как значение документа, поэтому {@code {Binding Path=x}}
      * становится выражением, а не строкой.
@@ -56,7 +54,19 @@ public final class Edits {
      * @return правка; если атрибута нет, ничего не меняет
      */
     public static Edit removeProperty(UiNode node, String name) {
-        return new RemoveProperty(node, null, UiName.of(name));
+        return removeProperty(node, null, UiName.of(name));
+    }
+
+    /**
+     * Удаляет свойство, в том числе attached.
+     *
+     * @param node  узел
+     * @param owner владелец или {@code null}
+     * @param name  имя члена
+     * @return правка; если свойства нет, ничего не меняет
+     */
+    public static Edit removeProperty(UiNode node, UiName owner, UiName name) {
+        return new RemoveProperty(node, owner, name);
     }
 
     /**
@@ -69,8 +79,6 @@ public final class Edits {
     public static Edit setType(UiNode node, UiName newType) {
         return new SetType(node, newType);
     }
-
-    // ------------------------------------------------------------------ структура
 
     /**
      * Добавляет ребёнка.
@@ -119,7 +127,15 @@ public final class Edits {
         return new Group(label, edits);
     }
 
-    // ------------------------------------------------------------------ вспомогательное
+    /**
+     * Простые правки, из которых состоит {@link #group}; у обычной правки — она сама.
+     */
+    static List<Edit> parts(Edit edit) {
+        if (!(edit instanceof Group group)) return List.of(edit);
+        List<Edit> parts = new ArrayList<>();
+        for (Edit member : group.edits) parts.addAll(parts(member));
+        return parts;
+    }
 
     /**
      * Ищет родителя среди прямых детей; {@code null} для корня и содержимого property-элементов.
@@ -174,8 +190,6 @@ public final class Edits {
         String childName = childType == null ? child.type().local() : childType.javaType().getSimpleName();
         return Optional.of("Widget " + type.name().local() + " cannot contain child " + childName + ".");
     }
-
-    // ------------------------------------------------------------------ реализации
 
     private static final class SetProperty implements Edit {
         private final UiNode node;

@@ -18,6 +18,7 @@ import dev.sixik.unigui.api.docs.WikiSection;
                 "`input` returns the upstream output when the input is wired, otherwise the editor default, otherwise null.",
                 "`continueWith` queues a continuation that runs after the behavior returns, in call order.",
                 "`runFlow` runs the chain behind a flow output immediately, which is how loops and branches are written.",
+                "`runThenReturn` runs the chain and then the node again; unlike `runFlow`, a debugger can pause inside the body.",
                 "Pure nodes are re-evaluated for every consuming exec step, so they must not keep state."
         },
         related = {"NodeBehavior", "GraphExecutor", "GraphModel"})
@@ -108,4 +109,29 @@ public interface NodeContext {
      * @param flowOutputId id выходного порта потока
      */
     void runFlow(String flowOutputId);
+
+    /**
+     * Исполняет цепочку за выходным портом, а после неё снова эту ноду: так пишутся циклы, которые можно
+     * останавливать отладчиком. При возврате нода видит своё состояние в {@link #returned()}.
+     *
+     * @param flowOutputId id выходного порта потока
+     * @param state        состояние, не {@code null}
+     */
+    default void runThenReturn(String flowOutputId, Object state) {
+        throw new UnsupportedOperationException("runThenReturn");
+    }
+
+    /**
+     * @return состояние из {@link #runThenReturn} или {@code null}, если поток вошёл в ноду снаружи
+     */
+    default Object returned() {
+        return null;
+    }
+
+    /**
+     * Заканчивает весь запуск после этой ноды: всё, что стояло в очереди, не исполняется.
+     */
+    default void stop() {
+        throw new UnsupportedOperationException("stop");
+    }
 }

@@ -15,6 +15,10 @@ public record SessionChange(Kind kind) {
          */
         DOCUMENT_CHANGED,
         /**
+         * Текст набирают, дерево пока прежнее; разберётся он после паузы и вызовет {@link #DOCUMENT_CHANGED}.
+         */
+        TEXT_CHANGED,
+        /**
          * Выбранный узел изменился.
          */
         SELECTION_CHANGED,

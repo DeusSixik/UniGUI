@@ -40,6 +40,11 @@ public final class CleanroomUiRuntimeBackend implements UniGuiBackend {
     }
 
     @Override
+    public dev.sixik.unigui.api.input.ClipboardService clipboard() {
+        return new CleanroomClipboardService();
+    }
+
+    @Override
     public void openScreen(UniScreen screen) {
         Objects.requireNonNull(screen, "screen");
         Minecraft minecraft = Minecraft.getMinecraft();

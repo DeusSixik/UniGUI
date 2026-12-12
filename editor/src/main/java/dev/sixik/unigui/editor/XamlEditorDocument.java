@@ -12,7 +12,7 @@ import java.util.Optional;
  * <p>Адаптер ничего не добавляет к сессии: отмена, сохранение и признак правок берутся из неё, а панели UI-редактора
  * получают саму сессию через {@link #session()}.</p>
  */
-public final class XamlEditorDocument implements EditorDocument {
+public class XamlEditorDocument implements EditorDocument {
     /** Значение {@link #kind()} для документов XAML. */
     public static final String KIND = "xaml";
 
@@ -99,12 +99,17 @@ public final class XamlEditorDocument implements EditorDocument {
     }
 
     @Override
+    public void discard() {
+        session.revert();
+    }
+
+    @Override
     public EventSubscription onChanged(Runnable listener) {
         // Одна правка порождает несколько событий сессии (текст, стек отмены…); документу достаточно по одному
         // уведомлению на изменение содержимого, сохранение и возврат.
         return session.onChanged(change -> {
             switch (change.kind()) {
-                case DOCUMENT_CHANGED, SAVED, REVERTED -> listener.run();
+                case DOCUMENT_CHANGED, TEXT_CHANGED, SAVED, REVERTED -> listener.run();
                 default -> { }
             }
         });

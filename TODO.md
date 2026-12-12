@@ -16,6 +16,7 @@
 # Serialization
 - [ ] Rework and extend widget serialization. Design it so that any serialization language can be plugged in: XAML (priority), Java, JS (KubeJS), ZS (CraftTweaker)
   - Done: language-neutral markup tree (`UiDocument`), `UiFormat` SPI, XAML format, snapshotter (live widgets back to a document)
+  - Done: BAML, the binary form of a document (`Baml`), loading from bytes, `Xaml.save` / `Xaml.saveBaml` for live widgets
   - Todo: Java, JS (KubeJS) and ZS (CraftTweaker) formats
 
 # Asset Packs
@@ -23,7 +24,9 @@
   - Done in core: archive format (`pack.xaml` manifest, structs, components, screens, textures), safe reading with limits, deterministic writer, installation that can be undone, pack texture resolver
   - Done: the editor-side project model (`Project`): files by kind, create/rename/delete with tag updates, shared edit sessions, whole-project check, folder and pack round trip, live install
   - Done: config folder `config/unigui/` (settings, `packs/`, `projects/`), pack library with bundled default packs, version rules and live reinstall (`PackLibrary`, `PackLibrary.Live`, `UiSettings`), export from the editor into `packs/`
-  - Todo: wire the library into the backends (config path, `Live.poll()` from the tick) and ship a default pack in the mod jars
+  - Done: namespaces (the pack id), nested folders, `UiPacks` (installed packs by namespace, `UiPacks.open("shop:main")`), the library wired into every backend (`config/unigui`, re-checked before a screen loads), binary packs (`AssetPack.toBinary`)
+  - Done: packs inside mods (`uipacks/` next to `assets/`, unpacked or `.zip`), found in every backend; `config/unigui/packs` overrides them
+  - Todo: ship a default pack in the mod jars
 
 # Tooling
 - [ ] In-game UI editor, in the spirit of the Unity / Unreal Engine editors (UMG Designer, UI Toolkit Builder), running directly inside Minecraft ***(Required (Assets Pack & XAML API))***

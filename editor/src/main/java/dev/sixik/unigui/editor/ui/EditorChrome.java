@@ -1,10 +1,10 @@
 package dev.sixik.unigui.editor.ui;
 
+import dev.sixik.unigui.editor.DocumentEditor;
 import dev.sixik.unigui.api.layout.Align;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.EditorContext;
-import dev.sixik.unigui.editor.EditorShell;
 import dev.sixik.unigui.editor.style.EditorIcons;
 import dev.sixik.unigui.editor.style.EditorStyles;
 import dev.sixik.unigui.editor.style.ToolButton;
@@ -20,14 +20,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Общие части окна редакторов: знак в строке меню, действия с документом, переключатель раскладок и строка состояния.
+ * Общие части окна редактора: знак в строке меню, действия с документом, переключатель режимов и строка состояния.
  */
 final class EditorChrome {
     private EditorChrome() {
     }
 
     /** @return квадратный знак редактора в начале строки меню */
-    static Widget logo(EditorShell shell) {
+    static Widget logo() {
         CanvasWidget logo = new CanvasWidget();
         logo.layout(style -> style.size(16.0f, 16.0f).flexShrink(0.0f));
         logo.onDraw(draw -> {
@@ -40,63 +40,71 @@ final class EditorChrome {
     }
 
     /** @return сохранение и история документа */
-    static Widget documentActions(EditorShell shell) {
+    static Widget documentActions(EditorContext context) {
         HBox group = group(1.0f);
-        group.addChild(shell.commandButton("file.save", EditorIcons.SAVE));
+        group.addChild(DocumentEditor.commandButton(context, "file.save", EditorIcons.SAVE));
         group.addChild(divider());
-        group.addChild(shell.commandButton("edit.undo", EditorIcons.UNDO));
-        group.addChild(shell.commandButton("edit.redo", EditorIcons.REDO));
+        group.addChild(DocumentEditor.commandButton(context, "edit.undo", EditorIcons.UNDO));
+        group.addChild(DocumentEditor.commandButton(context, "edit.redo", EditorIcons.REDO));
         group.applyQueuedMutations();
         return group;
     }
 
-    /** @return сегменты по числу раскладок; выбранная подсвечена */
-    static Widget layoutSwitch(EditorShell shell) {
+    /** @return кнопки режимов текущего документа; у структуры и у виджета набор разный */
+    static Widget modeSwitch(EditorContext context) {
         HBox group = group(2.0f);
+        List<DocumentModes.Mode> shown = new ArrayList<>();
         List<ToolButton> buttons = new ArrayList<>();
-        for (var layout : shell.layouts()) {
-            boolean code = layout.name().equals(UiEditor.CODE_LAYOUT);
-            ToolButton button = new ToolButton(code ? EditorIcons.CODE : EditorIcons.VIEWPORT, layout.name(),
-                    ToolButton.Variant.GHOST);
-            button.id("toolbar.layout." + layout.name());
-            button.active(layout.name().equals(shell.currentLayout()));
-            button.onClick(click -> {
-                shell.applyLayout(layout.name());
-                for (ToolButton other : buttons) other.active(other == button);
-            });
-            buttons.add(button);
-            group.addChild(button);
-        }
-        group.applyQueuedMutations();
+        context.events().on(DocumentModes.Changed.class, event -> {
+            List<DocumentModes.Mode> modes = DocumentModes.available(UiEditor.sessionOf(context));
+            // Кнопки пересоздаются, только когда набор другой: иначе под курсором исчезала бы нажатая кнопка.
+            if (!modes.equals(shown)) {
+                shown.clear();
+                shown.addAll(modes);
+                buttons.clear();
+                group.clearChildren();
+                for (DocumentModes.Mode mode : modes) {
+                    ToolButton button = new ToolButton(mode.icon(), mode.title(), ToolButton.Variant.GHOST);
+                    button.id("toolbar.mode." + mode.title());
+                    button.onClick(click -> context.commands().run(mode.command(), context));
+                    buttons.add(button);
+                    group.addChild(button);
+                }
+                group.applyQueuedMutations();
+            }
+            for (int i = 0; i < buttons.size(); i++) buttons.get(i).active(shown.get(i) == event.mode());
+        });
         return group;
     }
 
     /** @return путь к выбранному узлу */
-    static Widget selectionStatus(EditorShell shell) {
+    static Widget selectionStatus(EditorContext context) {
         Label path = EditorStyles.caption("");
         path.id("status.selection");
-        Follower.follow(shell.context(), () -> {
-            EditorSession session = UiEditor.sessionOf(shell.context());
-            path.text(session == null ? "No document" : session.selected().map(node -> pathOf(session, node))
+        Follower.follow(context, () -> {
+            EditorSession session = UiEditor.sessionOf(context);
+            path.text(session == null ? "No document" : session.selection().size() > 1
+                    ? session.selection().size() + " widgets selected" : session.selected().map(node -> pathOf(session, node))
                     .orElse("Nothing selected"));
         });
         return path;
     }
 
     /** @return число проблем и состояние сохранения */
-    static Widget documentStatus(EditorShell shell) {
+    static Widget documentStatus(EditorContext context) {
         HBox group = group(12.0f);
-        StatusBadge problems = new StatusBadge();
+        StatusBadge problems = new StatusBadge(
+                () -> context.commands().run(DocumentEditor.OPEN_PANEL + UiEditor.DIAGNOSTICS, context));
         Label state = EditorStyles.caption("");
         state.id("status.document");
         group.addChild(problems.widget());
         group.addChild(state);
         group.applyQueuedMutations();
-        Follower.follow(shell.context(), () -> {
-            EditorSession session = UiEditor.sessionOf(shell.context());
+        Follower.follow(context, () -> {
+            EditorSession session = UiEditor.sessionOf(context);
             List<UiDiagnostic> found = session == null ? List.of() : session.allDiagnostics();
             problems.show(found.size());
-            boolean dirty = shell.context().document().map(document -> document.dirty()).orElse(false);
+            boolean dirty = context.document().map(document -> document.dirty()).orElse(false);
             state.text(session == null ? "" : dirty ? "Modified" : "Saved");
         });
         return group;
@@ -141,7 +149,9 @@ final class EditorChrome {
         private final Label text = EditorStyles.caption("");
         private int count;
 
-        StatusBadge() {
+        /** @param open открывает список проблем */
+        StatusBadge(Runnable open) {
+            row.on(dev.sixik.unigui.api.event.PointerPressedEvent.TYPE, event -> open.run());
             mark.layout(style -> style.size(10.0f, 10.0f).flexShrink(0.0f));
             mark.onDraw(draw -> {
                 var b = mark.layoutBounds();
@@ -180,6 +190,7 @@ final class EditorChrome {
                 if (session != null) current[0] = session.onChanged(change -> refresh.run());
                 refresh.run();
             });
+            context.events().on(EditorContext.DocumentEdited.class, event -> refresh.run());
             refresh.run();
         }
     }
