@@ -1,11 +1,11 @@
-package dev.sixik.unigui.api.layout.v3;
+package dev.sixik.unigui.api.layout;
 
 import dev.sixik.unigui.api.layout.*;
 
 /**
- * Immutable V3 layout style snapshot.
+ * Immutable snapshot of layout rules for one layout computation.
  *
- * <p>{@code LayoutStyle} remains the mutable user-facing API. V3 computation passes operate
+ * <p>{@code LayoutStyle} remains the mutable user-facing API. Computation passes operate
  * on snapshots so the layout tree cannot mutate underneath the backend mid-pass.</p>
  */
 public record LayoutStyleSnapshot(

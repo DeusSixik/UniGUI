@@ -1,15 +1,14 @@
 package dev.sixik.unigui.tests;
 
 import dev.sixik.unigui.api.layout.*;
-import dev.sixik.unigui.api.layout.v3.*;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.text.FontFace;
 import dev.sixik.unigui.api.text.FontMetrics;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.layout.flex.FlexSolver;
-import dev.sixik.unigui.impl.layout.v3.LayoutTreeBuilder;
-import dev.sixik.unigui.impl.layout.v3.WebLayoutEngine;
+import dev.sixik.unigui.impl.layout.engine.LayoutTreeBuilder;
+import dev.sixik.unigui.impl.layout.engine.DefaultLayoutEngine;
 import dev.sixik.unigui.widgets.containers.*;
 import dev.sixik.unigui.widgets.display.Label;
 
@@ -17,7 +16,7 @@ import java.util.List;
 
 /**
  * Guards phase 1.1: the live widget path ({@code FlexLayoutEngine}) and the snapshot
- * path ({@link WebLayoutEngine}) share {@link FlexSolver} and must produce identical
+ * path ({@link DefaultLayoutEngine}) share {@link FlexSolver} and must produce identical
  * bounds for the same styles.
  */
 public final class FlexSolverParitySelfTest {
@@ -41,7 +40,7 @@ public final class FlexSolverParitySelfTest {
         container.measure(new LayoutContext(width, height));
         container.arrange(new MutableRect(0.0f, 0.0f, width, height));
         LayoutNode root = new LayoutTreeBuilder().build(container);
-        LayoutOutput output = WebLayoutEngine.INSTANCE.compute(root, LayoutInput.of(width, height));
+        LayoutOutput output = DefaultLayoutEngine.INSTANCE.compute(root, LayoutInput.of(width, height));
         try {
             compareSubtree("fuzz-" + seed, container, root.id().value(), output);
         } catch (AssertionError failure) {
@@ -228,7 +227,7 @@ public final class FlexSolverParitySelfTest {
         container.measure(new LayoutContext(width, height));
         container.arrange(new MutableRect(0.0f, 0.0f, width, height));
         LayoutNode root = new LayoutTreeBuilder().build(container);
-        LayoutOutput output = WebLayoutEngine.INSTANCE.compute(root, LayoutInput.of(width, height));
+        LayoutOutput output = DefaultLayoutEngine.INSTANCE.compute(root, LayoutInput.of(width, height));
         compareSubtree(label, container, root.id().value(), output);
     }
 

@@ -1,12 +1,11 @@
 package dev.sixik.unigui.tests;
 
 import dev.sixik.unigui.api.layout.*;
-import dev.sixik.unigui.api.layout.v3.*;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.impl.layout.v3.*;
+import dev.sixik.unigui.impl.layout.engine.*;
 import dev.sixik.unigui.widgets.caching.CachedSubtreeWidget;
 import dev.sixik.unigui.widgets.containers.*;
 import dev.sixik.unigui.widgets.core.Orientation;
@@ -23,9 +22,9 @@ import dev.sixik.unigui.widgets.minecraft.MinecraftZLayer;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
-public final class LayoutV3SelfTest {
+public final class LayoutEngineSelfTest {
     public static void main(String[] args) {
-        new LayoutV3SelfTest().run();
+        new LayoutEngineSelfTest().run();
     }
 
     private static HBox buildRow() {
@@ -455,50 +454,50 @@ public final class LayoutV3SelfTest {
         return new ScrollViewFixture(scroll, content);
     }
 
-    private static void assertScrollViewV3MatchesV2(ScrollViewFixture v2,
-                                                    ScrollViewFixture v3,
+    private static void assertScrollViewEngineMatchesLegacy(ScrollViewFixture legacy,
+                                                    ScrollViewFixture engine,
                                                     float width,
                                                     float height,
                                                     boolean expectVertical,
                                                     boolean expectHorizontal,
                                                     String label) {
-        v2.scroll().measure(new dev.sixik.unigui.api.layout.LayoutContext(width, height));
-        v2.scroll().arrange(new MutableRect(0.0f, 0.0f, width, height));
+        legacy.scroll().measure(new dev.sixik.unigui.api.layout.LayoutContext(width, height));
+        legacy.scroll().arrange(new MutableRect(0.0f, 0.0f, width, height));
         try {
-            v3.scroll().measure(new dev.sixik.unigui.api.layout.LayoutContext(width, height));
-            v3.scroll().arrange(new MutableRect(0.0f, 0.0f, width, height));
+            engine.scroll().measure(new dev.sixik.unigui.api.layout.LayoutContext(width, height));
+            engine.scroll().arrange(new MutableRect(0.0f, 0.0f, width, height));
         } finally {
         }
 
-        expect(near(v2.scroll().desiredSize().width(), v3.scroll().desiredSize().width())
-                        && near(v2.scroll().desiredSize().height(), v3.scroll().desiredSize().height())
-                        && near(v2.scroll().maxScrollX(), v3.scroll().maxScrollX())
-                        && near(v2.scroll().maxScrollY(), v3.scroll().maxScrollY())
-                        && (v3.scroll().children().contains(v3.scroll().horizontalScrollBar()) == expectHorizontal)
-                        && (v3.scroll().children().contains(v3.scroll().verticalScrollBar()) == expectVertical),
-                "ScrollView V3 opt-in should match V2 desired size, scrollbars and extent for " + label);
+        expect(near(legacy.scroll().desiredSize().width(), engine.scroll().desiredSize().width())
+                        && near(legacy.scroll().desiredSize().height(), engine.scroll().desiredSize().height())
+                        && near(legacy.scroll().maxScrollX(), engine.scroll().maxScrollX())
+                        && near(legacy.scroll().maxScrollY(), engine.scroll().maxScrollY())
+                        && (engine.scroll().children().contains(engine.scroll().horizontalScrollBar()) == expectHorizontal)
+                        && (engine.scroll().children().contains(engine.scroll().verticalScrollBar()) == expectVertical),
+                "ScrollView Engine opt-in should match Legacy desired size, scrollbars and extent for " + label);
 
-        float v2MaxX = v2.scroll().maxScrollX();
-        float v2MaxY = v2.scroll().maxScrollY();
-        float v3MaxX = v3.scroll().maxScrollX();
-        float v3MaxY = v3.scroll().maxScrollY();
-        v2.scroll().scrollTo(10_000.0f, 10_000.0f);
-        v3.scroll().scrollTo(10_000.0f, 10_000.0f);
-        v2.scroll().arrange(new MutableRect(0.0f, 0.0f, width, height));
+        float v2MaxX = legacy.scroll().maxScrollX();
+        float v2MaxY = legacy.scroll().maxScrollY();
+        float v3MaxX = engine.scroll().maxScrollX();
+        float v3MaxY = engine.scroll().maxScrollY();
+        legacy.scroll().scrollTo(10_000.0f, 10_000.0f);
+        engine.scroll().scrollTo(10_000.0f, 10_000.0f);
+        legacy.scroll().arrange(new MutableRect(0.0f, 0.0f, width, height));
         try {
-            v3.scroll().arrange(new MutableRect(0.0f, 0.0f, width, height));
+            engine.scroll().arrange(new MutableRect(0.0f, 0.0f, width, height));
         } finally {
         }
 
-        expect(near(v2.scroll().scrollX(), v2MaxX)
-                        && near(v2.scroll().scrollY(), v2MaxY)
-                        && near(v3.scroll().scrollX(), v3MaxX)
-                        && near(v3.scroll().scrollY(), v3MaxY)
-                        && near(v2.content().layoutBounds().x(), v3.content().layoutBounds().x())
-                        && near(v2.content().layoutBounds().y(), v3.content().layoutBounds().y())
-                        && near(v2.content().layoutBounds().width(), v3.content().layoutBounds().width())
-                        && near(v2.content().layoutBounds().height(), v3.content().layoutBounds().height()),
-                "ScrollView V3 opt-in should match V2 scroll clamp and arranged content extent for " + label);
+        expect(near(legacy.scroll().scrollX(), v2MaxX)
+                        && near(legacy.scroll().scrollY(), v2MaxY)
+                        && near(engine.scroll().scrollX(), v3MaxX)
+                        && near(engine.scroll().scrollY(), v3MaxY)
+                        && near(legacy.content().layoutBounds().x(), engine.content().layoutBounds().x())
+                        && near(legacy.content().layoutBounds().y(), engine.content().layoutBounds().y())
+                        && near(legacy.content().layoutBounds().width(), engine.content().layoutBounds().width())
+                        && near(legacy.content().layoutBounds().height(), engine.content().layoutBounds().height()),
+                "ScrollView Engine opt-in should match Legacy scroll clamp and arranged content extent for " + label);
     }
 
     private static void assertScrollOverflowMode(Overflow overflowX,
@@ -507,26 +506,26 @@ public final class LayoutV3SelfTest {
                                                  boolean expectVertical,
                                                  boolean expectClip,
                                                  String label) {
-        ScrollView v2 = buildModeScrollView(overflowX, overflowY);
-        ScrollView v3 = buildModeScrollView(overflowX, overflowY);
-        v2.measure(new dev.sixik.unigui.api.layout.LayoutContext(80.0f, 50.0f));
-        v2.arrange(new MutableRect(0.0f, 0.0f, 80.0f, 50.0f));
+        ScrollView legacy = buildModeScrollView(overflowX, overflowY);
+        ScrollView engine = buildModeScrollView(overflowX, overflowY);
+        legacy.measure(new dev.sixik.unigui.api.layout.LayoutContext(80.0f, 50.0f));
+        legacy.arrange(new MutableRect(0.0f, 0.0f, 80.0f, 50.0f));
         try {
-            v3.measure(new dev.sixik.unigui.api.layout.LayoutContext(80.0f, 50.0f));
-            v3.arrange(new MutableRect(0.0f, 0.0f, 80.0f, 50.0f));
+            engine.measure(new dev.sixik.unigui.api.layout.LayoutContext(80.0f, 50.0f));
+            engine.arrange(new MutableRect(0.0f, 0.0f, 80.0f, 50.0f));
         } finally {
         }
 
-        expect(near(v2.maxScrollX(), v3.maxScrollX())
-                        && near(v2.maxScrollY(), v3.maxScrollY())
-                        && (v3.children().contains(v3.horizontalScrollBar()) == expectHorizontal)
-                        && (v3.children().contains(v3.verticalScrollBar()) == expectVertical),
-                "ScrollView V3 overflow mode should match scrollbar policy: " + label);
+        expect(near(legacy.maxScrollX(), engine.maxScrollX())
+                        && near(legacy.maxScrollY(), engine.maxScrollY())
+                        && (engine.children().contains(engine.horizontalScrollBar()) == expectHorizontal)
+                        && (engine.children().contains(engine.verticalScrollBar()) == expectVertical),
+                "ScrollView Engine overflow mode should match scrollbar policy: " + label);
 
-        boolean v2Clipped = scrollViewRendersClip(v2);
-        boolean v3Clipped = scrollViewRendersClip(v3);
+        boolean v2Clipped = scrollViewRendersClip(legacy);
+        boolean v3Clipped = scrollViewRendersClip(engine);
         expect(v2Clipped == expectClip && v3Clipped == expectClip,
-                "ScrollView V3 overflow mode should match clip policy: " + label);
+                "ScrollView Engine overflow mode should match clip policy: " + label);
     }
 
     private static void assertVerticalScrollBarReservesLayoutSlot(ScrollView scroll,
@@ -620,7 +619,7 @@ public final class LayoutV3SelfTest {
                         && near(expected.layoutBounds().y(), actual.layoutBounds().y())
                         && near(expected.layoutBounds().width(), actual.layoutBounds().width())
                         && near(expected.layoutBounds().height(), actual.layoutBounds().height()),
-                "Layout V3 opt-in should match V2 bounds for " + label);
+                "Layout engine adapter should match Legacy bounds for " + label);
     }
 
     private static void assertBounds(Widget widget,
@@ -705,73 +704,73 @@ public final class LayoutV3SelfTest {
         return formatted;
     }
 
-    private static void assertLinearBoxMatches(dev.sixik.unigui.widgets.containers.LinearBox v2,
-                                               dev.sixik.unigui.widgets.containers.LinearBox v3,
+    private static void assertLinearBoxMatches(dev.sixik.unigui.widgets.containers.LinearBox legacy,
+                                               dev.sixik.unigui.widgets.containers.LinearBox engine,
                                                MutableRect bounds,
                                                String label) {
-        v2.measure(new dev.sixik.unigui.api.layout.LayoutContext(bounds.width(), bounds.height()));
-        v2.arrange(bounds);
+        legacy.measure(new dev.sixik.unigui.api.layout.LayoutContext(bounds.width(), bounds.height()));
+        legacy.arrange(bounds);
         try {
-            v3.measure(new dev.sixik.unigui.api.layout.LayoutContext(bounds.width(), bounds.height()));
-            v3.arrange(bounds);
+            engine.measure(new dev.sixik.unigui.api.layout.LayoutContext(bounds.width(), bounds.height()));
+            engine.arrange(bounds);
         } finally {
         }
-        expect(near(v2.desiredSize().width(), v3.desiredSize().width())
-                        && near(v2.desiredSize().height(), v3.desiredSize().height()),
-                "LinearBox V3 opt-in should match V2 desired size for " + label);
-        for (int i = 0; i < v2.children().size(); i++) {
-            assertSameBounds(v2.children().get(i), v3.children().get(i), label + " child " + i);
+        expect(near(legacy.desiredSize().width(), engine.desiredSize().width())
+                        && near(legacy.desiredSize().height(), engine.desiredSize().height()),
+                "LinearBox Engine opt-in should match Legacy desired size for " + label);
+        for (int i = 0; i < legacy.children().size(); i++) {
+            assertSameBounds(legacy.children().get(i), engine.children().get(i), label + " child " + i);
         }
     }
 
-    private static void assertWrapPanelMatches(WrapPanel v2, WrapPanel v3, MutableRect bounds, String label) {
-        v2.measure(new dev.sixik.unigui.api.layout.LayoutContext(bounds.width(), bounds.height()));
-        v2.arrange(bounds);
+    private static void assertWrapPanelMatches(WrapPanel legacy, WrapPanel engine, MutableRect bounds, String label) {
+        legacy.measure(new dev.sixik.unigui.api.layout.LayoutContext(bounds.width(), bounds.height()));
+        legacy.arrange(bounds);
         try {
-            v3.measure(new dev.sixik.unigui.api.layout.LayoutContext(bounds.width(), bounds.height()));
-            v3.arrange(bounds);
+            engine.measure(new dev.sixik.unigui.api.layout.LayoutContext(bounds.width(), bounds.height()));
+            engine.arrange(bounds);
         } finally {
         }
-        expect(near(v2.desiredSize().width(), v3.desiredSize().width())
-                        && near(v2.desiredSize().height(), v3.desiredSize().height()),
-                "WrapPanel V3 opt-in should match V2 desired size for " + label);
-        for (int i = 0; i < v2.children().size(); i++) {
-            assertSameBounds(v2.children().get(i), v3.children().get(i), label + " child " + i);
+        expect(near(legacy.desiredSize().width(), engine.desiredSize().width())
+                        && near(legacy.desiredSize().height(), engine.desiredSize().height()),
+                "WrapPanel Engine opt-in should match Legacy desired size for " + label);
+        for (int i = 0; i < legacy.children().size(); i++) {
+            assertSameBounds(legacy.children().get(i), engine.children().get(i), label + " child " + i);
         }
     }
 
-    private static void assertStackPanelMatches(StackPanel v2, StackPanel v3, MutableRect bounds, String label) {
-        v2.measure(new dev.sixik.unigui.api.layout.LayoutContext(bounds.width(), bounds.height()));
-        v2.arrange(bounds);
+    private static void assertStackPanelMatches(StackPanel legacy, StackPanel engine, MutableRect bounds, String label) {
+        legacy.measure(new dev.sixik.unigui.api.layout.LayoutContext(bounds.width(), bounds.height()));
+        legacy.arrange(bounds);
         try {
-            v3.measure(new dev.sixik.unigui.api.layout.LayoutContext(bounds.width(), bounds.height()));
-            v3.arrange(bounds);
+            engine.measure(new dev.sixik.unigui.api.layout.LayoutContext(bounds.width(), bounds.height()));
+            engine.arrange(bounds);
         } finally {
         }
-        expect(near(v2.desiredSize().width(), v3.desiredSize().width())
-                        && near(v2.desiredSize().height(), v3.desiredSize().height()),
-                "StackPanel V3 opt-in should match V2 desired size for " + label);
-        for (int i = 0; i < v2.children().size(); i++) {
-            assertSameBounds(v2.children().get(i), v3.children().get(i), label + " child " + i);
+        expect(near(legacy.desiredSize().width(), engine.desiredSize().width())
+                        && near(legacy.desiredSize().height(), engine.desiredSize().height()),
+                "StackPanel Engine opt-in should match Legacy desired size for " + label);
+        for (int i = 0; i < legacy.children().size(); i++) {
+            assertSameBounds(legacy.children().get(i), engine.children().get(i), label + " child " + i);
         }
     }
 
-    private static void assertSplitPanelMatches(SplitPanel v2, SplitPanel v3, MutableRect bounds, String label) {
-        v2.measure(new dev.sixik.unigui.api.layout.LayoutContext(bounds.width(), bounds.height()));
-        v2.arrange(bounds);
+    private static void assertSplitPanelMatches(SplitPanel legacy, SplitPanel engine, MutableRect bounds, String label) {
+        legacy.measure(new dev.sixik.unigui.api.layout.LayoutContext(bounds.width(), bounds.height()));
+        legacy.arrange(bounds);
         try {
-            v3.measure(new dev.sixik.unigui.api.layout.LayoutContext(bounds.width(), bounds.height()));
-            v3.arrange(bounds);
+            engine.measure(new dev.sixik.unigui.api.layout.LayoutContext(bounds.width(), bounds.height()));
+            engine.arrange(bounds);
         } finally {
         }
-        expect(near(v2.desiredSize().width(), v3.desiredSize().width())
-                        && near(v2.desiredSize().height(), v3.desiredSize().height()),
-                "SplitPanel V3 opt-in should match V2 desired size for " + label);
-        assertSameBounds(v2.first(), v3.first(), label + " first pane");
-        assertSameBounds(v2.second(), v3.second(), label + " second pane");
-        assertSameBounds(v2.splitter(), v3.splitter(), label + " splitter");
-        assertSplitPanelFillsBounds(v2, "SplitPanel V2 " + label);
-        assertSplitPanelFillsBounds(v3, "SplitPanel V3 " + label);
+        expect(near(legacy.desiredSize().width(), engine.desiredSize().width())
+                        && near(legacy.desiredSize().height(), engine.desiredSize().height()),
+                "SplitPanel Engine opt-in should match Legacy desired size for " + label);
+        assertSameBounds(legacy.first(), engine.first(), label + " first pane");
+        assertSameBounds(legacy.second(), engine.second(), label + " second pane");
+        assertSameBounds(legacy.splitter(), engine.splitter(), label + " splitter");
+        assertSplitPanelFillsBounds(legacy, "SplitPanel Legacy " + label);
+        assertSplitPanelFillsBounds(engine, "SplitPanel Engine " + label);
     }
 
     private static void assertSplitPanelFillsBounds(SplitPanel split, String label) {
@@ -800,48 +799,48 @@ public final class LayoutV3SelfTest {
         }
     }
 
-    private static void assertDockPanelMatches(DockPanelFixture v2,
-                                               DockPanelFixture v3,
+    private static void assertDockPanelMatches(DockPanelFixture legacy,
+                                               DockPanelFixture engine,
                                                MutableRect bounds,
                                                String label) {
-        v2.panel().measure(new dev.sixik.unigui.api.layout.LayoutContext(bounds.width(), bounds.height()));
-        v2.panel().arrange(bounds);
+        legacy.panel().measure(new dev.sixik.unigui.api.layout.LayoutContext(bounds.width(), bounds.height()));
+        legacy.panel().arrange(bounds);
         try {
-            v3.panel().measure(new dev.sixik.unigui.api.layout.LayoutContext(bounds.width(), bounds.height()));
-            v3.panel().arrange(bounds);
+            engine.panel().measure(new dev.sixik.unigui.api.layout.LayoutContext(bounds.width(), bounds.height()));
+            engine.panel().arrange(bounds);
         } finally {
         }
-        expect(near(v2.panel().desiredSize().width(), v3.panel().desiredSize().width())
-                        && near(v2.panel().desiredSize().height(), v3.panel().desiredSize().height()),
-                "DockPanel V3 opt-in should match V2 desired size for " + label);
-        assertSameBounds(v2.top(), v3.top(), label + " top");
-        assertSameBounds(v2.left(), v3.left(), label + " left");
-        assertSameBounds(v2.right(), v3.right(), label + " right");
-        assertSameBounds(v2.bottom(), v3.bottom(), label + " bottom");
-        assertSameBounds(v2.center(), v3.center(), label + " center");
-        assertSameBounds(v2.absolute(), v3.absolute(), label + " absolute");
+        expect(near(legacy.panel().desiredSize().width(), engine.panel().desiredSize().width())
+                        && near(legacy.panel().desiredSize().height(), engine.panel().desiredSize().height()),
+                "DockPanel Engine opt-in should match Legacy desired size for " + label);
+        assertSameBounds(legacy.top(), engine.top(), label + " top");
+        assertSameBounds(legacy.left(), engine.left(), label + " left");
+        assertSameBounds(legacy.right(), engine.right(), label + " right");
+        assertSameBounds(legacy.bottom(), engine.bottom(), label + " bottom");
+        assertSameBounds(legacy.center(), engine.center(), label + " center");
+        assertSameBounds(legacy.absolute(), engine.absolute(), label + " absolute");
     }
 
-    private static void assertGridBoxMatches(GridBoxFixture v2,
-                                             GridBoxFixture v3,
+    private static void assertGridBoxMatches(GridBoxFixture legacy,
+                                             GridBoxFixture engine,
                                              MutableRect bounds,
                                              String label) {
-        v2.grid().measure(new dev.sixik.unigui.api.layout.LayoutContext(bounds.width(), bounds.height()));
-        v2.grid().arrange(bounds);
+        legacy.grid().measure(new dev.sixik.unigui.api.layout.LayoutContext(bounds.width(), bounds.height()));
+        legacy.grid().arrange(bounds);
         try {
-            v3.grid().measure(new dev.sixik.unigui.api.layout.LayoutContext(bounds.width(), bounds.height()));
-            v3.grid().arrange(bounds);
+            engine.grid().measure(new dev.sixik.unigui.api.layout.LayoutContext(bounds.width(), bounds.height()));
+            engine.grid().arrange(bounds);
         } finally {
         }
-        expect(near(v2.grid().desiredSize().width(), v3.grid().desiredSize().width())
-                        && near(v2.grid().desiredSize().height(), v3.grid().desiredSize().height()),
-                "GridBox V3 opt-in should match V2 desired size for " + label);
-        assertSameBounds(v2.first(), v3.first(), label + " first");
-        assertSameBounds(v2.second(), v3.second(), label + " second");
-        assertSameBounds(v2.third(), v3.third(), label + " third");
-        assertSameBounds(v2.collapsed(), v3.collapsed(), label + " collapsed");
-        assertSameBounds(v2.fourth(), v3.fourth(), label + " fourth");
-        assertSameBounds(v2.absolute(), v3.absolute(), label + " absolute");
+        expect(near(legacy.grid().desiredSize().width(), engine.grid().desiredSize().width())
+                        && near(legacy.grid().desiredSize().height(), engine.grid().desiredSize().height()),
+                "GridBox Engine opt-in should match Legacy desired size for " + label);
+        assertSameBounds(legacy.first(), engine.first(), label + " first");
+        assertSameBounds(legacy.second(), engine.second(), label + " second");
+        assertSameBounds(legacy.third(), engine.third(), label + " third");
+        assertSameBounds(legacy.collapsed(), engine.collapsed(), label + " collapsed");
+        assertSameBounds(legacy.fourth(), engine.fourth(), label + " fourth");
+        assertSameBounds(legacy.absolute(), engine.absolute(), label + " absolute");
     }
 
     private static void expect(boolean condition, String message) {
@@ -860,40 +859,43 @@ public final class LayoutV3SelfTest {
         testLegacyConstraintMapping();
         testLayoutCacheKeysAndInvalidation();
         testNodeSnapshotsStyle();
+        testLayoutTreeRejectsDuplicateIds();
         testFlexRowComputation();
         testAbsoluteChildDoesNotAffectFlow();
         testAbsoluteChildRespectsMarginsAndOppositeInsets();
         testLayoutResultReportsOverflowExtent();
+        testNestedLayoutOverflowExtent();
         testMeasureFunctionRunsOncePerPass();
+        testLayoutInputScaleReachesMeasureCallback();
         testFlexBasisContentUsesMeasuredSize();
         testNestedAutoContainerMeasurementAndDump();
         testLayoutTreeBuilderKeepsStablePathsAcrossCollapsedChildren();
-        testLinearBoxOptInMatchesV2Rows();
-        testLinearBoxOptInMatchesV2Columns();
-        testLinearBoxOptInMatchesV2LegacyMixedRowAlignment();
-        testLinearBoxOptInMatchesV2LegacyMixedColumnAlignment();
-        testLinearBoxOptInMatchesV2PercentAndMinMax();
-        testLinearBoxOptInMatchesV2MarginPaddingAndJustify();
-        testLinearBoxOptInMatchesV2CollapsedChildren();
-        testLinearBoxOptInMatchesV2AbsoluteChildren();
-        testWrapPanelOptInMatchesV2HorizontalWrap();
-        testWrapPanelOptInMatchesV2VerticalWrap();
-        testWrapPanelOptInMatchesV2PercentAndMinMax();
-        testWrapPanelOptInMatchesV2GrowShrinkPerLine();
-        testWrapPanelOptInMatchesV2OversizedClamp();
-        testWrapPanelOptInMatchesV2CollapsedChildren();
-        testStackPanelV2BaselineStretchAndAlignment();
-        testStackPanelV2BaselineAbsoluteChildDoesNotAffectDesiredSize();
-        testStackPanelOptInMatchesV2StretchAndAlignment();
-        testStackPanelOptInMatchesV2AbsoluteChild();
+        testLinearBoxAdapterMatchesLegacyRows();
+        testLinearBoxAdapterMatchesLegacyColumns();
+        testLinearBoxAdapterMatchesLegacyLegacyMixedRowAlignment();
+        testLinearBoxAdapterMatchesLegacyLegacyMixedColumnAlignment();
+        testLinearBoxAdapterMatchesLegacyPercentAndMinMax();
+        testLinearBoxAdapterMatchesLegacyMarginPaddingAndJustify();
+        testLinearBoxAdapterMatchesLegacyCollapsedChildren();
+        testLinearBoxAdapterMatchesLegacyAbsoluteChildren();
+        testWrapPanelAdapterMatchesLegacyHorizontalWrap();
+        testWrapPanelAdapterMatchesLegacyVerticalWrap();
+        testWrapPanelAdapterMatchesLegacyPercentAndMinMax();
+        testWrapPanelAdapterMatchesLegacyGrowShrinkPerLine();
+        testWrapPanelAdapterMatchesLegacyOversizedClamp();
+        testWrapPanelAdapterMatchesLegacyCollapsedChildren();
+        testStackPanelLegacyBaselineStretchAndAlignment();
+        testStackPanelLegacyBaselineAbsoluteChildDoesNotAffectDesiredSize();
+        testStackPanelAdapterMatchesLegacyStretchAndAlignment();
+        testStackPanelAdapterMatchesLegacyAbsoluteChild();
         testSlotBackedWidgetsRespectExplicitChildAlignment();
-        testSplitPanelV2BaselineHorizontalAndVertical();
-        testSplitPanelV2BaselineRatioUpdatePreservesTotalSize();
-        testSplitPanelOptInMatchesV2HorizontalAndVertical();
-        testSplitPanelOptInMatchesV2MinClampAndRatioUpdate();
-        testDockPanelV2BaselineSequentialDockAndFill();
-        testDockPanelOptInMatchesV2SequentialDockAndAbsoluteChild();
-        testDockPanelOptInMatchesV2LastChildFillDisabled();
+        testSplitPanelLegacyBaselineHorizontalAndVertical();
+        testSplitPanelLegacyBaselineRatioUpdatePreservesTotalSize();
+        testSplitPanelAdapterMatchesLegacyHorizontalAndVertical();
+        testSplitPanelAdapterMatchesLegacyMinClampAndRatioUpdate();
+        testDockPanelLegacyBaselineSequentialDockAndFill();
+        testDockPanelAdapterMatchesLegacySequentialDockAndAbsoluteChild();
+        testDockPanelAdapterMatchesLegacyLastChildFillDisabled();
         testGridBoxFrTemplateBaseline();
         testGridExplicitTracks();
         testGridSpan();
@@ -908,30 +910,30 @@ public final class LayoutV3SelfTest {
         testGridAlignEnd();
         testGridAlignStretch();
         testZIndexHitOrder();
-        testGridBoxOptInMatchesV2EqualCellsAndCollapsedChildren();
-        testOverlayLayerV2BaselineIgnoresOverlayDesiredSize();
+        testGridBoxAdapterMatchesLegacyEqualCellsAndCollapsedChildren();
+        testOverlayLayerLegacyBaselineIgnoresOverlayDesiredSize();
         testMinecraftZLayerPreservesAbsoluteContentBounds();
         testOverlayLayerRuntimeOrderKeepsContentBelowOverlays();
         testOverlayLayerCloseOnOutsideClickContract();
-        testPopupV2BaselineAnchorsAndFlipsInsideHost();
-        testPopupOverlayV3OptInMatchesV2Placement();
-        testComboBoxOverlayV2BaselineDoesNotExpandNormalLayout();
-        testDropDownBoxOverlayV2BaselineUsesContentHost();
-        testComboBoxOverlayV3InsideScrollParentUsesRootOverlayResolver();
-        testComboBoxOverlayV3RenderPathEscapesScrollViewClip();
-        testComboBoxOverlayV3NestedInScrollV3ContentUsesRootPortal();
-        testDropDownBoxOverlayV3OptInUsesContentHost();
-        testScrollViewV2BaselineOverflowScrollbarsAndClamp();
-        testScrollViewV2BaselineRenderClip();
-        testScrollViewV3OptInMatchesV2OverflowAndClamp();
-        testScrollViewV3OptInMatchesV2HorizontalOverflowAndClamp();
-        testScrollViewV3OptInMatchesV2BothAxisOverflowAndClamp();
-        testScrollViewV3ScrollbarReservationPolicyMatchesV2();
-        testScrollViewV3OptInMatchesV2OverflowModes();
+        testPopupLegacyBaselineAnchorsAndFlipsInsideHost();
+        testPopupOverlayAdapterMatchesLegacyPlacement();
+        testComboBoxOverlayLegacyBaselineDoesNotExpandNormalLayout();
+        testDropDownBoxOverlayLegacyBaselineUsesContentHost();
+        testComboBoxOverlayEngineInsideScrollParentUsesRootOverlayResolver();
+        testComboBoxOverlayEngineRenderPathEscapesScrollViewClip();
+        testComboBoxOverlayEngineNestedInScrollEngineContentUsesRootPortal();
+        testDropDownBoxOverlayAdapterUsesContentHost();
+        testScrollViewLegacyBaselineOverflowScrollbarsAndClamp();
+        testScrollViewLegacyBaselineRenderClip();
+        testScrollViewAdapterMatchesLegacyOverflowAndClamp();
+        testScrollViewAdapterMatchesLegacyHorizontalOverflowAndClamp();
+        testScrollViewAdapterMatchesLegacyBothAxisOverflowAndClamp();
+        testScrollViewEngineScrollbarReservationPolicyMatchesLegacy();
+        testScrollViewAdapterMatchesLegacyOverflowModes();
         testOverlayLayoutResolverPlacesPortalLikePopup();
         testOverlayLayoutResolverHostLookupOrderingAndPortalIds();
         testOverlayLayoutResolverAllowsOutsideScreenPolicy();
-        System.out.println("LayoutV3SelfTest passed");
+        System.out.println("LayoutEngineSelfTest passed");
     }
 
     private void testLayoutStyleSnapshotMapping() {
@@ -954,7 +956,7 @@ public final class LayoutV3SelfTest {
                         && snapshot.height().equals(SizeValue.percent(25.0f))
                         && snapshot.minWidth().equals(SizeValue.px(20.0f))
                         && snapshot.maxHeight().equals(SizeValue.percent(80.0f)),
-                "V3 mapper should preserve size values");
+                "Engine mapper should preserve size values");
         expect(snapshot.margin().equals(new EdgeInsets(1.0f, 2.0f, 3.0f, 4.0f))
                         && snapshot.padding().equals(EdgeInsets.all(5.0f))
                         && snapshot.flexDirection() == FlexDirection.ROW
@@ -962,13 +964,13 @@ public final class LayoutV3SelfTest {
                         && near(snapshot.flexGrow(), 2.0f)
                         && near(snapshot.flexShrink(), 0.5f)
                         && snapshot.flexBasis().equals(SizeValue.px(40.0f)),
-                "V3 mapper should preserve box and flex values");
+                "Engine mapper should preserve box and flex values");
         expect(snapshot.alignItems() == Align.CENTER
                         && snapshot.justifyContent() == Justify.SPACE_BETWEEN
                         && snapshot.position() == PositionType.ABSOLUTE
                         && snapshot.left().equals(SizeValue.px(7.0f))
                         && snapshot.bottom().equals(SizeValue.px(10.0f)),
-                "V3 mapper should preserve alignment and absolute inset values");
+                "Engine mapper should preserve alignment and absolute inset values");
     }
 
     private void testLayoutStyleHelpers() {
@@ -1055,7 +1057,7 @@ public final class LayoutV3SelfTest {
                         && snapshot.height().isAuto()
                         && snapshot.minWidth().equals(SizeValue.px(20.0f))
                         && snapshot.maxHeight().equals(SizeValue.px(80.0f)),
-                "V3 mapper should project legacy constraints into snapshot sizes");
+                "Engine mapper should project legacy constraints into snapshot sizes");
 
         LayoutStyle adapted = LayoutStyleLegacyAdapter.fromConstraints(constraints);
         expect(adapted.width().equals(SizeValue.px(120.0f))
@@ -1071,14 +1073,14 @@ public final class LayoutV3SelfTest {
         expect(snapshot.margin().equals(EdgeInsets.symmetric(3.0f, 4.0f))
                         && near(snapshot.flexGrow(), 2.0f)
                         && near(snapshot.flexShrink(), 1.0f),
-                "V3 mapper should project legacy margin and grow");
+                "Engine mapper should project legacy margin and grow");
     }
 
     private void testLayoutCacheKeysAndInvalidation() {
         LayoutNode root = LayoutNode.builder("root")
                 .style(new LayoutStyle().width(10.0f).height(5.0f))
                 .build();
-        LayoutOutput output = WebLayoutEngine.INSTANCE.compute(root, LayoutInput.of(10.0f, 5.0f));
+        LayoutOutput output = DefaultLayoutEngine.INSTANCE.compute(root, LayoutInput.of(10.0f, 5.0f));
         LayoutCache cache = new LayoutCache(1);
         LayoutCache.Key key = LayoutCache.Key.of(root.id(), 10.0f, 5.0f, 1.0f, 1L, 1L, 1L, 1L);
         LayoutCache.Key changedContent = LayoutCache.Key.of(root.id(), 10.0f, 5.0f, 1.0f, 1L, 1L, 2L, 1L);
@@ -1088,7 +1090,7 @@ public final class LayoutV3SelfTest {
                 "LayoutCache key should include constraints and invalidation versions");
 
         LayoutNode other = LayoutNode.builder("other").build();
-        LayoutOutput otherOutput = WebLayoutEngine.INSTANCE.compute(other, LayoutInput.of(1.0f, 1.0f));
+        LayoutOutput otherOutput = DefaultLayoutEngine.INSTANCE.compute(other, LayoutInput.of(1.0f, 1.0f));
         LayoutCache.Key otherKey = LayoutCache.Key.of(other.id(), 1.0f, 1.0f, 1.0f, 0L, 0L, 0L, 0L);
         cache.put(otherKey, otherOutput);
         expect(cache.size() == 1 && cache.get(key) == null && cache.get(otherKey) == otherOutput,
@@ -1109,6 +1111,35 @@ public final class LayoutV3SelfTest {
                 "LayoutNode should keep an immutable style snapshot");
     }
 
+    private void testLayoutTreeRejectsDuplicateIds() {
+        boolean duplicateSiblingRejected = false;
+        try {
+            LayoutNode.builder("root")
+                    .child(LayoutNode.builder("same").build())
+                    .child(LayoutNode.builder("same").build())
+                    .build();
+        } catch (IllegalArgumentException expected) {
+            duplicateSiblingRejected = expected.getMessage().contains("Duplicate child layout node id");
+        }
+        expect(duplicateSiblingRejected, "A layout node should reject sibling nodes with duplicate identifiers");
+
+        LayoutNode root = LayoutNode.builder("root")
+                .child(LayoutNode.builder("first")
+                        .child(LayoutNode.builder("shared").build())
+                        .build())
+                .child(LayoutNode.builder("second")
+                        .child(LayoutNode.builder("shared").build())
+                        .build())
+                .build();
+        boolean duplicateDescendantRejected = false;
+        try {
+            DefaultLayoutEngine.INSTANCE.compute(root, LayoutInput.of(100.0f, 50.0f));
+        } catch (IllegalArgumentException expected) {
+            duplicateDescendantRejected = expected.getMessage().contains("Duplicate layout node id");
+        }
+        expect(duplicateDescendantRejected, "A layout pass should reject duplicate identifiers anywhere in the tree");
+    }
+
     private void testFlexRowComputation() {
         LayoutNode fixed = LayoutNode.builder("fixed")
                 .style(new LayoutStyle().width(40.0f).height(10.0f).flexShrink(0.0f))
@@ -1126,15 +1157,15 @@ public final class LayoutV3SelfTest {
                 .child(grow)
                 .build();
 
-        LayoutOutput output = WebLayoutEngine.INSTANCE.compute(root, LayoutInput.of(120.0f, 30.0f));
+        LayoutOutput output = DefaultLayoutEngine.INSTANCE.compute(root, LayoutInput.of(120.0f, 30.0f));
         LayoutResult fixedResult = output.result(fixed.id());
         LayoutResult growResult = output.result(grow.id());
         expect(near(fixedResult.x(), 5.0f) && near(fixedResult.y(), 10.0f)
                         && near(fixedResult.width(), 40.0f) && near(fixedResult.height(), 10.0f),
-                "V3 flex row should place fixed child inside padding and center it on cross axis");
+                "Engine flex row should place fixed child inside padding and center it on cross axis");
         expect(near(growResult.x(), 55.0f) && near(growResult.y(), 10.0f)
                         && near(growResult.width(), 60.0f) && near(growResult.height(), 10.0f),
-                "V3 flex row should assign remaining main-axis space to flexGrow child");
+                "Engine flex row should assign remaining main-axis space to flexGrow child");
     }
 
     private void testAbsoluteChildDoesNotAffectFlow() {
@@ -1155,7 +1186,7 @@ public final class LayoutV3SelfTest {
                 .child(overlay)
                 .build();
 
-        LayoutOutput output = WebLayoutEngine.INSTANCE.compute(root, LayoutInput.of(120.0f, 40.0f));
+        LayoutOutput output = DefaultLayoutEngine.INSTANCE.compute(root, LayoutInput.of(120.0f, 40.0f));
         expect(near(output.result(normal.id()).x(), 0.0f)
                         && near(output.result(normal.id()).width(), 50.0f),
                 "Absolute children should not consume normal flex flow space");
@@ -1164,7 +1195,7 @@ public final class LayoutV3SelfTest {
                         && near(output.result(overlay.id()).width(), 30.0f),
                 "Absolute child should be positioned by inset inside parent content box");
         expect(LayoutDebugDumper.dump(output).contains("overlay 80,4 30x12"),
-                "V3 debug dump should expose stable snapshot-friendly bounds");
+                "Engine debug dump should expose stable snapshot-friendly bounds");
     }
 
     private void testAbsoluteChildRespectsMarginsAndOppositeInsets() {
@@ -1194,7 +1225,7 @@ public final class LayoutV3SelfTest {
                 .child(stretched)
                 .build();
 
-        LayoutOutput output = WebLayoutEngine.INSTANCE.compute(root, LayoutInput.of(100.0f, 60.0f));
+        LayoutOutput output = DefaultLayoutEngine.INSTANCE.compute(root, LayoutInput.of(100.0f, 60.0f));
         LayoutResult anchoredResult = output.result(anchored.id());
         LayoutResult stretchedResult = output.result(stretched.id());
         expect(near(anchoredResult.x(), 17.0f)
@@ -1223,14 +1254,71 @@ public final class LayoutV3SelfTest {
                 .child(child)
                 .build();
 
-        LayoutOutput output = WebLayoutEngine.INSTANCE.compute(root, LayoutInput.of(100.0f, 40.0f));
+        LayoutOutput output = DefaultLayoutEngine.INSTANCE.compute(root, LayoutInput.of(100.0f, 40.0f));
         LayoutResult rootResult = output.rootResult();
         expect(near(rootResult.contentWidth(), 90.0f)
                         && near(rootResult.contentHeight(), 30.0f),
-                "Layout V3 result should keep viewport content size separate from overflow");
+                "Layout engine result should keep viewport content size separate from overflow");
         expect(near(rootResult.overflowWidth(), 115.0f)
                         && near(rootResult.overflowHeight(), 32.0f),
-                "Layout V3 result should expose child overflow extent relative to content box");
+                "Layout engine result should expose child overflow extent relative to content box");
+    }
+
+    private void testNestedLayoutOverflowExtent() {
+        LayoutNode overflowingChild = LayoutNode.builder("overflowingChild")
+                .style(new LayoutStyle()
+                        .position(PositionType.ABSOLUTE)
+                        .width(20.0f)
+                        .height(20.0f)
+                        .left(10.0f)
+                        .top(5.0f))
+                .child(LayoutNode.builder("deepOverflow")
+                        .style(new LayoutStyle()
+                                .position(PositionType.ABSOLUTE)
+                                .width(40.0f)
+                                .height(20.0f)
+                                .left(100.0f)
+                                .top(80.0f))
+                        .build())
+                .build();
+        LayoutNode root = LayoutNode.builder("root")
+                .style(new LayoutStyle().width(100.0f).height(50.0f))
+                .child(overflowingChild)
+                .build();
+
+        LayoutResult rootResult = DefaultLayoutEngine.INSTANCE.compute(root, LayoutInput.of(100.0f, 50.0f))
+                .rootResult();
+        expect(near(rootResult.overflowWidth(), 150.0f)
+                        && near(rootResult.overflowHeight(), 105.0f),
+                "A parent layout result should include overflow from its nested descendants");
+
+        LayoutNode clippedChild = LayoutNode.builder("clippedChild")
+                .style(new LayoutStyle()
+                        .position(PositionType.ABSOLUTE)
+                        .width(20.0f)
+                        .height(20.0f)
+                        .left(10.0f)
+                        .top(5.0f)
+                        .overflow(Overflow.HIDDEN))
+                .child(LayoutNode.builder("clippedOverflow")
+                        .style(new LayoutStyle()
+                                .position(PositionType.ABSOLUTE)
+                                .width(40.0f)
+                                .height(20.0f)
+                                .left(100.0f)
+                                .top(80.0f))
+                        .build())
+                .build();
+        LayoutNode clippedRoot = LayoutNode.builder("clippedRoot")
+                .style(new LayoutStyle().width(100.0f).height(50.0f))
+                .child(clippedChild)
+                .build();
+        LayoutResult clippedRootResult = DefaultLayoutEngine.INSTANCE
+                .compute(clippedRoot, LayoutInput.of(100.0f, 50.0f))
+                .rootResult();
+        expect(near(clippedRootResult.overflowWidth(), 100.0f)
+                        && near(clippedRootResult.overflowHeight(), 50.0f),
+                "A parent should not inherit descendant overflow through a child that clips it");
     }
 
     private void testMeasureFunctionRunsOncePerPass() {
@@ -1249,9 +1337,27 @@ public final class LayoutV3SelfTest {
                 .child(leaf)
                 .build();
 
-        WebLayoutEngine.INSTANCE.compute(root, LayoutInput.of(100.0f, 40.0f));
+        DefaultLayoutEngine.INSTANCE.compute(root, LayoutInput.of(100.0f, 40.0f));
         expect(measures.get() == 1,
-                "Layout V3 should cache leaf measurement within one compute pass");
+                "Layout engine should cache leaf measurement within one compute pass");
+    }
+
+    private void testLayoutInputScaleReachesMeasureCallback() {
+        AtomicInteger measureCount = new AtomicInteger();
+        float[] measuredScale = {0.0f};
+        LayoutNode root = LayoutNode.builder("scale")
+                .measure(context -> {
+                    measureCount.incrementAndGet();
+                    measuredScale[0] = context.scale();
+                    return LayoutSize.of(20.0f, 10.0f);
+                })
+                .build();
+
+        DefaultLayoutEngine.INSTANCE.compute(root, LayoutInput.of(100.0f, 50.0f, 2.5f));
+        expect(measureCount.get() == 1 && near(measuredScale[0], 2.5f),
+                "The layout input scale should reach content measurement callbacks");
+        expect(near(new LayoutInput(100.0f, 50.0f, 0.0f).toContext().scale(), 1.0f),
+                "Invalid layout input scales should normalize to the default scale");
     }
 
     private void testFlexBasisContentUsesMeasuredSize() {
@@ -1263,7 +1369,7 @@ public final class LayoutV3SelfTest {
                 .style(new LayoutStyle().flexDirection(FlexDirection.ROW))
                 .child(sized)
                 .build();
-        LayoutOutput sizedOutput = WebLayoutEngine.INSTANCE.compute(sizedRoot, LayoutInput.of(300.0f, 30.0f));
+        LayoutOutput sizedOutput = DefaultLayoutEngine.INSTANCE.compute(sizedRoot, LayoutInput.of(300.0f, 30.0f));
         expect(near(sizedOutput.result(sized.id()).width(), 200.0f),
                 "Explicit width should win over measured content without content basis");
 
@@ -1279,7 +1385,7 @@ public final class LayoutV3SelfTest {
                 .style(new LayoutStyle().flexDirection(FlexDirection.ROW))
                 .child(content)
                 .build();
-        LayoutOutput contentOutput = WebLayoutEngine.INSTANCE.compute(contentRoot, LayoutInput.of(300.0f, 30.0f));
+        LayoutOutput contentOutput = DefaultLayoutEngine.INSTANCE.compute(contentRoot, LayoutInput.of(300.0f, 30.0f));
         expect(near(contentOutput.result(content.id()).width(), 50.0f),
                 "flex-basis: content should size from measured content ignoring explicit width");
     }
@@ -1306,19 +1412,19 @@ public final class LayoutV3SelfTest {
                 .child(row)
                 .build();
 
-        LayoutSize measured = WebLayoutEngine.INSTANCE.measure(
+        LayoutSize measured = DefaultLayoutEngine.INSTANCE.measure(
                 root, LayoutInput.of(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY));
         expect(near(measured.width(), 59.0f) && near(measured.height(), 16.0f),
-                "Layout V3 should recursively measure nested auto flex containers");
+                "Layout engine should recursively measure nested auto flex containers");
 
-        LayoutOutput output = WebLayoutEngine.INSTANCE.compute(root, LayoutInput.of(100.0f, 50.0f));
+        LayoutOutput output = DefaultLayoutEngine.INSTANCE.compute(root, LayoutInput.of(100.0f, 50.0f));
         String dump = LayoutDebugDumper.dump(root, output);
         expect(dump.equals("""
                         root 0,0 100x50
                           row 2,2 96x12
                             a 2,2 20x10
                             b 27,2 30x12"""),
-                "Layout V3 tree dump should preserve stable nested snapshot bounds");
+                "Layout engine tree dump should preserve stable nested snapshot bounds");
     }
 
     private void testLayoutTreeBuilderKeepsStablePathsAcrossCollapsedChildren() {
@@ -1335,156 +1441,156 @@ public final class LayoutV3SelfTest {
                 "LayoutTreeBuilder should keep original child indices in stable node ids");
     }
 
-    private void testLinearBoxOptInMatchesV2Rows() {
-        HBox v2 = buildRow();
-        HBox v3 = buildRow();
-        v2.arrange(new MutableRect(0.0f, 0.0f, 150.0f, 30.0f));
+    private void testLinearBoxAdapterMatchesLegacyRows() {
+        HBox legacy = buildRow();
+        HBox engine = buildRow();
+        legacy.arrange(new MutableRect(0.0f, 0.0f, 150.0f, 30.0f));
         try {
-            v3.arrange(new MutableRect(0.0f, 0.0f, 150.0f, 30.0f));
+            engine.arrange(new MutableRect(0.0f, 0.0f, 150.0f, 30.0f));
         } finally {
         }
-        assertSameBounds(v2.children().get(0), v3.children().get(0), "fixed row child");
-        assertSameBounds(v2.children().get(1), v3.children().get(1), "flex row child");
+        assertSameBounds(legacy.children().get(0), engine.children().get(0), "fixed row child");
+        assertSameBounds(legacy.children().get(1), engine.children().get(1), "flex row child");
     }
 
-    private void testLinearBoxOptInMatchesV2Columns() {
-        VBox v2 = buildColumn();
-        VBox v3 = buildColumn();
-        v2.measure(new dev.sixik.unigui.api.layout.LayoutContext(90.0f, 120.0f));
-        v2.arrange(new MutableRect(0.0f, 0.0f, 90.0f, 120.0f));
+    private void testLinearBoxAdapterMatchesLegacyColumns() {
+        VBox legacy = buildColumn();
+        VBox engine = buildColumn();
+        legacy.measure(new dev.sixik.unigui.api.layout.LayoutContext(90.0f, 120.0f));
+        legacy.arrange(new MutableRect(0.0f, 0.0f, 90.0f, 120.0f));
         try {
-            v3.measure(new dev.sixik.unigui.api.layout.LayoutContext(90.0f, 120.0f));
-            v3.arrange(new MutableRect(0.0f, 0.0f, 90.0f, 120.0f));
+            engine.measure(new dev.sixik.unigui.api.layout.LayoutContext(90.0f, 120.0f));
+            engine.arrange(new MutableRect(0.0f, 0.0f, 90.0f, 120.0f));
         } finally {
         }
-        expect(near(v2.desiredSize().width(), v3.desiredSize().width())
-                        && near(v2.desiredSize().height(), v3.desiredSize().height()),
-                "LinearBox V3 opt-in should match V2 desired size for column");
-        assertSameBounds(v2.children().get(0), v3.children().get(0), "top column child");
-        assertSameBounds(v2.children().get(1), v3.children().get(1), "grow column child");
+        expect(near(legacy.desiredSize().width(), engine.desiredSize().width())
+                        && near(legacy.desiredSize().height(), engine.desiredSize().height()),
+                "LinearBox Engine opt-in should match Legacy desired size for column");
+        assertSameBounds(legacy.children().get(0), engine.children().get(0), "top column child");
+        assertSameBounds(legacy.children().get(1), engine.children().get(1), "grow column child");
     }
 
-    private void testLinearBoxOptInMatchesV2LegacyMixedRowAlignment() {
-        HBox v2 = buildLegacyMixedRowAlignment();
-        HBox v3 = buildLegacyMixedRowAlignment();
-        v2.arrange(new MutableRect(0.0f, 0.0f, 80.0f, 40.0f));
+    private void testLinearBoxAdapterMatchesLegacyLegacyMixedRowAlignment() {
+        HBox legacy = buildLegacyMixedRowAlignment();
+        HBox engine = buildLegacyMixedRowAlignment();
+        legacy.arrange(new MutableRect(0.0f, 0.0f, 80.0f, 40.0f));
         try {
-            v3.arrange(new MutableRect(0.0f, 0.0f, 80.0f, 40.0f));
+            engine.arrange(new MutableRect(0.0f, 0.0f, 80.0f, 40.0f));
         } finally {
         }
-        assertSameBounds(v2.children().get(0), v3.children().get(0), "legacy mixed row alignment child");
+        assertSameBounds(legacy.children().get(0), engine.children().get(0), "legacy mixed row alignment child");
     }
 
-    private void testLinearBoxOptInMatchesV2LegacyMixedColumnAlignment() {
-        VBox v2 = buildLegacyMixedColumnAlignment();
-        VBox v3 = buildLegacyMixedColumnAlignment();
-        v2.arrange(new MutableRect(0.0f, 0.0f, 80.0f, 40.0f));
+    private void testLinearBoxAdapterMatchesLegacyLegacyMixedColumnAlignment() {
+        VBox legacy = buildLegacyMixedColumnAlignment();
+        VBox engine = buildLegacyMixedColumnAlignment();
+        legacy.arrange(new MutableRect(0.0f, 0.0f, 80.0f, 40.0f));
         try {
-            v3.arrange(new MutableRect(0.0f, 0.0f, 80.0f, 40.0f));
+            engine.arrange(new MutableRect(0.0f, 0.0f, 80.0f, 40.0f));
         } finally {
         }
-        assertSameBounds(v2.children().get(0), v3.children().get(0), "legacy mixed column alignment child");
+        assertSameBounds(legacy.children().get(0), engine.children().get(0), "legacy mixed column alignment child");
     }
 
-    private void testLinearBoxOptInMatchesV2PercentAndMinMax() {
-        HBox v2 = buildPercentMinMaxRow();
-        HBox v3 = buildPercentMinMaxRow();
-        assertLinearBoxMatches(v2, v3, new MutableRect(0.0f, 0.0f, 200.0f, 50.0f),
+    private void testLinearBoxAdapterMatchesLegacyPercentAndMinMax() {
+        HBox legacy = buildPercentMinMaxRow();
+        HBox engine = buildPercentMinMaxRow();
+        assertLinearBoxMatches(legacy, engine, new MutableRect(0.0f, 0.0f, 200.0f, 50.0f),
                 "percent/min/max row");
     }
 
-    private void testLinearBoxOptInMatchesV2MarginPaddingAndJustify() {
-        HBox v2 = buildMarginPaddingJustifyRow();
-        HBox v3 = buildMarginPaddingJustifyRow();
-        assertLinearBoxMatches(v2, v3, new MutableRect(0.0f, 0.0f, 140.0f, 50.0f),
+    private void testLinearBoxAdapterMatchesLegacyMarginPaddingAndJustify() {
+        HBox legacy = buildMarginPaddingJustifyRow();
+        HBox engine = buildMarginPaddingJustifyRow();
+        assertLinearBoxMatches(legacy, engine, new MutableRect(0.0f, 0.0f, 140.0f, 50.0f),
                 "margin/padding/justify row");
     }
 
-    private void testLinearBoxOptInMatchesV2CollapsedChildren() {
-        HBox v2 = buildCollapsedRow();
-        HBox v3 = buildCollapsedRow();
-        assertLinearBoxMatches(v2, v3, new MutableRect(0.0f, 0.0f, 100.0f, 30.0f),
+    private void testLinearBoxAdapterMatchesLegacyCollapsedChildren() {
+        HBox legacy = buildCollapsedRow();
+        HBox engine = buildCollapsedRow();
+        assertLinearBoxMatches(legacy, engine, new MutableRect(0.0f, 0.0f, 100.0f, 30.0f),
                 "collapsed child row");
-        expect(near(v3.children().get(1).layoutBounds().width(), 0.0f)
-                        && near(v3.children().get(1).layoutBounds().height(), 0.0f),
-                "Collapsed child should remain unarranged in V3 opt-in path");
+        expect(near(engine.children().get(1).layoutBounds().width(), 0.0f)
+                        && near(engine.children().get(1).layoutBounds().height(), 0.0f),
+                "Collapsed child should remain unarranged in Engine opt-in path");
     }
 
-    private void testLinearBoxOptInMatchesV2AbsoluteChildren() {
-        HBox v2 = buildAbsoluteRow();
-        HBox v3 = buildAbsoluteRow();
-        assertLinearBoxMatches(v2, v3, new MutableRect(0.0f, 0.0f, 120.0f, 50.0f),
+    private void testLinearBoxAdapterMatchesLegacyAbsoluteChildren() {
+        HBox legacy = buildAbsoluteRow();
+        HBox engine = buildAbsoluteRow();
+        assertLinearBoxMatches(legacy, engine, new MutableRect(0.0f, 0.0f, 120.0f, 50.0f),
                 "absolute child row");
     }
 
-    private void testWrapPanelOptInMatchesV2HorizontalWrap() {
-        WrapPanel v2 = buildHorizontalWrap();
-        WrapPanel v3 = buildHorizontalWrap();
-        v2.measure(new dev.sixik.unigui.api.layout.LayoutContext(100.0f, 100.0f));
-        v2.arrange(new MutableRect(0.0f, 0.0f, 100.0f, 60.0f));
+    private void testWrapPanelAdapterMatchesLegacyHorizontalWrap() {
+        WrapPanel legacy = buildHorizontalWrap();
+        WrapPanel engine = buildHorizontalWrap();
+        legacy.measure(new dev.sixik.unigui.api.layout.LayoutContext(100.0f, 100.0f));
+        legacy.arrange(new MutableRect(0.0f, 0.0f, 100.0f, 60.0f));
         try {
-            v3.measure(new dev.sixik.unigui.api.layout.LayoutContext(100.0f, 100.0f));
-            v3.arrange(new MutableRect(0.0f, 0.0f, 100.0f, 60.0f));
+            engine.measure(new dev.sixik.unigui.api.layout.LayoutContext(100.0f, 100.0f));
+            engine.arrange(new MutableRect(0.0f, 0.0f, 100.0f, 60.0f));
         } finally {
         }
-        expect(near(v2.desiredSize().width(), v3.desiredSize().width())
-                        && near(v2.desiredSize().height(), v3.desiredSize().height()),
-                "WrapPanel V3 opt-in should match V2 desired size for horizontal wrap");
-        for (int i = 0; i < v2.children().size(); i++) {
-            assertSameBounds(v2.children().get(i), v3.children().get(i), "horizontal wrap child " + i);
+        expect(near(legacy.desiredSize().width(), engine.desiredSize().width())
+                        && near(legacy.desiredSize().height(), engine.desiredSize().height()),
+                "WrapPanel Engine opt-in should match Legacy desired size for horizontal wrap");
+        for (int i = 0; i < legacy.children().size(); i++) {
+            assertSameBounds(legacy.children().get(i), engine.children().get(i), "horizontal wrap child " + i);
         }
     }
 
-    private void testWrapPanelOptInMatchesV2VerticalWrap() {
-        WrapPanel v2 = buildVerticalWrap();
-        WrapPanel v3 = buildVerticalWrap();
-        v2.measure(new dev.sixik.unigui.api.layout.LayoutContext(100.0f, 58.0f));
-        v2.arrange(new MutableRect(0.0f, 0.0f, 100.0f, 58.0f));
+    private void testWrapPanelAdapterMatchesLegacyVerticalWrap() {
+        WrapPanel legacy = buildVerticalWrap();
+        WrapPanel engine = buildVerticalWrap();
+        legacy.measure(new dev.sixik.unigui.api.layout.LayoutContext(100.0f, 58.0f));
+        legacy.arrange(new MutableRect(0.0f, 0.0f, 100.0f, 58.0f));
         try {
-            v3.measure(new dev.sixik.unigui.api.layout.LayoutContext(100.0f, 58.0f));
-            v3.arrange(new MutableRect(0.0f, 0.0f, 100.0f, 58.0f));
+            engine.measure(new dev.sixik.unigui.api.layout.LayoutContext(100.0f, 58.0f));
+            engine.arrange(new MutableRect(0.0f, 0.0f, 100.0f, 58.0f));
         } finally {
         }
-        expect(near(v2.desiredSize().width(), v3.desiredSize().width())
-                        && near(v2.desiredSize().height(), v3.desiredSize().height()),
-                "WrapPanel V3 opt-in should match V2 desired size for vertical wrap");
-        for (int i = 0; i < v2.children().size(); i++) {
-            assertSameBounds(v2.children().get(i), v3.children().get(i), "vertical wrap child " + i);
+        expect(near(legacy.desiredSize().width(), engine.desiredSize().width())
+                        && near(legacy.desiredSize().height(), engine.desiredSize().height()),
+                "WrapPanel Engine opt-in should match Legacy desired size for vertical wrap");
+        for (int i = 0; i < legacy.children().size(); i++) {
+            assertSameBounds(legacy.children().get(i), engine.children().get(i), "vertical wrap child " + i);
         }
     }
 
-    private void testWrapPanelOptInMatchesV2PercentAndMinMax() {
-        WrapPanel v2 = buildPercentMinMaxWrap();
-        WrapPanel v3 = buildPercentMinMaxWrap();
-        assertWrapPanelMatches(v2, v3, new MutableRect(0.0f, 0.0f, 120.0f, 60.0f),
+    private void testWrapPanelAdapterMatchesLegacyPercentAndMinMax() {
+        WrapPanel legacy = buildPercentMinMaxWrap();
+        WrapPanel engine = buildPercentMinMaxWrap();
+        assertWrapPanelMatches(legacy, engine, new MutableRect(0.0f, 0.0f, 120.0f, 60.0f),
                 "percent/min/max wrap");
     }
 
-    private void testWrapPanelOptInMatchesV2GrowShrinkPerLine() {
-        WrapPanel v2 = buildGrowShrinkWrap();
-        WrapPanel v3 = buildGrowShrinkWrap();
-        assertWrapPanelMatches(v2, v3, new MutableRect(0.0f, 0.0f, 110.0f, 60.0f),
+    private void testWrapPanelAdapterMatchesLegacyGrowShrinkPerLine() {
+        WrapPanel legacy = buildGrowShrinkWrap();
+        WrapPanel engine = buildGrowShrinkWrap();
+        assertWrapPanelMatches(legacy, engine, new MutableRect(0.0f, 0.0f, 110.0f, 60.0f),
                 "grow/shrink per wrapped line");
     }
 
-    private void testWrapPanelOptInMatchesV2OversizedClamp() {
-        WrapPanel v2 = buildOversizedWrap();
-        WrapPanel v3 = buildOversizedWrap();
-        assertWrapPanelMatches(v2, v3, new MutableRect(0.0f, 0.0f, 80.0f, 40.0f),
+    private void testWrapPanelAdapterMatchesLegacyOversizedClamp() {
+        WrapPanel legacy = buildOversizedWrap();
+        WrapPanel engine = buildOversizedWrap();
+        assertWrapPanelMatches(legacy, engine, new MutableRect(0.0f, 0.0f, 80.0f, 40.0f),
                 "oversized wrap item clamp");
     }
 
-    private void testWrapPanelOptInMatchesV2CollapsedChildren() {
-        WrapPanel v2 = buildCollapsedWrap();
-        WrapPanel v3 = buildCollapsedWrap();
-        assertWrapPanelMatches(v2, v3, new MutableRect(0.0f, 0.0f, 100.0f, 50.0f),
+    private void testWrapPanelAdapterMatchesLegacyCollapsedChildren() {
+        WrapPanel legacy = buildCollapsedWrap();
+        WrapPanel engine = buildCollapsedWrap();
+        assertWrapPanelMatches(legacy, engine, new MutableRect(0.0f, 0.0f, 100.0f, 50.0f),
                 "collapsed wrap child");
-        expect(near(v3.children().get(1).layoutBounds().width(), 0.0f)
-                        && near(v3.children().get(1).layoutBounds().height(), 0.0f),
-                "Collapsed WrapPanel child should remain unarranged in V3 opt-in path");
+        expect(near(engine.children().get(1).layoutBounds().width(), 0.0f)
+                        && near(engine.children().get(1).layoutBounds().height(), 0.0f),
+                "Collapsed WrapPanel child should remain unarranged in Engine opt-in path");
     }
 
-    private void testStackPanelV2BaselineStretchAndAlignment() {
+    private void testStackPanelLegacyBaselineStretchAndAlignment() {
         StackPanel stack = new StackPanel();
         stack.layout(style -> style.padding(5.0f));
         Box stretch = new Box();
@@ -1499,20 +1605,20 @@ public final class LayoutV3SelfTest {
 
         expect(near(stack.desiredSize().width(), 36.0f)
                         && near(stack.desiredSize().height(), 28.0f),
-                "StackPanel V2 baseline should measure max non-absolute outer child size plus padding");
+                "StackPanel Legacy baseline should measure max non-absolute outer child size plus padding");
         expect(near(stretch.layoutBounds().x(), 5.0f)
                         && near(stretch.layoutBounds().y(), 5.0f)
                         && near(stretch.layoutBounds().width(), 90.0f)
                         && near(stretch.layoutBounds().height(), 40.0f),
-                "StackPanel V2 baseline should stretch default children over content bounds");
+                "StackPanel Legacy baseline should stretch default children over content bounds");
         expect(near(aligned.layoutBounds().x(), 71.0f)
                         && near(aligned.layoutBounds().y(), 19.0f)
                         && near(aligned.layoutBounds().width(), 20.0f)
                         && near(aligned.layoutBounds().height(), 10.0f),
-                "StackPanel V2 baseline should honor margin, preferred size and alignment");
+                "StackPanel Legacy baseline should honor margin, preferred size and alignment");
     }
 
-    private void testStackPanelV2BaselineAbsoluteChildDoesNotAffectDesiredSize() {
+    private void testStackPanelLegacyBaselineAbsoluteChildDoesNotAffectDesiredSize() {
         StackPanel stack = new StackPanel();
         stack.layout(style -> style.padding(4.0f));
         Box normal = new Box();
@@ -1534,25 +1640,25 @@ public final class LayoutV3SelfTest {
 
         expect(near(stack.desiredSize().width(), 28.0f)
                         && near(stack.desiredSize().height(), 18.0f),
-                "StackPanel V2 baseline should exclude absolute children from desired size");
+                "StackPanel Legacy baseline should exclude absolute children from desired size");
         expect(near(absolute.layoutBounds().x(), 46.0f)
                         && near(absolute.layoutBounds().y(), 14.0f)
                         && near(absolute.layoutBounds().width(), 30.0f)
                         && near(absolute.layoutBounds().height(), 12.0f),
-                "StackPanel V2 baseline should arrange absolute children inside content bounds with margins");
+                "StackPanel Legacy baseline should arrange absolute children inside content bounds with margins");
     }
 
-    private void testStackPanelOptInMatchesV2StretchAndAlignment() {
-        StackPanel v2 = buildStackStretchAndAlignment();
-        StackPanel v3 = buildStackStretchAndAlignment();
-        assertStackPanelMatches(v2, v3, new MutableRect(0.0f, 0.0f, 100.0f, 50.0f),
+    private void testStackPanelAdapterMatchesLegacyStretchAndAlignment() {
+        StackPanel legacy = buildStackStretchAndAlignment();
+        StackPanel engine = buildStackStretchAndAlignment();
+        assertStackPanelMatches(legacy, engine, new MutableRect(0.0f, 0.0f, 100.0f, 50.0f),
                 "stretch/alignment stack");
     }
 
-    private void testStackPanelOptInMatchesV2AbsoluteChild() {
-        StackPanel v2 = buildStackAbsoluteChild();
-        StackPanel v3 = buildStackAbsoluteChild();
-        assertStackPanelMatches(v2, v3, new MutableRect(0.0f, 0.0f, 100.0f, 50.0f),
+    private void testStackPanelAdapterMatchesLegacyAbsoluteChild() {
+        StackPanel legacy = buildStackAbsoluteChild();
+        StackPanel engine = buildStackAbsoluteChild();
+        assertStackPanelMatches(legacy, engine, new MutableRect(0.0f, 0.0f, 100.0f, 50.0f),
                 "absolute child stack");
     }
 
@@ -1630,7 +1736,7 @@ public final class LayoutV3SelfTest {
                 "VirtualListView should align realized row widgets inside their row slot");
     }
 
-    private void testSplitPanelV2BaselineHorizontalAndVertical() {
+    private void testSplitPanelLegacyBaselineHorizontalAndVertical() {
         SplitPanel horizontal = buildSplitPanel(Orientation.HORIZONTAL, 0.25f, 6.0f, 20.0f, 30.0f);
         horizontal.measure(new dev.sixik.unigui.api.layout.LayoutContext(200.0f, 80.0f));
         horizontal.arrange(new MutableRect(0.0f, 0.0f, 200.0f, 80.0f));
@@ -1642,7 +1748,7 @@ public final class LayoutV3SelfTest {
                         && near(horizontal.splitter().layoutBounds().width(), 6.0f)
                         && near(horizontal.second().layoutBounds().x(), 54.5f)
                         && near(horizontal.second().layoutBounds().width(), 145.5f),
-                "SplitPanel V2 horizontal baseline should split panes around the managed splitter");
+                "SplitPanel Legacy horizontal baseline should split panes around the managed splitter");
 
         SplitPanel vertical = buildSplitPanel(Orientation.VERTICAL, 0.60f, 8.0f, 24.0f, 28.0f);
         vertical.measure(new dev.sixik.unigui.api.layout.LayoutContext(120.0f, 120.0f));
@@ -1653,27 +1759,27 @@ public final class LayoutV3SelfTest {
                         && near(vertical.splitter().layoutBounds().height(), 8.0f)
                         && near(vertical.second().layoutBounds().y(), 75.2f)
                         && near(vertical.second().layoutBounds().height(), 44.8f),
-                "SplitPanel V2 vertical baseline should split panes around the managed splitter");
+                "SplitPanel Legacy vertical baseline should split panes around the managed splitter");
     }
 
-    private void testSplitPanelV2BaselineRatioUpdatePreservesTotalSize() {
+    private void testSplitPanelLegacyBaselineRatioUpdatePreservesTotalSize() {
         SplitPanel split = buildSplitPanel(Orientation.HORIZONTAL, 0.90f, 5.0f, 24.0f, 30.0f);
         split.measure(new dev.sixik.unigui.api.layout.LayoutContext(100.0f, 40.0f));
         split.arrange(new MutableRect(0.0f, 0.0f, 100.0f, 40.0f));
         expect(near(split.first().layoutBounds().width(), 65.0f)
                         && near(split.second().layoutBounds().width(), 30.0f),
-                "SplitPanel V2 baseline should clamp first pane to leave min second size");
-        assertSplitPanelFillsBounds(split, "SplitPanel V2 max-ratio clamp");
+                "SplitPanel Legacy baseline should clamp first pane to leave min second size");
+        assertSplitPanelFillsBounds(split, "SplitPanel Legacy max-ratio clamp");
 
         split.splitRatio(0.20f);
         split.arrange(new MutableRect(0.0f, 0.0f, 100.0f, 40.0f));
         expect(near(split.first().layoutBounds().width(), 24.0f)
                         && near(split.second().layoutBounds().width(), 71.0f),
-                "SplitPanel V2 baseline should update pane sizes after ratio changes and honor min first size");
-        assertSplitPanelFillsBounds(split, "SplitPanel V2 min-ratio clamp");
+                "SplitPanel Legacy baseline should update pane sizes after ratio changes and honor min first size");
+        assertSplitPanelFillsBounds(split, "SplitPanel Legacy min-ratio clamp");
     }
 
-    private void testSplitPanelOptInMatchesV2HorizontalAndVertical() {
+    private void testSplitPanelAdapterMatchesLegacyHorizontalAndVertical() {
         assertSplitPanelMatches(
                 buildSplitPanel(Orientation.HORIZONTAL, 0.35f, 7.0f, 22.0f, 28.0f),
                 buildSplitPanel(Orientation.HORIZONTAL, 0.35f, 7.0f, 22.0f, 28.0f),
@@ -1686,21 +1792,21 @@ public final class LayoutV3SelfTest {
                 "vertical split");
     }
 
-    private void testSplitPanelOptInMatchesV2MinClampAndRatioUpdate() {
-        SplitPanel v2 = buildSplitPanel(Orientation.HORIZONTAL, 0.90f, 5.0f, 24.0f, 30.0f);
-        SplitPanel v3 = buildSplitPanel(Orientation.HORIZONTAL, 0.90f, 5.0f, 24.0f, 30.0f);
+    private void testSplitPanelAdapterMatchesLegacyMinClampAndRatioUpdate() {
+        SplitPanel legacy = buildSplitPanel(Orientation.HORIZONTAL, 0.90f, 5.0f, 24.0f, 30.0f);
+        SplitPanel engine = buildSplitPanel(Orientation.HORIZONTAL, 0.90f, 5.0f, 24.0f, 30.0f);
         MutableRect bounds = new MutableRect(0.0f, 0.0f, 100.0f, 40.0f);
-        assertSplitPanelMatches(v2, v3, bounds, "max-ratio clamp");
+        assertSplitPanelMatches(legacy, engine, bounds, "max-ratio clamp");
 
-        v2.splitRatio(0.20f);
-        v3.splitRatio(0.20f);
-        assertSplitPanelMatches(v2, v3, bounds, "min-ratio clamp after ratio update");
-        expect(near(v3.first().layoutBounds().width(), 24.0f)
-                        && near(v3.second().layoutBounds().width(), 71.0f),
-                "SplitPanel V3 opt-in should update pane sizes after ratio changes without breaking total size");
+        legacy.splitRatio(0.20f);
+        engine.splitRatio(0.20f);
+        assertSplitPanelMatches(legacy, engine, bounds, "min-ratio clamp after ratio update");
+        expect(near(engine.first().layoutBounds().width(), 24.0f)
+                        && near(engine.second().layoutBounds().width(), 71.0f),
+                "SplitPanel Engine opt-in should update pane sizes after ratio changes without breaking total size");
     }
 
-    private void testDockPanelV2BaselineSequentialDockAndFill() {
+    private void testDockPanelLegacyBaselineSequentialDockAndFill() {
         DockPanelFixture fixture = buildDockPanelFixture(true, false);
         DockPanel dock = fixture.panel();
 
@@ -1709,17 +1815,17 @@ public final class LayoutV3SelfTest {
 
         expect(near(dock.desiredSize().width(), 78.0f)
                         && near(dock.desiredSize().height(), 44.0f),
-                "DockPanel V2 baseline should measure sequential docked outer sizes plus padding");
+                "DockPanel Legacy baseline should measure sequential docked outer sizes plus padding");
         expect(sameBounds(fixture.top().layoutBounds(), new MutableRect(4.0f, 4.0f, 192.0f, 20.0f))
                         && sameBounds(fixture.left().layoutBounds(), new MutableRect(4.0f, 24.0f, 30.0f, 72.0f))
                         && sameBounds(fixture.right().layoutBounds(), new MutableRect(156.0f, 24.0f, 40.0f, 72.0f))
                         && sameBounds(fixture.bottom().layoutBounds(), new MutableRect(34.0f, 80.0f, 122.0f, 16.0f))
                         && sameBounds(fixture.center().layoutBounds(), new MutableRect(34.0f, 24.0f, 122.0f, 56.0f))
                         && sameBounds(fixture.absolute().layoutBounds(), new MutableRect(14.0f, 12.0f, 24.0f, 12.0f)),
-                "DockPanel V2 baseline should dock edges in insertion order, fill the last normal child and arrange absolute children in content bounds");
+                "DockPanel Legacy baseline should dock edges in insertion order, fill the last normal child and arrange absolute children in content bounds");
     }
 
-    private void testDockPanelOptInMatchesV2SequentialDockAndAbsoluteChild() {
+    private void testDockPanelAdapterMatchesLegacySequentialDockAndAbsoluteChild() {
         assertDockPanelMatches(
                 buildDockPanelFixture(true, false),
                 buildDockPanelFixture(true, false),
@@ -1727,14 +1833,14 @@ public final class LayoutV3SelfTest {
                 "sequential dock/fill with absolute child");
     }
 
-    private void testDockPanelOptInMatchesV2LastChildFillDisabled() {
-        DockPanelFixture v2 = buildDockPanelFixture(false, true);
-        DockPanelFixture v3 = buildDockPanelFixture(false, true);
-        assertDockPanelMatches(v2, v3, new MutableRect(0.0f, 0.0f, 160.0f, 80.0f),
+    private void testDockPanelAdapterMatchesLegacyLastChildFillDisabled() {
+        DockPanelFixture legacy = buildDockPanelFixture(false, true);
+        DockPanelFixture engine = buildDockPanelFixture(false, true);
+        assertDockPanelMatches(legacy, engine, new MutableRect(0.0f, 0.0f, 160.0f, 80.0f),
                 "lastChildFill disabled");
-        expect(near(v3.center().layoutBounds().width(), 35.0f)
-                        && near(v3.center().layoutBounds().height(), 36.0f),
-                "DockPanel V3 opt-in should respect lastChildFill(false) and dock the final normal child");
+        expect(near(engine.center().layoutBounds().width(), 35.0f)
+                        && near(engine.center().layoutBounds().height(), 36.0f),
+                "DockPanel Engine opt-in should respect lastChildFill(false) and dock the final normal child");
     }
 
     private void testGridBoxFrTemplateBaseline() {
@@ -2012,7 +2118,7 @@ public final class LayoutV3SelfTest {
                 "Sparse grid row should keep template column widths instead of stretching over occupied cells");
     }
 
-    private void testGridBoxOptInMatchesV2EqualCellsAndCollapsedChildren() {
+    private void testGridBoxAdapterMatchesLegacyEqualCellsAndCollapsedChildren() {
         assertGridBoxMatches(
                 buildGridBoxFixture(),
                 buildGridBoxFixture(),
@@ -2020,7 +2126,7 @@ public final class LayoutV3SelfTest {
                 "equal-cell grid with collapsed and absolute children");
     }
 
-    private void testOverlayLayerV2BaselineIgnoresOverlayDesiredSize() {
+    private void testOverlayLayerLegacyBaselineIgnoresOverlayDesiredSize() {
         Box content = new Box();
         content.layout(style -> style.size(80.0f, 30.0f));
         Box overlay = new Box();
@@ -2039,17 +2145,17 @@ public final class LayoutV3SelfTest {
 
         expect(near(layer.desiredSize().width(), 80.0f)
                         && near(layer.desiredSize().height(), 30.0f),
-                "OverlayLayer V2 baseline should ignore overlay desired size");
+                "OverlayLayer Legacy baseline should ignore overlay desired size");
         expect(near(content.layoutBounds().x(), 0.0f)
                         && near(content.layoutBounds().y(), 0.0f)
                         && near(content.layoutBounds().width(), 80.0f)
                         && near(content.layoutBounds().height(), 30.0f),
-                "OverlayLayer V2 baseline should arrange fixed-size content through StackPanel slot rules");
+                "OverlayLayer Legacy baseline should arrange fixed-size content through StackPanel slot rules");
         expect(near(overlay.layoutBounds().x(), 10.0f)
                         && near(overlay.layoutBounds().y(), 12.0f)
                         && near(overlay.layoutBounds().width(), 200.0f)
                         && near(overlay.layoutBounds().height(), 120.0f),
-                "OverlayLayer V2 baseline should arrange absolute overlays in host coordinates");
+                "OverlayLayer Legacy baseline should arrange absolute overlays in host coordinates");
     }
 
     private void testMinecraftZLayerPreservesAbsoluteContentBounds() {
@@ -2160,7 +2266,7 @@ public final class LayoutV3SelfTest {
         expect(!popup.opened(), "OverlayLayer should close Popup on outside primary click");
     }
 
-    private void testPopupV2BaselineAnchorsAndFlipsInsideHost() {
+    private void testPopupLegacyBaselineAnchorsAndFlipsInsideHost() {
         Button anchor = new Button("Anchor");
         anchor.layout(style -> style.size(40.0f, 20.0f));
         Box content = new Box();
@@ -2177,28 +2283,28 @@ public final class LayoutV3SelfTest {
 
         expect(near(popup.desiredSize().width(), 70.0f)
                         && near(popup.desiredSize().height(), 24.0f),
-                "Popup V2 baseline should size to content plus padding");
+                "Popup Legacy baseline should size to content plus padding");
         expect(near(popup.layoutBounds().x(), 30.0f)
                         && near(popup.layoutBounds().y(), 30.0f)
                         && near(popup.layoutBounds().width(), 70.0f)
                         && near(popup.layoutBounds().height(), 24.0f),
-                "Popup V2 baseline should flip near host edges and constrain to host");
+                "Popup Legacy baseline should flip near host edges and constrain to host");
     }
 
-    private void testPopupOverlayV3OptInMatchesV2Placement() {
-        PopupFixture v2 = buildEdgePopupFixture();
-        PopupFixture v3 = buildEdgePopupFixture();
-        arrangePopupFixture(v2);
+    private void testPopupOverlayAdapterMatchesLegacyPlacement() {
+        PopupFixture legacy = buildEdgePopupFixture();
+        PopupFixture engine = buildEdgePopupFixture();
+        arrangePopupFixture(legacy);
         try {
-            arrangePopupFixture(v3);
+            arrangePopupFixture(engine);
         } finally {
         }
 
-        assertSameBounds(v2.popup(), v3.popup(), "Popup V3 resolver opt-in");
-        assertSameBounds(v2.content(), v3.content(), "Popup V3 resolver opt-in content");
+        assertSameBounds(legacy.popup(), engine.popup(), "Popup Engine resolver opt-in");
+        assertSameBounds(legacy.content(), engine.content(), "Popup Engine resolver opt-in content");
     }
 
-    private void testComboBoxOverlayV2BaselineDoesNotExpandNormalLayout() {
+    private void testComboBoxOverlayLegacyBaselineDoesNotExpandNormalLayout() {
         OverlayLayer layer = new OverlayLayer();
         VBox page = new VBox();
         ComboBox combo = new ComboBox()
@@ -2227,13 +2333,13 @@ public final class LayoutV3SelfTest {
 
         expect(near(combo.desiredSize().height(), closedHeight)
                         && near(after.layoutBounds().y(), afterClosedY),
-                "ComboBox overlay V2 baseline should not expand normal layout when opened");
+                "ComboBox overlay Legacy baseline should not expand normal layout when opened");
         expect(combo.dropDownPopup().opened()
                         && combo.dropDownPopup().layoutBounds().height() > 0.0f,
-                "ComboBox overlay V2 baseline should open a positioned popup in the overlay layer");
+                "ComboBox overlay Legacy baseline should open a positioned popup in the overlay layer");
     }
 
-    private void testDropDownBoxOverlayV2BaselineUsesContentHost() {
+    private void testDropDownBoxOverlayLegacyBaselineUsesContentHost() {
         OverlayLayer layer = new OverlayLayer();
         VBox page = new VBox();
         DropDownBox dropDown = new DropDownBox();
@@ -2263,13 +2369,13 @@ public final class LayoutV3SelfTest {
         expect(dropDown.dropDownMode() == ComboBox.DropDownMode.OVERLAY
                         && near(dropDown.desiredSize().height(), closedHeight)
                         && near(after.layoutBounds().y(), afterClosedY),
-                "DropDownBox V2 baseline should keep overlay content layout-independent");
+                "DropDownBox Legacy baseline should keep overlay content layout-independent");
         expect(dropDown.dropDownPopup().opened()
                         && dropDown.dropDownPopup().layoutBounds().height() > 0.0f,
-                "DropDownBox V2 baseline should open arbitrary content through OverlayLayer");
+                "DropDownBox Legacy baseline should open arbitrary content through OverlayLayer");
     }
 
-    private void testComboBoxOverlayV3InsideScrollParentUsesRootOverlayResolver() {
+    private void testComboBoxOverlayEngineInsideScrollParentUsesRootOverlayResolver() {
         OverlayLayer root = new OverlayLayer();
         VBox page = new VBox();
         VBox scrollContent = new VBox();
@@ -2311,14 +2417,14 @@ public final class LayoutV3SelfTest {
         expect(combo.attachedOverlayLayer() == root
                         && combo.dropDownPopup().opened()
                         && combo.dropDownPopup().parent() == root,
-                "ComboBox V3 overlay should portal dropdown popup to the root OverlayLayer from inside ScrollView");
+                "ComboBox Engine overlay should portal dropdown popup to the root OverlayLayer from inside ScrollView");
         expect(near(after.layoutBounds().y(), afterClosedY),
-                "ComboBox V3 overlay should not move normal layout when opened inside ScrollView");
+                "ComboBox Engine overlay should not move normal layout when opened inside ScrollView");
         expect(combo.dropDownPopup().layoutBounds().y() + combo.dropDownPopup().layoutBounds().height() > scrollBottom,
-                "ComboBox V3 overlay popup should be able to extend beyond the ScrollView viewport bounds");
+                "ComboBox Engine overlay popup should be able to extend beyond the ScrollView viewport bounds");
     }
 
-    private void testComboBoxOverlayV3RenderPathEscapesScrollViewClip() {
+    private void testComboBoxOverlayEngineRenderPathEscapesScrollViewClip() {
         OverlayLayer root = new OverlayLayer();
         VBox page = new VBox();
         VBox scrollContent = new VBox();
@@ -2382,10 +2488,10 @@ public final class LayoutV3SelfTest {
 
         expect(sawScrollClip, "ScrollView render path should push a viewport clip for clipped content");
         expect(popupRenderedOutsideClip,
-                "ComboBox V3 overlay popup should render after the ScrollView clip has been popped");
+                "ComboBox Engine overlay popup should render after the ScrollView clip has been popped");
     }
 
-    private void testComboBoxOverlayV3NestedInScrollV3ContentUsesRootPortal() {
+    private void testComboBoxOverlayEngineNestedInScrollEngineContentUsesRootPortal() {
         OverlayLayer root = new OverlayLayer();
         VBox page = new VBox();
         VBox scrollContent = new VBox();
@@ -2393,7 +2499,7 @@ public final class LayoutV3SelfTest {
         Box topSpacer = new Box();
         topSpacer.layout(style -> style.size(80.0f, 14.0f).flexGrow(0).flexShrink(0.0f));
         ComboBox combo = new ComboBox()
-                .items(java.util.List.of("Nested portal", "Scroll V3", "Overlay V3", "Still above clip"))
+                .items(java.util.List.of("Nested portal", "Scroll Engine", "Overlay Engine", "Still above clip"))
                 .silentSelectedIndex(0)
                 .useOverlay();
         combo.layout(style -> style.size(112.0f, LayoutConstraints.AUTO).flexGrow(0).flexShrink(0.0f));
@@ -2434,23 +2540,23 @@ public final class LayoutV3SelfTest {
             expect(combo.attachedOverlayLayer() == root
                             && combo.dropDownPopup().opened()
                             && combo.dropDownPopup().parent() == root,
-                    "Nested ComboBox under ScrollView V3 should portal overlay popup to root OverlayLayer");
+                    "Nested ComboBox under ScrollView Engine should portal overlay popup to root OverlayLayer");
             expect(near(after.layoutBounds().y(), afterClosedY)
                             && near(scroll.maxScrollY(), maxScrollY)
                             && scroll.maxScrollY() > 0.0f,
-                    "Nested ComboBox overlay should not mutate ScrollView V3 normal flow or overflow extent");
+                    "Nested ComboBox overlay should not mutate ScrollView Engine normal flow or overflow extent");
             expect(combo.dropDownPopup().layoutBounds().y() + combo.dropDownPopup().layoutBounds().height() > scrollBottom,
-                    "Nested ComboBox overlay popup should extend beyond the ScrollView V3 viewport");
+                    "Nested ComboBox overlay popup should extend beyond the ScrollView Engine viewport");
 
             dev.sixik.unigui.api.render.DrawList drawList = new dev.sixik.unigui.api.render.DrawList();
             root.render(new dev.sixik.unigui.impl.render.DefaultRenderContext(drawList));
             expect(popupRendersOutsideScrollClip(drawList, scroll.layoutBounds(), combo.dropDownPopup().layoutBounds()),
-                    "Nested ComboBox overlay popup should render outside ScrollView V3 clip");
+                    "Nested ComboBox overlay popup should render outside ScrollView Engine clip");
         } finally {
         }
     }
 
-    private void testDropDownBoxOverlayV3OptInUsesContentHost() {
+    private void testDropDownBoxOverlayAdapterUsesContentHost() {
         OverlayLayer layer = new OverlayLayer();
         VBox page = new VBox();
         DropDownBox dropDown = new DropDownBox();
@@ -2482,10 +2588,10 @@ public final class LayoutV3SelfTest {
         expect(dropDown.attachedOverlayLayer() == layer
                         && dropDown.dropDownPopup().opened()
                         && near(after.layoutBounds().y(), afterClosedY),
-                "DropDownBox V3 overlay opt-in should preserve overlay content behavior");
+                "DropDownBox Engine overlay opt-in should preserve overlay content behavior");
     }
 
-    private void testScrollViewV2BaselineOverflowScrollbarsAndClamp() {
+    private void testScrollViewLegacyBaselineOverflowScrollbarsAndClamp() {
         ScrollViewFixture fixture = buildScrollViewFixture();
         ScrollView scroll = fixture.scroll();
         dev.sixik.unigui.api.widget.Widget content = fixture.content();
@@ -2497,7 +2603,7 @@ public final class LayoutV3SelfTest {
                         && near(scroll.desiredSize().height(), 40.0f)
                         && scroll.maxScrollY() > 0.0f
                         && scroll.children().contains(scroll.verticalScrollBar()),
-                "ScrollView V2 baseline should expose vertical overflow and scrollbar inside fixed viewport");
+                "ScrollView Legacy baseline should expose vertical overflow and scrollbar inside fixed viewport");
         float maxScrollY = scroll.maxScrollY();
         scroll.scrollTo(0.0f, 10_000.0f);
         scroll.arrange(new MutableRect(0.0f, 0.0f, 100.0f, 40.0f));
@@ -2505,10 +2611,10 @@ public final class LayoutV3SelfTest {
         expect(near(scroll.scrollY(), maxScrollY)
                         && near(content.layoutBounds().y(), -maxScrollY)
                         && content.layoutBounds().height() > scroll.layoutBounds().height(),
-                "ScrollView V2 baseline should clamp scrollY and offset arranged content upward");
+                "ScrollView Legacy baseline should clamp scrollY and offset arranged content upward");
     }
 
-    private void testScrollViewV2BaselineRenderClip() {
+    private void testScrollViewLegacyBaselineRenderClip() {
         ScrollViewFixture fixture = buildScrollViewFixture();
         ScrollView scroll = fixture.scroll();
         scroll.measure(new dev.sixik.unigui.api.layout.LayoutContext(100.0f, 40.0f));
@@ -2528,52 +2634,52 @@ public final class LayoutV3SelfTest {
         }
 
         expect(pushClipCount == 1 && popClipCount == 1,
-                "ScrollView V2 baseline should wrap content render in exactly one viewport clip");
+                "ScrollView Legacy baseline should wrap content render in exactly one viewport clip");
     }
 
-    private void testScrollViewV3OptInMatchesV2OverflowAndClamp() {
-        ScrollViewFixture v2 = buildScrollViewFixture();
-        ScrollViewFixture v3 = buildScrollViewFixture();
-        assertScrollViewV3MatchesV2(v2, v3, 100.0f, 40.0f,
+    private void testScrollViewAdapterMatchesLegacyOverflowAndClamp() {
+        ScrollViewFixture legacy = buildScrollViewFixture();
+        ScrollViewFixture engine = buildScrollViewFixture();
+        assertScrollViewEngineMatchesLegacy(legacy, engine, 100.0f, 40.0f,
                 true, false, "vertical overflow");
     }
 
-    private void testScrollViewV3OptInMatchesV2HorizontalOverflowAndClamp() {
-        ScrollViewFixture v2 = buildHorizontalScrollViewFixture();
-        ScrollViewFixture v3 = buildHorizontalScrollViewFixture();
-        assertScrollViewV3MatchesV2(v2, v3, 90.0f, 44.0f,
+    private void testScrollViewAdapterMatchesLegacyHorizontalOverflowAndClamp() {
+        ScrollViewFixture legacy = buildHorizontalScrollViewFixture();
+        ScrollViewFixture engine = buildHorizontalScrollViewFixture();
+        assertScrollViewEngineMatchesLegacy(legacy, engine, 90.0f, 44.0f,
                 false, true, "horizontal overflow");
     }
 
-    private void testScrollViewV3OptInMatchesV2BothAxisOverflowAndClamp() {
-        ScrollViewFixture v2 = buildBothAxisScrollViewFixture();
-        ScrollViewFixture v3 = buildBothAxisScrollViewFixture();
-        assertScrollViewV3MatchesV2(v2, v3, 100.0f, 42.0f,
+    private void testScrollViewAdapterMatchesLegacyBothAxisOverflowAndClamp() {
+        ScrollViewFixture legacy = buildBothAxisScrollViewFixture();
+        ScrollViewFixture engine = buildBothAxisScrollViewFixture();
+        assertScrollViewEngineMatchesLegacy(legacy, engine, 100.0f, 42.0f,
                 true, true, "both-axis overflow");
     }
 
-    private void testScrollViewV3ScrollbarReservationPolicyMatchesV2() {
-        ScrollViewFixture v2 = buildScrollViewFixture();
-        ScrollViewFixture v3 = buildScrollViewFixture();
-        v2.scroll().overlayScrollBars(false);
-        v3.scroll().overlayScrollBars(false);
-        v2.scroll().measure(new dev.sixik.unigui.api.layout.LayoutContext(100.0f, 40.0f));
-        v2.scroll().arrange(new MutableRect(0.0f, 0.0f, 100.0f, 40.0f));
+    private void testScrollViewEngineScrollbarReservationPolicyMatchesLegacy() {
+        ScrollViewFixture legacy = buildScrollViewFixture();
+        ScrollViewFixture engine = buildScrollViewFixture();
+        legacy.scroll().overlayScrollBars(false);
+        engine.scroll().overlayScrollBars(false);
+        legacy.scroll().measure(new dev.sixik.unigui.api.layout.LayoutContext(100.0f, 40.0f));
+        legacy.scroll().arrange(new MutableRect(0.0f, 0.0f, 100.0f, 40.0f));
         try {
-            v3.scroll().measure(new dev.sixik.unigui.api.layout.LayoutContext(100.0f, 40.0f));
-            v3.scroll().arrange(new MutableRect(0.0f, 0.0f, 100.0f, 40.0f));
+            engine.scroll().measure(new dev.sixik.unigui.api.layout.LayoutContext(100.0f, 40.0f));
+            engine.scroll().arrange(new MutableRect(0.0f, 0.0f, 100.0f, 40.0f));
         } finally {
         }
 
-        assertVerticalScrollBarReservesLayoutSlot(v2.scroll(), v2.content(), "V2 baseline");
-        assertVerticalScrollBarReservesLayoutSlot(v3.scroll(), v3.content(), "V3 opt-in");
-        expect(near(v2.scroll().verticalScrollBar().layoutBounds().x(), v3.scroll().verticalScrollBar().layoutBounds().x())
-                        && near(v2.content().layoutBounds().width(), v3.content().layoutBounds().width())
-                        && near(v2.scroll().maxScrollY(), v3.scroll().maxScrollY()),
-                "ScrollView V3 scrollbar reservation policy should match V2 baseline");
+        assertVerticalScrollBarReservesLayoutSlot(legacy.scroll(), legacy.content(), "Legacy baseline");
+        assertVerticalScrollBarReservesLayoutSlot(engine.scroll(), engine.content(), "Engine opt-in");
+        expect(near(legacy.scroll().verticalScrollBar().layoutBounds().x(), engine.scroll().verticalScrollBar().layoutBounds().x())
+                        && near(legacy.content().layoutBounds().width(), engine.content().layoutBounds().width())
+                        && near(legacy.scroll().maxScrollY(), engine.scroll().maxScrollY()),
+                "ScrollView Engine scrollbar reservation policy should match Legacy baseline");
     }
 
-    private void testScrollViewV3OptInMatchesV2OverflowModes() {
+    private void testScrollViewAdapterMatchesLegacyOverflowModes() {
         assertScrollOverflowMode(Overflow.VISIBLE, Overflow.VISIBLE, false, false, false,
                 "visible overflow should not scroll or clip");
         assertScrollOverflowMode(Overflow.HIDDEN, Overflow.HIDDEN, false, false, true,

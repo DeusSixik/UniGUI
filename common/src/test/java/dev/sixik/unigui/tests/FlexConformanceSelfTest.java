@@ -1,11 +1,11 @@
 package dev.sixik.unigui.tests;
 
 import dev.sixik.unigui.api.layout.*;
-import dev.sixik.unigui.api.layout.v3.LayoutInput;
-import dev.sixik.unigui.api.layout.v3.LayoutNode;
-import dev.sixik.unigui.api.layout.v3.LayoutOutput;
-import dev.sixik.unigui.api.layout.v3.LayoutResult;
-import dev.sixik.unigui.impl.layout.v3.WebLayoutEngine;
+import dev.sixik.unigui.api.layout.LayoutInput;
+import dev.sixik.unigui.api.layout.LayoutNode;
+import dev.sixik.unigui.api.layout.LayoutOutput;
+import dev.sixik.unigui.api.layout.LayoutResult;
+import dev.sixik.unigui.impl.layout.engine.DefaultLayoutEngine;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -16,7 +16,7 @@ import java.util.Map;
  * Data-driven web conformance table for the flex core.
  *
  * <p>Each case pins one CSS Flexbox behavior with hand-computed expectations asserted
- * directly against {@link WebLayoutEngine} snapshot output. Cases double as regression
+ * directly against {@link DefaultLayoutEngine} snapshot output. Cases double as regression
  * documentation: the expected numbers encode the spec, not the implementation.</p>
  */
 public final class FlexConformanceSelfTest {
@@ -287,11 +287,11 @@ public final class FlexConformanceSelfTest {
 
     private void run() {
         for (Case kase : cases()) {
-            LayoutOutput output = WebLayoutEngine.INSTANCE.compute(
+            LayoutOutput output = DefaultLayoutEngine.INSTANCE.compute(
                     kase.root(), LayoutInput.of(kase.availableWidth(), kase.availableHeight()));
             for (Map.Entry<String, float[]> expected : kase.expected().entrySet()) {
                 LayoutResult result = output.result(
-                        dev.sixik.unigui.api.layout.v3.LayoutNodeId.of(expected.getKey()));
+                        dev.sixik.unigui.api.layout.LayoutNodeId.of(expected.getKey()));
                 float[] bounds = expected.getValue();
                 expect(result != null
                                 && near(result.x(), bounds[0])

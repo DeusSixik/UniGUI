@@ -200,6 +200,7 @@ public class CodeEditor extends TextArea {
      */
     private CodeSearchBar searchBar;
     private boolean searchOpened;
+    private float layoutScale = 1.0f;
     private CodeGoToBar goToBar;
     private boolean goToOpened;
     private float goToOriginScroll;
@@ -2292,6 +2293,7 @@ public class CodeEditor extends TextArea {
 
     @Override
     public void measure(LayoutContext context) {
+        layoutScale = context == null ? 1.0f : context.scale();
         applyQueuedMutations();
         super.measure(context);
     }
@@ -2301,7 +2303,7 @@ public class CodeEditor extends TextArea {
         super.arrange(bounds);
         Widget bar = openBar();
         if (bar == null) return;
-        bar.measure(new LayoutContext(bounds.width(), openBarHeight()));
+        bar.measure(new LayoutContext(bounds.width(), openBarHeight(), layoutScale));
         bar.arrange(new MutableRect(bounds.x(), bounds.y(), bounds.width(), openBarHeight()));
     }
 

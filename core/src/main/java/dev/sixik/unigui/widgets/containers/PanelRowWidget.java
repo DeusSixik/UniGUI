@@ -117,11 +117,12 @@ public class PanelRowWidget extends PanelWidget {
                                              float availableWidth,
                                              float availableHeight,
                                              float itemGap,
-                                             float preferredWidth) {
+                                             float preferredWidth,
+                                             float scale) {
         float groupAvailableWidth = LayoutConstraints.isAuto(preferredWidth)
                 ? availableWidth
                 : Math.min(Math.max(0.0f, preferredWidth), Math.max(0.0f, availableWidth));
-        LayoutContext childContext = new LayoutContext(groupAvailableWidth, availableHeight);
+        LayoutContext childContext = new LayoutContext(groupAvailableWidth, availableHeight, scale);
         for (Widget widget : widgets) {
             if (widget.visibility() != Visibility.COLLAPSED) {
                 widget.measure(childContext);
@@ -470,8 +471,9 @@ public class PanelRowWidget extends PanelWidget {
         float availableWidth = subtractAvailable(context == null ? Float.POSITIVE_INFINITY : context.availableWidth(), padding.horizontal());
         float availableHeight = subtractAvailable(context == null ? Float.POSITIVE_INFINITY : context.availableHeight(), padding.vertical());
 
-        GroupMeasure left = measureGroup(leftWidgets, availableWidth, availableHeight, leftGap, leftWidth);
-        GroupMeasure right = measureGroup(rightWidgets, availableWidth, availableHeight, rightGap, rightWidth);
+        float scale = context == null ? 1.0f : context.scale();
+        GroupMeasure left = measureGroup(leftWidgets, availableWidth, availableHeight, leftGap, leftWidth, scale);
+        GroupMeasure right = measureGroup(rightWidgets, availableWidth, availableHeight, rightGap, rightWidth, scale);
         float contentGap = left.width() > 0.0f && right.width() > 0.0f ? gap : 0.0f;
         float contentWidth = left.width() + contentGap + right.width();
         float contentHeight = Math.max(left.height(), right.height());

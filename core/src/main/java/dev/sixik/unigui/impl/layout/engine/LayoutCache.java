@@ -1,7 +1,7 @@
-package dev.sixik.unigui.impl.layout.v3;
+package dev.sixik.unigui.impl.layout.engine;
 
-import dev.sixik.unigui.api.layout.v3.LayoutNodeId;
-import dev.sixik.unigui.api.layout.v3.LayoutOutput;
+import dev.sixik.unigui.api.layout.LayoutNodeId;
+import dev.sixik.unigui.api.layout.LayoutOutput;
 
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Небольшой ограниченный кэш для полных результатов вычисления Layout V3.
+ * Небольшой ограниченный кэш для полных результатов вычисления Layout engine.
  *
  * <p>Кэш намеренно ключуется версиями, а не наблюдает виджеты
  * напрямую. Код интеграции виджетов должен предоставлять монотонно меняющиеся

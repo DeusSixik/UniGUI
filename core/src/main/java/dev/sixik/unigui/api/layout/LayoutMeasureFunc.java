@@ -1,4 +1,4 @@
-package dev.sixik.unigui.api.layout.v3;
+package dev.sixik.unigui.api.layout;
 
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.layout.LayoutSize;

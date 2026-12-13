@@ -38,7 +38,7 @@ public final class FlexLayoutEngine {
         float availableHeight = context == null ? Float.POSITIVE_INFINITY : context.availableHeight();
         float contentWidth = FlexSolver.subtractAvailable(availableWidth, padding.horizontal());
         float contentHeight = FlexSolver.subtractAvailable(availableHeight, padding.vertical());
-        LayoutContext childContext = new LayoutContext(contentWidth, contentHeight);
+        LayoutContext childContext = new LayoutContext(contentWidth, contentHeight, context == null ? 1.0f : context.scale());
         PreparedItems prepared = preparedItems(children, childContext, resolved, contentWidth, contentHeight);
         AbsoluteLayoutEngine.measureChildren(children, childContext);
 
@@ -58,7 +58,8 @@ public final class FlexLayoutEngine {
                                FlexWrap wrap,
                                float rowGap,
                                float columnGap,
-                               LayoutStyle containerStyle) {
+                               LayoutStyle containerStyle,
+                               float scale) {
         if (bounds == null) {
             return;
         }
@@ -70,7 +71,7 @@ public final class FlexLayoutEngine {
                 bounds.y() + padding.top(),
                 Math.max(0.0f, bounds.width() - padding.horizontal()),
                 Math.max(0.0f, bounds.height() - padding.vertical()));
-        LayoutContext childContext = new LayoutContext(contentBounds.width(), contentBounds.height());
+        LayoutContext childContext = new LayoutContext(contentBounds.width(), contentBounds.height(), scale);
         PreparedItems prepared = preparedItems(children, childContext, resolved,
                 contentBounds.width(), contentBounds.height());
 
@@ -119,8 +120,8 @@ public final class FlexLayoutEngine {
                     : LayoutStyleLegacyAdapter.fromConstraints(child.layoutConstraints());
             FlexSolver.IntrinsicContent intrinsic = null;
             if (FlexSolver.needsIntrinsicContent(FlexStyleViews.of(style), row)) {
-                LayoutSize maxContent = child.maxContentSize();
-                LayoutSize minContent = child.minContentSize();
+                LayoutSize maxContent = child.maxContentSize(childContext);
+                LayoutSize minContent = child.minContentSize(childContext);
                 intrinsic = new FlexSolver.IntrinsicContent(
                         row ? minContent.width() : minContent.height(),
                         row ? maxContent.width() : maxContent.height(),

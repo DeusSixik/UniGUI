@@ -6,7 +6,7 @@ import dev.sixik.unigui.api.docs.WikiPage;
 import dev.sixik.unigui.api.docs.WikiSection;
 
 /**
- * Immutable size value in pixels, percent, auto, or intrinsic units used by V2 layout.
+ * Immutable size value in pixels, percent, auto, or intrinsic units used by layout styles.
  */
 @AiDoc(
         summary = "Immutable dimension specification (`AUTO`, `PIXELS`, `PERCENT`, `CONTENT`, `MIN_CONTENT`, `MAX_CONTENT`, `FIT_CONTENT`).",

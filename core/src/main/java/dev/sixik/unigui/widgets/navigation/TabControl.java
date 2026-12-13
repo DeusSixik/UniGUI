@@ -63,6 +63,7 @@ public class TabControl extends LinearBox {
     private final StackPanel contentHost = new StackPanel();
     private final List<Tab> tabs = new ObjectArrayList<>();
     private int selectedIndex = -1;
+    private float layoutScale = 1.0f;
 
     @AiDoc(summary = "Constructs a new TabControl instance.")
     @WikiMethod(summary = "<key:tab.control.method.ctorDefault>")
@@ -83,6 +84,12 @@ public class TabControl extends LinearBox {
 
         super.addChild(tabHeaderScroll);
         super.addChild(contentHost);
+    }
+
+    @Override
+    public void measure(LayoutContext context) {
+        layoutScale = context == null ? 1.0f : context.scale();
+        super.measure(context);
     }
 
     private static List<Integer> selectionList(int index) {
@@ -354,7 +361,7 @@ public class TabControl extends LinearBox {
         if (selectedTab == null) return;
         RectView bounds = contentHost.layoutBounds();
         if (bounds.width() <= 0.0f || bounds.height() <= 0.0f) return;
-        selectedTab.slot().measure(new LayoutContext(bounds.width(), bounds.height()));
+        selectedTab.slot().measure(new LayoutContext(bounds.width(), bounds.height(), layoutScale));
         selectedTab.slot().arrange(bounds);
     }
 

@@ -1,8 +1,8 @@
-package dev.sixik.unigui.impl.layout.v3;
+package dev.sixik.unigui.impl.layout.engine;
 
-import dev.sixik.unigui.api.layout.v3.LayoutNodeId;
-import dev.sixik.unigui.api.layout.v3.LayoutOutput;
-import dev.sixik.unigui.api.layout.v3.LayoutResult;
+import dev.sixik.unigui.api.layout.LayoutNodeId;
+import dev.sixik.unigui.api.layout.LayoutOutput;
+import dev.sixik.unigui.api.layout.LayoutResult;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Widget;
@@ -10,7 +10,7 @@ import dev.sixik.unigui.api.widget.Widget;
 import java.util.Map;
 
 /**
- * Применяет нейтральные к бэкенду результаты Layout V3 обратно к живым виджетам.
+ * Применяет нейтральные к бэкенду результаты Layout engine обратно к живым виджетам.
  */
 public final class LayoutApplier {
     private LayoutApplier() {

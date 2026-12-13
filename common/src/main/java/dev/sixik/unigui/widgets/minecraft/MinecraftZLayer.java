@@ -22,6 +22,7 @@ import dev.sixik.unigui.widgets.feedback.OverlayHostAware;
  */
 public final class MinecraftZLayer extends PanelWidget implements OverlayHostAware, HitTestChildrenOnly {
     private final float z;
+    private float layoutScale = 1.0f;
 
     public MinecraftZLayer(Widget content, float z) {
         this.z = Float.isFinite(z) ? z : 0.0f;
@@ -37,6 +38,7 @@ public final class MinecraftZLayer extends PanelWidget implements OverlayHostAwa
             setDesiredSize(LayoutSize.ZERO);
             return;
         }
+        layoutScale = context == null ? 1.0f : context.scale();
         applyQueuedMutations();
         for (Widget child : children()) {
             if (child.visibility() != Visibility.COLLAPSED) {
@@ -105,7 +107,7 @@ public final class MinecraftZLayer extends PanelWidget implements OverlayHostAwa
 
     private void prepareChildrenForRender() {
         applyQueuedMutations();
-        LayoutContext context = new LayoutContext(layoutBounds().width(), layoutBounds().height());
+        LayoutContext context = new LayoutContext(layoutBounds().width(), layoutBounds().height(), layoutScale);
         for (Widget child : children()) {
             if (child.visibility() == Visibility.COLLAPSED) continue;
             child.measure(context);

@@ -16,7 +16,7 @@ import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.impl.layout.v3.LayoutV3ScrollAdapter;
+import dev.sixik.unigui.impl.layout.engine.ScrollLayoutAdapter;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.interaction.ScrollBar;
@@ -103,6 +103,7 @@ public class ScrollView extends WidgetBase {
      * Ширина, с которой контент был измерен в последний раз; {@code NaN}, если ширина не ограничивалась.
      */
     private float measuredForWidth = Float.NaN;
+    private float measuredScale = 1.0f;
     private float scrollX;
     private float scrollY;
     private float scrollStep = 16.0f;
@@ -653,7 +654,8 @@ public class ScrollView extends WidgetBase {
             return;
         }
         if (content != null) {
-            LayoutV3ScrollAdapter.Extent extent = LayoutV3ScrollAdapter.measureContent(
+            measuredScale = context == null ? 1.0f : context.scale();
+            ScrollLayoutAdapter.Extent extent = ScrollLayoutAdapter.measureContent(
                     content,
                     context,
                     horizontalScrollingEnabled(),
@@ -832,9 +834,9 @@ public class ScrollView extends WidgetBase {
         if (content == null || horizontalScrollingEnabled()) return;
         float width = viewportWidth();
         if (width <= 0.0f || Math.abs(width - measuredForWidth) < 0.5f) return;
-        LayoutV3ScrollAdapter.Extent extent = LayoutV3ScrollAdapter.measureContent(
+        ScrollLayoutAdapter.Extent extent = ScrollLayoutAdapter.measureContent(
                 content,
-                new LayoutContext(width, Math.max(0.0f, layoutBounds().height())),
+                new LayoutContext(width, Math.max(0.0f, layoutBounds().height()), measuredScale),
                 false,
                 verticalScrollingEnabled());
         measuredContentWidth = extent.contentWidth();

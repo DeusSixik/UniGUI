@@ -1,25 +1,26 @@
-package dev.sixik.unigui.impl.layout.v3;
+package dev.sixik.unigui.impl.layout.engine;
 
 import dev.sixik.unigui.api.layout.*;
-import dev.sixik.unigui.api.layout.v3.*;
 import dev.sixik.unigui.impl.layout.flex.FlexSolver;
 import dev.sixik.unigui.impl.layout.flex.FlexStyleViews;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
- * Движок раскладки по снапшоту с веб-семантикой flexbox.
+ * Pure Java flex layout backend for immutable layout trees.
  *
  * <p>Чистый Java-движок UniGUI: вычисляет {@link LayoutOutput} для неизменяемого
  * дерева {@link LayoutNode} без обращения к живым виджетам. Сам flex-алгоритм
- * находится в общем ядре {@link FlexSolver}; этот класс добавляет специфику снапшотов:
+ * находится в общем ядре {@link FlexSolver}; этот класс добавляет специфику дерева:
  * рекурсивное измерение контейнеров, размер корня, абсолютные дочерние элементы,
  * размеры контента/переполнения и кэш измерений на проход.</p>
  */
-public final class WebLayoutEngine implements LayoutEngine {
-    public static final WebLayoutEngine INSTANCE = new WebLayoutEngine();
+public final class DefaultLayoutEngine implements LayoutEngine {
+    public static final DefaultLayoutEngine INSTANCE = new DefaultLayoutEngine();
 
     private static LayoutSize measureNode(LayoutNode node, float availableWidth, float availableHeight, MeasureCache measureCache) {
         LayoutStyleSnapshot style = node.style();
@@ -82,7 +83,6 @@ public final class WebLayoutEngine implements LayoutEngine {
         float contentWidth = Math.max(0.0f, width - padding.horizontal());
         float contentHeight = Math.max(0.0f, height - padding.vertical());
         output.add(new LayoutResult(node.id(), x, y, width, height, contentWidth, contentHeight));
-
         if (node.children().isEmpty()) {
             return;
         }
@@ -102,30 +102,59 @@ public final class WebLayoutEngine implements LayoutEngine {
             arrangeAbsoluteChild(child, contentX, contentY, contentWidth, contentHeight, output, measureCache);
         }
 
-        LayoutSize overflow = resolveOverflowSize(node, contentX, contentY, contentWidth, contentHeight, output);
-        output.add(new LayoutResult(
+        OverflowExtent overflow = resolveOverflowSize(node, contentX, contentY, contentWidth, contentHeight, output);
+        output.update(new LayoutResult(
                 node.id(), x, y, width, height,
                 contentWidth, contentHeight,
-                overflow.width(), overflow.height()));
+                overflow.left(), overflow.top(), overflow.width(), overflow.height()));
     }
 
-    private static LayoutSize resolveOverflowSize(LayoutNode node,
-                                                  float contentX,
-                                                  float contentY,
-                                                  float contentWidth,
-                                                  float contentHeight,
-                                                  LayoutOutput.Builder output) {
-        float overflowWidth = contentWidth;
-        float overflowHeight = contentHeight;
+    private static OverflowExtent resolveOverflowSize(LayoutNode node,
+                                                      float contentX,
+                                                      float contentY,
+                                                      float contentWidth,
+                                                      float contentHeight,
+                                                      LayoutOutput.Builder output) {
+        float minX = 0.0f;
+        float minY = 0.0f;
+        float maxX = contentWidth;
+        float maxY = contentHeight;
         for (LayoutNode child : node.children()) {
             LayoutResult childResult = output.peek(child.id());
             if (childResult == null) {
                 continue;
             }
-            overflowWidth = Math.max(overflowWidth, childResult.x() + childResult.width() - contentX);
-            overflowHeight = Math.max(overflowHeight, childResult.y() + childResult.height() - contentY);
+            float borderLeft = childResult.x() - contentX;
+            float borderTop = childResult.y() - contentY;
+            float borderRight = borderLeft + childResult.width();
+            float borderBottom = borderTop + childResult.height();
+            minX = Math.min(minX, borderLeft);
+            minY = Math.min(minY, borderTop);
+            maxX = Math.max(maxX, borderRight);
+            maxY = Math.max(maxY, borderBottom);
+
+            EdgeInsets childPadding = child.style().padding();
+            if (!clipsOverflowX(child.style())) {
+                float childContentLeft = childResult.x() + childPadding.left() - contentX;
+                minX = Math.min(minX, childContentLeft - childResult.overflowLeft());
+                maxX = Math.max(maxX, childContentLeft + childResult.overflowWidth() - childResult.overflowLeft());
+            }
+            if (!clipsOverflowY(child.style())) {
+                float childContentTop = childResult.y() + childPadding.top() - contentY;
+                minY = Math.min(minY, childContentTop - childResult.overflowTop());
+                maxY = Math.max(maxY, childContentTop + childResult.overflowHeight() - childResult.overflowTop());
+            }
         }
-        return LayoutSize.of(overflowWidth, overflowHeight);
+        return new OverflowExtent(Math.max(0.0f, -minX), Math.max(0.0f, -minY),
+                Math.max(0.0f, maxX - minX), Math.max(0.0f, maxY - minY));
+    }
+
+    private static boolean clipsOverflowX(LayoutStyleSnapshot style) {
+        return Overflow.effectiveHorizontal(style.overflowX(), style.overflowY()) != Overflow.VISIBLE;
+    }
+
+    private static boolean clipsOverflowY(LayoutStyleSnapshot style) {
+        return Overflow.effectiveVertical(style.overflowX(), style.overflowY()) != Overflow.VISIBLE;
     }
 
     private static void arrangeFlexChildren(LayoutStyleSnapshot parentStyle,
@@ -288,17 +317,20 @@ public final class WebLayoutEngine implements LayoutEngine {
         return FlexSolver.resolveSize(value, available, Float.NaN);
     }
 
+    @Override
     public LayoutSize measure(LayoutNode root, LayoutInput input) {
         Objects.requireNonNull(root, "root");
+        LayoutNode.validateTree(root);
         LayoutInput safeInput = input == null ? LayoutInput.of(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY) : input;
-        return measure(root, safeInput.availableWidth(), safeInput.availableHeight(), new MeasureCache());
+        return measure(root, safeInput.availableWidth(), safeInput.availableHeight(), new MeasureCache(safeInput.scale()));
     }
 
     @Override
     public LayoutOutput compute(LayoutNode root, LayoutInput input) {
         Objects.requireNonNull(root, "root");
+        LayoutNode.validateTree(root);
         LayoutInput safeInput = input == null ? LayoutInput.of(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY) : input;
-        MeasureCache measureCache = new MeasureCache();
+        MeasureCache measureCache = new MeasureCache(safeInput.scale());
         LayoutOutput.Builder output = LayoutOutput.builder(root.id());
         LayoutSize measuredRoot = measure(root, safeInput.availableWidth(), safeInput.availableHeight(), measureCache);
         float width = resolveRootSize(root.style().width(), safeInput.availableWidth(), measuredRoot.width());
@@ -316,6 +348,11 @@ public final class WebLayoutEngine implements LayoutEngine {
     private static final class MeasureCache {
         private final java.util.Map<MeasureKey, LayoutSize> values = new java.util.HashMap<>();
         private final java.util.Map<MeasureKey, LayoutSize> leafValues = new java.util.HashMap<>();
+        private final float scale;
+
+        private MeasureCache(float scale) {
+            this.scale = scale;
+        }
 
         private LayoutSize measure(LayoutNode node, float availableWidth, float availableHeight) {
             if (node.children().isEmpty()) {
@@ -337,7 +374,7 @@ public final class WebLayoutEngine implements LayoutEngine {
             if (cached != null) {
                 return cached;
             }
-            LayoutSize measured = node.measureFunc().measure(new LayoutContext(availableWidth, availableHeight));
+            LayoutSize measured = node.measureFunc().measure(new LayoutContext(availableWidth, availableHeight, scale));
             measured = measured == null ? LayoutSize.ZERO : measured;
             leafValues.put(key, measured);
             return measured;
@@ -345,5 +382,8 @@ public final class WebLayoutEngine implements LayoutEngine {
     }
 
     private record MeasureKey(LayoutNode node, int availableWidthBits, int availableHeightBits) {
+    }
+
+    private record OverflowExtent(float left, float top, float width, float height) {
     }
 }

@@ -11,7 +11,7 @@ import dev.sixik.unigui.api.layout.LayoutSize;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.impl.layout.v3.LayoutV3StackAdapter;
+import dev.sixik.unigui.impl.layout.engine.StackLayoutAdapter;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.containers.PanelWidget;
 import dev.sixik.unigui.xaml.XamlProperty;
@@ -221,7 +221,7 @@ public class PageView extends PanelWidget {
             return;
         }
         applyQueuedMutations();
-        LayoutSize measured = LayoutV3StackAdapter.measure(children(), context, layoutStyle());
+        LayoutSize measured = StackLayoutAdapter.measure(children(), context, layoutStyle());
         setDesiredSize(resolveDesiredSize(context, measured.width(), measured.height()));
     }
 
@@ -231,7 +231,7 @@ public class PageView extends PanelWidget {
         hasArrangedBounds = bounds != null && bounds.width() > 0.0f && bounds.height() > 0.0f;
         if (visibility() == Visibility.COLLAPSED) return;
         applyQueuedMutations();
-        LayoutV3StackAdapter.arrange(children(), bounds, layoutStyle());
+        StackLayoutAdapter.arrange(children(), bounds, layoutStyle());
     }
 
     private void setSelectedIndex(int selectedIndex, boolean emitChange) {
@@ -264,7 +264,7 @@ public class PageView extends PanelWidget {
     private void arrangePagesIfReady() {
         if (!hasArrangedBounds || visibility() == Visibility.COLLAPSED) return;
         applyQueuedMutations();
-        LayoutV3StackAdapter.arrange(children(), layoutBounds(), layoutStyle());
+        StackLayoutAdapter.arrange(children(), layoutBounds(), layoutStyle());
     }
 
     private void emitSelectionChanged(int oldSelection, boolean emitChange) {

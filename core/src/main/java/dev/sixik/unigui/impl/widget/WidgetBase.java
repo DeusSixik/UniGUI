@@ -215,6 +215,10 @@ public abstract class WidgetBase implements Widget {
      */
     private float measureCacheHeight = Float.NaN;
     /**
+     * Ключ measure-кэша: scale последнего измерения.
+     */
+    private float measureCacheScale = Float.NaN;
+    /**
      * Счётчики используются тестами и профилированием конкретного виджета.
      */
     private long measureCacheHits;
@@ -2136,10 +2140,12 @@ public abstract class WidgetBase implements Widget {
     public void measureCached(@WikiParameter(name = "context", description = "<key:widget.base.method.measure.context>") LayoutContext context) {
         float availableWidth = context == null ? Float.POSITIVE_INFINITY : context.availableWidth();
         float availableHeight = context == null ? Float.POSITIVE_INFINITY : context.availableHeight();
+        float scale = context == null ? 1.0f : context.scale();
         if (measureCacheValid
                 && !InvalidationFlags.has(subtreeInvalidationFlags, InvalidationFlags.LAYOUT)
                 && Float.compare(measureCacheWidth, availableWidth) == 0
-                && Float.compare(measureCacheHeight, availableHeight) == 0) {
+                && Float.compare(measureCacheHeight, availableHeight) == 0
+                && Float.compare(measureCacheScale, scale) == 0) {
             measureCacheHits++;
             return;
         }
@@ -2148,6 +2154,7 @@ public abstract class WidgetBase implements Widget {
         measureCacheValid = true;
         measureCacheWidth = availableWidth;
         measureCacheHeight = availableHeight;
+        measureCacheScale = scale;
     }
 
     /**
@@ -2190,8 +2197,22 @@ public abstract class WidgetBase implements Widget {
     }
 
     @Override
+    public LayoutSize minContentSize(LayoutContext context) {
+        LayoutSize size = Widget.super.minContentSize(context);
+        measureCacheValid = false;
+        return size;
+    }
+
+    @Override
     public LayoutSize maxContentSize() {
         LayoutSize size = Widget.super.maxContentSize();
+        measureCacheValid = false;
+        return size;
+    }
+
+    @Override
+    public LayoutSize maxContentSize(LayoutContext context) {
+        LayoutSize size = Widget.super.maxContentSize(context);
         measureCacheValid = false;
         return size;
     }

@@ -57,6 +57,7 @@ import dev.sixik.unigui.widgets.minecraft.MinecraftTexturePickerWidget;
 import dev.sixik.unigui.widgets.minecraft.MinecraftWidgets;
 import dev.sixik.unigui.widgets.navigation.*;
 import dev.sixik.unigui.widgets.world.WorldCanvas;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 
@@ -428,9 +429,9 @@ public final class BasicControlsSelfTest {
         testEnabledVisibleStateFlags();
         testDesiredSizeMeasurement();
         testLayoutConstraintsAndSlotSizing();
-        testLayoutV2CompatibilityContracts();
+        testLayoutLegacyCompatibilityContracts();
         testPublicLayoutApiContracts();
-        testFlexLayoutV2Resolver();
+        testFlexLayoutLegacyResolver();
         testOverflowAndScrollContracts();
         testAbsoluteLayoutContracts();
         testRicherLayoutContainers();
@@ -571,13 +572,13 @@ public final class BasicControlsSelfTest {
         wrapped.render(new DefaultRenderContext(wrappedDrawList));
         expect(countTextCommands(wrappedDrawList) >= 3, "TextWidget wrap(true) should render multiple wrapped lines");
 
-        TextBlock edgeWrapped = new TextBlock("Pane slots are V3 flex items.");
+        TextBlock edgeWrapped = new TextBlock("Pane slots are layout engine flex items.");
         edgeWrapped.overflowMode(TextOverflowMode.CLIP);
         edgeWrapped.arrange(new MutableRect(0.0f, 0.0f, 162.0f, 36.0f));
         DrawList edgeWrappedDrawList = new DrawList();
         edgeWrapped.render(new DefaultRenderContext(edgeWrappedDrawList).backend(new FixedTextMetricsBackend(new FixedFontFace("wide-default", 6.0f, 10.0f))));
         expect(countTextCommands(edgeWrappedDrawList) >= 2, "TextWidget wrap(true) should wrap the final word when only part of it overflows");
-        expect(hasText(edgeWrappedDrawList, "Pane slots are V3 flex"), "TextWidget wrap(true) should use backend default font metrics for line breaks");
+        expect(hasText(edgeWrappedDrawList, "Pane slots are LayoutEngine flex"), "TextWidget wrap(true) should use backend default font metrics for line breaks");
 
         TextBlock scaledWrapped = new TextBlock("abcd efgh");
         scaledWrapped.overflowMode(TextOverflowMode.CLIP);
@@ -2072,7 +2073,7 @@ public final class BasicControlsSelfTest {
         expect(near(endAligned.layoutBounds().x(), 75.0f) && near(endAligned.layoutBounds().y(), 5.0f) && near(endAligned.layoutBounds().width(), 30.0f) && near(endAligned.layoutBounds().height(), 20.0f), "GridBox should honor margin, preferred size and alignment inside cells");
     }
 
-    private void testLayoutV2CompatibilityContracts() {
+    private void testLayoutLegacyCompatibilityContracts() {
         Box legacyConfigured = new Box();
         legacyConfigured.layout(style -> style.size(120.0f, LayoutConstraints.AUTO).minSize(10.0f, 12.0f).maxSize(180.0f, 90.0f).margin(4.0f, 6.0f).flexGrow(2).flexShrink(1.0f));
 
@@ -2088,11 +2089,11 @@ public final class BasicControlsSelfTest {
         expect(near(bridged.preferredWidth(), 90.0f) && near(bridged.preferredHeight(), 30.0f), "LayoutStyle pixel sizes should bridge into current LayoutConstraints");
         expect(near(bridged.minWidth(), 20.0f) && near(bridged.maxWidth(), 100.0f), "LayoutStyle pixel min/max values should bridge into current LayoutConstraints");
         expect(bridged.margin().equals(EdgeInsets.all(3.0f)) && near(bridged.grow(), 1.0f) && bridged.horizontalAlignment() == Alignment.CENTER && bridged.verticalAlignment() == Alignment.CENTER, "LayoutStyle margin, grow and alignSelf should bridge into current layout behavior");
-        expect(legacyConfigured.layoutStyle().overflowY() == Overflow.AUTO, "LayoutStyle should retain v2-only overflow metadata before overflow engine migration");
+        expect(legacyConfigured.layoutStyle().overflowY() == Overflow.AUTO, "LayoutStyle should retain overflow metadata from the full layout API");
 
         legacyConfigured.layout(style -> style.widthPercent(50.0f).overflowX(Overflow.HIDDEN));
         expect(legacyConfigured.layoutStyle().width().equals(SizeValue.percent(50.0f)), "LayoutStyle should retain percent values for the future flex resolver");
-        expect(near(legacyConfigured.layoutConstraints().preferredWidth(), 90.0f), "Percent width should preserve current legacy width until Layout v2 resolves percentages");
+        expect(near(legacyConfigured.layoutConstraints().preferredWidth(), 90.0f), "Percent width should preserve current legacy width until legacy layout resolves percentages");
     }
 
     private void testPublicLayoutApiContracts() {
@@ -2106,14 +2107,14 @@ public final class BasicControlsSelfTest {
         mixedApi.layout(style -> style.widthPercent(50.0f).height(24.0f).padding(7.0f).overflow(Overflow.HIDDEN));
         mixedApi.layout(style -> style.flexGrow(2).flexShrink(1.0f).margin(3.0f).align(Alignment.CENTER, Alignment.END).minSize(30.0f, 12.0f));
 
-        expect(mixedApi.layoutStyle().width().equals(SizeValue.percent(50.0f)) && mixedApi.layoutStyle().height().equals(SizeValue.px(24.0f)) && mixedApi.layoutStyle().padding().equals(EdgeInsets.all(7.0f)) && mixedApi.layoutStyle().overflowX() == Overflow.HIDDEN && mixedApi.layoutStyle().overflowY() == Overflow.HIDDEN, "Additional layout(style -> ...) updates should preserve unrelated Layout v2 properties");
+        expect(mixedApi.layoutStyle().width().equals(SizeValue.percent(50.0f)) && mixedApi.layoutStyle().height().equals(SizeValue.px(24.0f)) && mixedApi.layoutStyle().padding().equals(EdgeInsets.all(7.0f)) && mixedApi.layoutStyle().overflowX() == Overflow.HIDDEN && mixedApi.layoutStyle().overflowY() == Overflow.HIDDEN, "Additional layout(style -> ...) updates should preserve unrelated legacy layout properties");
         expect(near(mixedApi.layoutStyle().flexGrow(), 2.0f) && near(mixedApi.layoutStyle().flexShrink(), 1.0f) && mixedApi.layoutStyle().margin().equals(EdgeInsets.all(3.0f)) && mixedApi.layoutStyle().alignSelf() == Align.AUTO && mixedApi.layoutConstraints().horizontalAlignment() == Alignment.CENTER && mixedApi.layoutConstraints().verticalAlignment() == Alignment.END, "layout(style -> flex/margin/alignment(...)) should retain the compatibility projection");
 
         mixedApi.layout(style -> style.size(90.0f, LayoutConstraints.AUTO));
-        expect(mixedApi.layoutStyle().width().equals(SizeValue.px(90.0f)) && mixedApi.layoutStyle().height().isAuto() && mixedApi.layoutStyle().padding().equals(EdgeInsets.all(7.0f)) && mixedApi.layoutStyle().overflowX() == Overflow.HIDDEN, "layout(style -> size(...)) should intentionally replace size fields without resetting v2-only metadata");
+        expect(mixedApi.layoutStyle().width().equals(SizeValue.px(90.0f)) && mixedApi.layoutStyle().height().isAuto() && mixedApi.layoutStyle().padding().equals(EdgeInsets.all(7.0f)) && mixedApi.layoutStyle().overflowX() == Overflow.HIDDEN, "layout(style -> size(...)) should intentionally replace size fields without resetting overflow metadata");
     }
 
-    private void testFlexLayoutV2Resolver() {
+    private void testFlexLayoutLegacyResolver() {
         HBox shrinkRow = new HBox();
         shrinkRow.spacing(10.0f);
         Box shrinkA = new Box();

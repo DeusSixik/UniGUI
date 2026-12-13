@@ -96,13 +96,13 @@ tasks.withType(Test).configureEach {
     useJUnitPlatform()
 }
 
-tasks.register("layoutV3SelfTest", JavaExec) {
+tasks.register("layoutEngineSelfTest", JavaExec) {
     group = "verification"
-    description = "Runs Layout V3 self-test assertions."
+    description = "Runs Layout engine self-test assertions."
     dependsOn tasks.named("testClasses")
     dependsOn tasks.named("testClasses")
     classpath = sourceSets.test.runtimeClasspath
-    mainClass = "dev.sixik.unigui.tests.LayoutV3SelfTest"
+    mainClass = "dev.sixik.unigui.tests.LayoutEngineSelfTest"
 }
 
 tasks.register("uniApiSelfTest", JavaExec) {
@@ -401,7 +401,7 @@ tasks.register("generateAiDocs", JavaExec) {
 
 tasks.named("test") {
     dependsOn tasks.named("uniApiSelfTest")
-    dependsOn tasks.named("layoutV3SelfTest")
+    dependsOn tasks.named("layoutEngineSelfTest")
     dependsOn tasks.named("flexSolverParitySelfTest")
     dependsOn tasks.named("flexConformanceSelfTest")
     dependsOn tasks.named("windowManagerSelfTest")
