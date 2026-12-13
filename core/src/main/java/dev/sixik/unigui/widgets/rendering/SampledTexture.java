@@ -12,14 +12,14 @@ import java.util.Objects;
  * <p>The backend binds {@link #nativeHandle()} and reads sampling options from {@link #options()}.
  * The wrapper forwards the other properties to the target texture.</p>
  */
-final class SampledTexture implements TextureHandle {
-    private final TextureHandle source;
-    private final TextureOptions options;
+record SampledTexture(TextureHandle source, TextureOptions options) implements TextureHandle {
+    SampledTexture(TextureHandle source, TextureFilter options) {
+        this(Objects.requireNonNull(source, "source"), samplingOptions(source, options));
+    }
 
-    SampledTexture(TextureHandle source, TextureFilter filter) {
-        this.source = Objects.requireNonNull(source, "source");
+    private static TextureOptions samplingOptions(TextureHandle source, TextureFilter filter) {
         TextureOptions base = source.options() == null ? TextureOptions.defaults() : source.options();
-        this.options = base.sampling(filter);
+        return base.sampling(filter);
     }
 
     /**
@@ -27,7 +27,8 @@ final class SampledTexture implements TextureHandle {
      *
      * @return the target's source texture.
      */
-    TextureHandle source() {
+    @Override
+    public TextureHandle source() {
         return source;
     }
 
@@ -44,11 +45,6 @@ final class SampledTexture implements TextureHandle {
     @Override
     public int height() {
         return source.height();
-    }
-
-    @Override
-    public TextureOptions options() {
-        return options;
     }
 
     @Override

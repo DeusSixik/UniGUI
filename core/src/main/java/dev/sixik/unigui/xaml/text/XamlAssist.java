@@ -1,14 +1,6 @@
 package dev.sixik.unigui.xaml.text;
 
-import dev.sixik.unigui.widgets.interaction.CodeAction;
-import dev.sixik.unigui.widgets.interaction.CodeActionProvider;
-import dev.sixik.unigui.widgets.interaction.CodeDiagnostic;
-import dev.sixik.unigui.widgets.interaction.CodeEditor;
-import dev.sixik.unigui.widgets.interaction.CodeHover;
-import dev.sixik.unigui.widgets.interaction.CodeHoverProvider;
-import dev.sixik.unigui.widgets.interaction.CompletionContext;
-import dev.sixik.unigui.widgets.interaction.CompletionItem;
-import dev.sixik.unigui.widgets.interaction.CompletionProvider;
+import dev.sixik.unigui.widgets.interaction.*;
 import dev.sixik.unigui.xaml.UiDiagnostic;
 import dev.sixik.unigui.xaml.UiDocument;
 import dev.sixik.unigui.xaml.Xaml;
@@ -51,6 +43,40 @@ public final class XamlAssist implements CompletionProvider, CodeHoverProvider, 
         this.schema = schema;
         this.document = document;
         this.resources = resources;
+    }
+
+    /**
+     * Переводит замечания к документу в замечания к тексту: вместо одной точки — всё слово или атрибут, к которому
+     * замечание относится.
+     *
+     * @param text     текст, к которому относятся позиции
+     * @param problems замечания
+     * @return замечания с диапазонами, в том же порядке
+     */
+    public static List<CodeDiagnostic> locate(String text, List<UiDiagnostic> problems) {
+        if (problems.isEmpty()) return List.of();
+        XamlText scan = XamlText.scan(text);
+        return problems.stream().map(problem -> locate(scan, problem)).toList();
+    }
+
+    private static CodeDiagnostic locate(XamlText scan, UiDiagnostic problem) {
+        if (!problem.hasLocation()) {
+            return new CodeDiagnostic(CodeEditor.Severity.ERROR, 1, 1, problem.message());
+        }
+        int start = scan.offset(problem.line(), problem.column());
+        int end = scan.elementStartingAt(start).map(XamlText.Element::nameEnd)
+                .or(() -> scan.attributeAt(start).map(XamlText.Attribute::end))
+                .orElseGet(() -> closingTagEnd(scan.text(), start));
+        int line = scan.text().indexOf('\n', start);
+        if (line >= 0) end = Math.min(end, line); // подчёркивание не выходит за свою строку
+        return new CodeDiagnostic(CodeEditor.Severity.ERROR, problem.line(), problem.column(), problem.line(),
+                problem.column() + Math.max(1, end - start), problem.message());
+    }
+
+    private static int closingTagEnd(String text, int start) {
+        if (!text.startsWith("</", start)) return start + 1;
+        int end = text.indexOf('>', start);
+        return end < 0 ? start + 2 : end + 1;
     }
 
     /**
@@ -99,39 +125,5 @@ public final class XamlAssist implements CompletionProvider, CodeHoverProvider, 
             }
         }
         return List.copyOf(result.values());
-    }
-
-    /**
-     * Переводит замечания к документу в замечания к тексту: вместо одной точки — всё слово или атрибут, к которому
-     * замечание относится.
-     *
-     * @param text     текст, к которому относятся позиции
-     * @param problems замечания
-     * @return замечания с диапазонами, в том же порядке
-     */
-    public static List<CodeDiagnostic> locate(String text, List<UiDiagnostic> problems) {
-        if (problems.isEmpty()) return List.of();
-        XamlText scan = XamlText.scan(text);
-        return problems.stream().map(problem -> locate(scan, problem)).toList();
-    }
-
-    private static CodeDiagnostic locate(XamlText scan, UiDiagnostic problem) {
-        if (!problem.hasLocation()) {
-            return new CodeDiagnostic(CodeEditor.Severity.ERROR, 1, 1, problem.message());
-        }
-        int start = scan.offset(problem.line(), problem.column());
-        int end = scan.elementStartingAt(start).map(XamlText.Element::nameEnd)
-                .or(() -> scan.attributeAt(start).map(XamlText.Attribute::end))
-                .orElseGet(() -> closingTagEnd(scan.text(), start));
-        int line = scan.text().indexOf('\n', start);
-        if (line >= 0) end = Math.min(end, line); // подчёркивание не выходит за свою строку
-        return new CodeDiagnostic(CodeEditor.Severity.ERROR, problem.line(), problem.column(), problem.line(),
-                problem.column() + Math.max(1, end - start), problem.message());
-    }
-
-    private static int closingTagEnd(String text, int start) {
-        if (!text.startsWith("</", start)) return start + 1;
-        int end = text.indexOf('>', start);
-        return end < 0 ? start + 2 : end + 1;
     }
 }

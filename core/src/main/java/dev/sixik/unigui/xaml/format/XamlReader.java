@@ -231,7 +231,10 @@ final class XamlReader {
 
         boolean hasNodes = false;
         for (UiContent item : child.content()) {
-            if (!(item instanceof UiContent.Text)) hasNodes = true;
+            if (!(item instanceof UiContent.Text)) {
+                hasNodes = true;
+                break;
+            }
         }
         UiValue value;
         if (hasNodes) {
@@ -443,30 +446,27 @@ final class XamlReader {
     }
 
     /**
-     * Цепочка объявлений namespace.
-     */
-    private static final class Scope {
-        static final Scope ROOT = new Scope(null, Map.of("xml", XML_NAMESPACE));
+         * Цепочка объявлений namespace.
+         */
+        private record Scope(Scope parent, Map<String, String> declarations) {
+            static final Scope ROOT = new Scope(null, Map.of("xml", XML_NAMESPACE));
 
-        private final Scope parent;
-        private final Map<String, String> declarations;
-
-        Scope(Scope parent, Map<String, String> declarations) {
-            this.parent = parent;
-            this.declarations = new HashMap<>(declarations);
-        }
-
-        String resolve(String prefix) {
-            for (Scope scope = this; scope != null; scope = scope.parent) {
-                String uri = scope.declarations.get(prefix);
-                if (uri != null) return uri;
+            private Scope(Scope parent, Map<String, String> declarations) {
+                this.parent = parent;
+                this.declarations = new HashMap<>(declarations);
             }
-            return prefix.isEmpty() ? "" : null;
-        }
 
-        String defaultNamespace() {
-            String uri = resolve("");
-            return uri == null ? "" : uri;
+            String resolve(String prefix) {
+                for (Scope scope = this; scope != null; scope = scope.parent) {
+                    String uri = scope.declarations.get(prefix);
+                    if (uri != null) return uri;
+                }
+                return prefix.isEmpty() ? "" : null;
+            }
+
+            String defaultNamespace() {
+                String uri = resolve("");
+                return uri == null ? "" : uri;
+            }
         }
-    }
 }

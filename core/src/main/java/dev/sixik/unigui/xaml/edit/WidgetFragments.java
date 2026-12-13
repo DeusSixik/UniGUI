@@ -5,12 +5,7 @@ import dev.sixik.unigui.xaml.UiNode;
 import dev.sixik.unigui.xaml.component.WidgetVariables;
 import dev.sixik.unigui.xaml.format.XamlFormat;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Виджеты в буфере обмена. Скопированное — обычная разметка, поэтому её можно вставить в другой документ, в редактор

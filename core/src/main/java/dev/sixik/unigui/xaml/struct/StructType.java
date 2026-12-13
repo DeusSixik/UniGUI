@@ -151,11 +151,11 @@ public final class StructType {
         String name = null;
         for (UiProperty property : root.properties()) {
             boolean plain = property.name().namespace().isEmpty() || XamlNamespaces.isLanguage(property.name().namespace());
-            if (property.owner() != null || !plain || !(property.value() instanceof UiValue.Literal literal)
+            if (property.owner() != null || !plain || !(property.value() instanceof UiValue.Literal matchedLiteral1)
                     || !property.name().local().equals("Name")) {
                 throw fail(property.location(), "Unknown attribute '" + property.displayName() + "' on <Struct>. Allowed: x:Name.");
             }
-            name = literal.text().trim();
+            name = matchedLiteral1.text().trim();
         }
         if (name == null || name.isEmpty()) throw fail(root.location(), "<Struct> requires x:Name.");
         List<Field> fields = new ArrayList<>();

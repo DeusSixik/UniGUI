@@ -7,11 +7,7 @@ import dev.sixik.unigui.xaml.UiValue;
 import dev.sixik.unigui.xaml.component.WidgetRoot;
 import dev.sixik.unigui.xaml.schema.Schema;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Оборачивает виджеты в новый контейнер, как Wrap With в Unreal Engine.

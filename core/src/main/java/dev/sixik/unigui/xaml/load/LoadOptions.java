@@ -21,6 +21,8 @@ import java.util.function.Consumer;
  * @param extensions       доступные markup extension; {@code null} — {@link MarkupExtensionRegistry#DEFAULT}
  * @param nodeObserver     узнаёт, какой виджет создан из какого узла; {@code null} — никто
  * @param print            получает строки ноды {@code Debug.Print}; {@code null} — они идут в лог игры
+ * @param contract         контракт мода, члены которого подмешиваются в контракт экрана; {@code null} — нет
+ * @param arguments        значения параметров и переменных экрана-виджета до события {@code Construct}; {@code null} — нет
  */
 public record LoadOptions(
         boolean strictAttributes,
@@ -30,7 +32,9 @@ public record LoadOptions(
         XamlBindingContext bindingContext,
         MarkupExtensionRegistry extensions,
         NodeObserver nodeObserver,
-        Consumer<String> print) {
+        Consumer<String> print,
+        dev.sixik.unigui.xaml.component.UiContract contract,
+        dev.sixik.unigui.xaml.component.Args arguments) {
     /**
      * Строгая загрузка, глубина 128, всё остальное по умолчанию.
      */
@@ -53,6 +57,15 @@ public record LoadOptions(
     }
 
     /**
+     * Настройки без контракта мода.
+     */
+    public LoadOptions(boolean strictAttributes, int maxDepth, XamlTextureResolver textureResolver,
+                       XamlCommandRegistry commands, XamlBindingContext bindingContext,
+                       MarkupExtensionRegistry extensions, NodeObserver nodeObserver, Consumer<String> print) {
+        this(strictAttributes, maxDepth, textureResolver, commands, bindingContext, extensions, nodeObserver, print, null, null);
+    }
+
+    /**
      * @return строгие настройки по умолчанию
      */
     public static LoadOptions strict() {
@@ -67,27 +80,27 @@ public record LoadOptions(
     }
 
     public LoadOptions strictAttributes(boolean value) {
-        return new LoadOptions(value, maxDepth, textureResolver, commands, bindingContext, extensions, nodeObserver, print);
+        return new LoadOptions(value, maxDepth, textureResolver, commands, bindingContext, extensions, nodeObserver, print, contract, arguments);
     }
 
     public LoadOptions maxDepth(int value) {
-        return new LoadOptions(strictAttributes, value, textureResolver, commands, bindingContext, extensions, nodeObserver, print);
+        return new LoadOptions(strictAttributes, value, textureResolver, commands, bindingContext, extensions, nodeObserver, print, contract, arguments);
     }
 
     public LoadOptions textureResolver(XamlTextureResolver value) {
-        return new LoadOptions(strictAttributes, maxDepth, value, commands, bindingContext, extensions, nodeObserver, print);
+        return new LoadOptions(strictAttributes, maxDepth, value, commands, bindingContext, extensions, nodeObserver, print, contract, arguments);
     }
 
     public LoadOptions commands(XamlCommandRegistry value) {
-        return new LoadOptions(strictAttributes, maxDepth, textureResolver, value, bindingContext, extensions, nodeObserver, print);
+        return new LoadOptions(strictAttributes, maxDepth, textureResolver, value, bindingContext, extensions, nodeObserver, print, contract, arguments);
     }
 
     public LoadOptions bindingContext(XamlBindingContext value) {
-        return new LoadOptions(strictAttributes, maxDepth, textureResolver, commands, value, extensions, nodeObserver, print);
+        return new LoadOptions(strictAttributes, maxDepth, textureResolver, commands, value, extensions, nodeObserver, print, contract, arguments);
     }
 
     public LoadOptions extensions(MarkupExtensionRegistry value) {
-        return new LoadOptions(strictAttributes, maxDepth, textureResolver, commands, bindingContext, value, nodeObserver, print);
+        return new LoadOptions(strictAttributes, maxDepth, textureResolver, commands, bindingContext, value, nodeObserver, print, contract, arguments);
     }
 
     /**
@@ -98,7 +111,7 @@ public record LoadOptions(
      * @return новые настройки
      */
     public LoadOptions nodeObserver(NodeObserver value) {
-        return new LoadOptions(strictAttributes, maxDepth, textureResolver, commands, bindingContext, extensions, value, print);
+        return new LoadOptions(strictAttributes, maxDepth, textureResolver, commands, bindingContext, extensions, value, print, contract, arguments);
     }
 
     /**
@@ -108,7 +121,29 @@ public record LoadOptions(
      * @return новые настройки
      */
     public LoadOptions print(Consumer<String> value) {
-        return new LoadOptions(strictAttributes, maxDepth, textureResolver, commands, bindingContext, extensions, nodeObserver, value);
+        return new LoadOptions(strictAttributes, maxDepth, textureResolver, commands, bindingContext, extensions, nodeObserver, value, contract, arguments);
+    }
+
+    /**
+     * Задаёт контракт мода: экран, корень которого — виджет с контрактом, получает его члены. {@code UiPacks}
+     * подставляет контракт сам, если экран зарегистрирован в {@code UiMods}.
+     *
+     * @param value контракт или {@code null}
+     * @return новые настройки
+     */
+    public LoadOptions contract(dev.sixik.unigui.xaml.component.UiContract value) {
+        return new LoadOptions(strictAttributes, maxDepth, textureResolver, commands, bindingContext, extensions, nodeObserver, print, value, arguments);
+    }
+
+    /**
+     * Задаёт значения параметров и переменных экрана, корень которого — виджет с контрактом. Они применяются до
+     * события {@code Construct}, поэтому граф уже при построении видит данные.
+     *
+     * @param value значения по именам или {@code null}
+     * @return новые настройки
+     */
+    public LoadOptions arguments(dev.sixik.unigui.xaml.component.Args value) {
+        return new LoadOptions(strictAttributes, maxDepth, textureResolver, commands, bindingContext, extensions, nodeObserver, print, contract, value);
     }
 
     /**

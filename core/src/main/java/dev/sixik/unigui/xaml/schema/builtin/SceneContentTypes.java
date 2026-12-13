@@ -81,7 +81,7 @@ final class SceneContentTypes {
     private static <T extends NodeElement> TypeInfo.Builder<T> declaration(String name, Class<T> type,
                                                                            Supplier<T> factory) {
         return TypeInfo.of(Schema.name(name), type, factory)
-                .describe(name, "Minecraft", "Adds a " + name.toLowerCase(Locale.ROOT) + " to a 3D scene.")
+                .describe(name, "3D Scene", "Adds a " + name.toLowerCase(Locale.ROOT) + " to a 3D scene (only inside Scene3D).")
                 .property("pos", Converters.STRING, NodeElement::position, NodeElement::position,
                         Meta.category("Transform").defaultValue("0,0,0")
                                 .description("X, Y, Z position in scene units."))

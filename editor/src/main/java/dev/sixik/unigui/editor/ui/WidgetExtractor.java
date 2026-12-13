@@ -34,7 +34,9 @@ import java.util.Optional;
 final class WidgetExtractor {
     private static final float WIDTH = 300.0f;
     private static final float HEIGHT = 112.0f;
-    /** Больше причин меню не показывает. */
+    /**
+     * Больше причин меню не показывает.
+     */
     private static final int SHOWN = 8;
 
     private WidgetExtractor() {
@@ -73,25 +75,32 @@ final class WidgetExtractor {
                 obstacles(context, view, extraction));
     }
 
-    /** Что мешает: у ноды графа есть переход к ней. */
+    /**
+     * Что мешает: у ноды графа есть переход к ней.
+     */
     static List<ContextMenus.Entry> obstacles(EditorContext context, ComponentView view, WidgetExtraction extraction) {
         List<ContextMenus.Entry> entries = new ArrayList<>();
-        entries.add(ContextMenus.Entry.of("This widget cannot be extracted", false, () -> { }));
+        entries.add(ContextMenus.Entry.of("This widget cannot be extracted", false, () -> {
+        }));
         entries.add(ContextMenus.Entry.separator());
         List<WidgetExtraction.Obstacle> obstacles = extraction.obstacles();
         for (WidgetExtraction.Obstacle obstacle : obstacles.subList(0, Math.min(SHOWN, obstacles.size()))) {
             WidgetVariables.Usage usage = obstacle.usage();
-            entries.add(usage == null ? ContextMenus.Entry.of(obstacle.reason(), false, () -> { })
+            entries.add(usage == null ? ContextMenus.Entry.of(obstacle.reason(), false, () -> {
+            })
                     : ContextMenus.Entry.of("Show " + WidgetDeletion.title(usage.node()),
-                            () -> GraphPanel.show(context, view, usage.graph(), usage.node().id())));
+                    () -> GraphPanel.show(context, view, usage.graph(), usage.node().id())));
         }
         if (obstacles.size() > SHOWN) {
-            entries.add(ContextMenus.Entry.of("and " + (obstacles.size() - SHOWN) + " more", false, () -> { }));
+            entries.add(ContextMenus.Entry.of("and " + (obstacles.size() - SHOWN) + " more", false, () -> {
+            }));
         }
         return entries;
     }
 
-    /** Вопрос об имени нового виджета. */
+    /**
+     * Вопрос об имени нового виджета.
+     */
     private static final class Dialog extends LinearBox {
         private final EditorContext context;
         private final WidgetExtraction extraction;
@@ -109,7 +118,8 @@ final class WidgetExtractor {
             spacing(6.0f);
             layout(style -> style.sizePercent(100.0f, 100.0f));
 
-            name = new FlatField(extraction.suggestedName(), next -> { }).boxed();
+            name = new FlatField(extraction.suggestedName(), next -> {
+            }).boxed();
             name.id("extract.name");
             name.layout(style -> style.widthPercent(100.0f).flexGrow(0.0f).flexShrink(0.0f));
             name.onTextChanged(event -> check());

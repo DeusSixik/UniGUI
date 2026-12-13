@@ -31,7 +31,18 @@ final class ColorSwatch {
         picker.on(ColorChangedEvent.TYPE, event -> pick());
     }
 
-    /** @return виджет образца */
+    private static ValueEditing.ColorValue parse(String text) {
+        if (text == null || text.isBlank()) return null;
+        try {
+            return ValueEditing.ColorValue.parse(text);
+        } catch (IllegalArgumentException notAColor) {
+            return null;
+        }
+    }
+
+    /**
+     * @return виджет образца
+     */
     ColorPicker widget() {
         return picker;
     }
@@ -51,14 +62,5 @@ final class ColorSwatch {
         ValueEditing.ColorValue color = field.text().isBlank() ? fallback : parse(field.text());
         if (color != null) picker.rgba255(color.red(), color.green(), color.blue(), color.alpha());
         else picker.preview().background().set(EditorStyles.BG_INPUT); // привязка или недописанный цвет
-    }
-
-    private static ValueEditing.ColorValue parse(String text) {
-        if (text == null || text.isBlank()) return null;
-        try {
-            return ValueEditing.ColorValue.parse(text);
-        } catch (IllegalArgumentException notAColor) {
-            return null;
-        }
     }
 }

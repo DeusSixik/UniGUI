@@ -185,11 +185,11 @@ public final class Converters {
     }
 
     private static String formatTrack(GridTrack track) {
-        if (track instanceof GridTrack.Fixed fixed) return number(fixed.pixels());
-        if (track instanceof GridTrack.Percent percent) return number(percent.percent()) + "%";
-        if (track instanceof GridTrack.Flex flex) return number(flex.weight()) + "fr";
-        if (track instanceof GridTrack.MinMax minmax) {
-            return "minmax(" + formatTrack(minmax.min()) + ", " + formatTrack(minmax.max()) + ")";
+        if (track instanceof GridTrack.Fixed matchedFixed1) return number(matchedFixed1.pixels());
+        if (track instanceof GridTrack.Percent matchedPercent2) return number(matchedPercent2.percent()) + "%";
+        if (track instanceof GridTrack.Flex matchedFlex3) return number(matchedFlex3.weight()) + "fr";
+        if (track instanceof GridTrack.MinMax matchedMinMax4) {
+            return "minmax(" + formatTrack(matchedMinMax4.min()) + ", " + formatTrack(matchedMinMax4.max()) + ")";
         }
         return "auto";
     }

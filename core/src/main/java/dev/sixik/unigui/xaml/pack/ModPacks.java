@@ -39,15 +39,6 @@ public final class ModPacks {
     }
 
     /**
-     * Найденный пак.
-     *
-     * @param pack   пак
-     * @param source откуда: мод и путь внутри него
-     */
-    public record Found(AssetPack pack, String source) {
-    }
-
-    /**
      * Читает паки из папок {@code uipacks/} модов.
      *
      * @param roots    корни модов: jar-файл, папка ресурсов или корень файловой системы jar
@@ -163,5 +154,14 @@ public final class ModPacks {
         String key = key(root);
         int slash = Math.max(key.lastIndexOf('/'), key.lastIndexOf('\\'));
         return slash >= 0 ? key.substring(slash + 1) : key;
+    }
+
+    /**
+     * Найденный пак.
+     *
+     * @param pack   пак
+     * @param source откуда: мод и путь внутри него
+     */
+    public record Found(AssetPack pack, String source) {
     }
 }

@@ -68,7 +68,9 @@ public final class PackInstallation implements AutoCloseable {
      */
     private void installShaders() {
         if (pack.names(PackShaders.FOLDER).isEmpty()) return;
-        shaders = new PackShaders(pack.namespace(), pack.files()::get);
+        // Файлы шейдеров читаются через слои: шейдер из пака игрока закрывает шейдер мода с тем же именем.
+        shaders = new PackShaders(pack.namespace(), path -> UiPacks.pack(pack.namespace())
+                .map(visible -> visible.files().get(path)).orElseGet(() -> pack.files().get(path)));
         ShaderProviders.register(shaders);
     }
 
@@ -150,11 +152,43 @@ public final class PackInstallation implements AutoCloseable {
     public void close() {
         if (closed) return;
         closed = true;
-        UiPacks.removed(this);
         if (shaders != null) ShaderProviders.unregister(shaders);
+        List<String> removedComponents = List.copyOf(components);
+        List<String> removedStructs = List.copyOf(structs);
         for (String id : components) Components.unregister(id);
         for (String name : structs) Structs.unregister(name);
         components.clear();
         structs.clear();
+        UiPacks.removed(this, removedComponents, removedStructs);
+    }
+
+    /**
+     * Снова ставит свои виджеты и структуры из списков: их сняла установка другого слоя того же пространства имён.
+     */
+    void reinstate(List<String> componentIds, List<String> structNames) {
+        if (closed) return;
+        for (String path : pack.names("structs/")) {
+            if (!AssetPack.isDocument(path)) continue;
+            try {
+                StructType type = StructType.parse(pack.documentText(path).orElseThrow());
+                if (!structNames.contains(type.name())) continue;
+                Structs.register(type);
+                if (!structs.contains(type.name())) structs.add(type.name());
+            } catch (RuntimeException ignored) {
+                // при установке этот файл уже попал в problems
+            }
+        }
+        for (String path : pack.names("components/")) {
+            if (!AssetPack.isDocument(path)) continue;
+            String file = path.substring("components/".length(), path.lastIndexOf('.'));
+            String id = pack.manifest().id() + "/" + file;
+            if (!componentIds.contains(id)) continue;
+            try {
+                Components.register(id, pack.documentText(path).orElseThrow());
+                if (!components.contains(id)) components.add(id);
+            } catch (RuntimeException ignored) {
+                // при установке этот файл уже попал в problems
+            }
+        }
     }
 }

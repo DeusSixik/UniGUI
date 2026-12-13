@@ -102,13 +102,6 @@ public class RerouteModule implements NodeModule {
     }
 
     /**
-     * @return {@code true}, если нода рисуется точкой на проводе
-     */
-    public boolean knot() {
-        return knot;
-    }
-
-    /**
      * @return встроенный тип data-reroute для каталога
      */
     public static NodeType dataType() {
@@ -120,6 +113,13 @@ public class RerouteModule implements NodeModule {
      */
     public static NodeType flowType() {
         return NodeType.of(FLOW_TYPE_ID, "Reroute (exec)", "Utility", id -> createNode(id, true));
+    }
+
+    /**
+     * @return {@code true}, если нода рисуется точкой на проводе
+     */
+    public boolean knot() {
+        return knot;
     }
 
     /**

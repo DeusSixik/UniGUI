@@ -36,8 +36,12 @@ public final class ComponentInstance {
     private final Map<String, List<Consumer<Object>>> variableListeners = new java.util.HashMap<>();
     private final List<Queued> queue = new ArrayList<>();
     private final List<Consumer<Float>> tickers = new ArrayList<>();
+    private final Map<String, UiContract.Body> implementations = new java.util.HashMap<>();
+    private final java.util.Set<String> unimplemented = new java.util.HashSet<>();
     private boolean constructed;
     private boolean disposed;
+    private dev.sixik.unigui.xaml.animation.WidgetAnimations animations;
+    private dev.sixik.unigui.xaml.logic.GraphRuntime runtime;
 
     ComponentInstance(ComponentDefinition definition, ComponentHost widget) {
         this.definition = definition;
@@ -55,7 +59,27 @@ public final class ComponentInstance {
         return direction == Contract.Direction.IN ? "incoming" : "outgoing";
     }
 
-    private dev.sixik.unigui.xaml.animation.WidgetAnimations animations;
+    private static Map<String, Object> outputs(Contract.Native function, Object result) {
+        Map<String, ?> named = null;
+        if (result instanceof Args args) named = args.asMap();
+        else if (result instanceof Map<?, ?> map && function.outputs().size() != 1) {
+            Map<String, Object> copy = new LinkedHashMap<>();
+            map.forEach((key, value) -> copy.put(String.valueOf(key), value));
+            named = copy;
+        }
+        Map<String, Object> outputs = new LinkedHashMap<>();
+        for (Contract.Arg output : function.outputs()) {
+            Object value = named != null ? named.get(output.name())
+                    : function.outputs().size() == 1 ? result : null;
+            try {
+                outputs.put(output.name(), value == null ? output.type().defaultValue() : output.type().coerce(value));
+            } catch (IllegalArgumentException failure) {
+                throw new IllegalArgumentException("Output '" + output.name() + "' of " + function.name() + ": "
+                        + failure.getMessage(), failure);
+            }
+        }
+        return outputs;
+    }
 
     /**
      * Анимации этого экземпляра. Доступны, когда тело собрано: в обработчиках событий и в поведении из Java.
@@ -150,6 +174,124 @@ public final class ComponentInstance {
                     + name + "'. Declared: " + definition.contract().paramNames() + ".");
         }
         return observable;
+    }
+
+    void runtime(dev.sixik.unigui.xaml.logic.GraphRuntime value) {
+        this.runtime = value;
+    }
+
+    /**
+     * Задаёт реализацию функции мода для этого экрана; она главнее реализации из {@link UiContract}.
+     *
+     * @param name имя функции из контракта мода
+     * @param body реализация
+     * @return этот экземпляр
+     * @throws IllegalArgumentException если такой функции нет
+     */
+    public ComponentInstance implement(String name, UiContract.Body body) {
+        requireNative(name);
+        if (body == null) throw new IllegalArgumentException("body must not be null");
+        implementations.put(name, body);
+        return this;
+    }
+
+    /**
+     * Вызывает функцию мода так, как её вызывает граф: если документ заменил её своей функцией, выполняется она.
+     *
+     * @param name имя функции из контракта мода
+     * @param args значения входов
+     * @return значения выходов по именам; недостающие получают значение типа по умолчанию
+     */
+    public Map<String, Object> call(String name, Args args) {
+        Contract.Native function = requireNative(name);
+        if (runtime != null && definition.contract().function(name).isPresent()) {
+            return runtime.call(name, args.asMap());
+        }
+        return callNative(function, args);
+    }
+
+    /**
+     * Вызывает реализацию функции мода из Java, минуя замену в документе; так её вызывает нода {@code Native.Parent}.
+     * Если реализации нет, выходы получают значения по умолчанию, а в журнал графа один раз пишется предупреждение.
+     *
+     * @param name имя функции из контракта мода
+     * @param args значения входов
+     * @return значения выходов по именам
+     */
+    public Map<String, Object> callNative(String name, Args args) {
+        return callNative(requireNative(name), args);
+    }
+
+    private Map<String, Object> callNative(Contract.Native function, Args args) {
+        Map<String, Object> inputs = new LinkedHashMap<>();
+        for (Contract.Arg input : function.inputs()) {
+            Object value = args.get(input.name());
+            try {
+                inputs.put(input.name(), value == null ? input.type().defaultValue() : input.type().coerce(value));
+            } catch (IllegalArgumentException failure) {
+                throw new IllegalArgumentException("Input '" + input.name() + "' of " + function.name() + ": "
+                        + failure.getMessage(), failure);
+            }
+        }
+        UiContract.Body body = implementations.getOrDefault(function.name(), function.body());
+        Object result = null;
+        if (body == null) {
+            if (unimplemented.add(function.name())) {
+                String warning = "Function " + function.name() + " of " + function.provider()
+                        + " has no Java implementation; its outputs are defaults.";
+                if (runtime != null) runtime.print(warning);
+            }
+        } else {
+            result = body.call(this, Args.of(inputs));
+        }
+        return outputs(function, result);
+    }
+
+    private Contract.Native requireNative(String name) {
+        return definition.contract().nativeFunction(name).orElseThrow(() -> new IllegalArgumentException(
+                "Component " + definition.tag().local() + " has no Java function '" + name + "'. Declared: "
+                        + definition.contract().natives().stream().map(Contract.Native::name).toList() + "."));
+    }
+
+    /**
+     * Читает переменную графа.
+     *
+     * @param name имя переменной
+     * @return значение
+     * @throws IllegalArgumentException если переменной нет
+     */
+    public Object variable(String name) {
+        requireVariable(name);
+        return runtime == null ? definition.contract().var(name).orElseThrow().value() : runtime.variableValue(name);
+    }
+
+    /**
+     * Задаёт переменную графа; привязанные через {@code {Var}} виджеты обновляются сразу.
+     *
+     * @param name  имя переменной
+     * @param value значение
+     * @return этот экземпляр
+     * @throws IllegalArgumentException если переменной нет или значение не того типа
+     */
+    public ComponentInstance variable(String name, Object value) {
+        Contract.Param variable = requireVariable(name);
+        if (runtime == null)
+            throw new IllegalStateException("Component " + definition.tag().local() + " has no graph to keep variables");
+        Object coerced;
+        try {
+            coerced = variable.type().coerce(value);
+        } catch (IllegalArgumentException failure) {
+            throw new IllegalArgumentException("Variable '" + name + "' of " + definition.tag().local() + ": "
+                    + failure.getMessage(), failure);
+        }
+        runtime.variableValue(name, coerced);
+        return this;
+    }
+
+    private Contract.Param requireVariable(String name) {
+        return definition.contract().var(name).orElseThrow(() -> new IllegalArgumentException(
+                "Component " + definition.tag().local() + " has no variable '" + name + "'. Declared: "
+                        + definition.contract().vars().stream().map(Contract.Param::name).toList() + "."));
     }
 
     /**

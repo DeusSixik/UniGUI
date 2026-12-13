@@ -38,7 +38,7 @@ public final class Placement {
      */
     public static boolean relativeSize(UiProperty property) {
         return property.owner() == null && SIZES.contains(property.name().local())
-                && property.value() instanceof UiValue.Literal size && size.text().trim().endsWith("%");
+                && property.value() instanceof UiValue.Literal matchedLiteral1 && matchedLiteral1.text().trim().endsWith("%");
     }
 
     private static boolean placement(UiNode node, UiProperty property) {

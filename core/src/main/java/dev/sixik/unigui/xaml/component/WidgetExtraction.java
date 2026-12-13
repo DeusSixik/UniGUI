@@ -1,20 +1,9 @@
 package dev.sixik.unigui.xaml.component;
 
-import dev.sixik.unigui.xaml.UiContent;
-import dev.sixik.unigui.xaml.UiDocument;
-import dev.sixik.unigui.xaml.UiName;
-import dev.sixik.unigui.xaml.UiNode;
-import dev.sixik.unigui.xaml.UiProperty;
-import dev.sixik.unigui.xaml.UiValue;
-import dev.sixik.unigui.xaml.XamlNamespaces;
+import dev.sixik.unigui.xaml.*;
 import dev.sixik.unigui.xaml.animation.AnimationDefinition;
 import dev.sixik.unigui.xaml.animation.AnimationEdits;
-import dev.sixik.unigui.xaml.edit.Edit;
-import dev.sixik.unigui.xaml.edit.EditorSession;
-import dev.sixik.unigui.xaml.edit.Edits;
-import dev.sixik.unigui.xaml.edit.ElementListEdit;
-import dev.sixik.unigui.xaml.edit.Hierarchy;
-import dev.sixik.unigui.xaml.edit.Placement;
+import dev.sixik.unigui.xaml.edit.*;
 import dev.sixik.unigui.xaml.format.XamlFormat;
 import dev.sixik.unigui.xaml.load.MarkupExtensionRegistry;
 import dev.sixik.unigui.xaml.load.StyleDef;
@@ -22,14 +11,7 @@ import dev.sixik.unigui.xaml.load.XamlLoadException;
 import dev.sixik.unigui.xaml.project.Project;
 import dev.sixik.unigui.xaml.schema.TypeInfo;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Выносит виджет вместе с содержимым в отдельный компонент проекта, как Extract to User Widget в Unreal Engine: на его
@@ -51,22 +33,6 @@ import java.util.Set;
 public final class WidgetExtraction {
     private static final Set<String> STATE = Set.of("visible", "visibility");
     private static final String COMPONENT = "Component";
-
-    /**
-     * Причина, по которой виджет вынести нельзя.
-     *
-     * @param reason описание для автора
-     * @param usage  нода, которая мешает, или {@code null}
-     */
-    public record Obstacle(String reason, WidgetVariables.Usage usage) {
-    }
-
-    /**
-     * Связь с документом, которая становится записью контракта нового компонента.
-     */
-    private record Link(String name, String type, String defaultText, UiValue outside) {
-    }
-
     private final EditorSession session;
     private final UiNode root;
     private final UiNode node;
@@ -82,7 +48,6 @@ public final class WidgetExtraction {
      * Обход внутри шаблона списка, который выносится целиком: {@code {Item}} и {@code {Binding}} там свои.
      */
     private boolean template;
-
     private WidgetExtraction(EditorSession session, UiNode node) {
         this.session = session;
         this.root = session.document().root();
@@ -116,6 +81,41 @@ public final class WidgetExtraction {
         if (parent == null || !parent.children().contains(node)) return Optional.empty();
         if (parent == root && WidgetRoot.isComponent(root)) return Optional.empty(); // это и есть весь компонент
         return Optional.of(new WidgetExtraction(session, node));
+    }
+
+    private static UiValue named(Link link, String extension, UiValue otherwise) {
+        return link == null ? otherwise
+                : new UiValue.Extension(UiName.of(extension), List.of(new UiValue.Literal(link.name())), Map.of());
+    }
+
+    private static String argument(UiValue.Extension use) {
+        return use.argument("Name", 0) instanceof UiValue.Literal matchedLiteral1 ? matchedLiteral1.text().trim() : "";
+    }
+
+    private static Optional<String> key(UiNode entry) {
+        for (UiProperty property : entry.properties()) {
+            if (property.name().local().equals("Key") && XamlNamespaces.isLanguage(property.name().namespace())
+                    && property.value() instanceof UiValue.Literal matchedLiteral2) return Optional.of(matchedLiteral2.text().trim());
+        }
+        return Optional.empty();
+    }
+
+    private static boolean isId(UiProperty property) {
+        return property.owner() == null && property.name().local().equals("id");
+    }
+
+    /**
+     * Свойства, которые есть у тега любого компонента.
+     */
+    private static Set<String> commonProperties(EditorSession session) {
+        Set<String> found = new HashSet<>();
+        TypeInfo<?> panel = session.schema().type(UiName.of("Panel")).orElse(null);
+        if (panel != null) panel.properties().forEach(property -> found.add(property.name()));
+        return found;
+    }
+
+    private static String capitalize(String text) {
+        return Character.toUpperCase(text.charAt(0)) + text.substring(1);
     }
 
     /**
@@ -253,16 +253,16 @@ public final class WidgetExtraction {
     private void rewrite(UiNode at, Set<String> outerKeys) {
         Set<String> keys = new HashSet<>(outerKeys);
         for (UiProperty property : at.properties()) {
-            if (property.name().local().equals("Resources") && property.value() instanceof UiValue.Elements elements) {
-                for (UiContent item : elements.content())
+            if (property.name().local().equals("Resources") && property.value() instanceof UiValue.Elements matchedElements3) {
+                for (UiContent item : matchedElements3.content())
                     if (item instanceof UiNode entry) key(entry).ifPresent(keys::add);
             }
         }
         for (UiProperty property : List.copyOf(at.properties())) {
-            if (property.value() instanceof UiValue.Elements elements) {
+            if (property.value() instanceof UiValue.Elements matchedElements4) {
                 boolean outer = template;
                 template |= property.name().local().endsWith("Template");
-                for (UiContent item : elements.content()) if (item instanceof UiNode nested) rewrite(nested, keys);
+                for (UiContent item : matchedElements4.content()) if (item instanceof UiNode nested) rewrite(nested, keys);
                 template = outer;
                 continue;
             }
@@ -310,15 +310,6 @@ public final class WidgetExtraction {
         return new UiValue.Extension(use.name(), positional, named);
     }
 
-    private static UiValue named(Link link, String extension, UiValue otherwise) {
-        return link == null ? otherwise
-                : new UiValue.Extension(UiName.of(extension), List.of(new UiValue.Literal(link.name())), Map.of());
-    }
-
-    private static String argument(UiValue.Extension use) {
-        return use.argument("Name", 0) instanceof UiValue.Literal name ? name.text().trim() : "";
-    }
-
     /**
      * Значение документа, которое новый компонент получит параметром.
      */
@@ -341,9 +332,9 @@ public final class WidgetExtraction {
      * Источник данных экрана и элемент списка внутри компонента не видны, поэтому их значения тоже приходят параметрами.
      */
     private Link binding(UiValue.Extension use, UiNode at, String property) {
-        String path = use.argument("Path", 0) instanceof UiValue.Literal literal ? literal.text().trim() : "";
+        String path = use.argument("Path", 0) instanceof UiValue.Literal matchedLiteral5 ? matchedLiteral5.text().trim() : "";
         boolean plain = !use.named().containsKey("Mode")
-                || use.named().get("Mode") instanceof UiValue.Literal mode && !mode.text().trim().equalsIgnoreCase("TwoWay");
+                || use.named().get("Mode") instanceof UiValue.Literal matchedLiteral6 && !matchedLiteral6.text().trim().equalsIgnoreCase("TwoWay");
         Optional<ParamType> type = plain && !path.isEmpty() ? Promotions.typeOf(session, at, property) : Optional.empty();
         if (type.isEmpty()) {
             obstacles.add(new Obstacle("{" + (use.name().local() + " " + path).trim() + "} cannot be passed to a component.", null));
@@ -405,10 +396,10 @@ public final class WidgetExtraction {
         for (UiNode at = node; at != null; at = Hierarchy.parentOf(session.document(), at).orElse(null)) {
             if (at == node) continue;
             for (UiProperty property : at.properties()) {
-                if (!property.name().local().equals("Resources") || !(property.value() instanceof UiValue.Elements elements)) {
+                if (!property.name().local().equals("Resources") || !(property.value() instanceof UiValue.Elements matchedElements7)) {
                     continue;
                 }
-                for (UiContent item : elements.content()) {
+                for (UiContent item : matchedElements7.content()) {
                     if (!(item instanceof UiNode entry) || !key(entry).filter(key::equals).isPresent()) continue;
                     UiNode copy = entry.copy();
                     resources.put(key, copy);
@@ -419,34 +410,23 @@ public final class WidgetExtraction {
         }
     }
 
-    private static Optional<String> key(UiNode entry) {
-        for (UiProperty property : entry.properties()) {
-            if (property.name().local().equals("Key") && XamlNamespaces.isLanguage(property.name().namespace())
-                    && property.value() instanceof UiValue.Literal literal) return Optional.of(literal.text().trim());
-        }
-        return Optional.empty();
-    }
-
     private boolean isPlacement(UiProperty property) {
         return Placement.of(node).contains(property)
                 || property.owner() == null && STATE.contains(property.name().local());
     }
 
-    private static boolean isId(UiProperty property) {
-        return property.owner() == null && property.name().local().equals("id");
+    /**
+     * Причина, по которой виджет вынести нельзя.
+     *
+     * @param reason описание для автора
+     * @param usage  нода, которая мешает, или {@code null}
+     */
+    public record Obstacle(String reason, WidgetVariables.Usage usage) {
     }
 
     /**
-     * Свойства, которые есть у тега любого компонента.
+     * Связь с документом, которая становится записью контракта нового компонента.
      */
-    private static Set<String> commonProperties(EditorSession session) {
-        Set<String> found = new HashSet<>();
-        TypeInfo<?> panel = session.schema().type(UiName.of("Panel")).orElse(null);
-        if (panel != null) panel.properties().forEach(property -> found.add(property.name()));
-        return found;
-    }
-
-    private static String capitalize(String text) {
-        return Character.toUpperCase(text.charAt(0)) + text.substring(1);
+    private record Link(String name, String type, String defaultText, UiValue outside) {
     }
 }

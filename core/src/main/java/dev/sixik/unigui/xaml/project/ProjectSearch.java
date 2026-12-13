@@ -7,16 +7,7 @@ import dev.sixik.unigui.xaml.format.XamlFormat;
 import dev.sixik.unigui.xaml.logic.NodeCatalog;
 import dev.sixik.unigui.xaml.text.XamlText;
 
-import java.util.ArrayList;
-import java.util.EnumSet;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Поиск по документам проекта: виджеты, записи контракта, функции, анимации, ноды графов и остальной текст.
@@ -34,6 +25,68 @@ public final class ProjectSearch {
     public static final int LIMIT = 500;
 
     private static final Set<String> PLACEMENT = Set.of("X", "Y", "Width", "Height");
+    private final Map<String, Parsed> parsed = new HashMap<>();
+
+    /**
+     * @param project проект
+     * @return все его файлы; документы с учётом несохранённых правок
+     */
+    public static List<Source> sources(Project project) {
+        return project.entries().stream().map(entry -> new Source(entry.path(),
+                entry.document() ? project.text(entry.path()).orElse("") : null)).toList();
+    }
+
+    private static boolean contains(String text, String needle) {
+        return text.toLowerCase(Locale.ROOT).contains(needle);
+    }
+
+    /**
+     * Ищет подстроку.
+     *
+     * @param sources что просматривать
+     * @param query   искомый текст; пробелы по краям не учитываются
+     * @return находки; пусто, если искать нечего
+     */
+    public Result search(List<Source> sources, String query) {
+        return search(sources, query, EnumSet.allOf(Kind.class));
+    }
+
+    /**
+     * Ищет подстроку среди мест нужных видов.
+     *
+     * @param sources что просматривать
+     * @param query   искомый текст; пробелы по краям не учитываются
+     * @param kinds   какие виды находок нужны
+     * @return находки; пусто, если искать нечего
+     */
+    public Result search(List<Source> sources, String query, Set<Kind> kinds) {
+        String needle = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+        if (needle.isEmpty()) return new Result(List.of(), false);
+        List<Hit> hits = new ArrayList<>();
+        for (Source source : sources) {
+            String file = source.path().substring(source.path().lastIndexOf('/') + 1);
+            if (kinds.contains(Kind.FILE) && contains(file, needle)) {
+                hits.add(new Hit(source.path(), Kind.FILE, file, "", "", "", "", null, 1, 1));
+            }
+            if (source.text() != null) new Scan(source.path(), parse(source), needle, kinds, hits).run();
+            if (hits.size() > LIMIT) return new Result(hits.subList(0, LIMIT), true);
+        }
+        return new Result(hits, false);
+    }
+
+    private Parsed parse(Source source) {
+        Parsed known = parsed.get(source.path());
+        if (known != null && known.text().equals(source.text())) return known;
+        Contract contract;
+        try {
+            contract = WidgetRoot.contract(XamlFormat.INSTANCE.read(source.text()).root());
+        } catch (RuntimeException unreadable) {
+            contract = Contract.empty(); // без контракта у нод остаются общие заголовки
+        }
+        Parsed next = new Parsed(source.text(), XamlText.scan(source.text()), contract);
+        parsed.put(source.path(), next);
+        return next;
+    }
 
     /**
      * Вид находки.
@@ -115,69 +168,6 @@ public final class ProjectSearch {
     private record Parsed(String text, XamlText markup, Contract contract) {
     }
 
-    private final Map<String, Parsed> parsed = new HashMap<>();
-
-    /**
-     * @param project проект
-     * @return все его файлы; документы с учётом несохранённых правок
-     */
-    public static List<Source> sources(Project project) {
-        return project.entries().stream().map(entry -> new Source(entry.path(),
-                entry.kind().document() ? project.text(entry.path()).orElse("") : null)).toList();
-    }
-
-    /**
-     * Ищет подстроку.
-     *
-     * @param sources что просматривать
-     * @param query   искомый текст; пробелы по краям не учитываются
-     * @return находки; пусто, если искать нечего
-     */
-    public Result search(List<Source> sources, String query) {
-        return search(sources, query, EnumSet.allOf(Kind.class));
-    }
-
-    /**
-     * Ищет подстроку среди мест нужных видов.
-     *
-     * @param sources что просматривать
-     * @param query   искомый текст; пробелы по краям не учитываются
-     * @param kinds   какие виды находок нужны
-     * @return находки; пусто, если искать нечего
-     */
-    public Result search(List<Source> sources, String query, Set<Kind> kinds) {
-        String needle = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
-        if (needle.isEmpty()) return new Result(List.of(), false);
-        List<Hit> hits = new ArrayList<>();
-        for (Source source : sources) {
-            String file = source.path().substring(source.path().lastIndexOf('/') + 1);
-            if (kinds.contains(Kind.FILE) && contains(file, needle)) {
-                hits.add(new Hit(source.path(), Kind.FILE, file, "", "", "", "", null, 1, 1));
-            }
-            if (source.text() != null) new Scan(source.path(), parse(source), needle, kinds, hits).run();
-            if (hits.size() > LIMIT) return new Result(hits.subList(0, LIMIT), true);
-        }
-        return new Result(hits, false);
-    }
-
-    private Parsed parse(Source source) {
-        Parsed known = parsed.get(source.path());
-        if (known != null && known.text().equals(source.text())) return known;
-        Contract contract;
-        try {
-            contract = WidgetRoot.contract(XamlFormat.INSTANCE.read(source.text()).root());
-        } catch (RuntimeException unreadable) {
-            contract = Contract.empty(); // без контракта у нод остаются общие заголовки
-        }
-        Parsed next = new Parsed(source.text(), XamlText.scan(source.text()), contract);
-        parsed.put(source.path(), next);
-        return next;
-    }
-
-    private static boolean contains(String text, String needle) {
-        return text.toLowerCase(Locale.ROOT).contains(needle);
-    }
-
     /**
      * Просмотр одного документа.
      */
@@ -195,6 +185,26 @@ public final class ProjectSearch {
             this.needle = needle;
             this.kinds = kinds;
             this.hits = hits;
+        }
+
+        private static String written(XamlText.Attribute attribute) {
+            return attribute.name() + "=\"" + attribute.value() + "\"";
+        }
+
+        /**
+         * @return раздел компонента, в котором лежит элемент, или пустая строка для виджетов
+         */
+        private static String section(XamlText.Element element) {
+            for (XamlText.Element up = element.parent(); up != null; up = up.parent()) {
+                if (up.property() && up.local().startsWith("Component.")) return up.member();
+            }
+            return "";
+        }
+
+        private static String function(XamlText.Element element) {
+            XamlText.Element up = element;
+            while (up != null && !up.local().equals("Function")) up = up.parent();
+            return up == null ? "" : up.localValue("Name").orElse("");
         }
 
         private void run() {
@@ -311,10 +321,6 @@ public final class ProjectSearch {
             return Optional.empty();
         }
 
-        private static String written(XamlText.Attribute attribute) {
-            return attribute.name() + "=\"" + attribute.value() + "\"";
-        }
-
         /**
          * Текст между тегами самого элемента и его property-элементов.
          */
@@ -369,22 +375,6 @@ public final class ProjectSearch {
         private String line(String part) {
             for (String line : part.split("\n")) if (contains(line, needle)) return line.strip();
             return part.strip();
-        }
-
-        /**
-         * @return раздел компонента, в котором лежит элемент, или пустая строка для виджетов
-         */
-        private static String section(XamlText.Element element) {
-            for (XamlText.Element up = element.parent(); up != null; up = up.parent()) {
-                if (up.property() && up.local().startsWith("Component.")) return up.member();
-            }
-            return "";
-        }
-
-        private static String function(XamlText.Element element) {
-            XamlText.Element up = element;
-            while (up != null && !up.local().equals("Function")) up = up.parent();
-            return up == null ? "" : up.localValue("Name").orElse("");
         }
 
         private void add(XamlText.Element element, Kind kind, String title, String match, String name, String graph,

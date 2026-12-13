@@ -39,7 +39,7 @@ public final class ItemExtension {
             }
             UiValue pathValue = use.argument("Path", 0);
             String path = null;
-            if (pathValue instanceof UiValue.Literal literal) path = literal.text().trim();
+            if (pathValue instanceof UiValue.Literal matchedLiteral1) path = matchedLiteral1.text().trim();
             else if (pathValue != null) throw new IllegalArgumentException("The Item path must be plain text");
 
             Object value = path == null || path.isEmpty() ? item : resolve(item, path);

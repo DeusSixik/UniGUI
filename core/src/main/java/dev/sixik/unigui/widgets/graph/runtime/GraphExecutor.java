@@ -190,6 +190,14 @@ public class GraphExecutor {
     }
 
     /**
+     * Нода в очереди запуска.
+     *
+     * @param state состояние, с которым нода вернула себе управление, или {@code null} при входе снаружи
+     */
+    private record Frame(GraphModel.Node node, Object state) {
+    }
+
+    /**
      * Запуск графа по нодам потока: можно исполнить одну ноду, продолжить до остановки или до конца.
      */
     public final class Run {
@@ -277,14 +285,6 @@ public class GraphExecutor {
     }
 
     /**
-     * Нода в очереди запуска.
-     *
-     * @param state состояние, с которым нода вернула себе управление, или {@code null} при входе снаружи
-     */
-    private record Frame(GraphModel.Node node, Object state) {
-    }
-
-    /**
      * Состояние одного запуска.
      */
     private final class Execution {
@@ -314,7 +314,9 @@ public class GraphExecutor {
             while (!stack.isEmpty()) advance(stack);
         }
 
-        /** Исполняет верхнюю ноду очереди и кладёт на её место те, в которые она направила поток. */
+        /**
+         * Исполняет верхнюю ноду очереди и кладёт на её место те, в которые она направила поток.
+         */
         void advance(java.util.ArrayDeque<Frame> stack) {
             if (stopped) {
                 stack.clear();

@@ -101,6 +101,16 @@ final class UiUserShaderPipeline {
         return true;
     }
 
+    /**
+     * Освобождает пайплайн исходника, который больше не нужен (шейдер поправили в редакторе).
+     *
+     * @param key ключ прежнего исходника
+     */
+    static void release(int key) {
+        UiCustomPipeline custom = PIPELINES.remove(key);
+        if (custom != null) custom.releaseAfterFrame();
+    }
+
     private static UiCustomPipeline create(int key, String id, GlslUniformBlocks.Result shader) {
         String suffix = Integer.toHexString(key);
         Identifier shaderId = Identifier.fromNamespaceAndPath("unigui", "user_shader/" + suffix);

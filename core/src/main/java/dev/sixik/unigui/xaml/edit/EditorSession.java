@@ -42,6 +42,10 @@ public final class EditorSession {
      */
     private List<UiNode> selection = List.of();
     private Mode mode = Mode.VISUAL;
+    /**
+     * Контракт мода, если документ — экран мода.
+     */
+    private dev.sixik.unigui.xaml.component.UiContract provided;
 
     private EditorSession(Schema schema, DocumentSource source, String initialText) {
         this.schema = schema == null ? Xaml.defaultSchema() : schema;
@@ -98,20 +102,49 @@ public final class EditorSession {
         return new EditorSession(schema, source, source.readText());
     }
 
-    /**
-     * Документ проекта видит структуры и виджеты этого проекта.
-     */
-    private UiDocument owned(UiDocument parsed) {
-        parsed.root().library(schema.library());
-        return parsed;
-    }
-
     private static UiDocument parseOrThrow(String xaml) {
         try {
             return XamlFormat.INSTANCE.read(xaml);
         } catch (UiParseException failure) {
             throw new XamlLoadException("Cannot parse XAML source: " + failure.reason(), failure.location(), failure);
         }
+    }
+
+    private static boolean same(List<UiNode> first, List<UiNode> second) {
+        if (first.size() != second.size()) return false;
+        for (int i = 0; i < first.size(); i++) if (first.get(i) != second.get(i)) return false;
+        return true;
+    }
+
+    /**
+     * Документ проекта видит структуры и виджеты этого проекта.
+     */
+    private UiDocument owned(UiDocument parsed) {
+        parsed.root().library(dev.sixik.unigui.xaml.component.Library.providing(schema.library(), provided));
+        return parsed;
+    }
+
+    /**
+     * Делает документ экраном мода: граф, палитра и проверка видят члены контракта мода.
+     *
+     * @param contract контракт мода или {@code null}
+     * @return эта сессия
+     */
+    public EditorSession provided(dev.sixik.unigui.xaml.component.UiContract contract) {
+        this.provided = contract;
+        document.root().library(dev.sixik.unigui.xaml.component.Library.providing(schema.library(), contract));
+        // Документ уже проверили при открытии без членов мода: та проверка устарела.
+        List<UiDiagnostic> before = diagnostics.get(Channel.VALIDATION);
+        revalidate();
+        if (!before.equals(diagnostics.get(Channel.VALIDATION))) emit(SessionChange.Kind.DIAGNOSTICS_CHANGED);
+        return this;
+    }
+
+    /**
+     * @return контракт мода этого документа или {@code null}
+     */
+    public dev.sixik.unigui.xaml.component.UiContract provided() {
+        return provided;
     }
 
     /**
@@ -220,12 +253,6 @@ public final class EditorSession {
         List<UiNode> next = new ArrayList<>(selection);
         if (!next.removeIf(selected -> selected == node)) next.add(node);
         selectAll(next);
-    }
-
-    private static boolean same(List<UiNode> first, List<UiNode> second) {
-        if (first.size() != second.size()) return false;
-        for (int i = 0; i < first.size(); i++) if (first.get(i) != second.get(i)) return false;
-        return true;
     }
 
     /**

@@ -1,10 +1,6 @@
 package dev.sixik.unigui.editor;
 
-import java.util.ArrayList;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 import java.util.function.Supplier;
 
 /**
@@ -15,26 +11,16 @@ import java.util.function.Supplier;
  * панелях: панель одна на все документы, а состояние у каждого своё. Вместе с закрытием документа оно забывается.</p>
  */
 public final class EditorDocuments {
-    /**
-     * Набор открытых документов изменился.
-     *
-     * @param open документы в порядке вкладок
-     */
-    public record Changed(List<EditorDocument> open) {
-        public Changed {
-            open = List.copyOf(open);
-        }
-    }
-
     private final EditorContext context;
     private final List<EditorDocument> open = new ArrayList<>();
     private final Map<EditorDocument, Map<Class<?>, Object>> states = new IdentityHashMap<>();
-
     EditorDocuments(EditorContext context) {
         this.context = context;
     }
 
-    /** @return открытые документы в порядке вкладок */
+    /**
+     * @return открытые документы в порядке вкладок
+     */
     public List<EditorDocument> open() {
         return List.copyOf(open);
     }
@@ -95,5 +81,16 @@ public final class EditorDocuments {
 
     private void changed() {
         context.events().post(new Changed(open));
+    }
+
+    /**
+     * Набор открытых документов изменился.
+     *
+     * @param open документы в порядке вкладок
+     */
+    public record Changed(List<EditorDocument> open) {
+        public Changed {
+            open = List.copyOf(open);
+        }
     }
 }

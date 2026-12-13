@@ -59,10 +59,12 @@ public class TextureWidget extends WidgetBase {
     private SliceBorders previousSliceBorders = SliceBorders.ZERO;
     private float radius;
     private float textureCrossfadeProgress = 1.0f;
+
     public TextureWidget() {
         tint.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         source.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
     }
+
     public TextureWidget(TextureHandle texture) {
         this();
         this.texture = texture;

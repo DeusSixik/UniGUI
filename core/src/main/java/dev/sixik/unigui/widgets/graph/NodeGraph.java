@@ -104,7 +104,6 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     private static final float HINT_PADDING = 6.0f;
     private static final float[] ZOOM_LEVELS = {0.1f, 0.125f, 0.15f, 0.175f, 0.2f, 0.225f, 0.25f, 0.375f, 0.5f, 0.675f,
             0.75f, 0.875f, 1.0f, 1.25f, 1.375f, 1.5f, 1.675f, 1.75f, 1.875f, 2.0f};
-    private NodeGraphRegion edgeRegion;
     private final ObjectArrayList<NodeGraphItem> items = new ObjectArrayList<>();
     private final ObjectArrayList<NodeGraphItem> logicalItems = new ObjectArrayList<>();
     private final ObjectArrayList<NodeGraphConnection> connections = new ObjectArrayList<>();
@@ -140,6 +139,8 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     private final ItemPaint itemPaint = new ItemPaint();
     private final float[] wirePoints = new float[NodeGraphWires.BUFFER_SIZE];
     private final Viewport2D viewport = new Viewport2D();
+    private final Label hintLabel = new Label("");
+    private NodeGraphRegion edgeRegion;
     private NodeGraphItem[] itemSnapshot = new NodeGraphItem[0];
     private NodeGraphItem[] logicalItemSnapshot = new NodeGraphItem[0];
     private NodeGraphConnection[] connectionSnapshot = new NodeGraphConnection[0];
@@ -151,7 +152,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     private boolean minimapEnabled;
     private float minimapWidth = 160.0f;
     private float minimapHeight = 100.0f;
-    private float minimapMargin = 12.0f;
+    private final float minimapMargin = 12.0f;
     private int nextItemId = 1;
     private int nextRegionId = 1;
     private int doubleClickMillis = 350;
@@ -176,7 +177,6 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
      * Кнопка, которой начат текущий жест: в схеме {@link NodeGraphControls#UNREAL} чужая кнопка его не прерывает.
      */
     private PointerButton gestureButton = PointerButton.PRIMARY;
-    private final Label hintLabel = new Label("");
     private float hoverSeconds;
     private float gridSize = 24.0f;
     private boolean clippingEnabled = true;
@@ -330,6 +330,64 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
 
     private static float positiveOr(float value, float fallback) {
         return Float.isFinite(value) && value > 0.0f ? value : fallback;
+    }
+
+    private static boolean knot(NodeGraphItem item) {
+        return item != null && item.moduleCount() == 1 && item.moduleAt(0) instanceof RerouteModule reroute
+                && reroute.knot();
+    }
+
+    private static float edgePull(float at, float from, float to) {
+        if (at < from + AUTO_PAN_MARGIN) return Math.min(1.0f, (from + AUTO_PAN_MARGIN - at) / AUTO_PAN_MARGIN);
+        if (at > to - AUTO_PAN_MARGIN) return -Math.min(1.0f, (at - to + AUTO_PAN_MARGIN) / AUTO_PAN_MARGIN);
+        return 0.0f;
+    }
+
+    private static void carry(DragState state, java.util.Collection<NodeGraphItem> members,
+                              java.util.Collection<NodeGraphRegion> nested) {
+        state.members = members.toArray(new NodeGraphItem[0]);
+        state.memberStart = new float[state.members.length * 2];
+        for (int i = 0; i < state.members.length; i++) {
+            state.memberStart[i * 2] = state.members[i].x();
+            state.memberStart[i * 2 + 1] = state.members[i].y();
+        }
+        state.regionMembers = nested.toArray(new NodeGraphRegion[0]);
+        state.regionStart = new float[state.regionMembers.length * 2];
+        for (int i = 0; i < state.regionMembers.length; i++) {
+            state.regionStart[i * 2] = state.regionMembers[i].x();
+            state.regionStart[i * 2 + 1] = state.regionMembers[i].y();
+        }
+    }
+
+    /**
+     * Ступени зума Blueprint. Дальше 1:1 колесо приближает только с зажатым Ctrl, чтобы не проскочить удобный размер.
+     */
+    static float nextZoomLevel(float zoom, boolean closer, boolean beyondActualSize) {
+        if (closer) {
+            for (float level : ZOOM_LEVELS) {
+                if (level <= zoom + 1.0e-3f) continue;
+                return level > 1.0f && !beyondActualSize ? Math.max(zoom, 1.0f) : level;
+            }
+            return zoom;
+        }
+        for (int i = ZOOM_LEVELS.length - 1; i >= 0; i--) {
+            if (ZOOM_LEVELS[i] < zoom - 1.0e-3f) return ZOOM_LEVELS[i];
+        }
+        return zoom;
+    }
+
+    /**
+     * Сочетания выравнивания Blueprint: Shift+W, A, S, D — верх, лево, низ, право; W и S с Alt — по центрам.
+     *
+     * @param code клавиша
+     * @param alt  зажат ли Alt
+     * @return режим выравнивания или {@code null}
+     */
+    public static NodeGraphAlign alignKey(int code, boolean alt) {
+        if (code == KeyCodes.W) return alt ? NodeGraphAlign.CENTER_Y : NodeGraphAlign.TOP;
+        if (code == KeyCodes.S) return alt ? NodeGraphAlign.CENTER_X : NodeGraphAlign.BOTTOM;
+        if (alt) return null;
+        return code == KeyCodes.A ? NodeGraphAlign.LEFT : code == KeyCodes.D ? NodeGraphAlign.RIGHT : null;
     }
 
     @AiDoc(summary = "Creates and places a new node item with the given ID, content widget, and canvas coordinates.")
@@ -2969,16 +3027,13 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         return false;
     }
 
-    private static boolean knot(NodeGraphItem item) {
-        return item != null && item.moduleCount() == 1 && item.moduleAt(0) instanceof RerouteModule reroute
-                && reroute.knot();
-    }
-
     private boolean gestureActive() {
         return dragState != null || lassoState != null || connectionDragState != null;
     }
 
-    /** Нажатие на заголовок региона в схеме Unreal: регион ведёт себя как нода, то есть входит в группу. */
+    /**
+     * Нажатие на заголовок региона в схеме Unreal: регион ведёт себя как нода, то есть входит в группу.
+     */
     private void pressRegion(NodeGraphRegion region, PointerPressedEvent pointer) {
         if (registerClick("region:" + region.id(), pointer)) {
             openRegionEditor(region, RegionEditor.Mode.TITLE);
@@ -3436,12 +3491,6 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
                 lastPointerRootX - bounds.x(), lastPointerRootY - bounds.y(), pointerId));
     }
 
-    private static float edgePull(float at, float from, float to) {
-        if (at < from + AUTO_PAN_MARGIN) return Math.min(1.0f, (from + AUTO_PAN_MARGIN - at) / AUTO_PAN_MARGIN);
-        if (at > to - AUTO_PAN_MARGIN) return -Math.min(1.0f, (at - to + AUTO_PAN_MARGIN) / AUTO_PAN_MARGIN);
-        return 0.0f;
-    }
-
     private ColorView previewColor(NodeGraphPort port) {
         return portTypes.get(NodeGraphEditing.effectiveType(this, port)).color();
     }
@@ -3836,7 +3885,9 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         invalidate(InvalidationFlags.VISUAL);
     }
 
-    /** Всё выделенное, что едет вместе: ноды и регионы со всем, что лежит внутри регионов. */
+    /**
+     * Всё выделенное, что едет вместе: ноды и регионы со всем, что лежит внутри регионов.
+     */
     private void collectSelection(java.util.Set<NodeGraphItem> members, java.util.Set<NodeGraphRegion> nested) {
         for (NodeGraphItem item : itemSnapshot()) {
             if (item.selected() && item.movable()) members.add(item);
@@ -3847,22 +3898,6 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
             nested.add(selected);
             members.addAll(selected.containedItems(this));
             nested.addAll(selected.containedRegions(this));
-        }
-    }
-
-    private static void carry(DragState state, java.util.Collection<NodeGraphItem> members,
-                              java.util.Collection<NodeGraphRegion> nested) {
-        state.members = members.toArray(new NodeGraphItem[0]);
-        state.memberStart = new float[state.members.length * 2];
-        for (int i = 0; i < state.members.length; i++) {
-            state.memberStart[i * 2] = state.members[i].x();
-            state.memberStart[i * 2 + 1] = state.members[i].y();
-        }
-        state.regionMembers = nested.toArray(new NodeGraphRegion[0]);
-        state.regionStart = new float[state.regionMembers.length * 2];
-        for (int i = 0; i < state.regionMembers.length; i++) {
-            state.regionStart[i * 2] = state.regionMembers[i].x();
-            state.regionStart[i * 2 + 1] = state.regionMembers[i].y();
         }
     }
 
@@ -3908,8 +3943,10 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
             float bottom = top + dragState.startHeight;
             if ((dragState.edges & EDGE_LEFT) != 0) left = Math.min(snap(left + dx), right - NodeGraphRegion.MIN_WIDTH);
             if ((dragState.edges & EDGE_TOP) != 0) top = Math.min(snap(top + dy), bottom - NodeGraphRegion.MIN_HEIGHT);
-            if ((dragState.edges & EDGE_RIGHT) != 0) right = Math.max(snap(right + dx), left + NodeGraphRegion.MIN_WIDTH);
-            if ((dragState.edges & EDGE_BOTTOM) != 0) bottom = Math.max(snap(bottom + dy), top + NodeGraphRegion.MIN_HEIGHT);
+            if ((dragState.edges & EDGE_RIGHT) != 0)
+                right = Math.max(snap(right + dx), left + NodeGraphRegion.MIN_WIDTH);
+            if ((dragState.edges & EDGE_BOTTOM) != 0)
+                bottom = Math.max(snap(bottom + dy), top + NodeGraphRegion.MIN_HEIGHT);
             region.position(left, top);
             region.size(right - left, bottom - top);
         } else {
@@ -4100,7 +4137,9 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         }
     }
 
-    /** Провод тянут от входа к выходу: так можно в схеме Unreal. */
+    /**
+     * Провод тянут от входа к выходу: так можно в схеме Unreal.
+     */
     private boolean fromInput(ConnectionDragState drag) {
         NodeGraphPort port = port(drag.from());
         return port != null && !canStartConnection(port) && canEndConnection(port);
@@ -4273,23 +4312,6 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         }
     }
 
-    /**
-     * Ступени зума Blueprint. Дальше 1:1 колесо приближает только с зажатым Ctrl, чтобы не проскочить удобный размер.
-     */
-    static float nextZoomLevel(float zoom, boolean closer, boolean beyondActualSize) {
-        if (closer) {
-            for (float level : ZOOM_LEVELS) {
-                if (level <= zoom + 1.0e-3f) continue;
-                return level > 1.0f && !beyondActualSize ? Math.max(zoom, 1.0f) : level;
-            }
-            return zoom;
-        }
-        for (int i = ZOOM_LEVELS.length - 1; i >= 0; i--) {
-            if (ZOOM_LEVELS[i] < zoom - 1.0e-3f) return ZOOM_LEVELS[i];
-        }
-        return zoom;
-    }
-
     private void zoomAt(float rootX, float rootY, float factor) {
         float oldX = viewportX();
         float oldY = viewportY();
@@ -4365,20 +4387,6 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         if (handled) {
             sourceEvent.cancel();
         }
-    }
-
-    /**
-     * Сочетания выравнивания Blueprint: Shift+W, A, S, D — верх, лево, низ, право; W и S с Alt — по центрам.
-     *
-     * @param code клавиша
-     * @param alt  зажат ли Alt
-     * @return режим выравнивания или {@code null}
-     */
-    public static NodeGraphAlign alignKey(int code, boolean alt) {
-        if (code == KeyCodes.W) return alt ? NodeGraphAlign.CENTER_Y : NodeGraphAlign.TOP;
-        if (code == KeyCodes.S) return alt ? NodeGraphAlign.CENTER_X : NodeGraphAlign.BOTTOM;
-        if (alt) return null;
-        return code == KeyCodes.A ? NodeGraphAlign.LEFT : code == KeyCodes.D ? NodeGraphAlign.RIGHT : null;
     }
 
     /**
@@ -4490,7 +4498,9 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         return null;
     }
 
-    /** Пин, на который отпускают провод: у точки на проводе подходит та сторона, которая провод примет. */
+    /**
+     * Пин, на который отпускают провод: у точки на проводе подходит та сторона, которая провод примет.
+     */
     private PortHit hitDropPort(float rootX, float rootY) {
         PortHit hit = hitPort(rootX, rootY);
         NodeGraphPort from = connectionDragState == null ? null : port(connectionDragState.from());
@@ -5264,14 +5274,14 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         private final DragKind kind;
         private final NodeGraphItem item;
         private final int pointerId;
-        private float startRootX;
-        private float startRootY;
         private final float startX;
         private final float startY;
         private final float startWidth;
         private final float startHeight;
         private final float startViewportX;
         private final float startViewportY;
+        private float startRootX;
+        private float startRootY;
         /**
          * Нода, к которой схлопнется выделение группы, если мышь отпустили без движения.
          */
@@ -5315,11 +5325,11 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
          */
         private final java.util.Set<String> base = new java.util.LinkedHashSet<>();
         private final java.util.Set<NodeGraphRegion> baseRegions = new java.util.HashSet<>();
+        private final int pointerId;
         /**
          * Рамка с Ctrl: попавшее в неё меняет выделение на обратное.
          */
         private boolean toggle;
-        private final int pointerId;
         private float startRootX;
         private float startRootY;
         private float endRootX;

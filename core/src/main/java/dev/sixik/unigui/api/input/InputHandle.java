@@ -10,8 +10,8 @@ import dev.sixik.unigui.api.widget.Widget;
 
 import java.util.EnumSet;
 import java.util.Objects;
-import java.util.function.Predicate;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 /**
  * Routes normalized pointer and keyboard input into one UniGUI widget tree.
@@ -40,7 +40,9 @@ import java.util.Optional;
 public final class InputHandle {
     private final Widget root;
     private final UIContext context;
-    /** Кнопки, нажатые и ещё не отпущенные (указатель 0), и последнее место указателя. */
+    /**
+     * Кнопки, нажатые и ещё не отпущенные (указатель 0), и последнее место указателя.
+     */
     private final EnumSet<PointerButton> held = EnumSet.noneOf(PointerButton.class);
     private float lastX;
     private float lastY;
@@ -215,7 +217,9 @@ public final class InputHandle {
         context.clearPointerCapture(0);
     }
 
-    /** @return есть ли нажатая и ещё не отпущенная кнопка */
+    /**
+     * @return есть ли нажатая и ещё не отпущенная кнопка
+     */
     public boolean anyButtonHeld() {
         return !held.isEmpty();
     }

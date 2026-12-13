@@ -2,11 +2,7 @@ package dev.sixik.unigui.widgets.containers;
 
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.docs.*;
-import dev.sixik.unigui.api.layout.GridAutoFlow;
-import dev.sixik.unigui.api.layout.EdgeInsets;
-import dev.sixik.unigui.api.layout.GridTrack;
-import dev.sixik.unigui.api.layout.LayoutContext;
-import dev.sixik.unigui.api.layout.LayoutSize;
+import dev.sixik.unigui.api.layout.*;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
@@ -83,6 +79,27 @@ public final class GridBox extends PanelWidget {
 
     private static void arrangeChild(Widget child, float cellX, float cellY, float cellWidth, float cellHeight) {
         SlotLayout.arrangeChild(child, cellX, cellY, cellWidth, cellHeight);
+    }
+
+    /**
+     * Чистая формула адаптивного режима, см. {@link #minColumnWidth(float)}.
+     *
+     * @param fallback       число колонок вне адаптивного режима
+     * @param minColumnWidth минимальная ширина колонки; {@code <= 0} — режим выключен
+     * @param maxColumns     верхняя граница; {@code <= 0} — без ограничения
+     * @param spacing        горизонтальный промежуток между колонками
+     * @param contentWidth   ширина контентной области
+     * @return число колонок, минимум {@code 1}
+     */
+    static int resolveAutoFillColumns(int fallback, float minColumnWidth, int maxColumns,
+                                      float spacing, float contentWidth) {
+        int base = Math.max(1, fallback);
+        if (!(minColumnWidth > 0.0f) || !Float.isFinite(contentWidth)) return base;
+        float gap = Float.isFinite(spacing) ? Math.max(0.0f, spacing) : 0.0f;
+        int count = (int) Math.floor((Math.max(0.0f, contentWidth) + gap) / (minColumnWidth + gap));
+        count = Math.max(1, count);
+        if (maxColumns > 0) count = Math.min(count, maxColumns);
+        return count;
     }
 
     /**
@@ -188,27 +205,6 @@ public final class GridBox extends PanelWidget {
      */
     public int resolveColumns(float contentWidth) {
         return resolveAutoFillColumns(columns, minColumnWidth, maxColumns, horizontalSpacing, contentWidth);
-    }
-
-    /**
-     * Чистая формула адаптивного режима, см. {@link #minColumnWidth(float)}.
-     *
-     * @param fallback       число колонок вне адаптивного режима
-     * @param minColumnWidth минимальная ширина колонки; {@code <= 0} — режим выключен
-     * @param maxColumns     верхняя граница; {@code <= 0} — без ограничения
-     * @param spacing        горизонтальный промежуток между колонками
-     * @param contentWidth   ширина контентной области
-     * @return число колонок, минимум {@code 1}
-     */
-    static int resolveAutoFillColumns(int fallback, float minColumnWidth, int maxColumns,
-                                      float spacing, float contentWidth) {
-        int base = Math.max(1, fallback);
-        if (!(minColumnWidth > 0.0f) || !Float.isFinite(contentWidth)) return base;
-        float gap = Float.isFinite(spacing) ? Math.max(0.0f, spacing) : 0.0f;
-        int count = (int) Math.floor((Math.max(0.0f, contentWidth) + gap) / (minColumnWidth + gap));
-        count = Math.max(1, count);
-        if (maxColumns > 0) count = Math.min(count, maxColumns);
-        return count;
     }
 
     /**

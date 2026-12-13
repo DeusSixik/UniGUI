@@ -1,6 +1,7 @@
 package dev.sixik.unigui.editor.ui;
 
 import dev.sixik.unigui.api.layout.LayoutContext;
+import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.DrawScope;
@@ -15,7 +16,9 @@ import dev.sixik.unigui.widgets.interaction.Button;
 
 import java.util.function.BooleanSupplier;
 
-/** Строка дерева папок: отступ по вложенности, стрелка, залитая папка и имя; выбранная залита на всю ширину. */
+/**
+ * Строка дерева папок: отступ по вложенности, стрелка, залитая папка и имя; выбранная залита на всю ширину.
+ */
 final class FolderRow extends Button {
     private static final float HEIGHT = 16.0f;
     private static final float INDENT = 11.0f;
@@ -29,20 +32,28 @@ final class FolderRow extends Button {
     private final int depth;
     private final BooleanSupplier selected;
     private final Button toggle;
+    private final ColorView tint;
+    /**
+     * Шрифт, которым рисует backend: раскладка его не знает, поэтому строка запоминает его при отрисовке.
+     */
+    private dev.sixik.unigui.api.text.FontFace face;
 
     /**
      * @param key      ключ папки
      * @param depth    вложенность
      * @param open     раскрыта ли папка; {@code null}, если раскрывать нечего
      * @param selected показана ли папка справа
+     * @param tint     цвет значка папки
      */
-    FolderRow(String key, int depth, Boolean open, BooleanSupplier selected) {
+    FolderRow(String key, int depth, Boolean open, BooleanSupplier selected, ColorView tint) {
         super(ContentTree.title(key));
+        this.tint = tint;
         this.depth = depth;
         this.selected = selected;
         flat(this);
         renderer(RENDERER);
-        layout(style -> style.widthPercent(100.0f).height(HEIGHT).flexShrink(0.0f));
+        // Ширину строка меряет сама: длинное имя глубокой папки расширяет дерево, и его можно прокрутить вбок.
+        layout(style -> style.height(HEIGHT).flexShrink(0.0f));
         toggle = open == null ? null : new Button("");
         if (toggle == null) return;
         flat(toggle);
@@ -62,7 +73,9 @@ final class FolderRow extends Button {
         button.focusable(false);
     }
 
-    /** @return стрелка или {@code null}, если вложенных папок нет */
+    /**
+     * @return стрелка или {@code null}, если вложенных папок нет
+     */
     Button toggle() {
         return toggle;
     }
@@ -71,22 +84,33 @@ final class FolderRow extends Button {
     public void measure(LayoutContext context) {
         super.measure(context);
         if (toggle != null) toggle.measure(context);
+        setDesiredSize(new dev.sixik.unigui.api.layout.LayoutSize(width(), HEIGHT));
+    }
+
+    /**
+     * @return ширина отступа, стрелки, значка и имени
+     */
+    float width() {
+        return 2.0f + depth * INDENT + ARROW + 4.0f + ICON + 4.0f
+                + TextEngine.measureLineWidth(RichText.plain(text()), face) + 8.0f;
     }
 
     @Override
     public void arrange(RectView bounds) {
         super.arrange(bounds);
-        if (toggle != null) toggle.arrange(new MutableRect(bounds.x() + 2.0f + depth * INDENT, bounds.y(), ARROW + 3.0f, bounds.height()));
+        if (toggle != null)
+            toggle.arrange(new MutableRect(bounds.x() + 2.0f + depth * INDENT, bounds.y(), ARROW + 3.0f, bounds.height()));
     }
 
     private void paint(DrawScope draw) {
+        syncFace(draw);
         RectView b = layoutBounds();
         boolean on = selected.getAsBoolean();
         if (on || hovered()) {
             draw.rectFilled(b.x(), b.y(), b.width(), b.height(), on ? EditorStyles.SELECTION_BLUE : EditorStyles.BG_HEADER);
         }
         float x = b.x() + 2.0f + depth * INDENT + ARROW + 4.0f;
-        EditorIcons.FOLDER.draw(draw, x, b.y() + (b.height() - ICON) * 0.5f, ICON, EditorStyles.FOLDER);
+        EditorIcons.FOLDER.draw(draw, x, b.y() + (b.height() - ICON) * 0.5f, ICON, tint);
         RichText name = RichText.plain(text());
         float left = x + ICON + 4.0f;
         float height = TextEngine.measureTextHeight(draw.context(), name);
@@ -98,5 +122,16 @@ final class FolderRow extends Button {
         } finally {
             draw.popClip();
         }
+    }
+
+    /**
+     * Первый замер идёт по приблизительной ширине символа; узнав шрифт, строка меряется заново.
+     */
+    private void syncFace(DrawScope draw) {
+        var backend = draw.context().backend();
+        var now = backend == null ? null : backend.defaultTextFace();
+        if (now == face) return;
+        face = now;
+        invalidate(dev.sixik.unigui.api.core.InvalidationFlags.LAYOUT);
     }
 }

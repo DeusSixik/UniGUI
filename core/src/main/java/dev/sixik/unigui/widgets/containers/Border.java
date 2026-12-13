@@ -56,6 +56,7 @@ public final class Border extends WidgetBase {
     private final MutableColor color = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
     private float thickness = 1.0f;
     private float radius;
+
     /**
      * Создаёт белую рамку толщиной {@code 1px} без скругления.
      */

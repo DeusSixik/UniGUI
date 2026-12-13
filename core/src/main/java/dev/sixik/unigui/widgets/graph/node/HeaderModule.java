@@ -66,6 +66,28 @@ public class HeaderModule implements NodeModule {
     }
 
     /**
+     * Шапка, цвет которой растворяется вправо: углы скруглены сплошными заплатками, середина — градиент.
+     */
+    private static void paintFade(DrawScope draw, NodeStyle style, float x, float y, float width, float height,
+                                  float radius, boolean open) {
+        MutableColor from = new MutableColor().set(style.header());
+        MutableColor body = style.body();
+        MutableColor to = new MutableColor(from.r() * 0.22f + body.r() * 0.78f, from.g() * 0.22f + body.g() * 0.78f,
+                from.b() * 0.22f + body.b() * 0.78f, from.a());
+        float cap = Math.min(radius * 2.0f, width * 0.5f);
+        draw.roundedRect(x, y, cap, height, radius, Paint.fill(from));
+        draw.roundedRect(x + width - cap, y, cap, height, radius, Paint.fill(to));
+        if (open) {
+            draw.rect(x, y + height - radius, radius, radius, Paint.fill(from));
+            draw.rect(x + width - radius, y + height - radius, radius, radius, Paint.fill(to));
+        }
+        draw.addRectFilledMultiColor(x + radius, y, width - radius * 2.0f, height, from, to, to, from);
+        // Светлая полоска по верхнему краю даёт шапке объём.
+        draw.rect(x + radius, y, width - radius * 2.0f, Math.max(1.0f, height * 0.06f),
+                Paint.fill(new MutableColor(1.0f, 1.0f, 1.0f, 0.10f)));
+    }
+
+    /**
      * @param text новое название
      * @return этот модуль
      */
@@ -208,26 +230,6 @@ public class HeaderModule implements NodeModule {
             glyph.draw(draw, context.x(x + style.padding()), screenY + (screenHeight - size) * 0.5f, size, style.title());
         }
         if (collapsible) paintArrow(context, x, y, width, height);
-    }
-
-    /** Шапка, цвет которой растворяется вправо: углы скруглены сплошными заплатками, середина — градиент. */
-    private static void paintFade(DrawScope draw, NodeStyle style, float x, float y, float width, float height,
-                                  float radius, boolean open) {
-        MutableColor from = new MutableColor().set(style.header());
-        MutableColor body = style.body();
-        MutableColor to = new MutableColor(from.r() * 0.22f + body.r() * 0.78f, from.g() * 0.22f + body.g() * 0.78f,
-                from.b() * 0.22f + body.b() * 0.78f, from.a());
-        float cap = Math.min(radius * 2.0f, width * 0.5f);
-        draw.roundedRect(x, y, cap, height, radius, Paint.fill(from));
-        draw.roundedRect(x + width - cap, y, cap, height, radius, Paint.fill(to));
-        if (open) {
-            draw.rect(x, y + height - radius, radius, radius, Paint.fill(from));
-            draw.rect(x + width - radius, y + height - radius, radius, radius, Paint.fill(to));
-        }
-        draw.addRectFilledMultiColor(x + radius, y, width - radius * 2.0f, height, from, to, to, from);
-        // Светлая полоска по верхнему краю даёт шапке объём.
-        draw.rect(x + radius, y, width - radius * 2.0f, Math.max(1.0f, height * 0.06f),
-                Paint.fill(new MutableColor(1.0f, 1.0f, 1.0f, 0.10f)));
     }
 
     private void paintArrow(NodePaintContext context, float x, float y, float width, float height) {

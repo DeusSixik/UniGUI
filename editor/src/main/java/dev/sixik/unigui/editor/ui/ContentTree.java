@@ -3,14 +3,7 @@ package dev.sixik.unigui.editor.ui;
 import dev.sixik.unigui.xaml.edit.GameAssets;
 import dev.sixik.unigui.xaml.project.Project;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
-import java.util.TreeMap;
+import java.util.*;
 
 /**
  * Папки обозревателя: слева файлы проекта, рядом ассеты игры. Ключ папки проекта — её путь ({@code components/}), ключ
@@ -19,12 +12,18 @@ import java.util.TreeMap;
  * <p>Ассетов игры тысячи, поэтому каждый их вид читается, когда его папку впервые открыли.</p>
  */
 final class ContentTree {
-    /** Корень файлов проекта. */
+    /**
+     * Корень файлов проекта.
+     */
     static final String PROJECT = "";
-    /** Корень ассетов игры. */
+    /**
+     * Корень ассетов игры.
+     */
     static final String GAME = "game:";
 
-    /** Папка вида в порядке показа. */
+    /**
+     * Папка вида в порядке показа.
+     */
     private static final Map<String, GameAssets.Kind> KINDS = new LinkedHashMap<>();
 
     static {
@@ -34,53 +33,13 @@ final class ContentTree {
         KINDS.put(GAME + "Items/", GameAssets.Kind.ITEM);
     }
 
-    /**
-     * Файл или ассет в папке.
-     *
-     * @param key   уникальное имя в обозревателе: путь файла или {@code asset.<вид>.<имя>}
-     * @param title подпись
-     * @param file  файл проекта или {@code null}
-     * @param asset ассет, который можно перетащить в поле, или {@code null}
-     */
-    record Item(String key, String title, Project.Entry file, Assets.Ref asset) {
-        private boolean matches(String query) {
-            String name = file != null ? file.path() : asset.id();
-            return name.toLowerCase(Locale.ROOT).contains(query);
-        }
-    }
-
-    private static final class Folder {
-        private final TreeMap<String, Folder> folders = new TreeMap<>();
-        private final List<Item> items = new ArrayList<>();
-    }
-
-    /** Ассеты вида и список, по которому они разложены: другой список означает, что ресурсы игры перечитаны. */
-    private record GameKind(List<String> source, Folder root) {
-    }
-
     private final Project project;
-    private Folder files = new Folder();
     private final Map<GameAssets.Kind, GameKind> game = new HashMap<>();
+    private Folder files = new Folder();
 
     ContentTree(Project project) {
         this.project = project;
         refresh();
-    }
-
-    /** Перечитывает файлы проекта. */
-    void refresh() {
-        Folder root = new Folder();
-        for (Project.Kind kind : List.of(Project.Kind.SCREEN, Project.Kind.COMPONENT, Project.Kind.STRUCT,
-                Project.Kind.SHADER)) at(root, kind.folder()); // папки документов видны и пустыми: с них начинается проект
-        for (String folder : project.folders()) at(root, folder);
-        for (Project.Entry entry : project.entries()) {
-            String path = entry.path();
-            String name = path.substring(path.lastIndexOf('/') + 1);
-            Assets.Ref asset = Assets.ofFile(path).orElse(null);
-            at(root, path.substring(0, path.lastIndexOf('/') + 1)).items.add(new Item(path,
-                    entry.kind().document() || asset != null ? entry.name() : name, entry, asset));
-        }
-        files = root;
     }
 
     private static Folder at(Folder root, String path) {
@@ -91,14 +50,6 @@ final class ContentTree {
         return folder;
     }
 
-    private Folder find(String key) {
-        if (!key.startsWith(GAME)) return walk(files, key);
-        for (Map.Entry<String, GameAssets.Kind> kind : KINDS.entrySet()) {
-            if (key.startsWith(kind.getKey())) return walk(assets(kind.getValue()), key.substring(kind.getKey().length()));
-        }
-        return null;
-    }
-
     private static Folder walk(Folder root, String path) {
         Folder folder = root;
         for (String part : path.split("/")) {
@@ -107,6 +58,83 @@ final class ContentTree {
             if (folder == null) return null;
         }
         return folder;
+    }
+
+    private static void sort(Folder folder) {
+        folder.items.sort(java.util.Comparator.comparing(Item::title));
+        folder.folders.values().forEach(ContentTree::sort);
+    }
+
+    /**
+     * {@code minecraft:textures/block/stone.png} лежит в {@code minecraft/block/}: папка вида уже названа выше.
+     */
+    private static String folderOf(String id) {
+        int colon = id.indexOf(':');
+        String space = colon < 0 ? "" : id.substring(0, colon + 1).replace(':', '/');
+        String path = id.substring(colon + 1);
+        for (String prefix : List.of("textures/", "shaders/")) {
+            if (path.startsWith(prefix)) path = path.substring(prefix.length());
+        }
+        return space + path.substring(0, path.lastIndexOf('/') + 1);
+    }
+
+    private static void search(Folder folder, String query, List<Item> found) {
+        for (Item item : folder.items) if (item.matches(query)) found.add(item);
+        for (Folder nested : folder.folders.values()) search(nested, query, found);
+    }
+
+    /**
+     * @return папка, в которой лежит эта; пусто у корней
+     */
+    static Optional<String> parent(String key) {
+        if (key.equals(PROJECT) || key.equals(GAME)) return Optional.empty();
+        int slash = key.lastIndexOf('/', key.length() - 2);
+        return Optional.of(slash >= 0 ? key.substring(0, slash + 1) : key.startsWith(GAME) ? GAME : PROJECT);
+    }
+
+    /**
+     * @return название папки для автора
+     */
+    static String title(String key) {
+        return switch (key) {
+            case PROJECT -> "Project";
+            case GAME -> "Game Assets";
+            case "screens/" -> "Scenes";
+            case "components/" -> "Widgets";
+            case "structs/" -> "Structs";
+            case "textures/" -> "Textures";
+            case "shaders/" -> "Shaders";
+            default ->
+                    key.substring(Math.max(key.lastIndexOf('/', key.length() - 2), key.indexOf(':')) + 1, key.length() - 1);
+        };
+    }
+
+    /**
+     * Перечитывает файлы проекта.
+     */
+    void refresh() {
+        Folder root = new Folder();
+        for (Project.Kind kind : List.of(Project.Kind.SCREEN, Project.Kind.COMPONENT, Project.Kind.STRUCT,
+                Project.Kind.SHADER))
+            at(root, kind.folder()); // папки документов видны и пустыми: с них начинается проект
+        for (String folder : project.folders()) at(root, folder);
+        for (Project.Entry entry : project.entries()) {
+            String path = entry.path();
+            String name = path.substring(path.lastIndexOf('/') + 1);
+            Assets.Ref asset = Assets.ofFile(path).orElse(null);
+            at(root, path.substring(0, path.lastIndexOf('/') + 1)).items.add(new Item(path,
+                    entry.document() || asset != null ? entry.name() : name, entry, asset));
+        }
+        files = root;
+    }
+
+    private Folder find(String key) {
+        if (!key.startsWith(GAME)) return walk(files, key);
+        for (Map.Entry<String, GameAssets.Kind> kind : KINDS.entrySet()) {
+            if (key.startsWith(kind.getKey()))
+                return walk(assets(kind.getValue()), key.substring(kind.getKey().length()));
+        }
+        return null;
     }
 
     private Folder assets(GameAssets.Kind kind) {
@@ -123,30 +151,18 @@ final class ContentTree {
         return root;
     }
 
-    private static void sort(Folder folder) {
-        folder.items.sort(java.util.Comparator.comparing(Item::title));
-        folder.folders.values().forEach(ContentTree::sort);
-    }
-
-    /** {@code minecraft:textures/block/stone.png} лежит в {@code minecraft/block/}: папка вида уже названа выше. */
-    private static String folderOf(String id) {
-        int colon = id.indexOf(':');
-        String space = colon < 0 ? "" : id.substring(0, colon + 1).replace(':', '/');
-        String path = id.substring(colon + 1);
-        for (String prefix : List.of("textures/", "shaders/")) {
-            if (path.startsWith(prefix)) path = path.substring(prefix.length());
-        }
-        return space + path.substring(0, path.lastIndexOf('/') + 1);
-    }
-
     // ------------------------------------------------------------------ чтение
 
-    /** @return {@code true}, если папка есть */
+    /**
+     * @return {@code true}, если папка есть
+     */
     boolean exists(String key) {
         return key.equals(GAME) || find(key) != null;
     }
 
-    /** @return ключи вложенных папок в порядке показа */
+    /**
+     * @return ключи вложенных папок в порядке показа
+     */
     List<String> folders(String key) {
         if (key.equals(GAME)) return List.copyOf(KINDS.keySet());
         Folder folder = find(key);
@@ -180,29 +196,29 @@ final class ContentTree {
         return found;
     }
 
-    private static void search(Folder folder, String query, List<Item> found) {
-        for (Item item : folder.items) if (item.matches(query)) found.add(item);
-        for (Folder nested : folder.folders.values()) search(nested, query, found);
+    /**
+     * Файл или ассет в папке.
+     *
+     * @param key   уникальное имя в обозревателе: путь файла или {@code asset.<вид>.<имя>}
+     * @param title подпись
+     * @param file  файл проекта или {@code null}
+     * @param asset ассет, который можно перетащить в поле, или {@code null}
+     */
+    record Item(String key, String title, Project.Entry file, Assets.Ref asset) {
+        private boolean matches(String query) {
+            String name = file != null ? file.path() : asset.id();
+            return name.toLowerCase(Locale.ROOT).contains(query);
+        }
     }
 
-    /** @return папка, в которой лежит эта; пусто у корней */
-    static Optional<String> parent(String key) {
-        if (key.equals(PROJECT) || key.equals(GAME)) return Optional.empty();
-        int slash = key.lastIndexOf('/', key.length() - 2);
-        return Optional.of(slash >= 0 ? key.substring(0, slash + 1) : key.startsWith(GAME) ? GAME : PROJECT);
+    private static final class Folder {
+        private final TreeMap<String, Folder> folders = new TreeMap<>();
+        private final List<Item> items = new ArrayList<>();
     }
 
-    /** @return название папки для автора */
-    static String title(String key) {
-        return switch (key) {
-            case PROJECT -> "Project";
-            case GAME -> "Game Assets";
-            case "screens/" -> "Scenes";
-            case "components/" -> "Widgets";
-            case "structs/" -> "Structs";
-            case "textures/" -> "Textures";
-            case "shaders/" -> "Shaders";
-            default -> key.substring(Math.max(key.lastIndexOf('/', key.length() - 2), key.indexOf(':')) + 1, key.length() - 1);
-        };
+    /**
+     * Ассеты вида и список, по которому они разложены: другой список означает, что ресурсы игры перечитаны.
+     */
+    private record GameKind(List<String> source, Folder root) {
     }
 }

@@ -56,38 +56,6 @@ final class CodeGoToBar {
         });
     }
 
-    VBox root() {
-        return root;
-    }
-
-    float height() {
-        return CodeSearchBar.PAD * 2.0f + CodeSearchBar.ROW;
-    }
-
-    String text() {
-        return field.text();
-    }
-
-    /**
-     * Очищает поле и ставит в него курсор.
-     */
-    void open() {
-        field.text("");
-        if (editor.uiContext() != null) editor.uiContext().focusManager().requestFocus(field);
-    }
-
-    boolean focusInside() {
-        return field.focused();
-    }
-
-    void status(String text, boolean failed) {
-        if (shownStatus.equals(text)) return;
-        shownStatus = text;
-        status.text(text);
-        status.color(failed ? editor.errorColor() : editor.lineNumberColor());
-        root.invalidate(InvalidationFlags.VISUAL);
-    }
-
     /**
      * @param text        набранное
      * @param currentLine строка каретки с единицы
@@ -119,5 +87,37 @@ final class CodeGoToBar {
         int a = value.indexOf(first);
         int b = value.indexOf(second);
         return a < 0 ? b : b < 0 ? a : Math.min(a, b);
+    }
+
+    VBox root() {
+        return root;
+    }
+
+    float height() {
+        return CodeSearchBar.PAD * 2.0f + CodeSearchBar.ROW;
+    }
+
+    String text() {
+        return field.text();
+    }
+
+    /**
+     * Очищает поле и ставит в него курсор.
+     */
+    void open() {
+        field.text("");
+        if (editor.uiContext() != null) editor.uiContext().focusManager().requestFocus(field);
+    }
+
+    boolean focusInside() {
+        return field.focused();
+    }
+
+    void status(String text, boolean failed) {
+        if (shownStatus.equals(text)) return;
+        shownStatus = text;
+        status.text(text);
+        status.color(failed ? editor.errorColor() : editor.lineNumberColor());
+        root.invalidate(InvalidationFlags.VISUAL);
     }
 }

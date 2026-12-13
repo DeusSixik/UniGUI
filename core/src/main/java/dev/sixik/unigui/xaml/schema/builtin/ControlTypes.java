@@ -1,10 +1,6 @@
 package dev.sixik.unigui.xaml.schema.builtin;
 
-import dev.sixik.unigui.api.event.CheckedChangedEvent;
-import dev.sixik.unigui.api.event.PointerEnteredEvent;
-import dev.sixik.unigui.api.event.PointerExitedEvent;
-import dev.sixik.unigui.api.event.SliderValueChangedEvent;
-import dev.sixik.unigui.api.event.TextChangedEvent;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.widget.CheckboxState;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.display.Separator;

@@ -169,8 +169,8 @@ public final class StyleEdits {
 
     private static String keyOf(UiNode style) {
         for (UiProperty property : style.properties()) {
-            if (property.name().local().equals("Key") && property.value() instanceof UiValue.Literal literal) {
-                return literal.text().trim();
+            if (property.name().local().equals("Key") && property.value() instanceof UiValue.Literal matchedLiteral1) {
+                return matchedLiteral1.text().trim();
             }
         }
         return "";

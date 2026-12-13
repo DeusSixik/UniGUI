@@ -1,6 +1,7 @@
 package dev.sixik.unigui.editor;
 
 import dev.sixik.unigui.api.editor.KeyBinding;
+
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -43,32 +44,44 @@ public final class EditorCommand {
         return new Builder(id);
     }
 
-    /** @return идентификатор */
+    /**
+     * @return идентификатор
+     */
     public String id() {
         return id;
     }
 
-    /** @return заголовок пункта меню */
+    /**
+     * @return заголовок пункта меню
+     */
     public String title() {
         return title;
     }
 
-    /** @return имя меню верхнего уровня или пустая строка, если команда не в меню */
+    /**
+     * @return имя меню верхнего уровня или пустая строка, если команда не в меню
+     */
     public String menu() {
         return menu;
     }
 
-    /** @return порядок внутри меню: меньшие выше, при равенстве — по порядку регистрации */
+    /**
+     * @return порядок внутри меню: меньшие выше, при равенстве — по порядку регистрации
+     */
     public int order() {
         return order;
     }
 
-    /** @return подпись сочетания клавиш для пункта меню или пустая строка */
+    /**
+     * @return подпись сочетания клавиш для пункта меню или пустая строка
+     */
     public String shortcut() {
         return shortcut;
     }
 
-    /** @return разобранное сочетание клавиш или {@code null}, если оно не задано */
+    /**
+     * @return разобранное сочетание клавиш или {@code null}, если оно не задано
+     */
     public KeyBinding binding() {
         return binding;
     }
@@ -93,7 +106,9 @@ public final class EditorCommand {
         return true;
     }
 
-    /** Билдер {@link EditorCommand}. */
+    /**
+     * Билдер {@link EditorCommand}.
+     */
     public static final class Builder {
         private final String id;
         private String title;
@@ -102,7 +117,8 @@ public final class EditorCommand {
         private String shortcut = "";
         private String shortcutLabel;
         private Predicate<EditorContext> enabled = context -> true;
-        private Consumer<EditorContext> action = context -> { };
+        private Consumer<EditorContext> action = context -> {
+        };
 
         private Builder(String id) {
             if (id == null || id.isBlank()) throw new IllegalArgumentException("command id must not be blank");
@@ -180,7 +196,9 @@ public final class EditorCommand {
             return this;
         }
 
-        /** @return готовая команда */
+        /**
+         * @return готовая команда
+         */
         public EditorCommand build() {
             return new EditorCommand(this);
         }

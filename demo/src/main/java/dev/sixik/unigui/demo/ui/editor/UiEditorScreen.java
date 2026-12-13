@@ -9,6 +9,8 @@ import dev.sixik.unigui.editor.UiEditorTheme;
 import dev.sixik.unigui.editor.XamlEditorDocument;
 import dev.sixik.unigui.editor.style.EditorIcons;
 import dev.sixik.unigui.editor.style.ToolButton;
+import dev.sixik.unigui.editor.ui.EditorApp;
+import dev.sixik.unigui.editor.ui.ProjectBrowser;
 import dev.sixik.unigui.editor.ui.UiEditor;
 import dev.sixik.unigui.impl.core.DefaultUIContext;
 import dev.sixik.unigui.xaml.edit.DocumentSource;
@@ -83,9 +85,25 @@ public final class UiEditorScreen {
     private UiEditorScreen() {
     }
 
-    /** Открывает редактор проекта демо. */
+    /** Пример-проект демо в библиотеке редактора. */
+    public static final ProjectBrowser.Example EXAMPLE = new ProjectBrowser.Example("demo", "Demo shop",
+            "Shop with item cards and a graph, a window with animations, a profile form and a shader",
+            UiEditorScreen::sampleProject);
+
+    /** Открывает библиотеку редактора: выбор или создание проекта. */
     public static void open() {
-        createProjectScreen().openGui();
+        dev.sixik.unigui.demo.mod.DemoShopMod.register();
+        createLibraryScreen(Path.of("config", "unigui")).openGui();
+    }
+
+    /**
+     * Открывает проект библиотеки сразу; если его нет, библиотеку с сообщением.
+     *
+     * @param project имя проекта в {@code config/unigui/projects}
+     */
+    public static void open(String project) {
+        dev.sixik.unigui.demo.mod.DemoShopMod.register();
+        createProjectScreen(Path.of("config", "unigui"), project).openGui();
     }
 
     /** @return редактор одного файла с экраном */
@@ -98,25 +116,46 @@ public final class UiEditorScreen {
         return screen("Widget Editor Demo", close -> single("product_card.xaml", COMPONENT_SAMPLE, close).root());
     }
 
-    /** @return редактор проекта: файлы, вкладки документов, проверка, сохранение и экспорт пака */
-    public static UniScreen createProjectScreen() {
-        return createProjectScreen(Path.of("config", "unigui"));
+    /**
+     * @param config папка настроек: проекты в {@code projects/}, готовые паки в {@code packs/}
+     * @return библиотека редактора
+     */
+    public static UniScreen createLibraryScreen(Path config) {
+        PackLibrary library = PackLibrary.open(config);
+        return screen("UniGUI Editor", close -> new EditorApp(library, java.util.List.of(EXAMPLE), LoadOptions.DEFAULT,
+                close).showBrowser().root());
     }
 
     /**
-     * @param config папка настроек библиотеки: проекты в {@code projects/}, готовые паки в {@code packs/}
-     * @return редактор проекта, сохранённого в этой папке, или примера, если его там ещё нет
+     * @param config  папка настроек
+     * @param project имя проекта
+     * @return редактор проекта библиотеки (или библиотека с сообщением, если проекта нет)
+     */
+    public static UniScreen createProjectScreen(Path config, String project) {
+        PackLibrary library = PackLibrary.open(config);
+        return screen("UniGUI Editor", close -> {
+            EditorApp app = new EditorApp(library, java.util.List.of(EXAMPLE), LoadOptions.DEFAULT, close);
+            app.open(project);
+            return app.root();
+        });
+    }
+
+    /**
+     * Проект примера: если его ещё нет в библиотеке, он добавляется.
+     *
+     * @param config папка настроек библиотеки
+     * @return редактор проекта {@code demo}
      */
     public static UniScreen createProjectScreen(Path config) {
         PackLibrary library = PackLibrary.open(config);
-        return screen("UI Editor Demo", close -> {
-            // Редактор проекта лежит в рамке: при переходе к другому проекту библиотеки он пересобирается на её месте.
-            dev.sixik.unigui.widgets.containers.Box host = new dev.sixik.unigui.widgets.containers.Box();
-            host.layout(style -> style.sizePercent(100.0f, 100.0f));
-            host.addChild(project(library, close, host).root());
-            host.applyQueuedMutations();
-            return host;
-        });
+        if (!library.projectNames().contains(EXAMPLE.id())) {
+            try {
+                library.addProject(sampleProject());
+            } catch (IOException failure) {
+                UniGuiRuntime.logger(UiEditorScreen.class).error("Cannot add the example project to {}", config, failure);
+            }
+        }
+        return createProjectScreen(config, EXAMPLE.id());
     }
 
     /** Шейдер проекта: его можно перетащить на фон виджета. */
@@ -182,55 +221,6 @@ public final class UiEditorScreen {
                 EditorSession.open(DocumentSource.memory(id, name, text)));
         return UiEditor.shell(document, LoadOptions.DEFAULT, UiEditorTheme.dark(),
                 builder -> builder.frame(frame -> frame.menuBarTrailing(owner -> closeButton(closeAction))));
-    }
-
-    /** @return сохранённый проект */
-    private static Project openProject(Path folder, Project sample) throws IOException {
-        Project saved = Project.open(folder);
-        // Если сохраняли отдельные документы, остальных файлов примера в папке нет, а документы на них ссылаются.
-        if (!saved.check().isEmpty()) {
-            for (Project.Entry entry : sample.entries()) {
-                if (!saved.has(entry.path())) saved.addResource(entry.path(), sample.bytes(entry.path()).orElseThrow());
-            }
-        }
-        return saved;
-    }
-
-    private static DocumentEditor project(PackLibrary library, Runnable closeAction,
-                                          dev.sixik.unigui.widgets.containers.Box host) {
-        Path folder = library.projects().resolve("demo");
-        Project project = sampleProject();
-        if (Files.isRegularFile(folder.resolve(PackManifest.FILE))) {
-            try {
-                project = openProject(folder, project);
-            } catch (IOException | RuntimeException failure) {
-                // Пример показать можно, а сохранять его поверх нечитаемого проекта нельзя.
-                UniGuiRuntime.logger(UiEditorScreen.class).error("Cannot open the project in {}", folder, failure);
-                folder = null;
-            }
-        }
-        if (folder == null) {
-            DocumentEditor editor = UiEditor.project(project, null,
-                    library.packs().resolve(project.manifest().id() + ".zip"), LoadOptions.DEFAULT, UiEditorTheme.dark(),
-                    builder -> builder.frame(frame -> frame.menuBarTrailing(owner -> closeButton(closeAction))));
-            UiEditor.openFirst(editor);
-            return editor;
-        }
-        return open(project, folder, library, closeAction, host);
-    }
-
-    /** Редактор проекта библиотеки, из которого можно перейти к другому её проекту. */
-    private static DocumentEditor open(Project project, Path folder, PackLibrary library, Runnable closeAction,
-                                       dev.sixik.unigui.widgets.containers.Box host) {
-        DocumentEditor editor = UiEditor.project(project, folder, library, LoadOptions.DEFAULT, UiEditorTheme.dark(),
-                builder -> builder.frame(frame -> frame.menuBarTrailing(owner -> closeButton(closeAction))),
-                (next, nextFolder) -> {
-                    host.clearChildren();
-                    host.addChild(open(next, nextFolder, library, closeAction, host).root());
-                    host.applyQueuedMutations();
-                });
-        UiEditor.openFirst(editor);
-        return editor;
     }
 
     private static ToolButton closeButton(Runnable closeAction) {

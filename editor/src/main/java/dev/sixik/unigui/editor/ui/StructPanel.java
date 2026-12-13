@@ -1,11 +1,11 @@
 package dev.sixik.unigui.editor.ui;
 
-import dev.sixik.unigui.editorkit.EditorWorkspace;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.ContextMenus;
 import dev.sixik.unigui.editor.EditorContext;
 import dev.sixik.unigui.editor.style.EditorStyles;
+import dev.sixik.unigui.editorkit.EditorWorkspace;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.ScrollView;
 import dev.sixik.unigui.widgets.containers.VBox;
@@ -30,7 +30,9 @@ import java.util.List;
  * {@code struct.menu.<имя>} стабильны для тестов.</p>
  */
 final class StructPanel extends SessionPanel {
-    /** Идентификатор панели. */
+    /**
+     * Идентификатор панели.
+     */
     static final String ID = "struct";
 
     private static final MutableColor PROBLEM = MutableColor.rgba255(235, 100, 100, 255);
@@ -39,6 +41,10 @@ final class StructPanel extends SessionPanel {
     private final Label problem = new Label("");
     private boolean syncing;
     private boolean applying;
+
+    private static boolean exists(UiNode root, String name) {
+        return root.children().stream().anyMatch(field -> name.equals(field.attributeText("Name", "")));
+    }
 
     @Override
     public String id() {
@@ -92,11 +98,14 @@ final class StructPanel extends SessionPanel {
                 if (!applying) rebuild();
             }
             case REVERTED -> rebuild();
-            default -> { }
+            default -> {
+            }
         }
     }
 
-    /** @return корень открытой структуры или {@code null} */
+    /**
+     * @return корень открытой структуры или {@code null}
+     */
     private UiNode struct() {
         UiNode root = session().map(session -> session.document().root()).orElse(null);
         return root != null && root.type().local().equals("Struct") ? root : null;
@@ -145,7 +154,8 @@ final class StructPanel extends SessionPanel {
         name.layout(style -> style.flexGrow(0.8f).flexShrink(1.0f).width(10.0f).minWidth(0.0f));
         name.onTextChanged(event -> {
             if (syncing || name.text().equals(current[0])) return;
-            if (commit(session, () -> StructEdits.renameField(session, current[0], name.text()))) current[0] = name.text();
+            if (commit(session, () -> StructEdits.renameField(session, current[0], name.text())))
+                current[0] = name.text();
         });
         Button menu = ContextMenus.button(context(), () -> List.of(
                 ContextMenus.Entry.of("Move up", () -> structural(session, () -> StructEdits.move(session, current[0], -1))),
@@ -171,11 +181,9 @@ final class StructPanel extends SessionPanel {
         structural(session, () -> StructEdits.addField(session, chosen, type));
     }
 
-    private static boolean exists(UiNode root, String name) {
-        return root.children().stream().anyMatch(field -> name.equals(field.attributeText("Name", "")));
-    }
-
-    /** Правка поля при вводе: панель не пересобирается, чтобы ввод не терял фокус. */
+    /**
+     * Правка поля при вводе: панель не пересобирается, чтобы ввод не терял фокус.
+     */
     private boolean commit(EditorSession session, java.util.function.BooleanSupplier edit) {
         applying = true;
         boolean done;
@@ -188,7 +196,9 @@ final class StructPanel extends SessionPanel {
         return done;
     }
 
-    /** Структурная правка меняет набор строк, поэтому панель пересобирается. */
+    /**
+     * Структурная правка меняет набор строк, поэтому панель пересобирается.
+     */
     private void structural(EditorSession session, java.util.function.BooleanSupplier edit) {
         boolean done = edit.getAsBoolean();
         report(session, done);

@@ -33,24 +33,6 @@ public final class UiNode implements UiContent {
     }
 
     /**
-     * @return библиотека проекта, которому принадлежит документ с этим корнем; {@code null} у остальных узлов
-     */
-    public Library library() {
-        return library;
-    }
-
-    /**
-     * Привязывает документ к проекту. Вызывается для корня.
-     *
-     * @param value библиотека или {@code null}
-     * @return этот узел
-     */
-    public UiNode library(Library value) {
-        this.library = value;
-        return this;
-    }
-
-    /**
      * Создаёт узел типа без namespace.
      *
      * @param typeName локальное имя типа
@@ -102,19 +84,19 @@ public final class UiNode implements UiContent {
     }
 
     private static boolean valueSame(UiValue left, UiValue right) {
-        if (left instanceof UiValue.Elements a && right instanceof UiValue.Elements b) {
-            return contentSame(a.content(), b.content());
+        if (left instanceof UiValue.Elements matchedElements1 && right instanceof UiValue.Elements matchedElements2) {
+            return contentSame(matchedElements1.content(), matchedElements2.content());
         }
-        if (left instanceof UiValue.Extension a && right instanceof UiValue.Extension b) {
-            if (!a.name().sameAs(b.name()) || a.positional().size() != b.positional().size()
-                    || !a.named().keySet().equals(b.named().keySet())) {
+        if (left instanceof UiValue.Extension matchedExtension3 && right instanceof UiValue.Extension matchedExtension4) {
+            if (!matchedExtension3.name().sameAs(matchedExtension4.name()) || matchedExtension3.positional().size() != matchedExtension4.positional().size()
+                    || !matchedExtension3.named().keySet().equals(matchedExtension4.named().keySet())) {
                 return false;
             }
-            for (int i = 0; i < a.positional().size(); i++) {
-                if (!valueSame(a.positional().get(i), b.positional().get(i))) return false;
+            for (int i = 0; i < matchedExtension3.positional().size(); i++) {
+                if (!valueSame(matchedExtension3.positional().get(i), matchedExtension4.positional().get(i))) return false;
             }
-            for (Map.Entry<String, UiValue> entry : a.named().entrySet()) {
-                if (!valueSame(entry.getValue(), b.named().get(entry.getKey()))) return false;
+            for (Map.Entry<String, UiValue> entry : matchedExtension3.named().entrySet()) {
+                if (!valueSame(entry.getValue(), matchedExtension4.named().get(entry.getKey()))) return false;
             }
             return true;
         }
@@ -122,9 +104,9 @@ public final class UiNode implements UiContent {
     }
 
     private static UiValue copyValue(UiValue value) {
-        if (value instanceof UiValue.Elements elements) {
-            List<UiContent> copy = new ArrayList<>(elements.content().size());
-            for (UiContent item : elements.content()) copy.add(item instanceof UiNode node ? node.copy() : item);
+        if (value instanceof UiValue.Elements matchedElements5) {
+            List<UiContent> copy = new ArrayList<>(matchedElements5.content().size());
+            for (UiContent item : matchedElements5.content()) copy.add(item instanceof UiNode node ? node.copy() : item);
             return new UiValue.Elements(copy);
         }
         return value;
@@ -133,6 +115,37 @@ public final class UiNode implements UiContent {
     private static UiName require(UiName type) {
         if (type == null) throw new IllegalArgumentException("node type must not be null");
         return type;
+    }
+
+    /**
+     * Находит точку в записи {@code Owner.Member}: владелец с большой буквы, одна точка, без префикса.
+     *
+     * @param name имя свойства
+     * @return позиция точки или {@code -1}, если это обычное имя
+     */
+    public static int ownerDot(String name) {
+        if (name == null || name.isEmpty() || !Character.isUpperCase(name.charAt(0)) || name.indexOf(':') >= 0)
+            return -1;
+        int dot = name.indexOf('.');
+        return dot > 0 && dot < name.length() - 1 && name.indexOf('.', dot + 1) < 0 ? dot : -1;
+    }
+
+    /**
+     * @return библиотека проекта, которому принадлежит документ с этим корнем; {@code null} у остальных узлов
+     */
+    public Library library() {
+        return library;
+    }
+
+    /**
+     * Привязывает документ к проекту. Вызывается для корня.
+     *
+     * @param value библиотека или {@code null}
+     * @return этот узел
+     */
+    public UiNode library(Library value) {
+        this.library = value;
+        return this;
     }
 
     /**
@@ -223,7 +236,9 @@ public final class UiNode implements UiContent {
      * @return свойство, если оно задано
      */
     public Optional<UiProperty> property(String name) {
-        return property(null, UiName.of(name));
+        int dot = ownerDot(name);
+        return dot < 0 ? property(null, UiName.of(name))
+                : property(UiName.of(name.substring(0, dot)), UiName.of(name.substring(dot + 1)));
     }
 
     /**
@@ -250,6 +265,12 @@ public final class UiNode implements UiContent {
      * @return текст или пусто, если атрибута нет или он задан вложенными элементами
      */
     public Optional<String> attributeText(String name) {
+        if (ownerDot(name) >= 0) {
+            // Owner.Member: attached-запись, например параметр шейдера Shader.Tint.
+            UiProperty found = property(name).orElse(null);
+            if (found == null || found.value() instanceof UiValue.Elements) return Optional.empty();
+            return Optional.of(MarkupExtensions.write(found.value()));
+        }
         for (UiProperty property : properties) {
             if (property.owner() == null && property.name().namespace().isEmpty()
                     && property.name().local().equals(name)) {
@@ -415,7 +436,7 @@ public final class UiNode implements UiContent {
     public String text() {
         StringBuilder builder = new StringBuilder();
         for (UiContent item : content) {
-            if (item instanceof UiContent.Text text) builder.append(text.value());
+            if (item instanceof Text matchedText6) builder.append(matchedText6.value());
         }
         return builder.toString();
     }

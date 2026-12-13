@@ -108,6 +108,9 @@ public final class ContractEdits {
      */
     public static Edit remove(UiNode componentRoot, String kind, String name) {
         return edit(componentRoot, "Remove " + kind.toLowerCase() + " " + name, items -> {
+            if (Renames.provided(componentRoot, name)) {
+                throw new IllegalArgumentException(Renames.providedReason(componentRoot, name));
+            }
             int index = indexOf(items, kind, name);
             if (index < 0) throw new IllegalArgumentException("No " + kind + " '" + name + "' in the contract.");
             items.remove(index);

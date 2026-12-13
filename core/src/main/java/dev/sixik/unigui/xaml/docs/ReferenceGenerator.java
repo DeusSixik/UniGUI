@@ -30,7 +30,7 @@ public final class ReferenceGenerator {
      * @param args первый аргумент — путь к выходному файлу, по умолчанию {@code XAML_WIDGET_REFERENCE.md}
      * @throws IOException если файл не записан
      */
-    public static void main(String[] args) throws IOException {
+    static void main(String[] args) throws IOException {
         Path output = args.length == 0 ? Path.of(DEFAULT_OUTPUT) : Path.of(args[0]);
         Schema schema = Xaml.defaultSchema();
         Path parent = output.toAbsolutePath().getParent();

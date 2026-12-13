@@ -56,6 +56,17 @@ class CodeLanguageTest {
         assertSame(second, CodeLanguages.get("test-script-a"));
     }
 
+    @Test
+    void glsl_marksDirectivesTypesBuiltinsAndCalls() {
+        assertSame(CodeLanguages.GLSL, CodeLanguages.forFileName("shaders/glow.fsh"));
+        assertEquals(List.of("#version:type.annotation", "150:number"), tokens(CodeLanguages.GLSL.tokenizer(), "#version 150"));
+        assertEquals(List.of("uniform:keyword", "vec4:type", ";:punctuation"),
+                tokens(CodeLanguages.GLSL.tokenizer(), "uniform vec4 Tint;"));
+        assertEquals(List.of("gl_FragColor:constant", "=:operator", "texture2D:function", "(:punctuation",
+                        ",:punctuation", "):punctuation", ";:punctuation", "// rgba:comment"),
+                tokens(CodeLanguages.GLSL.tokenizer(), "gl_FragColor = texture2D(Image, uv); // rgba"));
+    }
+
     // ------------------------------------------------------------------ JSON
 
     @Test

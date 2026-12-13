@@ -3,40 +3,12 @@ package dev.sixik.unigui.widgets.interaction;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.UIContext;
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.editor.CommandManager;
 import dev.sixik.unigui.api.editor.KeyBinding;
-import dev.sixik.unigui.api.event.Event;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.event.EventListener;
-import dev.sixik.unigui.api.event.EventPhase;
-import dev.sixik.unigui.api.event.EventSubscription;
-import dev.sixik.unigui.api.event.FocusGainedEvent;
-import dev.sixik.unigui.api.event.FocusLostEvent;
-import dev.sixik.unigui.api.event.KeyPressedEvent;
-import dev.sixik.unigui.api.event.PointerEvent;
-import dev.sixik.unigui.api.event.PointerExitedEvent;
-import dev.sixik.unigui.api.event.PointerMovedEvent;
-import dev.sixik.unigui.api.event.PointerPressedEvent;
-import dev.sixik.unigui.api.event.PointerReleasedEvent;
-import dev.sixik.unigui.api.event.ScrollEvent;
-import dev.sixik.unigui.api.event.TextChangedEvent;
-import dev.sixik.unigui.api.event.TextInputEvent;
-import dev.sixik.unigui.api.event.WidgetEvent;
-import dev.sixik.unigui.api.input.KeyCodes;
-import dev.sixik.unigui.api.input.KeyModifiers;
-import dev.sixik.unigui.api.input.MouseCursor;
-import dev.sixik.unigui.api.input.PointerButton;
-import dev.sixik.unigui.api.input.TextChange;
-import dev.sixik.unigui.api.input.TextEditorModel;
-import dev.sixik.unigui.api.input.TextHistory;
-import dev.sixik.unigui.api.input.TextLineIndex;
+import dev.sixik.unigui.api.input.*;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawScope;
@@ -56,11 +28,7 @@ import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Objects;
+import java.util.*;
 
 /**
  * Multiline editable text widget for editor surfaces and code-like inputs.
@@ -93,7 +61,14 @@ import java.util.Objects;
 @XamlWidget("TextArea")
 public class TextArea extends Box {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.TEXT_AREA;
-
+    /**
+     * Команда отмены последнего действия (по умолчанию Ctrl+Z).
+     */
+    public static final String COMMAND_UNDO = "text.undo";
+    /**
+     * Команда повтора отменённого действия (по умолчанию Ctrl+Y и Ctrl+Shift+Z).
+     */
+    public static final String COMMAND_REDO = "text.redo";
     protected static final float TEXT_PADDING = 4.0f;
     protected static final float APPROX_CHAR_WIDTH = TextEngine.APPROX_CHAR_WIDTH;
     private static final float SCROLLBAR_SIZE = 3.0f;
@@ -109,27 +84,6 @@ public class TextArea extends Box {
      * На сколько полоса под указателем толще обычной и насколько шире её область нажатия со стороны текста.
      */
     private static final float SCROLLBAR_GROWTH = 2.0f;
-
-    private final TextEditorModel editor = new TextEditorModel();
-    private final MutableColor textColor = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
-    private final MutableColor placeholderColor = new MutableColor(0.65f, 0.65f, 0.65f, 0.9f);
-    private final MutableColor caretColor = new MutableColor(0.25f, 0.78f, 1.0f, 1.0f);
-    private final MutableColor selectionColor = new MutableColor(0.29f, 0.62f, 1.0f, 0.35f);
-    private String placeholder = "";
-    private FontFace font;
-    private float pixelSize = TextRun.DEFAULT_PIXEL_SIZE;
-    private float explicitLineHeight;
-    private int visibleLines = 6;
-    private float scrollStep = 16.0f;
-    /**
-     * Команда отмены последнего действия (по умолчанию Ctrl+Z).
-     */
-    public static final String COMMAND_UNDO = "text.undo";
-    /**
-     * Команда повтора отменённого действия (по умолчанию Ctrl+Y и Ctrl+Shift+Z).
-     */
-    public static final String COMMAND_REDO = "text.redo";
-
     private static final float CARET_BLINK_PERIOD_SECONDS = 1.0f;
     private static final long MULTI_CLICK_NANOS = 400_000_000L;
     private static final float MULTI_CLICK_DISTANCE = 4.0f;
@@ -140,9 +94,22 @@ public class TextArea extends Box {
     private static final int SELECT_CHARS = 0;
     private static final int SELECT_WORDS = 1;
     private static final int SELECT_LINES = 2;
-
+    private final TextEditorModel editor = new TextEditorModel();
+    private final MutableColor textColor = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
+    private final MutableColor placeholderColor = new MutableColor(0.65f, 0.65f, 0.65f, 0.9f);
+    private final MutableColor caretColor = new MutableColor(0.25f, 0.78f, 1.0f, 1.0f);
+    private final MutableColor selectionColor = new MutableColor(0.29f, 0.62f, 1.0f, 0.35f);
     private final TextHistory history = new TextHistory();
     private final CommandManager editorCommands = new CommandManager();
+    private final TextLineIndex ownLines = new TextLineIndex();
+    private final ArrayList<LineLayout> lineLayouts = new ArrayList<>();
+    private final GlyphWidths glyphWidths = new GlyphWidths();
+    private String placeholder = "";
+    private FontFace font;
+    private float pixelSize = TextRun.DEFAULT_PIXEL_SIZE;
+    private float explicitLineHeight;
+    private int visibleLines = 6;
+    private float scrollStep = 16.0f;
     private int editDepth;
     private boolean applyingHistory;
     private float caretTime;
@@ -175,9 +142,6 @@ public class TextArea extends Box {
      */
     private boolean usingOwnLines;
     private String ownDisplayText = "";
-    private final TextLineIndex ownLines = new TextLineIndex();
-    private final ArrayList<LineLayout> lineLayouts = new ArrayList<>();
-    private final GlyphWidths glyphWidths = new GlyphWidths();
     private float measuredTextWidth;
     private boolean visualOnlyTextChanges;
     private boolean readOnly;
@@ -209,6 +173,37 @@ public class TextArea extends Box {
         applyComponentStyleDefaults(WidgetStyles.TextArea.DEFAULT);
     }
 
+    public TextArea(String text) {
+        this();
+        editor.silentText(normalizeEditableText(text));
+        editor.cursorIndex(text().length());
+        clearLineMetrics();
+    }
+
+    private static int charClass(int codePoint) {
+        if (Character.isLetterOrDigit(codePoint) || codePoint == '_') return 0;
+        if (codePoint == ' ' || codePoint == '\t') return 1;
+        return 2;
+    }
+
+    private static String normalizeEditableText(String text) {
+        if (text == null || text.isEmpty()) return "";
+        String normalizedBreaks = text.replace("\r\n", "\n").replace('\r', '\n');
+        StringBuilder builder = new StringBuilder(normalizedBreaks.length());
+        normalizedBreaks.codePoints()
+                .filter(codePoint -> codePoint == '\n' || codePoint == '\t' || TextEditorModel.isPrintable(codePoint))
+                .forEach(builder::appendCodePoint);
+        return builder.toString();
+    }
+
+    private static float clamp(float value, float min, float max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    private static int clamp(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
     /**
      * Возвращает стандартный стиль многострочного редактора, уступающий стилям темы и экземпляра.
      *
@@ -217,13 +212,6 @@ public class TextArea extends Box {
     @Override
     protected Style defaultStyle() {
         return WidgetStyles.TextArea.DEFAULT;
-    }
-
-    public TextArea(String text) {
-        this();
-        editor.silentText(normalizeEditableText(text));
-        editor.cursorIndex(text().length());
-        clearLineMetrics();
     }
 
     public TextEditorModel editorModel() {
@@ -1121,7 +1109,10 @@ public class TextArea extends Box {
         int first = splice.firstLine();
         boolean widestRemoved = false;
         for (int line = first, end = first + splice.oldLineCount(); line < end; line++) {
-            if (lineLayouts.get(line).width >= measuredTextWidth) widestRemoved = true;
+            if (lineLayouts.get(line).width >= measuredTextWidth) {
+                widestRemoved = true;
+                break;
+            }
         }
         lineLayouts.subList(first, first + splice.oldLineCount()).clear();
         TextLineIndex lines = editor.lines();
@@ -1899,12 +1890,6 @@ public class TextArea extends Box {
         return new int[]{start, end};
     }
 
-    private static int charClass(int codePoint) {
-        if (Character.isLetterOrDigit(codePoint) || codePoint == '_') return 0;
-        if (codePoint == ' ' || codePoint == '\t') return 1;
-        return 2;
-    }
-
     /**
      * Диапазон строки под позицией вместе с её переводом строки.
      *
@@ -2056,24 +2041,6 @@ public class TextArea extends Box {
 
     protected void resetDesiredCursorX() {
         desiredCursorXPixels = Float.NaN;
-    }
-
-    private static String normalizeEditableText(String text) {
-        if (text == null || text.isEmpty()) return "";
-        String normalizedBreaks = text.replace("\r\n", "\n").replace('\r', '\n');
-        StringBuilder builder = new StringBuilder(normalizedBreaks.length());
-        normalizedBreaks.codePoints()
-                .filter(codePoint -> codePoint == '\n' || codePoint == '\t' || TextEditorModel.isPrintable(codePoint))
-                .forEach(builder::appendCodePoint);
-        return builder.toString();
-    }
-
-    private static float clamp(float value, float min, float max) {
-        return Math.max(min, Math.min(max, value));
-    }
-
-    private static int clamp(int value, int min, int max) {
-        return Math.max(min, Math.min(max, value));
     }
 
     private enum ScrollDragAxis {

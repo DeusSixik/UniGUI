@@ -81,6 +81,8 @@ public final class ValueEditing {
      */
     public static String folderOf(String property) {
         String name = property.toLowerCase(Locale.ROOT);
+        // Параметр шейдера фона типа texture: Shader.Noise берёт картинку, а не шейдер.
+        if (name.startsWith("shader.")) return "textures/";
         if (name.contains("font")) return "fonts/";
         if (name.contains("shader")) return "shaders/";
         return GAME_ONLY.containsKey(name) ? "" : "textures/";
@@ -101,6 +103,20 @@ public final class ValueEditing {
             case "" -> java.util.Optional.ofNullable(GAME_ONLY.get(property.toLowerCase(Locale.ROOT)));
             default -> java.util.Optional.empty();
         };
+    }
+
+    /**
+     * Вид ассета свойства по его описанию в схеме, без инспектора: так его узнаёт и вход ноды {@code Widget.Set}.
+     *
+     * @param property имя свойства
+     * @param kind     вид значения из схемы
+     * @return вид ассета; пусто, если свойство не принимает ассет одним значением
+     */
+    public static java.util.Optional<GameAssets.Kind> assetOfProperty(String property, ValueKind kind) {
+        if (kind != ValueKind.RESOURCE_ID || property.equals("items") || property.equals("textures")) {
+            return java.util.Optional.empty();
+        }
+        return assetOf(property, new Resource(folderOf(property), List.of()));
     }
 
     /**

@@ -19,12 +19,13 @@ import dev.sixik.unigui.api.render.shaders.ShaderUniforms;
 import dev.sixik.unigui.api.style.StyleKeys;
 import dev.sixik.unigui.api.style.WidgetState;
 import dev.sixik.unigui.api.text.RichText;
-import dev.sixik.unigui.api.utils.reactive.*;
+import dev.sixik.unigui.api.utils.reactive.BindingData;
+import dev.sixik.unigui.api.utils.reactive.BindingKeys;
+import dev.sixik.unigui.api.utils.reactive.IntegerSignal;
+import dev.sixik.unigui.api.utils.reactive.SignalSubscription;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.ControlMetrics;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.widgets.WidgetStyles;
 import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.containers.LinearBox;
@@ -33,6 +34,8 @@ import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.feedback.Popup;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 import java.util.Collections;
@@ -90,6 +93,8 @@ public class ComboBox extends LinearBox {
      * Цвет подсветки строки при наведении.
      */
     private final MutableColor optionHoverBackground = new MutableColor(0.24f, 0.28f, 0.35f, 0.92f);
+    private final RichText defaultHeaderIndicatorClosed = DropDownBox.createHeaderArrow(false);
+    private final RichText defaultHeaderIndicatorOpened = DropDownBox.createHeaderArrow(true);
     private boolean customOptionHoverBackground;
     /**
      * Текстура подсветки строки при наведении.
@@ -111,8 +116,6 @@ public class ComboBox extends LinearBox {
     private boolean opened;
     private String placeholder = "Select...";
     private RichText richPlaceholder = RichText.plain(placeholder);
-    private final RichText defaultHeaderIndicatorClosed = DropDownBox.createHeaderArrow(false);
-    private final RichText defaultHeaderIndicatorOpened = DropDownBox.createHeaderArrow(true);
     private RichText headerIndicator = defaultHeaderIndicatorClosed;
     private boolean customHeaderIndicator;
     private DropDownMode dropDownMode = DropDownMode.OVERLAY;
@@ -178,6 +181,14 @@ public class ComboBox extends LinearBox {
 
         super.addChild(headerButton);
         updateHeaderText();
+    }
+
+    private static List<Integer> selectionList(int index) {
+        return index < 0 ? List.of() : List.of(index);
+    }
+
+    private static String normalize(String value) {
+        return value == null ? "" : value;
     }
 
     /**
@@ -764,40 +775,6 @@ public class ComboBox extends LinearBox {
         }
     }
 
-    private static final class ComboBoxOptionButton extends ToggleButton {
-        private ComboBoxOptionButton(RichText text) {
-            super(text);
-            addStyleClass(dev.sixik.unigui.api.style.StyleIds.Part.COMBO_BOX_OPTION);
-            applyComponentStyleDefaults(WidgetStyles.Selection.DROPDOWN_OPTION);
-        }
-
-        @Override
-        protected String styleType() {
-            return ToggleButton.STYLE_TYPE;
-        }
-
-        @Override
-        protected dev.sixik.unigui.api.style.Style defaultStyle() {
-            return WidgetStyles.Selection.DROPDOWN_OPTION;
-        }
-    }
-
-    private static final class ComboBoxOptionsHost extends Box {
-        private ComboBoxOptionsHost() {
-            applyComponentStyleDefaults(WidgetStyles.Selection.DROPDOWN_HOST);
-        }
-
-        @Override
-        protected String styleType() {
-            return Box.STYLE_TYPE;
-        }
-
-        @Override
-        protected dev.sixik.unigui.api.style.Style defaultStyle() {
-            return WidgetStyles.Selection.DROPDOWN_HOST;
-        }
-    }
-
     private void updateHeaderText() {
         RichText value = selectedItem().isEmpty() ? richPlaceholder : selectedRichItem();
         if (customHeaderIndicator) {
@@ -962,16 +939,42 @@ public class ComboBox extends LinearBox {
         return result;
     }
 
-    private static List<Integer> selectionList(int index) {
-        return index < 0 ? List.of() : List.of(index);
-    }
-
-    private static String normalize(String value) {
-        return value == null ? "" : value;
-    }
-
     public enum DropDownMode {
         INLINE,
         OVERLAY
+    }
+
+    private static final class ComboBoxOptionButton extends ToggleButton {
+        private ComboBoxOptionButton(RichText text) {
+            super(text);
+            addStyleClass(dev.sixik.unigui.api.style.StyleIds.Part.COMBO_BOX_OPTION);
+            applyComponentStyleDefaults(WidgetStyles.Selection.DROPDOWN_OPTION);
+        }
+
+        @Override
+        protected String styleType() {
+            return ToggleButton.STYLE_TYPE;
+        }
+
+        @Override
+        protected dev.sixik.unigui.api.style.Style defaultStyle() {
+            return WidgetStyles.Selection.DROPDOWN_OPTION;
+        }
+    }
+
+    private static final class ComboBoxOptionsHost extends Box {
+        private ComboBoxOptionsHost() {
+            applyComponentStyleDefaults(WidgetStyles.Selection.DROPDOWN_HOST);
+        }
+
+        @Override
+        protected String styleType() {
+            return Box.STYLE_TYPE;
+        }
+
+        @Override
+        protected dev.sixik.unigui.api.style.Style defaultStyle() {
+            return WidgetStyles.Selection.DROPDOWN_HOST;
+        }
     }
 }

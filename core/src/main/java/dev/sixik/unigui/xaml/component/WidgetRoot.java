@@ -1,12 +1,6 @@
 package dev.sixik.unigui.xaml.component;
 
-import dev.sixik.unigui.xaml.UiContent;
-import dev.sixik.unigui.xaml.UiDocument;
-import dev.sixik.unigui.xaml.UiName;
-import dev.sixik.unigui.xaml.UiNode;
-import dev.sixik.unigui.xaml.UiProperty;
-import dev.sixik.unigui.xaml.UiValue;
-import dev.sixik.unigui.xaml.XamlNamespaces;
+import dev.sixik.unigui.xaml.*;
 import dev.sixik.unigui.xaml.edit.Edit;
 import dev.sixik.unigui.xaml.edit.EditorSession;
 import dev.sixik.unigui.xaml.load.XamlLoadException;
@@ -48,7 +42,8 @@ public final class WidgetRoot {
      * @return {@code true}, если граф у документа есть или может появиться
      */
     public static boolean canHaveGraph(UiNode root) {
-        return root != null && (isComponent(root) || !root.type().local().equals("Struct"));
+        return root != null && (isComponent(root) || !root.type().local().equals("Struct")
+                && !dev.sixik.unigui.xaml.shader.ShaderGraphEdits.isShaderGraph(root));
     }
 
     /**
@@ -63,6 +58,12 @@ public final class WidgetRoot {
             return ComponentDefinition.parse("widget", UiDocument.of(root)).contract();
         }
         if (!canHaveGraph(root)) throw new XamlLoadException("<" + root.type().local() + "> cannot have a graph.");
+        if (root.library() != null && root.library().provided() != null) {
+            // Экран мода без своего контракта всё равно видит члены мода: в игре он оборачивается так же.
+            UiNode wrapped = root.copy();
+            wrap(wrapped, "Screen").apply();
+            return ComponentDefinition.parse("widget", UiDocument.of(wrapped)).contract();
+        }
         return Library.in(root.library(), Contract::empty);
     }
 
@@ -74,8 +75,8 @@ public final class WidgetRoot {
         if (!isComponent(root)) return Optional.empty();
         for (UiProperty property : root.properties()) {
             if (property.owner() == null && property.name().local().equals("Name")
-                    && property.value() instanceof UiValue.Literal literal && !literal.text().isBlank()) {
-                return Optional.of(Schema.name(literal.text().trim()));
+                    && property.value() instanceof UiValue.Literal matchedLiteral1 && !matchedLiteral1.text().isBlank()) {
+                return Optional.of(Schema.name(matchedLiteral1.text().trim()));
             }
         }
         return Optional.empty();
@@ -171,6 +172,17 @@ public final class WidgetRoot {
             this.body = new UiNode(type);
         }
 
+        private static void move(UiNode from, UiNode to) {
+            for (UiProperty property : List.copyOf(from.properties())) {
+                from.remove(property.owner(), property.name());
+                to.set(property);
+            }
+            for (UiContent item : List.copyOf(from.content())) {
+                from.remove(item);
+                to.add(item);
+            }
+        }
+
         @Override
         public String label() {
             return label;
@@ -207,17 +219,6 @@ public final class WidgetRoot {
             if (declared) root.removeNamespace(PREFIX);
             root.type(type);
             move(body, root);
-        }
-
-        private static void move(UiNode from, UiNode to) {
-            for (UiProperty property : List.copyOf(from.properties())) {
-                from.remove(property.owner(), property.name());
-                to.set(property);
-            }
-            for (UiContent item : List.copyOf(from.content())) {
-                from.remove(item);
-                to.add(item);
-            }
         }
     }
 }

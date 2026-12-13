@@ -299,7 +299,7 @@ final class GraphLogicTest {
     @Test
     void graphMistakesAreReportedWithPositionsBeforeAnythingRuns() {
         String go = "<Event Name=\"Go\" Direction=\"In\" Args=\"n:int\"/><Event Name=\"Out\" Direction=\"Out\"/>"
-                + "<Param Name=\"Title\" Type=\"string\"/>";
+                + "<Param Name=\"Title\" Type=\"string\"/><Param Name=\"Shown\" Type=\"widget:Label\"/>";
         assertRejected(go, "<Node Id=\"a\" Type=\"Nope.Thing\"/>", "Unknown node type 'Nope.Thing'");
         assertRejected(go, "<Node Id=\"a\" Type=\"Event.Missing\"/>", "does not declare");
         assertRejected(go, "<Node Id=\"a\" Type=\"Param.Get\" Name=\"Nope\"/>", "parameter 'Nope'");
@@ -316,8 +316,8 @@ final class GraphLogicTest {
         assertRejected(go, "<Node Id=\"a\" Type=\"Event.Go\"/><Node Id=\"b\" Type=\"Math.Add\"/>"
                 + "<Node Id=\"c\" Type=\"Math.Add\"/><Wire From=\"b.result\" To=\"c.a\"/>"
                 + "<Wire From=\"a.n\" To=\"c.a\"/>", "already has a wire");
-        assertRejected(go, "<Node Id=\"a\" Type=\"Event.Go\"/><Node Id=\"b\" Type=\"Param.Set\" Name=\"Title\"/>"
-                + "<Wire From=\"a.then\" To=\"b.exec\"/>", "value");
+        assertRejected(go, "<Node Id=\"a\" Type=\"Event.Go\"/><Node Id=\"b\" Type=\"Param.Set\" Name=\"Shown\"/>"
+                + "<Wire From=\"a.then\" To=\"b.exec\"/>", "value"); // у входа виджета нет поля на ноде
     }
 
     @Test

@@ -1,22 +1,13 @@
 package dev.sixik.unigui.widgets.interaction;
 
+import dev.sixik.unigui.api.backend.UniGuiLogger;
+import dev.sixik.unigui.api.backend.UniGuiRuntime;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.editor.KeyBinding;
-import dev.sixik.unigui.api.event.Event;
-import dev.sixik.unigui.api.event.EventPhase;
-import dev.sixik.unigui.api.event.FocusLostEvent;
-import dev.sixik.unigui.api.event.PointerEvent;
-import dev.sixik.unigui.api.event.PointerExitedEvent;
-import dev.sixik.unigui.api.event.PointerMovedEvent;
-import dev.sixik.unigui.api.event.PointerPressedEvent;
-import dev.sixik.unigui.api.event.ScrollEvent;
-import dev.sixik.unigui.api.input.KeyCodes;
-import dev.sixik.unigui.api.input.KeyModifiers;
-import dev.sixik.unigui.api.input.TextChange;
-import dev.sixik.unigui.api.input.TextEditorModel;
-import dev.sixik.unigui.api.input.TextHistory;
-import dev.sixik.unigui.api.input.TextLineIndex;
+import dev.sixik.unigui.api.event.*;
+import dev.sixik.unigui.api.input.*;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
@@ -25,43 +16,21 @@ import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.RenderContext;
+import dev.sixik.unigui.api.style.StyleKeys;
 import dev.sixik.unigui.api.text.FontFace;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.text.TextRun;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.text.TextEngine;
-import dev.sixik.unigui.impl.widget.WidgetBase;
-import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.feedback.Popup;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
 
-import dev.sixik.unigui.api.backend.UniGuiLogger;
-import dev.sixik.unigui.api.backend.UniGuiRuntime;
-import dev.sixik.unigui.api.style.StyleKeys;
-
+import java.util.*;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.IntConsumer;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.HashMap;
-import java.util.Comparator;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.TreeSet;
-import java.util.Arrays;
-
-import dev.sixik.unigui.api.input.PointerButton;
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
 
 /**
  * Code-oriented multiline editor built on top of {@link TextArea}.
@@ -95,112 +64,6 @@ import dev.sixik.unigui.api.docs.WikiSection;
 @XamlWidget("CodeEditor")
 public class CodeEditor extends TextArea {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.CODE_EDITOR;
-
-    private static final float GUTTER_PADDING = 6.0f;
-    private static final float GUTTER_MIN_WIDTH = 28.0f;
-    private static final float GUTTER_MARK = 2.0f;
-    private static final float DIAGNOSTIC_UNDERLINE_MIN_WIDTH = 4.0f;
-    /**
-     * Сколько указатель стоит на месте, прежде чем появится описание, с.
-     */
-    private static final float HOVER_DELAY = 0.45f;
-    /**
-     * За сколько секунд можно перевести указатель со слова в окно, чтобы оно не закрылось.
-     */
-    private static final float HOVER_GRACE = 0.3f;
-    private static final int DEFAULT_MAX_VISIBLE_COMPLETIONS = 8;
-
-    private final MutableColor lineNumberColor = new MutableColor(0.50f, 0.56f, 0.66f, 0.95f);
-    private final MutableColor gutterColor = new MutableColor(0.02f, 0.025f, 0.035f, 0.70f);
-    private final MutableColor diagnosticRowColor = new MutableColor(0.95f, 0.18f, 0.18f, 0.16f);
-    private final MutableColor errorColor = new MutableColor(1.0f, 0.25f, 0.25f, 0.92f);
-    private final MutableColor warningColor = new MutableColor(1.0f, 0.72f, 0.20f, 0.90f);
-    private final MutableColor infoColor = new MutableColor(0.32f, 0.68f, 1.0f, 0.85f);
-    private final MutableColor popupSelectionColor = new MutableColor(0.11f, 0.24f, 0.34f, 0.96f);
-    private final CodeCompletionList completionList = new CodeCompletionList(this, this::acceptRow);
-    private final CodePopup completionPopup = new CodePopup(completionList);
-    private final CodeHintView hintView = new CodeHintView(this, this::applyAction);
-    private final CodePopup hintPopup = new CodePopup(hintView);
-    private CodeHoverProvider hoverProvider = CodeHoverProvider.NONE;
-    private CodeActionProvider actionProvider = CodeActionProvider.NONE;
-    /**
-     * Самое серьёзное замечание каждой строки: им красятся строка и отметка у номера.
-     */
-    private final Map<Integer, Diagnostic> worstByLine = new HashMap<>();
-    private final MutableColor searchPanelColor = new MutableColor(0.11f, 0.12f, 0.15f, 1.0f);
-    private final MutableColor searchMatchColor = new MutableColor(0.90f, 0.70f, 0.24f, 0.30f);
-    private final MutableColor currentMatchColor = new MutableColor(1.0f, 0.60f, 0.16f, 0.62f);
-    /**
-     * Полоса поиска; создаётся, когда её открывают впервые.
-     */
-    private CodeSearchBar searchBar;
-    private boolean searchOpened;
-    private CodeGoToBar goToBar;
-    private boolean goToOpened;
-    private float goToOriginScroll;
-    /**
-     * Больше вхождений слова под кареткой не ищется.
-     */
-    private static final int OCCURRENCE_LIMIT = 5_000;
-    private boolean highlightOccurrences = true;
-    private final MutableColor occurrenceColor = new MutableColor(0.55f, 0.75f, 1.0f, 0.22f);
-    private long occurrenceKey = Long.MIN_VALUE;
-    private long occurrenceVersion = -1L;
-    private int[] occurrenceStarts = new int[16];
-    private int occurrenceCount;
-    private int occurrenceLength;
-    private CodeSearchQuery searchQuery = CodeSearchQuery.EMPTY;
-    private CodeSearch found;
-    private CodeSearchQuery foundQuery;
-    private long foundVersion = -1L;
-    /**
-     * Откуда ищется набираемый текст: совпадение уточняется на месте, а не убегает вперёд с каждой буквой.
-     */
-    private int searchOrigin;
-    private int matchStart = -1;
-    private int matchEnd = -1;
-    private String replaceProblem = "";
-    private IntConsumer caretListener;
-    private int reportedCaret = -1;
-    private int hintStart;
-    private int hintEnd;
-    /**
-     * Окно открыто с клавиатуры и живёт до следующей клавиши, а не пока указатель рядом.
-     */
-    private boolean hintPinned;
-    /**
-     * Указатель стоит на слове, к которому относится окно.
-     */
-    private boolean hintPointed;
-    private float hintGrace;
-    private float pointerX;
-    private float pointerY;
-    /**
-     * Сколько секунд указатель неподвижен; отрицательное — ждать нечего.
-     */
-    private float pointerRest = -1.0f;
-
-    private List<Diagnostic> diagnostics = List.of();
-    private String cleanText = "";
-    private boolean dirty;
-    private boolean lineNumbersVisible = true;
-    private String languageId = "";
-    private CodeLanguagePreset languagePreset = CodeLanguagePreset.NONE;
-    private int tabSize = 4;
-    private TabInputMode tabInputMode = TabInputMode.INSERT_TAB;
-    private TabStorageMode tabStorageMode = TabStorageMode.PRESERVE;
-    private CodeTokenizer tokenizer = CodeTokenizer.NONE;
-    private CodeValidator validator = CodeValidator.NONE;
-    private CompletionProvider completionProvider = CompletionProvider.NONE;
-    private OverlayLayer explicitCompletionOverlayLayer;
-    private List<CompletionItem> activeCompletionItems = List.of();
-    private int selectedCompletionIndex;
-    private int maxVisibleCompletionItems = DEFAULT_MAX_VISIBLE_COMPLETIONS;
-    /**
-     * Белая заливка: цвет раскрашенной строки целиком задают её фрагменты (бэкенды умножают цвета).
-     */
-    private static final MutableColor WHITE = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
-    private final LineTokenCache lineTokens = new LineTokenCache();
     /**
      * Переключает строчный (или блочный) комментарий у выделенных строк. Ctrl+/.
      */
@@ -260,11 +123,36 @@ public class CodeEditor extends TextArea {
     /**
      * Сворачивает все блоки. Ctrl+Alt+[.
      */
-    public static final String COMMAND_FOLD_ALL = "code.foldAll";
+    public static final String COMMAND_FOLD_ALL = "code.foldAll";    private final CodeCompletionList completionList = new CodeCompletionList(this, this::acceptRow);
     /**
      * Разворачивает все блоки. Ctrl+Alt+].
      */
-    public static final String COMMAND_UNFOLD_ALL = "code.unfoldAll";
+    public static final String COMMAND_UNFOLD_ALL = "code.unfoldAll";    private final CodePopup completionPopup = new CodePopup(completionList);
+    /**
+     * Задержка автопроверки по умолчанию после последней правки, мс.
+     */
+    public static final int DEFAULT_VALIDATION_DELAY_MS = 300;    private final CodeHintView hintView = new CodeHintView(this, this::applyAction);
+    private static final float GUTTER_PADDING = 6.0f;    private final CodePopup hintPopup = new CodePopup(hintView);
+    private static final float GUTTER_MIN_WIDTH = 28.0f;
+    private static final float GUTTER_MARK = 2.0f;
+    private static final float DIAGNOSTIC_UNDERLINE_MIN_WIDTH = 4.0f;
+    /**
+     * Сколько указатель стоит на месте, прежде чем появится описание, с.
+     */
+    private static final float HOVER_DELAY = 0.45f;
+    /**
+     * За сколько секунд можно перевести указатель со слова в окно, чтобы оно не закрылось.
+     */
+    private static final float HOVER_GRACE = 0.3f;
+    private static final int DEFAULT_MAX_VISIBLE_COMPLETIONS = 8;
+    /**
+     * Больше вхождений слова под кареткой не ищется.
+     */
+    private static final int OCCURRENCE_LIMIT = 5_000;
+    /**
+     * Белая заливка: цвет раскрашенной строки целиком задают её фрагменты (бэкенды умножают цвета).
+     */
+    private static final MutableColor WHITE = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
     /**
      * Ширина колонки стрелок сворачивания в полосе номеров.
      */
@@ -273,24 +161,106 @@ public class CodeEditor extends TextArea {
      * Сколько символов просматривать в каждую сторону при поиске парной скобки.
      */
     private static final int BRACKET_SCAN_LIMIT = 20_000;
-
+    private static final UniGuiLogger LOG = UniGuiRuntime.logger(CodeEditor.class);
+    private final MutableColor lineNumberColor = new MutableColor(0.50f, 0.56f, 0.66f, 0.95f);
+    private final MutableColor gutterColor = new MutableColor(0.02f, 0.025f, 0.035f, 0.70f);
+    private final MutableColor diagnosticRowColor = new MutableColor(0.95f, 0.18f, 0.18f, 0.16f);
+    private final MutableColor errorColor = new MutableColor(1.0f, 0.25f, 0.25f, 0.92f);
+    private final MutableColor warningColor = new MutableColor(1.0f, 0.72f, 0.20f, 0.90f);
+    private final MutableColor infoColor = new MutableColor(0.32f, 0.68f, 1.0f, 0.85f);
+    private final MutableColor popupSelectionColor = new MutableColor(0.11f, 0.24f, 0.34f, 0.96f);
+    /**
+     * Самое серьёзное замечание каждой строки: им красятся строка и отметка у номера.
+     */
+    private final Map<Integer, Diagnostic> worstByLine = new HashMap<>();
+    private final MutableColor searchPanelColor = new MutableColor(0.11f, 0.12f, 0.15f, 1.0f);
+    private final MutableColor searchMatchColor = new MutableColor(0.90f, 0.70f, 0.24f, 0.30f);
+    private final MutableColor currentMatchColor = new MutableColor(1.0f, 0.60f, 0.16f, 0.62f);
+    private final MutableColor occurrenceColor = new MutableColor(0.55f, 0.75f, 1.0f, 0.22f);
+    private final LineTokenCache lineTokens = new LineTokenCache();
     private final MutableColor currentLineColor = new MutableColor(1.0f, 1.0f, 1.0f, 0.045f);
     private final MutableColor bracketMatchColor = new MutableColor(0.55f, 0.75f, 1.0f, 0.55f);
+    /**
+     * Цвет текста, с которым построены раскрашенные строки: TextRun хранит снимок цвета.
+     */
+    private final MutableColor styledTextColor = new MutableColor(Float.NaN, Float.NaN, Float.NaN, Float.NaN);
+    /**
+     * Результат фоновой проверки, ждущий применения в {@link #tick}.
+     */
+    private final AtomicReference<ValidationResult> pendingValidation = new AtomicReference<>();
+    /**
+     * Первые строки свёрнутых блоков, с нуля.
+     */
+    private final TreeSet<Integer> collapsed = new TreeSet<>();
+    private final MutableColor foldMarkerColor = new MutableColor(1.0f, 1.0f, 1.0f, 0.10f);
+    private CodeHoverProvider hoverProvider = CodeHoverProvider.NONE;
+    private CodeActionProvider actionProvider = CodeActionProvider.NONE;
+    /**
+     * Полоса поиска; создаётся, когда её открывают впервые.
+     */
+    private CodeSearchBar searchBar;
+    private boolean searchOpened;
+    private CodeGoToBar goToBar;
+    private boolean goToOpened;
+    private float goToOriginScroll;
+    private boolean highlightOccurrences = true;
+    private long occurrenceKey = Long.MIN_VALUE;
+    private long occurrenceVersion = -1L;
+    private int[] occurrenceStarts = new int[16];
+    private int occurrenceCount;
+    private int occurrenceLength;
+    private CodeSearchQuery searchQuery = CodeSearchQuery.EMPTY;
+    private CodeSearch found;
+    private CodeSearchQuery foundQuery;
+    private long foundVersion = -1L;
+    /**
+     * Откуда ищется набираемый текст: совпадение уточняется на месте, а не убегает вперёд с каждой буквой.
+     */
+    private int searchOrigin;
+    private int matchStart = -1;
+    private int matchEnd = -1;
+    private String replaceProblem = "";
+    private IntConsumer caretListener;
+    private int reportedCaret = -1;
+    private int hintStart;
+    private int hintEnd;
+    /**
+     * Окно открыто с клавиатуры и живёт до следующей клавиши, а не пока указатель рядом.
+     */
+    private boolean hintPinned;
+    /**
+     * Указатель стоит на слове, к которому относится окно.
+     */
+    private boolean hintPointed;
+    private float hintGrace;
+    private float pointerX;
+    private float pointerY;
+    /**
+     * Сколько секунд указатель неподвижен; отрицательное — ждать нечего.
+     */
+    private float pointerRest = -1.0f;
+    private List<Diagnostic> diagnostics = List.of();
+    private String cleanText = "";
+    private boolean dirty;
+    private boolean lineNumbersVisible = true;
+    private String languageId = "";
+    private CodeLanguagePreset languagePreset = CodeLanguagePreset.NONE;
+    private int tabSize = 4;
+    private TabInputMode tabInputMode = TabInputMode.INSERT_TAB;
+    private TabStorageMode tabStorageMode = TabStorageMode.PRESERVE;
+    private CodeTokenizer tokenizer = CodeTokenizer.NONE;
+    private CodeValidator validator = CodeValidator.NONE;
+    private CompletionProvider completionProvider = CompletionProvider.NONE;
+    private OverlayLayer explicitCompletionOverlayLayer;
+    private List<CompletionItem> activeCompletionItems = List.of();
+    private int selectedCompletionIndex;
+    private int maxVisibleCompletionItems = DEFAULT_MAX_VISIBLE_COMPLETIONS;
     private CodeEditingRules editingRules = CodeEditingRules.DEFAULT;
     private boolean autoIndent = true;
     private boolean autoClosePairs = true;
     private long bracketCacheVersion = -1;
     private int bracketCacheCursor = -1;
     private int[] bracketMatch;
-    /**
-     * Цвет текста, с которым построены раскрашенные строки: TextRun хранит снимок цвета.
-     */
-    private final MutableColor styledTextColor = new MutableColor(Float.NaN, Float.NaN, Float.NaN, Float.NaN);
-    private static final UniGuiLogger LOG = UniGuiRuntime.logger(CodeEditor.class);
-    /**
-     * Задержка автопроверки по умолчанию после последней правки, мс.
-     */
-    public static final int DEFAULT_VALIDATION_DELAY_MS = 300;
     private CodeLanguage language = CodeLanguages.PLAIN;
     /**
      * Тема, заданная явно; {@code null} — тема из стилей.
@@ -311,10 +281,6 @@ public class CodeEditor extends TextArea {
      */
     private float validationCountdown = -1.0f;
     private Executor validationExecutor;
-    /**
-     * Результат фоновой проверки, ждущий применения в {@link #tick}.
-     */
-    private final AtomicReference<ValidationResult> pendingValidation = new AtomicReference<>();
     private long validatedVersion = -1L;
     private long loggedTokenizerFailureVersion = -1L;
     private FoldingProvider foldingProvider = FoldingProvider.INDENT;
@@ -323,10 +289,6 @@ public class CodeEditor extends TextArea {
      */
     private int[] foldEnds = new int[0];
     private boolean foldsDirty = true;
-    /**
-     * Первые строки свёрнутых блоков, с нуля.
-     */
-    private final TreeSet<Integer> collapsed = new TreeSet<>();
     /**
      * Строка текста для каждой строки экрана; {@code null}, пока ничего не свёрнуто.
      */
@@ -342,16 +304,91 @@ public class CodeEditor extends TextArea {
      */
     private boolean steppingOverFolds;
     private boolean gutterHovered;
-    private final MutableColor foldMarkerColor = new MutableColor(1.0f, 1.0f, 1.0f, 0.10f);
-
     public CodeEditor() {
         initializeCodeEditor();
     }
-
     public CodeEditor(String text) {
         super(text);
         cleanText = text();
         initializeCodeEditor();
+    }
+
+    private static CodeTokenizer documentTokenizer(CodeLineTokenizer lineTokenizer) {
+        if (lineTokenizer == null) return CodeTokenizer.NONE;
+        if (lineTokenizer instanceof CodeTokenizer tokenizer) return tokenizer;
+        return new LineTokenizerAdapter(lineTokenizer);
+    }
+
+    private static boolean wordChar(char c) {
+        return Character.isLetterOrDigit(c) || c == '_';
+    }
+
+    private static ColorView markColor(ColorView color) {
+        return new MutableColor(color.r(), color.g(), color.b(), 0.9f);
+    }
+
+    private static String lineOf(String text, int[] starts, int line) {
+        return text.substring(starts[line], line + 1 < starts.length ? starts[line + 1] - 1 : text.length());
+    }
+
+    private static int newlines(String text, int from, int to) {
+        int count = 0;
+        for (int i = from; i < to; i++) if (text.charAt(i) == '\n') count++;
+        return count;
+    }
+
+    private static int mapPosition(int line, int column, List<LineChange> changes, int[] newStarts) {
+        int index = Math.max(0, Math.min(line, changes.size() - 1));
+        LineChange change = changes.get(index);
+        int mapped = column >= change.oldPrefix()
+                ? column - change.oldPrefix() + change.newPrefix()
+                : Math.min(column, change.newPrefix());
+        return newStarts[index] + Math.max(0, Math.min(mapped, change.text().length()));
+    }
+
+    private static String leadingWhitespace(String line) {
+        int end = 0;
+        while (end < line.length() && (line.charAt(end) == ' ' || line.charAt(end) == '\t')) end++;
+        return line.substring(0, end);
+    }
+
+    private static int scan(String value, int from, char self, char target, int step) {
+        int depth = 0;
+        int limit = step > 0 ? Math.min(value.length(), from + BRACKET_SCAN_LIMIT) : Math.max(-1, from - BRACKET_SCAN_LIMIT);
+        for (int i = from + step; i != limit; i += step) {
+            char c = value.charAt(i);
+            if (c == self) {
+                depth++;
+            } else if (c == target) {
+                if (depth == 0) return i;
+                depth--;
+            }
+        }
+        return -1;
+    }
+
+    private static List<CodeDiagnostic> validate(CodeValidator validator, String text, String languageId) {
+        if (validator == CodeValidator.NONE) return List.of();
+        try {
+            List<CodeDiagnostic> diagnostics = validator.validate(new CodeValidationContext(text, languageId));
+            if (diagnostics == null || diagnostics.isEmpty()) return List.of();
+            List<CodeDiagnostic> normalized = new ArrayList<>(diagnostics.size());
+            for (CodeDiagnostic diagnostic : diagnostics) {
+                if (diagnostic != null) normalized.add(diagnostic);
+            }
+            return List.copyOf(normalized);
+        } catch (RuntimeException ignored) {
+            return List.of();
+        }
+    }
+
+    private static List<Diagnostic> normalizeDiagnostics(List<Diagnostic> diagnostics) {
+        if (diagnostics == null || diagnostics.isEmpty()) return List.of();
+        List<Diagnostic> normalized = new ArrayList<>(diagnostics.size());
+        for (Diagnostic diagnostic : diagnostics) {
+            if (diagnostic != null) normalized.add(diagnostic);
+        }
+        return List.copyOf(normalized);
     }
 
     private void initializeCodeEditor() {
@@ -568,12 +605,6 @@ public class CodeEditor extends TextArea {
         foldingProvider(language.foldingProvider());
         validator(language.validator());
         return this;
-    }
-
-    private static CodeTokenizer documentTokenizer(CodeLineTokenizer lineTokenizer) {
-        if (lineTokenizer == null) return CodeTokenizer.NONE;
-        if (lineTokenizer instanceof CodeTokenizer tokenizer) return tokenizer;
-        return new LineTokenizerAdapter(lineTokenizer);
     }
 
     /**
@@ -1501,10 +1532,6 @@ public class CodeEditor extends TextArea {
         return text.substring(start, end);
     }
 
-    private static boolean wordChar(char c) {
-        return Character.isLetterOrDigit(c) || c == '_';
-    }
-
     private void renderOccurrences(DrawScope draw) {
         if (!focused() || !highlightOccurrences || occurrenceColor.a() <= 0.0f) return;
         int[] starts = occurrences();
@@ -1569,10 +1596,6 @@ public class CodeEditor extends TextArea {
             float caret = y + (int) (rowOfLine(lines.lineOf(cursorIndex())) * scale);
             draw.rect(x, caret, width, 1.0f, Paint.fill(markColor(textColor())));
         }
-    }
-
-    private static ColorView markColor(ColorView color) {
-        return new MutableColor(color.r(), color.g(), color.b(), 0.9f);
     }
 
     /**
@@ -1888,16 +1911,6 @@ public class CodeEditor extends TextArea {
         collapsed.addAll(moved);
     }
 
-    private static String lineOf(String text, int[] starts, int line) {
-        return text.substring(starts[line], line + 1 < starts.length ? starts[line + 1] - 1 : text.length());
-    }
-
-    private static int newlines(String text, int from, int to) {
-        int count = 0;
-        for (int i = from; i < to; i++) if (text.charAt(i) == '\n') count++;
-        return count;
-    }
-
     /**
      * @return строка с нуля, по стрелке или многоточию которой пришёлся щелчок, или {@code -1}
      */
@@ -1968,7 +1981,6 @@ public class CodeEditor extends TextArea {
     private float foldMarkerWidth() {
         return TextEngine.measureLineWidth("...") + 6.0f;
     }
-
 
     /**
      * Открывает полосу поиска над текстом и ставит в неё курсор.
@@ -2636,12 +2648,6 @@ public class CodeEditor extends TextArea {
     }
 
     /**
-     * Новый текст строки и границы её неизменного начала до и после правки.
-     */
-    private record LineChange(String text, int oldPrefix, int newPrefix) {
-    }
-
-    /**
      * Заменяет строки {@code first..last} одной правкой и переносит выделение по колонкам: позиции после
      * изменённого начала строки сдвигаются вместе с текстом.
      */
@@ -2672,15 +2678,6 @@ public class CodeEditor extends TextArea {
                 editorModel().select(newAnchor, newFocus);
             }
         });
-    }
-
-    private static int mapPosition(int line, int column, List<LineChange> changes, int[] newStarts) {
-        int index = Math.max(0, Math.min(line, changes.size() - 1));
-        LineChange change = changes.get(index);
-        int mapped = column >= change.oldPrefix()
-                ? column - change.oldPrefix() + change.newPrefix()
-                : Math.min(column, change.newPrefix());
-        return newStarts[index] + Math.max(0, Math.min(mapped, change.text().length()));
     }
 
     private List<String> lineTexts(int first, int last) {
@@ -2843,12 +2840,6 @@ public class CodeEditor extends TextArea {
         applyLineChanges(range[0], range[1], changes);
     }
 
-    private static String leadingWhitespace(String line) {
-        int end = 0;
-        while (end < line.length() && (line.charAt(end) == ' ' || line.charAt(end) == '\t')) end++;
-        return line.substring(0, end);
-    }
-
     /**
      * Находит скобку у каретки (справа, иначе слева) и её пару.
      *
@@ -2884,21 +2875,6 @@ public class CodeEditor extends TextArea {
             }
         }
         return null;
-    }
-
-    private static int scan(String value, int from, char self, char target, int step) {
-        int depth = 0;
-        int limit = step > 0 ? Math.min(value.length(), from + BRACKET_SCAN_LIMIT) : Math.max(-1, from - BRACKET_SCAN_LIMIT);
-        for (int i = from + step; i != limit; i += step) {
-            char c = value.charAt(i);
-            if (c == self) {
-                depth++;
-            } else if (c == target) {
-                if (depth == 0) return i;
-                depth--;
-            }
-        }
-        return -1;
     }
 
     @Override
@@ -3156,9 +3132,6 @@ public class CodeEditor extends TextArea {
         codeDiagnostics(result.diagnostics());
     }
 
-    private record ValidationResult(CodeValidator validator, long version, List<CodeDiagnostic> diagnostics) {
-    }
-
     /**
      * Токены строки для отрисовки: построчный токенизатор разбирает только недостающие строки, токенизатор
      * документа целиком перезапускается после правки.
@@ -3228,21 +3201,6 @@ public class CodeEditor extends TextArea {
 
     private List<CodeDiagnostic> safeValidate() {
         return validate(validator, text(), languageId);
-    }
-
-    private static List<CodeDiagnostic> validate(CodeValidator validator, String text, String languageId) {
-        if (validator == CodeValidator.NONE) return List.of();
-        try {
-            List<CodeDiagnostic> diagnostics = validator.validate(new CodeValidationContext(text, languageId));
-            if (diagnostics == null || diagnostics.isEmpty()) return List.of();
-            List<CodeDiagnostic> normalized = new ArrayList<>(diagnostics.size());
-            for (CodeDiagnostic diagnostic : diagnostics) {
-                if (diagnostic != null) normalized.add(diagnostic);
-            }
-            return List.copyOf(normalized);
-        } catch (RuntimeException ignored) {
-            return List.of();
-        }
     }
 
     private String convertLeadingSpacesToTabs(String value) {
@@ -3319,15 +3277,6 @@ public class CodeEditor extends TextArea {
         lineTokens.invalidate();
     }
 
-    private static List<Diagnostic> normalizeDiagnostics(List<Diagnostic> diagnostics) {
-        if (diagnostics == null || diagnostics.isEmpty()) return List.of();
-        List<Diagnostic> normalized = new ArrayList<>(diagnostics.size());
-        for (Diagnostic diagnostic : diagnostics) {
-            if (diagnostic != null) normalized.add(diagnostic);
-        }
-        return List.copyOf(normalized);
-    }
-
     public enum TabInputMode {
         INSERT_TAB,
         INSERT_SPACES
@@ -3343,6 +3292,15 @@ public class CodeEditor extends TextArea {
         ERROR,
         WARNING,
         INFO
+    }
+
+    /**
+     * Новый текст строки и границы её неизменного начала до и после правки.
+     */
+    private record LineChange(String text, int oldPrefix, int newPrefix) {
+    }
+
+    private record ValidationResult(CodeValidator validator, long version, List<CodeDiagnostic> diagnostics) {
     }
 
     public record Diagnostic(Severity severity,
@@ -3362,14 +3320,6 @@ public class CodeEditor extends TextArea {
             message = message == null ? "" : message.trim();
         }
 
-        public boolean hasLocation() {
-            return line >= 1 && column >= 1;
-        }
-
-        public boolean hasRange() {
-            return hasLocation() && endLine >= line && (endLine > line || endColumn > column);
-        }
-
         public static Diagnostic from(CodeDiagnostic diagnostic) {
             if (diagnostic == null) return new Diagnostic(Severity.ERROR, 1, 1, "");
             return new Diagnostic(
@@ -3380,5 +3330,21 @@ public class CodeEditor extends TextArea {
                     diagnostic.endColumn(),
                     diagnostic.message());
         }
+
+        public boolean hasLocation() {
+            return line >= 1 && column >= 1;
+        }
+
+        public boolean hasRange() {
+            return hasLocation() && endLine >= line && (endLine > line || endColumn > column);
+        }
     }
+
+
+
+
+
+
+
+
 }

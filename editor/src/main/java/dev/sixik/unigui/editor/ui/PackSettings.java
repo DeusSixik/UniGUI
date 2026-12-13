@@ -32,7 +32,9 @@ final class PackSettings extends LinearBox {
     private static final float HEIGHT = 250.0f;
 
     private final EditorContext context;
-    /** Применяет паспорт; возвращает причину отказа или пустую строку. */
+    /**
+     * Применяет паспорт; возвращает причину отказа или пустую строку.
+     */
     private final java.util.function.Function<PackManifest, String> applier;
     private final FlatField namespace;
     private final FlatField name;
@@ -125,7 +127,8 @@ final class PackSettings extends LinearBox {
     }
 
     private FlatField field(String id, String text) {
-        FlatField field = new FlatField(text, next -> { }).boxed();
+        FlatField field = new FlatField(text, next -> {
+        }).boxed();
         field.id(id);
         field.layout(style -> style.widthPercent(100.0f).flexGrow(0.0f).flexShrink(0.0f));
         field.onTextChanged(event -> check());
@@ -147,7 +150,9 @@ final class PackSettings extends LinearBox {
         window.position(Math.max(0.0f, (area.width() - WIDTH) * 0.5f), Math.max(0.0f, (area.height() - HEIGHT) * 0.4f));
     }
 
-    /** @return причина, по которой применить нельзя, или пустая строка */
+    /**
+     * @return причина, по которой применить нельзя, или пустая строка
+     */
     private String reason() {
         String id = namespace.text().trim();
         if (!PackManifest.validId(id)) {

@@ -1,23 +1,15 @@
 package dev.sixik.unigui.widgets.containers;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.layout.Alignment;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.layout.LayoutSize;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.impl.layout.SlotLayout;
 import dev.sixik.unigui.impl.layout.v3.LayoutV3StackAdapter;
+import dev.sixik.unigui.xaml.XamlWidget;
 
 /**
  * Stack/overlay контейнер, который раскладывает детей в одном общем слоте.
@@ -64,25 +56,6 @@ import dev.sixik.unigui.impl.layout.v3.LayoutV3StackAdapter;
 public final class StackPanel extends PanelWidget {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.STACK_PANEL;
 
-    @Override
-    public void measure(LayoutContext context) {
-        if (visibility() == Visibility.COLLAPSED) {
-            setDesiredSize(LayoutSize.ZERO);
-            return;
-        }
-        applyQueuedMutations();
-        LayoutSize measured = LayoutV3StackAdapter.measure(children(), context, layoutStyle());
-        setDesiredSize(resolveDesiredSize(context, measured.width(), measured.height()));
-    }
-
-    @Override
-    public void arrange(RectView bounds) {
-        mutableLayoutBounds().set(bounds);
-        if (visibility() == Visibility.COLLAPSED) return;
-        applyQueuedMutations();
-        LayoutV3StackAdapter.arrange(children(), bounds, layoutStyle());
-    }
-
     /**
      * Раскладывает один виджет внутри заданного slot'а по его layout constraints.
      *
@@ -90,10 +63,10 @@ public final class StackPanel extends PanelWidget {
      * При {@link Alignment#STRETCH} и auto preferred-size ребёнок растягивается
      * на доступную внутреннюю область.</p>
      *
-     * @param child виджет, который нужно расположить
-     * @param slotX x-координата slot'а
-     * @param slotY y-координата slot'а
-     * @param slotWidth ширина slot'а
+     * @param child      виджет, который нужно расположить
+     * @param slotX      x-координата slot'а
+     * @param slotY      y-координата slot'а
+     * @param slotWidth  ширина slot'а
      * @param slotHeight высота slot'а
      */
     @WikiMethod(order = 10, title = "<key:stack.panel.method.arrange_child.title>", summary = "<key:stack.panel.method.arrange_child.summary>")
@@ -112,7 +85,7 @@ public final class StackPanel extends PanelWidget {
      * <p>В результат включается horizontal margin. Если preferred width равен
      * auto и measured width ещё неизвестен, используется {@code fallback}.</p>
      *
-     * @param child виджет для расчёта
+     * @param child    виджет для расчёта
      * @param fallback ширина на случай отсутствующего measured-size
      * @return предпочитаемая ширина вместе с margin
      */
@@ -126,11 +99,30 @@ public final class StackPanel extends PanelWidget {
      * <p>В результат включается vertical margin. Если preferred height равен
      * auto и measured height ещё неизвестен, используется {@code fallback}.</p>
      *
-     * @param child виджет для расчёта
+     * @param child    виджет для расчёта
      * @param fallback высота на случай отсутствующего measured-size
      * @return предпочитаемая высота вместе с margin
      */
     public static float preferredHeight(Widget child, float fallback) {
         return SlotLayout.preferredHeight(child, fallback);
+    }
+
+    @Override
+    public void measure(LayoutContext context) {
+        if (visibility() == Visibility.COLLAPSED) {
+            setDesiredSize(LayoutSize.ZERO);
+            return;
+        }
+        applyQueuedMutations();
+        LayoutSize measured = LayoutV3StackAdapter.measure(children(), context, layoutStyle());
+        setDesiredSize(resolveDesiredSize(context, measured.width(), measured.height()));
+    }
+
+    @Override
+    public void arrange(RectView bounds) {
+        mutableLayoutBounds().set(bounds);
+        if (visibility() == Visibility.COLLAPSED) return;
+        applyQueuedMutations();
+        LayoutV3StackAdapter.arrange(children(), bounds, layoutStyle());
     }
 }

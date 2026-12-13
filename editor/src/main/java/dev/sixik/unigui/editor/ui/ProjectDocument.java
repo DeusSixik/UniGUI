@@ -31,7 +31,9 @@ final class ProjectDocument extends XamlEditorDocument {
         this.failed = failed;
     }
 
-    /** @return путь документа в проекте */
+    /**
+     * @return путь документа в проекте
+     */
     String path() {
         return path;
     }

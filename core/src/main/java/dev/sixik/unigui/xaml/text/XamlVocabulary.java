@@ -1,10 +1,6 @@
 package dev.sixik.unigui.xaml.text;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 
 /**
  * Элементы языка, которые не виджеты: контракт, граф, функции, анимации, ресурсы и структуры. Схема о них не знает,

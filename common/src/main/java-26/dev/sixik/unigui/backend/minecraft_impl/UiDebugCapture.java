@@ -125,8 +125,13 @@ public final class UiDebugCapture {
                     dev.sixik.unigui.tests.SceneTutorialDemo.open();
                 } else if ("scene_furnace".equals(MODE)) {
                     dev.sixik.unigui.tests.SceneTutorialDemo.openFurnace();
+                } else if ("demo_shop".equals(MODE)) {
+                    dev.sixik.unigui.demo.mod.DemoShopMod.open();
                 } else if ("editor".equals(MODE)) {
                     dev.sixik.unigui.demo.ui.editor.UiEditorScreen.open();
+                } else if (MODE.startsWith("editor:")) {
+                    // editor:<проект> — как /unigui editor <проект>
+                    dev.sixik.unigui.demo.ui.editor.UiEditorScreen.open(MODE.substring("editor:".length()));
                 } else if ("complex".equals(MODE)) {
                     dev.sixik.unigui.tests.ComplexUiDemo.openDemo();
                 } else {

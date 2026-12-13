@@ -1,6 +1,5 @@
 package dev.sixik.unigui.editor.ui;
 
-import dev.sixik.unigui.editorkit.EditorWorkspace;
 import dev.sixik.unigui.api.event.PointerEnteredEvent;
 import dev.sixik.unigui.api.event.PointerExitedEvent;
 import dev.sixik.unigui.api.input.KeyCodes;
@@ -11,6 +10,7 @@ import dev.sixik.unigui.editor.ContextMenus;
 import dev.sixik.unigui.editor.EditorContext;
 import dev.sixik.unigui.editor.style.EditorIcons;
 import dev.sixik.unigui.editor.style.EditorStyles;
+import dev.sixik.unigui.editorkit.EditorWorkspace;
 import dev.sixik.unigui.widgets.containers.ScrollView;
 import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.display.CanvasWidget;
@@ -26,12 +26,7 @@ import dev.sixik.unigui.xaml.edit.EditorSession;
 import dev.sixik.unigui.xaml.edit.Hierarchy;
 import dev.sixik.unigui.xaml.edit.SessionChange;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Дерево узлов документа в виде {@link TreeView}, как иерархия сцены в Unity: строки со стрелкой раскрытия, отступами
@@ -40,29 +35,43 @@ import java.util.Set;
  * правая кнопка открывает меню действий.
  */
 final class HierarchyPanel extends SessionPanel {
-    private final TreeView tree = new TreeView() {
+    private final TextField filter = EditorStyles.searchField();    private final TreeView tree = new TreeView() {
         @Override
         protected boolean toggleExpansionOnRowClick() {
             return !held(KeyCodes.LEFT_CONTROL, KeyCodes.RIGHT_CONTROL, KeyCodes.LEFT_SHIFT, KeyCodes.RIGHT_SHIFT);
         }
     };
-    /** Строка, с которой Shift и щелчок начинает диапазон. */
-    private UiNode rangeStart;
-    /** Узел, щелчок по которому уже обработан событием выбора дерева. */
-    private UiNode handled;
-    private final TextField filter = EditorStyles.searchField();
     private final Map<UiNode, TreeViewNode> nodes = new IdentityHashMap<>();
-    /** Свёрнутые автором узлы; сравниваются по идентичности, потому что правка документа не создаёт узлы заново. */
+    /**
+     * Свёрнутые автором узлы; сравниваются по идентичности, потому что правка документа не создаёт узлы заново.
+     */
     private final Set<UiNode> collapsed = Collections.newSetFromMap(new IdentityHashMap<>());
+    private final ComponentView componentView;
+    /**
+     * Строка, с которой Shift и щелчок начинает диапазон.
+     */
+    private UiNode rangeStart;
+    /**
+     * Узел, щелчок по которому уже обработан событием выбора дерева.
+     */
+    private UiNode handled;
     private ScrollView scroll;
     private boolean syncing;
     private boolean scrollPending;
     private UiNode revealed;
     private boolean hoverBound;
-    private final ComponentView componentView;
-
     HierarchyPanel(ComponentView componentView) {
         this.componentView = componentView;
+    }
+
+    /**
+     * Подпись строки: тип обычным цветом, идентификатор приглушённым, потому что читается вторым.
+     */
+    private static RichText rowText(String label) {
+        int mark = label.indexOf(" #");
+        if (mark < 0) return RichText.plain(label);
+        return RichText.builder().append(label.substring(0, mark)).color(EditorStyles.TEXT_SECONDARY)
+                .append(label.substring(mark)).build();
     }
 
     @Override
@@ -135,7 +144,8 @@ final class HierarchyPanel extends SessionPanel {
         switch (change.kind()) {
             case DOCUMENT_CHANGED, REVERTED -> refresh();
             case SELECTION_CHANGED -> showSelection();
-            default -> { }
+            default -> {
+            }
         }
     }
 
@@ -183,15 +193,9 @@ final class HierarchyPanel extends SessionPanel {
         }
     }
 
-    /** Подпись строки: тип обычным цветом, идентификатор приглушённым, потому что читается вторым. */
-    private static RichText rowText(String label) {
-        int mark = label.indexOf(" #");
-        if (mark < 0) return RichText.plain(label);
-        return RichText.builder().append(label.substring(0, mark)).color(EditorStyles.TEXT_SECONDARY)
-                .append(label.substring(mark)).build();
-    }
-
-    /** Подсвечивает выбранный узел сессии; путь к нему раскрывается, чтобы строка была видна. */
+    /**
+     * Подсвечивает выбранный узел сессии; путь к нему раскрывается, чтобы строка была видна.
+     */
     private void showSelection() {
         EditorSession session = session().orElse(null);
         UiNode selected = session == null ? null : session.selected().orElse(null);
@@ -219,8 +223,6 @@ final class HierarchyPanel extends SessionPanel {
             syncing = false;
         }
     }
-
-    // ------------------------------------------------------------------ строки
 
     private void rowCreated(TreeView.TreeRowButton row) {
         TreeViewNode treeNode = row.node();
@@ -252,6 +254,8 @@ final class HierarchyPanel extends SessionPanel {
         });
     }
 
+    // ------------------------------------------------------------------ строки
+
     private boolean held(int... keys) {
         return tree.uiContext() != null && tree.uiContext().keyboard().isAnyDown(keys);
     }
@@ -280,8 +284,6 @@ final class HierarchyPanel extends SessionPanel {
         else session.select(node);
     }
 
-    // ------------------------------------------------------------------ прокрутка
-
     /**
      * Прокручивает дерево так, чтобы выбранная строка была видна: строка уже в видимой части остаётся на месте, иначе
      * ставится в середину. Вызывается при отрисовке, когда раскладка строк известна.
@@ -304,7 +306,11 @@ final class HierarchyPanel extends SessionPanel {
         return true;
     }
 
-    /** Сворачивает или разворачивает узел; нужно тестам и командам. */
+    // ------------------------------------------------------------------ прокрутка
+
+    /**
+     * Сворачивает или разворачивает узел; нужно тестам и командам.
+     */
     void toggle(UiNode node) {
         TreeViewNode treeNode = nodes.get(node);
         if (treeNode == null) return;
@@ -314,18 +320,26 @@ final class HierarchyPanel extends SessionPanel {
         treeNode.expanded(expand);
     }
 
-    /** @return число строк, которые сейчас видны (развёрнутые ветки считаются, свёрнутые нет) */
+    /**
+     * @return число строк, которые сейчас видны (развёрнутые ветки считаются, свёрнутые нет)
+     */
     int visibleRows() {
         return tree.visibleNodes().size();
     }
 
-    /** @return дерево; нужно тестам */
+    /**
+     * @return дерево; нужно тестам
+     */
     TreeView tree() {
         return tree;
     }
 
-    /** @return узел дерева для узла документа; нужно тестам */
+    /**
+     * @return узел дерева для узла документа; нужно тестам
+     */
     TreeViewNode treeNodeOf(UiNode node) {
         return nodes.get(node);
     }
+
+
 }

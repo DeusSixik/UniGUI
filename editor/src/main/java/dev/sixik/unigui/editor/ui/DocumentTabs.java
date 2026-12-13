@@ -6,11 +6,7 @@ import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.layout.Align;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Visibility;
-import dev.sixik.unigui.editor.ContextMenus;
-import dev.sixik.unigui.editor.EditorContext;
-import dev.sixik.unigui.editor.EditorDocument;
-import dev.sixik.unigui.editor.EditorDocuments;
-import dev.sixik.unigui.editor.XamlEditorDocument;
+import dev.sixik.unigui.editor.*;
 import dev.sixik.unigui.editor.style.EditorIcons;
 import dev.sixik.unigui.editor.style.EditorStyles;
 import dev.sixik.unigui.editor.style.ToolButton;
@@ -59,7 +55,9 @@ final class DocumentTabs extends LinearBox {
         else ContextMenus.open(context, x, y, question);
     }
 
-    /** @return варианты закрытия; пусто, если спрашивать не о чем */
+    /**
+     * @return варианты закрытия; пусто, если спрашивать не о чем
+     */
     static List<ContextMenus.Entry> closeMenu(EditorContext context, EditorDocument document) {
         if (!document.dirty()) return List.of();
         return List.of(
@@ -71,7 +69,15 @@ final class DocumentTabs extends LinearBox {
                     context.documents().close(document);
                 }),
                 ContextMenus.Entry.separator(),
-                ContextMenus.Entry.of("Cancel", () -> { }));
+                ContextMenus.Entry.of("Cancel", () -> {
+                }));
+    }
+
+    private static dev.sixik.unigui.api.render.UiIcon iconOf(EditorDocument document) {
+        if (!(document instanceof XamlEditorDocument xaml)) return EditorIcons.CONTRACT;
+        var root = xaml.session().document().root();
+        if (root.type().local().equals("Struct")) return EditorIcons.STRUCT;
+        return WidgetRoot.isComponent(root) ? EditorIcons.GRAPH : EditorIcons.VIEWPORT;
     }
 
     private void rebuild() {
@@ -88,13 +94,6 @@ final class DocumentTabs extends LinearBox {
 
     private void refresh() {
         tabs.forEach(Tab::refresh);
-    }
-
-    private static dev.sixik.unigui.api.render.UiIcon iconOf(EditorDocument document) {
-        if (!(document instanceof XamlEditorDocument xaml)) return EditorIcons.CONTRACT;
-        var root = xaml.session().document().root();
-        if (root.type().local().equals("Struct")) return EditorIcons.STRUCT;
-        return WidgetRoot.isComponent(root) ? EditorIcons.GRAPH : EditorIcons.VIEWPORT;
     }
 
     private final class Tab extends LinearBox {

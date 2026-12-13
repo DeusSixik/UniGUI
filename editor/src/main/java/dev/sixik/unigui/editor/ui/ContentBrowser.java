@@ -3,11 +3,12 @@ package dev.sixik.unigui.editor.ui;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.event.PointerEnteredEvent;
 import dev.sixik.unigui.api.event.PointerExitedEvent;
+import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.layout.Align;
-import dev.sixik.unigui.widgets.core.Orientation;
-import dev.sixik.unigui.api.text.TextOverflowMode;
+import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.UiIcon;
+import dev.sixik.unigui.api.text.TextOverflowMode;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.ContextMenus;
@@ -21,16 +22,17 @@ import dev.sixik.unigui.editor.style.ToolButton;
 import dev.sixik.unigui.editorkit.EditorWorkspace;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.ScrollView;
-import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.containers.SplitPanel;
+import dev.sixik.unigui.widgets.containers.VBox;
+import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.data.VirtualListView;
-import dev.sixik.unigui.widgets.feedback.OverlayLayer;
-import dev.sixik.unigui.widgets.feedback.Tooltip;
-import dev.sixik.unigui.widgets.interaction.Slider;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.dnd.DragController;
 import dev.sixik.unigui.widgets.dnd.DragGhost;
 import dev.sixik.unigui.widgets.dnd.DragPayload;
+import dev.sixik.unigui.widgets.feedback.OverlayLayer;
+import dev.sixik.unigui.widgets.feedback.Tooltip;
+import dev.sixik.unigui.widgets.interaction.Slider;
 import dev.sixik.unigui.widgets.interaction.TextField;
 import dev.sixik.unigui.xaml.component.WidgetRoot;
 import dev.sixik.unigui.xaml.project.Project;
@@ -41,6 +43,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.LongSupplier;
 
@@ -66,49 +69,95 @@ import java.util.function.LongSupplier;
  * своего вида.</p>
  */
 final class ContentBrowser implements EditorPanel {
-    /** Идентификатор панели. */
+    /**
+     * Идентификатор панели.
+     */
     static final String ID = "content";
-
+    /**
+     * Тип перетаскивания файла или папки проекта, у которого нет другого смысла (экран, папка).
+     */
+    static final String MOVE_TYPE = "unigui.content.move";
     private static final long DOUBLE_CLICK_MILLIS = 400L;
-    /** Левее этого положения ползунка содержимое показано списком. */
+    /**
+     * Левее этого положения ползунка содержимое показано списком.
+     */
     private static final float LIST_BELOW = 0.04f;
     private static final float SMALLEST = 32.0f;
     private static final float LARGEST = 112.0f;
-
-    /** Тип перетаскивания файла или папки проекта, у которого нет другого смысла (экран, папка). */
-    static final String MOVE_TYPE = "unigui.content.move";
-
+    /**
+     * Пустое множество раскрытых папок: без отметки ключ пропал бы, и вернулось бы раскрытие по умолчанию.
+     */
+    private static final String NONE = "-";
+    /**
+     * Плашка файла из пака мода без правок и с правками.
+     */
+    private static final dev.sixik.unigui.api.math.MutableColor MOD_MARK =
+            dev.sixik.unigui.api.math.MutableColor.rgba255(64, 68, 78, 255);
+    private static final dev.sixik.unigui.api.math.MutableColor EDITED_MARK =
+            dev.sixik.unigui.api.math.MutableColor.rgba255(176, 104, 32, 255);
     private final Project project;
     private final Path folder;
-    /** Файл экспорта по пространству имён пака; {@code null} — экспорта нет. */
+    /**
+     * Файл экспорта по пространству имён пака; {@code null} — экспорта нет.
+     */
     private final java.util.function.Function<String, Path> exportFor;
-    /** Пространство имён, под которым пак экспортировали последним: после смены старый файл убирается. */
-    private String exportedAs;
-    /** Что тянут сейчас: путь файла или папки проекта и его payload. */
-    private Dragged dragged;
-    /** Папка, над которой держат перетаскиваемое. */
-    private String dropHover;
     private final VBox folders = new VBox();
     private final VirtualListView files = new VirtualListView();
     private final Slider size = new Slider();
-    private final HBox path = new HBox();
+    private final PathBar path = new PathBar();
     private final Label count = new Label("");
     private final ContentTree tree;
     private final java.util.Set<String> expanded = new java.util.HashSet<>(List.of(ContentTree.PROJECT, ContentTree.GAME));
-    /** Содержимое показанной папки: сначала папки, затем файлы. */
-    private List<Cell> cells = List.of();
-    private Tooltip tooltip;
     private final VBox problems = new VBox();
     private final TextField search = EditorStyles.searchField();
     private final Label status = new Label("");
-    /** Время щелчков; тесты подставляют своё. */
+    /**
+     * Все выбранные ячейки, вместе с главной.
+     */
+    private final java.util.LinkedHashSet<String> chosen = new java.util.LinkedHashSet<>();
+    /**
+     * Время щелчков; тесты подставляют своё.
+     */
     LongSupplier clock = System::currentTimeMillis;
+    /**
+     * Пространство имён, под которым пак экспортировали последним: после смены старый файл убирается.
+     */
+    private String exportedAs;
+    /**
+     * Что тянут сейчас: путь файла или папки проекта и его payload.
+     */
+    private Dragged dragged;
+    /**
+     * Папка, над которой держат перетаскиваемое.
+     */
+    private String dropHover;
+    private ScrollView folderScroll;
+    /**
+     * Содержимое показанной папки: сначала папки, затем файлы.
+     */
+    private List<Cell> cells = List.of();
+    private Tooltip tooltip;
     private EditorContext context;
     private String shownFolder = Project.Kind.SCREEN.folder();
+    /**
+     * Главный выбранный путь: последний, по которому щёлкнули.
+     */
     private String selected;
+    /**
+     * Откуда Shift выбирает диапазон.
+     */
+    private String anchor;
+    /**
+     * Скопированные пути проекта.
+     */
+    private List<String> clipboard = List.of();
     private String renaming;
     private String lastClicked;
     private long lastClick;
+    /**
+     * Настройки игрока: размер плиток, раскрытые и показанная папки.
+     */
+    private EditorSettings settings = EditorSettings.memory();
 
     /**
      * @param project    проект
@@ -132,15 +181,91 @@ final class ContentBrowser implements EditorPanel {
         this.tree = new ContentTree(project);
     }
 
-    /** Перетаскиваемый файл или папка проекта. */
-    private record Dragged(DragPayload payload, String path) {
+    private static ToolButton tool(String id, UiIcon icon, String title, Runnable action) {
+        ToolButton button = new ToolButton(icon, title);
+        button.id(id);
+        button.onClick(click -> action.run());
+        return button;
     }
 
-    /** Ячейка правой части: вложенная папка или файл. */
-    private record Cell(String folder, ContentTree.Item item) {
-        String key() {
-            return item == null ? folder : item.key();
+    /**
+     * @return {@code true}, если это папка файлов проекта, а не ассетов игры и не корень
+     */
+    private static boolean projectFolder(String key) {
+        return !key.equals(ContentTree.PROJECT) && !key.startsWith(ContentTree.GAME);
+    }
+
+    /**
+     * Папки видов ({@code screens/}, {@code components/}…) есть всегда.
+     */
+    private static boolean kindRoot(String key) {
+        for (Project.Kind kind : Project.Kind.values()) if (kind.folder().equals(key)) return true;
+        return false;
+    }
+
+    private static void draggable(Widget tile, java.util.function.Supplier<DragPayload> payload) {
+        DragController.attach(tile).dragged(tile).threshold(4.0f).payload(payload).ghost(DragGhost.text());
+    }
+
+    static MutableColor colorOf(Project.Kind kind) {
+        return switch (kind) {
+            case SCREEN -> EditorStyles.INFO_BLUE;
+            case COMPONENT -> EditorStyles.PLAY_GREEN;
+            case STRUCT -> EditorStyles.AUDIO_GOLD;
+            default -> EditorStyles.TEXT_LABEL;
+        };
+    }
+
+    static UiIcon iconOf(Project.Kind kind) {
+        return switch (kind) {
+            case SCREEN -> EditorIcons.VIEWPORT;
+            case COMPONENT -> EditorIcons.GRAPH;
+            case STRUCT -> EditorIcons.STRUCT;
+            default -> EditorIcons.CONTRACT;
+        };
+    }
+
+    private static String last(java.util.Collection<String> keys) {
+        String last = null;
+        for (String key : keys) last = key;
+        return last;
+    }
+
+    /**
+     * Имя файла виджета и структуры начинается со строчной буквы, а имя самого виджета — с прописной.
+     */
+    private static String nameOf(Project.Entry entry) {
+        return entry.kind() == Project.Kind.SCREEN || entry.kind() == Project.Kind.SHADER ? entry.name()
+                : Character.toUpperCase(entry.name().charAt(0)) + entry.name().substring(1);
+    }
+
+    /**
+     * Берёт вид браузера из настроек игрока и с этих пор запоминает его там.
+     *
+     * @param next  настройки
+     * @param owner владелец сборщика (контекст окна)
+     */
+    void remember(EditorSettings next, Object owner) {
+        settings = next;
+        String namespace = project.manifest().id();
+        size.value(Math.max(0.0f, Math.min(1.0f, next.getFloat("editor.content.size", size.value()))));
+        String open = next.get("editor.content.expanded." + namespace, null);
+        if (open != null) {
+            expanded.clear();
+            if (!open.equals(NONE)) expanded.addAll(List.of(open.split("\\|", -1)));
         }
+        String shown = next.get("editor.content.folder." + namespace, null);
+        if (shown != null && (tree.exists(shown) || shown.startsWith(ContentTree.GAME))) shownFolder = shown;
+        if (context != null) {
+            applySize();
+            refresh();
+        }
+        next.onCollect(owner, () -> {
+            next.set("editor.content.size", Float.toString(size.value()));
+            next.set("editor.content.expanded." + namespace,
+                    expanded.isEmpty() ? NONE : String.join("|", new java.util.TreeSet<>(expanded)));
+            next.set("editor.content.folder." + namespace, shownFolder);
+        });
     }
 
     @Override
@@ -163,6 +288,8 @@ final class ContentBrowser implements EditorPanel {
         return EditorWorkspace.Slot.BOTTOM;
     }
 
+    // ------------------------------------------------------------------ списки
+
     @Override
     public float share() {
         return 0.26f;
@@ -175,10 +302,13 @@ final class ContentBrowser implements EditorPanel {
         root.layout(style -> style.sizePercent(100.0f, 100.0f));
         root.addChild(toolbar());
 
-        folders.layout(style -> style.widthPercent(100.0f));
-        ScrollView folderScroll = new ScrollView(folders);
+        // Дерево шире панели прокручивается вбок: строки тянутся на всю ширину содержимого, а не только видимой части.
+        folders.layout(style -> style.alignItems(Align.STRETCH));
+        folderScroll = new ScrollView(folders);
         EditorStyles.styleScroll(folderScroll);
-        folderScroll.layout(style -> style.sizePercent(100.0f, 100.0f));
+        folderScroll.id("content.tree");
+        folderScroll.layout(style -> style.sizePercent(100.0f, 100.0f)
+                .overflowX(dev.sixik.unigui.api.layout.Overflow.AUTO));
 
         files.id("content.grid");
         files.renderer(ContentTile.NO_SELECTION);
@@ -187,6 +317,26 @@ final class ContentBrowser implements EditorPanel {
         files.verticalScrollBar().trackColor().set(EditorStyles.SCROLLBAR_TRACK);
         files.verticalScrollBar().thumbColor().set(EditorStyles.SCROLLBAR_THUMB);
         files.verticalScrollBar().thumbHoverColor().set(EditorStyles.TEXT_MUTED);
+        files.on(dev.sixik.unigui.api.event.PointerPressedEvent.TYPE, event -> {
+            if (event.phase() == dev.sixik.unigui.api.event.EventPhase.CAPTURE) return;
+            focusFiles();
+            // Щелчок мимо ячеек снимает выбор, правый ещё и открывает меню показанной папки.
+            if (event.target() != files) return;
+            if (event.button() == dev.sixik.unigui.api.input.PointerButton.PRIMARY) {
+                chosen.clear();
+                selected = null;
+                repaintTiles();
+            } else if (event.button() == dev.sixik.unigui.api.input.PointerButton.SECONDARY) {
+                List<ContextMenus.Entry> entries = areaMenu();
+                if (!entries.isEmpty()) ContextMenus.open(context, event.rootX(), event.rootY(), entries);
+                event.cancel();
+            }
+        });
+        files.on(dev.sixik.unigui.api.event.KeyPressedEvent.TYPE, event -> {
+            if (event.phase() == dev.sixik.unigui.api.event.EventPhase.CAPTURE || renaming != null) return;
+            if (key(event.keyCode(), dev.sixik.unigui.api.input.KeyModifiers.has(event.modifiers(),
+                    dev.sixik.unigui.api.input.KeyModifiers.CONTROL))) event.cancel();
+        });
         problems.spacing(1.0f);
         problems.layout(style -> style.widthPercent(100.0f).flexShrink(0.0f));
         VBox right = new VBox();
@@ -212,12 +362,14 @@ final class ContentBrowser implements EditorPanel {
         applySize();
 
         project.onChanged(() -> {
+            keepFolderColors();
             refresh();
             context.events().post(new PalettePanel.TypesChanged());
         });
         context.events().on(EditorContext.DocumentEdited.class, event -> refreshFiles());
         context.events().on(EditorContext.DocumentChanged.class, event -> {
-            if (event.current() instanceof ProjectDocument document) selected = document.path();
+            if (event.current() instanceof ProjectDocument document && !chosen.contains(document.path()))
+                choose(document.path());
             refreshFiles();
         });
         refresh();
@@ -239,8 +391,7 @@ final class ContentBrowser implements EditorPanel {
         search.id("content.search");
         search.layout(style -> style.width(160.0f).flexShrink(1.0f).minWidth(40.0f));
         search.onTextChanged(event -> refreshFiles());
-        path.layout(style -> style.overflow(dev.sixik.unigui.api.layout.Overflow.HIDDEN).flexGrow(1.0f).flexShrink(1.0f).width(4.0f).minWidth(0.0f).height(18.0f)
-                .alignItems(Align.CENTER));
+        path.layout(style -> style.flexGrow(1.0f).flexShrink(1.0f).width(4.0f).margin(0.0f, 0.0f, 3.0f, 0.0f));
         bar.addChild(create);
         bar.addChild(path);
         bar.addChild(search);
@@ -257,7 +408,9 @@ final class ContentBrowser implements EditorPanel {
         return bar;
     }
 
-    /** Нижняя строка: что произошло, сколько показано и размер ячеек. */
+    /**
+     * Нижняя строка: что произошло, сколько показано и размер ячеек.
+     */
     private Widget footer() {
         HBox bar = new HBox();
         bar.spacing(8.0f);
@@ -279,7 +432,10 @@ final class ContentBrowser implements EditorPanel {
         size.fillColor().set(EditorStyles.BORDER_BUTTON);
         size.knobColor().set(EditorStyles.TEXT_LABEL);
         size.layout(style -> style.width(84.0f).height(14.0f).flexShrink(0.0f));
-        size.onValueChanged(event -> applySize());
+        size.onValueChanged(event -> {
+            applySize();
+            settings.touch();
+        });
         bar.addChild(status);
         bar.addChild(count);
         bar.addChild(size);
@@ -291,12 +447,16 @@ final class ContentBrowser implements EditorPanel {
         return size.value() <= LIST_BELOW;
     }
 
-    /** @return сторона картинки в сетке */
+    /**
+     * @return сторона картинки в сетке
+     */
     private float iconSize() {
         return SMALLEST + (LARGEST - SMALLEST) * size.value();
     }
 
-    /** Размер ячеек сетки или высота строк списка по ползунку. */
+    /**
+     * Размер ячеек сетки или высота строк списка по ползунку.
+     */
     private void applySize() {
         float icon = iconSize();
         files.grid(!listed());
@@ -307,15 +467,6 @@ final class ContentBrowser implements EditorPanel {
         files.layout(style -> style.rowGap(listed() ? 0.0f : 4.0f));
         rebuildCells();
     }
-
-    private static ToolButton tool(String id, UiIcon icon, String title, Runnable action) {
-        ToolButton button = new ToolButton(icon, title);
-        button.id(id);
-        button.onClick(click -> action.run());
-        return button;
-    }
-
-    // ------------------------------------------------------------------ списки
 
     private void refresh() {
         tree.refresh();
@@ -336,10 +487,12 @@ final class ContentBrowser implements EditorPanel {
 
     private Widget folderRow(String key, int depth, boolean nested) {
         FolderRow row = new FolderRow(key, depth, nested ? expanded.contains(key) : null,
-                () -> key.equals(shownFolder) || key.equals(dropHover));
+                () -> key.equals(shownFolder) || key.equals(dropHover), tint(key));
         if (projectFolder(key)) {
             dropTarget(row, key);
             ContextMenus.onSecondaryClick(row, context, () -> folderMenu(key));
+        } else if (key.equals(ContentTree.PROJECT)) {
+            ContextMenus.onSecondaryClick(row, context, () -> newMenu(key));
         }
         row.id("content.folder." + key);
         row.onClick(click -> {
@@ -358,6 +511,7 @@ final class ContentBrowser implements EditorPanel {
     private void toggle(String key) {
         if (!expanded.remove(key)) expanded.add(key);
         refresh();
+        settings.touch();
     }
 
     /**
@@ -373,30 +527,34 @@ final class ContentBrowser implements EditorPanel {
         if (key.startsWith(ContentTree.GAME)) expanded.add(key); // вложенные папки игры видны сразу
         files.scrollTo(0.0f);
         refresh();
+        settings.touch();
     }
 
-    /** @return показанная папка; нужна тестам */
+    // ------------------------------------------------------------------ папки и перенос
+
+    /**
+     * @return показанная папка; нужна тестам
+     */
     String shownFolder() {
         return shownFolder;
     }
 
-    /** Путь показанной папки: щелчок по любой его части ведёт в неё. */
+    /**
+     * Путь показанной папки: щелчок по любой его части ведёт в неё.
+     */
     private void refreshPath() {
-        path.clearChildren();
         List<String> keys = new java.util.ArrayList<>(List.of(shownFolder));
         for (var parent = ContentTree.parent(shownFolder); parent.isPresent(); parent = ContentTree.parent(parent.get())) {
             keys.add(0, parent.get());
         }
-        for (String key : keys) {
-            if (!key.equals(keys.get(0))) path.addChild(EditorStyles.caption("›"));
-            ToolButton part = new ToolButton(null, ContentTree.title(key), ToolButton.Variant.GHOST);
-            part.id("content.path." + key);
-            part.textPaddingX(4.0f);
-            part.layout(style -> style.height(16.0f));
-            part.onClick(click -> show(key));
-            path.addChild(part);
-        }
-        path.applyQueuedMutations();
+        path.show(keys, ContentTree::title, this::show, tint(shownFolder));
+    }
+
+    /**
+     * @return путь показанной папки; нужен тестам
+     */
+    PathBar path() {
+        return path;
     }
 
     private void refreshFiles() {
@@ -422,35 +580,38 @@ final class ContentBrowser implements EditorPanel {
         Project.Entry entry = item.file();
         if (entry == null) return assetCell(item);
         String file = entry.path();
-        boolean unsaved = entry.kind().document() && (folder == null ? project.dirty(file) : project.unsaved(file));
+        boolean unsaved = entry.document() && (folder == null ? project.dirty(file) : project.unsaved(file));
         Widget picture = item.asset() != null ? assets().preview(item.asset(), pictureSize())
                 : Picture.icon(iconOf(entry.kind()), colorOf(entry.kind()), listed() ? 0.9f : 0.62f);
         ContentTile tile = tile((unsaved ? "• " : "") + item.title(), picture,
                 file.equals(renaming) ? renameField(entry) : null, file);
         tile.id("content.file." + file);
+        Project.Origin origin = project.origin(file);
+        if (origin == Project.Origin.DEFAULT) tile.mark("MOD", MOD_MARK);
+        else if (origin == Project.Origin.MODIFIED) tile.mark("EDITED", EDITED_MARK);
         tile.onClick(click -> clicked(file, () -> open(file)));
         ContextMenus.onSecondaryClick(tile, context, () -> {
-            select(file);
+            if (!chosen.contains(file)) select(file);
             return menu(entry);
         });
         java.util.function.Supplier<DragPayload> payload = item.asset() != null ? item.asset()::payload
                 : entry.kind() == Project.Kind.COMPONENT ? () -> widgetType(file).map(type -> DragPayload.of(
-                        type.name().local(), PalettePanel.PAYLOAD_TYPE, type.name().local(), type)).orElse(null)
+                type.name().local(), PalettePanel.PAYLOAD_TYPE, type.name().local(), type)).orElse(null)
                 : entry.kind() == Project.Kind.STRUCT ? () -> project.declaredStruct(file).map(name -> DragPayload.of(
-                        name, TypePicker.PAYLOAD_TYPE, name, "struct:" + name)).orElse(null) : null;
+                name, TypePicker.PAYLOAD_TYPE, name, "struct:" + name)).orElse(null) : null;
         draggable(tile, movable(file, item.title(), payload));
         return tile;
     }
 
     private Widget folderCell(String key) {
         ContentTile tile = tile(ContentTree.title(key), Picture.icon(EditorIcons.FOLDER,
-                EditorStyles.FOLDER, listed() ? 1.0f : 0.8f), key.equals(renaming) ? folderRenameField(key) : null, key);
+                tint(key), listed() ? 1.0f : 0.8f), key.equals(renaming) ? folderRenameField(key) : null, key);
         tile.id("content.open." + key);
         tile.onClick(click -> clicked(key, () -> show(key)));
         if (projectFolder(key)) {
             dropTarget(tile, key);
             ContextMenus.onSecondaryClick(tile, context, () -> {
-                select(key);
+                if (!chosen.contains(key)) select(key);
                 return folderMenu(key);
             });
             if (!kindRoot(key)) draggable(tile, movable(key, ContentTree.title(key), null));
@@ -458,17 +619,48 @@ final class ContentBrowser implements EditorPanel {
         return tile;
     }
 
-    // ------------------------------------------------------------------ папки и перенос
-
-    /** @return {@code true}, если это папка файлов проекта, а не ассетов игры и не корень */
-    private static boolean projectFolder(String key) {
-        return !key.equals(ContentTree.PROJECT) && !key.startsWith(ContentTree.GAME);
+    /**
+     * @return цвет значка папки: выбранный автором или обычный
+     */
+    private ColorView tint(String key) {
+        if (!projectFolder(key)) return EditorStyles.FOLDER;
+        return project.folderColor(key).<ColorView>map(FolderColors::color).orElse(EditorStyles.FOLDER);
     }
 
-    /** Папки видов ({@code screens/}, {@code components/}…) есть всегда. */
-    private static boolean kindRoot(String key) {
-        for (Project.Kind kind : Project.Kind.values()) if (kind.folder().equals(key)) return true;
-        return false;
+    /**
+     * Открывает окно цвета для папок.
+     *
+     * @param keys папки проекта
+     */
+    void colorFolders(List<String> keys) {
+        if (keys.isEmpty()) return;
+        String current = project.folderColor(keys.get(0)).orElse(null);
+        String title = keys.size() == 1 ? "Color of " + ContentTree.title(keys.get(0)) : "Color of " + keys.size() + " folders";
+        FolderColors.open(context, title, current, color -> colorFolders(keys, color));
+    }
+
+    /**
+     * Красит папки одной правкой; {@code null} возвращает обычный цвет.
+     *
+     * @param keys  папки проекта
+     * @param color {@code #RRGGBB} или {@code null}
+     */
+    void colorFolders(List<String> keys, String color) {
+        if (!project.folderColor(keys, color)) return;
+        say(color == null ? "Cleared the folder color." : "Colored " + (keys.size() == 1 ? keys.get(0) : keys.size() + " folders"));
+        refresh();
+    }
+
+    /**
+     * Цвета папок — настройка редактора: на диск они уходят сразу, а не с сохранением проекта.
+     */
+    private void keepFolderColors() {
+        if (folder == null) return;
+        try {
+            project.saveFolderColors(folder);
+        } catch (IOException failure) {
+            fail("Cannot save the folder colors: " + failure.getMessage());
+        }
     }
 
     /**
@@ -476,18 +668,23 @@ final class ContentBrowser implements EditorPanel {
      * Перетаскиваемый путь запоминается, по нему папка понимает, что ей принесли.
      */
     private java.util.function.Supplier<DragPayload> movable(String path, String title,
-                                                            java.util.function.Supplier<DragPayload> own) {
+                                                             java.util.function.Supplier<DragPayload> own) {
         return () -> {
-            DragPayload payload = own == null ? null : own.get();
-            if (payload == null) payload = DragPayload.of(path, MOVE_TYPE, title, path);
-            dragged = new Dragged(payload, path);
+            // Тянут одну из выбранных ячеек — едут все выбранные файлы и папки проекта.
+            List<String> paths = chosen.contains(path) ? chosenPaths() : List.of(path);
+            if (paths.isEmpty()) paths = List.of(path);
+            DragPayload payload = paths.size() > 1 || own == null ? null : own.get();
+            if (payload == null) {
+                payload = DragPayload.of(path, MOVE_TYPE, paths.size() > 1 ? paths.size() + " items" : title, path);
+            }
+            dragged = new Dragged(payload, paths);
             return payload;
         };
     }
 
     private void dropTarget(Widget zone, String key) {
         dev.sixik.unigui.widgets.dnd.DropController.attach(zone)
-                .accepts(payload -> dragged != null && dragged.payload() == payload && !dragged.path().equals(key))
+                .accepts(payload -> dragged != null && dragged.payload() == payload && !dragged.paths().contains(key))
                 .onDragEnter(event -> {
                     dropHover = key;
                     zone.invalidate(InvalidationFlags.VISUAL);
@@ -498,11 +695,45 @@ final class ContentBrowser implements EditorPanel {
                 })
                 .onDrop(event -> {
                     dropHover = null;
-                    if (dragged != null) move(dragged.path(), key);
+                    if (dragged != null) move(dragged.paths(), key);
                 });
     }
 
-    /** Переносит файл или папку в папку; открытые вкладки едут вместе с файлами. */
+    /**
+     * Переносит несколько файлов и папок одной правкой; открытые вкладки едут вместе с файлами.
+     */
+    void move(List<String> paths, String target) {
+        if (paths.size() == 1) {
+            move(paths.get(0), target);
+            return;
+        }
+        dragged = null;
+        String reason = project.move(paths, target);
+        if (!reason.isEmpty()) {
+            fail(reason);
+            refresh();
+            return;
+        }
+        Map<String, String> moved = new java.util.LinkedHashMap<>();
+        for (String path : paths) {
+            moved.put(path, target + path.substring(path.lastIndexOf('/', path.length() - 2) + 1));
+        }
+        chosen.clear();
+        chosen.addAll(moved.values());
+        selected = last(chosen);
+        say("Moved " + paths.size() + " items to " + target);
+        reconcile(open -> {
+            for (Map.Entry<String, String> move : moved.entrySet()) {
+                if (open.startsWith(move.getKey())) return move.getValue() + open.substring(move.getKey().length());
+            }
+            return open;
+        });
+        refresh();
+    }
+
+    /**
+     * Переносит файл или папку в папку; открытые вкладки едут вместе с файлами.
+     */
     void move(String path, String target) {
         dragged = null;
         String reason = project.move(path, target);
@@ -513,7 +744,7 @@ final class ContentBrowser implements EditorPanel {
         }
         String parent = path.substring(0, path.lastIndexOf('/', path.length() - 2) + 1);
         String moved = target + path.substring(parent.length());
-        selected = moved;
+        choose(moved);
         say("Moved to " + target);
         reconcile(open -> open.startsWith(path) ? moved + open.substring(path.length()) : open);
         refresh();
@@ -525,20 +756,72 @@ final class ContentBrowser implements EditorPanel {
      */
     List<ContextMenus.Entry> folderMenu(String key) {
         boolean fixed = kindRoot(key);
-        return List.of(
-                ContextMenus.Entry.of("Open", () -> show(key)),
-                ContextMenus.Entry.of("New folder", () -> createFolder(key)),
-                ContextMenus.Entry.separator(),
-                ContextMenus.Entry.of("Rename", !fixed, () -> {
-                    renaming = key;
-                    String parent = ContentTree.parent(key).orElse(ContentTree.PROJECT);
-                    if (cells.stream().noneMatch(cell -> cell.key().equals(key))) show(parent);
-                    else refreshFiles();
-                }),
-                ContextMenus.Entry.of("Delete", !fixed, () -> deleteFolder(key)));
+        List<ContextMenus.Entry> entries = new java.util.ArrayList<>();
+        entries.add(ContextMenus.Entry.of("Open", () -> show(key)));
+        entries.add(ContextMenus.Entry.separator());
+        entries.addAll(newMenu(key));
+        entries.add(ContextMenus.Entry.separator());
+        List<String> subject = fixed ? List.of() : subject(key);
+        entries.addAll(clipboardEntries(key, subject));
+        entries.add(ContextMenus.Entry.separator());
+        List<String> painted = chosen.contains(key) && chosen.size() > 1
+                ? chosen.stream().filter(folder -> folder.endsWith("/") && projectFolder(folder)).toList() : List.of(key);
+        entries.add(ContextMenus.Entry.of("Set Color...", () -> colorFolders(painted)));
+        entries.add(ContextMenus.Entry.of("Clear Color", painted.stream().anyMatch(folder -> project.folderColor(folder).isPresent()),
+                () -> colorFolders(painted, null)));
+        entries.add(ContextMenus.Entry.separator());
+        entries.add(ContextMenus.Entry.of("Rename", "F2", subject.size() == 1, () -> startRenaming(key)));
+        entries.add(ContextMenus.Entry.of("Delete", "Del", !subject.isEmpty(), () -> delete(subject)));
+        return entries;
     }
 
-    /** Новая папка в {@code parent}; сразу стоит в режиме переименования. */
+    /**
+     * Меню пустого места справа: создать в показанной папке и вставить. В ассетах игры его нет.
+     */
+    List<ContextMenus.Entry> areaMenu() {
+        if (shownFolder.startsWith(ContentTree.GAME)) return List.of();
+        List<ContextMenus.Entry> entries = new java.util.ArrayList<>(newMenu(shownFolder));
+        if (!shownFolder.equals(ContentTree.PROJECT)) {
+            entries.add(ContextMenus.Entry.separator());
+            entries.add(ContextMenus.Entry.of("Paste", "Ctrl+V", !clipboard.isEmpty(), () -> paste(shownFolder)));
+        }
+        return entries;
+    }
+
+    /**
+     * Над чем работает меню ячейки: над всем выбранным, если ячейка среди выбранных, иначе над ней одной.
+     *
+     * @param key файл или папка проекта
+     */
+    private List<String> subject(String key) {
+        return chosen.contains(key) && chosen.size() > 1 ? chosenPaths() : List.of(key);
+    }
+
+    /**
+     * Копировать и дублировать {@code subject}, вставить в папку {@code into}.
+     */
+    private List<ContextMenus.Entry> clipboardEntries(String into, List<String> subject) {
+        boolean any = !subject.isEmpty();
+        return List.of(ContextMenus.Entry.of("Copy", "Ctrl+C", any, () -> copy(subject)),
+                ContextMenus.Entry.of("Duplicate", "Ctrl+D", any, () -> duplicate(subject)),
+                ContextMenus.Entry.of("Paste", "Ctrl+V", !clipboard.isEmpty() && !into.equals(ContentTree.PROJECT),
+                        () -> paste(into)));
+    }
+
+    /**
+     * Поле имени у ячейки: если её не видно, показывается её папка.
+     */
+    private void startRenaming(String key) {
+        renaming = key;
+        String parent = key.endsWith("/") ? ContentTree.parent(key).orElse(ContentTree.PROJECT)
+                : key.substring(0, key.lastIndexOf('/') + 1);
+        if (cells.stream().noneMatch(cell -> cell.key().equals(key))) show(parent);
+        else refreshFiles();
+    }
+
+    /**
+     * Новая папка в {@code parent}; сразу стоит в режиме переименования.
+     */
     void createFolder(String parent) {
         String base = parent.equals(ContentTree.PROJECT) ? "folder" : "NewFolder";
         int number = 1;
@@ -547,7 +830,7 @@ final class ContentBrowser implements EditorPanel {
         shownFolder = parent;
         expanded.add(parent);
         search.text("");
-        selected = created;
+        choose(created);
         renaming = created;
         say("Created " + created);
         refresh();
@@ -578,7 +861,7 @@ final class ContentBrowser implements EditorPanel {
         }
         String target = ContentTree.parent(key).orElse(ContentTree.PROJECT) + next + "/";
         if (expanded.remove(key)) expanded.add(target);
-        selected = target;
+        choose(target);
         say("Renamed to " + next);
         reconcile(open -> open.startsWith(key) ? target + open.substring(key.length()) : open);
         refresh();
@@ -607,7 +890,7 @@ final class ContentBrowser implements EditorPanel {
 
     private ContentTile tile(String title, Widget picture, Widget caption, String key) {
         ContentTile tile = new ContentTile(title, picture, caption, listed(),
-                () -> key.equals(selected) || key.equals(dropHover));
+                () -> chosen.contains(key) || key.equals(dropHover));
         tile.on(PointerEnteredEvent.TYPE, event -> {
             if (tile.shortened()) showTooltip(tile, title);
         });
@@ -623,11 +906,9 @@ final class ContentBrowser implements EditorPanel {
         return Assets.of(context);
     }
 
-    private static void draggable(Widget tile, java.util.function.Supplier<DragPayload> payload) {
-        DragController.attach(tile).dragged(tile).threshold(4.0f).payload(payload).ghost(DragGhost.text());
-    }
-
-    /** Полное имя для подписи, которая не поместилась. Подсказка одна на панель и переезжает к нужной ячейке. */
+    /**
+     * Полное имя для подписи, которая не поместилась. Подсказка одна на панель и переезжает к нужной ячейке.
+     */
     private void showTooltip(Widget tile, String text) {
         OverlayLayer overlay = context.service(OverlayLayer.class).orElse(null);
         if (overlay == null) return;
@@ -640,38 +921,30 @@ final class ContentBrowser implements EditorPanel {
         tooltip.visible(true);
     }
 
+    // ------------------------------------------------------------------ выбор и открытие
+
     private void hideTooltip() {
         if (tooltip == null) return;
         tooltip.visible(false);
         tooltip.anchor(null);
     }
 
-    static MutableColor colorOf(Project.Kind kind) {
-        return switch (kind) {
-            case SCREEN -> EditorStyles.INFO_BLUE;
-            case COMPONENT -> EditorStyles.PLAY_GREEN;
-            case STRUCT -> EditorStyles.AUDIO_GOLD;
-            default -> EditorStyles.TEXT_LABEL;
-        };
-    }
-
-    /** Тип, который виджет проекта получил в схеме; пусто, если его документ не читается. */
+    /**
+     * Тип, который виджет проекта получил в схеме; пусто, если его документ не читается.
+     */
     Optional<TypeInfo<?>> widgetType(String path) {
         return WidgetRoot.name(project.session(path).document().root()).flatMap(name -> project.schema().type(name));
     }
 
-    static UiIcon iconOf(Project.Kind kind) {
-        return switch (kind) {
-            case SCREEN -> EditorIcons.VIEWPORT;
-            case COMPONENT -> EditorIcons.GRAPH;
-            case STRUCT -> EditorIcons.STRUCT;
-            default -> EditorIcons.CONTRACT;
-        };
-    }
-
-    // ------------------------------------------------------------------ выбор и открытие
-
     private void clicked(String key, Runnable open) {
+        focusFiles();
+        boolean toggle = held(KeyCodes.LEFT_CONTROL, KeyCodes.RIGHT_CONTROL);
+        boolean range = held(KeyCodes.LEFT_SHIFT, KeyCodes.RIGHT_SHIFT);
+        if (toggle || range) {
+            lastClicked = null;
+            pick(key, toggle, range);
+            return;
+        }
         long now = clock.getAsLong();
         boolean twice = key.equals(lastClicked) && now - lastClick <= DOUBLE_CLICK_MILLIS;
         lastClicked = twice ? null : key;
@@ -680,12 +953,227 @@ final class ContentBrowser implements EditorPanel {
         else select(key);
     }
 
-    /** Выбор меняет только вид ячеек: пересобирать их нельзя, иначе оборвалось бы начатое перетаскивание. */
+    private boolean held(int... keys) {
+        return files.uiContext() != null && files.uiContext().keyboard().isAnyDown(keys);
+    }
+
+    /**
+     * Выбор щелчком с клавишами: с Ctrl ячейка добавляется к выбору или уходит из него, с Shift выбираются все ячейки от
+     * прошлого щелчка; Ctrl+Shift добавляет диапазон к уже выбранному.
+     */
+    void pick(String key, boolean toggle, boolean range) {
+        List<String> keys = cells.stream().map(Cell::key).toList();
+        int from = keys.indexOf(anchor);
+        int to = keys.indexOf(key);
+        if (range && from >= 0 && to >= 0) {
+            if (!toggle) chosen.clear();
+            chosen.addAll(keys.subList(Math.min(from, to), Math.max(from, to) + 1));
+            chosen.remove(key);
+            chosen.add(key); // главной остаётся ячейка под указателем
+            selected = key;
+        } else if (toggle) {
+            if (!chosen.remove(key)) chosen.add(key);
+            selected = chosen.isEmpty() ? null : chosen.contains(key) ? key : last(chosen);
+            anchor = key;
+        } else {
+            choose(key);
+        }
+        repaintTiles();
+    }
+
+    /**
+     * Выбор меняет только вид ячеек: пересобирать их нельзя, иначе оборвалось бы начатое перетаскивание.
+     */
     private void select(String key) {
+        choose(key);
+        repaintTiles();
+    }
+
+    /**
+     * Выбрана одна ячейка; {@code null} снимает выбор.
+     */
+    private void choose(String key) {
         selected = key;
+        anchor = key;
+        chosen.clear();
+        if (key != null) chosen.add(key);
+    }
+
+    private void repaintTiles() {
         for (Widget cell : files.children()) {
             if (cell instanceof ContentTile tile) tile.invalidate(InvalidationFlags.VISUAL);
         }
+    }
+
+    /**
+     * @return выбранные файлы и папки проекта, которые можно переносить и копировать; ассеты игры сюда не входят
+     */
+    List<String> chosenPaths() {
+        return chosen.stream().filter(key -> project.has(key)
+                || key.endsWith("/") && projectFolder(key) && !kindRoot(key) && project.hasFolder(key)).toList();
+    }
+
+    /**
+     * @return все выбранные ячейки; нужно тестам
+     */
+    java.util.Set<String> chosen() {
+        return java.util.Collections.unmodifiableSet(chosen);
+    }
+
+    private void focusFiles() {
+        if (files.uiContext() != null) files.uiContext().focusManager().requestFocus(files);
+    }
+
+    // ------------------------------------------------------------------ копирование и удаление нескольких
+
+    /**
+     * Клавиши обозревателя: Ctrl+A, C, V, D — выбрать всё, копировать, вставить и дублировать; Delete — удалить,
+     * F2 — переименовать.
+     *
+     * @return {@code true}, если клавиша обработана
+     */
+    boolean key(int keyCode, boolean control) {
+        if (control) {
+            switch (keyCode) {
+                case KeyCodes.A -> {
+                    chosen.clear();
+                    for (Cell cell : cells) chosen.add(cell.key());
+                    selected = chosen.isEmpty() ? null : last(chosen);
+                    repaintTiles();
+                }
+                case KeyCodes.C -> copyChosen();
+                case KeyCodes.V -> paste(shownFolder);
+                case KeyCodes.D -> duplicateChosen();
+                default -> {
+                    return false;
+                }
+            }
+            return true;
+        }
+        switch (keyCode) {
+            case KeyCodes.DELETE -> deleteChosen();
+            case KeyCodes.F2 -> {
+                if (selected == null || chosen.size() != 1) return false;
+                if (selected.endsWith("/") ? !projectFolder(selected) || kindRoot(selected) : !project.has(selected))
+                    return false;
+                startRenaming(selected);
+            }
+            default -> {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Запоминает выбранные файлы и папки проекта для вставки.
+     */
+    void copyChosen() {
+        copy(chosenPaths());
+    }
+
+    void copy(List<String> paths) {
+        if (paths.isEmpty()) {
+            fail("Select project files or folders to copy.");
+            return;
+        }
+        clipboard = paths;
+        say("Copied " + (paths.size() == 1 ? paths.get(0) : paths.size() + " items") + ". Paste them into a folder.");
+    }
+
+    /**
+     * Вставляет скопированное в папку. Копии получают новые имена: {@code cardCopy}, {@code cardCopy2}…
+     *
+     * @param target папка проекта
+     */
+    void paste(String target) {
+        if (clipboard.isEmpty()) {
+            fail("Nothing to paste: copy files first.");
+            return;
+        }
+        if (!projectFolder(target)) {
+            fail("Files can only be pasted into a project folder.");
+            return;
+        }
+        copied(project.copy(clipboard, target), "Pasted");
+    }
+
+    /**
+     * Копирует выбранное рядом с оригиналом.
+     */
+    void duplicateChosen() {
+        duplicate(chosenPaths());
+    }
+
+    /**
+     * Копирует файлы и папки рядом с оригиналами.
+     *
+     * @param paths файлы и папки одной папки
+     */
+    void duplicate(List<String> paths) {
+        if (paths.isEmpty()) {
+            fail("Select project files or folders to duplicate.");
+            return;
+        }
+        Map<String, List<String>> byFolder = new java.util.LinkedHashMap<>();
+        for (String path : paths) {
+            byFolder.computeIfAbsent(path.substring(0, path.lastIndexOf('/', path.length() - 2) + 1),
+                    folder -> new java.util.ArrayList<>()).add(path);
+        }
+        if (byFolder.size() > 1) {
+            fail("Duplicate items from one folder at a time.");
+            return;
+        }
+        var entry = byFolder.entrySet().iterator().next();
+        copied(project.copy(entry.getValue(), entry.getKey()), "Duplicated");
+    }
+
+    private void copied(Project.Copied copied, String verb) {
+        if (!copied.ok()) {
+            fail(copied.reason());
+            return;
+        }
+        List<String> created = copied.created();
+        String first = created.get(0);
+        shownFolder = first.substring(0, first.lastIndexOf('/', first.length() - 2) + 1);
+        search.text("");
+        chosen.clear();
+        chosen.addAll(created);
+        selected = last(created);
+        anchor = selected;
+        say(verb + " " + (created.size() == 1 ? created.get(0) : created.size() + " items"));
+        refresh();
+        reveal(first);
+    }
+
+    /**
+     * Удаляет выбранное одной правкой; то, чем пользуются оставшиеся файлы, не удаляется.
+     */
+    void deleteChosen() {
+        delete(chosenPaths());
+    }
+
+    /**
+     * Удаляет файлы и папки одной правкой.
+     *
+     * @param paths файлы и папки проекта
+     */
+    void delete(List<String> paths) {
+        if (paths.isEmpty()) return;
+        if (paths.size() == 1) {
+            String path = paths.get(0);
+            if (path.endsWith("/")) deleteFolder(path);
+            else delete(path);
+            return;
+        }
+        String reason = project.deleteIfUnused(paths);
+        if (!reason.isEmpty()) {
+            fail(reason);
+            return;
+        }
+        say("Deleted " + paths.size() + " items. Undo brings them back.");
+        reconcile(open -> open);
+        refresh();
     }
 
     /**
@@ -694,9 +1182,9 @@ final class ContentBrowser implements EditorPanel {
      * @param path путь в проекте
      */
     void open(String path) {
-        selected = path;
+        choose(path);
         Project.Entry entry = entry(path);
-        if (entry != null && entry.kind().document()) {
+        if (entry != null && entry.document()) {
             context.document(opened(path).orElseGet(() -> new ProjectDocument(project, path, folder, this::fail)));
         }
         refreshFiles();
@@ -710,14 +1198,19 @@ final class ContentBrowser implements EditorPanel {
     void locate(String path) {
         shownFolder = path.substring(0, path.lastIndexOf('/') + 1);
         search.text("");
-        selected = path;
+        choose(path);
         refresh();
         reveal(path);
     }
 
-    /** Открывает первый документ проекта; в пустом проекте ничего не происходит. */
+    /**
+     * Открывает первый документ проекта; в пустом проекте ничего не происходит.
+     */
     void openFirst() {
-        project.entries().stream().filter(entry -> entry.kind().document()).findFirst()
+        if (EditorState.reopen(context, path -> entry(path) != null, this::open)) return;
+        // Сначала экран: с него начинается UI, особенно у проекта поверх пака мода.
+        project.entries().stream().filter(entry -> entry.kind().document())
+                .min(java.util.Comparator.comparing(entry -> entry.kind() != Project.Kind.SCREEN))
                 .ifPresent(entry -> open(entry.path()));
     }
 
@@ -728,13 +1221,15 @@ final class ContentBrowser implements EditorPanel {
         return Optional.empty();
     }
 
+    // ------------------------------------------------------------------ меню
+
     private Project.Entry entry(String path) {
         return project.entries().stream().filter(entry -> entry.path().equals(path)).findFirst().orElse(null);
     }
 
-    // ------------------------------------------------------------------ меню
-
-    /** @return виды файлов, которые можно создать */
+    /**
+     * @return виды файлов, которые можно создать
+     */
     List<ContextMenus.Entry> newMenu() {
         boolean inProject = !shownFolder.startsWith(ContentTree.GAME);
         return List.of(ContextMenus.Entry.of("Folder", inProject, () -> createFolder(shownFolder)),
@@ -742,7 +1237,38 @@ final class ContentBrowser implements EditorPanel {
                 ContextMenus.Entry.of("Screen", () -> create(Project.Kind.SCREEN)),
                 ContextMenus.Entry.of("Reusable widget", () -> create(Project.Kind.COMPONENT)),
                 ContextMenus.Entry.separator(),
-                ContextMenus.Entry.of("Struct", () -> create(Project.Kind.STRUCT)));
+                ContextMenus.Entry.of("Struct", () -> create(Project.Kind.STRUCT)),
+                ContextMenus.Entry.submenu("Shader Graph", shaderTargets(Project.Kind.SHADER.folder())));
+    }
+
+    /**
+     * Что можно создать в папке проекта: папку и файлы её вида. В корне проекта — всё, файлы ложатся в папки видов.
+     *
+     * @param folder папка проекта
+     * @return пункты меню
+     */
+    List<ContextMenus.Entry> newMenu(String folder) {
+        List<ContextMenus.Entry> entries = new java.util.ArrayList<>();
+        entries.add(ContextMenus.Entry.of("New folder", () -> createFolder(folder)));
+        boolean root = folder.equals(ContentTree.PROJECT);
+        for (Project.Kind kind : List.of(Project.Kind.SCREEN, Project.Kind.COMPONENT, Project.Kind.STRUCT)) {
+            if (!root && !folder.startsWith(kind.folder())) continue;
+            String into = root ? kind.folder() : folder;
+            entries.add(ContextMenus.Entry.of("New " + switch (kind) {
+                case SCREEN -> "screen";
+                case COMPONENT -> "reusable widget";
+                default -> "struct";
+            }, () -> create(kind, into)));
+        }
+        if (root || folder.startsWith(Project.Kind.SHADER.folder())) {
+            entries.add(ContextMenus.Entry.submenu("New Shader Graph", shaderTargets(root ? Project.Kind.SHADER.folder() : folder)));
+        }
+        return entries;
+    }
+
+    private List<ContextMenus.Entry> shaderTargets(String folder) {
+        return dev.sixik.unigui.xaml.shader.ShaderTargets.all().stream()
+                .map(target -> ContextMenus.Entry.of(target.title(), () -> createShaderGraph(target, folder))).toList();
     }
 
     /**
@@ -750,34 +1276,52 @@ final class ContentBrowser implements EditorPanel {
      * @return меню файла
      */
     List<ContextMenus.Entry> menu(Project.Entry entry) {
-        boolean document = entry.kind().document();
-        boolean widget = document && entry.kind() != Project.Kind.STRUCT;
-        return List.of(
-                ContextMenus.Entry.of("Open", document, () -> open(entry.path())),
-                ContextMenus.Entry.of("Edit styles", widget, () -> {
-                    open(entry.path());
-                    context.service(DocumentModes.class).ifPresent(modes -> modes.show(DocumentModes.Mode.STYLES));
-                }),
-                ContextMenus.Entry.separator(),
-                ContextMenus.Entry.of("Rename", document, () -> {
-                    renaming = entry.path();
-                    String file = entry.path();
-                    if (cells.stream().noneMatch(cell -> cell.key().equals(file))) show(file.substring(0, file.lastIndexOf('/') + 1));
-                    else refreshFiles();
-                }),
-                ContextMenus.Entry.of("Delete", () -> delete(entry.path())));
+        boolean document = entry.document();
+        boolean widget = document && entry.kind() != Project.Kind.STRUCT && entry.kind() != Project.Kind.SHADER;
+        boolean many = chosen.size() > 1;
+        String folder = entry.path().substring(0, entry.path().lastIndexOf('/') + 1);
+        List<ContextMenus.Entry> entries = new java.util.ArrayList<>();
+        entries.add(ContextMenus.Entry.of("Open", document && !many, () -> open(entry.path())));
+        entries.add(ContextMenus.Entry.of("Edit styles", widget && !many, () -> {
+            open(entry.path());
+            context.service(DocumentModes.class).ifPresent(modes -> modes.show(DocumentModes.Mode.STYLES));
+        }));
+        entries.add(ContextMenus.Entry.separator());
+        List<String> subject = subject(entry.path());
+        entries.addAll(clipboardEntries(folder, subject));
+        entries.add(ContextMenus.Entry.separator());
+        entries.add(ContextMenus.Entry.of("Rename", "F2", document && !many, () -> startRenaming(entry.path())));
+        entries.add(ContextMenus.Entry.of("Delete", "Del", true, () -> delete(subject)));
+        if (project.defaults().isPresent()) {
+            boolean edited = subject.stream().anyMatch(path -> project.origin(path) == Project.Origin.MODIFIED);
+            entries.add(ContextMenus.Entry.separator());
+            entries.add(ContextMenus.Entry.of("Reset to Default", edited, () -> resetToDefault(subject)));
+        }
+        return entries;
+    }
+
+    /**
+     * Возвращает изменённые файлы мода к виду из мода; отменяется как структурная правка.
+     */
+    private void resetToDefault(List<String> paths) {
+        int count = project.resetToDefault(paths);
+        if (count > 0)
+            say(count == 1 ? "Reset to the mod's version" : "Reset " + count + " files to the mod's version");
+    }
+
+    private void create(Project.Kind kind) {
+        // Новый файл ложится в показанную папку, если она того же вида, иначе в корень вида.
+        create(kind, shownFolder.startsWith(kind.folder()) ? shownFolder : kind.folder());
     }
 
     // ------------------------------------------------------------------ файлы
 
-    private void create(Project.Kind kind) {
+    private void create(Project.Kind kind, String parent) {
         String base = switch (kind) {
             case SCREEN -> "Screen";
             case COMPONENT -> "Widget";
             default -> "Struct";
         };
-        // Новый файл ложится в показанную папку, если она того же вида, иначе в корень вида.
-        String parent = shownFolder.startsWith(kind.folder()) ? shownFolder : kind.folder();
         int number = 1;
         while (project.has(parent + Project.pathOf(kind, base + number).substring(kind.folder().length()))) number++;
         Project.Entry created = switch (kind) {
@@ -787,14 +1331,38 @@ final class ContentBrowser implements EditorPanel {
         };
         shownFolder = parent;
         search.text("");
-        selected = created.path();
+        choose(created.path());
         renaming = created.path();
         say("Created " + created.path());
         refresh();
         reveal(created.path());
     }
 
-    /** Прокручивает к ячейке: новый файл может оказаться ниже видимой части. */
+    /**
+     * Создаёт граф шейдера в показанной папке шейдеров или в {@code shaders/} и открывает его.
+     *
+     * @param target цель шейдера
+     */
+    void createShaderGraph(dev.sixik.unigui.xaml.shader.ShaderTarget target) {
+        createShaderGraph(target, shownFolder.startsWith(Project.Kind.SHADER.folder()) ? shownFolder : Project.Kind.SHADER.folder());
+    }
+
+    private void createShaderGraph(dev.sixik.unigui.xaml.shader.ShaderTarget target, String parent) {
+        int number = 1;
+        while (project.has(parent + "Shader" + number + Project.SHADER_GRAPH)) number++;
+        Project.Entry created = project.createShaderGraphIn(parent, "Shader" + number, target);
+        shownFolder = parent;
+        search.text("");
+        choose(created.path());
+        say("Created " + created.path());
+        refresh();
+        reveal(created.path());
+        open(created.path());
+    }
+
+    /**
+     * Прокручивает к ячейке: новый файл может оказаться ниже видимой части.
+     */
     private void reveal(String key) {
         for (int i = 0; i < cells.size(); i++) {
             if (!cells.get(i).key().equals(key)) continue;
@@ -813,12 +1381,6 @@ final class ContentBrowser implements EditorPanel {
         return field;
     }
 
-    /** Имя файла виджета и структуры начинается со строчной буквы, а имя самого виджета — с прописной. */
-    private static String nameOf(Project.Entry entry) {
-        return entry.kind() == Project.Kind.SCREEN ? entry.name()
-                : Character.toUpperCase(entry.name().charAt(0)) + entry.name().substring(1);
-    }
-
     private void rename(String path, String before, String next) {
         if (!path.equals(renaming)) return; // поле уже убрано: потеря фокуса сообщает о том же вводе второй раз
         renaming = null;
@@ -835,7 +1397,7 @@ final class ContentBrowser implements EditorPanel {
         }
         String target = path.substring(0, path.lastIndexOf('/') + 1)
                 + Project.pathOf(entry.kind(), next).substring(entry.kind().folder().length());
-        selected = target;
+        choose(target);
         say("Renamed to " + next);
         reconcile(path, target);
         refresh();
@@ -852,7 +1414,9 @@ final class ContentBrowser implements EditorPanel {
         refresh();
     }
 
-    /** Отменяет или повторяет создание, удаление и переименование файлов; правки внутри документов сюда не входят. */
+    /**
+     * Отменяет или повторяет создание, удаление и переименование файлов; правки внутри документов сюда не входят.
+     */
     private void step(boolean undo) {
         String label = (undo ? project.undoLabel() : project.redoLabel()).orElse("");
         if (!(undo ? project.undo() : project.redo())) {
@@ -864,7 +1428,9 @@ final class ContentBrowser implements EditorPanel {
         refresh();
     }
 
-    /** Содержимое проекта заменили целиком: вкладки получают новые сессии. */
+    /**
+     * Содержимое проекта заменили целиком: вкладки получают новые сессии.
+     */
     void restored() {
         say("Restored the unsaved changes.");
         reconcile("", "");
@@ -879,7 +1445,9 @@ final class ContentBrowser implements EditorPanel {
         reconcile(open -> open.equals(from) ? to : open);
     }
 
-    /** То же для правки, которая переносит много файлов: {@code moved} даёт новый путь по старому. */
+    /**
+     * То же для правки, которая переносит много файлов: {@code moved} даёт новый путь по старому.
+     */
     private void reconcile(java.util.function.UnaryOperator<String> moved) {
         for (EditorDocument document : context.documents().open()) {
             if (!(document instanceof ProjectDocument open)) continue;
@@ -890,10 +1458,9 @@ final class ContentBrowser implements EditorPanel {
                 context.documents().replace(open, new ProjectDocument(project, path, folder, this::fail));
             }
         }
-        if (selected != null && !project.has(selected)) selected = null;
+        chosen.removeIf(key -> !key.startsWith(ContentTree.GAME) && !project.has(key) && !project.hasFolder(key));
+        if (selected != null && !chosen.contains(selected)) selected = chosen.isEmpty() ? null : last(chosen);
     }
-
-    // ------------------------------------------------------------------ проверка, сохранение, экспорт
 
     private void check() {
         problems.clearChildren();
@@ -913,7 +1480,9 @@ final class ContentBrowser implements EditorPanel {
         problems.applyQueuedMutations();
     }
 
-    /** Записывает весь проект: документы, ресурсы и паспорт. */
+    /**
+     * Записывает весь проект: документы, ресурсы и паспорт.
+     */
     void saveAll() {
         if (folder == null) {
             fail("This project has no folder to save to.");
@@ -928,6 +1497,8 @@ final class ContentBrowser implements EditorPanel {
         context.document().ifPresent(document -> context.events().post(new EditorContext.DocumentEdited(document)));
         refreshFiles();
     }
+
+    // ------------------------------------------------------------------ проверка, сохранение, экспорт
 
     private void export() {
         String namespace = project.manifest().id();
@@ -974,18 +1545,39 @@ final class ContentBrowser implements EditorPanel {
         status.color(EditorStyles.ERROR_RED);
     }
 
-    /** Показывает ошибку в строке состояния; нужна переходу к другому проекту. */
+    /**
+     * Показывает ошибку в строке состояния; нужна переходу к другому проекту.
+     */
     void failed(String text) {
         fail(text);
     }
 
-    /** @return текст строки состояния; нужен тестам */
+    /**
+     * @return текст строки состояния; нужен тестам
+     */
     String statusText() {
         return status.text();
     }
 
-    /** @return путь выбранного файла, ключ папки или ассета, либо {@code null}; нужен тестам */
+    /**
+     * @return путь выбранного файла, ключ папки или ассета, либо {@code null}; нужен тестам
+     */
     String selectedPath() {
         return selected;
+    }
+
+    /**
+     * Перетаскиваемый файл или папка проекта.
+     */
+    private record Dragged(DragPayload payload, List<String> paths) {
+    }
+
+    /**
+     * Ячейка правой части: вложенная папка или файл.
+     */
+    private record Cell(String folder, ContentTree.Item item) {
+        String key() {
+            return item == null ? folder : item.key();
+        }
     }
 }

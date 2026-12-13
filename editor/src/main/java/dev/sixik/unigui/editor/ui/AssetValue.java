@@ -8,15 +8,23 @@ import dev.sixik.unigui.xaml.edit.GameAssets;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Значение пина графа, которое хранит имя картинки или шейдера. */
+/**
+ * Значение пина графа, которое хранит имя картинки или шейдера.
+ */
 final class AssetValue implements ValueEditor {
     private static final float HEIGHT = 18.0f;
+    private static final float WIDTH = 104.0f;
     private final AssetField field;
     private final List<Runnable> listeners = new ArrayList<>();
 
     AssetValue(EditorContext context, GameAssets.Kind kind, String value) {
         field = new AssetField(context, null, kind, value, "None", next -> listeners.forEach(Runnable::run));
-        field.layout(style -> style.height(HEIGHT));
+        // На ноде нет строки, которую поле растягивало бы: ширину задаёт место пина.
+        field.layout(style -> style.width(WIDTH).height(HEIGHT).flexGrow(0.0f).flexShrink(0.0f));
+    }
+
+    private static String text(Object value) {
+        return value == null ? "" : value.toString();
     }
 
     @Override
@@ -41,10 +49,6 @@ final class AssetValue implements ValueEditor {
         field.value(text(value));
     }
 
-    private static String text(Object value) {
-        return value == null ? "" : value.toString();
-    }
-
     @Override
     public String serialize() {
         return field.value();
@@ -62,6 +66,6 @@ final class AssetValue implements ValueEditor {
 
     @Override
     public float preferredWidth() {
-        return 104.0f;
+        return WIDTH;
     }
 }

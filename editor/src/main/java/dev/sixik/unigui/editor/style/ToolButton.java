@@ -19,29 +19,13 @@ import java.util.function.BooleanSupplier;
  * {@link Variant#GHOST} не имеет фона, поэтому ряд кнопок не шумит; фон появляется при наведении.
  */
 public class ToolButton extends Button {
-    /** Вид кнопки. */
-    public enum Variant {
-        /** Без фона в покое: панели инструментов. */
-        GHOST,
-        /** С фоном: отдельные действия. */
-        SOLID,
-        /** Залита акцентом: главное действие экрана. */
-        ACCENT,
-        /** Залита цветом запуска. */
-        RUN,
-        /** Продолжает полосу заголовка группы: квадратная, цвета полосы. */
-        BANNER
-    }
-
     private static final float ICON_SIZE = 12.0f;
     private static final float ICON_GAP = 4.0f;
     private static final MutableColor HOVER_WASH = MutableColor.rgba255(255, 255, 255, 18);
     private static final MutableColor PRESS_WASH = MutableColor.rgba255(255, 255, 255, 10);
-
     private static final WidgetRender RENDERER = WidgetRender.of(Button.class, (draw, button) -> {
         if (button instanceof ToolButton tool) tool.paint(draw);
     });
-
     private UiIcon icon;
     private Variant variant;
     private boolean active;
@@ -49,7 +33,6 @@ public class ToolButton extends Button {
     private BooleanSupplier availability;
     private String tooltipText = "";
     private boolean alignStart;
-
     /**
      * Кнопка-иконка.
      *
@@ -82,7 +65,9 @@ public class ToolButton extends Button {
         layout(style -> style.height(EditorStyles.ROW_HEIGHT + 2.0f).flexShrink(0.0f));
     }
 
-    /** @return короткая подпись действия */
+    /**
+     * @return короткая подпись действия
+     */
     public String tooltipText() {
         return tooltipText;
     }
@@ -122,7 +107,9 @@ public class ToolButton extends Button {
         return this;
     }
 
-    /** @return {@code true}, если кнопка отмечена */
+    /**
+     * @return {@code true}, если кнопка отмечена
+     */
     public boolean active() {
         return active;
     }
@@ -226,5 +213,31 @@ public class ToolButton extends Button {
                 draw.popClip();
             }
         }
+    }
+
+    /**
+     * Вид кнопки.
+     */
+    public enum Variant {
+        /**
+         * Без фона в покое: панели инструментов.
+         */
+        GHOST,
+        /**
+         * С фоном: отдельные действия.
+         */
+        SOLID,
+        /**
+         * Залита акцентом: главное действие экрана.
+         */
+        ACCENT,
+        /**
+         * Залита цветом запуска.
+         */
+        RUN,
+        /**
+         * Продолжает полосу заголовка группы: квадратная, цвета полосы.
+         */
+        BANNER
     }
 }

@@ -7,7 +7,9 @@ import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.render.UiIcon;
 import dev.sixik.unigui.widgets.containers.Box;
 
-/** Нарисованная картинка ячейки или поля: занимает ровно отведённый ей квадрат. */
+/**
+ * Нарисованная картинка ячейки или поля: занимает ровно отведённый ей квадрат.
+ */
 abstract class Picture extends Box {
     Picture() {
         themeEnabled(false);

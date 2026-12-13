@@ -380,29 +380,29 @@ public final class LayoutV3GridAdapter {
         float[] minFloors = new float[Math.max(0, count)];
         for (int index = 0; index < sizes.length; index++) {
             GridTrack track = trackAt(template, autoTracks, index);
-            if (track instanceof GridTrack.Fixed fixed) {
-                sizes[index] = fixed.pixels();
-            } else if (track instanceof GridTrack.Percent percent) {
+            if (track instanceof GridTrack.Fixed matchedFixed1) {
+                sizes[index] = matchedFixed1.pixels();
+            } else if (track instanceof GridTrack.Percent matchedPercent2) {
                 sizes[index] = Float.isFinite(contentSize)
-                        ? Math.max(0.0f, contentSize * percent.percent() / 100.0f)
+                        ? Math.max(0.0f, contentSize * matchedPercent2.percent() / 100.0f)
                         : autoContent(children, cells, index, horizontal);
             } else if (track instanceof GridTrack.Flex) {
                 sizes[index] = 0.0f;
             } else if (track instanceof GridTrack.Auto) {
                 sizes[index] = autoContent(children, cells, index, horizontal);
-            } else if (track instanceof GridTrack.MinMax minmax) {
-                sizes[index] = resolveMinTrack(minmax.min(), children, cells, index, horizontal, contentSize);
-                float max = resolveMaxTrack(minmax.max(), contentSize);
+            } else if (track instanceof GridTrack.MinMax matchedMinMax3) {
+                sizes[index] = resolveMinTrack(matchedMinMax3.min(), children, cells, index, horizontal, contentSize);
+                float max = resolveMaxTrack(matchedMinMax3.max(), contentSize);
                 if (Float.isFinite(max)) {
                     sizes[index] = Math.min(sizes[index], max);
-                } else if (minmax.max() instanceof GridTrack.Flex flex) {
-                    frWeights[index] = flex.weight();
+                } else if (matchedMinMax3.max() instanceof GridTrack.Flex matchedFlex4) {
+                    frWeights[index] = matchedFlex4.weight();
                     minFloors[index] = sizes[index];
                     sizes[index] = minFloors[index];
                 }
             }
-            if (track instanceof GridTrack.Flex flex) {
-                frWeights[index] = flex.weight();
+            if (track instanceof GridTrack.Flex matchedFlex5) {
+                frWeights[index] = matchedFlex5.weight();
             }
         }
         float totalFr = 0.0f;
@@ -436,12 +436,12 @@ public final class LayoutV3GridAdapter {
                                          int track,
                                          boolean horizontal,
                                          float contentSize) {
-        if (min instanceof GridTrack.Fixed fixed) {
-            return fixed.pixels();
+        if (min instanceof GridTrack.Fixed matchedFixed6) {
+            return matchedFixed6.pixels();
         }
-        if (min instanceof GridTrack.Percent percent) {
+        if (min instanceof GridTrack.Percent matchedPercent7) {
             return Float.isFinite(contentSize)
-                    ? Math.max(0.0f, contentSize * percent.percent() / 100.0f)
+                    ? Math.max(0.0f, contentSize * matchedPercent7.percent() / 100.0f)
                     : autoContent(children, cells, track, horizontal);
         }
         if (min instanceof GridTrack.Auto) {
@@ -454,12 +454,12 @@ public final class LayoutV3GridAdapter {
     }
 
     private static float resolveMaxTrack(GridTrack max, float contentSize) {
-        if (max instanceof GridTrack.Fixed fixed) {
-            return fixed.pixels();
+        if (max instanceof GridTrack.Fixed matchedFixed8) {
+            return matchedFixed8.pixels();
         }
-        if (max instanceof GridTrack.Percent percent) {
+        if (max instanceof GridTrack.Percent matchedPercent9) {
             return Float.isFinite(contentSize)
-                    ? Math.max(0.0f, contentSize * percent.percent() / 100.0f)
+                    ? Math.max(0.0f, contentSize * matchedPercent9.percent() / 100.0f)
                     : Float.POSITIVE_INFINITY;
         }
         return Float.POSITIVE_INFINITY;

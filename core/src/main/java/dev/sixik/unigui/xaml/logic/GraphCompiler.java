@@ -274,6 +274,20 @@ public final class GraphCompiler {
         return new LinkedHashSet<>(List.of(names));
     }
 
+    /**
+     * @param type тип входа
+     * @return значение, которое поле ввода на ноде показывает без записанного атрибута; {@code null}, если поля нет
+     */
+    static String inlineDefault(String type) {
+        return switch (type) {
+            case "int", "long", "float", "double" -> "0";
+            case "bool" -> "false";
+            case "string" -> "";
+            case "color" -> "#FFFFFFFF";
+            default -> null;
+        };
+    }
+
     private void remember(GraphDefinition graph) {
         for (GraphDefinition.Node node : graph.nodes()) allNodes.put(node.id(), node);
         for (GraphDefinition.Wire wire : graph.wires()) incoming.put(wire.toNode() + "." + wire.toPort(), wire);
@@ -421,6 +435,13 @@ public final class GraphCompiler {
             Port input = null;
             for (Port port : spec.ports()) if (port.input() && port.id().equals(attribute.getKey())) input = port;
             if (input != null) values.put(input.id(), parseValue(node, input.type(), attribute.getValue()));
+        }
+        // Обязательный вход с полем на ноде считается заданным: поле показывает значение, которое и будет взято,
+        // даже если автор его не трогал. Без провода остаётся ошибкой только вход без поля (виджет, список, any).
+        for (Port port : spec.ports()) {
+            if (!port.input() || !port.required() || values.containsKey(port.id())) continue;
+            String shown = inlineDefault(port.type());
+            if (shown != null) values.put(port.id(), parseValue(node, port.type(), shown));
         }
         return new GraphModel.Node(node.id(), behaviorKey(node), values, ports);
     }

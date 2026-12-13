@@ -1,9 +1,9 @@
 package dev.sixik.unigui.editor.ui;
 
-import dev.sixik.unigui.xaml.component.WidgetRoot;
-import dev.sixik.unigui.xaml.component.WidgetVariables;
 import dev.sixik.unigui.xaml.UiNode;
 import dev.sixik.unigui.xaml.animation.AnimationEdits;
+import dev.sixik.unigui.xaml.component.WidgetRoot;
+import dev.sixik.unigui.xaml.component.WidgetVariables;
 import dev.sixik.unigui.xaml.edit.EditorSession;
 import dev.sixik.unigui.xaml.edit.Edits;
 import dev.sixik.unigui.xaml.edit.Hierarchy;
@@ -84,7 +84,9 @@ final class UiEdits {
         return session.apply(Edits.move(session.document(), node, parent, index));
     }
 
-    /** @return выбранные виджеты для обёртки; в отличие от переноса, годится и самый верхний виджет документа */
+    /**
+     * @return выбранные виджеты для обёртки; в отличие от переноса, годится и самый верхний виджет документа
+     */
     static List<UiNode> wrappable(EditorSession session) {
         List<UiNode> nodes = movable(session);
         UiNode root = session.document().root();
@@ -93,7 +95,9 @@ final class UiEdits {
         return nodes;
     }
 
-    /** @return {@code true}, если {@code inner} лежит внутри {@code outer} на любой глубине */
+    /**
+     * @return {@code true}, если {@code inner} лежит внутри {@code outer} на любой глубине
+     */
     private static boolean isInside(UiNode outer, UiNode inner) {
         for (UiNode child : outer.children()) {
             if (child == inner || isInside(child, inner)) return true;
@@ -101,17 +105,23 @@ final class UiEdits {
         return false;
     }
 
-    /** Компонент внутри самого себя строился бы бесконечно. */
+    /**
+     * Компонент внутри самого себя строился бы бесконечно.
+     */
     private static boolean isSelf(EditorSession session, TypeInfo<?> type) {
         return WidgetRoot.name(session.document().root()).filter(type.name()::sameAs).isPresent();
     }
 
-    /** Ближайший к выбору узел, принимающий детей: сам выбранный, затем его предки. */
+    /**
+     * Ближайший к выбору узел, принимающий детей: сам выбранный, затем его предки.
+     */
     private static Optional<UiNode> container(EditorSession session) {
         return container(session, session.selected().orElse(session.document().root()));
     }
 
-    /** Ближайший к узлу принимающий детей: сам узел, затем его предки. */
+    /**
+     * Ближайший к узлу принимающий детей: сам узел, затем его предки.
+     */
     private static Optional<UiNode> container(EditorSession session, UiNode start) {
         UiNode root = session.document().root();
         UiNode node = start;
@@ -129,7 +139,9 @@ final class UiEdits {
         return Optional.empty();
     }
 
-    /** @return {@code true}, если узел — корень документа компонента ({@code <Component>}) */
+    /**
+     * @return {@code true}, если узел — корень документа компонента ({@code <Component>})
+     */
     static boolean isComponentRoot(UiNode documentRoot, UiNode node) {
         return node == documentRoot && WidgetRoot.isComponent(node);
     }
@@ -167,10 +179,10 @@ final class UiEdits {
         boolean animated = !AnimationEdits.using(root, names).isEmpty();
         boolean done = nodes.size() == 1 && !animated ? session.apply(Edits.remove(session.document(), nodes.get(0)))
                 : session.transaction("Delete", () -> {
-                    if (animated && !session.apply(AnimationEdits.removeTracks(root, names))) return false;
-                    for (UiNode node : nodes) if (!session.apply(Edits.remove(session.document(), node))) return false;
-                    return true;
-                });
+            if (animated && !session.apply(AnimationEdits.removeTracks(root, names))) return false;
+            for (UiNode node : nodes) if (!session.apply(Edits.remove(session.document(), node))) return false;
+            return true;
+        });
         if (done && parent != null) session.select(parent);
         return done;
     }
@@ -276,12 +288,16 @@ final class UiEdits {
                 session.selection().stream().filter(node -> !isComponentRoot(root, node)).toList());
     }
 
-    /** @return {@code true}, если выбран виджет, который можно скопировать */
+    /**
+     * @return {@code true}, если выбран виджет, который можно скопировать
+     */
     static boolean canCopy(EditorSession session) {
         return !copyable(session).isEmpty();
     }
 
-    /** @return выбранные виджеты разметкой; пустая строка, если копировать нечего */
+    /**
+     * @return выбранные виджеты разметкой; пустая строка, если копировать нечего
+     */
     static String copySelected(EditorSession session) {
         return WidgetFragments.copy(copyable(session));
     }
@@ -319,7 +335,9 @@ final class UiEdits {
         return node.type().local().equals(type) || node.children().stream().anyMatch(child -> uses(child, type));
     }
 
-    /** Разметка без имён: у вставленной копии имена уже другие. */
+    /**
+     * Разметка без имён: у вставленной копии имена уже другие.
+     */
     private static String unnamed(List<UiNode> nodes) {
         List<UiNode> copies = nodes.stream().map(UiNode::copy).toList();
         for (UiNode copy : copies) for (UiNode named : WidgetVariables.inside(copy)) named.set("id", "");

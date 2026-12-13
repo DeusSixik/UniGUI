@@ -12,6 +12,9 @@ import java.util.Optional;
  * Документ, в котором описывается нода: доступен в {@link BaseNode#ports(NodePorts)} через {@link BaseNode#scope()}.
  * По нему нода находит параметр, переменную, событие или функцию, на которые ссылаются её атрибуты, и узнаёт типы
  * подключённых проводов.
+ *
+ * <p>Контракт, функции, пользовательские события и ноды по идентификатору есть только у графа компонента; редактор
+ * другого вида (граф шейдера) даёт свой документ, расширяя этот интерфейс.</p>
  */
 public interface NodeScope {
     /**
@@ -37,12 +40,16 @@ public interface NodeScope {
     /**
      * @return контракт документа: параметры, переменные, события, функции, анимации, виджеты
      */
-    Contract contract();
+    default Contract contract() {
+        throw new IllegalStateException("Only a component graph has a contract");
+    }
 
     /**
      * @return функция, в графе которой стоит нода; {@code null} в графе событий
      */
-    FunctionDefinition function();
+    default FunctionDefinition function() {
+        throw new IllegalStateException("Only a component graph has functions");
+    }
 
     /**
      * @return {@code true}, если граф компилируется для запуска; {@code false} в редакторе, где атрибут, который ещё
@@ -59,13 +66,17 @@ public interface NodeScope {
     /**
      * @return пользовательские события графа по именам
      */
-    Map<String, GraphProgram.CustomEvent> customEvents();
+    default Map<String, GraphProgram.CustomEvent> customEvents() {
+        throw new IllegalStateException("Only a component graph has custom events");
+    }
 
     /**
      * @param id идентификатор другой ноды графа
      * @return она; пусто, если такой нет
      */
-    Optional<GraphDefinition.Node> node(String id);
+    default Optional<GraphDefinition.Node> node(String id) {
+        throw new IllegalStateException("Only a component graph has graph nodes by id");
+    }
 
     /**
      * Ошибка с готовым текстом: компилятор покажет его как есть, с позицией ноды.

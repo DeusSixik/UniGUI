@@ -1,11 +1,7 @@
 package dev.sixik.unigui.widgets.interaction;
 
 import dev.sixik.unigui.api.core.InvalidationFlags;
-import dev.sixik.unigui.api.event.Event;
-import dev.sixik.unigui.api.event.EventPhase;
-import dev.sixik.unigui.api.event.PointerExitedEvent;
-import dev.sixik.unigui.api.event.PointerMovedEvent;
-import dev.sixik.unigui.api.event.PointerPressedEvent;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.RectView;
@@ -27,22 +23,14 @@ final class CodeHintView extends WidgetBase {
     private static final float MAX_WIDTH = 280.0f;
     private static final float BAR = 2.0f;
     private static final float GAP = 4.0f;
-
-    /**
-     * Одна строка окна.
-     */
-    private record Line(RichText text, ColorView color, ColorView bar, int action, float height) {
-    }
-
     private final CodeEditor editor;
     private final Consumer<CodeAction> apply;
-    private List<CodeAction> actions = List.of();
     private final List<Line> lines = new ArrayList<>();
+    private List<CodeAction> actions = List.of();
     private int selected = -1;
     private int pointed = -1;
     private float width;
     private float height;
-
     CodeHintView(CodeEditor editor, Consumer<CodeAction> apply) {
         this.editor = editor;
         this.apply = apply;
@@ -159,5 +147,11 @@ final class CodeHintView extends WidgetBase {
             }
             y += line.height();
         }
+    }
+
+    /**
+     * Одна строка окна.
+     */
+    private record Line(RichText text, ColorView color, ColorView bar, int action, float height) {
     }
 }

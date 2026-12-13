@@ -1,40 +1,24 @@
 package dev.sixik.unigui.widgets.interaction;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
 import dev.sixik.unigui.api.animation.TransitionSpec;
 import dev.sixik.unigui.api.core.InvalidationFlags;
-import dev.sixik.unigui.api.event.CheckedChangedEvent;
-import dev.sixik.unigui.api.event.Event;
-import dev.sixik.unigui.api.event.EventListener;
-import dev.sixik.unigui.api.event.EventPhase;
-import dev.sixik.unigui.api.event.EventSubscription;
-import dev.sixik.unigui.api.event.KeyPressedEvent;
+import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.RenderContext;
-import dev.sixik.unigui.api.style.StyleKeys;
-import dev.sixik.unigui.api.style.WidgetState;
+import dev.sixik.unigui.api.style.*;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.Visibility;
+import dev.sixik.unigui.api.widget.render.WidgetRole;
+import dev.sixik.unigui.impl.text.TextEngine;
+import dev.sixik.unigui.widgets.WidgetStyles;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
-import dev.sixik.unigui.impl.text.TextEngine;
-import dev.sixik.unigui.api.widget.render.WidgetRole;
 
 import java.util.Objects;
-import dev.sixik.unigui.api.style.StyleAnimationIds;
-import dev.sixik.unigui.api.style.StyleIds;
-import dev.sixik.unigui.api.style.Style;
-import dev.sixik.unigui.widgets.WidgetStyles;
 
 @AiDoc(
         summary = "Circular option selector for mutually exclusive choices inside a RadioGroup.",
@@ -63,32 +47,15 @@ import dev.sixik.unigui.widgets.WidgetStyles;
 @WikiLink(label = "Checkbox", target = "page:checkbox")
 @XamlWidget("RadioButton")
 public class RadioButton extends Button {
-    /** Style type id для StylePack selector/binding. */
+    /**
+     * Style type id для StylePack selector/binding.
+     */
     public static final String STYLE_TYPE = StyleIds.Widget.RADIO_BUTTON;
-
-    /** Event id, которые имеет смысл показывать для checked-контролов. */
-    public static final class AnimationEvents {
-        public static final String ON_CLICK = StyleAnimationIds.Event.ON_CLICK;
-        public static final String ON_CHECKED_CHANGED = StyleAnimationIds.Event.ON_CHECKED_CHANGED;
-        public static final String ON_STATE_CHANGED = StyleAnimationIds.Event.ON_STATE_CHANGED;
-        public static final String ON_FOCUS = StyleAnimationIds.Event.ON_FOCUS;
-        public static final String ON_BLUR = StyleAnimationIds.Event.ON_BLUR;
-        public static final String ON_HOVER = StyleAnimationIds.Event.ON_HOVER;
-        public static final String ON_PRESS = StyleAnimationIds.Event.ON_PRESS;
-        public static final String ON_RELEASE = StyleAnimationIds.Event.ON_RELEASE;
-        public static final java.util.List<String> ALL = StyleAnimationIds.Event.CHECKED_CONTROL;
-
-        private AnimationEvents() {
-        }
-    }
-
+    public static final float DEFAULT_SELECTION_ANIMATION_SECONDS = 0.12f;
     private static final float OUTER_SIZE = 12.0f;
     private static final float INNER_SIZE = 6.0f;
     private static final float TEXT_GAP = 4.0f;
-    public static final float DEFAULT_SELECTION_ANIMATION_SECONDS = 0.12f;
-
     private static final Object SELECTION_PROGRESS_ANIMATION_KEY = new Object();
-
     private final MutableColor checkedColor = new MutableColor(0.30f, 0.62f, 0.95f, 1.0f);
     private String value;
     private RadioGroup group;
@@ -99,7 +66,6 @@ public class RadioButton extends Button {
     private boolean labelLeft;
     private float selectionProgress;
     private TransitionSpec selectionAnimation = TransitionSpec.of(DEFAULT_SELECTION_ANIMATION_SECONDS);
-
     public RadioButton() {
         this("", "");
     }
@@ -126,6 +92,19 @@ public class RadioButton extends Button {
         applyComponentStyleDefaults(WidgetStyles.CheckedControls.RADIO_BUTTON);
         checkedColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         onClick(event -> checked(true));
+    }
+
+    private static String normalize(String value) {
+        return value == null ? "" : value;
+    }
+
+    private static float positiveOr(float value, float fallback) {
+        return Float.isFinite(value) && value > 0.0f ? value : fallback;
+    }
+
+    private static float clamp01(float value) {
+        if (!Float.isFinite(value)) return 0.0f;
+        return Math.max(0.0f, Math.min(1.0f, value));
     }
 
     /**
@@ -419,16 +398,21 @@ public class RadioButton extends Button {
         return uiContext() != null && uiContext().focusManager().isFocused(this);
     }
 
-    private static String normalize(String value) {
-        return value == null ? "" : value;
-    }
+    /**
+     * Event id, которые имеет смысл показывать для checked-контролов.
+     */
+    public static final class AnimationEvents {
+        public static final String ON_CLICK = StyleAnimationIds.Event.ON_CLICK;
+        public static final String ON_CHECKED_CHANGED = StyleAnimationIds.Event.ON_CHECKED_CHANGED;
+        public static final String ON_STATE_CHANGED = StyleAnimationIds.Event.ON_STATE_CHANGED;
+        public static final String ON_FOCUS = StyleAnimationIds.Event.ON_FOCUS;
+        public static final String ON_BLUR = StyleAnimationIds.Event.ON_BLUR;
+        public static final String ON_HOVER = StyleAnimationIds.Event.ON_HOVER;
+        public static final String ON_PRESS = StyleAnimationIds.Event.ON_PRESS;
+        public static final String ON_RELEASE = StyleAnimationIds.Event.ON_RELEASE;
+        public static final java.util.List<String> ALL = StyleAnimationIds.Event.CHECKED_CONTROL;
 
-    private static float positiveOr(float value, float fallback) {
-        return Float.isFinite(value) && value > 0.0f ? value : fallback;
-    }
-
-    private static float clamp01(float value) {
-        if (!Float.isFinite(value)) return 0.0f;
-        return Math.max(0.0f, Math.min(1.0f, value));
+        private AnimationEvents() {
+        }
     }
 }

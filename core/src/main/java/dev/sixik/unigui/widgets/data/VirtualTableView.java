@@ -174,9 +174,9 @@ public class VirtualTableView extends WidgetBase {
     private boolean horizontalBarVisible = false;
 
     // ── children list caches ─────────────────────────────────────────────
-    private List<Widget> childrenBothBars;
-    private List<Widget> childrenVertOnly;
-    private List<Widget> childrenHorizOnly;
+    private final List<Widget> childrenBothBars;
+    private final List<Widget> childrenVertOnly;
+    private final List<Widget> childrenHorizOnly;
 
     // ──────────────────────────────────────────────────────────────────────
     public VirtualTableView() {
@@ -1231,13 +1231,11 @@ public class VirtualTableView extends WidgetBase {
                 }
                 if (dX != 0.0f && maxScrollX() > 0.0f) {
                     event.cancel();
-                    return;
                 }
             }
         } else if (event instanceof KeyPressedEvent key && key.phase() != EventPhase.CAPTURE) {
             if (handleKey(key.keyCode(), key.modifiers())) {
                 event.cancel();
-                return;
             }
         } else if (event instanceof PointerPressedEvent pointer
                 && pointer.phase() != EventPhase.CAPTURE
@@ -2300,7 +2298,7 @@ public class VirtualTableView extends WidgetBase {
     }
 
     private ColorView resolveHeaderTextColor() {
-        ColorView c = styleValue(StyleKeys.TABLE_HEADER_TEXT_COLOR, (ColorView) null);
+        ColorView c = styleValue(StyleKeys.TABLE_HEADER_TEXT_COLOR, null);
         return c != null ? c : resolveTextColor();
     }
 

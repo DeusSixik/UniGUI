@@ -1,22 +1,9 @@
 package dev.sixik.unigui.widgets.navigation;
 
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
 import dev.sixik.unigui.api.core.InvalidationFlags;
-import dev.sixik.unigui.api.event.Event;
-import dev.sixik.unigui.api.event.EventListener;
-import dev.sixik.unigui.api.event.EventPhase;
-import dev.sixik.unigui.api.event.EventSubscription;
-import dev.sixik.unigui.api.event.PointerPressedEvent;
-import dev.sixik.unigui.api.event.SelectionChangedEvent;
+import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.layout.LayoutConstraints;
 import dev.sixik.unigui.api.math.MutableColor;
@@ -25,16 +12,16 @@ import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.ControlMetrics;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
-
-import java.util.List;
+import dev.sixik.unigui.widgets.WidgetStyles;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.LinearBox;
 import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.interaction.Button;
-import dev.sixik.unigui.widgets.WidgetStyles;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
+
+import java.util.List;
 
 /**
  * Карусель поверх {@link PageView}: страницы плюс навигация.
@@ -71,9 +58,13 @@ public class Carousel extends LinearBox {
     private static final float NAV_BUTTON = ControlMetrics.CONTROL_HEIGHT;
     private static final float DOT = 6.0f;
     private static final float DOT_GAP = 6.0f;
-    /** --text-lo #5f6772. */
+    /**
+     * --text-lo #5f6772.
+     */
     private static final MutableColor DOT_IDLE = MutableColor.rgba(0.373f, 0.404f, 0.447f, 1.0f);
-    /** --accent #4a9eff. */
+    /**
+     * --accent #4a9eff.
+     */
     private static final MutableColor DOT_ACTIVE = MutableColor.rgba(0.290f, 0.620f, 1.0f, 1.0f);
 
     private final HBox footer = new HBox();
@@ -83,7 +74,7 @@ public class Carousel extends LinearBox {
     private final NavButton next = new NavButton(true);
     private final PageView pageView = new PageView();
 
-        @AiDoc(summary = "Constructs an empty Carousel with default header controls and dot indicators.")
+    @AiDoc(summary = "Constructs an empty Carousel with default header controls and dot indicators.")
     @WikiMethod(summary = "<key:carousel.method.ctorDefault>")
     public Carousel() {
         super(Orientation.VERTICAL);
@@ -111,7 +102,7 @@ public class Carousel extends LinearBox {
         updateIndicator();
     }
 
-        @AiDoc(summary = "Appends a slide page to the carousel.")
+    @AiDoc(summary = "Appends a slide page to the carousel.")
     @WikiMethod(summary = "<key:carousel.method.addPage>")
     @WikiReturn("<key:carousel.return.this>")
     public Carousel addPage(
@@ -124,28 +115,28 @@ public class Carousel extends LinearBox {
         return this;
     }
 
-        @AiDoc(summary = "Returns an unmodifiable list of all slide pages in the carousel.")
+    @AiDoc(summary = "Returns an unmodifiable list of all slide pages in the carousel.")
     @WikiMethod(summary = "<key:carousel.method.pages>")
     @WikiReturn("<key:carousel.return.pages>")
     public List<Widget> pages() {
         return pageView.pages();
     }
 
-        @AiDoc(summary = "Returns the internal PageView managing slide presentation.")
+    @AiDoc(summary = "Returns the internal PageView managing slide presentation.")
     @WikiMethod(summary = "<key:carousel.method.pageView>")
     @WikiReturn("<key:carousel.return.pageView>")
     public PageView pageView() {
         return pageView;
     }
 
-        @AiDoc(summary = "Returns the index of the currently active slide.")
+    @AiDoc(summary = "Returns the index of the currently active slide.")
     @WikiMethod(summary = "<key:carousel.method.selectedIndexGet>")
     @WikiReturn("<key:carousel.return.index>")
     public int selectedIndex() {
         return pageView.selectedIndex();
     }
 
-        @AiDoc(summary = "Switches to the specified slide index and dispatches a selection event.")
+    @AiDoc(summary = "Switches to the specified slide index and dispatches a selection event.")
     @WikiMethod(summary = "<key:carousel.method.selectedIndexSet>")
     @WikiReturn("<key:carousel.return.this>")
     public Carousel selectedIndex(
@@ -158,7 +149,7 @@ public class Carousel extends LinearBox {
     }
 
     @XamlProperty(value = "selectedIndex", category = "Behavior", defaultValue = "0", description = "Initial selected carousel page without emitting change events during XML load.")
-        @AiDoc(summary = "Switches to the specified slide index without triggering event callbacks.")
+    @AiDoc(summary = "Switches to the specified slide index without triggering event callbacks.")
     @WikiMethod(summary = "<key:carousel.method.silentSelectedIndex>")
     @WikiReturn("<key:carousel.return.this>")
     public Carousel silentSelectedIndex(
@@ -170,7 +161,7 @@ public class Carousel extends LinearBox {
         return this;
     }
 
-        @AiDoc(summary = "Steps the slide index by the specified relative delta.")
+    @AiDoc(summary = "Steps the slide index by the specified relative delta.")
     @WikiMethod(summary = "<key:carousel.method.selectRelative>")
     @WikiReturn("<key:carousel.return.this>")
     public Carousel selectRelative(
@@ -183,21 +174,21 @@ public class Carousel extends LinearBox {
         return this;
     }
 
-        @AiDoc(summary = "Returns the top header container hosting navigation buttons and indicators.")
+    @AiDoc(summary = "Returns the top header container hosting navigation buttons and indicators.")
     @WikiMethod(summary = "<key:carousel.method.header>")
     @WikiReturn("<key:carousel.return.header>")
     public HBox header() {
         return footer;
     }
 
-        @AiDoc(summary = "Returns the navigation button stepping to the previous slide.")
+    @AiDoc(summary = "Returns the navigation button stepping to the previous slide.")
     @WikiMethod(summary = "<key:carousel.method.previousButton>")
     @WikiReturn("<key:carousel.return.button>")
     public Button previousButton() {
         return previous;
     }
 
-        @AiDoc(summary = "Returns the navigation button stepping to the next slide.")
+    @AiDoc(summary = "Returns the navigation button stepping to the next slide.")
     @WikiMethod(summary = "<key:carousel.method.nextButton>")
     @WikiReturn("<key:carousel.return.button>")
     public Button nextButton() {
@@ -212,7 +203,7 @@ public class Carousel extends LinearBox {
      *
      * @return скрытая метка индикатора
      */
-        @AiDoc(summary = "Returns the numeric page indicator label.")
+    @AiDoc(summary = "Returns the numeric page indicator label.")
     @WikiMethod(summary = "<key:carousel.method.indicator>")
     @WikiReturn("<key:carousel.return.indicator>")
     public Label indicator() {
@@ -224,7 +215,7 @@ public class Carousel extends LinearBox {
      *
      * @return индикатор точками
      */
-        @AiDoc(summary = "Returns the DotIndicator widget displaying carousel page dots.")
+    @AiDoc(summary = "Returns the DotIndicator widget displaying carousel page dots.")
     @WikiMethod(summary = "<key:carousel.method.dots>")
     @WikiReturn("<key:carousel.return.dots>")
     public DotIndicator dots() {
@@ -237,7 +228,7 @@ public class Carousel extends LinearBox {
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
     }
 
-        @AiDoc(summary = "Registers a listener invoked when the active carousel page changes.")
+    @AiDoc(summary = "Registers a listener invoked when the active carousel page changes.")
     @WikiMethod(summary = "<key:carousel.method.onSelectionChanged>")
     @WikiReturn("<key:carousel.return.subscription>")
     public EventSubscription onSelectionChanged(

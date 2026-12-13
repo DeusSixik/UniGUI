@@ -124,7 +124,7 @@ final class BuiltInExtensions {
 
     private static String literal(UiValue value, String what) {
         if (value == null) return null;
-        if (value instanceof UiValue.Literal literal) return literal.text();
+        if (value instanceof UiValue.Literal matchedLiteral1) return matchedLiteral1.text();
         throw new IllegalArgumentException(what + " must be plain text, not a nested expression");
     }
 }

@@ -1,16 +1,8 @@
 package dev.sixik.unigui.widgets.navigation;
 
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
 import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.event.EventListener;
 import dev.sixik.unigui.api.event.EventSubscription;
 import dev.sixik.unigui.api.event.SelectionChangedEvent;
@@ -19,15 +11,15 @@ import dev.sixik.unigui.api.layout.LayoutSize;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.impl.layout.v3.LayoutV3StackAdapter;
 import dev.sixik.unigui.impl.widget.WidgetBase;
-
+import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
 import java.util.Collections;
 import java.util.List;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
 
 /**
  * Retained page container that keeps exactly one page visible at a time.
@@ -65,14 +57,18 @@ public class PageView extends PanelWidget {
     private int selectedIndex;
     private boolean hasArrangedBounds;
 
-        @AiDoc(summary = "Appends a page widget to the end of the page list.")
+    private static List<Integer> selectionList(int index, int size) {
+        return index < 0 || index >= size ? List.of() : List.of(index);
+    }
+
+    @AiDoc(summary = "Appends a page widget to the end of the page list.")
     @WikiMethod(summary = "<key:page.view.method.addPage>")
     @WikiReturn("<key:page.view.return.self>")
     public PageView addPage(@WikiParameter(name = "page", description = "<key:page.view.param.page>") Widget page) {
         return insertPage(pages.size(), page);
     }
 
-        @AiDoc(summary = "Inserts a page widget at the specified index.")
+    @AiDoc(summary = "Inserts a page widget at the specified index.")
     @WikiMethod(summary = "<key:page.view.method.insertPage>")
     @WikiReturn("<key:page.view.return.self>")
     public PageView insertPage(@WikiParameter(name = "index", description = "<key:page.view.param.index>") int index, @WikiParameter(name = "page", description = "<key:page.view.param.page>") Widget page) {
@@ -91,7 +87,7 @@ public class PageView extends PanelWidget {
         return this;
     }
 
-        @AiDoc(summary = "Removes the page at the specified index.")
+    @AiDoc(summary = "Removes the page at the specified index.")
     @WikiMethod(summary = "<key:page.view.method.removePageIndex>")
     @WikiReturn("<key:page.view.return.self>")
     public PageView removePage(@WikiParameter(name = "index", description = "<key:page.view.param.index>") int index) {
@@ -116,14 +112,14 @@ public class PageView extends PanelWidget {
         return this;
     }
 
-        @AiDoc(summary = "Removes the specified page widget.")
+    @AiDoc(summary = "Removes the specified page widget.")
     @WikiMethod(summary = "<key:page.view.method.removePageWidget>")
     @WikiReturn("<key:page.view.return.self>")
     public PageView removePage(@WikiParameter(name = "page", description = "<key:page.view.param.page>") Widget page) {
         return removePage(pages.indexOf(page));
     }
 
-        @AiDoc(summary = "Removes all pages from the container.")
+    @AiDoc(summary = "Removes all pages from the container.")
     @WikiMethod(summary = "<key:page.view.method.clearPages>")
     @WikiReturn("<key:page.view.return.self>")
     public PageView clearPages() {
@@ -137,35 +133,35 @@ public class PageView extends PanelWidget {
         return this;
     }
 
-        @AiDoc(summary = "Returns an unmodifiable list of all contained page widgets.")
+    @AiDoc(summary = "Returns an unmodifiable list of all contained page widgets.")
     @WikiMethod(summary = "<key:page.view.method.pages>")
     @WikiReturn("<key:page.view.return.pages>")
     public List<Widget> pages() {
         return Collections.unmodifiableList(pages);
     }
 
-        @AiDoc(summary = "Returns the total number of pages.")
+    @AiDoc(summary = "Returns the total number of pages.")
     @WikiMethod(summary = "<key:page.view.method.pageCount>")
     @WikiReturn("<key:page.view.return.pageCount>")
     public int pageCount() {
         return pages.size();
     }
 
-        @AiDoc(summary = "Returns the currently selected active page widget, or null if none.")
+    @AiDoc(summary = "Returns the currently selected active page widget, or null if none.")
     @WikiMethod(summary = "<key:page.view.method.selectedPage>")
     @WikiReturn("<key:page.view.return.selectedPage>")
     public Widget selectedPage() {
         return pages.isEmpty() ? null : pages.get(selectedIndex);
     }
 
-        @AiDoc(summary = "Returns the 0-based index of the currently selected page.")
+    @AiDoc(summary = "Returns the 0-based index of the currently selected page.")
     @WikiMethod(summary = "<key:page.view.method.selectedIndexGet>")
     @WikiReturn("<key:page.view.return.selectedIndex>")
     public int selectedIndex() {
         return selectedIndex;
     }
 
-        @AiDoc(summary = "Selects the active page by index, firing a selection change event.")
+    @AiDoc(summary = "Selects the active page by index, firing a selection change event.")
     @WikiMethod(summary = "<key:page.view.method.selectedIndexSet>")
     @WikiReturn("<key:page.view.return.self>")
     public PageView selectedIndex(@WikiParameter(name = "selectedIndex", description = "<key:page.view.param.selectedIndex>") int selectedIndex) {
@@ -182,7 +178,7 @@ public class PageView extends PanelWidget {
         return this;
     }
 
-        @AiDoc(summary = "Shifts current page selection by the specified relative delta offset.")
+    @AiDoc(summary = "Shifts current page selection by the specified relative delta offset.")
     @WikiMethod(summary = "<key:page.view.method.selectRelative>")
     @WikiReturn("<key:page.view.return.self>")
     public PageView selectRelative(@WikiParameter(name = "delta", description = "<key:page.view.param.delta>") int delta) {
@@ -191,7 +187,7 @@ public class PageView extends PanelWidget {
         return selectedIndex(next);
     }
 
-        @AiDoc(summary = "Registers a listener invoked when the selected page index changes.")
+    @AiDoc(summary = "Registers a listener invoked when the selected page index changes.")
     @WikiMethod(summary = "<key:page.view.method.onSelectionChanged>")
     @WikiReturn("<key:page.view.return.subscription>")
     public EventSubscription onSelectionChanged(@WikiParameter(name = "listener", description = "<key:page.view.param.listener>") EventListener<? super SelectionChangedEvent> listener) {
@@ -275,9 +271,5 @@ public class PageView extends PanelWidget {
         if (emitChange) {
             emit(new SelectionChangedEvent(this, selectionList(oldSelection, pages.size()), selectionList(selectedIndex, pages.size())));
         }
-    }
-
-    private static List<Integer> selectionList(int index, int size) {
-        return index < 0 || index >= size ? List.of() : List.of(index);
     }
 }

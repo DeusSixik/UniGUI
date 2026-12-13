@@ -21,28 +21,41 @@ import java.util.List;
  * {@link #fillFromDocument}; такой кэш перестраивается после каждой правки.</p>
  */
 final class LineTokenCache {
+    static final CodeToken[] NO_TOKENS = new CodeToken[0];
     private final ArrayList<Line> lines = new ArrayList<>();
     private int frontier;
     private boolean valid;
 
-    /** Токены и производные данные одной строки. Смещения токенов — от начала строки. */
-    static final class Line {
-        int startState = Integer.MIN_VALUE;
-        int endState;
-        boolean dirty = true;
-        CodeToken[] tokens = NO_TOKENS;
-        /** Раскрашенная строка; строится и сбрасывается владельцем кэша. */
-        RichText richText;
+    /**
+     * Сортирует токены строки, обрезает пересечения и выравнивает границы по code point.
+     */
+    static CodeToken[] normalize(List<CodeToken> tokens, String line) {
+        if (tokens.isEmpty()) return NO_TOKENS;
+        CodeToken[] sorted = tokens.toArray(NO_TOKENS);
+        Arrays.sort(sorted, (a, b) -> Integer.compare(a.startIndex(), b.startIndex()));
+        List<CodeToken> result = new ArrayList<>(sorted.length);
+        int lastEnd = 0;
+        for (CodeToken token : sorted) {
+            int start = TextEditorModel.clampToCodePointBoundary(line, Math.max(token.startIndex(), lastEnd));
+            int end = TextEditorModel.clampToCodePointBoundary(line, token.endIndex());
+            if (start < lastEnd) start = lastEnd;
+            if (end <= start) continue;
+            result.add(new CodeToken(start, end, token.style()));
+            lastEnd = end;
+        }
+        return result.toArray(NO_TOKENS);
     }
 
-    static final CodeToken[] NO_TOKENS = new CodeToken[0];
-
-    /** @return {@code true}, если число записей соответствует тексту */
+    /**
+     * @return {@code true}, если число записей соответствует тексту
+     */
     boolean valid() {
         return valid;
     }
 
-    /** Помечает кэш недействительным; следующий доступ создаст записи заново. */
+    /**
+     * Помечает кэш недействительным; следующий доступ создаст записи заново.
+     */
     void invalidate() {
         valid = false;
     }
@@ -79,12 +92,16 @@ final class LineTokenCache {
         frontier = Math.min(frontier, first);
     }
 
-    /** Сбрасывает раскрашенные строки, сохраняя токены (например, после смены цвета текста). */
+    /**
+     * Сбрасывает раскрашенные строки, сохраняя токены (например, после смены цвета текста).
+     */
     void clearStyledText() {
         for (int i = 0, size = lines.size(); i < size; i++) lines.get(i).richText = null;
     }
 
-    /** @return число записей */
+    /**
+     * @return число записей
+     */
     int size() {
         return lines.size();
     }
@@ -166,26 +183,22 @@ final class LineTokenCache {
     }
 
     /**
-     * Сортирует токены строки, обрезает пересечения и выравнивает границы по code point.
+     * Токены и производные данные одной строки. Смещения токенов — от начала строки.
      */
-    static CodeToken[] normalize(List<CodeToken> tokens, String line) {
-        if (tokens.isEmpty()) return NO_TOKENS;
-        CodeToken[] sorted = tokens.toArray(NO_TOKENS);
-        Arrays.sort(sorted, (a, b) -> Integer.compare(a.startIndex(), b.startIndex()));
-        List<CodeToken> result = new ArrayList<>(sorted.length);
-        int lastEnd = 0;
-        for (CodeToken token : sorted) {
-            int start = TextEditorModel.clampToCodePointBoundary(line, Math.max(token.startIndex(), lastEnd));
-            int end = TextEditorModel.clampToCodePointBoundary(line, token.endIndex());
-            if (start < lastEnd) start = lastEnd;
-            if (end <= start) continue;
-            result.add(new CodeToken(start, end, token.style()));
-            lastEnd = end;
-        }
-        return result.toArray(NO_TOKENS);
+    static final class Line {
+        int startState = Integer.MIN_VALUE;
+        int endState;
+        boolean dirty = true;
+        CodeToken[] tokens = NO_TOKENS;
+        /**
+         * Раскрашенная строка; строится и сбрасывается владельцем кэша.
+         */
+        RichText richText;
     }
 
-    /** Собирает токены строки в порядке поступления. */
+    /**
+     * Собирает токены строки в порядке поступления.
+     */
     private static final class Collector implements CodeLineTokenizer.TokenSink {
         private final List<CodeToken> tokens = new ArrayList<>();
 

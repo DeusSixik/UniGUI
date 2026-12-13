@@ -71,12 +71,23 @@ final class AssetField extends Button {
         value(value);
     }
 
-    /** @return поставленное имя или пустая строка */
+    /**
+     * @return вид ассета, который принимает поле
+     */
+    GameAssets.Kind kind() {
+        return kind;
+    }
+
+    /**
+     * @return поставленное имя или пустая строка
+     */
     String value() {
         return value;
     }
 
-    /** Показывает другое имя, ничего не записывая. */
+    /**
+     * Показывает другое имя, ничего не записывая.
+     */
     void value(String next) {
         value = next == null ? "" : next;
         Widget fresh = value.isEmpty() ? Picture.icon(Assets.icon(kind), EditorStyles.TEXT_MUTED, 0.75f)
@@ -101,7 +112,9 @@ final class AssetField extends Button {
         picker.openAt(context.require(OverlayLayer.class), b.x(), b.y() + b.height() + 2.0f);
     }
 
-    /** @return открытый список или {@code null}; нужно тестам */
+    /**
+     * @return открытый список или {@code null}; нужно тестам
+     */
     AssetPicker picker() {
         return picker;
     }
@@ -116,8 +129,9 @@ final class AssetField extends Button {
     public void arrange(RectView bounds) {
         super.arrange(bounds);
         float size = bounds.height() - PAD * 2.0f;
-        float w = picture instanceof Picture ? size : Math.max(size, picture.desiredSize().width());
-        float h = picture instanceof Picture ? size : Math.max(size, picture.desiredSize().height());
+        // Превью строится под обычную высоту поля; в низком поле (пин ноды) оно сжимается, а не вылезает.
+        float w = picture instanceof Picture ? size : Math.min(size, Math.max(1.0f, picture.desiredSize().width()));
+        float h = picture instanceof Picture ? size : Math.min(size, Math.max(1.0f, picture.desiredSize().height()));
         picture.arrange(new MutableRect(bounds.x() + PAD + (size - w) * 0.5f, bounds.y() + PAD + (size - h) * 0.5f, w, h));
     }
 

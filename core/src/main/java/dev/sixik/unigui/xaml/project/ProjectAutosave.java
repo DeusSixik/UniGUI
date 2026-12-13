@@ -9,11 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.TreeSet;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -36,65 +32,6 @@ public final class ProjectAutosave {
      */
     public static final float MAX_SECONDS = 15.0f;
     private static final float CHECK_SECONDS = 0.5f;
-
-    /**
-     * Найденная копия.
-     *
-     * @param time  когда записана
-     * @param files файлы, которые в ней отличаются от проекта
-     */
-    public record Recovery(Instant time, List<String> files) {
-        public Recovery {
-            files = List.copyOf(files);
-        }
-    }
-
-    /**
-     * Содержимое проекта в один момент. Тексты и массивы не меняются на месте, поэтому снимок можно читать из другого
-     * потока, а «ничего не изменилось» узнаётся сравнением ссылок.
-     */
-    private record Content(PackManifest manifest, Map<String, Object> files, boolean unsaved) {
-        static Content of(Project project) {
-            return new Content(project.manifest(), project.liveFiles(), project.unsaved());
-        }
-
-        boolean untouched(Content other) {
-            if (other == null || unsaved != other.unsaved || files.size() != other.files.size()
-                    || !manifest.equals(other.manifest)) return false;
-            for (Map.Entry<String, Object> file : files.entrySet()) {
-                if (file.getValue() != other.files.get(file.getKey())) return false;
-            }
-            return true;
-        }
-
-        boolean sameAs(Content other) {
-            return manifest.equals(other.manifest) && differences(other).isEmpty();
-        }
-
-        List<String> differences(Content other) {
-            TreeSet<String> names = new TreeSet<>(files.keySet());
-            names.addAll(other.files.keySet());
-            names.removeIf(name -> same(files.get(name), other.files.get(name)));
-            return List.copyOf(names);
-        }
-
-        private static boolean same(Object a, Object b) {
-            if (a == b) return true;
-            if (a == null || b == null) return false;
-            return a instanceof String && b instanceof String ? a.equals(b) : Arrays.equals(bytes(a), bytes(b));
-        }
-
-        private static byte[] bytes(Object value) {
-            return value instanceof String text ? text.getBytes(StandardCharsets.UTF_8) : (byte[]) value;
-        }
-
-        byte[] archive() {
-            AssetPackWriter writer = new AssetPackWriter(manifest);
-            files.forEach((name, value) -> writer.add(name, bytes(value)));
-            return writer.toBytes();
-        }
-    }
-
     private final Project project;
     private final Path file;
     private AssetPack found;
@@ -114,7 +51,6 @@ public final class ProjectAutosave {
     private CompletableFuture<Void> writing = CompletableFuture.completedFuture(null);
     private volatile Instant written;
     private volatile String failure = "";
-
     /**
      * @param project проект в том виде, в каком его только что открыли
      * @param folder  папка, в которую он сохраняется
@@ -244,10 +180,6 @@ public final class ProjectAutosave {
         }, "Cannot delete the backup: ");
     }
 
-    private interface Job {
-        void run() throws IOException;
-    }
-
     private void enqueue(Job job, String problem) {
         writing = writing.thenRunAsync(() -> {
             try {
@@ -271,5 +203,67 @@ public final class ProjectAutosave {
      */
     public String failure() {
         return failure;
+    }
+
+    private interface Job {
+        void run() throws IOException;
+    }
+
+    /**
+     * Найденная копия.
+     *
+     * @param time  когда записана
+     * @param files файлы, которые в ней отличаются от проекта
+     */
+    public record Recovery(Instant time, List<String> files) {
+        public Recovery {
+            files = List.copyOf(files);
+        }
+    }
+
+    /**
+     * Содержимое проекта в один момент. Тексты и массивы не меняются на месте, поэтому снимок можно читать из другого
+     * потока, а «ничего не изменилось» узнаётся сравнением ссылок.
+     */
+    private record Content(PackManifest manifest, Map<String, Object> files, boolean unsaved) {
+        static Content of(Project project) {
+            return new Content(project.manifest(), project.liveFiles(), project.unsaved());
+        }
+
+        private static boolean same(Object a, Object b) {
+            if (a == b) return true;
+            if (a == null || b == null) return false;
+            return a instanceof String && b instanceof String ? a.equals(b) : Arrays.equals(bytes(a), bytes(b));
+        }
+
+        private static byte[] bytes(Object value) {
+            return value instanceof String text ? text.getBytes(StandardCharsets.UTF_8) : (byte[]) value;
+        }
+
+        boolean untouched(Content other) {
+            if (other == null || unsaved != other.unsaved || files.size() != other.files.size()
+                    || !manifest.equals(other.manifest)) return false;
+            for (Map.Entry<String, Object> file : files.entrySet()) {
+                if (file.getValue() != other.files.get(file.getKey())) return false;
+            }
+            return true;
+        }
+
+        boolean sameAs(Content other) {
+            return manifest.equals(other.manifest) && differences(other).isEmpty();
+        }
+
+        List<String> differences(Content other) {
+            TreeSet<String> names = new TreeSet<>(files.keySet());
+            names.addAll(other.files.keySet());
+            names.removeIf(name -> same(files.get(name), other.files.get(name)));
+            return List.copyOf(names);
+        }
+
+        byte[] archive() {
+            AssetPackWriter writer = new AssetPackWriter(manifest);
+            files.forEach((name, value) -> writer.add(name, bytes(value)));
+            return writer.toBytes();
+        }
     }
 }

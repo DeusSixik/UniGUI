@@ -10,9 +10,13 @@ import dev.sixik.unigui.xaml.schema.TypeInfo;
  * переносится. Одно правило для предпросмотра и иерархии.
  */
 final class DropActions {
-    /** Тип данных перетаскивания узла иерархии: в {@link DragPayload#data} лежит {@link UiNode}. */
+    /**
+     * Тип данных перетаскивания узла иерархии: в {@link DragPayload#data} лежит {@link UiNode}.
+     */
     static final String NODE_TYPE = "unigui.node";
-    /** Типы, которые принимают зоны сброса редактора. */
+    /**
+     * Типы, которые принимают зоны сброса редактора.
+     */
     static final String ACCEPTED = PalettePanel.PAYLOAD_TYPE + " " + NODE_TYPE;
 
     private DropActions() {

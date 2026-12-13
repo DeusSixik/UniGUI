@@ -2,26 +2,11 @@ package dev.sixik.unigui.xaml.logic.node.builtin;
 
 import dev.sixik.unigui.xaml.component.ParamType;
 import dev.sixik.unigui.xaml.logic.GraphRuntime;
-import dev.sixik.unigui.xaml.logic.node.GraphNode;
-import dev.sixik.unigui.xaml.logic.node.InputPort;
-import dev.sixik.unigui.xaml.logic.node.NodeAttribute;
-import dev.sixik.unigui.xaml.logic.node.NodePorts;
-import dev.sixik.unigui.xaml.logic.node.OutputPort;
-import dev.sixik.unigui.xaml.logic.node.PureNode;
+import dev.sixik.unigui.xaml.logic.node.*;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
-import static dev.sixik.unigui.xaml.logic.node.CollectionValues.find;
-import static dev.sixik.unigui.xaml.logic.node.CollectionValues.indexOf;
-import static dev.sixik.unigui.xaml.logic.node.CollectionValues.put;
-import static dev.sixik.unigui.xaml.logic.node.CollectionValues.remove;
+import static dev.sixik.unigui.xaml.logic.node.CollectionValues.*;
 
 /**
  * Списки, множества и словари. Коллекции неизменяемы: {@code List.Add}, {@code Map.Add} и подобные отдают новую.

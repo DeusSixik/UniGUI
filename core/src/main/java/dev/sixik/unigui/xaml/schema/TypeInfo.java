@@ -131,8 +131,14 @@ public final class TypeInfo<T extends Widget> {
      * @param propertyName имя свойства
      * @return свойство, если оно есть у типа
      */
+    @SuppressWarnings("unchecked")
     public Optional<PropertyInfo<? super T, ?>> property(String propertyName) {
-        return Optional.ofNullable(properties.get(propertyName));
+        PropertyInfo<? super T, ?> found = properties.get(propertyName);
+        if (found == null && ShaderParameterProperties.isParameter(propertyName)) {
+            // Параметры шейдера фона заранее не известны: свойство создаётся по имени.
+            return ShaderParameterProperties.property(javaType, propertyName).map(info -> (PropertyInfo<? super T, ?>) info);
+        }
+        return Optional.ofNullable(found);
     }
 
     /**
@@ -465,12 +471,12 @@ public final class TypeInfo<T extends Widget> {
             Map<String, PropertyInfo<? super T, ?>> all = new LinkedHashMap<>();
             if (common) {
                 for (PropertyInfo<WidgetBase, ?> property : CommonProperties.all()) {
-                    putOverriding(all, (PropertyInfo<? super T, ?>) (PropertyInfo<?, ?>) property);
+                    putOverriding(all, (PropertyInfo<? super T, ?>) property);
                 }
             }
             if (scan) {
                 for (PropertyInfo<Widget, ?> property : AnnotationScanner.scan(javaType)) {
-                    putOverriding(all, (PropertyInfo<? super T, ?>) property);
+                    putOverriding(all, property);
                 }
             }
             for (PropertyInfo<? super T, ?> property : manual.values()) putOverriding(all, property);
@@ -479,8 +485,7 @@ public final class TypeInfo<T extends Widget> {
                 if (property == null) {
                     throw new IllegalArgumentException("Unknown property '" + bindableName + "' on " + name.local());
                 }
-                all.put(bindableName, (PropertyInfo<? super T, ?>) (PropertyInfo<?, ?>)
-                        property.withBindingType(property.valueType()));
+                all.put(bindableName, (PropertyInfo<? super T, ?>) property.withBindingType(property.valueType()));
             }
             for (Map.Entry<String, Function<? super T, ?>> entry : getters.entrySet()) {
                 PropertyInfo<? super T, ?> property = all.get(entry.getKey());

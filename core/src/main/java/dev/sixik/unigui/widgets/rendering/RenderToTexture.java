@@ -125,6 +125,7 @@ public class RenderToTexture extends WidgetBase {
     private boolean backendChanged;
     private long renderCount;
     private RenderReason lastRenderReason = RenderReason.NONE;
+
     /**
      * Creates an empty widget with automatic texture dimensions and per-frame updates.
      */
@@ -137,6 +138,7 @@ public class RenderToTexture extends WidgetBase {
         tint.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         clearColor.onChanged(this::requestRender);
     }
+
     /**
      * Creates a widget that draws the supplied child into its texture.
      *

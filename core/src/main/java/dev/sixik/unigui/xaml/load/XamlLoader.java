@@ -9,9 +9,7 @@ import dev.sixik.unigui.widgets.display.TextWidget;
 import dev.sixik.unigui.widgets.interaction.Button;
 import dev.sixik.unigui.xaml.*;
 import dev.sixik.unigui.xaml.bind.*;
-import dev.sixik.unigui.xaml.component.ComponentDefinition;
-import dev.sixik.unigui.xaml.component.ComponentHost;
-import dev.sixik.unigui.xaml.component.WidgetRoot;
+import dev.sixik.unigui.xaml.component.*;
 import dev.sixik.unigui.xaml.format.MarkupExtensions;
 import dev.sixik.unigui.xaml.format.UiFormat;
 import dev.sixik.unigui.xaml.format.XamlFormat;
@@ -65,6 +63,7 @@ public final class XamlLoader {
     private static boolean isElementForm(UiProperty property) {
         return property.form() == UiProperty.Form.ELEMENT || property.value() instanceof UiValue.Elements;
     }
+
     private static String valueText(UiValue value) {
         return value instanceof UiValue.Elements ? "<elements>" : MarkupExtensions.write(value);
     }
@@ -115,7 +114,10 @@ public final class XamlLoader {
      */
     public LoadedScreen<Widget> loadScreen(UiDocument document) {
         if (document == null) throw new IllegalArgumentException("document must not be null");
-        if (schema.library() != null) document.root().library(schema.library());
+        if (schema.library() != null) {
+            Library own = document.root().library();
+            document.root().library(Library.providing(schema.library(), own == null ? null : own.provided()));
+        }
         return new Run().screen(document);
     }
 
@@ -171,8 +173,18 @@ public final class XamlLoader {
             try {
                 UiNode root = document.root();
                 if (isScreen(root)) return readScreen(root);
+                UiContract contract = options.contract() != null ? options.contract()
+                        : root.library() == null ? null : root.library().provided();
                 if (WidgetRoot.isComponent(root) && !schema.contains(root.type())) {
-                    return ComponentHost.screen(ComponentDefinition.parse("screen", document), schema, options);
+                    return ComponentHost.screen(ComponentDefinition.parse("screen", document, contract),
+                            schema, options);
+                }
+                if (contract != null && WidgetRoot.canHaveGraph(root)) {
+                    // Экрану мода нужен контракт: простое дерево виджетов становится телом виджета с контрактом.
+                    UiNode wrapped = root.copy();
+                    WidgetRoot.wrap(wrapped, "Screen").apply();
+                    return ComponentHost.screen(ComponentDefinition.parse("screen", UiDocument.of(wrapped),
+                            contract), schema, options);
                 }
                 Widget widget = readNode(root, ResourceScope.EMPTY, 0);
                 return new LoadedScreen<>(widget, UIScaleProvider.IDENTITY, true, session);
@@ -235,10 +247,10 @@ public final class XamlLoader {
             String id = null;
             for (UiProperty property : node.properties()) {
                 if (!isIdProperty(property)) continue;
-                if (!(property.value() instanceof UiValue.Literal literal)) {
+                if (!(property.value() instanceof UiValue.Literal matchedLiteral1)) {
                     throw fail(property.location(), "The id of " + node.type().qualified() + " must be plain text.");
                 }
-                String value = literal.text().trim();
+                String value = matchedLiteral1.text().trim();
                 if (id != null && !id.equals(value)) {
                     throw fail(property.location(), "Conflicting id attributes on " + node.type().qualified() + ".");
                 }
@@ -335,8 +347,8 @@ public final class XamlLoader {
                 if (XamlSources.worthKeeping(value, info.readable())) {
                     XamlSources.record(widget, info.name(), value);
                 }
-                if (value instanceof UiValue.Literal literal) {
-                    info.apply(widget, literal.text(), load);
+                if (value instanceof UiValue.Literal matchedLiteral2) {
+                    info.apply(widget, matchedLiteral2.text(), load);
                 } else if (value instanceof UiValue.Extension extension) {
                     MarkupExtension handler = extensions.find(extension.name()).orElseThrow(
                             () -> new IllegalArgumentException(
@@ -394,8 +406,8 @@ public final class XamlLoader {
                 return;
             }
             UiValue value = property.value();
-            if (value instanceof UiValue.Elements elements) {
-                for (UiContent item : elements.content()) {
+            if (value instanceof UiValue.Elements matchedElements3) {
+                for (UiContent item : matchedElements3.content()) {
                     if (item instanceof UiNode childNode) {
                         Widget child = readNode(childNode, scope, depth + 1);
                         try {
@@ -407,7 +419,7 @@ public final class XamlLoader {
                         throw fail(property.location(), "Property element '" + shown + "' cannot contain text content.");
                     }
                 }
-            } else if (!(value instanceof UiValue.Literal literal) || !literal.text().isBlank()) {
+            } else if (!(value instanceof UiValue.Literal matchedLiteral4) || !matchedLiteral4.text().isBlank()) {
                 throw fail(property.location(), "Property element '" + shown + "' cannot contain text content.");
             }
         }
@@ -419,8 +431,8 @@ public final class XamlLoader {
         private <T extends Widget> void feedTemplate(T widget, SlotInfo<T> slot, UiProperty property, String shown,
                                                      ResourceScope scope) {
             UiNode templateNode = null;
-            if (property.value() instanceof UiValue.Elements elements) {
-                for (UiContent item : elements.content()) {
+            if (property.value() instanceof UiValue.Elements matchedElements5) {
+                for (UiContent item : matchedElements5.content()) {
                     if (item instanceof UiNode node) {
                         if (templateNode != null) {
                             throw fail(node.location(), "Property element '" + shown + "' takes exactly one element.");
@@ -486,14 +498,14 @@ public final class XamlLoader {
                 if (!isElementForm(property) || !property.name().local().equals("Resources")) continue;
                 Map<String, String> entries = new LinkedHashMap<>();
                 Map<String, StyleDef> styles = new LinkedHashMap<>();
-                if (property.value() instanceof UiValue.Elements elements) {
-                    for (UiContent item : elements.content()) {
+                if (property.value() instanceof UiValue.Elements matchedElements6) {
+                    for (UiContent item : matchedElements6.content()) {
                         if (item instanceof UiNode entry) readResource(entry, entries, styles);
                         else if (item instanceof UiContent.Text text && !text.blank()) {
                             throw fail(property.location(), "Property element 'Resources' cannot contain text content.");
                         }
                     }
-                } else if (!(property.value() instanceof UiValue.Literal literal) || !literal.text().isBlank()) {
+                } else if (!(property.value() instanceof UiValue.Literal matchedLiteral7) || !matchedLiteral7.text().isBlank()) {
                     throw fail(property.location(), "Property element 'Resources' cannot contain text content.");
                 }
                 return entries.isEmpty() && styles.isEmpty() ? parent : new ResourceScope(parent, entries, styles);
@@ -518,8 +530,8 @@ public final class XamlLoader {
             for (UiProperty property : entry.properties()) {
                 if (property.owner() == null && property.name().local().equals("Key")
                         && XamlNamespaces.isLanguage(property.name().namespace())
-                        && property.value() instanceof UiValue.Literal literal) {
-                    key = literal.text().trim();
+                        && property.value() instanceof UiValue.Literal matchedLiteral8) {
+                    key = matchedLiteral8.text().trim();
                 }
             }
             if (key == null || key.isEmpty()) {
@@ -569,8 +581,8 @@ public final class XamlLoader {
 
         private Widget readScreenContent(UiProperty property, Widget current, ResourceScope scope) {
             Widget root = current;
-            if (property.value() instanceof UiValue.Elements elements) {
-                for (UiContent item : elements.content()) {
+            if (property.value() instanceof UiValue.Elements matchedElements9) {
+                for (UiContent item : matchedElements9.content()) {
                     if (item instanceof UiNode child) {
                         if (root != null)
                             throw fail(child.location(), "Screen element must contain exactly one root widget.");
@@ -579,7 +591,7 @@ public final class XamlLoader {
                         throw fail(property.location(), "Property element 'Screen.Content' cannot contain text content.");
                     }
                 }
-            } else if (!(property.value() instanceof UiValue.Literal literal) || !literal.text().isBlank()) {
+            } else if (!(property.value() instanceof UiValue.Literal matchedLiteral10) || !matchedLiteral10.text().isBlank()) {
                 throw fail(property.location(), "Property element 'Screen.Content' cannot contain text content.");
             }
             return root;
@@ -590,8 +602,8 @@ public final class XamlLoader {
          */
         private ScreenConfig readScaleProvider(UiProperty property) {
             UiNode provider = null;
-            if (property.value() instanceof UiValue.Elements elements) {
-                for (UiContent item : elements.content()) {
+            if (property.value() instanceof UiValue.Elements matchedElements11) {
+                for (UiContent item : matchedElements11.content()) {
                     if (item instanceof UiNode node) {
                         if (provider != null) {
                             throw fail(node.location(), "Screen.ScaleProvider must contain exactly one provider element.");
@@ -628,10 +640,10 @@ public final class XamlLoader {
                     }
                     continue;
                 }
-                if (!(property.value() instanceof UiValue.Literal literal)) {
+                if (!(property.value() instanceof UiValue.Literal matchedLiteral12)) {
                     throw fail(property.location(), "Screen attribute '" + name + "' must be plain text.");
                 }
-                values.put(name, new ScreenConfig.Attr(property.displayName(), literal.text(), property.location()));
+                values.put(name, new ScreenConfig.Attr(property.displayName(), matchedLiteral12.text(), property.location()));
             }
             return values;
         }
@@ -700,7 +712,7 @@ public final class XamlLoader {
 
             @Override
             public Object evaluate(UiValue value) {
-                if (value instanceof UiValue.Literal literal) return literal.text();
+                if (value instanceof UiValue.Literal matchedLiteral13) return matchedLiteral13.text();
                 if (!(value instanceof UiValue.Extension extension)) {
                     throw new IllegalArgumentException("The value cannot contain nested elements");
                 }

@@ -25,29 +25,31 @@ public interface GameAssets {
     GameAssets NONE = kind -> List.of();
 
     /**
-     * Вид ассета.
+     * Ставит источник ассетов.
+     *
+     * @param assets источник; {@code null} возвращает {@link #NONE}
      */
-    enum Kind {
-        /**
-         * Картинка: {@code minecraft:textures/block/stone.png}.
-         */
-        TEXTURE,
-        /**
-         * Фрагментный шейдер, который рисует прямоугольник интерфейса.
-         */
-        SHADER,
-        /**
-         * Предмет реестра: {@code minecraft:diamond}.
-         */
-        ITEM,
-        /**
-         * Блок реестра: {@code minecraft:stone}.
-         */
-        BLOCK,
-        /**
-         * Сущность реестра: {@code minecraft:zombie}.
-         */
-        ENTITY
+    static void install(GameAssets assets) {
+        Holder.current = Objects.requireNonNullElse(assets, NONE);
+    }
+
+    /**
+     * @return источник, поставленный игрой, или {@link #NONE}
+     */
+    static GameAssets current() {
+        return Holder.current;
+    }
+
+    /**
+     * Отличает шейдеры интерфейса от остальных шейдеров игры: библиотека передаёт во фрагментный шейдер только
+     * координату {@code uv}, поэтому остальные на ней просто не соберутся.
+     *
+     * @param source текст фрагментного шейдера
+     * @return {@code true}, если шейдер можно поставить фоном
+     */
+    static boolean drawsInterface(String source) {
+        // Эффекты экрана читают готовую картинку SourceTexture: у фона виджета её нет.
+        return source != null && Holder.UV_INPUT.matcher(source).find() && !source.contains("SourceTexture");
     }
 
     /**
@@ -93,31 +95,29 @@ public interface GameAssets {
     }
 
     /**
-     * Ставит источник ассетов.
-     *
-     * @param assets источник; {@code null} возвращает {@link #NONE}
+     * Вид ассета.
      */
-    static void install(GameAssets assets) {
-        Holder.current = Objects.requireNonNullElse(assets, NONE);
-    }
-
-    /**
-     * @return источник, поставленный игрой, или {@link #NONE}
-     */
-    static GameAssets current() {
-        return Holder.current;
-    }
-
-    /**
-     * Отличает шейдеры интерфейса от остальных шейдеров игры: библиотека передаёт во фрагментный шейдер только
-     * координату {@code uv}, поэтому остальные на ней просто не соберутся.
-     *
-     * @param source текст фрагментного шейдера
-     * @return {@code true}, если шейдер можно поставить фоном
-     */
-    static boolean drawsInterface(String source) {
-        // Эффекты экрана читают готовую картинку SourceTexture: у фона виджета её нет.
-        return source != null && Holder.UV_INPUT.matcher(source).find() && !source.contains("SourceTexture");
+    enum Kind {
+        /**
+         * Картинка: {@code minecraft:textures/block/stone.png}.
+         */
+        TEXTURE,
+        /**
+         * Фрагментный шейдер, который рисует прямоугольник интерфейса.
+         */
+        SHADER,
+        /**
+         * Предмет реестра: {@code minecraft:diamond}.
+         */
+        ITEM,
+        /**
+         * Блок реестра: {@code minecraft:stone}.
+         */
+        BLOCK,
+        /**
+         * Сущность реестра: {@code minecraft:zombie}.
+         */
+        ENTITY
     }
 
     /**

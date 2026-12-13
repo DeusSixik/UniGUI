@@ -45,6 +45,7 @@ public final class Separator extends WidgetBase {
     private final MutableColor color = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
     private Orientation orientation = Orientation.HORIZONTAL;
     private float thickness = 1.0f;
+
     public Separator() {
         color.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
     }

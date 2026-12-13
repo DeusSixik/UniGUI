@@ -48,6 +48,7 @@ public class Shape extends WidgetBase {
     private boolean stroke;
     private float strokeWidth = 1.0f;
     private float radius;
+
     public Shape() {
         color.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
     }

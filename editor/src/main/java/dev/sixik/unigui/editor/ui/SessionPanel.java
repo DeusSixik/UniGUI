@@ -48,7 +48,9 @@ abstract class SessionPanel implements EditorPanel {
     protected void leaving(DocumentView previous) {
     }
 
-    /** @return состояние вида документа, который показывает панель */
+    /**
+     * @return состояние вида документа, который показывает панель
+     */
     protected final DocumentView documentView() {
         return view;
     }
@@ -70,7 +72,9 @@ abstract class SessionPanel implements EditorPanel {
     protected void changed(EditorSession current, SessionChange change) {
     }
 
-    /** @return общее состояние наведения; создаётся при первом обращении */
+    /**
+     * @return общее состояние наведения; создаётся при первом обращении
+     */
     protected final HoverState hover() {
         return context.service(HoverState.class).orElseGet(() -> {
             HoverState state = new HoverState();
@@ -79,12 +83,16 @@ abstract class SessionPanel implements EditorPanel {
         });
     }
 
-    /** @return контекст редактора */
+    /**
+     * @return контекст редактора
+     */
     protected final EditorContext context() {
         return context;
     }
 
-    /** @return сессия текущего XAML-документа */
+    /**
+     * @return сессия текущего XAML-документа
+     */
     protected final Optional<EditorSession> session() {
         return Optional.ofNullable(session);
     }

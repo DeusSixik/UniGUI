@@ -84,7 +84,7 @@ Accordion category=Navigation children=true
   @y:NUMBER default=0 category=Layout
   @zIndex:NUMBER default=0 category=Layout
   .Panels single=false
-Block category=Minecraft children=false
+Block category=3D Scene children=false
   @align:ENUM default=stretch category=Layout
   @alignContent:ENUM default=stretch category=Layout
   @alignItems:ENUM default=stretch category=Layout
@@ -1355,7 +1355,7 @@ DropDownBox category=Controls children=true
   @y:NUMBER default=0 category=Layout
   @zIndex:NUMBER default=0 category=Layout
   .Content single=true
-Entity category=Minecraft children=false
+Entity category=3D Scene children=false
   @align:ENUM default=stretch category=Layout
   @alignContent:ENUM default=stretch category=Layout
   @alignItems:ENUM default=stretch category=Layout
@@ -1891,7 +1891,7 @@ ImageView category=Display children=false
   @x:NUMBER default=0 category=Layout
   @y:NUMBER default=0 category=Layout
   @zIndex:NUMBER default=0 category=Layout
-Item category=Minecraft children=false
+Item category=3D Scene children=false
   @align:ENUM default=stretch category=Layout
   @alignContent:ENUM default=stretch category=Layout
   @alignItems:ENUM default=stretch category=Layout
@@ -3911,7 +3911,7 @@ StackPanel category=Containers children=true
   @y:NUMBER default=0 category=Layout
   @zIndex:NUMBER default=0 category=Layout
   .Children single=false
-Structure category=Minecraft children=false
+Structure category=3D Scene children=false
   @align:ENUM default=stretch category=Layout
   @alignContent:ENUM default=stretch category=Layout
   @alignItems:ENUM default=stretch category=Layout

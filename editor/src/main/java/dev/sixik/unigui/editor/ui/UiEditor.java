@@ -1,11 +1,7 @@
 package dev.sixik.unigui.editor.ui;
 
 import dev.sixik.unigui.api.event.EventSubscription;
-import dev.sixik.unigui.editor.DocumentEditor;
-import dev.sixik.unigui.editor.EditorCommand;
-import dev.sixik.unigui.editor.EditorContext;
-import dev.sixik.unigui.editor.UiEditorTheme;
-import dev.sixik.unigui.editor.XamlEditorDocument;
+import dev.sixik.unigui.editor.*;
 import dev.sixik.unigui.editorkit.EditorLayout;
 import dev.sixik.unigui.editorkit.EditorShell;
 import dev.sixik.unigui.editorkit.EditorTheme;
@@ -42,47 +38,103 @@ import java.util.function.Function;
  * File → Save.</p>
  */
 public final class UiEditor {
-    /** Идентификатор панели иерархии. */
+    /**
+     * Идентификатор панели иерархии.
+     */
     public static final String HIERARCHY = "hierarchy";
-    /** Идентификатор панели палитры. */
+    /**
+     * Идентификатор панели палитры.
+     */
     public static final String PALETTE = "palette";
-    /** Идентификатор панели свойств. */
+    /**
+     * Идентификатор панели свойств.
+     */
     public static final String INSPECTOR = "inspector";
-    /** Идентификатор панели предпросмотра. */
+    /**
+     * Идентификатор панели предпросмотра.
+     */
     public static final String VIEWPORT = "viewport";
-    /** Идентификатор панели текста. */
+    /**
+     * Идентификатор панели текста.
+     */
     public static final String CODE = "code";
-    /** Идентификатор панели диагностики. */
+    /**
+     * Идентификатор панели диагностики.
+     */
     public static final String DIAGNOSTICS = "diagnostics";
-    /** Идентификатор панели контракта: параметры, переменные и события виджета. */
+    /**
+     * Идентификатор панели контракта: параметры, переменные и события виджета.
+     */
     public static final String CONTRACT = ContractPanel.ID;
-    /** Идентификатор панели графа поведения. */
+    /**
+     * Идентификатор панели графа поведения.
+     */
     public static final String GRAPH = GraphPanel.ID;
-    /** Идентификатор панели запуска: примерные значения и отправка событий. */
+    /**
+     * Идентификатор панели запуска: примерные значения и отправка событий.
+     */
     public static final String RUN = RunPanel.ID;
-    /** Идентификатор журнала: события, Print и ошибки графа. */
+    /**
+     * Идентификатор журнала: события, Print и ошибки графа.
+     */
     public static final String LOG = OutputLogPanel.ID;
-    /** Поиск по проекту. */
+    /**
+     * Поиск по проекту.
+     */
     public static final String FIND = FindPanel.ID;
-    /** Идентификатор панели полей структуры. */
+    /**
+     * Идентификатор панели полей структуры.
+     */
     public static final String STRUCT = StructPanel.ID;
-    /** Идентификатор панели стилей. */
+    /**
+     * Идентификатор панели стилей.
+     */
     public static final String STYLES = StylePanel.ID;
-    /** Идентификатор панели анимаций. */
+    /**
+     * Идентификатор панели анимаций.
+     */
     public static final String ANIMATIONS = AnimationsPanel.ID;
-    /** Идентификатор обозревателя файлов; есть только в редакторе проекта. */
+    /**
+     * Идентификатор полотна графа шейдера.
+     */
+    public static final String SHADER_GRAPH = ShaderGraphPanel.ID;
+    /**
+     * Идентификатор настроек и параметров графа шейдера.
+     */
+    public static final String SHADER_SETTINGS = ShaderSettingsPanel.ID;
+    /**
+     * Идентификатор предпросмотра шейдера.
+     */
+    public static final String SHADER_PREVIEW = ShaderPreviewPanel.ID;
+    /**
+     * Идентификатор обозревателя файлов; есть только в редакторе проекта.
+     */
     public static final String CONTENT = ContentBrowser.ID;
 
-    /** Имя раскладки режима Designer: предпросмотр в центре. */
+    /**
+     * Имя раскладки режима Designer: предпросмотр в центре.
+     */
     public static final String DESIGNER_LAYOUT = DocumentModes.Mode.DESIGNER.title();
-    /** Имя раскладки режима Graph: граф в центре, контракт слева. */
+    /**
+     * Имя раскладки режима Graph: граф в центре, контракт слева.
+     */
     public static final String GRAPH_LAYOUT = DocumentModes.Mode.GRAPH.title();
-    /** Имя раскладки режима Styles: предпросмотр и стили. */
+    /**
+     * Имя раскладки режима Styles: предпросмотр и стили.
+     */
     public static final String STYLES_LAYOUT = DocumentModes.Mode.STYLES.title();
-    /** Имя раскладки режима Fields: поля структуры. */
+    /**
+     * Имя раскладки режима Fields: поля структуры.
+     */
     public static final String FIELDS_LAYOUT = DocumentModes.Mode.FIELDS.title();
-    /** Имя раскладки режима XAML: текст в центре. */
+    /**
+     * Имя раскладки режима XAML: текст в центре.
+     */
     public static final String XAML_LAYOUT = DocumentModes.Mode.XAML.title();
+    /**
+     * Имя раскладки графа шейдера: полотно в центре, настройки слева, предпросмотр справа.
+     */
+    public static final String SHADER_LAYOUT = DocumentModes.Mode.SHADER.title();
 
     private UiEditor() {
     }
@@ -147,20 +199,6 @@ public final class UiEditor {
     }
 
     /**
-     * Показывает другой проект библиотеки: тот, кто показал редактор, собирает новый
-     * ({@link #project(Project, Path, PackLibrary, LoadOptions, EditorTheme, Function, ProjectOpener)}) и ставит его на
-     * место прежнего.
-     */
-    @FunctionalInterface
-    public interface ProjectOpener {
-        /**
-         * @param project проект
-         * @param folder  его папка в {@code projects/}
-         */
-        void open(Project project, Path folder);
-    }
-
-    /**
      * Собирает редактор проекта библиотеки, который умеет переходить к другим её проектам: в меню File появляются
      * New Project, Open Project (с импортом готовых паков из {@code packs/}).
      *
@@ -183,8 +221,11 @@ public final class UiEditor {
                         .action(ctx -> switcher(ctx, library, folder, opener).showCreate(ctx)).build())
                 .command(EditorCommand.builder("file.openProject").title("Open Project").menu("File").order(2)
                         .action(ctx -> switcher(ctx, library, folder, opener).showOpen(ctx)).build()));
-        return build(project, folder, namespace -> library.packs().resolve(namespace + ".zip"), previewOptions, theme,
+        DocumentEditor editor = build(project, folder, namespace -> library.packs().resolve(namespace + ".zip"), previewOptions, theme,
                 withProjects);
+        // Окно проекта библиотеки помнит вид между запусками: настройки игрока лежат рядом с библиотекой.
+        EditorState.attach(editor, EditorSettings.open(library.settingsFile()));
+        return editor;
     }
 
     private static ProjectSwitcher switcher(dev.sixik.unigui.editor.EditorContext context, PackLibrary library,
@@ -268,7 +309,9 @@ public final class UiEditor {
                 .ifPresent(ContentBrowser::openFirst);
     }
 
-    /** Панели, команды и части окна, общие для одного файла и проекта. */
+    /**
+     * Панели, команды и части окна, общие для одного файла и проекта.
+     */
     private static DocumentEditor.Builder common(EditorContext context, String title, LoadOptions previewOptions,
                                                  EditorTheme theme, ComponentView view) {
         DocumentEditor.Builder builder = DocumentEditor.builder(context)
@@ -319,7 +362,10 @@ public final class UiEditor {
                 .panel(new FindPanel(view))
                 .panel(new AnimationsPanel(view))
                 .panel(new StructPanel())
-                .panel(new StylePanel());
+                .panel(new StylePanel())
+                .panel(new ShaderGraphPanel(view))
+                .panel(new ShaderSettingsPanel())
+                .panel(new ShaderPreviewPanel());
     }
 
     /**
@@ -336,6 +382,8 @@ public final class UiEditor {
                 .layout(STYLES_LAYOUT, new EditorLayout().right(0.34f, STYLES)
                         .bottom(0.32f, bottom).center(VIEWPORT).active(VIEWPORT)::build)
                 .layout(FIELDS_LAYOUT, new EditorLayout().bottom(0.36f, bottom).center(STRUCT).active(STRUCT)::build)
+                .layout(SHADER_LAYOUT, new EditorLayout().left(0.2f, SHADER_SETTINGS).right(0.26f, SHADER_PREVIEW)
+                        .bottom(0.28f, bottom, LOG).center(SHADER_GRAPH).active(SHADER_GRAPH)::build)
                 .layout(XAML_LAYOUT, new EditorLayout().right(0.28f, INSPECTOR)
                         .bottom(0.22f, DIAGNOSTICS).center(CODE).active(CODE)::build));
     }
@@ -347,7 +395,9 @@ public final class UiEditor {
         return editor;
     }
 
-    /** Команда меню Edit, действующая на выбранный узел текущей сессии. */
+    /**
+     * Команда меню Edit, действующая на выбранный узел текущей сессии.
+     */
     private static EditorCommand editCommand(String id, String title, String shortcut, int order,
                                              java.util.function.Predicate<EditorSession> action) {
         return editCommand(id, title, shortcut, order, UiEdits::hasMovableSelection, (context, session) -> action.test(session));
@@ -362,7 +412,9 @@ public final class UiEditor {
                 .build();
     }
 
-    /** @return сессия текущего документа или {@code null}, если открыт документ другого вида */
+    /**
+     * @return сессия текущего документа или {@code null}, если открыт документ другого вида
+     */
     static EditorSession sessionOf(EditorContext context) {
         return context.document().filter(XamlEditorDocument.class::isInstance)
                 .map(document -> ((XamlEditorDocument) document).session()).orElse(null);
@@ -388,5 +440,19 @@ public final class UiEditor {
 
     private static void mirrorSelection(EditorContext context, EditorSession session) {
         context.selection().set(List.copyOf(session.selection()), session.selected().orElse(null));
+    }
+
+    /**
+     * Показывает другой проект библиотеки: тот, кто показал редактор, собирает новый
+     * ({@link #project(Project, Path, PackLibrary, LoadOptions, EditorTheme, Function, ProjectOpener)}) и ставит его на
+     * место прежнего.
+     */
+    @FunctionalInterface
+    public interface ProjectOpener {
+        /**
+         * @param project проект
+         * @param folder  его папка в {@code projects/}
+         */
+        void open(Project project, Path folder);
     }
 }

@@ -60,8 +60,20 @@ final class CleanroomShaderQuadRenderer implements AutoCloseable {
     private static final long START_NANOS = System.nanoTime();
     private static final String[] ATTRIBUTES = {"Position"};
     private final CleanroomResourceShaderProvider provider = new CleanroomResourceShaderProvider();
-    private final Map<ShaderHandle, CleanroomShaderProgram> programs = new HashMap<>();
-    private final Set<ShaderHandle> failed = new HashSet<>();
+    /** Программы по ключу исходника: правка шейдера даёт новый ключ и новую программу. */
+    /** Найденные исходники: провайдер ресурсов читает файлы, и делать это на каждой отрисовке дорого. */
+    private final dev.sixik.unigui.impl.render.shaders.ShaderSourceCache sources =
+            new dev.sixik.unigui.impl.render.shaders.ShaderSourceCache();
+    private final java.util.function.Function<ShaderHandle, ShaderSource> lookup =
+            handle -> ShaderProviders.resolveOrNull(handle, provider);
+    private final Map<Integer, CleanroomShaderProgram> programs = new HashMap<>();
+    /** Исходники, которые не собрались; исправленный исходник получит новый ключ и попробует снова. */
+    private final Set<Integer> failed = new HashSet<>();
+    /** Шейдеры без исходника, о которых уже сказано в журнале. */
+    private final Set<String> missing = new HashSet<>();
+    /** Какой исходник сейчас у каждого шейдера: прежние программы правленого шейдера освобождаются. */
+    private final dev.sixik.unigui.impl.render.shaders.ShaderGenerations generations =
+            new dev.sixik.unigui.impl.render.shaders.ShaderGenerations();
     private final CleanroomGlState.ShaderBindings bindings = new CleanroomGlState.ShaderBindings();
     private final CleanroomSamplerState sampler = new CleanroomSamplerState();
     private final FloatBuffer matrix = BufferUtils.createFloatBuffer(16);
@@ -105,7 +117,14 @@ final class CleanroomShaderQuadRenderer implements AutoCloseable {
             }
             return false;
         }
-        CleanroomShaderProgram program = program(command.shader());
+        ShaderSource source = source(command.shader());
+        if (source == null) return false;
+        CleanroomShaderProgram program = program(source);
+        if (program == null && source.fallback() != null) {
+            // Шейдер не собрался на этой видеокарте: виджет заливается запасным цветом, а не пропадает.
+            source = source.fallback();
+            program = program(source);
+        }
         if (program == null) return false;
 
         Minecraft minecraft = Minecraft.getMinecraft();
@@ -120,6 +139,8 @@ final class CleanroomShaderQuadRenderer implements AutoCloseable {
             bindSource(program, minecraft, command.texture());
             extraUnits = bindExtras(program, minecraft, command.shaderTextures());
             uploadBuiltins(program, command, screenWidth, screenHeight, guiScale);
+            // Юниформы программы живут между отрисовками: без значений по умолчанию виджет получил бы значение соседа.
+            uploadUniforms(program, source.defaults());
             uploadUniforms(program, command.shaderUniforms());
 
             if (command.shaderOptions().blend()) {
@@ -148,30 +169,40 @@ final class CleanroomShaderQuadRenderer implements AutoCloseable {
         }
     }
 
-    private CleanroomShaderProgram program(ShaderHandle handle) {
+    private ShaderSource source(ShaderHandle handle) {
         int reloads = CleanroomResourceReloads.generation();
         if (reloads != seenReloads) {
             seenReloads = reloads;
             releasePrograms();
         }
-        CleanroomShaderProgram cached = programs.get(handle);
-        if (cached != null) return cached;
-        if (failed.contains(handle)) return null;
-
-        ShaderSource source = ShaderProviders.resolveOrNull(handle, provider);
+        ShaderSource source = sources.resolve(handle, lookup);
         if (source == null || source.fragmentSource().isBlank()) {
-            LOGGER.warn("UniGUI shader source not found: {}", handle.id());
-            failed.add(handle);
+            if (missing.add(handle.id())) LOGGER.warn("UniGUI shader source not found: {}", handle.id());
             return null;
         }
+        return source;
+    }
+
+    private CleanroomShaderProgram program(ShaderSource source) {
+        int key = source.intId();
+        // Исходник шейдера сменился (правка в редакторе): прежняя программа больше не нужна.
+        int old = generations.use(source.id(), key);
+        if (old != dev.sixik.unigui.impl.render.shaders.ShaderGenerations.NONE) {
+            CleanroomShaderProgram stale = programs.remove(old);
+            if (stale != null) stale.close();
+            failed.remove(old);
+        }
+        CleanroomShaderProgram cached = programs.get(key);
+        if (cached != null) return cached;
+        if (failed.contains(key)) return null;
+
         String vertex = source.hasVertexSource() ? source.vertexSource() : DEFAULT_VERTEX_SOURCE;
-        CleanroomShaderProgram program = CleanroomShaderProgram.link(source.id(), vertex, source.fragmentSource(),
-                ATTRIBUTES);
+        CleanroomShaderProgram program = CleanroomShaderProgram.link(source.id(), vertex, source.fragmentSource(), ATTRIBUTES);
         if (program == null) {
-            failed.add(handle);
+            failed.add(key);
             return null;
         }
-        programs.put(handle, program);
+        programs.put(key, program);
         return program;
     }
 
@@ -298,6 +329,9 @@ final class CleanroomShaderQuadRenderer implements AutoCloseable {
         for (CleanroomShaderProgram program : programs.values()) program.close();
         programs.clear();
         failed.clear();
+        missing.clear();
+        generations.clear();
+        sources.clear();
     }
 
     @Override

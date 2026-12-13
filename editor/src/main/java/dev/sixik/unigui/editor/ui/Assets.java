@@ -28,47 +28,23 @@ import java.util.Optional;
  * с двоеточием ({@code minecraft:textures/item/diamond.png}): по двоеточию они и различаются.</p>
  */
 final class Assets {
-    /** Тип данных перетаскивания: в {@link DragPayload#data} лежит {@link Ref}. */
+    /**
+     * Тип данных перетаскивания: в {@link DragPayload#data} лежит {@link Ref}.
+     */
     static final String PAYLOAD_TYPE = "unigui.asset";
     private static final String TEXTURES = Project.Kind.TEXTURE.folder();
     private static final String SHADERS = PackShaders.FOLDER;
-
-    /**
-     * Один ассет.
-     *
-     * @param kind вид
-     * @param id   имя, которое записывается в документ
-     */
-    record Ref(GameAssets.Kind kind, String id) {
-        /** @return короткое имя без папок и расширения */
-        String title() {
-            String name = id.substring(Math.max(id.lastIndexOf('/'), id.indexOf(':')) + 1);
-            int dot = kind == GameAssets.Kind.TEXTURE || kind == GameAssets.Kind.SHADER ? name.lastIndexOf('.') : -1;
-            return dot > 0 ? name.substring(0, dot) : name;
-        }
-
-        /** @return данные перетаскивания этого ассета */
-        DragPayload payload() {
-            return DragPayload.of(id, PAYLOAD_TYPE, title(), this);
-        }
-    }
-
-    /** Загруженная картинка проекта; другой массив байтов означает, что файл заменили. */
-    private record Loaded(byte[] source, TextureHandle texture) {
-    }
-
-    /** Источник шейдеров открытого проекта. */
-    private record Shared(java.lang.ref.WeakReference<Project> project, PackShaders shaders) {
-    }
-
     private static final List<Shared> SHARED = new java.util.concurrent.CopyOnWriteArrayList<>();
-
     private final Project project;
     private final Map<String, Loaded> loaded = new HashMap<>();
-    /** Имя загруженной картинки — имя из документа: виджет меняет размер и фильтр, называя уже загруженную. */
+    /**
+     * Имя загруженной картинки — имя из документа: виджет меняет размер и фильтр, называя уже загруженную.
+     */
     private final Map<String, String> names = new HashMap<>();
 
-    /** @param project проект или {@code null}, если открыт один файл */
+    /**
+     * @param project проект или {@code null}, если открыт один файл
+     */
     Assets(Project project) {
         this.project = project;
     }
@@ -88,11 +64,13 @@ final class Assets {
      */
     static Optional<String> dropped(DragPayload payload, GameAssets.Kind wanted) {
         if (!payload.matchesType(PAYLOAD_TYPE) || !(payload.data() instanceof Ref ref)) return Optional.empty();
-        if (ref.kind() == wanted) return Optional.of(ref.id());
+        GameAssets.Kind kind = ref.kind();
+        String id = ref.id();
+        if (kind == wanted) return Optional.of(id);
         // В списке Items лежат и блоки: полю блока подходит предмет с тем же именем.
-        boolean block = wanted == GameAssets.Kind.BLOCK && ref.kind() == GameAssets.Kind.ITEM
-                && GameAssets.current().ids(GameAssets.Kind.BLOCK).contains(ref.id());
-        return block ? Optional.of(ref.id()) : Optional.empty();
+        boolean block = wanted == GameAssets.Kind.BLOCK && kind == GameAssets.Kind.ITEM
+                && GameAssets.current().ids(GameAssets.Kind.BLOCK).contains(id);
+        return block ? Optional.of(id) : Optional.empty();
     }
 
     /**
@@ -107,7 +85,9 @@ final class Assets {
         };
     }
 
-    /** @return тип переменной, в которой хранится ассет этого вида: у предметов и сущностей это их имя */
+    /**
+     * @return тип переменной, в которой хранится ассет этого вида: у предметов и сущностей это их имя
+     */
     static String typeOf(GameAssets.Kind kind) {
         return switch (kind) {
             case TEXTURE -> "texture";
@@ -116,7 +96,9 @@ final class Assets {
         };
     }
 
-    /** @return название вида в поиске и подсказках */
+    /**
+     * @return название вида в поиске и подсказках
+     */
     static String title(GameAssets.Kind kind) {
         return switch (kind) {
             case TEXTURE -> "texture";
@@ -145,24 +127,26 @@ final class Assets {
         if (path.startsWith(TEXTURES) && name.endsWith(".png")) {
             return Optional.of(new Ref(GameAssets.Kind.TEXTURE, path.substring(TEXTURES.length())));
         }
-        if (path.startsWith(SHADERS) && name.endsWith(".fsh")) {
+        if (path.startsWith(SHADERS) && (name.endsWith(".fsh") || name.endsWith(Project.SHADER_GRAPH))) {
             return Optional.of(new Ref(GameAssets.Kind.SHADER, path.substring(SHADERS.length())));
         }
         return Optional.empty();
     }
 
-    /** @return ассеты проекта этого вида по алфавиту */
-    List<Ref> ofProject(GameAssets.Kind kind) {
-        return project == null ? List.of() : project.entries().stream().flatMap(entry -> ofFile(entry.path()).stream())
-                .filter(ref -> ref.kind() == kind).toList();
-    }
-
-    /** @return ассеты игры этого вида */
+    /**
+     * @return ассеты игры этого вида
+     */
     static List<Ref> ofGame(GameAssets.Kind kind) {
         return GameAssets.current().ids(kind).stream().map(id -> new Ref(kind, id)).toList();
     }
 
-    // ------------------------------------------------------------------ картинки
+    /**
+     * @return ассеты проекта этого вида по алфавиту
+     */
+    List<Ref> ofProject(GameAssets.Kind kind) {
+        return project == null ? List.of() : project.entries().stream().flatMap(entry -> ofFile(entry.path()).stream())
+                .filter(ref -> ref.kind() == kind).toList();
+    }
 
     /**
      * @param id имя картинки
@@ -186,6 +170,8 @@ final class Assets {
         return id.indexOf(':') < 0 ? load(id, TextureOptions.defaults()) : GameAssets.current().texture(id);
     }
 
+    // ------------------------------------------------------------------ картинки
+
     private TextureHandle load(String id, TextureOptions options) {
         byte[] data = bytes(id).orElse(null);
         if (data == null) return null;
@@ -197,6 +183,27 @@ final class Assets {
         TextureHandle texture = GameAssets.current().load(key, data, options);
         loaded.put(key, new Loaded(data, texture));
         return texture;
+    }
+
+    /**
+     * Параметры шейдера, собранного из графа проекта. Текст берётся из открытого документа, поэтому новый параметр
+     * виден в инспекторе виджета до сохранения графа.
+     *
+     * @param shaderId имя шейдера, как в {@code backgroundShader}
+     * @return параметры; пусто, если проекта нет, шейдер не из графа или граф не читается
+     */
+    java.util.List<dev.sixik.unigui.xaml.shader.ShaderParameter> shaderParameters(String shaderId) {
+        if (project == null) return java.util.List.of();
+        String path = PackShaders.graphPath(shaderId).orElse(null);
+        String text = path == null ? null : project.text(path).orElse(null);
+        if (text == null) return java.util.List.of();
+        try {
+            dev.sixik.unigui.xaml.UiNode root = dev.sixik.unigui.xaml.format.XamlFormat.INSTANCE.read(text).root();
+            return dev.sixik.unigui.xaml.shader.ShaderGraphEdits.isShaderGraph(root)
+                    ? dev.sixik.unigui.xaml.shader.ShaderGraphEdits.parameters(root) : java.util.List.of();
+        } catch (RuntimeException unreadable) {
+            return java.util.List.of();
+        }
     }
 
     /**
@@ -213,7 +220,12 @@ final class Assets {
         java.lang.ref.WeakReference<Project> open = new java.lang.ref.WeakReference<>(project);
         Shared shared = new Shared(open, new PackShaders(path -> {
             Project files = open.get();
-            return files == null ? null : files.bytes(path).orElse(null);
+            if (files == null) return null;
+            // Граф шейдера собирается из открытого документа: виджеты в Designer видят правку сразу.
+            if (Project.isShaderGraph(path)) {
+                return files.text(path).map(text -> text.getBytes(java.nio.charset.StandardCharsets.UTF_8)).orElse(null);
+            }
+            return files.bytes(path).orElse(null);
         }));
         SHARED.add(shared);
         ShaderProviders.register(shared.shaders());
@@ -245,5 +257,41 @@ final class Assets {
             default -> null;
         };
         return live == null ? new AssetPreview(this, ref) : live;
+    }
+
+    /**
+     * Один ассет.
+     *
+     * @param kind вид
+     * @param id   имя, которое записывается в документ
+     */
+    record Ref(GameAssets.Kind kind, String id) {
+        /**
+         * @return короткое имя без папок и расширения
+         */
+        String title() {
+            String name = id.substring(Math.max(id.lastIndexOf('/'), id.indexOf(':')) + 1);
+            int dot = kind == GameAssets.Kind.TEXTURE || kind == GameAssets.Kind.SHADER ? name.lastIndexOf('.') : -1;
+            return dot > 0 ? name.substring(0, dot) : name;
+        }
+
+        /**
+         * @return данные перетаскивания этого ассета
+         */
+        DragPayload payload() {
+            return DragPayload.of(id, PAYLOAD_TYPE, title(), this);
+        }
+    }
+
+    /**
+     * Загруженная картинка проекта; другой массив байтов означает, что файл заменили.
+     */
+    private record Loaded(byte[] source, TextureHandle texture) {
+    }
+
+    /**
+     * Источник шейдеров открытого проекта.
+     */
+    private record Shared(java.lang.ref.WeakReference<Project> project, PackShaders shaders) {
     }
 }

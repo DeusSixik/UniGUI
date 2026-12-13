@@ -30,6 +30,8 @@ public final class Renames {
      * Имя виджета — это его {@code id}: в готовых документах встречаются дефисы и точки.
      */
     private static final Pattern WIDGET = Pattern.compile("[A-Za-z_][A-Za-z0-9_.-]*");
+    private static final String OUTPUT = "From";
+    private static final String INPUT = "To";
 
     private Renames() {
     }
@@ -191,9 +193,6 @@ public final class Renames {
         return null;
     }
 
-    private static final String OUTPUT = "From";
-    private static final String INPUT = "To";
-
     /**
      * С какой стороны ноды видны аргументы события: выходы у обработчика, входы у вызова и подписки.
      *
@@ -281,6 +280,7 @@ public final class Renames {
     public static boolean function(EditorSession session, String oldName, String newName) {
         UiNode root = session.document().root();
         if (oldName.equals(newName)) return true;
+        if (provided(root, oldName)) return fail(session, providedReason(root, oldName));
         if (!IDENTIFIER.matcher(newName).matches()) {
             return fail(session, "'" + newName + "' is not a valid name. Use letters, digits and underscores.");
         }
@@ -494,6 +494,7 @@ public final class Renames {
         UiNode root = session.document().root();
         if (!root.type().local().equals("Component")) return fail(session, "Only a component has a contract.");
         if (oldName.equals(newName)) return true;
+        if (provided(root, oldName)) return fail(session, providedReason(root, oldName));
         if (!IDENTIFIER.matcher(newName).matches()) {
             return fail(session, "'" + newName + "' is not a valid name. Use letters, digits and underscores.");
         }
@@ -527,6 +528,26 @@ public final class Renames {
         var found = session.diagnostics(EditorSession.Channel.EDIT);
         why[0] = found.isEmpty() ? "The rename was rejected." : found.get(0).message();
         return false;
+    }
+
+    /**
+     * @param root корень документа
+     * @param name имя члена контракта
+     * @return {@code true}, если член объявлен модом: его имя и тип менять нельзя
+     */
+    public static boolean provided(UiNode root, String name) {
+        UiContract mod = root.library() == null ? null : root.library().provided();
+        return mod != null && mod.declares(name);
+    }
+
+    /**
+     * @param root корень документа
+     * @param name имя члена мода
+     * @return причина отказа для автора
+     */
+    public static String providedReason(UiNode root, String name) {
+        return "'" + name + "' is provided by " + root.library().provided().namespace()
+                + ": it cannot be renamed, removed or change its type.";
     }
 
     private static boolean fail(EditorSession session, String reason) {
@@ -568,14 +589,14 @@ public final class Renames {
 
     private static void collect(UiNode node, String extension, String oldName, String newName, List<Edit> edits) {
         for (UiProperty property : node.properties()) {
-            if (property.value() instanceof UiValue.Extension use && use.name().local().equals(extension)
-                    && use.positional().size() == 1 && use.named().isEmpty()
-                    && use.positional().get(0) instanceof UiValue.Literal literal
-                    && literal.text().trim().equals(oldName)) {
+            if (property.value() instanceof UiValue.Extension matchedExtension1 && matchedExtension1.name().local().equals(extension)
+                    && matchedExtension1.positional().size() == 1 && matchedExtension1.named().isEmpty()
+                    && matchedExtension1.positional().get(0) instanceof UiValue.Literal matchedLiteral2
+                    && matchedLiteral2.text().trim().equals(oldName)) {
                 edits.add(Edits.setProperty(node, property.owner(), property.name(),
-                        new UiValue.Extension(use.name(), List.of(new UiValue.Literal(newName)), Map.of())));
-            } else if (property.value() instanceof UiValue.Elements elements) {
-                for (UiContent item : elements.content()) {
+                        new UiValue.Extension(matchedExtension1.name(), List.of(new UiValue.Literal(newName)), Map.of())));
+            } else if (property.value() instanceof UiValue.Elements matchedElements3) {
+                for (UiContent item : matchedElements3.content()) {
                     if (item instanceof UiNode nested) collect(nested, extension, oldName, newName, edits);
                 }
             }

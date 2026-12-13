@@ -22,7 +22,9 @@ public final class UiEditorTheme implements EditorTheme {
     private UiEditorTheme() {
     }
 
-    /** @return нейтральная тёмная тема редакторов интерфейса */
+    /**
+     * @return нейтральная тёмная тема редакторов интерфейса
+     */
     public static EditorTheme dark() {
         return DARK;
     }

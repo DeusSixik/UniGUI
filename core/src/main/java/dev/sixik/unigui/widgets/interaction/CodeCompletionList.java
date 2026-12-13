@@ -1,12 +1,7 @@
 package dev.sixik.unigui.widgets.interaction;
 
 import dev.sixik.unigui.api.core.InvalidationFlags;
-import dev.sixik.unigui.api.event.Event;
-import dev.sixik.unigui.api.event.EventPhase;
-import dev.sixik.unigui.api.event.PointerExitedEvent;
-import dev.sixik.unigui.api.event.PointerMovedEvent;
-import dev.sixik.unigui.api.event.PointerPressedEvent;
-import dev.sixik.unigui.api.event.ScrollEvent;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
@@ -45,6 +40,14 @@ final class CodeCompletionList extends WidgetBase {
     CodeCompletionList(CodeEditor editor, IntConsumer accept) {
         this.editor = editor;
         this.accept = accept;
+    }
+
+    static ColorView faded(ColorView color) {
+        return faded(color, 0.45f);
+    }
+
+    static ColorView faded(ColorView color, float opacity) {
+        return new MutableColor(color.r(), color.g(), color.b(), color.a() * opacity);
     }
 
     void show(List<CodeMatcher.Match> matches, int selectedRow, int maxRows) {
@@ -160,14 +163,6 @@ final class CodeCompletionList extends WidgetBase {
                     TextEngine.LINE_HEIGHT, editor.lineNumberColor());
             y += TextEngine.LINE_HEIGHT;
         }
-    }
-
-    static ColorView faded(ColorView color) {
-        return faded(color, 0.45f);
-    }
-
-    static ColorView faded(ColorView color, float opacity) {
-        return new MutableColor(color.r(), color.g(), color.b(), color.a() * opacity);
     }
 
     /**

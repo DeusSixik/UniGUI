@@ -2,6 +2,7 @@ package dev.sixik.unigui.xaml;
 
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.containers.ScrollView;
+import dev.sixik.unigui.xaml.format.Baml;
 import dev.sixik.unigui.xaml.load.LoadOptions;
 import dev.sixik.unigui.xaml.load.LoadedScreen;
 import dev.sixik.unigui.xaml.load.XamlLoadException;
@@ -11,7 +12,6 @@ import dev.sixik.unigui.xaml.schema.SchemaContributions;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 /**
@@ -236,7 +236,7 @@ public final class Xaml {
      * @return содержимое
      */
     public static String readResource(String path) {
-        return dev.sixik.unigui.xaml.format.Baml.textOf(readResourceBytes(path));
+        return Baml.textOf(readResourceBytes(path));
     }
 
     private static byte[] readResourceBytes(String path) {
@@ -332,7 +332,7 @@ public final class Xaml {
      * @return байты BAML; читаются {@link #load(byte[])}
      */
     public static byte[] saveBaml(Widget root) {
-        return dev.sixik.unigui.xaml.format.Baml.write(snapshot(root).document());
+        return Baml.write(snapshot(root).document());
     }
 
     /**

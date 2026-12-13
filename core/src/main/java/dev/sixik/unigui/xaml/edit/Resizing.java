@@ -30,6 +30,7 @@ public final class Resizing {
     private final Object gesture = new Object();
     private float currentWidth;
     private float currentHeight;
+    private boolean marginTouched;
 
     private Resizing(EditorSession session, UiNode node, int horizontal, int vertical, float width, float height,
                      ValueEditing.InsetsValue margin) {
@@ -116,8 +117,6 @@ public final class Resizing {
         return true;
     }
 
-    private boolean marginTouched;
-
     /**
      * @return ширина, поставленная последним сдвигом
      */
@@ -162,6 +161,14 @@ public final class Resizing {
             stretched = alignment.equals("stretch") && (written.isEmpty() || written.equalsIgnoreCase("auto"));
             first = number(node, firstName);
             last = number(node, lastName);
+        }
+
+        private static Double number(UiNode node, String property) {
+            try {
+                return node.attributeText(property).map(text -> Double.valueOf(text.trim().replace("px", ""))).orElse(null);
+            } catch (NumberFormatException notPixels) {
+                return null;
+            }
         }
 
         /**
@@ -213,14 +220,6 @@ public final class Resizing {
             if (from != null) edits.add(Edits.setProperty(node, property, ValueEditing.format(from + delta)));
             else if (property.equals(firstName) && node.attributeText(property).isEmpty()) {
                 edits.add(Edits.setProperty(node, property, ValueEditing.format(delta)));
-            }
-        }
-
-        private static Double number(UiNode node, String property) {
-            try {
-                return node.attributeText(property).map(text -> Double.valueOf(text.trim().replace("px", ""))).orElse(null);
-            } catch (NumberFormatException notPixels) {
-                return null;
             }
         }
     }

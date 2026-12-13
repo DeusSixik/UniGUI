@@ -97,6 +97,22 @@ public final class NodePorts {
     }
 
     /**
+     * @param input {@code true} — входы, {@code false} — выходы
+     * @return имена пинов по порядку
+     */
+    public java.util.List<String> ids(boolean input) {
+        return pins.stream().filter(pin -> pin.input() == input).map(NodeType.PinSpec::id).toList();
+    }
+
+    /**
+     * @param id имя пина
+     * @return его тип сейчас; {@code null}, если пина нет
+     */
+    public String typeOf(String id) {
+        return pins.stream().filter(pin -> pin.id().equals(id)).map(NodeType.PinSpec::type).findFirst().orElse(null);
+    }
+
+    /**
      * @param id имя пина
      * @return {@code true}, если такой пин есть
      */

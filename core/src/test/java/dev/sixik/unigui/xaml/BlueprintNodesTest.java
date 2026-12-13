@@ -140,6 +140,38 @@ final class BlueprintNodesTest {
     }
 
     @Test
+    void aShaderParameterIsSetOnTheWidget() {
+        ComponentInstance made = run(component("", "<VBox><Box id=\"glow\" backgroundShader=\"mypack:glow\"/></VBox>", "", """
+                <Node Id="ref" Type="Widget.Reference" Target="glow"/>
+                <Node Id="speed" Type="Widget.SetShaderParameter" Parameter="Speed" ShaderType="float" value="2.5"/>
+                <Node Id="offset" Type="Widget.SetShaderParameter" Parameter="Offset" ShaderType="vec2" value="1, 0.5"/>
+                <Node Id="tint" Type="Widget.SetShaderParameter" Parameter="Tint" ShaderType="color" value="#FF000080"/>
+                <Wire From="ref.value" To="speed.target"/><Wire From="ref.value" To="offset.target"/>
+                <Wire From="ref.value" To="tint.target"/>""" + chain("speed", "offset", "tint")));
+        var box = (dev.sixik.unigui.widgets.containers.Box) Xaml.find(made.widget(), "glow").orElseThrow();
+        assertArrayEquals(new float[]{2.5f}, box.shaderUniforms().values().get("Speed").floats());
+        assertArrayEquals(new float[]{1.0f, 0.5f}, box.shaderUniforms().values().get("Offset").floats());
+        assertArrayEquals(new float[]{1.0f, 0.0f, 0.0f, 128 / 255.0f}, box.shaderUniforms().values().get("Tint").floats(), 0.001f);
+        assertEquals("Set Shader glow.Speed", dev.sixik.unigui.xaml.logic.NodeCatalog.titleOf(dev.sixik.unigui.xaml.component.Contract.empty(), "Widget.SetShaderParameter",
+                java.util.Map.of("Target", "glow", "Parameter", "Speed")));
+    }
+
+    @Test
+    void aRequiredInputWithAFieldTakesWhatTheFieldShows() {
+        // Новая нода: поле показывает 0 и пустой текст, атрибутов ещё нет — граф всё равно запускается.
+        ComponentInstance made = run(component("", "<VBox><Box id=\"glow\" backgroundShader=\"mypack:glow\"/>"
+                + LABEL + "</VBox>", "", """
+                <Node Id="ref" Type="Widget.Reference" Target="glow"/>
+                <Node Id="label" Type="Widget.Reference" Target="label"/>
+                <Node Id="speed" Type="Widget.SetShaderParameter" Parameter="Speed" ShaderType="float"/>
+                <Node Id="text" Type="Widget.Set" Property="text"/>
+                <Wire From="ref.value" To="speed.target"/><Wire From="label.value" To="text.target"/>""" + chain("speed", "text")));
+        var box = (dev.sixik.unigui.widgets.containers.Box) Xaml.find(made.widget(), "glow").orElseThrow();
+        assertArrayEquals(new float[]{0.0f}, box.shaderUniforms().values().get("Speed").floats());
+        assertEquals("", ((Label) Xaml.find(made.widget(), "label").orElseThrow()).text());
+    }
+
+    @Test
     void aWidgetReferenceKnowsItsProperties() {
         String reference = "<Node Id=\"ref\" Type=\"Widget.Reference\" Target=\"label\"/>";
         assertTrue(message(component("", LABEL, "", reference + "<Node Id=\"a\" Type=\"Widget.Set\" Property=\"checked\" value=\"true\"/>"

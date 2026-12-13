@@ -2,11 +2,7 @@ package dev.sixik.unigui.editor;
 
 import dev.sixik.unigui.api.event.EventSubscription;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 import java.util.function.Consumer;
 
 /**

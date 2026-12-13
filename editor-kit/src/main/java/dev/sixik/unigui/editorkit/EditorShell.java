@@ -375,6 +375,41 @@ public final class EditorShell {
     }
 
     /**
+     * Reports the user's arrangement of every layout that was shown, including the current one, so an application can
+     * save them between sessions.
+     *
+     * @return arrangements by preset name
+     */
+    public Map<String, DockLayoutSnapshot> arrangements() {
+        Map<String, DockLayoutSnapshot> all = new java.util.LinkedHashMap<>(arrangements);
+        if (!currentLayout.isEmpty()) all.put(currentLayout, dock.manager().snapshot());
+        return all;
+    }
+
+    /**
+     * Gives a preset a saved arrangement: it is shown the next time the preset is switched to (at once if the preset is
+     * current). An arrangement that no longer fits the registered panels is dropped and the preset stays.
+     *
+     * @param name     registered preset name
+     * @param snapshot saved arrangement
+     * @return whether the arrangement was accepted
+     */
+    public boolean arrangement(String name, DockLayoutSnapshot snapshot) {
+        if (!layouts.containsKey(name) || snapshot == null || snapshot.root() == null) return false;
+        DockLayoutSnapshot before = dock.manager().snapshot();
+        try {
+            // Проверка: раскладка ссылается только на известные панели.
+            workspace.restore(snapshot);
+        } catch (RuntimeException unfit) {
+            workspace.restore(before);
+            return false;
+        }
+        if (!name.equals(currentLayout)) workspace.restore(before);
+        arrangements.put(name, snapshot);
+        return true;
+    }
+
+    /**
      * Applies the selected preset to all registered panes.
      *
      * @param name registered preset name

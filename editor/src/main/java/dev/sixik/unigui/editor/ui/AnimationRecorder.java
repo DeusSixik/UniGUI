@@ -31,11 +31,18 @@ final class AnimationRecorder {
         this.view = view;
     }
 
+    private static Optional<String> base(UiNode node, PropertyInfo<?, ?> info) {
+        return node.attributeText(info.name()).or(() -> Optional.ofNullable(info.defaultValue()))
+                .filter(text -> !text.isBlank());
+    }
+
     private UiNode root() {
         return session.document().root();
     }
 
-    /** @return правимая анимация; пусто, если её не выбрали или уже удалили */
+    /**
+     * @return правимая анимация; пусто, если её не выбрали или уже удалили
+     */
     Optional<AnimationDefinition> animation() {
         return view.active() ? AnimationEdits.find(root(), view.name()) : Optional.empty();
     }
@@ -46,7 +53,8 @@ final class AnimationRecorder {
      * @return свойство схемы, если ему можно поставить ключ; привязанным значением управляет контракт
      */
     Optional<PropertyInfo<?, ?>> property(UiNode node, String property) {
-        if (UiEdits.isComponentRoot(root(), node) || Promotions.binding(node, property).isPresent()) return Optional.empty();
+        if (UiEdits.isComponentRoot(root(), node) || Promotions.binding(node, property).isPresent())
+            return Optional.empty();
         PropertyInfo<?, ?> found = session.schema().type(node.type()).map(type -> type.property(property).orElse(null)).orElse(null);
         return found != null && AnimationTracks.animatable(found) ? Optional.of(found) : Optional.empty();
     }
@@ -73,11 +81,6 @@ final class AnimationRecorder {
         if (info == null) return Optional.empty();
         return track(node, property).flatMap(track -> AnimationTracks.textAt(track, info, view.time(), LoadContext.DEFAULT))
                 .or(() -> base(node, info));
-    }
-
-    private static Optional<String> base(UiNode node, PropertyInfo<?, ?> info) {
-        return node.attributeText(info.name()).or(() -> Optional.ofNullable(info.defaultValue()))
-                .filter(text -> !text.isBlank());
     }
 
     /**

@@ -8,16 +8,6 @@ import java.util.List;
  * Отбирает подсказки по набранным буквам: {@code hAl} находит {@code horizontalAlignment}.
  */
 final class CodeMatcher {
-    /**
-     * Подходящая подсказка.
-     *
-     * @param item      подсказка
-     * @param positions индексы совпавших букв в её тексте
-     * @param rank      насколько совпадение точное: чем меньше, тем лучше
-     */
-    record Match(CompletionItem item, int[] positions, int rank) {
-    }
-
     private CodeMatcher() {
     }
 
@@ -92,5 +82,15 @@ final class CodeMatcher {
         char current = label.charAt(index);
         return !Character.isLetterOrDigit(previous) && Character.isLetterOrDigit(current)
                 || Character.isUpperCase(current) && !Character.isUpperCase(previous);
+    }
+
+    /**
+     * Подходящая подсказка.
+     *
+     * @param item      подсказка
+     * @param positions индексы совпавших букв в её тексте
+     * @param rank      насколько совпадение точное: чем меньше, тем лучше
+     */
+    record Match(CompletionItem item, int[] positions, int rank) {
     }
 }

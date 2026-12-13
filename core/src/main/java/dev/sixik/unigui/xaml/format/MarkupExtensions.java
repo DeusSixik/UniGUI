@@ -68,9 +68,8 @@ public final class MarkupExtensions {
      * @throws IllegalArgumentException если значение — вложенные элементы
      */
     public static String write(UiValue value) {
-        if (value instanceof UiValue.Literal literal) {
-            String text = literal.text();
-            return firstNonSpace(text) < text.length() && text.charAt(firstNonSpace(text)) == '{' ? "{}" + text : text;
+        if (value instanceof UiValue.Literal matchedLiteral1) {
+            return firstNonSpace(matchedLiteral1.text()) < matchedLiteral1.text().length() && matchedLiteral1.text().charAt(firstNonSpace(matchedLiteral1.text())) == '{' ? "{}" + matchedLiteral1.text() : matchedLiteral1.text();
         }
         if (value instanceof UiValue.Extension extension) return writeExtension(extension);
         throw new IllegalArgumentException("Element content cannot be written as an attribute value");
@@ -92,14 +91,13 @@ public final class MarkupExtensions {
 
     private static String writeArgument(UiValue value) {
         if (value instanceof UiValue.Extension extension) return writeExtension(extension);
-        if (!(value instanceof UiValue.Literal literal)) {
+        if (!(value instanceof UiValue.Literal matchedLiteral2)) {
             throw new IllegalArgumentException("Element content cannot be a markup extension argument");
         }
-        String text = literal.text();
-        if (!needsQuotes(text)) return text;
+        if (!needsQuotes(matchedLiteral2.text())) return matchedLiteral2.text();
         StringBuilder quoted = new StringBuilder("'");
-        for (int i = 0; i < text.length(); i++) {
-            char c = text.charAt(i);
+        for (int i = 0; i < matchedLiteral2.text().length(); i++) {
+            char c = matchedLiteral2.text().charAt(i);
             if (c == '\\' || c == '\'') quoted.append('\\');
             quoted.append(c);
         }

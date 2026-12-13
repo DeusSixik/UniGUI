@@ -60,13 +60,13 @@ public final class GraphDefinition {
      */
     public static GraphDefinition read(UiProperty property,
                                        BiFunction<SourceLocation, String, XamlLoadException> fail) {
-        if (property.value() instanceof UiValue.Literal blank && blank.text().isBlank()) {
+        if (property.value() instanceof UiValue.Literal matchedLiteral1 && matchedLiteral1.text().isBlank()) {
             return empty();
         }
-        if (!(property.value() instanceof UiValue.Elements elements)) {
+        if (!(property.value() instanceof UiValue.Elements matchedElements2)) {
             throw fail.apply(property.location(), "Component.Graph must contain <Node> and <Wire> elements.");
         }
-        return read(elements.content(), property.location(), "Component.Graph", Set.of(), fail);
+        return read(matchedElements2.content(), property.location(), "Component.Graph", Set.of(), fail);
     }
 
     /**
@@ -158,14 +158,13 @@ public final class GraphDefinition {
         Map<String, String> values = new LinkedHashMap<>();
         for (UiProperty property : element.properties()) {
             boolean plain = property.name().namespace().isEmpty() || XamlNamespaces.isLanguage(property.name().namespace());
-            if (property.owner() != null || !plain || !(property.value() instanceof UiValue.Literal literal)) {
+            if (property.owner() != null || !plain || !(property.value() instanceof UiValue.Literal matchedLiteral3)) {
                 throw fail.apply(property.location(), "<" + element.type().local() + "> only takes plain attributes, got '"
                         + property.displayName() + "'.");
             }
             String name = property.name().local();
-            String text = literal.text();
             // Пробелы в значении пина значимы: « монет» после числа. У служебных атрибутов они всегда случайны.
-            if (values.putIfAbsent(name, TRIMMED.contains(name) ? text.trim() : text) != null) {
+            if (values.putIfAbsent(name, TRIMMED.contains(name) ? matchedLiteral3.text().trim() : matchedLiteral3.text()) != null) {
                 throw fail.apply(property.location(), "Attribute '" + property.name().local() + "' is set twice.");
             }
         }

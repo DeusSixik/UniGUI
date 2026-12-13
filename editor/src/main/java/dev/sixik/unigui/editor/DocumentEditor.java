@@ -31,7 +31,9 @@ import java.util.function.Consumer;
  * }</pre>
  */
 public final class DocumentEditor {
-    /** Начало идентификатора команды, открывающей панель: {@code window.open.<id панели>}. */
+    /**
+     * Начало идентификатора команды, открывающей панель: {@code window.open.<id панели>}.
+     */
     public static final String OPEN_PANEL = "window.open.";
 
     private final EditorShell shell;
@@ -44,7 +46,9 @@ public final class DocumentEditor {
         this.panels = Map.copyOf(panels);
     }
 
-    /** @return новый билдер со своим контекстом */
+    /**
+     * @return новый билдер со своим контекстом
+     */
     public static Builder builder() {
         return new Builder(new EditorContext());
     }
@@ -55,29 +59,6 @@ public final class DocumentEditor {
      */
     public static Builder builder(EditorContext context) {
         return new Builder(Objects.requireNonNull(context, "context"));
-    }
-
-    /** @return каркас: раскладки, панели, меню, клавиши */
-    public EditorShell shell() {
-        return shell;
-    }
-
-    /** @return общие службы редактора */
-    public EditorContext context() {
-        return context;
-    }
-
-    /**
-     * @param id идентификатор панели
-     * @return панель или пусто
-     */
-    public Optional<EditorPanel> panel(String id) {
-        return Optional.ofNullable(panels.get(id));
-    }
-
-    /** @return корневой виджет редактора: вставляется в экран */
-    public Widget root() {
-        return shell.root();
     }
 
     /**
@@ -99,7 +80,38 @@ public final class DocumentEditor {
         return button;
     }
 
-    /** Билдер {@link DocumentEditor}. */
+    /**
+     * @return каркас: раскладки, панели, меню, клавиши
+     */
+    public EditorShell shell() {
+        return shell;
+    }
+
+    /**
+     * @return общие службы редактора
+     */
+    public EditorContext context() {
+        return context;
+    }
+
+    /**
+     * @param id идентификатор панели
+     * @return панель или пусто
+     */
+    public Optional<EditorPanel> panel(String id) {
+        return Optional.ofNullable(panels.get(id));
+    }
+
+    /**
+     * @return корневой виджет редактора: вставляется в экран
+     */
+    public Widget root() {
+        return shell.root();
+    }
+
+    /**
+     * Билдер {@link DocumentEditor}.
+     */
     public static final class Builder {
         private final EditorContext context;
         private final EditorShell.Builder frame = EditorShell.builder().shortcutsInTextFields();
@@ -193,7 +205,9 @@ public final class DocumentEditor {
             return this;
         }
 
-        /** @return готовый редактор */
+        /**
+         * @return готовый редактор
+         */
         public DocumentEditor build() {
             provideOnce(EditorTheme.class, theme);
             EditorShell shell = frame.theme(theme).build();

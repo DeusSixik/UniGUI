@@ -53,7 +53,15 @@ final class MinecraftShaderQuadRenderer implements AutoCloseable {
 
     private static final long START_NANOS = System.nanoTime();
 
+    /** Найденные исходники: провайдер ресурсов читает файлы, и делать это на каждой отрисовке дорого. */
+    private final dev.sixik.unigui.impl.render.shaders.ShaderSourceCache sources =
+            new dev.sixik.unigui.impl.render.shaders.ShaderSourceCache();
+    private final java.util.function.Function<ShaderHandle, ShaderSource> lookup =
+            this::lookupSource;
     private final Int2IntMap programs = new Int2IntOpenHashMap();
+    /** Какой исходник сейчас у каждого шейдера: прежние программы правленого шейдера освобождаются. */
+    private final dev.sixik.unigui.impl.render.shaders.ShaderGenerations generations =
+            new dev.sixik.unigui.impl.render.shaders.ShaderGenerations();
     private final MinecraftUniformLocationCache uniformLocations = new MinecraftUniformLocationCache();
     private final TextureBindingCache textureBindings = new TextureBindingCache(TEXTURE_BINDING_CACHE_SIZE);
 
@@ -126,7 +134,17 @@ final class MinecraftShaderQuadRenderer implements AutoCloseable {
                    float screenHeight,
                    float guiScale) {
         if (graphics == null || minecraft == null || command == null || command.shader() == null) return false;
-        int program = program(minecraft, command.shader());
+        ShaderSource source = sources.resolve(command.shader(), lookup);
+        if (source == null || source.fragmentSource().isBlank()) {
+            LOGGER.warn("UniGUI shader source not found: {}", command.shader().id());
+            return false;
+        }
+        int program = program(source);
+        if (program == 0 && source.fallback() != null) {
+            // Шейдер не собрался на этой видеокарте: виджет заливается запасным цветом, а не пропадает.
+            source = source.fallback();
+            program = program(source);
+        }
         if (program == 0) return false;
 
         graphics.flush();
@@ -140,6 +158,8 @@ final class MinecraftShaderQuadRenderer implements AutoCloseable {
                     Math.max(1.0f, screenWidth),
                     Math.max(1.0f, screenHeight),
                     sanitizeScale(guiScale));
+            // Юниформы программы живут между отрисовками: без значений по умолчанию виджет получил бы значение соседа.
+            uploadUniforms(program, source.defaults());
             uploadUniforms(program, command.shaderUniforms());
 
             if (command.shaderOptions().blend()) {
@@ -204,11 +224,15 @@ final class MinecraftShaderQuadRenderer implements AutoCloseable {
         uploadInt(program, uniformName, Math.max(0, unit));
     }
 
-    private int program(Minecraft minecraft, ShaderHandle shader) {
-        ShaderSource source = ShaderProviders.resolveOrNull(shader, shaderProvider);
-        if (source == null || source.fragmentSource().isBlank()) {
-            LOGGER.warn("UniGUI shader source not found: {}", shader.id());
-            return 0;
+    private int program(ShaderSource source) {
+        // Исходник шейдера сменился (правка в редакторе): прежняя программа больше не нужна.
+        int old = generations.use(source.id(), source.intId());
+        if (old != dev.sixik.unigui.impl.render.shaders.ShaderGenerations.NONE) {
+            int stale = programs.remove(old);
+            if (stale > 0) {
+                uniformLocations.remove(stale);
+                GL20.glDeleteProgram(stale);
+            }
         }
 
         String vertexSource = source.hasVertexSource() ? source.vertexSource() : DEFAULT_VERTEX_SOURCE;
@@ -320,6 +344,10 @@ final class MinecraftShaderQuadRenderer implements AutoCloseable {
         if (location >= 0) GL20.glUniformMatrix4fv(location, false, values);
     }
 
+    private ShaderSource lookupSource(ShaderHandle handle) {
+        return ShaderProviders.resolveOrNull(handle, shaderProvider);
+    }
+
     @Override
     public void close() {
         for (int program : programs.values()) {
@@ -328,6 +356,8 @@ final class MinecraftShaderQuadRenderer implements AutoCloseable {
             }
         }
         programs.clear();
+        generations.clear();
+        sources.clear();
         uniformLocations.clear();
         textureBindings.clear();
     }

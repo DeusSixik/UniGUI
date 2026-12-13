@@ -9,7 +9,9 @@ import dev.sixik.unigui.xaml.edit.WidgetWrapping;
 
 import java.util.List;
 
-/** Меню выбранных виджетов, общее для иерархии и предпросмотра, и буфер обмена окна. */
+/**
+ * Меню выбранных виджетов, общее для иерархии и предпросмотра, и буфер обмена окна.
+ */
 final class WidgetMenu {
     private WidgetMenu() {
     }
@@ -37,7 +39,9 @@ final class WidgetMenu {
                 ContextMenus.Entry.of("Move Down", movable, () -> UiEdits.moveSelected(session, 1)));
     }
 
-    /** Контейнеры для обёртки: недоступен тот, который выбранные виджеты не вместит. */
+    /**
+     * Контейнеры для обёртки: недоступен тот, который выбранные виджеты не вместит.
+     */
     private static List<ContextMenus.Entry> wrap(EditorSession session) {
         List<UiNode> nodes = UiEdits.wrappable(session);
         return WidgetWrapping.CONTAINERS.stream().map(container -> ContextMenus.Entry.of(container,

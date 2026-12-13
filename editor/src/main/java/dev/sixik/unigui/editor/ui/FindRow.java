@@ -14,9 +14,13 @@ import dev.sixik.unigui.widgets.interaction.Button;
 import java.util.Locale;
 import java.util.function.BooleanSupplier;
 
-/** Строка результатов поиска: файл или найденное в нём место. Совпавшая часть текста подсвечена. */
+/**
+ * Строка результатов поиска: файл или найденное в нём место. Совпавшая часть текста подсвечена.
+ */
 final class FindRow extends Button {
-    /** Высота строки. */
+    /**
+     * Высота строки.
+     */
     static final float HEIGHT = 18.0f;
 
     private static final float ICON = 11.0f;
@@ -82,7 +86,9 @@ final class FindRow extends Button {
         if (!note.isEmpty()) text(draw, note, x + 8.0f, right, quiet, !file);
     }
 
-    /** @return правый край текста */
+    /**
+     * @return правый край текста
+     */
     private float text(DrawScope draw, String value, float x, float right, ColorView color, boolean marked) {
         RectView b = layoutBounds();
         if (right <= x) return x;

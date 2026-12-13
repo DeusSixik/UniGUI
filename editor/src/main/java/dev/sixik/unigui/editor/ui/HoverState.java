@@ -13,7 +13,9 @@ final class HoverState {
     private final List<Runnable> listeners = new ArrayList<>();
     private UiNode node;
 
-    /** @return узел под указателем или {@code null} */
+    /**
+     * @return узел под указателем или {@code null}
+     */
     UiNode node() {
         return node;
     }

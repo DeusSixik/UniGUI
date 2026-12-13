@@ -7,11 +7,7 @@ import dev.sixik.unigui.api.debug.DebugFlags;
 import dev.sixik.unigui.api.debug.DebugOverlaySettings;
 import dev.sixik.unigui.api.debug.UiDebugCounters;
 import dev.sixik.unigui.api.debug.UiProfiler;
-import dev.sixik.unigui.api.event.EventEmitter;
-import dev.sixik.unigui.api.event.PointerPressedEvent;
-import dev.sixik.unigui.api.event.PointerReleasedEvent;
-import dev.sixik.unigui.api.event.RoutedEventDispatcher;
-import dev.sixik.unigui.api.event.WidgetEvent;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.input.*;
 import dev.sixik.unigui.api.style.Theme;
 import dev.sixik.unigui.api.widget.Widget;
@@ -47,7 +43,6 @@ public final class DefaultUIContext implements UIContext {
      * перетаскивание, начатое на нём, закончилось на нём же, даже если курсор ушёл на другой виджет.
      */
     private final Map<Integer, ImplicitCapture> implicitCaptures = new HashMap<>();
-    private final RoutedEventDispatcher pointerRouting = this::routeWithImplicitCapture;
     private UIScaleProvider scaleProvider;
     private Theme theme;
     private long styleVersion;
@@ -59,6 +54,7 @@ public final class DefaultUIContext implements UIContext {
      * Relative mouse controller installed by the owning screen, if available.
      */
     private MouseCapture mouseCapture;
+    private final RoutedEventDispatcher pointerRouting = this::routeWithImplicitCapture;
     private int debugFlags;
 
     public DefaultUIContext() {
@@ -163,7 +159,9 @@ public final class DefaultUIContext implements UIContext {
         return captured;
     }
 
-    /** @return держит ли мышь виджет только потому, что на нём нажали (сам он захват не просил) */
+    /**
+     * @return держит ли мышь виджет только потому, что на нём нажали (сам он захват не просил)
+     */
     public boolean implicitPointerCapture(int pointerId) {
         ImplicitCapture implicit = implicitCaptures.get(pointerId);
         return implicit != null && pointerCaptures.get(pointerId) == implicit.widget();
@@ -192,9 +190,6 @@ public final class DefaultUIContext implements UIContext {
             }
         }
         return consumed;
-    }
-
-    private record ImplicitCapture(Widget widget, PointerButton button) {
     }
 
     @Override
@@ -305,5 +300,8 @@ public final class DefaultUIContext implements UIContext {
 
     public DefaultUIContext disableDebugFlags(int flags) {
         return debugFlags(debugFlags & ~flags);
+    }
+
+    private record ImplicitCapture(Widget widget, PointerButton button) {
     }
 }

@@ -16,7 +16,10 @@ public abstract class BaseNode {
     private GraphRuntime runtime;
     private NodeType.Resolved resolved;
 
-    BaseNode() {
+    /**
+     * Наследуйте {@link PureNode}, {@link FlowNode} или базовый класс ноды другого редактора.
+     */
+    protected BaseNode() {
     }
 
     void bind(NodeContext context, GraphRuntime runtime, NodeType.Resolved resolved) {

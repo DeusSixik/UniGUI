@@ -28,4 +28,12 @@ final class UiUserShaderPipeline {
                         @Nullable ByteBuffer uniformData, Map<String, UiTextureBinding> textures) {
         return false;
     }
+
+    /**
+     * Ничего не делает: в 26.1 пайплайнов для шейдеров нет.
+     *
+     * @param key ключ исходника
+     */
+    static void release(int key) {
+    }
 }

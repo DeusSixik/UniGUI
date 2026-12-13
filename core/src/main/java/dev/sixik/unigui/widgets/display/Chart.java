@@ -394,11 +394,11 @@ public final class Chart extends Sparkline {
     void resolveStyle() {
         super.resolveStyle();
         PlotPalette p = palette;
-        p.axis = axisColor.resolve(styleValue(StyleKeys.PLOT_AXIS_COLOR, (ColorView) null));
-        p.grid = gridColor.resolve(styleValue(StyleKeys.PLOT_GRID_COLOR, (ColorView) null));
+        p.axis = axisColor.resolve(styleValue(StyleKeys.PLOT_AXIS_COLOR, null));
+        p.grid = gridColor.resolve(styleValue(StyleKeys.PLOT_GRID_COLOR, null));
         p.gridVisible = styleValue(StyleKeys.PLOT_GRID_VISIBLE, true);
-        p.bar = barColor.resolve(styleValue(StyleKeys.PLOT_BAR_COLOR, (ColorView) null));
-        p.barHover = hoveredBarColor.resolve(styleValue(StyleKeys.PLOT_BAR_HOVER_COLOR, (ColorView) null));
+        p.bar = barColor.resolve(styleValue(StyleKeys.PLOT_BAR_COLOR, null));
+        p.barHover = hoveredBarColor.resolve(styleValue(StyleKeys.PLOT_BAR_HOVER_COLOR, null));
         p.barGap = Math.max(0.0f, styleValue(StyleKeys.PLOT_BAR_GAP, 4.0f));
         p.barRadius = Math.max(0.0f, styleValue(StyleKeys.PLOT_BAR_RADIUS, 2.0f));
     }

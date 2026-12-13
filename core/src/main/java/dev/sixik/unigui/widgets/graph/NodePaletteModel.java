@@ -49,6 +49,7 @@ public class NodePaletteModel {
     private List<Entry> entries = List.of();
     private int selected;
     private int windowStart;
+
     /**
      * @param registry   каталог типов нод
      * @param maxVisible сколько строк показывает окно, не меньше 1

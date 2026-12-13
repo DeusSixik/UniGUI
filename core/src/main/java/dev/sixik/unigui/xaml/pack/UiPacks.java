@@ -45,21 +45,22 @@ public final class UiPacks {
     private static final Map<String, Deque<PackInstallation>> INSTALLED = new LinkedHashMap<>();
     private static final Map<String, Loaded> TEXTURES = new HashMap<>();
     private static final List<Runnable> LISTENERS = new ArrayList<>();
+    private static final List<PackInstallation> MOD_PACKS = new ArrayList<>();
+    private static final long POLL_NANOS = 1_000_000_000L;
+    /**
+     * Пак-вид по слоям каждого пространства имён; сбрасывается при установке и снятии.
+     */
+    private static final Map<String, AssetPack> LAYERED = new HashMap<>();
     private static volatile AssetPack.TextureDecoder decoder;
     /**
      * Папка с паками, которую ставит бэкенд, и её живая установка.
      */
     private static PackLibrary library;
     private static PackLibrary.Live live;
-    private static final List<PackInstallation> MOD_PACKS = new ArrayList<>();
     private static List<ModPacks.Found> modPacks = List.of();
     private static long lastPoll;
-    private static final long POLL_NANOS = 1_000_000_000L;
 
     private UiPacks() {
-    }
-
-    private record Loaded(byte[] source, TextureHandle texture) {
     }
 
     /**
@@ -80,19 +81,28 @@ public final class UiPacks {
         changed();
     }
 
-    static void removed(PackInstallation installation) {
+    /**
+     * Снимает установку. Виджеты и структуры, которые она сняла, снова ставят оставшиеся слои того же пространства имён
+     * (снизу вверх): снятый пак игрока возвращает виджеты мода, а не оставляет пустое место.
+     */
+    static void removed(PackInstallation installation, List<String> components, List<String> structs) {
+        List<PackInstallation> remaining;
         synchronized (INSTALLED) {
             String namespace = installation.pack().namespace();
             Deque<PackInstallation> stack = INSTALLED.get(namespace);
             if (stack == null || !stack.remove(installation)) return;
             if (stack.isEmpty()) INSTALLED.remove(namespace);
             forget(namespace);
+            remaining = stack.isEmpty() ? List.of() : new ArrayList<>(stack);
         }
+        java.util.Collections.reverse(remaining);
+        for (PackInstallation lower : remaining) lower.reinstate(components, structs);
         changed();
     }
 
     private static void forget(String namespace) {
         TEXTURES.keySet().removeIf(key -> key.startsWith(namespace + ":"));
+        LAYERED.remove(namespace);
     }
 
     /**
@@ -139,7 +149,17 @@ public final class UiPacks {
             // загрузчик модов не отдаёт ресурсы через classpath: хватит корней от бэкенда
         }
         List<String> problems = new ArrayList<>();
-        List<ModPacks.Found> found = ModPacks.scan(all, problems);
+        List<ModPacks.Found> found = new ArrayList<>();
+        // Один и тот же пак может найтись дважды (jar мода и он же вложенным в другой jar): ставится один раз.
+        java.util.Set<String> seenPacks = new java.util.HashSet<>();
+        for (ModPacks.Found pack : ModPacks.scan(all, problems)) {
+            int content = 0;
+            for (Map.Entry<String, byte[]> file : pack.pack().files().entrySet()) {
+                content = 31 * content + file.getKey().hashCode() * 17 + java.util.Arrays.hashCode(file.getValue());
+            }
+            String identity = pack.pack().namespace() + "@" + pack.pack().manifest().version() + "#" + content;
+            if (seenPacks.add(identity)) found.add(pack);
+        }
         for (ModPacks.Found pack : found) {
             try {
                 MOD_PACKS.add(pack.pack().install());
@@ -242,13 +262,36 @@ public final class UiPacks {
     }
 
     /**
+     * Видимый пак пространства имён. Если паков с ним несколько (пак мода и поверх пак игрока), это их сложение по
+     * файлам: каждый файл берётся из верхнего пака, где он есть. Пак игрока может содержать только изменённые экраны.
+     *
      * @param namespace пространство имён
      * @return видимый пак с этим пространством или пусто
      */
     public static Optional<AssetPack> pack(String namespace) {
         synchronized (INSTALLED) {
             Deque<PackInstallation> stack = INSTALLED.get(namespace);
-            return stack == null || stack.isEmpty() ? Optional.empty() : Optional.of(stack.peek().pack());
+            if (stack == null || stack.isEmpty()) return Optional.empty();
+            return Optional.of(LAYERED.computeIfAbsent(namespace, key -> {
+                List<AssetPack> layers = new ArrayList<>();
+                for (PackInstallation installation : stack) layers.add(0, installation.pack());
+                return AssetPack.layered(layers);
+            }));
+        }
+    }
+
+    /**
+     * Слои пространства имён снизу вверх: обычно пак мода, затем пак игрока.
+     *
+     * @param namespace пространство имён
+     * @return установленные паки этого пространства
+     */
+    public static List<AssetPack> layers(String namespace) {
+        synchronized (INSTALLED) {
+            Deque<PackInstallation> stack = INSTALLED.get(namespace);
+            List<AssetPack> layers = new ArrayList<>();
+            if (stack != null) for (PackInstallation installation : stack) layers.add(0, installation.pack());
+            return layers;
         }
     }
 
@@ -304,6 +347,8 @@ public final class UiPacks {
         AssetPack pack = pack(namespace).orElseThrow(() -> new XamlLoadException("No pack with the namespace '"
                 + namespace + "' is installed. Packs: " + namespaces() + "."));
         LoadOptions effective = options == null ? LoadOptions.DEFAULT : options;
+        // Экран мода всегда получает контракт мода: замена разметки паком игрока не теряет того, что ждёт Java.
+        if (effective.contract() == null) effective = effective.contract(UiMods.contract(id).orElse(null));
         return pack.screen(id, effective.textureResolver(textures(effective.textureResolver())), textureDecoder());
     }
 
@@ -413,5 +458,8 @@ public final class UiPacks {
             TEXTURES.put(key, new Loaded(data, texture));
         }
         return texture;
+    }
+
+    private record Loaded(byte[] source, TextureHandle texture) {
     }
 }

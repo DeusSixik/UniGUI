@@ -8,16 +8,7 @@ import dev.sixik.unigui.xaml.logic.GraphRuntime;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Function;
 
 /**
@@ -186,6 +177,25 @@ public final class NodeType {
     }
 
     /**
+     * Пины в том виде, как они объявлены в классе: обобщённый тип ({@code T}) ещё не выведен, а пины, которые нода
+     * добавляет или убирает по настройкам, сюда не входят.
+     *
+     * @return объявленные пины
+     */
+    public List<Pin> declaredPins() {
+        List<Pin> declared = new ArrayList<>(pins.size());
+        for (PinSpec pin : pins) declared.add(new Pin(pin.id(), pin.input(), pin.type(), pin.required()));
+        return declared;
+    }
+
+    /**
+     * @return {@code true}, если нода предлагается в палитре ({@link GraphNode#palette()})
+     */
+    public boolean listed() {
+        return info.palette();
+    }
+
+    /**
      * Добавляет записи ноды в палитру.
      *
      * @param palette палитра
@@ -201,6 +211,15 @@ public final class NodeType {
      */
     public List<Class<? extends NodeProvider>> providers() {
         return List.of(info.providers());
+    }
+
+    /**
+     * @return начальные значения входов из {@link InputPort#initial()} по именам
+     */
+    public Map<String, String> initialInputs() {
+        Map<String, String> values = new LinkedHashMap<>();
+        for (PinSpec pin : pins) if (pin.input() && !pin.initial().isEmpty()) values.put(pin.id(), pin.initial());
+        return values;
     }
 
     /**
@@ -320,6 +339,10 @@ public final class NodeType {
     }
 
     private record AttributeSpec(String id, Field field, List<String> options, int min, int max, String initial) {
+        private static String bound(int value) {
+            return value == Integer.MIN_VALUE ? "any" : value == Integer.MAX_VALUE ? "any" : String.valueOf(value);
+        }
+
         void apply(BaseNode node, String text) {
             Class<?> type = field.getType();
             Object value;
@@ -360,10 +383,6 @@ public final class NodeType {
             } catch (IllegalAccessException failure) {
                 throw new IllegalStateException(failure);
             }
-        }
-
-        private static String bound(int value) {
-            return value == Integer.MIN_VALUE ? "any" : value == Integer.MAX_VALUE ? "any" : String.valueOf(value);
         }
     }
 
@@ -429,6 +448,62 @@ public final class NodeType {
             return entryEvent;
         }
 
+        /**
+         * Создаёт экземпляр ноды с тем, что она нашла в документе, и настройками: так ноду использует не исполнитель
+         * графа, а другой редактор (генератор шейдера).
+         *
+         * @return новый экземпляр
+         */
+        public BaseNode instance() {
+            BaseNode node = create();
+            restore(node);
+            return node;
+        }
+
+        /**
+         * Записывает значения в поля входов.
+         *
+         * @param node   экземпляр из {@link #instance()}
+         * @param values значение по имени входа; входы без значения не трогаются
+         */
+        public void inject(BaseNode node, Map<String, ?> values) {
+            for (PinSpec spec : specs) {
+                if (!spec.input() || spec.field() == null || !values.containsKey(spec.id())) continue;
+                try {
+                    spec.field().set(node, values.get(spec.id()));
+                } catch (IllegalAccessException | IllegalArgumentException failure) {
+                    throw new IllegalStateException("Cannot set input '" + spec.id() + "' of " + id(), failure);
+                }
+            }
+        }
+
+        /**
+         * @param node экземпляр из {@link #instance()}
+         * @return значения полей выходов по именам; выходы без поля не входят
+         */
+        public Map<String, Object> outputs(BaseNode node) {
+            Map<String, Object> values = new LinkedHashMap<>();
+            for (PinSpec spec : specs) {
+                if (spec.input() || spec.field() == null) continue;
+                try {
+                    values.put(spec.id(), spec.field().get(node));
+                } catch (IllegalAccessException failure) {
+                    throw new IllegalStateException(failure);
+                }
+            }
+            return values;
+        }
+
+        private void restore(BaseNode node) {
+            for (Map.Entry<Field, Object> saved : state.entrySet()) {
+                try {
+                    saved.getKey().set(node, saved.getValue());
+                } catch (IllegalAccessException failure) {
+                    throw new IllegalStateException(failure);
+                }
+            }
+        }
+
         Map<String, Object> attributeValues() {
             return attributeValues;
         }
@@ -453,13 +528,7 @@ public final class NodeType {
 
         private BaseNode prepare(NodeContext context, GraphRuntime runtime) {
             BaseNode node = create();
-            for (Map.Entry<Field, Object> saved : state.entrySet()) {
-                try {
-                    saved.getKey().set(node, saved.getValue());
-                } catch (IllegalAccessException failure) {
-                    throw new IllegalStateException(failure);
-                }
-            }
+            restore(node);
             node.bind(context, runtime, this);
             for (int i = 0; i < specs.size(); i++) {
                 PinSpec spec = specs.get(i);

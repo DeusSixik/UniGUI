@@ -1,54 +1,30 @@
 package dev.sixik.unigui.widgets.containers;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
-import dev.sixik.unigui.api.core.FrameContext;
-import dev.sixik.unigui.api.core.InvalidationFlags;
-import dev.sixik.unigui.api.core.UIContext;
 import dev.sixik.unigui.api.animation.AnimationEasing;
 import dev.sixik.unigui.api.animation.FloatValueReader;
 import dev.sixik.unigui.api.animation.FloatValueWriter;
 import dev.sixik.unigui.api.animation.TransitionSpec;
+import dev.sixik.unigui.api.core.FrameContext;
+import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.core.UIContext;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
-import dev.sixik.unigui.api.render.ImageFit;
-import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderContext;
-import dev.sixik.unigui.api.render.SliceBorders;
-import dev.sixik.unigui.api.render.TextureFilter;
-import dev.sixik.unigui.api.render.TextureHandle;
-import dev.sixik.unigui.api.render.TextureLayer;
-import dev.sixik.unigui.api.render.TextureGroup;
-import dev.sixik.unigui.api.render.TexturePlacement;
-import dev.sixik.unigui.api.render.TextureWrap;
+import dev.sixik.unigui.api.render.*;
 import dev.sixik.unigui.api.render.shaders.ShaderDrawOptions;
 import dev.sixik.unigui.api.render.shaders.ShaderHandle;
 import dev.sixik.unigui.api.render.shaders.ShaderUniforms;
-import dev.sixik.unigui.api.style.MutableStyle;
-import dev.sixik.unigui.api.style.Style;
-import dev.sixik.unigui.api.style.StyleKey;
-import dev.sixik.unigui.api.style.StyleKeys;
-import dev.sixik.unigui.api.style.Theme;
-import dev.sixik.unigui.api.style.WidgetState;
+import dev.sixik.unigui.api.style.*;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.api.widget.render.WidgetRender;
 import dev.sixik.unigui.api.widget.visual.BackgroundKind;
 import dev.sixik.unigui.api.widget.visual.Surface;
 import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.load.TextureResolution;
 import dev.sixik.unigui.xaml.XamlWidget;
-import dev.sixik.unigui.api.widget.render.WidgetRender;
-
+import dev.sixik.unigui.xaml.load.TextureResolution;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 import java.util.ArrayList;
@@ -112,6 +88,24 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
      * Композируемая поверхность: фон, рамка и радиус.
      */
     protected final Surface surface = new Surface(() -> invalidate(InvalidationFlags.VISUAL));
+    private final FloatValueReader borderWidthReader = () -> surface.borderWidth();
+    private final FloatValueWriter borderWidthWriter = value -> {
+        if (surface.borderWidth() == value) return;
+        surface.borderWidth(value);
+    };
+    private final FloatValueReader radiusReader = () -> surface.radius();
+    private final FloatValueWriter radiusWriter = value -> {
+        if (surface.radius() == value) return;
+        surface.radius(value);
+    };
+    /**
+     * Значения параметров шейдера фона в том виде, в каком их задали: число, цвет, набор чисел, текстура.
+     */
+    private final java.util.Map<String, Object> shaderParameters = new java.util.LinkedHashMap<>();
+    /**
+     * Текстуры параметров шейдера фона по именам sampler-юниформ.
+     */
+    private final java.util.Map<String, dev.sixik.unigui.api.render.TextureHandle> shaderTextures = new java.util.LinkedHashMap<>();
     /**
      * Мастер-переключатель отрисовки поверхности. Контролы со своим foreground
      * (слайдеры, текстовые поля) выключают его, чтобы рисовать только контент.
@@ -124,16 +118,6 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
     private long transitionScopeStyleVersion = Long.MIN_VALUE;
     private WidgetState transitionState;
     private TransitionSpec styleTransition = TransitionSpec.INSTANT;
-    private final FloatValueReader borderWidthReader = () -> surface.borderWidth();
-    private final FloatValueWriter borderWidthWriter = value -> {
-        if (surface.borderWidth() == value) return;
-        surface.borderWidth(value);
-    };
-    private final FloatValueReader radiusReader = () -> surface.radius();
-    private final FloatValueWriter radiusWriter = value -> {
-        if (surface.radius() == value) return;
-        surface.radius(value);
-    };
     /**
      * Дополнительные текстурные слои поверх базового фона. Ленивый список:
      * {@code null}, пока не добавлен первый слой, — нулевая цена для
@@ -145,6 +129,19 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
      * Создаёт виджет с пустой композируемой поверхностью.
      */
     protected SurfaceWidget() {
+    }
+
+    private static boolean containsStyleValue(
+            java.util.Map<WidgetState, java.util.Map<StyleKey<?>, Object>> values,
+            StyleKey<?> key,
+            WidgetState state) {
+        java.util.Map<StyleKey<?>, Object> stateValues = values.get(state);
+        if (stateValues != null && stateValues.containsKey(key)) return true;
+        if (state != WidgetState.NORMAL) {
+            java.util.Map<StyleKey<?>, Object> normalValues = values.get(WidgetState.NORMAL);
+            return normalValues != null && normalValues.containsKey(key);
+        }
+        return false;
     }
 
     /**
@@ -392,6 +389,71 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
     public T shaderUniforms(ShaderUniforms uniforms) {
         surface.shaderUniforms(uniforms);
         return self();
+    }
+
+    /**
+     * Задаёт параметр шейдера фона — юниформу с тем же именем. Так один шейдер рисует разные виджеты по-разному.
+     *
+     * <p>Число или флажок становятся {@code float}, цвет — {@code vec4}, массив из 2–4 чисел — вектор той же
+     * длины, текстура — sampler. {@code null} снимает параметр, и шейдер берёт значение по умолчанию.</p>
+     *
+     * @param name  имя параметра
+     * @param value число, {@code Boolean}, {@link ColorView}, {@code float[]}, текстура или {@code null}
+     * @return этот виджет для fluent-настройки
+     */
+    public T shaderParameter(String name, Object value) {
+        String key = name == null ? "" : name.trim();
+        if (key.isEmpty()) return self();
+        ShaderUniforms uniforms = surface.shaderUniforms();
+        if (uniforms == null) {
+            uniforms = ShaderUniforms.create();
+            surface.shaderUniforms(uniforms);
+        }
+        uniforms.remove(key);
+        shaderTextures.remove(key);
+        if (value == null) {
+            shaderParameters.remove(key);
+        } else {
+            shaderParameters.put(key, value);
+            if (value instanceof dev.sixik.unigui.api.render.TextureHandle texture) {
+                shaderTextures.put(key, texture);
+            } else if (value instanceof Number number) {
+                uniforms.setFloat(key, number.floatValue());
+            } else if (value instanceof Boolean flag) {
+                uniforms.setFloat(key, flag ? 1.0f : 0.0f);
+            } else if (value instanceof ColorView color) {
+                uniforms.setVec4(key, color.r(), color.g(), color.b(), color.a());
+            } else if (value instanceof float[] numbers && numbers.length >= 1 && numbers.length <= 4) {
+                switch (numbers.length) {
+                    case 1 -> uniforms.setFloat(key, numbers[0]);
+                    case 2 -> uniforms.setVec2(key, numbers[0], numbers[1]);
+                    case 3 -> uniforms.setVec3(key, numbers[0], numbers[1], numbers[2]);
+                    default -> uniforms.setVec4(key, numbers[0], numbers[1], numbers[2], numbers[3]);
+                }
+            } else {
+                shaderParameters.remove(key);
+                throw new IllegalArgumentException("Shader parameter '" + key + "' cannot take " + value
+                        + ": use a number, a color, 2-4 numbers or a texture.");
+            }
+        }
+        surface.shaderUniforms(uniforms);
+        invalidate(dev.sixik.unigui.api.core.InvalidationFlags.VISUAL);
+        return self();
+    }
+
+    /**
+     * @param name имя параметра
+     * @return значение, которое задали параметру, или {@code null}
+     */
+    public Object shaderParameter(String name) {
+        return shaderParameters.get(name);
+    }
+
+    /**
+     * @return заданные параметры шейдера фона по именам
+     */
+    public java.util.Map<String, Object> shaderParameters() {
+        return java.util.Collections.unmodifiableMap(shaderParameters);
     }
 
     /**
@@ -1010,8 +1072,8 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
                         // Шейдер без своей вершинной стадии закрашивает весь экран: фон не выходит за виджет.
                         draw.pushClip(x, y, width, height);
                         try {
-                            draw.shader(shader, x, y, width, height,
-                                    surface.shaderUniforms(), surface.shaderOptions());
+                            draw.shader(shader, x, y, width, height, surface.shaderUniforms(),
+                                    surface.shaderOptions(), shaderTextures.isEmpty() ? null : shaderTextures);
                         } finally {
                             draw.popClip();
                         }
@@ -1285,19 +1347,6 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
         for (Widget current = this; current != null; current = current.parent()) {
             if (containsStyleValue(current.localStyle(type).values(), key, state)) return true;
             if (current != this && current.styleScope()) break;
-        }
-        return false;
-    }
-
-    private static boolean containsStyleValue(
-            java.util.Map<WidgetState, java.util.Map<StyleKey<?>, Object>> values,
-            StyleKey<?> key,
-            WidgetState state) {
-        java.util.Map<StyleKey<?>, Object> stateValues = values.get(state);
-        if (stateValues != null && stateValues.containsKey(key)) return true;
-        if (state != WidgetState.NORMAL) {
-            java.util.Map<StyleKey<?>, Object> normalValues = values.get(WidgetState.NORMAL);
-            return normalValues != null && normalValues.containsKey(key);
         }
         return false;
     }

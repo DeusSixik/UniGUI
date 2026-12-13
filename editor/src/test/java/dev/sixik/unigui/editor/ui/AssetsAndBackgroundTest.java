@@ -316,6 +316,86 @@ final class AssetsAndBackgroundTest {
         assertTrue(card.text().contains("value=\"" + STONE + "\""), card.text());
     }
 
+    /** Превью Minecraft живёт в модуле игры; здесь его заменяет такой же тип в том же пространстве имён. */
+    private static AutoCloseable minecraftPreview() {
+        String ns = dev.sixik.unigui.xaml.XamlNamespaces.MINECRAFT;
+        return dev.sixik.unigui.xaml.schema.SchemaContributions.register(schema -> schema.define(ns, "ItemPreview",
+                () -> dev.sixik.unigui.xaml.schema.TypeInfo.of(new dev.sixik.unigui.xaml.UiName(ns, "ItemPreview", "mc"),
+                                dev.sixik.unigui.widgets.display.Label.class, () -> new dev.sixik.unigui.widgets.display.Label(""))
+                        .describe("Minecraft Item Preview", "Minecraft", "Test stand-in.")
+                        .property("item", dev.sixik.unigui.xaml.schema.Converters.STRING, (label, value) -> label.text(value),
+                                dev.sixik.unigui.xaml.schema.Meta.category("Minecraft")
+                                        .kind(dev.sixik.unigui.xaml.schema.ValueKind.RESOURCE_ID))
+                        .property("entityType", dev.sixik.unigui.xaml.schema.Converters.STRING, (label, value) -> { },
+                                dev.sixik.unigui.xaml.schema.Meta.category("Minecraft")
+                                        .kind(dev.sixik.unigui.xaml.schema.ValueKind.RESOURCE_ID))
+                        .build()));
+    }
+
+    @Test
+    void aMinecraftPreviewIsSetFromTheGraphWithAnAssetField() throws Exception {
+        try (AutoCloseable ignored = minecraftPreview()) {
+            project.createComponent("Card");
+            EditorSession card = project.session("components/card.xaml");
+            card.replaceText("""
+                    <Component xmlns:x="https://unigui.dev/xaml" xmlns:mc="https://unigui.dev/minecraft" x:Name="Card">
+                        <Component.Graph>
+                            <Node Id="start" Type="Event.Construct" X="0" Y="0"/>
+                            <Node Id="ref" Type="Widget.Reference" Target="icon" X="0" Y="120"/>
+                            <Node Id="set" Type="Widget.Set" Property="item" X="200" Y="0"/>
+                            <Wire From="start.then" To="set.exec"/>
+                            <Wire From="ref.value" To="set.target"/>
+                        </Component.Graph>
+                        <VBox><mc:ItemPreview id="icon"/></VBox>
+                    </Component>
+                    """);
+            var contract = dev.sixik.unigui.xaml.component.ComponentDefinition.parse("ui:card", card.text()).contract();
+            assertEquals("mc:ItemPreview", contract.widget("icon").orElseThrow());
+            String reference = dev.sixik.unigui.xaml.component.WidgetMembers.referenceType("mc:ItemPreview");
+            assertEquals("widget:mc:ItemPreview", reference);
+            var offered = dev.sixik.unigui.xaml.logic.NodeCatalog.forWire(contract, "", reference).stream()
+                    .map(dev.sixik.unigui.xaml.logic.NodeCatalog.Entry::title).toList();
+            assertTrue(offered.contains("Set Item") && offered.contains("Set Entity Type"), offered.toString());
+
+            browser().open("components/card.xaml");
+            var pane = EditorPanes.pane(editor, UiEditor.GRAPH);
+            var graph = graphIn(pane.content());
+            assertNotNull(graph);
+            AssetField field = (AssetField) graph.item("set").editor("value").widget();
+            field.click();
+            assertTrue(field.picker().values().contains("minecraft:apple"), field.picker().values().toString());
+            assertTrue(Assets.dropped(new Assets.Ref(GameAssets.Kind.ITEM, "minecraft:stone").payload(),
+                    field.kind()).isPresent(), "an item from the Content Browser can be dropped on it");
+            ((Button) field.picker().row(0)).click();
+            assertTrue(card.text().contains("value=\"minecraft:apple\""), card.text());
+
+            // В инспекторе у того же виджета поле предмета тоже принимает ассет из Content Browser. Схему проект
+            // берёт при создании, поэтому для этой проверки нужен проект, созданный уже с типом превью.
+            project = Project.create(new PackManifest("mc", "1", "MC", ""));
+            project.createScreen("main");
+            project.session(MAIN).replaceText("<VBox xmlns:mc=\"https://unigui.dev/minecraft\"><mc:ItemPreview id=\"icon\"/></VBox>");
+            editor = UiEditor.project(project, null, null);
+            EditorPanes.pane(editor, UiEditor.CONTENT).content();
+            browser().open(MAIN);
+            session = project.session(MAIN);
+            session.select(node(0));
+            inspector();
+            java.util.List<String> ids = new java.util.ArrayList<>();
+            collectIds(EditorPanes.pane(editor, UiEditor.INSPECTOR).content(), ids);
+            AssetField item = (AssetField) inInspector("inspector.resource.item");
+            assertNotNull(item, ids.toString());
+            assertEquals(GameAssets.Kind.ITEM, item.kind());
+            AssetField entity = (AssetField) inInspector("inspector.resource.entityType");
+            assertEquals(GameAssets.Kind.ENTITY, entity.kind());
+        }
+    }
+
+    private static void collectIds(Widget widget, java.util.List<String> ids) {
+        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget.id() != null && !widget.id().isEmpty()) ids.add(widget.id() + ":" + widget.getClass().getSimpleName());
+        for (Widget child : widget.children()) collectIds(child, ids);
+    }
+
     private static dev.sixik.unigui.widgets.graph.NodeGraph graphIn(Widget widget) {
         if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
         if (widget instanceof dev.sixik.unigui.widgets.graph.NodeGraph graph) return graph;

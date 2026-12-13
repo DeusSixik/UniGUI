@@ -17,31 +17,6 @@ import java.util.Set;
  * надписи {@code backgroundKind} не имеют, поэтому у них вид следует из того, что задано.</p>
  */
 final class BackgroundRows {
-    /** Вид фона. */
-    enum Type {
-        /** Не задан: фон рисует тема. */
-        DEFAULT("Default"),
-        /** Фона нет. */
-        NONE("None"),
-        /** Заливка цветом. */
-        COLOR("Color"),
-        /** Картинка. */
-        TEXTURE("Texture"),
-        /** Шейдер. */
-        SHADER("Shader");
-
-        private final String title;
-
-        Type(String title) {
-            this.title = title;
-        }
-
-        /** @return название для автора */
-        String title() {
-            return title;
-        }
-    }
-
     private static final String KIND = "backgroundKind";
     private static final String VISIBLE = "backgroundVisible";
     private static final String COLOR = "background";
@@ -50,7 +25,6 @@ final class BackgroundRows {
     private static final String SLICES = "sliceBorders";
     private static final String FIT = "backgroundTextureFit";
     private static final String NINE_SLICE = "nine_slice";
-
     private BackgroundRows() {
     }
 
@@ -62,7 +36,9 @@ final class BackgroundRows {
         return names.contains(COLOR) && names.contains(VISIBLE) && names.contains(TEXTURE);
     }
 
-    /** @return {@code true}, если свойство относится к фону */
+    /**
+     * @return {@code true}, если свойство относится к фону
+     */
     static boolean owns(String property) {
         return property.equals(COLOR) || property.equals(KIND) || property.equals(VISIBLE) || property.equals(SHADER)
                 || property.startsWith(TEXTURE) || property.equals(SLICES);
@@ -116,7 +92,9 @@ final class BackgroundRows {
         return node.attributeText(FIT, "").trim().replace('-', '_').equalsIgnoreCase(NINE_SLICE);
     }
 
-    /** @return {@code true}, если свойство меняет набор строк фона */
+    /**
+     * @return {@code true}, если свойство меняет набор строк фона
+     */
     static boolean structural(String property) {
         return property.equals(FIT);
     }
@@ -131,7 +109,8 @@ final class BackgroundRows {
             case COLOR -> "Color";
             case TEXTURE -> "Texture";
             case SHADER -> "Shader";
-            default -> title.startsWith("Background Texture ") ? title.substring("Background Texture ".length()) : title;
+            default ->
+                    title.startsWith("Background Texture ") ? title.substring("Background Texture ".length()) : title;
         };
     }
 
@@ -149,7 +128,9 @@ final class BackgroundRows {
                 ? List.of(set) : List.of(choose(node, names, type), set));
     }
 
-    /** @return свойство, в котором лежит ассет этого вида фона */
+    /**
+     * @return свойство, в котором лежит ассет этого вида фона
+     */
     static String property(Type type) {
         return type == Type.SHADER ? SHADER : TEXTURE;
     }
@@ -196,5 +177,44 @@ final class BackgroundRows {
             }
         }
         return Edits.group("Background: " + type.title(), edits);
+    }
+
+    /**
+     * Вид фона.
+     */
+    enum Type {
+        /**
+         * Не задан: фон рисует тема.
+         */
+        DEFAULT("Default"),
+        /**
+         * Фона нет.
+         */
+        NONE("None"),
+        /**
+         * Заливка цветом.
+         */
+        COLOR("Color"),
+        /**
+         * Картинка.
+         */
+        TEXTURE("Texture"),
+        /**
+         * Шейдер.
+         */
+        SHADER("Shader");
+
+        private final String title;
+
+        Type(String title) {
+            this.title = title;
+        }
+
+        /**
+         * @return название для автора
+         */
+        String title() {
+            return title;
+        }
     }
 }

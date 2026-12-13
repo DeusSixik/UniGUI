@@ -280,14 +280,14 @@ public abstract class WidgetBase implements Widget {
     /**
      * Флаг защищает синхронизацию layout-настроек от рекурсивных обновлений.
      */
-    private boolean syncingLayoutStyle;    /**
-     * Хранит изменяемые layout-настройки виджета и сообщает об их изменениях.
-     */
-    private final LayoutStyle layoutStyle = new LayoutStyle(this::onLayoutStyleChanged);
+    private boolean syncingLayoutStyle;
     /**
      * Хранит режим видимости, определяющий участие виджета в layout, вводе и render-проходе.
      */
-    private Visibility visibility = Visibility.VISIBLE;
+    private Visibility visibility = Visibility.VISIBLE;    /**
+     * Хранит изменяемые layout-настройки виджета и сообщает об их изменениях.
+     */
+    private final LayoutStyle layoutStyle = new LayoutStyle(this::onLayoutStyleChanged);
     /**
      * Флаг показывает, доступен ли виджет для взаимодействия пользователя.
      */
@@ -1687,10 +1687,6 @@ public abstract class WidgetBase implements Widget {
     }
 
     /**
-     * Помечает часть состояния виджета как требующую пересчёта или перерисовки.
-     */
-
-    /**
      * Возвращает или задаёт режим отдельной области фокусировки для виджета.
      */
     @AiDoc(section = "State & Interaction", sectionOrder = 30, order = 60,
@@ -1704,6 +1700,10 @@ public abstract class WidgetBase implements Widget {
         invalidate(InvalidationFlags.VISUAL);
         return this;
     }
+
+    /**
+     * Помечает часть состояния виджета как требующую пересчёта или перерисовки.
+     */
 
     /**
      * Возвращает или задаёт порядок обхода фокуса для виджета.
@@ -2402,7 +2402,7 @@ public abstract class WidgetBase implements Widget {
             @WikiParameter(description = "<key:widget.base.method.bind.param.key>") BindingData<T> key,
             @WikiParameter(description = "<key:widget.base.method.bind.param.signal>") T signal) {
         Objects.requireNonNull(key, "key");
-        if (signal == null || !key.type().isInstance(signal)) {
+        if (!key.type().isInstance(signal)) {
             throw new IllegalArgumentException("Signal must be an instance of " + key.type().getName());
         }
 
@@ -2797,6 +2797,8 @@ public abstract class WidgetBase implements Widget {
         public void cancel() {
         }
     }
+
+
 
 
 }

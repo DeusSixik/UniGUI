@@ -1,14 +1,12 @@
 package dev.sixik.unigui.widgets.interaction;
 
 import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
 import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
 import dev.sixik.unigui.api.docs.WikiSection;
 
-/** Immutable input passed to a {@link CodeValidator}. */
+/**
+ * Immutable input passed to a {@link CodeValidator}.
+ */
 @AiDoc(
         summary = "Context record passed to code validators containing document text and language ID.",
         purpose = "Provides document source code and language identifier to CodeValidator.",

@@ -1,17 +1,9 @@
 package dev.sixik.unigui.widgets.containers;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.UIContext;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.layout.EdgeInsets;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.layout.LayoutSize;
@@ -21,13 +13,13 @@ import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.impl.layout.AbsoluteLayoutEngine;
 import dev.sixik.unigui.impl.layout.SlotLayout;
 import dev.sixik.unigui.impl.layout.ZOrder;
 import dev.sixik.unigui.impl.widget.WidgetBase;
-
+import dev.sixik.unigui.xaml.XamlWidget;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
@@ -93,11 +85,69 @@ public class PanelWidget extends WidgetBase {
 
     private final List<Widget> children = new ObjectArrayList<>();
     private final List<Widget> childrenView = Collections.unmodifiableList(children);
-    /** Очередь отложенных изменений, чтобы не менять список детей во время обхода. */
+    /**
+     * Очередь отложенных изменений, чтобы не менять список детей во время обхода.
+     */
     private final Queue<ChildMutation> mutations = new ConcurrentLinkedQueue<>();
-    /** Кэшированный массив для горячих циклов tick/render/layout. */
+    /**
+     * Кэшированный массив для горячих циклов tick/render/layout.
+     */
     private Widget[] childSnapshot = new Widget[0];
     private boolean childSnapshotDirty = true;
+
+    static RectView pushRenderCullBounds(RectView bounds) {
+        RectView previous = RENDER_CULL_BOUNDS.get();
+        RectView next = previous == null ? copyRect(bounds) : intersection(previous, bounds);
+        RENDER_CULL_BOUNDS.set(next);
+        return previous;
+    }
+
+    static void restoreRenderCullBounds(RectView previous) {
+        if (previous == null) {
+            RENDER_CULL_BOUNDS.remove();
+        } else {
+            RENDER_CULL_BOUNDS.set(previous);
+        }
+    }
+
+    static RectView pushTickCullBounds(RectView bounds) {
+        RectView previous = TICK_CULL_BOUNDS.get();
+        RectView next = previous == null ? copyRect(bounds) : intersection(previous, bounds);
+        TICK_CULL_BOUNDS.set(next);
+        return previous;
+    }
+
+    static void restoreTickCullBounds(RectView previous) {
+        if (previous == null) {
+            TICK_CULL_BOUNDS.remove();
+        } else {
+            TICK_CULL_BOUNDS.set(previous);
+        }
+    }
+
+    private static RectView copyRect(RectView bounds) {
+        if (bounds == null) return new MutableRect();
+        return new MutableRect(bounds.x(), bounds.y(), bounds.width(), bounds.height());
+    }
+
+    private static RectView intersection(RectView first, RectView second) {
+        if (first == null) return copyRect(second);
+        if (second == null) return copyRect(first);
+
+        float left = Math.max(first.x(), second.x());
+        float top = Math.max(first.y(), second.y());
+        float right = Math.min(first.x() + first.width(), second.x() + second.width());
+        float bottom = Math.min(first.y() + first.height(), second.y() + second.height());
+        return new MutableRect(left, top, Math.max(0.0f, right - left), Math.max(0.0f, bottom - top));
+    }
+
+    private static boolean intersects(RectView bounds, RectView cullBounds) {
+        if (bounds == null || cullBounds == null) return true;
+        return bounds.x() < cullBounds.x() + cullBounds.width()
+                && bounds.x() + bounds.width() > cullBounds.x()
+                && bounds.y() < cullBounds.y() + cullBounds.height()
+                && bounds.y() + bounds.height() > cullBounds.y();
+    }
 
     /**
      * Добавляет дочерний виджет в конец списка.
@@ -286,60 +336,6 @@ public class PanelWidget extends WidgetBase {
         }
     }
 
-    static RectView pushRenderCullBounds(RectView bounds) {
-        RectView previous = RENDER_CULL_BOUNDS.get();
-        RectView next = previous == null ? copyRect(bounds) : intersection(previous, bounds);
-        RENDER_CULL_BOUNDS.set(next);
-        return previous;
-    }
-
-    static void restoreRenderCullBounds(RectView previous) {
-        if (previous == null) {
-            RENDER_CULL_BOUNDS.remove();
-        } else {
-            RENDER_CULL_BOUNDS.set(previous);
-        }
-    }
-
-    static RectView pushTickCullBounds(RectView bounds) {
-        RectView previous = TICK_CULL_BOUNDS.get();
-        RectView next = previous == null ? copyRect(bounds) : intersection(previous, bounds);
-        TICK_CULL_BOUNDS.set(next);
-        return previous;
-    }
-
-    static void restoreTickCullBounds(RectView previous) {
-        if (previous == null) {
-            TICK_CULL_BOUNDS.remove();
-        } else {
-            TICK_CULL_BOUNDS.set(previous);
-        }
-    }
-
-    private static RectView copyRect(RectView bounds) {
-        if (bounds == null) return new MutableRect();
-        return new MutableRect(bounds.x(), bounds.y(), bounds.width(), bounds.height());
-    }
-
-    private static RectView intersection(RectView first, RectView second) {
-        if (first == null) return copyRect(second);
-        if (second == null) return copyRect(first);
-
-        float left = Math.max(first.x(), second.x());
-        float top = Math.max(first.y(), second.y());
-        float right = Math.min(first.x() + first.width(), second.x() + second.width());
-        float bottom = Math.min(first.y() + first.height(), second.y() + second.height());
-        return new MutableRect(left, top, Math.max(0.0f, right - left), Math.max(0.0f, bottom - top));
-    }
-
-    private static boolean intersects(RectView bounds, RectView cullBounds) {
-        if (bounds == null || cullBounds == null) return true;
-        return bounds.x() < cullBounds.x() + cullBounds.width()
-                && bounds.x() + bounds.width() > cullBounds.x()
-                && bounds.y() < cullBounds.y() + cullBounds.height()
-                && bounds.y() + bounds.height() > cullBounds.y();
-    }
-
     @Override
     public void tick(FrameContext frame) {
         if (visibility() != Visibility.VISIBLE) return;
@@ -439,19 +435,10 @@ public class PanelWidget extends WidgetBase {
         CLEAR
     }
 
-    private static final class ChildMutation {
-        private final ChildMutationType type;
-        private final Widget child;
-        private final int index;
+    private record ChildMutation(ChildMutationType type, Widget child, int index) {
+            private ChildMutation(ChildMutationType type, Widget child) {
+                this(type, child, -1);
+            }
 
-        private ChildMutation(ChildMutationType type, Widget child) {
-            this(type, child, -1);
-        }
-
-        private ChildMutation(ChildMutationType type, Widget child, int index) {
-            this.type = type;
-            this.child = child;
-            this.index = index;
-        }
     }
 }

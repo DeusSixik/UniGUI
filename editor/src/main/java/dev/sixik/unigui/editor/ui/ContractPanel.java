@@ -1,19 +1,12 @@
 package dev.sixik.unigui.editor.ui;
 
-import dev.sixik.unigui.xaml.component.WidgetRoot;
-import dev.sixik.unigui.xaml.component.WidgetVariables;
-import dev.sixik.unigui.editor.DocumentEditor;
-import dev.sixik.unigui.editorkit.EditorWorkspace;
 import dev.sixik.unigui.api.render.UiIcon;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.ContextMenus;
 import dev.sixik.unigui.editor.EditorContext;
-import dev.sixik.unigui.editor.style.EditorIcons;
-import dev.sixik.unigui.editor.style.EditorStyles;
-import dev.sixik.unigui.editor.style.FlatField;
-import dev.sixik.unigui.editor.style.SectionHeader;
-import dev.sixik.unigui.editor.style.ToolButton;
+import dev.sixik.unigui.editor.style.*;
+import dev.sixik.unigui.editorkit.EditorWorkspace;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.ScrollView;
 import dev.sixik.unigui.widgets.containers.VBox;
@@ -23,11 +16,11 @@ import dev.sixik.unigui.widgets.dnd.DragGhost;
 import dev.sixik.unigui.widgets.dnd.DragPayload;
 import dev.sixik.unigui.widgets.dnd.DropController;
 import dev.sixik.unigui.widgets.interaction.TextField;
+import dev.sixik.unigui.xaml.UiContent;
 import dev.sixik.unigui.xaml.UiNode;
 import dev.sixik.unigui.xaml.animation.AnimationDefinition;
 import dev.sixik.unigui.xaml.animation.AnimationEdits;
-import dev.sixik.unigui.xaml.component.ContractEdits;
-import dev.sixik.unigui.xaml.component.Renames;
+import dev.sixik.unigui.xaml.component.*;
 import dev.sixik.unigui.xaml.edit.Edit;
 import dev.sixik.unigui.xaml.edit.EditorSession;
 import dev.sixik.unigui.xaml.edit.ElementListEdit;
@@ -35,15 +28,8 @@ import dev.sixik.unigui.xaml.edit.SessionChange;
 import dev.sixik.unigui.xaml.logic.GraphDefinition;
 import dev.sixik.unigui.xaml.logic.GraphEdits;
 import dev.sixik.unigui.xaml.logic.GraphSource;
-import dev.sixik.unigui.xaml.UiContent;
-import dev.sixik.unigui.xaml.component.FunctionEdits;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Контракт компонента списком, как My Blueprint в Unreal: группы с кнопкой добавления и однострочные записи с именем и
@@ -56,9 +42,13 @@ import java.util.Set;
  * {@code add.…}, {@code group.…} стабильны и нужны тестам.</p>
  */
 final class ContractPanel extends SessionPanel {
-    /** Идентификатор панели в каркасе. */
+    /**
+     * Идентификатор панели в каркасе.
+     */
     static final String ID = "contract";
-    /** Тип данных перетаскивания: в {@link DragPayload#data} лежит {@link ComponentView.Entry}. */
+    /**
+     * Тип данных перетаскивания: в {@link DragPayload#data} лежит {@link ComponentView.Entry}.
+     */
     static final String PAYLOAD_TYPE = "unigui.contract";
 
     private final ComponentView componentView;
@@ -66,11 +56,64 @@ final class ContractPanel extends SessionPanel {
     private final TextField search = EditorStyles.searchField();
     private final Label problem = new Label("");
     private final Set<String> collapsed = new HashSet<>();
+    private final Map<ComponentView.Entry, java.util.function.Supplier<List<ContextMenus.Entry>>> menus = new java.util.HashMap<>();
     private ComponentView.Entry renaming;
     private HBox lastBar;
 
     ContractPanel(ComponentView componentView) {
         this.componentView = componentView;
+    }
+
+    /**
+     * @param session сессия
+     * @param entry   запись
+     * @return пространство имён мода, который объявил запись, или пустая строка
+     */
+    static String provider(EditorSession session, ComponentView.Entry entry) {
+        UiContract mod = session.provided();
+        if (mod == null) return "";
+        boolean member = switch (entry.kind()) {
+            case "Param", "Var", "Event", ComponentView.NATIVE, ComponentView.FUNCTION -> mod.declares(entry.name());
+            default -> false;
+        };
+        return member ? mod.namespace() : "";
+    }
+
+    /**
+     * Открывает замену функции мода, а если её ещё нет, создаёт её с вызовом исходной реализации.
+     *
+     * @param context контекст редактора
+     * @param view    общий выбор записи и графа
+     * @param session сессия
+     * @param name    имя функции мода
+     * @return {@code false}, если замену создать нельзя; причина — в диагностике сессии
+     */
+    static boolean override(dev.sixik.unigui.editor.EditorContext context, ComponentView view, EditorSession session,
+                            String name) {
+        UiNode root = session.document().root();
+        if (FunctionEdits.find(root, name).isEmpty()) {
+            var function = WidgetRoot.contract(root).nativeFunction(name).orElse(null);
+            if (function == null || !function.overridable()) return false;
+            if (!WidgetRoot.ensure(session, "Override " + name, () -> session.apply(FunctionEdits.override(root, function)))) {
+                return false;
+            }
+        }
+        view.entry(new ComponentView.Entry(ComponentView.FUNCTION, name));
+        context.commands().run(DocumentModes.Mode.GRAPH.command(), context);
+        view.graph(name);
+        return true;
+    }
+
+    private static String arguments(String text) {
+        if (text == null || text.isBlank()) return "";
+        int count = text.split(",").length;
+        return count == 1 ? "1 arg" : count + " args";
+    }
+
+    private static List<UiNode> contractNodes(UiNode root, String kind) {
+        return ElementListEdit.items(root, "Component", "Contract").stream()
+                .filter(UiNode.class::isInstance).map(UiNode.class::cast)
+                .filter(node -> node.type().local().equals(kind)).toList();
     }
 
     @Override
@@ -82,6 +125,8 @@ final class ContractPanel extends SessionPanel {
     public String title() {
         return "Contract";
     }
+
+    // ------------------------------------------------------------------ список
 
     @Override
     public UiIcon icon() {
@@ -142,11 +187,10 @@ final class ContractPanel extends SessionPanel {
     protected void changed(EditorSession current, SessionChange change) {
         switch (change.kind()) {
             case DOCUMENT_CHANGED, REVERTED, SELECTION_CHANGED -> rebuild();
-            default -> { }
+            default -> {
+            }
         }
     }
-
-    // ------------------------------------------------------------------ список
 
     private void rebuild() {
         content.clearChildren();
@@ -155,7 +199,7 @@ final class ContractPanel extends SessionPanel {
         problem.visibility(reason.isEmpty() ? Visibility.COLLAPSED : Visibility.VISIBLE);
         EditorSession session = session().orElse(null);
         UiNode root = session == null ? null : session.document().root();
-        if (root == null || !WidgetRoot.canHaveGraph(root)) {
+        if (!WidgetRoot.canHaveGraph(root)) {
             Label empty = EditorStyles.caption(session == null ? "No document" : "This document has no graph");
             empty.layout(style -> style.margin(8.0f, 6.0f));
             content.addChild(empty);
@@ -164,6 +208,10 @@ final class ContractPanel extends SessionPanel {
         }
         group("GRAPHS", null, null, List.of(graphRow()));
         group("FUNCTIONS", "add.Function", () -> addFunction(session, root), functionRows(session, root));
+        UiContract mod = session.provided();
+        if (mod != null && !mod.functions().isEmpty()) {
+            group(mod.namespace().toUpperCase(java.util.Locale.ROOT) + " FUNCTIONS", null, null, nativeRows(session, root, mod));
+        }
         String function = componentView.graph();
         if (!function.isEmpty() && FunctionEdits.find(root, function).isPresent()) {
             group("LOCAL VARIABLES", "add.Local", () -> addLocal(session, root, function, "string", null),
@@ -182,7 +230,9 @@ final class ContractPanel extends SessionPanel {
         content.applyQueuedMutations();
     }
 
-    /** Группа: полоса с шевроном и кнопкой добавления, под ней записи. */
+    /**
+     * Группа: полоса с шевроном и кнопкой добавления, под ней записи.
+     */
     private void group(String title, String addId, Runnable add, List<Widget> rows) {
         boolean closed = collapsed.contains(title);
         HBox bar = new HBox();
@@ -216,12 +266,15 @@ final class ContractPanel extends SessionPanel {
         DropController.attach(lastBar).accepts(TypePicker.ACCEPTED + " " + Assets.PAYLOAD_TYPE)
                 .accepts(payload -> payload.data() instanceof Assets.Ref || TypePicker.declares(payload, root.library()))
                 .onDrop(event -> {
-                    if (event.payload().data() instanceof Assets.Ref ref) add.accept(Assets.typeOf(ref.kind()), ref.id());
+                    if (event.payload().data() instanceof Assets.Ref ref)
+                        add.accept(Assets.typeOf(ref.kind()), ref.id());
                     else add.accept(TypePicker.dragged(event.payload()), null);
                 });
     }
 
-    /** Ассет, брошенный на строку переменной, становится её значением по умолчанию. */
+    /**
+     * Ассет, брошенный на строку переменной, становится её значением по умолчанию.
+     */
     private Widget dropDefault(EditorSession session, Widget row, ComponentView.Entry entry, String type,
                                java.util.function.Function<String, dev.sixik.unigui.xaml.edit.Edit> set) {
         Assets.kindOf(type).ifPresent(kind -> DropController.attach(row).accepts(Assets.PAYLOAD_TYPE)
@@ -245,7 +298,9 @@ final class ContractPanel extends SessionPanel {
         componentView.graph(name);
     }
 
-    /** Функции: щелчок по строке открывает граф функции и показывает её свойства в инспекторе. */
+    /**
+     * Функции: щелчок по строке открывает граф функции и показывает её свойства в инспекторе.
+     */
     private List<Widget> functionRows(EditorSession session, UiNode root) {
         List<Widget> rows = new ArrayList<>();
         for (String name : GraphSource.names(root)) {
@@ -267,7 +322,7 @@ final class ContractPanel extends SessionPanel {
             String type = node.attributeText("Type", "");
             ComponentView.Entry entry = new ComponentView.Entry(ComponentView.LOCAL, name);
             rows.add(dropDefault(session, row(session, entry, null, TypeIcons.shortTitle(type), TypeIcons.icon(type),
-                    () -> structural(session, FunctionEdits.removeLocal(root, function, name))), entry, type,
+                            () -> structural(session, FunctionEdits.removeLocal(root, function, name))), entry, type,
                     value -> FunctionEdits.setLocal(root, function, name, "Default", value)));
         }
         return rows;
@@ -299,21 +354,47 @@ final class ContractPanel extends SessionPanel {
         return query.isEmpty() || name.toLowerCase(Locale.ROOT).contains(query);
     }
 
+    /**
+     * Функции мода: их вызывают ноды {@code Native.Call}; заменяемую можно переписать графом.
+     */
+    private List<Widget> nativeRows(EditorSession session, UiNode root, UiContract mod) {
+        List<Widget> rows = new ArrayList<>();
+        for (UiContract.Function function : mod.functions()) {
+            if (!matches(function.name())) continue;
+            boolean replaced = FunctionEdits.find(root, function.name()).isPresent();
+            String trailing = replaced ? "overridden" : function.overridable() ? "overridable" : function.pure() ? "value" : "";
+            rows.add(row(session, new ComponentView.Entry(ComponentView.NATIVE, function.name()), EditorIcons.GRAPH,
+                    trailing, null, null));
+        }
+        return rows;
+    }
+
     private List<Widget> valueRows(EditorSession session, UiNode root, String kind) {
         List<Widget> rows = new ArrayList<>();
+        UiContract mod = session.provided();
+        if (mod != null) {
+            // Члены мода, которых нет в документе: они всё равно есть у экрана, а объявятся при первой правке.
+            for (UiContract.Member member : kind.equals("Param") ? mod.params() : mod.vars()) {
+                if (!matches(member.name()) || ContractDetails.declared(root, kind, member.name())) continue;
+                rows.add(row(session, new ComponentView.Entry(kind, member.name()), null,
+                        TypeIcons.shortTitle(member.type()), TypeIcons.icon(member.type()), null));
+            }
+        }
         for (UiNode node : contractNodes(root, kind)) {
             String name = node.attributeText("Name", "");
             if (!matches(name)) continue;
             String type = node.attributeText("Type", "");
             ComponentView.Entry entry = new ComponentView.Entry(kind, name);
             rows.add(dropDefault(session, row(session, entry, null, TypeIcons.shortTitle(type), TypeIcons.icon(type),
-                    () -> structural(session, ContractEdits.remove(root, kind, name))), entry, type,
+                            () -> structural(session, ContractEdits.remove(root, kind, name))), entry, type,
                     value -> ContractEdits.setAttribute(root, kind, name, "Default", value)));
         }
         return rows;
     }
 
-    /** Именованные виджеты дерева: граф обращается к ним, как к переменным. */
+    /**
+     * Именованные виджеты дерева: граф обращается к ним, как к переменным.
+     */
     private List<Widget> widgetRows(EditorSession session, UiNode root) {
         List<Widget> rows = new ArrayList<>();
         for (UiNode node : WidgetVariables.all(root)) {
@@ -332,6 +413,17 @@ final class ContractPanel extends SessionPanel {
 
     private List<Widget> eventRows(EditorSession session, UiNode root, String direction) {
         List<Widget> rows = new ArrayList<>();
+        UiContract mod = session.provided();
+        if (mod != null) {
+            for (UiContract.EventSpec event : mod.events()) {
+                boolean in = event.direction() == dev.sixik.unigui.xaml.component.Contract.Direction.IN;
+                if (in != direction.equals("In") || !matches(event.name())
+                        || ContractDetails.declared(root, "Event", event.name())) continue;
+                rows.add(row(session, new ComponentView.Entry("Event", event.name()), EditorIcons.BOLT,
+                        event.args().isEmpty() ? "" : event.args().size() == 1 ? "1 arg" : event.args().size() + " args",
+                        null, null));
+            }
+        }
         for (UiNode node : contractNodes(root, "Event")) {
             if (!direction.equals(node.attributeText("Direction", "Out"))) continue;
             String name = node.attributeText("Name", "");
@@ -371,19 +463,22 @@ final class ContractPanel extends SessionPanel {
         return rows;
     }
 
-    /** Строка записи; пока запись переименовывается, вместо неё стоит поле ввода. */
+    /**
+     * Строка записи; пока запись переименовывается, вместо неё стоит поле ввода.
+     */
     private Widget row(EditorSession session, ComponentView.Entry entry, UiIcon icon, String trailing, UiIcon type,
                        Runnable delete) {
         if (entry.equals(renaming)) {
             FlatField field = new FlatField(entry.name(), next -> rename(session, entry, next)).boxed().reportUnchanged();
             field.id("name." + entry.kind() + "." + entry.name());
-            field.layout(style -> style.widthPercent(100.0f).height(ContractRow.HEIGHT).flexShrink(0.0f)
+            field.layout(style -> style.widthPercent(100.0f).height(ContractRow.HEIGHT).flexGrow(0.0f).flexShrink(0.0f)
                     .margin(10.0f, 0.0f, 4.0f, 0.0f));
             field.beginEdit();
             return field;
         }
         ContractRow row = new ContractRow(entry.name(), icon, trailing, type);
         row.id("entry." + entry.kind() + "." + entry.name());
+        row.provider(provider(session, entry));
         row.selected(entry.kind().equals(ComponentView.WIDGET)
                 ? session.selected().flatMap(WidgetVariables::name).filter(entry.name()::equals).isPresent()
                 : entry.equals(componentView.entry().orElse(null)));
@@ -399,14 +494,31 @@ final class ContractPanel extends SessionPanel {
         return row;
     }
 
-    private final Map<ComponentView.Entry, java.util.function.Supplier<List<ContextMenus.Entry>>> menus = new java.util.HashMap<>();
-
     private List<ContextMenus.Entry> menu(ComponentView.Entry entry, Runnable delete) {
         ContextMenus.Entry rename = ContextMenus.Entry.of("Rename", () -> {
             renaming = entry;
             rebuild();
         });
         ContextMenus.Entry find = ContextMenus.Entry.of("Find in Project", () -> FindPanel.open(context(), entry.name()));
+        EditorSession current = session().orElse(null);
+        String provider = current == null ? "" : provider(current, entry);
+        if (!provider.isEmpty()) {
+            // Член мода: имя и наличие задаёт Java. Заменённую функцию можно убрать — тогда снова работает Java.
+            List<ContextMenus.Entry> entries = new ArrayList<>();
+            entries.add(ContextMenus.Entry.of("Rename", false, () -> {
+            }));
+            UiNode root = current.document().root();
+            boolean replaced = FunctionEdits.find(root, entry.name()).isPresent();
+            var function = current.provided().function(entry.name()).orElse(null);
+            if (function != null) {
+                entries.add(ContextMenus.Entry.of(replaced ? "Open Override" : "Override",
+                        replaced || function.overridable(), () -> override(current, entry.name())));
+            }
+            entries.add(find);
+            entries.add(ContextMenus.Entry.of(replaced ? "Remove Override" : "Delete", replaced,
+                    () -> structural(current, FunctionEdits.remove(root, entry.name()))));
+            return entries;
+        }
         if (entry.kind().equals(ComponentView.WIDGET)) {
             List<WidgetVariables.Usage> usages = session().map(session ->
                     WidgetVariables.usages(session.document().root(), List.of(entry.name()))).orElse(List.of());
@@ -425,6 +537,8 @@ final class ContractPanel extends SessionPanel {
         }
         return List.of(rename, find, ContextMenus.Entry.of("Delete", delete));
     }
+
+    // ------------------------------------------------------------------ добавление
 
     /**
      * @param entry запись
@@ -454,7 +568,8 @@ final class ContractPanel extends SessionPanel {
             case "Param" -> Renames.param(session, entry.name(), next);
             case "Var" -> Renames.variable(session, entry.name(), next);
             case "Event" -> Renames.event(session, entry.name(), next);
-            case ComponentView.ANIMATION -> AnimationsPanel.rename(session, componentView.animation(), entry.name(), next);
+            case ComponentView.ANIMATION ->
+                    AnimationsPanel.rename(session, componentView.animation(), entry.name(), next);
             case ComponentView.WIDGET -> WidgetVariables.find(session.document().root(), entry.name())
                     .filter(node -> Renames.widget(session, node, next)).isPresent();
             default -> Renames.customEvent(session, entry.name(), next);
@@ -471,12 +586,10 @@ final class ContractPanel extends SessionPanel {
         }
     }
 
-    // ------------------------------------------------------------------ добавление
-
     private List<ContextMenus.Entry> addMenu() {
         EditorSession session = session().orElse(null);
         UiNode root = session == null ? null : session.document().root();
-        if (root == null || !WidgetRoot.canHaveGraph(root)) return List.of();
+        if (!WidgetRoot.canHaveGraph(root)) return List.of();
         return List.of(ContextMenus.Entry.of("Parameter", () -> addValue(session, root, "Param", "string", null)),
                 ContextMenus.Entry.of("Variable", () -> addValue(session, root, "Var", "string", null)),
                 ContextMenus.Entry.of("Function", () -> addFunction(session, root)),
@@ -485,6 +598,16 @@ final class ContractPanel extends SessionPanel {
                 ContextMenus.Entry.of("Incoming event", () -> addEvent(session, root, "In")),
                 ContextMenus.Entry.of("Outgoing event", () -> addEvent(session, root, "Out")),
                 ContextMenus.Entry.of("Custom event", () -> addCustom(session, root)));
+    }
+
+    /**
+     * Открывает замену функции мода, а если её ещё нет, создаёт её с вызовом исходной реализации.
+     *
+     * @param session сессия
+     * @param name    имя функции мода
+     */
+    void override(EditorSession session, String name) {
+        if (!override(context(), componentView, session, name)) report(session);
     }
 
     private void addValue(EditorSession session, UiNode root, String kind, String type, String value) {
@@ -513,7 +636,9 @@ final class ContractPanel extends SessionPanel {
                 GraphEdits.freshId(root, "Event.Custom"), "Event.Custom", Map.of("Name", name), 0.0f, bottom));
     }
 
-    /** Новая запись сразу выбрана и готова к переименованию, как в Unreal. */
+    /**
+     * Новая запись сразу выбрана и готова к переименованию, как в Unreal.
+     */
     private void added(EditorSession session, ComponentView.Entry entry, Edit edit) {
         // У экрана без графа место под контракт появляется вместе с первой записью, одним шагом отмены.
         if (!WidgetRoot.ensure(session, edit.label(), () -> session.apply(edit))) {
@@ -525,6 +650,8 @@ final class ContractPanel extends SessionPanel {
         select(session, entry);
     }
 
+    // ------------------------------------------------------------------ подписи
+
     private void structural(EditorSession session, Edit edit) {
         if (!session.apply(edit)) report(session);
     }
@@ -532,19 +659,5 @@ final class ContractPanel extends SessionPanel {
     private void report(EditorSession session) {
         var found = session.diagnostics(EditorSession.Channel.EDIT);
         componentView.problem(found.isEmpty() ? "The edit was rejected" : found.get(0).message());
-    }
-
-    // ------------------------------------------------------------------ подписи
-
-    private static String arguments(String text) {
-        if (text == null || text.isBlank()) return "";
-        int count = text.split(",").length;
-        return count == 1 ? "1 arg" : count + " args";
-    }
-
-    private static List<UiNode> contractNodes(UiNode root, String kind) {
-        return ElementListEdit.items(root, "Component", "Contract").stream()
-                .filter(UiNode.class::isInstance).map(UiNode.class::cast)
-                .filter(node -> node.type().local().equals(kind)).toList();
     }
 }

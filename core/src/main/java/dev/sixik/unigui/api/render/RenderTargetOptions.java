@@ -60,10 +60,10 @@ public record RenderTargetOptions(boolean useDepth, boolean clearBeforeRender, S
     @Override
     public boolean equals(Object object) {
         if (this == object) return true;
-        if (!(object instanceof RenderTargetOptions that)) return false;
-        return useDepth == that.useDepth
-                && clearBeforeRender == that.clearBeforeRender
-                && Objects.equals(debugName, that.debugName);
+        if (!(object instanceof RenderTargetOptions matchedRenderTargetOptions1)) return false;
+        return useDepth == matchedRenderTargetOptions1.useDepth()
+                && clearBeforeRender == matchedRenderTargetOptions1.clearBeforeRender()
+                && Objects.equals(debugName, matchedRenderTargetOptions1.debugName());
     }
 
 }

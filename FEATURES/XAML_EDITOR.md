@@ -72,7 +72,7 @@ A project also has `pack.xaml`, the manifest (`id`, `version`, `name`, `descript
 | Lists | `List.Make` (`Of`, `Count`), `List.Get/Set/Add/Remove/RemoveAt/Length/Contains/IndexOf`, `Var.AddItem/RemoveItem/Clear` (`Name`) |
 | Functions | `Function.Call` (`Name`); inside a function `Function.Entry`, `Function.Return` |
 | State | `Param.Get/Set` (`Name`), `Var.Get/Set` (`Name`) |
-| Output | `Raise.<Event>`, `Call.<function>` (registered with `GraphFunctions.register`) |
+| Output | `Raise.<Event>`, `Call.<function>` (registered with `GraphFunctions.register`), `Native.Call` / `Native.Parent` (functions of a mod screen) |
 | Debug | `Debug.Print` (`value`, any type): a line in the Output Log while playing in the editor, in the game log otherwise (`LoadOptions.print` redirects it) |
 | Widgets | `Widget.Reference` (`Target`) gives a reference; `Widget.Get`, `Widget.Set` (`Property`), `Widget.AddChild`, `Widget.Clear` take it on the `target` pin. The older form with a `Target` attribute instead of the wire still works |
 | Components | `Component.Create`, `Component.Get/Set` (`Name`), `Component.Send` (`Event`), `Dispatcher.Bind/Unbind`, `Event.Custom`, `Event.Call` |
@@ -184,6 +184,97 @@ Every node of the component graph is declared this way: `xaml/logic/node/builtin
 collections) and `xaml/logic/DocumentNodes` (events, parameters, variables, functions, animations, delays, widgets,
 structs, created components). The compiler knows no node type itself.
 
+## Shader graphs
+
+A `shaders/<name>.shadergraph` document describes a shader as nodes; `ShaderGraphCompiler.compile(document)` turns
+it into GLSL for its target and version.
+
+```xml
+<ShaderGraph x:Name="Glow" Target="ui.background" Version="150" Fallback="#203040FF"
+             xmlns:x="https://unigui.dev/xaml">
+  <ShaderGraph.Parameters>
+    <Parameter Name="Tint" Type="color" Default="#66CCFFFF"/>
+  </ShaderGraph.Parameters>
+  <ShaderGraph.Graph>
+    <Node Id="out" Type="Output"/>
+    <Node Id="tint" Type="Parameter.Tint"/>
+    <Node Id="box" Type="SDF.RoundedRectangle" radius="6"/>
+    <Node Id="fill" Type="SDF.Fill"/>
+    <Node Id="paint" Type="Color.SetAlpha"/>
+    <Wire From="tint.value" To="paint.rgb"/>
+    <Wire From="box.distance" To="fill.distance"/>
+    <Wire From="fill.mask" To="paint.alpha"/>
+    <Wire From="paint.out" To="out.Color"/>
+  </ShaderGraph.Graph>
+</ShaderGraph>
+```
+
+- `Target` decides the inputs (`Input.UV`, `Input.Time`…), the pins of `Output` and how the code is wrapped.
+  `ui.background` is built in; `ShaderTargets.register` adds more (a 3D surface, a post effect).
+- `Version` is the lowest GLSL the shader needs: 120, 150 (default) or 330. A node above it is an error; nodes write
+  around the difference where they can (`Round` uses `floor` in 120).
+- Pin types: `float`, `vec2`, `vec3`, `vec4`, `color`, `mat3`, `mat4`, `texture`. A number spreads into any vector,
+  a longer vector is cut to a shorter one; a shorter vector does not grow by itself (`Combine`).
+- Nodes are classes like the component graph's, with `providers = ShaderGraphNodes.class`, extending `ShaderNode`:
+
+```java
+@GraphNode(id = "Math.Add", title = "Add", category = "Math", sign = "+", providers = ShaderGraphNodes.class)
+public static final class Add extends ShaderNode {
+    @InputPort(type = "T") public ShaderValue a;
+    @InputPort(type = "T") public ShaderValue b;
+    @OutputPort(type = "T") public ShaderValue result;
+
+    @Override
+    protected void emit(ShaderCode code) {
+        result = code.value(type("result"), "%s + %s", a, b);
+    }
+}
+```
+
+  `T` is the widest wired vector. `@ShaderNodeInfo(version = 130, targets = "...")` limits a node. Node ids are unique
+  per provider, so the component graph and the shader graph both have `Math.Add`.
+- A pack builds the graph itself: `backgroundShader="glow"` (or `"glow.shadergraph"`) uses `shaders/glow.shadergraph`
+  when there is no `glow.fsh`. The result is kept until the file changes; a broken graph paints its `Fallback`.
+- In the editor a shader graph opens in its own tab (mode **Shader**): Graph Settings and Parameters on the left, the
+  node canvas in the middle, Preview with the generated GLSL on the right, Output Log below. Create one with
+  `New -> Shader Graph`. Every edit recompiles the preview; errors show on the node, in the log and in project checks.
+  Nodes that need a newer GLSL or another target stay in the palette marked unavailable.
+- Graph parameters are set per widget as `Shader.<Name>` attributes, so one shader draws many widgets differently:
+
+```xml
+<Box backgroundShader="glow" Shader.Tint="#FF8844" Shader.Speed="{Binding fx.speed}" Shader.Offset="1, 2"
+     Shader.Noise="mypack:textures/noise.png"/>
+```
+
+  A number becomes `float`, `#RRGGBB[AA]` a `vec4` color, 2–4 numbers a vector, `true`/`false` 1 and 0, anything else
+  a texture for a `sampler2D`. A parameter can be bound or animated like any other property (numbers and colors
+  animate smoothly). From code: `widget.shaderParameter("Speed", 2.5f)`. A parameter left unset takes the graph default:
+  shaders from a graph carry their defaults (`ShaderSource.defaults()`), and every backend applies them before the
+  widget's values.
+- The Inspector shows the parameters of the widget's shader in the Background group, each with the field of its type,
+  and checks the value against the graph (a `vec2` needs two numbers). Project checks report the same mistakes and
+  values for parameters the graph no longer has. Promoting a parameter to a variable takes its type and default from
+  the graph.
+- Backends key shader programs by source content and free the previous program of an edited shader, so editing a
+  graph never piles up programs. Found sources are kept for half a second instead of being read from resources on
+  every draw. A graph with `Fallback` paints that color when its shader fails to compile on the GPU (for example
+  `#version 330` on an old card).
+- A wire dropped on empty canvas opens the palette with the nodes that take it (from an output) or give it (from an
+  input); the picked node is placed there and wired in one undo step. The palette offers the same type, a generic
+  `T` pin, or a longer vector cut down to a shorter one; spreading a float or cutting a vector to a float is left
+  to manual wiring. "Context Sensitive" off shows every node.
+- `Output` of `ui.background` has one `Color` input of type `color` (RGBA); there is no separate `Alpha`, so the
+  alpha of a color or parameter reaches the screen. A `vec3` goes in opaque; `Set Alpha` joins RGB and a mask.
+- In a widget blueprint, a wire dragged from a named widget whose background is a shader graph offers
+  `Set Shader <Parameter>` for each parameter of that graph, first in the list. The node is
+  `Widget.SetShaderParameter` (`Parameter`, `ShaderType`); its value pin follows the graph type (float, color,
+  texture; a vector is text such as `1, 0.5`; matrices are not offered). The project check reports nodes whose
+  parameter left the graph or changed type.
+- `Break` and `Make` nodes for `vec2`/`vec3`/`vec4`, `color`, `mat3` and `mat4` (matrices by columns), plus
+  `Transform Vector`, `Transpose` and `Inverse` (GLSL 150) for matrices.
+- The generated code in the Preview is highlighted as GLSL; `CodeLanguages.GLSL` also covers `.fsh`, `.vsh`,
+  `.glsl`, `.frag` and `.vert` files.
+
 ## Lists and templates
 
 ```xml
@@ -294,14 +385,87 @@ src/main/resources/
 
 At start every backend finds the `uipacks/` folders of all mods (Fabric, Forge, NeoForge, 1.7.10, 1.12.2) and
 installs the packs; nothing has to be registered in code. Then `UiPacks.open("shop:main")` opens the screen. A pack
-with the same namespace in `config/unigui/packs/` is installed on top and replaces the mod's one, like a resource
-pack. Packs that fail to open are written to the log with the mod and path. `ModPacks.scan(roots, problems)` reads
+with the same namespace in `config/unigui/packs/` is installed on top of the mod's one, file by file, like a resource
+pack: a screen, widget, struct, shader or texture comes from the top pack that has it (`main.baml` above hides
+`main.xaml` below). So a player's pack may hold only the screens it changes. `UiPacks.pack(ns)` is this combined view,
+`UiPacks.layers(ns)` lists the packs from the bottom up; removing the top pack brings back the mod's widgets. Packs that fail to open are written to the log with the mod and path. `ModPacks.scan(roots, problems)` reads
 the folders directly, `UiPacks.modPacks()` lists what was found.
 
-Every installed pack is listed in `UiPacks`, whoever installed it. If two packs have the same namespace, the last
-one wins until it is removed. The backends call `UiPacks.useDefaultLibrary()` at start: packs from
+Every installed pack is listed in `UiPacks`, whoever installed it. If two packs have the same namespace, the files of
+the last one win until it is removed. The backends call `UiPacks.useDefaultLibrary()` at start: packs from
 `config/unigui/packs/` are installed, and before a screen loads the folder is checked (at most once a second, file
 sizes and times only), so a new export from the editor is picked up without restarting the game.
+
+### Customizing the UI of a mod
+
+The project list in the editor offers **Customize UI of <namespace>** for every mod pack without a project
+(`PackLibrary.customize(modPack)`): it copies all files of the mod into `projects/<namespace>`. Such a project lies on
+top of the mod's pack (`Project.defaults()`; without an explicit one it is the mod pack with the project's namespace).
+
+- **Content Browser** marks files: `MOD` — from the mod and unchanged, `EDITED` — changed, no mark — the player's own.
+  `Project.origin(path)` tells the same; documents are compared as text.
+- **Reset to Default** in the file menu returns the selected changed files to the mod's version in one undoable step
+  (`Project.resetToDefault(paths)`).
+- **Export** writes only own and changed files (`Project.toOverlayArchive()`); the game takes the rest from the mod,
+  so a mod update reaches the screens the player did not touch.
+- When the mod's contract changes, the project check (Problems, `Project.check()`) reports what no longer fits.
+
+### Screens of a mod: a contract in Java
+
+A mod describes what its screen gets from Java and what Java expects from the screen. The markup stays in the pack,
+so a player can redesign the screen without losing the data or the actions the mod relies on.
+
+```java
+UiMods.register(UiContract.screen("sdm_shop:shop")
+        .struct("Product", s -> s.field("id", "string").field("title", "string").field("price", "int"))
+        .param("Products", "list:struct:Product", "Goods for sale")
+        .param("Balance", "int", "100", "Coins of the player")
+        .event("BalanceChanged", Contract.Direction.IN)
+        .function("Buy", f -> f.input("product", "struct:Product").output("ok", "bool"))
+        .function("PriceText", f -> f.input("price", "int").output("text", "string").pure().overridable()
+                .body((screen, args) -> args.get("price") + " coins"))
+        .build());
+
+UiScreenHandle shop = UiMods.open("sdm_shop:shop", Args.of("Products", products, "Balance", 100));
+shop.implement("Buy", (screen, args) -> sendBuyPacket(args.get("product")));
+shop.set("Balance", 90);                       // a parameter or a graph variable
+shop.send("BalanceChanged", Args.empty());     // an incoming event
+shop.on("Closed", args -> ...);                 // an outgoing event
+```
+
+- **Members are merged on load.** `UiPacks.load` gives every screen with a registered id the mod's contract. A member
+  the document does not declare is added with the Java default; a member it declares must keep the type (it may have
+  its own default and description). A plain widget tree becomes the body of a widget with a contract.
+  `Contract.isProvided(name)` tells which members came from Java.
+- **Data before Construct.** `UiMods.open/screen/load(id, args)` and `LoadOptions.arguments(args)` set parameters and
+  variables before the `Construct` event, so the graph already sees them while building.
+- **Structs from Java.** `struct(...)` registers `struct:Name` together with the contract. A value of a struct
+  parameter can come from Java as a `Map` or as any `record` with the same fields.
+- **Functions.** The graph calls one with `Native.Call` (palette group = namespace of the mod). Its Java body comes
+  from `UiScreenHandle.implement` for one screen or from `body(...)` for all; without a body the outputs are defaults
+  and the graph log gets one warning. An `overridable()` function can be replaced by a document function with the same
+  name, inputs, outputs and purity; inside it `Native.Parent` calls the Java body. `UiScreenHandle.call(name, args)`
+  calls the function as the graph does, so Java also gets the document's replacement.
+- **Errors** name the screen and the member: a changed type, a replaced function that is not overridable, a
+  replacement of a different shape.
+
+A complete example lives in the demo module: `DemoShopMod` (contract `demo_shop:shop`, Java purchase, overridable
+price text) with its default pack in `demo/src/main/resources/uipacks/demo_shop/`; `/unigui shop` opens it. The wiki
+page `UiMods` (API/Mod Screens) walks through the same steps for mod authors and players.
+
+In the editor a project with the mod's namespace customizes its screens: `screens/shop.xaml` of project `sdm_shop`
+is the screen `sdm_shop:shop` (`Project.screenContract(path)`, `EditorSession.provided()`).
+
+- **My Blueprint** lists the mod's parameters, variables and events with a lock, also those the file does not
+  declare. Rename and Delete are disabled, and the core refuses them too (`Renames`, `ContractEdits.remove`; a type
+  change fails the contract check). Details show the type and the mod as text; Default and Description are editable,
+  and the first change declares the member in the file (the screen is wrapped if needed) in one undo step.
+- **`<NAMESPACE> FUNCTIONS`** lists the mod's functions. Override (only for overridable ones) creates a document
+  function of the same shape whose body calls `Native.Parent`, so the screen behaves as before; Remove Override goes
+  back to Java. The palette offers `Native.Call` and `Native.Parent` in the group of the mod.
+- **Samples.** `UiContract.Builder.sample(name, value)` gives preview data: the Viewport and Play show it instead of
+  the type defaults. The game never uses samples.
+- **Checks** see the screen as the game does: Problems and `Project.check()` know the mod's members.
 
 ## BAML and saving live widgets
 
@@ -329,6 +493,22 @@ the folder that is shown, renames and deletes folders with everything inside (on
 folders by dragging them onto a folder. A screen stays in `screens/`, a widget in `components/`; a texture that a
 document uses does not move, because the link would break. Empty folders are saved to disk and into the pack.
 
+Ctrl+click adds a cell to the selection or takes it out, Shift+click selects a range, Ctrl+A selects the whole folder.
+Dragging one of the selected cells moves all of them; moving and deleting several items is one undo step, and a file
+that a remaining file still uses is not deleted. Right-clicking a project folder (in the tree or as a cell) or the
+empty space of the shown folder offers `New folder` and the documents that belong in it (a widget folder offers
+widgets, a shader folder offers shader graphs); the project root offers every kind. Game Assets have no such menu.
+`Copy` (Ctrl+C), `Paste` (Ctrl+V) and `Duplicate` (Ctrl+D) copy files and folders inside their kind as one undo step;
+a copy gets a free name (`card` -> `cardCopy`, `cardCopy2`), and a widget, struct or shader graph also gets a new
+`x:Name`. Delete and F2 delete and rename. The path above the cells hides its leading folders behind `…` when it does
+not fit. A folder tree wider than its panel gets a horizontal scroll bar (Shift+wheel scrolls it too).
+
+`Set Color...` in a project folder's menu colors the folder, as in Unreal: twelve ready colors apply at once, `Custom`
+takes `#RRGGBB` or the palette, `Clear` (or `Clear Color` in the menu) brings back the usual gray. Several selected
+folders are colored together. The color shows in the tree, on the cell and in the path, is one undo step, follows the
+folder when it moves or is renamed and goes to its copy. Colors are an editor setting: they are saved beside the
+project in `.folder-colors` (`folder/=#RRGGBB` per line) and never go into the pack. The file is written as soon as a color changes, without Save All.
+
 `File -> Pack Settings` (or the info button of the Content Browser) edits the namespace, name, version and
 description. After a namespace change the project stays in its folder, the pack is exported as
 `packs/<new namespace>.zip`, and the old export of this project is removed so the game does not load both.
@@ -347,7 +527,38 @@ config/unigui/
     settings.xaml     UI settings (UiSettings)
     packs/            ready Asset Pack files (*.zip): the editor exports here, the game reads from here
     projects/         editor projects as folders
+    trash/            projects removed from the library (moved here, not erased)
 ```
+
+### Opening the editor in the game
+
+`/unigui editor` opens the library (`EditorApp` with `ProjectBrowser`); `/unigui editor <project>` opens that project
+at once, and the command suggests the project names. The library lists:
+
+- **Projects** of `projects/` — Open, Remove (asks first, then moves the folder to `trash/`; the exported pack stays);
+- **UI of mods** without a project — Customize (see "Customizing the UI of a mod");
+- **Packs without a project** in `packs/` — Import;
+- **Examples** not added yet — Add (the editor demo is the example `demo`, `UiEditorScreen.EXAMPLE`);
+- **New Project** asks for the pack passport.
+
+**The editor remembers its look** in `settings.xaml` (`EditorSettings`, keys `editor.*`; they belong to the player,
+not to the project):
+
+| Key | What |
+| --- | --- |
+| `editor.content.size`, `editor.content.folder.<ns>`, `editor.content.expanded.<ns>` | Content Browser tile size, shown folder, open folders |
+| `editor.tabs.<ns>`, `editor.tabs.active.<ns>` | open tabs of the project and the active one |
+| `editor.layout.<mode>` | panel arrangement of each mode (Designer, Graph, …) |
+| `editor.view.<ns>:<path>` | mode, preview window, GUI scale and zoom, shown graph and canvas views of an open document |
+
+Panels register collectors; a visible change (folder, slider, tab, mode, dock layout, preview choice) collects the
+state, and the file is written a second later in the background, again when the window closes or the game quits.
+Views of documents closed by then are dropped. A broken file or stale values (a file that is gone, a layout that
+does not fit) are skipped. Folder colors stay in the project (`.folder-colors`).
+
+In the project editor File → Projects saves and goes back to the library; New Project and Open Project switch
+directly. In single player the game is paused while the editor is open. For automated checks
+`-Dunigui.debug.capture=editor:<project>` opens a project like the command.
 
 ```java
 PackLibrary library = PackLibrary.open(configDir.resolve("unigui"))

@@ -12,55 +12,12 @@ import java.util.List;
  * на окно и переживает остановку Play и смену документа; очищает его только автор.
  */
 final class OutputLog {
-    /** Сколько строк остаётся, когда журнал переполнен: старые уходят первыми, сразу пачкой. */
+    /**
+     * Сколько строк остаётся, когда журнал переполнен: старые уходят первыми, сразу пачкой.
+     */
     static final int LIMIT = 2000;
     private static final int SPARE = 200;
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss.SSS");
-
-    /** Вид строки; по видам журнал фильтруется. */
-    enum Kind {
-        /** Запуск и остановка Play. */
-        PLAY("Play"),
-        /** Событие, отправленное компонентом или компоненту. */
-        EVENT("Event"),
-        /** Нода Print. */
-        PRINT("Print"),
-        /** Ошибка графа. */
-        ERROR("Error");
-
-        private final String title;
-
-        Kind(String title) {
-            this.title = title;
-        }
-
-        /** @return название для автора */
-        String title() {
-            return title;
-        }
-    }
-
-    /**
-     * Строка журнала.
-     *
-     * @param time   время
-     * @param kind   вид
-     * @param source имя документа, который писал
-     * @param text   текст
-     * @param node   нода графа, к которой относится строка, или пустая строка
-     */
-    record Line(LocalTime time, Kind kind, String source, String text, String node) {
-        /** @return время с миллисекундами */
-        String clock() {
-            return TIME.format(time);
-        }
-
-        /** @return строка целиком, как она копируется */
-        String plain() {
-            return "[" + clock() + "] " + kind.title() + (source.isEmpty() ? "" : ": " + source) + ": " + text;
-        }
-    }
-
     private final List<Line> lines = new ArrayList<>();
     private final List<Runnable> listeners = new ArrayList<>();
     private long added;
@@ -90,17 +47,23 @@ final class OutputLog {
         }, source, entry.text(), entry.node());
     }
 
-    /** @return строки от старых к новым */
+    /**
+     * @return строки от старых к новым
+     */
     List<Line> lines() {
         return List.copyOf(lines);
     }
 
-    /** @return сколько строк добавлено за всё время; вместе с {@link #lines} показывает, что изменилось */
+    /**
+     * @return сколько строк добавлено за всё время; вместе с {@link #lines} показывает, что изменилось
+     */
     long added() {
         return added;
     }
 
-    /** Убирает все строки. */
+    /**
+     * Убирает все строки.
+     */
     void clear() {
         lines.clear();
         announce();
@@ -115,5 +78,65 @@ final class OutputLog {
      */
     void subscribe(Runnable listener) {
         listeners.add(listener);
+    }
+
+    /**
+     * Вид строки; по видам журнал фильтруется.
+     */
+    enum Kind {
+        /**
+         * Запуск и остановка Play.
+         */
+        PLAY("Play"),
+        /**
+         * Событие, отправленное компонентом или компоненту.
+         */
+        EVENT("Event"),
+        /**
+         * Нода Print.
+         */
+        PRINT("Print"),
+        /**
+         * Ошибка графа.
+         */
+        ERROR("Error");
+
+        private final String title;
+
+        Kind(String title) {
+            this.title = title;
+        }
+
+        /**
+         * @return название для автора
+         */
+        String title() {
+            return title;
+        }
+    }
+
+    /**
+     * Строка журнала.
+     *
+     * @param time   время
+     * @param kind   вид
+     * @param source имя документа, который писал
+     * @param text   текст
+     * @param node   нода графа, к которой относится строка, или пустая строка
+     */
+    record Line(LocalTime time, Kind kind, String source, String text, String node) {
+        /**
+         * @return время с миллисекундами
+         */
+        String clock() {
+            return TIME.format(time);
+        }
+
+        /**
+         * @return строка целиком, как она копируется
+         */
+        String plain() {
+            return "[" + clock() + "] " + kind.title() + (source.isEmpty() ? "" : ": " + source) + ": " + text;
+        }
     }
 }

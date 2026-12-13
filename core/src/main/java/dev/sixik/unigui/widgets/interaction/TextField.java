@@ -1,20 +1,12 @@
 package dev.sixik.unigui.widgets.interaction;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.input.TextEditorModel;
 import dev.sixik.unigui.api.style.Style;
+import dev.sixik.unigui.api.style.StyleIds;
 import dev.sixik.unigui.widgets.WidgetStyles;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
-import dev.sixik.unigui.api.style.StyleAnimationIds;
-import dev.sixik.unigui.api.style.StyleIds;
 
 /**
  * Styled single-line text field specialization.
@@ -52,20 +44,22 @@ import dev.sixik.unigui.api.style.StyleIds;
 public class TextField extends TextInput {
     public static final String STYLE_TYPE = StyleIds.Widget.TEXT_FIELD;
 
-    /** Defaults used when no global or local style provides text-field chrome. */
+    /**
+     * Defaults used when no global or local style provides text-field chrome.
+     */
     public TextField() {
         applyComponentStyleDefaults(WidgetStyles.TextInput.DEFAULT_CHROME);
-    }
-
-    @Override
-    protected Style defaultStyle() {
-        return WidgetStyles.TextInput.DEFAULT_CHROME;
     }
 
     public TextField(String text) {
         this();
         editorModel().silentText(TextEditorModel.sanitizePrintable(text));
         editorModel().cursorIndex(text().length());
+    }
+
+    @Override
+    protected Style defaultStyle() {
+        return WidgetStyles.TextInput.DEFAULT_CHROME;
     }
 
     @Override

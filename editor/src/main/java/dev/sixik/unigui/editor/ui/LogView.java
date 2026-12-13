@@ -7,12 +7,7 @@ import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.editor.style.EditorStyles;
-import dev.sixik.unigui.widgets.interaction.CodeEditor;
-import dev.sixik.unigui.widgets.interaction.CodeLineTokenizer;
-import dev.sixik.unigui.widgets.interaction.CodeToken;
-import dev.sixik.unigui.widgets.interaction.CodeTokenizationContext;
-import dev.sixik.unigui.widgets.interaction.CodeTokenizer;
-import dev.sixik.unigui.widgets.interaction.TokenStyle;
+import dev.sixik.unigui.widgets.interaction.*;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -23,10 +18,13 @@ import java.util.function.Consumer;
  */
 final class LogView extends CodeEditor {
     private static final TokenStyle TIME = TokenStyle.color(EditorStyles.TEXT_MUTED);
-
+    private static final MutableColor EVENT = MutableColor.rgba255(126, 178, 255, 255);
+    private static final MutableColor PRINT = MutableColor.rgba255(120, 214, 220, 255);
     private final Consumer<OutputLog.Line> opened;
     private List<OutputLog.Line> lines = List.of();
-    /** Где в тексте начинается каждая запись: запись с переводом строки занимает несколько строк. */
+    /**
+     * Где в тексте начинается каждая запись: запись с переводом строки занимает несколько строк.
+     */
     private int[] starts = {};
     private boolean following = true;
 
@@ -50,6 +48,38 @@ final class LogView extends CodeEditor {
             hidden.set(0.0f, 0.0f, 0.0f, 0.0f);
         }
         tokenizer(new Colors());
+    }
+
+    private static boolean scrolls(Event event) {
+        return event instanceof dev.sixik.unigui.api.event.ScrollEvent
+                || event instanceof dev.sixik.unigui.api.event.PointerMovedEvent
+                || event instanceof dev.sixik.unigui.api.event.PointerReleasedEvent
+                || event instanceof dev.sixik.unigui.api.event.KeyPressedEvent;
+    }
+
+    /**
+     * Время приглушено, остальное цвета своего вида; продолжение записи на новых строках красится так же.
+     */
+    private static int color(String line, int state, CodeLineTokenizer.TokenSink sink) {
+        int close = line.startsWith("[") ? line.indexOf("] ") : -1;
+        for (OutputLog.Kind kind : OutputLog.Kind.values()) {
+            if (close != 13 || !line.startsWith(kind.title() + ": ", close + 2)) continue;
+            sink.token(0, close + 2, TIME);
+            sink.token(close + 2, line.length(), style(kind));
+            return kind.ordinal() + 1;
+        }
+        if (state > 0 && !line.isEmpty()) sink.token(0, line.length(), style(OutputLog.Kind.values()[state - 1]));
+        return state;
+    }
+
+    private static TokenStyle style(OutputLog.Kind kind) {
+        ColorView color = switch (kind) {
+            case PLAY -> EditorStyles.TEXT_SECONDARY;
+            case EVENT -> EVENT;
+            case PRINT -> PRINT;
+            case ERROR -> EditorStyles.ERROR_RED;
+        };
+        return TokenStyle.color(color);
     }
 
     /**
@@ -93,6 +123,8 @@ final class LogView extends CodeEditor {
         if (following && !(focused() && hasSelection()) && scrollY() < maxScrollY()) scrollTo(scrollX(), maxScrollY());
     }
 
+    // ------------------------------------------------------------------ цвета
+
     /**
      * @param index место в тексте
      * @return запись, к которой оно относится, или {@code null}
@@ -124,22 +156,15 @@ final class LogView extends CodeEditor {
         if (scrolls(event)) following = scrollY() >= maxScrollY() - effectiveLineHeight();
     }
 
-    private static boolean scrolls(Event event) {
-        return event instanceof dev.sixik.unigui.api.event.ScrollEvent
-                || event instanceof dev.sixik.unigui.api.event.PointerMovedEvent
-                || event instanceof dev.sixik.unigui.api.event.PointerReleasedEvent
-                || event instanceof dev.sixik.unigui.api.event.KeyPressedEvent;
-    }
-
     @Override
     public void tick(FrameContext frame) {
         super.tick(frame);
         follow(); // высота панели меняется и без новых строк
     }
 
-    // ------------------------------------------------------------------ цвета
-
-    /** Построчная раскраска: новая запись не заставляет заново разбирать весь журнал. */
+    /**
+     * Построчная раскраска: новая запись не заставляет заново разбирать весь журнал.
+     */
     private static final class Colors implements CodeTokenizer, CodeLineTokenizer {
         @Override
         public List<CodeToken> tokenize(CodeTokenizationContext context) {
@@ -151,30 +176,4 @@ final class LogView extends CodeEditor {
             return color(line, state, sink);
         }
     }
-
-    /** Время приглушено, остальное цвета своего вида; продолжение записи на новых строках красится так же. */
-    private static int color(String line, int state, CodeLineTokenizer.TokenSink sink) {
-        int close = line.startsWith("[") ? line.indexOf("] ") : -1;
-        for (OutputLog.Kind kind : OutputLog.Kind.values()) {
-            if (close != 13 || !line.startsWith(kind.title() + ": ", close + 2)) continue;
-            sink.token(0, close + 2, TIME);
-            sink.token(close + 2, line.length(), style(kind));
-            return kind.ordinal() + 1;
-        }
-        if (state > 0 && !line.isEmpty()) sink.token(0, line.length(), style(OutputLog.Kind.values()[state - 1]));
-        return state;
-    }
-
-    private static TokenStyle style(OutputLog.Kind kind) {
-        ColorView color = switch (kind) {
-            case PLAY -> EditorStyles.TEXT_SECONDARY;
-            case EVENT -> EVENT;
-            case PRINT -> PRINT;
-            case ERROR -> EditorStyles.ERROR_RED;
-        };
-        return TokenStyle.color(color);
-    }
-
-    private static final MutableColor EVENT = MutableColor.rgba255(126, 178, 255, 255);
-    private static final MutableColor PRINT = MutableColor.rgba255(120, 214, 220, 255);
 }

@@ -3,12 +3,7 @@ package dev.sixik.unigui.editor;
 import dev.sixik.unigui.api.editor.CommandManager;
 import dev.sixik.unigui.widgets.navigation.Menu;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 
 /**
  * Реестр команд редактора. Меню строятся из него, поэтому панель или мод добавляет пункт, зарегистрировав команду.
@@ -26,7 +21,9 @@ public final class EditorCommands {
         this.context = context;
     }
 
-    /** @return команды в виде, который понимает каркас {@link dev.sixik.unigui.editorkit.EditorShell} */
+    /**
+     * @return команды в виде, который понимает каркас {@link dev.sixik.unigui.editorkit.EditorShell}
+     */
     public CommandManager manager() {
         return manager;
     }
@@ -85,17 +82,23 @@ public final class EditorCommands {
         return command != null && command.run(context);
     }
 
-    /** @return все команды в порядке регистрации */
+    /**
+     * @return все команды в порядке регистрации
+     */
     public List<EditorCommand> all() {
         return List.copyOf(commands.values());
     }
 
-    /** @return имена меню в порядке объявления */
+    /**
+     * @return имена меню в порядке объявления
+     */
     public List<String> menus() {
         return List.copyOf(menuOrder);
     }
 
-    /** @return описание всех меню для каркаса: имена в порядке объявления, внутри — команды */
+    /**
+     * @return описание всех меню для каркаса: имена в порядке объявления, внутри — команды
+     */
     List<Menu> menuModels() {
         List<Menu> result = new ArrayList<>();
         for (String name : menuOrder) {

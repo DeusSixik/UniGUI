@@ -272,6 +272,11 @@ final class CodeSearchBar {
             });
         }
 
+        private static void chevron(DrawScope draw, float x1, float y1, float x2, float y2, float x3, float y3, Paint paint) {
+            draw.line(x1, y1, x2, y2, paint);
+            draw.line(x2, y2, x3, y3, paint);
+        }
+
         private void paint(DrawScope draw) {
             if (!enabled()) return;
             RectView b = layoutBounds();
@@ -299,11 +304,6 @@ final class CodeSearchBar {
                     draw.line(x + 3.0f, y - 3.0f, x - 3.0f, y + 3.0f, paint);
                 }
             }
-        }
-
-        private static void chevron(DrawScope draw, float x1, float y1, float x2, float y2, float x3, float y3, Paint paint) {
-            draw.line(x1, y1, x2, y2, paint);
-            draw.line(x2, y2, x3, y3, paint);
         }
     }
 }

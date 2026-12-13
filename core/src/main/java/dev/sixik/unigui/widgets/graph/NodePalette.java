@@ -591,9 +591,9 @@ public class NodePalette extends Box implements OverlayHostAware, OverlayDismiss
         private final Box spacer = new Box();
         private final MutableColor selectedFill = new MutableColor(1.0f, 1.0f, 1.0f, 0.09f);
         private final MutableColor accent = new MutableColor(0.62f, 0.64f, 0.68f, 1.0f);
-        private UiIcon icon = UiIcon.NONE;
         private final Runnable onActivate;
         private final Runnable onHover;
+        private UiIcon icon = UiIcon.NONE;
         private boolean category;
         private boolean expanded;
         private boolean inert;

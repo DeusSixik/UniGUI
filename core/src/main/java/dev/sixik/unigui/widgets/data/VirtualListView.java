@@ -146,7 +146,9 @@ public class VirtualListView extends WidgetBase {
     private int activeIndex = -1;
     private int pendingActiveIndex = -1;
     private int itemCount;
-    /** Место из последнего замера: элементы, созданные при раскладке, замеряются с ним же. */
+    /**
+     * Место из последнего замера: элементы, созданные при раскладке, замеряются с ним же.
+     */
     private LayoutContext measuredWith;
 
     public VirtualListView() {

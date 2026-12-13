@@ -8,11 +8,11 @@ import dev.sixik.unigui.xaml.component.ComponentDefinition;
 import dev.sixik.unigui.xaml.component.Contract;
 import dev.sixik.unigui.xaml.component.WidgetRoot;
 import dev.sixik.unigui.xaml.component.WidgetVariables;
-import dev.sixik.unigui.xaml.struct.StructType;
 import dev.sixik.unigui.xaml.format.MarkupExtensions;
 import dev.sixik.unigui.xaml.format.XamlFormat;
 import dev.sixik.unigui.xaml.logic.GraphCompiler;
 import dev.sixik.unigui.xaml.schema.*;
+import dev.sixik.unigui.xaml.struct.StructType;
 
 import java.util.*;
 
@@ -72,6 +72,29 @@ public final class DocumentValidator {
     }
 
     /**
+     * Граф шейдера проверяется своим компилятором: каждая ошибка указывает ноду.
+     */
+    private static List<UiDiagnostic> validateShaderGraph(UiDocument document) {
+        List<UiDiagnostic> found = new java.util.ArrayList<>();
+        for (var problem : dev.sixik.unigui.xaml.shader.ShaderGraphEdits.analyze("shader", document.root()).all()) {
+            found.addAll(new XamlLoadException(problem.message(), problem.at(), null).diagnostics());
+        }
+        return found;
+    }
+
+    /**
+     * Структура — не дерево виджетов: у неё проверяются только имя и поля.
+     */
+    private static List<UiDiagnostic> validateStruct(UiDocument document) {
+        try {
+            StructType.parse(document);
+            return List.of();
+        } catch (XamlLoadException failure) {
+            return failure.diagnostics();
+        }
+    }
+
+    /**
      * Разбирает и проверяет текст. Синтаксическая ошибка становится диагностикой, а не исключением.
      *
      * @param source текст документа
@@ -100,25 +123,25 @@ public final class DocumentValidator {
     public Result validate(UiDocument document) {
         if (document == null) throw new IllegalArgumentException("document must not be null");
         UiNode root = document.root();
-        if (schema.library() != null) root.library(schema.library());
+        if (schema.library() != null) {
+            dev.sixik.unigui.xaml.component.Library own = root.library();
+            root.library(dev.sixik.unigui.xaml.component.Library.providing(schema.library(), own == null ? null : own.provided()));
+        }
         if (WidgetRoot.isComponent(root)) return new Result(document, validateComponent(document));
+        if (root.library() != null && root.library().provided() != null && WidgetRoot.canHaveGraph(root)) {
+            // Экран мода без своего контракта игра оборачивает: проверка видит его так же.
+            UiNode wrapped = root.copy();
+            WidgetRoot.wrap(wrapped, "Screen").apply();
+            return new Result(document, validateComponent(UiDocument.of(wrapped)));
+        }
+        if (dev.sixik.unigui.xaml.shader.ShaderGraphEdits.isShaderGraph(root)) {
+            return new Result(document, validateShaderGraph(document));
+        }
         if (!WidgetRoot.canHaveGraph(root)) return new Result(document, validateStruct(document));
         Run run = new Run();
         if (run.isScreen(root)) run.screen(root);
         else run.node(root, ResourceScope.EMPTY);
         return new Result(document, run.problems);
-    }
-
-    /**
-     * Структура — не дерево виджетов: у неё проверяются только имя и поля.
-     */
-    private static List<UiDiagnostic> validateStruct(UiDocument document) {
-        try {
-            StructType.parse(document);
-            return List.of();
-        } catch (XamlLoadException failure) {
-            return failure.diagnostics();
-        }
     }
 
     /**
@@ -219,8 +242,8 @@ public final class DocumentValidator {
          */
         private void descendUnknown(UiNode node, ResourceScope scope) {
             for (UiProperty property : node.properties()) {
-                if (property.value() instanceof UiValue.Elements elements) {
-                    for (UiContent item : elements.content()) if (item instanceof UiNode child) node(child, scope);
+                if (property.value() instanceof UiValue.Elements matchedElements1) {
+                    for (UiContent item : matchedElements1.content()) if (item instanceof UiNode child) node(child, scope);
                 }
             }
             for (UiNode child : node.children()) node(child, scope);
@@ -242,20 +265,37 @@ public final class DocumentValidator {
                 if (childType != null && !type.acceptsChildren()) {
                     add(child.location(), "Widget " + type.name().local() + " cannot contain child "
                             + childType.javaType().getSimpleName() + ".");
+                } else if (childType != null && dev.sixik.unigui.widgets.rendering.Scene3D.NodeContent.class
+                        .isAssignableFrom(childType.javaType())
+                        && !dev.sixik.unigui.widgets.rendering.Scene3D.class.isAssignableFrom(type.javaType())) {
+                    add(child.location(), sceneOnly(childType.name().local()));
                 }
                 node(child, scope);
             }
+        }
+
+        /**
+         * Элемент 3D-сцены вне {@code Scene3D} ничего не рисует; для интерфейса есть виджеты-превью Minecraft.
+         */
+        private String sceneOnly(String element) {
+            String preview = switch (element) {
+                case "Item" -> " To show an item in the UI, use mc:ItemPreview.";
+                case "Block" -> " To show a block in the UI, use mc:BlockPreview.";
+                case "Entity" -> " To show an entity in the UI, use mc:EntityPreview.";
+                default -> "";
+            };
+            return "'" + element + "' is a 3D scene element and shows only inside Scene3D." + preview;
         }
 
         private void checkId(UiNode node) {
             String id = null;
             for (UiProperty property : node.properties()) {
                 if (!isIdProperty(property)) continue;
-                if (!(property.value() instanceof UiValue.Literal literal)) {
+                if (!(property.value() instanceof UiValue.Literal matchedLiteral2)) {
                     add(property.location(), "The id of " + node.type().qualified() + " must be plain text.");
                     continue;
                 }
-                String value = literal.text().trim();
+                String value = matchedLiteral2.text().trim();
                 if (id != null && !id.equals(value)) {
                     add(property.location(), "Conflicting id attributes on " + node.type().qualified() + ".");
                 }
@@ -305,8 +345,8 @@ public final class DocumentValidator {
                                                    TypeInfo<T> type, ResourceScope scope) {
             UiValue value = property.value();
             String where = "Cannot apply attribute on " + type.name().local() + ": ";
-            if (value instanceof UiValue.Literal literal) {
-                convert(info, literal.text(), property, where);
+            if (value instanceof UiValue.Literal matchedLiteral3) {
+                convert(info, matchedLiteral3.text(), property, where);
             } else if (value instanceof UiValue.Extension extension) {
                 if (extensions.find(extension.name()).isEmpty()) {
                     add(property.location(), where + "Unknown markup extension '" + extension.name().qualified() + "'.");
@@ -320,10 +360,10 @@ public final class DocumentValidator {
                             + "' does not support XML binding");
                 } else if (name.equals("StaticResource")) {
                     UiValue key = extension.argument("ResourceKey", 0);
-                    if (key instanceof UiValue.Literal keyText) {
-                        String resource = scope.find(keyText.text().trim()).orElse(null);
+                    if (key instanceof UiValue.Literal matchedLiteral4) {
+                        String resource = scope.find(matchedLiteral4.text().trim()).orElse(null);
                         if (resource == null) {
-                            add(property.location(), where + "Resource '" + keyText.text().trim() + "' was not found");
+                            add(property.location(), where + "Resource '" + matchedLiteral4.text().trim() + "' was not found");
                         } else {
                             convert(info, resource, property, where);
                         }
@@ -341,12 +381,12 @@ public final class DocumentValidator {
                 add(property.location(), where + kind + " takes a single name, for example {" + kind + " Name}");
                 return;
             }
-            if (!(use.argument("Name", 0) instanceof UiValue.Literal literal) || literal.text().isBlank()) {
+            if (!(use.argument("Name", 0) instanceof UiValue.Literal matchedLiteral5) || matchedLiteral5.text().isBlank()) {
                 add(property.location(), where + kind + " requires a name, for example {" + kind
                         + (kind.equals("Param") ? " Title}" : " Buy}"));
                 return;
             }
-            String name = literal.text().trim();
+            String name = matchedLiteral5.text().trim();
             if (kind.equals("Function")) {
                 var function = contract.function(name).orElse(null);
                 if (function == null) {
@@ -429,21 +469,21 @@ public final class DocumentValidator {
 
         private void checkSlot(UiProperty property, String shown, ResourceScope scope) {
             UiValue value = property.value();
-            if (value instanceof UiValue.Elements elements) {
-                for (UiContent item : elements.content()) {
+            if (value instanceof UiValue.Elements matchedElements6) {
+                for (UiContent item : matchedElements6.content()) {
                     if (item instanceof UiNode child) node(child, scope);
                     else if (item instanceof UiContent.Text text && !text.blank()) {
                         add(property.location(), "Property element '" + shown + "' cannot contain text content.");
                     }
                 }
-            } else if (!(value instanceof UiValue.Literal literal) || !literal.text().isBlank()) {
+            } else if (!(value instanceof UiValue.Literal matchedLiteral7) || !matchedLiteral7.text().isBlank()) {
                 add(property.location(), "Property element '" + shown + "' cannot contain text content.");
             }
         }
 
         private void descend(UiProperty property, ResourceScope scope) {
-            if (property.value() instanceof UiValue.Elements elements) {
-                for (UiContent item : elements.content()) if (item instanceof UiNode child) node(child, scope);
+            if (property.value() instanceof UiValue.Elements matchedElements8) {
+                for (UiContent item : matchedElements8.content()) if (item instanceof UiNode child) node(child, scope);
             }
         }
 
@@ -459,8 +499,8 @@ public final class DocumentValidator {
                 if (!isElementForm(property) || !property.name().local().equals("Resources")) continue;
                 Map<String, String> entries = new LinkedHashMap<>();
                 Map<String, StyleDef> styles = new LinkedHashMap<>();
-                if (property.value() instanceof UiValue.Elements elements) {
-                    for (UiContent item : elements.content()) {
+                if (property.value() instanceof UiValue.Elements matchedElements9) {
+                    for (UiContent item : matchedElements9.content()) {
                         if (item instanceof UiNode entry) resource(entry, entries, styles);
                     }
                 }
@@ -492,8 +532,8 @@ public final class DocumentValidator {
             for (UiProperty property : entry.properties()) {
                 if (property.owner() == null && property.name().local().equals("Key")
                         && XamlNamespaces.isLanguage(property.name().namespace())
-                        && property.value() instanceof UiValue.Literal literal) {
-                    key = literal.text().trim();
+                        && property.value() instanceof UiValue.Literal matchedLiteral10) {
+                    key = matchedLiteral10.text().trim();
                 }
             }
             if (key == null || key.isEmpty()) {
@@ -528,11 +568,11 @@ public final class DocumentValidator {
                             + (target == null ? "." : " of " + target.name().local() + "."));
                     continue;
                 }
-                if (setter.value() instanceof UiValue.Literal literal) {
+                if (setter.value() instanceof UiValue.Literal matchedLiteral11) {
                     try {
-                        info.convert(literal.text(), LoadContext.DEFAULT);
+                        info.convert(matchedLiteral11.text(), LoadContext.DEFAULT);
                     } catch (RuntimeException failure) {
-                        add(setter.location(), "Style '" + style.key() + "': '" + literal.text()
+                        add(setter.location(), "Style '" + style.key() + "': '" + matchedLiteral11.text()
                                 + "' is not valid for '" + setter.name() + "': " + failure.getMessage());
                     }
                 }
@@ -559,8 +599,8 @@ public final class DocumentValidator {
                     }
                     case "ScaleProvider" -> scaleProvider(property);
                     case "Content" -> {
-                        if (property.value() instanceof UiValue.Elements elements) {
-                            for (UiContent item : elements.content()) {
+                        if (property.value() instanceof UiValue.Elements matchedElements12) {
+                            for (UiContent item : matchedElements12.content()) {
                                 if (item instanceof UiNode child) {
                                     roots++;
                                     node(child, scope);
@@ -580,8 +620,8 @@ public final class DocumentValidator {
 
         private void scaleProvider(UiProperty property) {
             UiNode provider = null;
-            if (property.value() instanceof UiValue.Elements elements) {
-                for (UiContent item : elements.content()) if (item instanceof UiNode node) provider = node;
+            if (property.value() instanceof UiValue.Elements matchedElements13) {
+                for (UiContent item : matchedElements13.content()) if (item instanceof UiNode node) provider = node;
             }
             if (provider == null) {
                 add(property.location(),
@@ -606,9 +646,9 @@ public final class DocumentValidator {
                     if (strictAttributes) {
                         add(property.location(), "Unknown attribute '" + property.displayName() + "' on " + owner + ".");
                     }
-                } else if (property.value() instanceof UiValue.Literal literal) {
+                } else if (property.value() instanceof UiValue.Literal matchedLiteral14) {
                     values.put(property.name().local(),
-                            new ScreenConfig.Attr(property.displayName(), literal.text(), property.location()));
+                            new ScreenConfig.Attr(property.displayName(), matchedLiteral14.text(), property.location()));
                 } else {
                     add(property.location(), "Screen attribute '" + property.name().local() + "' must be plain text.");
                 }

@@ -1,11 +1,11 @@
 package dev.sixik.unigui.editor.ui;
 
-import dev.sixik.unigui.editorkit.EditorWorkspace;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.EditorContext;
 import dev.sixik.unigui.editor.style.EditorIcons;
 import dev.sixik.unigui.editor.style.EditorStyles;
 import dev.sixik.unigui.editor.style.ToolButton;
+import dev.sixik.unigui.editorkit.EditorWorkspace;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.ScrollView;
 import dev.sixik.unigui.widgets.containers.VBox;
@@ -31,7 +31,9 @@ import java.util.Optional;
  * виджетов {@code sample.Имя}, {@code send.Имя}, {@code send.Событие.Аргумент} стабильны и нужны тестам.</p>
  */
 final class RunPanel extends SessionPanel {
-    /** Идентификатор панели в каркасе. */
+    /**
+     * Идентификатор панели в каркасе.
+     */
     static final String ID = "run";
 
     private final ComponentView componentView;
@@ -43,6 +45,33 @@ final class RunPanel extends SessionPanel {
 
     RunPanel(ComponentView componentView) {
         this.componentView = componentView;
+    }
+
+    private static VBox column() {
+        VBox column = new VBox();
+        column.spacing(3.0f);
+        column.layout(style -> style.flexGrow(1.0f).flexShrink(1.0f).width(10.0f).minWidth(0.0f));
+        return column;
+    }
+
+    private static HBox row(String name, TextField field) {
+        HBox row = new HBox();
+        row.spacing(4.0f);
+        row.layout(style -> style.widthPercent(100.0f).flexShrink(0.0f));
+        Label label = new Label(name);
+        label.color(EditorStyles.TEXT_LABEL);
+        label.layout(style -> style.width(60.0f).height(EditorStyles.ROW_HEIGHT).flexShrink(0.0f));
+        field.layout(style -> style.flexGrow(1.0f).flexShrink(1.0f).width(10.0f).minWidth(0.0f));
+        row.addChild(label);
+        row.addChild(field);
+        row.applyQueuedMutations();
+        return row;
+    }
+
+    private static Label title(String text) {
+        Label label = new Label(text);
+        label.color(EditorStyles.TEXT_BOLD);
+        return label;
     }
 
     @Override
@@ -63,13 +92,6 @@ final class RunPanel extends SessionPanel {
     @Override
     public EditorWorkspace.Slot slot() {
         return EditorWorkspace.Slot.BOTTOM;
-    }
-
-    private static VBox column() {
-        VBox column = new VBox();
-        column.spacing(3.0f);
-        column.layout(style -> style.flexGrow(1.0f).flexShrink(1.0f).width(10.0f).minWidth(0.0f));
-        return column;
     }
 
     @Override
@@ -99,7 +121,9 @@ final class RunPanel extends SessionPanel {
         rebuild();
     }
 
-    /** Поля пересобираются только с новым определением: иначе событие сбрасывало бы набранное значение. */
+    /**
+     * Поля пересобираются только с новым определением: иначе событие сбрасывало бы набранное значение.
+     */
     private void changed() {
         ComponentDefinition next = componentView.preview().flatMap(ComponentPreview::definition).orElse(null);
         if (next != shown) rebuild();
@@ -142,7 +166,9 @@ final class RunPanel extends SessionPanel {
         }
     }
 
-    /** События уходят только в запущенную копию: без Play кнопки недоступны, а предпросмотр не меняется. */
+    /**
+     * События уходят только в запущенную копию: без Play кнопки недоступны, а предпросмотр не меняется.
+     */
     private void sendRows() {
         List<Contract.Event> incoming = shown.contract().events().stream()
                 .filter(event -> event.direction() == Contract.Direction.IN).toList();
@@ -197,25 +223,5 @@ final class RunPanel extends SessionPanel {
         } catch (RuntimeException failure) {
             problem.text("Sample " + param.name() + ": " + failure.getMessage());
         }
-    }
-
-    private static HBox row(String name, TextField field) {
-        HBox row = new HBox();
-        row.spacing(4.0f);
-        row.layout(style -> style.widthPercent(100.0f).flexShrink(0.0f));
-        Label label = new Label(name);
-        label.color(EditorStyles.TEXT_LABEL);
-        label.layout(style -> style.width(60.0f).height(EditorStyles.ROW_HEIGHT).flexShrink(0.0f));
-        field.layout(style -> style.flexGrow(1.0f).flexShrink(1.0f).width(10.0f).minWidth(0.0f));
-        row.addChild(label);
-        row.addChild(field);
-        row.applyQueuedMutations();
-        return row;
-    }
-
-    private static Label title(String text) {
-        Label label = new Label(text);
-        label.color(EditorStyles.TEXT_BOLD);
-        return label;
     }
 }

@@ -43,6 +43,13 @@ public final class MinecraftEntityPreviewWidget extends MinecraftPreviewWidget {
         }
     }
 
+    /** Сущность рисуется только в загруженном мире; без него остаётся голова игрока, если предметы уже готовы. */
+    @Override
+    protected boolean previewReady() {
+        return entityType != null && (net.minecraft.client.Minecraft.getInstance().level != null
+                || MinecraftClientCompat.itemsReady());
+    }
+
     @Override
     protected String fallbackText() {
         return "entity";

@@ -61,6 +61,7 @@ public final class GraphRuntime {
     private Paused paused;
     private boolean running;
     private GraphDebugger debugger;
+
     private GraphRuntime(ComponentInstance instance, GraphProgram program, Schema schema, LoadContext loadContext) {
         this.instance = instance;
         this.schema = schema;
@@ -293,6 +294,30 @@ public final class GraphRuntime {
     }
 
     /**
+     * Задаёт переменную графа из Java.
+     *
+     * @param name  имя переменной контракта
+     * @param value значение
+     */
+    public void variableValue(String name, Object value) {
+        setVariable(name, value);
+    }
+
+    /**
+     * Вызывает функцию документа из Java.
+     *
+     * @param name   имя функции
+     * @param inputs значения входов
+     * @return значения выходов
+     * @throws IllegalArgumentException если функции нет
+     */
+    public Map<String, Object> call(String name, Map<String, Object> inputs) {
+        FunctionDefinition function = instance.definition().contract().function(name).orElseThrow(
+                () -> new IllegalArgumentException("No function '" + name + "' in " + instance.definition().id()));
+        return callFunction(function, inputs);
+    }
+
+    /**
      * @return значение переменной графа; нужно тестам и отладке
      */
     public Object variableValue(String name) {
@@ -496,6 +521,7 @@ public final class GraphRuntime {
             }
         }
     }
+
     ComponentInstance create(String componentId, Args args) {
         dev.sixik.unigui.xaml.component.ComponentDefinition definition = dev.sixik.unigui.xaml.component.Library.in(
                 instance.definition().contract().library(), () -> Components.find(componentId)).orElseThrow(

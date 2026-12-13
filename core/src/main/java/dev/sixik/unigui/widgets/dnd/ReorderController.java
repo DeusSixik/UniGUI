@@ -97,6 +97,7 @@ public final class ReorderController {
     private boolean enabled = true;
     private float indicatorThickness = DEFAULT_THICKNESS;
     private float indicatorInset;
+
     private ReorderController(Widget container) {
         this.container = Objects.requireNonNull(container, "container");
         subscriptions.add(container.on(DragOverEvent.TYPE, this::onOver));

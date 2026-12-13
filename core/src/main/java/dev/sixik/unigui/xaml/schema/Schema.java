@@ -287,6 +287,9 @@ public final class Schema {
      * @return свойство или пусто, если запись не attached-свойство или у типа такого свойства нет
      */
     public Optional<PropertyInfo<?, ?>> attachedProperty(TypeInfo<?> type, UiName owner, String member) {
+        if (owner.local().equals(ShaderParameterProperties.OWNER)) {
+            return type.property(ShaderParameterProperties.PREFIX + member).map(info -> (PropertyInfo<?, ?>) info);
+        }
         String property = attached.get(owner.local() + '.' + member);
         if (property == null) return Optional.empty();
         return type.property(property).map(info -> (PropertyInfo<?, ?>) info);

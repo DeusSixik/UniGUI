@@ -63,6 +63,38 @@ public final class FunctionEdits {
     }
 
     /**
+     * Добавляет замену функции мода: та же форма, а внутри вызов исходной реализации ({@code Native.Parent}), поэтому
+     * сразу после создания экран работает как прежде.
+     *
+     * @param root     корень документа
+     * @param function функция мода
+     * @return правка
+     */
+    public static Edit override(UiNode root, Contract.Native function) {
+        UiNode node = UiNode.of("Function").set("Name", function.name());
+        if (!function.inputs().isEmpty()) node.set("Inputs", write(function.inputs()));
+        if (!function.outputs().isEmpty()) node.set("Outputs", write(function.outputs()));
+        if (function.pure()) node.set("Pure", "true");
+        node.add(UiNode.of("Node").set("Id", "entry").set("Type", FunctionDefinition.ENTRY).set("X", "0").set("Y", "0"));
+        node.add(UiNode.of("Node").set("Id", "parent").set("Type", "Native.Parent").set("Name", function.name())
+                .set("X", "260").set("Y", function.pure() ? "120" : "0"));
+        node.add(UiNode.of("Node").set("Id", "result").set("Type", FunctionDefinition.RETURN).set("X", "560").set("Y", "0"));
+        if (function.pure()) {
+            node.add(UiNode.of("Wire").set("From", "entry.then").set("To", "result.exec"));
+        } else {
+            node.add(UiNode.of("Wire").set("From", "entry.then").set("To", "parent.exec"));
+            node.add(UiNode.of("Wire").set("From", "parent.then").set("To", "result.exec"));
+        }
+        for (Contract.Arg input : function.inputs()) {
+            node.add(UiNode.of("Wire").set("From", "entry." + input.name()).set("To", "parent." + input.name()));
+        }
+        for (Contract.Arg output : function.outputs()) {
+            node.add(UiNode.of("Wire").set("From", "parent." + output.name()).set("To", "result." + output.name()));
+        }
+        return add(root, node);
+    }
+
+    /**
      * Добавляет готовую функцию.
      *
      * @param root     корень документа

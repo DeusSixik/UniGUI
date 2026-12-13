@@ -59,6 +59,41 @@ final class CodeSearch {
         return query.wholeWord() ? Pattern.compile("(?<!" + WORD + ")(?:" + source + ")(?!" + WORD + ")", flags) : plain;
     }
 
+    /**
+     * Подставляет группы сам, а не через {@code appendReplacement}: тот заодно дописывает весь текст до совпадения.
+     */
+    private static String expand(Matcher matcher, String template) {
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < template.length(); i++) {
+            char c = template.charAt(i);
+            if (c == '\\' && i + 1 < template.length()) {
+                char next = template.charAt(++i);
+                out.append(next == 'n' ? '\n' : next == 't' ? '\t' : next);
+            } else if (c == '$' && i + 1 < template.length() && isDigit(template.charAt(i + 1))) {
+                int group = template.charAt(++i) - '0';
+                if (group > matcher.groupCount()) throw new IllegalArgumentException("No group $" + group);
+                // $12 — группа 12, только если она есть; иначе группа 1 и цифра 2.
+                while (i + 1 < template.length() && isDigit(template.charAt(i + 1))
+                        && group * 10 + template.charAt(i + 1) - '0' <= matcher.groupCount()) {
+                    group = group * 10 + template.charAt(++i) - '0';
+                }
+                if (matcher.group(group) != null) out.append(matcher.group(group));
+            } else if (c == '$' && template.startsWith("{", i + 1) && template.indexOf('}', i) > 0) {
+                int close = template.indexOf('}', i);
+                String value = matcher.group(template.substring(i + 2, close)); // чужое имя — IllegalArgumentException
+                if (value != null) out.append(value);
+                i = close;
+            } else {
+                out.append(c);
+            }
+        }
+        return out.toString();
+    }
+
+    private static boolean isDigit(char c) {
+        return c >= '0' && c <= '9';
+    }
+
     private void add(int start, int end) {
         if (count == starts.length) {
             starts = Arrays.copyOf(starts, count * 2);
@@ -151,41 +186,6 @@ final class CodeSearch {
             shift += change;
         }
         return out.toString();
-    }
-
-    /**
-     * Подставляет группы сам, а не через {@code appendReplacement}: тот заодно дописывает весь текст до совпадения.
-     */
-    private static String expand(Matcher matcher, String template) {
-        StringBuilder out = new StringBuilder();
-        for (int i = 0; i < template.length(); i++) {
-            char c = template.charAt(i);
-            if (c == '\\' && i + 1 < template.length()) {
-                char next = template.charAt(++i);
-                out.append(next == 'n' ? '\n' : next == 't' ? '\t' : next);
-            } else if (c == '$' && i + 1 < template.length() && isDigit(template.charAt(i + 1))) {
-                int group = template.charAt(++i) - '0';
-                if (group > matcher.groupCount()) throw new IllegalArgumentException("No group $" + group);
-                // $12 — группа 12, только если она есть; иначе группа 1 и цифра 2.
-                while (i + 1 < template.length() && isDigit(template.charAt(i + 1))
-                        && group * 10 + template.charAt(i + 1) - '0' <= matcher.groupCount()) {
-                    group = group * 10 + template.charAt(++i) - '0';
-                }
-                if (matcher.group(group) != null) out.append(matcher.group(group));
-            } else if (c == '$' && template.startsWith("{", i + 1) && template.indexOf('}', i) > 0) {
-                int close = template.indexOf('}', i);
-                String value = matcher.group(template.substring(i + 2, close)); // чужое имя — IllegalArgumentException
-                if (value != null) out.append(value);
-                i = close;
-            } else {
-                out.append(c);
-            }
-        }
-        return out.toString();
-    }
-
-    private static boolean isDigit(char c) {
-        return c >= '0' && c <= '9';
     }
 
     private static final class TooSlow extends RuntimeException {

@@ -11,12 +11,7 @@ import dev.sixik.unigui.xaml.schema.PropertyInfo;
 import dev.sixik.unigui.xaml.schema.Schema;
 import dev.sixik.unigui.xaml.schema.TypeInfo;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Виджеты, к которым граф обращается по имени: аналог флажка Is Variable в Unreal. Имя — это {@code id} виджета, на
@@ -134,15 +129,6 @@ public final class WidgetVariables {
     }
 
     /**
-     * Нода, которая обращается к виджету.
-     *
-     * @param graph имя функции или пустая строка для графа событий
-     * @param node  нода
-     */
-    public record Usage(String graph, GraphDefinition.Node node) {
-    }
-
-    /**
      * @param nodeType тип ноды
      * @return {@code true}, если {@code Target} такой ноды — имя виджета
      */
@@ -220,9 +206,18 @@ public final class WidgetVariables {
     private static void collect(UiNode node, List<UiNode> into) {
         if (name(node).isPresent()) into.add(node);
         for (UiProperty property : node.properties()) {
-            if (!(property.value() instanceof UiValue.Elements elements)) continue;
-            for (UiContent item : elements.content()) if (item instanceof UiNode nested) collect(nested, into);
+            if (!(property.value() instanceof UiValue.Elements matchedElements1)) continue;
+            for (UiContent item : matchedElements1.content()) if (item instanceof UiNode nested) collect(nested, into);
         }
         for (UiNode child : node.children()) collect(child, into);
+    }
+
+    /**
+     * Нода, которая обращается к виджету.
+     *
+     * @param graph имя функции или пустая строка для графа событий
+     * @param node  нода
+     */
+    public record Usage(String graph, GraphDefinition.Node node) {
     }
 }

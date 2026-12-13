@@ -108,6 +108,23 @@ public final class NodeCatalog {
     }
 
     /**
+     * Ноды, которые ставят параметры шейдера фона виджета. Параметры берутся только из графа шейдера: шейдер на GLSL
+     * их не объявляет. Матрицы с виджета не задаются и не предлагаются.
+     *
+     * @param parameters параметры графа шейдера, который стоит фоном у виджета
+     * @return записи без группы: в палитре провода они идут первыми
+     */
+    public static List<Entry> shaderParameters(List<dev.sixik.unigui.xaml.shader.ShaderParameter> parameters) {
+        List<Entry> entries = new ArrayList<>();
+        for (dev.sixik.unigui.xaml.shader.ShaderParameter parameter : parameters) {
+            if (dev.sixik.unigui.xaml.schema.ShaderParameterProperties.contractType(parameter.type()) == null) continue;
+            entries.add(entry("Widget.SetShaderParameter", "Set Shader " + parameter.name(), "",
+                    "Parameter", parameter.name(), "ShaderType", parameter.type()));
+        }
+        return entries;
+    }
+
+    /**
      * Свойства виджета: частые идут первыми и без группы, остальные — по категориям.
      */
     private static List<Entry> members(String type) {
@@ -232,7 +249,7 @@ public final class NodeCatalog {
 
     private static List<String> options(Contract contract, String type, String attribute, Map<String, String> attributes,
                                         List<Target> widgets, List<String> customEvents) {
-        List<String> declared = NodeRegistry.find(type).map(node -> node.attributeOptions(attribute)).orElse(List.of());
+        List<String> declared = NodeRegistry.find(BlueprintNodes.class, type).map(node -> node.attributeOptions(attribute)).orElse(List.of());
         if (!declared.isEmpty()) return declared;
         return switch (attribute) {
             case "Of" -> dev.sixik.unigui.xaml.component.ParamType.names();
@@ -251,6 +268,9 @@ public final class NodeCatalog {
                 case "Var.Get", "Var.Set", "Var.AddItem", "Var.RemoveItem", "Var.Clear" ->
                         variableNames(type, contract.vars());
                 case "Function.Call" -> contract.functions().stream().map(FunctionDefinition::name).toList();
+                case "Native.Call" -> contract.natives().stream().map(Contract.Native::name).toList();
+                case "Native.Parent" -> contract.natives().stream().filter(Contract.Native::overridable)
+                        .map(Contract.Native::name).toList();
                 case "Event.Call" -> List.copyOf(customEvents);
                 case "Animation.Play", "Animation.Reverse", "Animation.Stop", "Animation.IsPlaying",
                      "Animation.Finished" -> contract.animations().stream().map(
@@ -280,6 +300,27 @@ public final class NodeCatalog {
                         ? GraphCompiler.incoming(contract, function, graph, node, "target")
                         : contract.widget(target).map(WidgetMembers::referenceType).orElse(""), property)
                 .map(WidgetMembers.Member::options).orElse(List.of()));
+    }
+
+    /**
+     * Вид ассета, который ставит вход ноды: у {@code Widget.Set} это вид свойства виджета (картинка, предмет, блок,
+     * сущность). Редактор показывает на входе поле выбора ассета, куда его можно и перетащить.
+     *
+     * @param contract контракт
+     * @param function имя функции или {@link GraphSource#EVENTS}
+     * @param graph    граф
+     * @param node     нода
+     * @param pin      вход
+     * @return вид; пусто, если вход не ассет
+     */
+    public static java.util.Optional<dev.sixik.unigui.xaml.edit.GameAssets.Kind> pinAsset(
+            Contract contract, String function, GraphDefinition graph, GraphDefinition.Node node, String pin) {
+        if (!node.type().equals("Widget.Set") || !pin.equals("value")) return java.util.Optional.empty();
+        String property = node.attributes().getOrDefault("Property", "");
+        String target = node.attributes().getOrDefault("Target", "");
+        return Library.in(contract.library(), () -> WidgetMembers.asset(target.isEmpty()
+                ? GraphCompiler.incoming(contract, function, graph, node, "target")
+                : contract.widget(target).map(WidgetMembers::referenceType).orElse(""), property));
     }
 
     /**
@@ -381,8 +422,11 @@ public final class NodeCatalog {
             case "Var.Clear" -> {
                 return "Clear " + name;
             }
-            case "Function.Call" -> {
+            case "Function.Call", "Native.Call" -> {
                 return name;
+            }
+            case "Native.Parent" -> {
+                return "Parent: " + name;
             }
             case FunctionDefinition.ENTRY -> {
                 return "Start";
@@ -398,6 +442,10 @@ public final class NodeCatalog {
             }
             case "Widget.Reference" -> {
                 return "Get " + attributes.getOrDefault("Target", "widget");
+            }
+            case "Widget.SetShaderParameter" -> {
+                String target = attributes.getOrDefault("Target", "");
+                return "Set Shader " + (target.isEmpty() ? "" : target + ".") + attributes.getOrDefault("Parameter", "");
             }
             default -> {
             }

@@ -37,13 +37,13 @@ import java.util.*;
  */
 public final class Baml {
     /**
-     * Первые байты BAML.
-     */
-    private static final byte[] MAGIC = {'B', 'A', 'M', 'L'};
-    /**
      * Версия формата.
      */
     public static final int VERSION = 1;
+    /**
+     * Первые байты BAML.
+     */
+    private static final byte[] MAGIC = {'B', 'A', 'M', 'L'};
     private static final int FLAG_LOCATIONS = 1;
     private static final int PROPERTY_OWNER = 1;
     private static final int PROPERTY_ELEMENT = 2;
@@ -56,23 +56,6 @@ public final class Baml {
     private static final int CONTENT_COMMENT = 2;
 
     private Baml() {
-    }
-
-    /**
-     * Настройки записи.
-     *
-     * @param locations записывать ли строку и столбец исходника: с ними ошибки загрузки указывают место в XAML
-     * @param comments  записывать ли комментарии
-     */
-    public record Options(boolean locations, boolean comments) {
-        /**
-         * Самый короткий вид: без позиций и комментариев. Для сети и паков.
-         */
-        public static final Options COMPACT = new Options(false, false);
-        /**
-         * Всё, что есть в дереве: обратное превращение в XAML даёт тот же документ с комментариями.
-         */
-        public static final Options EXACT = new Options(true, true);
     }
 
     /**
@@ -191,6 +174,23 @@ public final class Baml {
         return isBaml(data) ? decompile(data) : new String(data, StandardCharsets.UTF_8);
     }
 
+    /**
+     * Настройки записи.
+     *
+     * @param locations записывать ли строку и столбец исходника: с ними ошибки загрузки указывают место в XAML
+     * @param comments  записывать ли комментарии
+     */
+    public record Options(boolean locations, boolean comments) {
+        /**
+         * Самый короткий вид: без позиций и комментариев. Для сети и паков.
+         */
+        public static final Options COMPACT = new Options(false, false);
+        /**
+         * Всё, что есть в дереве: обратное превращение в XAML даёт тот же документ с комментариями.
+         */
+        public static final Options EXACT = new Options(true, true);
+    }
+
     private static final class Writer {
         private final Options options;
         private final Map<String, Integer> strings = new LinkedHashMap<>();
@@ -202,6 +202,24 @@ public final class Baml {
 
         Writer(Options options) {
             this.options = options;
+        }
+
+        private static List<String> key(UiName name) {
+            return List.of(name.namespace(), name.local(), name.prefix());
+        }
+
+        private static int kind(UiValue value) {
+            if (value instanceof UiValue.Literal) return VALUE_LITERAL;
+            return value instanceof UiValue.Extension ? VALUE_EXTENSION : VALUE_ELEMENTS;
+        }
+
+        private static void varint(ByteArrayOutputStream out, int value) {
+            int rest = value;
+            while ((rest & ~0x7F) != 0) {
+                out.write((rest & 0x7F) | 0x80);
+                rest >>>= 7;
+            }
+            out.write(rest);
         }
 
         /**
@@ -227,24 +245,24 @@ public final class Baml {
         }
 
         private void collect(UiValue value) {
-            if (value instanceof UiValue.Literal literal) {
-                string(literal.text());
-            } else if (value instanceof UiValue.Extension extension) {
-                name(extension.name());
-                for (UiValue item : extension.positional()) collect(item);
-                extension.named().forEach((key, item) -> {
+            if (value instanceof UiValue.Literal matchedLiteral1) {
+                string(matchedLiteral1.text());
+            } else if (value instanceof UiValue.Extension matchedExtension2) {
+                name(matchedExtension2.name());
+                for (UiValue item : matchedExtension2.positional()) collect(item);
+                matchedExtension2.named().forEach((key, item) -> {
                     string(key);
                     collect(item);
                 });
-            } else if (value instanceof UiValue.Elements elements) {
-                for (UiContent item : elements.content()) collect(item);
+            } else if (value instanceof UiValue.Elements matchedElements3) {
+                for (UiContent item : matchedElements3.content()) collect(item);
             }
         }
 
         private void collect(UiContent item) {
             if (item instanceof UiNode node) collect(node);
-            else if (item instanceof UiContent.Text text) string(text.value());
-            else if (item instanceof UiContent.Comment comment && options.comments()) string(comment.value());
+            else if (item instanceof UiContent.Text matchedText4) string(matchedText4.value());
+            else if (item instanceof UiContent.Comment matchedComment5 && options.comments()) string(matchedComment5.value());
         }
 
         private void name(UiName name) {
@@ -252,10 +270,6 @@ public final class Baml {
             string(name.local());
             string(name.prefix());
             names.computeIfAbsent(key(name), ignored -> names.size());
-        }
-
-        private static List<String> key(UiName name) {
-            return List.of(name.namespace(), name.local(), name.prefix());
         }
 
         private int string(String text) {
@@ -314,19 +328,14 @@ public final class Baml {
                 if (item instanceof UiNode child) {
                     body.write(CONTENT_NODE);
                     node(child);
-                } else if (item instanceof UiContent.Text text) {
+                } else if (item instanceof UiContent.Text matchedText6) {
                     body.write(CONTENT_TEXT);
-                    varint(strings.get(text.value()));
-                } else if (item instanceof UiContent.Comment comment && options.comments()) {
+                    varint(strings.get(matchedText6.value()));
+                } else if (item instanceof UiContent.Comment matchedComment7 && options.comments()) {
                     body.write(CONTENT_COMMENT);
-                    varint(strings.get(comment.value()));
+                    varint(strings.get(matchedComment7.value()));
                 }
             }
-        }
-
-        private static int kind(UiValue value) {
-            if (value instanceof UiValue.Literal) return VALUE_LITERAL;
-            return value instanceof UiValue.Extension ? VALUE_EXTENSION : VALUE_ELEMENTS;
         }
 
         private void value(UiValue value) {
@@ -335,19 +344,19 @@ public final class Baml {
         }
 
         private void valueBody(UiValue value) {
-            if (value instanceof UiValue.Literal literal) {
-                varint(strings.get(literal.text()));
-            } else if (value instanceof UiValue.Extension extension) {
-                writeName(extension.name());
-                varint(extension.positional().size());
-                for (UiValue item : extension.positional()) value(item);
-                varint(extension.named().size());
-                extension.named().forEach((key, item) -> {
+            if (value instanceof UiValue.Literal matchedLiteral8) {
+                varint(strings.get(matchedLiteral8.text()));
+            } else if (value instanceof UiValue.Extension matchedExtension9) {
+                writeName(matchedExtension9.name());
+                varint(matchedExtension9.positional().size());
+                for (UiValue item : matchedExtension9.positional()) value(item);
+                varint(matchedExtension9.named().size());
+                matchedExtension9.named().forEach((key, item) -> {
                     varint(strings.get(key));
                     value(item);
                 });
-            } else if (value instanceof UiValue.Elements elements) {
-                content(elements.content());
+            } else if (value instanceof UiValue.Elements matchedElements10) {
+                content(matchedElements10.content());
             }
         }
 
@@ -363,15 +372,6 @@ public final class Baml {
 
         private void varint(int value) {
             varint(body, value);
-        }
-
-        private static void varint(ByteArrayOutputStream out, int value) {
-            int rest = value;
-            while ((rest & ~0x7F) != 0) {
-                out.write((rest & 0x7F) | 0x80);
-                rest >>>= 7;
-            }
-            out.write(rest);
         }
     }
 

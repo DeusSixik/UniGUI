@@ -2,6 +2,7 @@ package dev.sixik.unigui.xaml.edit;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -234,18 +235,10 @@ public final class EditHistory {
     /**
      * Несколько правок как одна: применяются по порядку, откатываются в обратном.
      */
-    private static final class Group implements Edit {
-        private final String label;
-        private final java.util.List<Edit> members;
-
-        private Group(String label, java.util.List<Edit> members) {
+    private record Group(String label, List<Edit> members) implements Edit {
+        private Group(String label, List<Edit> members) {
             this.label = label;
-            this.members = java.util.List.copyOf(members);
-        }
-
-        @Override
-        public String label() {
-            return label;
+            this.members = List.copyOf(members);
         }
 
         @Override

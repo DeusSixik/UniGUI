@@ -22,15 +22,6 @@ public record GameWindow(int width, int height, int guiScale) {
     private static final int MIN_WIDTH = 320;
     private static final int MIN_HEIGHT = 240;
 
-    /**
-     * Место под интерфейс в его собственных пикселях.
-     *
-     * @param width  ширина
-     * @param height высота
-     */
-    public record Size(float width, float height) {
-    }
-
     public GameWindow {
         if (width < 1 || height < 1)
             throw new IllegalArgumentException("The window must not be empty: " + width + "x" + height);
@@ -72,5 +63,14 @@ public record GameWindow(int width, int height, int guiScale) {
         // Игра считает свой масштаб по уже округлённой ширине, поэтому и здесь делитель такой же.
         if (!screen.scaleWithMinecraftGui()) scale /= width / guiWidth;
         return new Size(guiWidth / scale, guiHeight / scale);
+    }
+
+    /**
+     * Место под интерфейс в его собственных пикселях.
+     *
+     * @param width  ширина
+     * @param height высота
+     */
+    public record Size(float width, float height) {
     }
 }

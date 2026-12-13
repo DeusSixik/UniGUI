@@ -64,7 +64,9 @@ public final class FlatField extends TextField {
         return this;
     }
 
-    /** Просит фокус на ближайшем кадре: сейчас поле может быть ещё не в дереве окна. */
+    /**
+     * Просит фокус на ближайшем кадре: сейчас поле может быть ещё не в дереве окна.
+     */
     public void beginEdit() {
         this.focusPending = true;
     }
@@ -77,7 +79,9 @@ public final class FlatField extends TextField {
         uiContext().focusManager().requestFocus(this);
     }
 
-    /** Применяет набранный текст. */
+    /**
+     * Применяет набранный текст.
+     */
     public void commit() {
         String next = text().trim();
         if (next.isEmpty()) {

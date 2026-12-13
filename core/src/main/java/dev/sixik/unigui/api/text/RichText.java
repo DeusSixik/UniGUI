@@ -564,15 +564,15 @@ public final class RichText {
         if (spans.isEmpty() || (pixelSize == null && tracking == null && transform == null)) return this;
         ObjectArrayList<RichTextSpan> updated = new ObjectArrayList<>(spans.size());
         for (RichTextSpan span : spans) {
-            if (span instanceof TextRun run) {
+            if (span instanceof TextRun matchedTextRun1) {
                 updated.add(new TextRun(
-                        run.text(),
-                        run.font(),
-                        pixelSize == null ? run.pixelSize() : pixelSize,
-                        run.color(),
-                        run.brush(),
-                        tracking == null ? run.tracking() : tracking,
-                        transform == null ? run.transform() : transform));
+                        matchedTextRun1.text(),
+                        matchedTextRun1.font(),
+                        pixelSize == null ? matchedTextRun1.pixelSize() : pixelSize,
+                        matchedTextRun1.color(),
+                        matchedTextRun1.brush(),
+                        tracking == null ? matchedTextRun1.tracking() : tracking,
+                        transform == null ? matchedTextRun1.transform() : transform));
             } else if (pixelSize != null && span instanceof InlineContentSpan inline) {
                 updated.add(inline.withTextSize(pixelSize));
             } else {

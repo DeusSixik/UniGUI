@@ -124,10 +124,14 @@ public abstract class MinecraftPreviewWidget extends Box {
 
     @Override
     protected void renderContent(RenderContext context) {
+        // В маленьком виджете (иконка в строке 18 px) полный отступ съел бы почти всё место: отступ уменьшается так,
+        // чтобы картинке оставалось не меньше 16 px, пока сам виджет это позволяет.
+        float shortest = Math.min(layoutBounds().width(), layoutBounds().height());
+        float padding = Math.max(0.0f, Math.min(PADDING, (shortest - 16.0f) * 0.5f));
         float squareSize = Math.min(previewSize,
-                Math.max(0.0f, Math.min(layoutBounds().width() - PADDING * 2.0f, layoutBounds().height() - PADDING * 2.0f)));
-        float previewX = layoutBounds().x() + Math.max(PADDING, (layoutBounds().width() - squareSize) * 0.5f);
-        float previewY = layoutBounds().y() + PADDING;
+                Math.max(0.0f, Math.min(layoutBounds().width() - padding * 2.0f, layoutBounds().height() - padding * 2.0f)));
+        float previewX = layoutBounds().x() + Math.max(padding, (layoutBounds().width() - squareSize) * 0.5f);
+        float previewY = layoutBounds().y() + padding;
         float capturedOpacity = context.opacityMultiplier();
         if (!renderPreviewTexture(context, previewX, previewY, squareSize, capturedOpacity)) {
             context.custom(backend -> {
@@ -138,7 +142,9 @@ public abstract class MinecraftPreviewWidget extends Box {
         }
 
         RenderBackend backend = context.backend();
-        if (!(backend instanceof MinecraftGuiRenderBackend)) {
+        // Пустой виджет или содержимое, которое игра ещё не может нарисовать (мир не загружен), показывает подпись:
+        // иначе в редакторе он неотличим от пустого места.
+        if (!(backend instanceof MinecraftGuiRenderBackend) || !previewReady()) {
             TextEngine.draw(context,
                     RichText.plain(fallbackText()),
                     previewX,
@@ -181,4 +187,11 @@ public abstract class MinecraftPreviewWidget extends Box {
     }
 
     protected abstract String fallbackText();
+
+    /**
+     * @return {@code true}, если игре есть что нарисовать; иначе вместо содержимого видна подпись {@link #fallbackText()}
+     */
+    protected boolean previewReady() {
+        return true;
+    }
 }

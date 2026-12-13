@@ -1,10 +1,10 @@
 package dev.sixik.unigui.editor.ui;
 
-import dev.sixik.unigui.editorkit.EditorWorkspace;
 import dev.sixik.unigui.api.event.FocusLostEvent;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.EditorContext;
 import dev.sixik.unigui.editor.style.EditorStyles;
+import dev.sixik.unigui.editorkit.EditorWorkspace;
 import dev.sixik.unigui.widgets.feedback.Popup;
 import dev.sixik.unigui.widgets.interaction.CodeDiagnostic;
 import dev.sixik.unigui.widgets.interaction.CodeEditor;
@@ -29,22 +29,15 @@ import java.util.List;
  * виджет показывается в тексте.</p>
  */
 final class CodePanel extends SessionPanel {
-    /**
-     * Просьба показать место в тексте; отправляется, когда открыт режим XAML.
-     *
-     * @param line   строка с единицы
-     * @param column колонка с единицы
-     */
-    record Reveal(int line, int column) {
-    }
-
     private final XmlCodeEditor editor = new XmlCodeEditor();
     private final XamlAssist assist = new XamlAssist(
             () -> session().map(EditorSession::schema).orElseGet(Xaml::defaultSchema),
             () -> session().map(EditorSession::document).orElse(null),
             () -> context().service(ResourceCatalog.class).orElse(ResourceCatalog.NONE));
     private boolean syncing;
-    /** Текст, который сессия уже разобрала по просьбе этой панели. */
+    /**
+     * Текст, который сессия уже разобрала по просьбе этой панели.
+     */
     private String checked = "";
 
     @Override
@@ -111,7 +104,9 @@ final class CodePanel extends SessionPanel {
         return XamlAssist.locate(editor.text(), problems);
     }
 
-    /** Текст должен стать документом прежде, чем автор продолжит в другом месте. */
+    /**
+     * Текст должен стать документом прежде, чем автор продолжит в другом месте.
+     */
     private void flush() {
         session().ifPresent(EditorSession::flushText);
     }
@@ -128,12 +123,16 @@ final class CodePanel extends SessionPanel {
         selectAt(editor.cursorIndex());
     }
 
-    /** Поле хранит переводы строк как {@code \n}, а в файле с Windows они другие. */
+    /**
+     * Поле хранит переводы строк как {@code \n}, а в файле с Windows они другие.
+     */
     private boolean shows(EditorSession session) {
         return editor.text().equals(session.text().replace("\r\n", "\n"));
     }
 
-    /** Выбирает виджет, внутри которого стоит каретка. */
+    /**
+     * Выбирает виджет, внутри которого стоит каретка.
+     */
     private void selectAt(int caret) {
         EditorSession session = session().orElse(null);
         // Незаконченный текст с деревом не сопоставить: выбор обновится после разбора.
@@ -143,7 +142,9 @@ final class CodePanel extends SessionPanel {
         if (element != null) session.select(element.path());
     }
 
-    /** Показывает в тексте виджет, выбранный в другой панели. */
+    /**
+     * Показывает в тексте виджет, выбранный в другой панели.
+     */
     private void showSelected(EditorSession session) {
         // Во время поиска фокус в полосе поиска, а каретка стоит на совпадении и не должна с него уходить.
         if (editor.focused() || editor.searchFocused() || editor.goToLineFocused() || !shows(session)) return;
@@ -173,11 +174,14 @@ final class CodePanel extends SessionPanel {
                 showSelected(current);
             }
             case SELECTION_CHANGED -> showSelected(current);
-            default -> { }
+            default -> {
+            }
         }
     }
 
-    /** Копирует текст сессии в редактор, если он отличается (правка пришла из инспектора, палитры или отмены). */
+    /**
+     * Копирует текст сессии в редактор, если он отличается (правка пришла из инспектора, палитры или отмены).
+     */
     private void pull(EditorSession session) {
         String text = session == null ? "" : session.text();
         if (editor.text().equals(text)) return;
@@ -189,5 +193,14 @@ final class CodePanel extends SessionPanel {
         } finally {
             syncing = false;
         }
+    }
+
+    /**
+     * Просьба показать место в тексте; отправляется, когда открыт режим XAML.
+     *
+     * @param line   строка с единицы
+     * @param column колонка с единицы
+     */
+    record Reveal(int line, int column) {
     }
 }

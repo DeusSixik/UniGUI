@@ -1,11 +1,6 @@
 package dev.sixik.unigui.xaml.logic.node;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Значения коллекций в графе. Коллекции неизменяемы: ноды отдают новую, а не меняют полученную. Числа разных типов

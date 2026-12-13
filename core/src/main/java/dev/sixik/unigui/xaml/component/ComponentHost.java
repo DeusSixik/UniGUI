@@ -10,8 +10,8 @@ import dev.sixik.unigui.impl.layout.v3.LayoutV3StackAdapter;
 import dev.sixik.unigui.widgets.containers.PanelWidget;
 import dev.sixik.unigui.xaml.UiDocument;
 import dev.sixik.unigui.xaml.UiValue;
-import dev.sixik.unigui.xaml.bind.XamlCommandRegistry;
 import dev.sixik.unigui.xaml.bind.XamlBindingSession;
+import dev.sixik.unigui.xaml.bind.XamlCommandRegistry;
 import dev.sixik.unigui.xaml.load.*;
 import dev.sixik.unigui.xaml.logic.GraphDebugger;
 import dev.sixik.unigui.xaml.logic.GraphRuntime;
@@ -47,6 +47,7 @@ public final class ComponentHost extends PanelWidget {
     private final ComponentDefinition definition;
     private final Schema schema;
     private final ComponentInstance instance;
+    private final java.util.List<Computed> computed = new java.util.ArrayList<>();
     private LoadedScreen<Widget> body;
     private String key = "";
     private LoadOptions.NodeObserver observer;
@@ -54,6 +55,10 @@ public final class ComponentHost extends PanelWidget {
     private LoadOptions base = LoadOptions.DEFAULT;
     private GraphDebugger debugger;
     private boolean still;
+    /**
+     * Значения экрана до {@code Construct}: параметры и переменные по именам.
+     */
+    private Args arguments;
 
     /**
      * Создаёт хост без тела.
@@ -111,8 +116,53 @@ public final class ComponentHost extends PanelWidget {
 
     private static String literal(UiValue value) {
         if (value == null) return null;
-        if (value instanceof UiValue.Literal literal) return literal.text();
+        if (value instanceof UiValue.Literal matchedLiteral1) return matchedLiteral1.text();
         throw new IllegalArgumentException("The name must be plain text, not a nested expression");
+    }
+
+    /**
+     * Загружает документ {@code <Component>} как целый экран (см. {@link #asScreen}): контракт берёт значения по
+     * умолчанию, граф работает, а масштаб берётся из {@code <Screen>}, если он стоит корнем тела.
+     *
+     * @param definition определение
+     * @param schema     схема типов
+     * @param options    настройки загрузки экрана
+     * @return экран; корень — хост компонента, закрытие экрана останавливает граф
+     */
+    public static LoadedScreen<Widget> screen(ComponentDefinition definition, Schema schema, LoadOptions options) {
+        ComponentHost host = new ComponentHost(definition, schema).asScreen(options)
+                .observe(options.nodeObserver());
+        // Экран мода в редакторе: самого мода нет, поэтому показываются образцы данных из его контракта.
+        host.arguments = options.arguments() != null ? options.arguments()
+                : options.contract() == null ? samples(definition.contract()) : null;
+        host.build(new LoadContext(options.textureResolver(), options.commands(), options.print()));
+        XamlBindingSession session = new XamlBindingSession().onClose(() -> {
+            host.instance.dispose();
+            host.body.close();
+        });
+        return new LoadedScreen<>(host, host.body.scaleProvider(), host.body.scaleWithMinecraftGui(), session);
+    }
+
+    /**
+     * Образцы данных мода, которые подходят контракту: значение не того типа пропускается, а не ломает предпросмотр.
+     *
+     * @param contract контракт экрана
+     * @return значения по именам; пусто, если экран не принадлежит моду
+     */
+    public static Args samples(Contract contract) {
+        UiContract mod = contract.provided().orElse(null);
+        if (mod == null || mod.samples().isEmpty()) return Args.empty();
+        java.util.Map<String, Object> usable = new java.util.LinkedHashMap<>();
+        mod.samples().forEach((name, value) -> {
+            Contract.Param declared = contract.param(name).or(() -> contract.var(name)).orElse(null);
+            if (declared == null) return;
+            try {
+                usable.put(name, declared.type().coerce(value));
+            } catch (IllegalArgumentException wrongType) {
+                // образец устарел относительно типа: предпросмотр обходится без него
+            }
+        });
+        return Args.of(usable);
     }
 
     /**
@@ -235,23 +285,25 @@ public final class ComponentHost extends PanelWidget {
     }
 
     /**
-     * Загружает документ {@code <Component>} как целый экран (см. {@link #asScreen}): контракт берёт значения по
-     * умолчанию, граф работает, а масштаб берётся из {@code <Screen>}, если он стоит корнем тела.
+     * Задаёт значения параметров и переменных, которые применяются при сборке до события {@code Construct}.
      *
-     * @param definition определение
-     * @param schema     схема типов
-     * @param options    настройки загрузки экрана
-     * @return экран; корень — хост компонента, закрытие экрана останавливает граф
+     * @param values значения по именам или {@code null}
+     * @return этот хост
      */
-    public static LoadedScreen<Widget> screen(ComponentDefinition definition, Schema schema, LoadOptions options) {
-        ComponentHost host = new ComponentHost(definition, schema).asScreen(options)
-                .observe(options.nodeObserver());
-        host.build(new LoadContext(options.textureResolver(), options.commands(), options.print()));
-        XamlBindingSession session = new XamlBindingSession().onClose(() -> {
-            host.instance.dispose();
-            host.body.close();
-        });
-        return new LoadedScreen<>(host, host.body.scaleProvider(), host.body.scaleWithMinecraftGui(), session);
+    public ComponentHost arguments(Args values) {
+        this.arguments = values;
+        return this;
+    }
+
+    private void applyArguments(Args values) {
+        for (var entry : values.asMap().entrySet()) {
+            String name = entry.getKey();
+            if (definition.contract().param(name).isPresent()) instance.set(name, entry.getValue());
+            else if (definition.contract().var(name).isPresent()) instance.variable(name, entry.getValue());
+            else
+                throw new IllegalArgumentException("Screen " + definition.tag().local() + " has no parameter or variable '"
+                        + name + "'. Parameters: " + definition.contract().paramNames() + ".");
+        }
     }
 
     private void build(LoadContext context, LoadOptions base) {
@@ -274,7 +326,10 @@ public final class ComponentHost extends PanelWidget {
                     .commands(commandsFor(context.commands()))
                     .extensions(extensions)
                     .print(context.print())
-                    .nodeObserver(observer);
+                    .nodeObserver(observer)
+                    // Контракт мода относится к самому экрану, а не к виджетам внутри него.
+                    .contract(null)
+                    .arguments(null);
             loaded = new XamlLoader(schema, options).loadScreen(UiDocument.of(definition.body()));
         } catch (XamlLoadException failure) {
             var location = failure.diagnostics().isEmpty()
@@ -292,11 +347,14 @@ public final class ComponentHost extends PanelWidget {
         if (still) instance.animations().freeze();
         definition.applyBehaviors(instance);
         GraphRuntime runtime = null;
-        if (!definition.graph().isEmpty() || !definition.contract().functions().isEmpty()) {
+        if (!definition.graph().isEmpty() || !definition.contract().functions().isEmpty()
+                || definition.contract().provided().isPresent()) {
             runtime = GraphRuntime.attach(instance, definition.program(), schema, context);
+            instance.runtime(runtime);
             if (trace != null) runtime.trace(trace);
             if (debugger != null) runtime.debugger(debugger);
         }
+        if (arguments != null) applyArguments(arguments);
         instance.construct();
         if (runtime != null && !computed.isEmpty()) {
             GraphRuntime source = runtime;
@@ -304,23 +362,6 @@ public final class ComponentHost extends PanelWidget {
             instance.onTick(seconds -> refreshComputed(source));
         }
     }
-
-    /**
-     * Свойство, привязанное к функции: последнее значение хранится, чтобы не трогать виджет каждый кадр.
-     */
-    private static final class Computed {
-        private final String function;
-        private final Consumer<Object> apply;
-        private Object last;
-        private boolean known;
-
-        private Computed(String function, Consumer<Object> apply) {
-            this.function = function;
-            this.apply = apply;
-        }
-    }
-
-    private final java.util.List<Computed> computed = new java.util.ArrayList<>();
 
     /**
      * Пересчитывает привязки к функциям. Упавшая функция отключается, чтобы ошибка не повторялась каждый кадр.
@@ -508,5 +549,20 @@ public final class ComponentHost extends PanelWidget {
         instance.dispose();
         if (body != null) body.close();
         super.dispose();
+    }
+
+    /**
+     * Свойство, привязанное к функции: последнее значение хранится, чтобы не трогать виджет каждый кадр.
+     */
+    private static final class Computed {
+        private final String function;
+        private final Consumer<Object> apply;
+        private Object last;
+        private boolean known;
+
+        private Computed(String function, Consumer<Object> apply) {
+            this.function = function;
+            this.apply = apply;
+        }
     }
 }

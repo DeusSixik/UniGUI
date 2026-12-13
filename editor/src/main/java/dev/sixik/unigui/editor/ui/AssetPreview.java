@@ -51,14 +51,17 @@ final class AssetPreview extends Picture {
                 }
                 return;
             }
-            default -> { }
+            default -> {
+            }
         }
         float size = Math.min(b.width(), b.height()) * 0.6f;
         Assets.icon(ref.kind()).draw(draw, b.x() + (b.width() - size) * 0.5f, b.y() + (b.height() - size) * 0.5f, size,
                 EditorStyles.TEXT_MUTED);
     }
 
-    /** У анимированной текстуры игры кадры стоят столбиком: показываем первый. */
+    /**
+     * У анимированной текстуры игры кадры стоят столбиком: показываем первый.
+     */
     private RectView frame(TextureHandle image) {
         boolean frames = ref.id().indexOf(':') > 0 && image.height() > image.width() && image.height() % image.width() == 0;
         return frames ? new MutableRect(0.0f, 0.0f, 1.0f, (float) image.width() / image.height()) : WHOLE;

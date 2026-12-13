@@ -2,50 +2,38 @@ package dev.sixik.unigui.widgets.interaction;
 
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.UIContext;
-import dev.sixik.unigui.api.event.DateChangedEvent;
-import dev.sixik.unigui.api.event.Event;
-import dev.sixik.unigui.api.event.EventListener;
-import dev.sixik.unigui.api.event.EventSubscription;
-import dev.sixik.unigui.api.event.FocusLostEvent;
-import dev.sixik.unigui.api.event.TextInputEvent;
+import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.layout.Alignment;
 import dev.sixik.unigui.api.layout.EdgeInsets;
-import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.layout.LayoutConstraints;
+import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.widgets.ControlMetrics;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
+import dev.sixik.unigui.api.widget.render.WidgetRender;
 import dev.sixik.unigui.impl.text.TextEngine;
 import dev.sixik.unigui.impl.widget.WidgetBase;
-import dev.sixik.unigui.api.widget.render.WidgetRender;
+import dev.sixik.unigui.widgets.ControlMetrics;
 import dev.sixik.unigui.widgets.containers.HBox;
+import dev.sixik.unigui.widgets.containers.LinearBox;
+import dev.sixik.unigui.widgets.containers.VBox;
+import dev.sixik.unigui.widgets.containers.WrapPanel;
+import dev.sixik.unigui.widgets.core.Orientation;
+import dev.sixik.unigui.widgets.display.Label;
+import dev.sixik.unigui.widgets.feedback.OverlayLayer;
+import dev.sixik.unigui.widgets.feedback.Popup;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
 import java.util.List;
-import dev.sixik.unigui.widgets.containers.HBox;
-import dev.sixik.unigui.widgets.containers.LinearBox;
-import dev.sixik.unigui.widgets.feedback.OverlayLayer;
-import dev.sixik.unigui.widgets.containers.VBox;
-import dev.sixik.unigui.widgets.containers.WrapPanel;
-import dev.sixik.unigui.widgets.core.Orientation;
-import dev.sixik.unigui.widgets.display.Label;
-import dev.sixik.unigui.widgets.feedback.Popup;
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
 
 @XamlWidget("DatePicker")
 @AiDoc(
@@ -395,10 +383,20 @@ public final class DatePicker extends LinearBox {
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
     }
 
+    public enum Part {
+        LABEL,
+        MONTH_LABEL,
+        WEEKDAY_LABEL
+    }
+
     private final class DateField extends TextField {
         private DateField() {
             placeholder("YYYY-MM-DD");
             maxLength(10);
+        }
+
+        private static boolean isAllowed(int codePoint) {
+            return (codePoint >= '0' && codePoint <= '9') || codePoint == '-';
         }
 
         @Override
@@ -476,16 +474,6 @@ public final class DatePicker extends LinearBox {
                     .forEach(builder::appendCodePoint);
             return builder.toString();
         }
-
-        private static boolean isAllowed(int codePoint) {
-            return (codePoint >= '0' && codePoint <= '9') || codePoint == '-';
-        }
-    }
-
-    public enum Part {
-        LABEL,
-        MONTH_LABEL,
-        WEEKDAY_LABEL
     }
 
     private final class CenteredText extends WidgetBase {

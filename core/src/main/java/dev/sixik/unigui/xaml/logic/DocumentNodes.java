@@ -27,6 +27,7 @@ public final class DocumentNodes {
 
     private DocumentNodes() {
     }
+
     private static String node(NodeScope scope) {
         return "Node '" + scope.nodeId() + "'";
     }
@@ -158,6 +159,13 @@ public final class DocumentNodes {
     private static String parameterType(NodeScope scope, String name) {
         return referencedContract(scope.wired("target")).flatMap(found -> found.param(name))
                 .map(param -> param.type().name()).orElse(ANY);
+    }
+
+    private static Contract.Native nativeOf(NodeScope scope) {
+        String wanted = scope.required("Name");
+        return scope.contract().nativeFunction(wanted).orElseThrow(() -> scope.fail(node(scope) + " calls Java function '"
+                + wanted + "' which the screen's mod does not provide. Provided: "
+                + scope.contract().natives().stream().map(Contract.Native::name).toList() + "."));
     }
 
     /**
@@ -441,6 +449,79 @@ public final class DocumentNodes {
         protected void palette(NodePalette palette) {
             for (FunctionDefinition declared : palette.contract().functions()) {
                 palette.add("Function.Call", declared.name(), "My functions", "Name", declared.name());
+            }
+        }
+    }
+
+    /**
+     * Вызов функции мода. Если документ заменил её своей функцией с тем же именем, выполняется замена.
+     */
+    @GraphNode(id = "Native.Call", title = "Call", category = "Mod")
+    public static final class NativeCall extends DocumentFlow {
+        @NodeAttribute
+        public String name;
+        @OutputPort
+        public Exec then;
+        private Contract.Native called;
+
+        @Override
+        protected void ports(NodePorts ports) {
+            called = nativeOf(scope());
+            if (called.pure()) ports.pure().remove("then");
+            inputs(ports, called.inputs());
+            if (!called.pure()) ports.toEnd("then");
+            outputs(ports, called.outputs());
+        }
+
+        @Override
+        protected void run() {
+            Map<String, Object> inputs = values(this, called.inputs());
+            var replaced = runtime().instance().definition().contract().function(called.name());
+            (replaced.isPresent() ? runtime().callFunction(replaced.get(), inputs)
+                    : runtime().instance().callNative(called.name(), Args.of(inputs))).forEach(this::output);
+            if (!called.pure()) then.fire();
+        }
+
+        @Override
+        protected void palette(NodePalette palette) {
+            for (Contract.Native declared : palette.contract().natives()) {
+                palette.add("Native.Call", declared.name(), declared.provider(), "Name", declared.name());
+            }
+        }
+    }
+
+    /**
+     * Реализация функции мода из Java, минуя замену в документе: так замена вызывает исходную функцию.
+     */
+    @GraphNode(id = "Native.Parent", title = "Parent", category = "Mod")
+    public static final class NativeParent extends DocumentFlow {
+        @NodeAttribute
+        public String name;
+        @OutputPort
+        public Exec then;
+        private Contract.Native called;
+
+        @Override
+        protected void ports(NodePorts ports) {
+            called = nativeOf(scope());
+            if (called.pure()) ports.pure().remove("then");
+            inputs(ports, called.inputs());
+            if (!called.pure()) ports.toEnd("then");
+            outputs(ports, called.outputs());
+        }
+
+        @Override
+        protected void run() {
+            runtime().instance().callNative(called.name(), Args.of(values(this, called.inputs()))).forEach(this::output);
+            if (!called.pure()) then.fire();
+        }
+
+        @Override
+        protected void palette(NodePalette palette) {
+            for (Contract.Native declared : palette.contract().natives()) {
+                if (declared.overridable()) {
+                    palette.add("Native.Parent", "Parent: " + declared.name(), declared.provider(), "Name", declared.name());
+                }
             }
         }
     }
@@ -969,6 +1050,39 @@ public final class DocumentNodes {
         @Override
         protected void run() {
             runtime().setWidgetProperty(widget("Widget.Set"), property, value);
+            then.fire();
+        }
+    }
+
+    /**
+     * Ставит параметр шейдера фона виджета ({@code Shader.<Parameter>}). Ноду предлагает палитра провода от виджета
+     * с графом шейдера: {@code ShaderType} — тип параметра в графе на момент создания, по нему выбран тип входа.
+     */
+    @GraphNode(id = "Widget.SetShaderParameter", title = "Set shader parameter", category = "Widgets", palette = false)
+    public static final class WidgetSetShaderParameter extends WidgetFlow {
+        @NodeAttribute
+        public String parameter;
+        @NodeAttribute
+        public String shaderType;
+        @InputPort(required = true)
+        public Object value;
+        @OutputPort
+        public Exec then;
+
+        @Override
+        protected void ports(NodePorts ports) {
+            super.ports(ports);
+            parameter = scope().required("Parameter");
+            String declared = scope().attributes().getOrDefault("ShaderType", "");
+            ParamType pin = dev.sixik.unigui.xaml.schema.ShaderParameterProperties.contractType(declared);
+            ports.type("value", pin == null ? ANY : pin.name());
+        }
+
+        @Override
+        protected void run() {
+            // Вектор приходит текстом («1, 0.5») и разбирается как атрибут Shader.*; число, цвет и текстура — как есть.
+            runtime().setWidgetProperty(widget("Widget.SetShaderParameter"),
+                    dev.sixik.unigui.xaml.schema.ShaderParameterProperties.PREFIX + parameter, value);
             then.fire();
         }
     }

@@ -1,12 +1,14 @@
 package dev.sixik.unigui.editor.style;
 
-import dev.sixik.unigui.api.layout.Alignment;
 import dev.sixik.unigui.api.layout.EdgeInsets;
 import dev.sixik.unigui.api.layout.LayoutConstraints;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.Paint;
+import dev.sixik.unigui.api.style.StyleKeys;
+import dev.sixik.unigui.api.style.TreeDisclosureStyle;
+import dev.sixik.unigui.api.style.TreeRowStyle;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.render.WidgetRender;
 import dev.sixik.unigui.impl.text.TextEngine;
@@ -15,15 +17,7 @@ import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.display.Separator;
 import dev.sixik.unigui.widgets.feedback.ContextMenu;
 import dev.sixik.unigui.widgets.feedback.Tooltip;
-import dev.sixik.unigui.widgets.interaction.Button;
-import dev.sixik.unigui.widgets.interaction.Checkbox;
-import dev.sixik.unigui.widgets.interaction.ComboBox;
-import dev.sixik.unigui.widgets.interaction.NumberField;
-import dev.sixik.unigui.widgets.interaction.TextInput;
-import dev.sixik.unigui.api.style.StyleKeys;
-import dev.sixik.unigui.api.style.TreeDisclosureStyle;
-import dev.sixik.unigui.api.style.TreeRowStyle;
-import dev.sixik.unigui.widgets.interaction.ToggleButton;
+import dev.sixik.unigui.widgets.interaction.*;
 import dev.sixik.unigui.widgets.navigation.TreeView;
 
 /**
@@ -32,9 +26,6 @@ import dev.sixik.unigui.widgets.navigation.TreeView;
  * панели берут цвета, размеры строк и внешний вид элементов отсюда, поэтому тему можно поменять в одном месте.
  */
 public final class EditorStyles {
-    private EditorStyles() {
-    }
-
     // --- Фоны и панели ---
     public static final MutableColor BG_WORKSPACE = MutableColor.rgba255(17, 18, 21, 255); // #111215
     public static final MutableColor BG_WINDOW = MutableColor.rgba255(29, 30, 34, 255); // #1D1E22
@@ -51,7 +42,6 @@ public final class EditorStyles {
     public static final MutableColor BG_BUTTON_ACTIVE = MutableColor.rgba255(34, 36, 41, 255); // #222429
     public static final MutableColor TAB_ACCENT = MutableColor.rgba255(76, 141, 255, 255); // #4C8DFF
     public static final MutableColor WARNING_YELLOW = MutableColor.rgba255(232, 180, 76, 255); // #E8B44C
-
     // --- Границы и разделители ---
     public static final MutableColor BORDER_DEFAULT = MutableColor.rgba255(11, 12, 14, 255); // #0B0C0E
     public static final MutableColor BORDER_SUBTLE = MutableColor.rgba255(42, 44, 50, 255); // #2A2C32
@@ -59,22 +49,21 @@ public final class EditorStyles {
     public static final MutableColor BORDER_INPUT_FOCUS = MutableColor.rgba255(76, 141, 255, 255); // #4C8DFF
     public static final MutableColor BORDER_BUTTON = MutableColor.rgba255(58, 61, 69, 255); // #3A3D45
     public static final MutableColor SEPARATOR = MutableColor.rgba255(38, 40, 45, 255); // #26282D
-
     // --- Цвета текста ---
     public static final MutableColor TEXT_PRIMARY = MutableColor.rgba255(217, 219, 224, 255); // #D9DBE0
     public static final MutableColor TEXT_LABEL = MutableColor.rgba255(163, 167, 176, 255); // #A3A7B0
     public static final MutableColor TEXT_MUTED = MutableColor.rgba255(108, 112, 122, 255); // #6C707A
-    /** Папки обозревателя: приглушённый цвет, чтобы картинки рядом были заметнее. */
+    /**
+     * Папки обозревателя: приглушённый цвет, чтобы картинки рядом были заметнее.
+     */
     public static final MutableColor FOLDER = MutableColor.rgba255(150, 158, 172, 255);
     public static final MutableColor WHITE = MutableColor.rgba255(255, 255, 255, 255);
     public static final MutableColor TEXT_BOLD = MutableColor.rgba255(243, 244, 246, 255); // #F3F4F6
     public static final MutableColor TEXT_HELP_BOX = MutableColor.rgba255(163, 167, 176, 255); // #A3A7B0
-
     // --- Оси координат Unity ---
     public static final MutableColor AXIS_X = MutableColor.rgba255(224, 93, 93, 255);             // Red X
     public static final MutableColor AXIS_Y = MutableColor.rgba255(123, 209, 94, 255);            // Green Y
     public static final MutableColor AXIS_Z = MutableColor.rgba255(90, 148, 232, 255);            // Blue Z
-
     // --- Акценты и иконки ---
     public static final MutableColor CUBE_BLUE_TOP = MutableColor.rgba255(75, 163, 227, 255);
     public static final MutableColor CUBE_BLUE_LEFT = MutableColor.rgba255(32, 114, 196, 255);
@@ -82,14 +71,12 @@ public final class EditorStyles {
     public static final MutableColor AUDIO_GOLD = MutableColor.rgba255(244, 184, 64, 255);
     public static final MutableColor SELECTION_BLUE = MutableColor.rgba255(43, 79, 138, 255); // #2B4F8A
     public static final MutableColor PLAY_GREEN = MutableColor.rgba255(47, 158, 92, 255); // #2F9E5C
-
     // --- Выпадающие списки (Dropdown / ComboBox) в палитре Unity Dark ---
     public static final MutableColor BG_DROPDOWN_HOST = MutableColor.rgba255(26, 27, 31, 255); // #1A1B1F
     public static final MutableColor BORDER_DROPDOWN_HOST = MutableColor.rgba255(52, 54, 61, 255); // #34363D
     public static final MutableColor BG_DROPDOWN_ITEM_NORMAL = MutableColor.rgba255(26, 27, 31, 255); // #1A1B1F
     public static final MutableColor BG_DROPDOWN_ITEM_CHECKED = MutableColor.rgba255(36, 55, 90, 255); // #24375A
     public static final MutableColor BG_DROPDOWN_ITEM_HOVER = MutableColor.rgba255(43, 79, 138, 255); // #2B4F8A
-
     // Подсветка кода в панели XAML: акцент редактора для тегов, приглушённые знаки, цвета осей для строк.
     public static final dev.sixik.unigui.widgets.interaction.CodeTheme CODE_THEME =
             dev.sixik.unigui.widgets.interaction.CodeTheme.DARK
@@ -108,21 +95,28 @@ public final class EditorStyles {
     public static final MutableColor BORDER_DROPDOWN_ITEM_HOVER = MutableColor.rgba255(43, 79, 138, 255); // #2B4F8A
     public static final MutableColor SCROLLBAR_TRACK = MutableColor.rgba255(0, 0, 0, 0); // трек не виден, остаётся только ползунок
     public static final MutableColor SCROLLBAR_THUMB = MutableColor.rgba255(70, 73, 82, 255);
-
     // --- Размеры ---
     public static final float ROW_HEIGHT = 18.0f;
     public static final float COMPONENT_HEADER_HEIGHT = 20.0f;
     public static final float LABEL_WIDTH = 92.0f;
-    /** Внутренний отступ панелей. */
+    /**
+     * Внутренний отступ панелей.
+     */
     public static final float PANEL_PADDING = 6.0f;
-    /** Радиус полей и кнопок. */
+    /**
+     * Радиус полей и кнопок.
+     */
     public static final float RADIUS = 3.0f;
-    /** Толщина полосы прокрутки. */
+    /**
+     * Толщина полосы прокрутки.
+     */
     public static final float SCROLLBAR_SIZE = 6.0f;
+    /**
+     * Подложка найденного текста.
+     */
+    public static final MutableColor FOUND = MutableColor.rgba255(230, 180, 60, 90);
 
     // --- Смысловые цвета ---
-    /** Подложка найденного текста. */
-    public static final MutableColor FOUND = MutableColor.rgba255(230, 180, 60, 90);
     public static final MutableColor ACCENT_SOFT = MutableColor.rgba255(76, 141, 255, 40);
     public static final MutableColor TEXT_SECONDARY = MutableColor.rgba255(139, 144, 155, 255);
     public static final MutableColor ERROR_RED = MutableColor.rgba255(235, 96, 96, 255);
@@ -130,7 +124,6 @@ public final class EditorStyles {
     public static final MutableColor BG_STAGE = MutableColor.rgba255(13, 14, 16, 255);
     public static final MutableColor GRID_DOT = MutableColor.rgba255(255, 255, 255, 16);
     public static final MutableColor SHADOW = MutableColor.rgba255(0, 0, 0, 90);
-
     /**
      * Кастомный рендерер Checkbox в стиле Unity:
      * Тёмный квадрат с тонкой рамкой (белая при hover, синяя при press)
@@ -189,7 +182,6 @@ public final class EditorStyles {
             draw.text(text, textX, textY, Math.max(0.0f, width - (textX - x)), height, Paint.fill(TEXT_PRIMARY));
         }
     });
-
     /**
      * Рендерер кнопки выбора целевого объекта (Target Texture: ⊙)
      * с центрированной векторной иконкой мишени/круга и подсветкой при наведении.
@@ -214,7 +206,6 @@ public final class EditorStyles {
         draw.circleStroke(cx - r, cy - r, r * 2.0f, r * 2.0f, iconCol, 1.0f);
         draw.circleFilled(cx - 1.2f, cy - 1.2f, 2.4f, 2.4f, iconCol);
     });
-
     /**
      * Рендерер кнопки пипетки выбора цвета с центрированной векторной пипеткой.
      */
@@ -240,7 +231,6 @@ public final class EditorStyles {
         draw.pathLineTo(cx - 3.2f, cy + 3.2f);
         draw.pathStroke(col, false, 1.4f);
     });
-
     /**
      * Рендерер опций выпадающего списка (ComboBox popup items) в палитре Unity:
      * - Покой: нейтральный тёмно-серый фон (#262626), текст TEXT_PRIMARY (#DCDCDC)
@@ -295,6 +285,215 @@ public final class EditorStyles {
             }
         }
     });
+    /**
+     * Кастомный рендерер элементов контекстного меню в стиле Unity:
+     * - при наведении синяя подсветка SELECTION_BLUE и белый текст
+     * - при нажатии тёмно-синяя заливка BG_DROPDOWN_ITEM_PRESS
+     * - для отключённых элементов серый цвет TEXT_MUTED и отсутствие hover-фона
+     * - ровное выравнивание по левому краю с аккуратным отступом
+     */
+    public static final WidgetRender CONTEXT_MENU_ITEM_RENDERER = WidgetRender.of(Button.class, (draw, btn) -> {
+        RectView b = btn.layoutBounds();
+        float x = b.x();
+        float y = b.y();
+        float w = b.width();
+        float h = b.height();
+        if (w <= 0.0f || h <= 0.0f) return;
+
+        boolean enabled = btn.enabled();
+        boolean hovered = btn.hovered() && enabled;
+        boolean pressed = btn.pressed() && enabled;
+
+        if (pressed) {
+            draw.roundedRectFilled(x, y, w, h, 2.0f, BG_DROPDOWN_ITEM_PRESS);
+        } else if (hovered) {
+            draw.roundedRectFilled(x, y, w, h, 2.0f, SELECTION_BLUE);
+        }
+
+        ColorView textColor;
+        if (!enabled) {
+            textColor = TEXT_MUTED;
+        } else if (hovered || pressed) {
+            textColor = TEXT_BOLD;
+        } else {
+            textColor = TEXT_PRIMARY;
+        }
+
+        RichText rt = RichText.plain(btn.text());
+        float padX = 14.0f;
+
+        String shortcut = (btn instanceof UnityContextMenuItem item) ? item.shortcut() : null;
+        float shortcutWidth = 0.0f;
+        if (shortcut != null && !shortcut.isEmpty()) {
+            RichText srt = RichText.plain(shortcut);
+            shortcutWidth = TextEngine.measureLineWidth(draw.context(), srt) + 8.0f;
+            float sHeight = TextEngine.measureTextHeight(draw.context(), srt);
+            float sX = x + w - padX - (shortcutWidth - 8.0f);
+            float sY = y + Math.max(0.0f, h - sHeight) * 0.5f;
+            ColorView sColor = !enabled ? TEXT_MUTED : (hovered || pressed ? TEXT_BOLD : TEXT_MUTED);
+            TextEngine.drawInline(draw, srt, sX, sY, shortcutWidth - 8.0f, sHeight, Paint.fill(sColor));
+        }
+
+        if (btn instanceof UnityContextMenuItem item && item.icon != null) {
+            item.icon.draw(draw, x + 7.0f, y + (h - 11.0f) * 0.5f, 11.0f, textColor);
+            padX = 25.0f;
+        }
+
+        float contentWidth = Math.max(0.0f, w - padX * 2.0f - shortcutWidth);
+        float textHeight = TextEngine.measureTextHeight(draw.context(), rt);
+        float drawY = y + Math.max(0.0f, h - textHeight) * 0.5f;
+
+        draw.pushTextClip(x + padX, y, contentWidth, h);
+        try {
+            TextEngine.drawInline(draw, rt, x + padX, drawY, contentWidth, textHeight, Paint.fill(textColor));
+        } finally {
+            draw.popClip();
+        }
+    });
+    /**
+     * Рендерер сегментов пути (хлебных крошек) в стиле Unity:
+     * - текущая папка выделяется более ярким шрифтом (TEXT_BOLD)
+     * - промежуточные папки отображаются цветом TEXT_PRIMARY
+     * - при наведении или нажатии отображается аккуратный закруглённый hover-фон
+     */
+    public static final WidgetRender BREADCRUMB_SEGMENT_RENDERER = WidgetRender.of(Button.class, (draw, btn) -> {
+        RectView b = btn.layoutBounds();
+        float x = b.x();
+        float y = b.y();
+        float w = b.width();
+        float h = b.height();
+        if (w <= 0.0f || h <= 0.0f) return;
+
+        boolean isCurrent = (btn instanceof BreadcrumbSegmentButton sb) && sb.isCurrent();
+
+        if (btn.pressed()) {
+            draw.roundedRectFilled(x, y + 1.0f, w, h - 2.0f, 2.0f, BG_DROPDOWN_ITEM_PRESS);
+        } else if (btn.hovered()) {
+            draw.roundedRectFilled(x, y + 1.0f, w, h - 2.0f, 2.0f, MutableColor.rgba(1.0f, 1.0f, 1.0f, 0.08f));
+        }
+
+        ColorView textColor;
+        if (isCurrent) {
+            textColor = TEXT_BOLD;
+        } else if (btn.hovered() || btn.pressed()) {
+            textColor = TEXT_BOLD;
+        } else {
+            textColor = TEXT_PRIMARY;
+        }
+
+        RichText rt = RichText.plain(btn.text());
+        float textWidth = TextEngine.measureLineWidth(draw.context(), rt);
+        float textHeight = TextEngine.measureTextHeight(draw.context(), rt);
+        float textX = x + Math.max(0.0f, w - textWidth) * 0.5f;
+        float textY = y + Math.max(0.0f, h - textHeight) * 0.5f;
+
+        draw.pushTextClip(x, y, w, h);
+        try {
+            TextEngine.drawInline(draw, rt, textX, textY, w, textHeight, Paint.fill(textColor));
+        } finally {
+            draw.popClip();
+        }
+    });
+    /**
+     * Рендерер кнопки-стрелочки шеврона (>) в хлебных крошках Unity:
+     * - процедурная стрелочка вправо правильных пропорций Unity
+     * - при наведении подсвечивается ярким цветом и полупрозрачным фоном
+     */
+    public static final WidgetRender BREADCRUMB_CHEVRON_RENDERER = WidgetRender.of(Button.class, (draw, btn) -> {
+        RectView b = btn.layoutBounds();
+        float x = b.x();
+        float y = b.y();
+        float w = b.width();
+        float h = b.height();
+        if (w <= 0.0f || h <= 0.0f) return;
+
+        if (btn.pressed()) {
+            draw.roundedRectFilled(x, y + 1.0f, w, h - 2.0f, 2.0f, BG_DROPDOWN_ITEM_PRESS);
+        } else if (btn.hovered()) {
+            draw.roundedRectFilled(x, y + 1.0f, w, h - 2.0f, 2.0f, MutableColor.rgba(1.0f, 1.0f, 1.0f, 0.08f));
+        }
+
+        ColorView chevronColor = (btn.hovered() || btn.pressed()) ? TEXT_BOLD : TEXT_MUTED;
+        float cx = x + w * 0.5f;
+        float cy = y + h * 0.5f;
+
+        draw.pathClear();
+        draw.pathLineTo(cx - 1.5f, cy - 3.5f);
+        draw.pathLineTo(cx + 2.0f, cy);
+        draw.pathLineTo(cx - 1.5f, cy + 3.5f);
+        draw.pathStroke(chevronColor, false, 1.4f);
+    });
+    /**
+     * Рендерер элементов выпадающего меню хлебных крошек (Скриншот 2):
+     * - при наведении синяя подсветка SELECTION_BLUE
+     * - слева слот для чекбокса
+     * - если элемент выбран (находится на текущем пути), рисуется голубой квадратик (#90C8F6)
+     * с тёмной галочкой внутри (✓)
+     */
+    public static final WidgetRender BREADCRUMB_DROPDOWN_ITEM_RENDERER = WidgetRender.of(Button.class, (draw, btn) -> {
+        RectView b = btn.layoutBounds();
+        float x = b.x();
+        float y = b.y();
+        float w = b.width();
+        float h = b.height();
+        if (w <= 0.0f || h <= 0.0f) return;
+
+        boolean enabled = btn.enabled();
+        boolean hovered = btn.hovered() && enabled;
+        boolean pressed = btn.pressed() && enabled;
+
+        if (pressed) {
+            draw.roundedRectFilled(x, y, w, h, 2.0f, BG_DROPDOWN_ITEM_PRESS);
+        } else if (hovered) {
+            draw.roundedRectFilled(x, y, w, h, 2.0f, SELECTION_BLUE);
+        }
+
+        boolean isChecked = (btn instanceof BreadcrumbMenuItem item) && item.isChecked();
+        float slotWidth = 24.0f;
+
+        if (isChecked) {
+            float boxSize = 12.0f;
+            float boxX = x + 6.0f;
+            float boxY = y + Math.max(0.0f, h - boxSize) * 0.5f;
+
+            // Голубой квадрат (#90C8F6)
+            ColorView boxBg = MutableColor.rgba255(144, 200, 246, 255);
+            draw.roundedRectFilled(boxX, boxY, boxSize, boxSize, 2.0f, boxBg);
+
+            // Тёмная галочка внутри квадрата (✓)
+            ColorView checkColor = MutableColor.rgba255(32, 32, 32, 255);
+            draw.pathClear();
+            draw.pathLineTo(boxX + 2.8f, boxY + 5.8f);
+            draw.pathLineTo(boxX + 4.8f, boxY + 8.4f);
+            draw.pathLineTo(boxX + 9.2f, boxY + 3.2f);
+            draw.pathStroke(checkColor, false, 1.3f);
+        }
+
+        ColorView textColor;
+        if (!enabled) {
+            textColor = TEXT_MUTED;
+        } else if (hovered || pressed) {
+            textColor = TEXT_BOLD;
+        } else {
+            textColor = TEXT_PRIMARY;
+        }
+
+        RichText rt = RichText.plain(btn.text());
+        float textX = x + slotWidth;
+        float contentWidth = Math.max(0.0f, w - (slotWidth + 8.0f));
+        float textHeight = TextEngine.measureTextHeight(draw.context(), rt);
+        float drawY = y + Math.max(0.0f, h - textHeight) * 0.5f;
+
+        draw.pushTextClip(textX, y, contentWidth, h);
+        try {
+            TextEngine.drawInline(draw, rt, textX, drawY, contentWidth, textHeight, Paint.fill(textColor));
+        } finally {
+            draw.popClip();
+        }
+    });
+
+    private EditorStyles() {
+    }
 
     public static void styleCheckbox(Checkbox checkbox) {
         checkbox.themeEnabled(false);
@@ -403,6 +602,10 @@ public final class EditorStyles {
         swatch.borderColor().set(BORDER_BUTTON);
     }
 
+    /**
+     * Стилизация всплывающего контекстного меню под тёмную тему Unity.
+     */
+
     public static Box separatorLine() {
         Box line = new Box();
         line.themeEnabled(false);
@@ -427,75 +630,6 @@ public final class EditorStyles {
         return lbl;
     }
 
-    /**
-     * Кастомный рендерер элементов контекстного меню в стиле Unity:
-     * - при наведении синяя подсветка SELECTION_BLUE и белый текст
-     * - при нажатии тёмно-синяя заливка BG_DROPDOWN_ITEM_PRESS
-     * - для отключённых элементов серый цвет TEXT_MUTED и отсутствие hover-фона
-     * - ровное выравнивание по левому краю с аккуратным отступом
-     */
-    public static final WidgetRender CONTEXT_MENU_ITEM_RENDERER = WidgetRender.of(Button.class, (draw, btn) -> {
-        RectView b = btn.layoutBounds();
-        float x = b.x();
-        float y = b.y();
-        float w = b.width();
-        float h = b.height();
-        if (w <= 0.0f || h <= 0.0f) return;
-
-        boolean enabled = btn.enabled();
-        boolean hovered = btn.hovered() && enabled;
-        boolean pressed = btn.pressed() && enabled;
-
-        if (pressed) {
-            draw.roundedRectFilled(x, y, w, h, 2.0f, BG_DROPDOWN_ITEM_PRESS);
-        } else if (hovered) {
-            draw.roundedRectFilled(x, y, w, h, 2.0f, SELECTION_BLUE);
-        }
-
-        ColorView textColor;
-        if (!enabled) {
-            textColor = TEXT_MUTED;
-        } else if (hovered || pressed) {
-            textColor = TEXT_BOLD;
-        } else {
-            textColor = TEXT_PRIMARY;
-        }
-
-        RichText rt = RichText.plain(btn.text());
-        float padX = 14.0f;
-
-        String shortcut = (btn instanceof UnityContextMenuItem item) ? item.shortcut() : null;
-        float shortcutWidth = 0.0f;
-        if (shortcut != null && !shortcut.isEmpty()) {
-            RichText srt = RichText.plain(shortcut);
-            shortcutWidth = TextEngine.measureLineWidth(draw.context(), srt) + 8.0f;
-            float sHeight = TextEngine.measureTextHeight(draw.context(), srt);
-            float sX = x + w - padX - (shortcutWidth - 8.0f);
-            float sY = y + Math.max(0.0f, h - sHeight) * 0.5f;
-            ColorView sColor = !enabled ? TEXT_MUTED : (hovered || pressed ? TEXT_BOLD : TEXT_MUTED);
-            TextEngine.drawInline(draw, srt, sX, sY, shortcutWidth - 8.0f, sHeight, Paint.fill(sColor));
-        }
-
-        if (btn instanceof UnityContextMenuItem item && item.icon != null) {
-            item.icon.draw(draw, x + 7.0f, y + (h - 11.0f) * 0.5f, 11.0f, textColor);
-            padX = 25.0f;
-        }
-
-        float contentWidth = Math.max(0.0f, w - padX * 2.0f - shortcutWidth);
-        float textHeight = TextEngine.measureTextHeight(draw.context(), rt);
-        float drawY = y + Math.max(0.0f, h - textHeight) * 0.5f;
-
-        draw.pushTextClip(x + padX, y, contentWidth, h);
-        try {
-            TextEngine.drawInline(draw, rt, x + padX, drawY, contentWidth, textHeight, Paint.fill(textColor));
-        } finally {
-            draw.popClip();
-        }
-    });
-
-    /**
-     * Стилизация всплывающего контекстного меню под тёмную тему Unity.
-     */
     /**
      * Стилизация TreeView под компактный и строгий вид иерархии / проекта Unity.
      */
@@ -528,31 +662,6 @@ public final class EditorStyles {
         menu.borderWidth(1.0f);
         menu.radius(3.0f);
         menu.padding(EdgeInsets.all(3.0f));
-    }
-
-    /**
-     * Добавление элемента контекстного меню с кастомным рендерером и размером.
-     */
-    public static class UnityContextMenuItem extends Button {
-        private String shortcut;
-        private dev.sixik.unigui.api.render.UiIcon icon;
-
-        public UnityContextMenuItem(String text) {
-            this(text, null);
-        }
-
-        public UnityContextMenuItem(String text, String shortcut) {
-            super(text);
-            this.shortcut = shortcut;
-        }
-
-        public String shortcut() {
-            return shortcut;
-        }
-
-        public void shortcut(String shortcut) {
-            this.shortcut = shortcut;
-        }
     }
 
     public static Button addContextMenuItem(ContextMenu menu, String text, String shortcut, boolean enabled, float menuWidth, Runnable action) {
@@ -627,192 +736,6 @@ public final class EditorStyles {
     }
 
     /**
-     * Сегментная кнопка пути в строке хлебных крошек Unity.
-     */
-    public static class BreadcrumbSegmentButton extends Button {
-        private boolean current;
-
-        public BreadcrumbSegmentButton(String text, boolean current) {
-            super(text);
-            this.current = current;
-            themeEnabled(false);
-            textPadding(4.0f, 2.0f);
-        }
-
-        public boolean isCurrent() {
-            return current;
-        }
-
-        public void setCurrent(boolean current) {
-            this.current = current;
-        }
-    }
-
-    /**
-     * Рендерер сегментов пути (хлебных крошек) в стиле Unity:
-     * - текущая папка выделяется более ярким шрифтом (TEXT_BOLD)
-     * - промежуточные папки отображаются цветом TEXT_PRIMARY
-     * - при наведении или нажатии отображается аккуратный закруглённый hover-фон
-     */
-    public static final WidgetRender BREADCRUMB_SEGMENT_RENDERER = WidgetRender.of(Button.class, (draw, btn) -> {
-        RectView b = btn.layoutBounds();
-        float x = b.x();
-        float y = b.y();
-        float w = b.width();
-        float h = b.height();
-        if (w <= 0.0f || h <= 0.0f) return;
-
-        boolean isCurrent = (btn instanceof BreadcrumbSegmentButton sb) && sb.isCurrent();
-
-        if (btn.pressed()) {
-            draw.roundedRectFilled(x, y + 1.0f, w, h - 2.0f, 2.0f, BG_DROPDOWN_ITEM_PRESS);
-        } else if (btn.hovered()) {
-            draw.roundedRectFilled(x, y + 1.0f, w, h - 2.0f, 2.0f, MutableColor.rgba(1.0f, 1.0f, 1.0f, 0.08f));
-        }
-
-        ColorView textColor;
-        if (isCurrent) {
-            textColor = TEXT_BOLD;
-        } else if (btn.hovered() || btn.pressed()) {
-            textColor = TEXT_BOLD;
-        } else {
-            textColor = TEXT_PRIMARY;
-        }
-
-        RichText rt = RichText.plain(btn.text());
-        float textWidth = TextEngine.measureLineWidth(draw.context(), rt);
-        float textHeight = TextEngine.measureTextHeight(draw.context(), rt);
-        float textX = x + Math.max(0.0f, w - textWidth) * 0.5f;
-        float textY = y + Math.max(0.0f, h - textHeight) * 0.5f;
-
-        draw.pushTextClip(x, y, w, h);
-        try {
-            TextEngine.drawInline(draw, rt, textX, textY, w, textHeight, Paint.fill(textColor));
-        } finally {
-            draw.popClip();
-        }
-    });
-
-    /**
-     * Рендерер кнопки-стрелочки шеврона (>) в хлебных крошках Unity:
-     * - процедурная стрелочка вправо правильных пропорций Unity
-     * - при наведении подсвечивается ярким цветом и полупрозрачным фоном
-     */
-    public static final WidgetRender BREADCRUMB_CHEVRON_RENDERER = WidgetRender.of(Button.class, (draw, btn) -> {
-        RectView b = btn.layoutBounds();
-        float x = b.x();
-        float y = b.y();
-        float w = b.width();
-        float h = b.height();
-        if (w <= 0.0f || h <= 0.0f) return;
-
-        if (btn.pressed()) {
-            draw.roundedRectFilled(x, y + 1.0f, w, h - 2.0f, 2.0f, BG_DROPDOWN_ITEM_PRESS);
-        } else if (btn.hovered()) {
-            draw.roundedRectFilled(x, y + 1.0f, w, h - 2.0f, 2.0f, MutableColor.rgba(1.0f, 1.0f, 1.0f, 0.08f));
-        }
-
-        ColorView chevronColor = (btn.hovered() || btn.pressed()) ? TEXT_BOLD : TEXT_MUTED;
-        float cx = x + w * 0.5f;
-        float cy = y + h * 0.5f;
-
-        draw.pathClear();
-        draw.pathLineTo(cx - 1.5f, cy - 3.5f);
-        draw.pathLineTo(cx + 2.0f, cy);
-        draw.pathLineTo(cx - 1.5f, cy + 3.5f);
-        draw.pathStroke(chevronColor, false, 1.4f);
-    });
-
-    /**
-     * Элемент выпадающего меню хлебных крошек с отметкой активной папки (галочка в голубом квадрате).
-     */
-    public static class BreadcrumbMenuItem extends Button {
-        private boolean checked;
-
-        public BreadcrumbMenuItem(String text, boolean checked) {
-            super(text);
-            this.checked = checked;
-        }
-
-        public boolean isChecked() {
-            return checked;
-        }
-
-        public void setChecked(boolean checked) {
-            this.checked = checked;
-        }
-    }
-
-    /**
-     * Рендерер элементов выпадающего меню хлебных крошек (Скриншот 2):
-     * - при наведении синяя подсветка SELECTION_BLUE
-     * - слева слот для чекбокса
-     * - если элемент выбран (находится на текущем пути), рисуется голубой квадратик (#90C8F6)
-     *   с тёмной галочкой внутри (✓)
-     */
-    public static final WidgetRender BREADCRUMB_DROPDOWN_ITEM_RENDERER = WidgetRender.of(Button.class, (draw, btn) -> {
-        RectView b = btn.layoutBounds();
-        float x = b.x();
-        float y = b.y();
-        float w = b.width();
-        float h = b.height();
-        if (w <= 0.0f || h <= 0.0f) return;
-
-        boolean enabled = btn.enabled();
-        boolean hovered = btn.hovered() && enabled;
-        boolean pressed = btn.pressed() && enabled;
-
-        if (pressed) {
-            draw.roundedRectFilled(x, y, w, h, 2.0f, BG_DROPDOWN_ITEM_PRESS);
-        } else if (hovered) {
-            draw.roundedRectFilled(x, y, w, h, 2.0f, SELECTION_BLUE);
-        }
-
-        boolean isChecked = (btn instanceof BreadcrumbMenuItem item) && item.isChecked();
-        float slotWidth = 24.0f;
-
-        if (isChecked) {
-            float boxSize = 12.0f;
-            float boxX = x + 6.0f;
-            float boxY = y + Math.max(0.0f, h - boxSize) * 0.5f;
-
-            // Голубой квадрат (#90C8F6)
-            ColorView boxBg = MutableColor.rgba255(144, 200, 246, 255);
-            draw.roundedRectFilled(boxX, boxY, boxSize, boxSize, 2.0f, boxBg);
-
-            // Тёмная галочка внутри квадрата (✓)
-            ColorView checkColor = MutableColor.rgba255(32, 32, 32, 255);
-            draw.pathClear();
-            draw.pathLineTo(boxX + 2.8f, boxY + 5.8f);
-            draw.pathLineTo(boxX + 4.8f, boxY + 8.4f);
-            draw.pathLineTo(boxX + 9.2f, boxY + 3.2f);
-            draw.pathStroke(checkColor, false, 1.3f);
-        }
-
-        ColorView textColor;
-        if (!enabled) {
-            textColor = TEXT_MUTED;
-        } else if (hovered || pressed) {
-            textColor = TEXT_BOLD;
-        } else {
-            textColor = TEXT_PRIMARY;
-        }
-
-        RichText rt = RichText.plain(btn.text());
-        float textX = x + slotWidth;
-        float contentWidth = Math.max(0.0f, w - (slotWidth + 8.0f));
-        float textHeight = TextEngine.measureTextHeight(draw.context(), rt);
-        float drawY = y + Math.max(0.0f, h - textHeight) * 0.5f;
-
-        draw.pushTextClip(textX, y, contentWidth, h);
-        try {
-            TextEngine.drawInline(draw, rt, textX, drawY, contentWidth, textHeight, Paint.fill(textColor));
-        } finally {
-            draw.popClip();
-        }
-    });
-
-    /**
      * Добавление элемента в выпадающее меню хлебных крошек.
      */
     public static Button addBreadcrumbDropdownItem(ContextMenu menu, String folderName, boolean isChecked, float menuWidth, Runnable action) {
@@ -826,8 +749,6 @@ public final class EditorStyles {
         btn.layout(style -> style.size(menuWidth, 20.0f).flexGrow(0.0f).flexShrink(0.0f));
         return btn;
     }
-
-    // ------------------------------------------------------------------ готовые элементы редактора
 
     /**
      * Поле поиска: то же поле ввода, но с лупой внутри, поэтому назначение понятно и без подписи.
@@ -855,24 +776,16 @@ public final class EditorStyles {
         return bar;
     }
 
-    /** Поле с лупой: значок рисуется поверх обычного поля и не мешает вводу. */
-    private static final class SearchBox extends dev.sixik.unigui.widgets.interaction.TextField {
-        @Override
-        public void render(dev.sixik.unigui.api.render.RenderContext context) {
-            super.render(context);
-            RectView b = layoutBounds();
-            float size = 11.0f;
-            EditorIcons.SEARCH.draw(new dev.sixik.unigui.api.render.DrawScope(context, transform(), b), b.x() + 5.0f,
-                    b.y() + (b.height() - size) * 0.5f, size, TEXT_MUTED);
-        }
-    }
-
-    /** @return текстовое поле в стиле Unity: низкое, тёмное, с тонкой рамкой */
+    /**
+     * @return текстовое поле в стиле Unity: низкое, тёмное, с тонкой рамкой
+     */
     public static dev.sixik.unigui.widgets.interaction.TextField textField() {
         dev.sixik.unigui.widgets.interaction.TextField field = new dev.sixik.unigui.widgets.interaction.TextField();
         styleTextInput(field);
         return field;
     }
+
+    // ------------------------------------------------------------------ готовые элементы редактора
 
     /**
      * @param text начальный текст
@@ -895,7 +808,9 @@ public final class EditorStyles {
         return button;
     }
 
-    /** @return выпадающий список в стиле Unity; пункты, добавленные позже, нужно стилизовать через {@link #restyle} */
+    /**
+     * @return выпадающий список в стиле Unity; пункты, добавленные позже, нужно стилизовать через {@link #restyle}
+     */
     public static ComboBox combo() {
         ComboBox combo = new ComboBox();
         styleComboBox(combo);
@@ -1040,5 +955,86 @@ public final class EditorStyles {
             styleScroll(scroll);
         }
         for (dev.sixik.unigui.api.widget.Widget child : root.children()) apply(child);
+    }
+
+    /**
+     * Добавление элемента контекстного меню с кастомным рендерером и размером.
+     */
+    public static class UnityContextMenuItem extends Button {
+        private String shortcut;
+        private dev.sixik.unigui.api.render.UiIcon icon;
+
+        public UnityContextMenuItem(String text) {
+            this(text, null);
+        }
+
+        public UnityContextMenuItem(String text, String shortcut) {
+            super(text);
+            this.shortcut = shortcut;
+        }
+
+        public String shortcut() {
+            return shortcut;
+        }
+
+        public void shortcut(String shortcut) {
+            this.shortcut = shortcut;
+        }
+    }
+
+    /**
+     * Сегментная кнопка пути в строке хлебных крошек Unity.
+     */
+    public static class BreadcrumbSegmentButton extends Button {
+        private boolean current;
+
+        public BreadcrumbSegmentButton(String text, boolean current) {
+            super(text);
+            this.current = current;
+            themeEnabled(false);
+            textPadding(4.0f, 2.0f);
+        }
+
+        public boolean isCurrent() {
+            return current;
+        }
+
+        public void setCurrent(boolean current) {
+            this.current = current;
+        }
+    }
+
+    /**
+     * Элемент выпадающего меню хлебных крошек с отметкой активной папки (галочка в голубом квадрате).
+     */
+    public static class BreadcrumbMenuItem extends Button {
+        private boolean checked;
+
+        public BreadcrumbMenuItem(String text, boolean checked) {
+            super(text);
+            this.checked = checked;
+        }
+
+        public boolean isChecked() {
+            return checked;
+        }
+
+        public void setChecked(boolean checked) {
+            this.checked = checked;
+        }
+    }
+
+    /**
+     * Поле с лупой: значок рисуется поверх обычного поля и не мешает вводу.
+     */
+    private static final class SearchBox extends dev.sixik.unigui.widgets.interaction.TextField {
+        @Override
+        public void render(dev.sixik.unigui.api.render.RenderContext context) {
+            super.render(context);
+            RectView b = layoutBounds();
+            float size = 11.0f;
+            EditorIcons.SEARCH.draw(new dev.sixik.unigui.api.render.DrawScope(context, transform(), b), b.x() + 5.0f,
+                    b.y() + (b.height() - size) * 0.5f, size, TEXT_MUTED);
+        }
     }
 }

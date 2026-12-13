@@ -29,6 +29,21 @@ final class CodePopup {
         popup.anchor(anchor).content(content).padding(EdgeInsets.all(2.0f)).offset(0.0f, 2.0f).closeOnOutsideClick(true);
     }
 
+    /**
+     * Рисует строку по центру высоты и обрезает её по ширине.
+     */
+    static void text(DrawScope draw, RichText text, float x, float y, float width, float height, ColorView color) {
+        if (width <= 0.0f || text.isEmpty()) return;
+        float own = TextEngine.measureTextHeight(draw.context(), text);
+        draw.pushTextClip(x, y, width, height);
+        try {
+            TextEngine.drawInline(draw, text, x, y + Math.max(0.0f, height - own) * 0.5f,
+                    TextEngine.measureLineWidth(draw.context(), text), own, Paint.fill(color));
+        } finally {
+            draw.popClip();
+        }
+    }
+
     Popup popup() {
         return popup;
     }
@@ -69,21 +84,6 @@ final class CodePopup {
         OverlayLayer previous = layer;
         layer = null;
         previous.removeOverlay(popup);
-    }
-
-    /**
-     * Рисует строку по центру высоты и обрезает её по ширине.
-     */
-    static void text(DrawScope draw, RichText text, float x, float y, float width, float height, ColorView color) {
-        if (width <= 0.0f || text.isEmpty()) return;
-        float own = TextEngine.measureTextHeight(draw.context(), text);
-        draw.pushTextClip(x, y, width, height);
-        try {
-            TextEngine.drawInline(draw, text, x, y + Math.max(0.0f, height - own) * 0.5f,
-                    TextEngine.measureLineWidth(draw.context(), text), own, Paint.fill(color));
-        } finally {
-            draw.popClip();
-        }
     }
 
     private static final class Anchor extends WidgetBase {

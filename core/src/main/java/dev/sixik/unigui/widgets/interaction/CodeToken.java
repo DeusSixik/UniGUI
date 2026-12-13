@@ -1,14 +1,12 @@
 package dev.sixik.unigui.widgets.interaction;
 
 import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
 import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
 import dev.sixik.unigui.api.docs.WikiSection;
 
-/** Syntax token range in UTF-16 text indexes. Boundaries must be code-point safe. */
+/**
+ * Syntax token range in UTF-16 text indexes. Boundaries must be code-point safe.
+ */
 @AiDoc(
         summary = "Immutable range token associating character indices with a TokenStyle.",
         purpose = "Represents a single highlighted syntax token range in source text.",

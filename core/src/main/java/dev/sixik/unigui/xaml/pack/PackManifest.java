@@ -49,13 +49,6 @@ public record PackManifest(String id, String version, String name, String descri
     }
 
     /**
-     * @return пространство имён пака; то же, что {@link #id()}
-     */
-    public String namespace() {
-        return id;
-    }
-
-    /**
      * Читает паспорт.
      *
      * @param text содержимое {@code pack.xaml}
@@ -80,15 +73,15 @@ public record PackManifest(String id, String version, String name, String descri
         for (UiProperty property : root.properties()) {
             boolean plain = property.name().namespace().isEmpty() || XamlNamespaces.isLanguage(property.name().namespace());
             if (property.owner() != null || !plain || !ATTRIBUTES.contains(property.name().local())
-                    || !(property.value() instanceof UiValue.Literal literal)) {
+                    || !(property.value() instanceof UiValue.Literal matchedLiteral1)) {
                 throw new XamlLoadException("Unknown attribute '" + property.displayName() + "' on <Pack>. Allowed: "
                         + ATTRIBUTES + ".", property.location(), null);
             }
             switch (property.name().local()) {
-                case "Id" -> id = literal.text().trim();
-                case "Version" -> version = literal.text().trim();
-                case "Name" -> name = literal.text().trim();
-                default -> description = literal.text().trim();
+                case "Id" -> id = matchedLiteral1.text().trim();
+                case "Version" -> version = matchedLiteral1.text().trim();
+                case "Name" -> name = matchedLiteral1.text().trim();
+                default -> description = matchedLiteral1.text().trim();
             }
         }
         try {
@@ -102,6 +95,13 @@ public record PackManifest(String id, String version, String name, String descri
 
     private static String escape(String text) {
         return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
+    }
+
+    /**
+     * @return пространство имён пака; то же, что {@link #id()}
+     */
+    public String namespace() {
+        return id;
     }
 
     /**

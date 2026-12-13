@@ -96,64 +96,25 @@ public final class ParamType {
     private ParamType list;
     private ParamType set;
 
-    /**
-     * Сколько значений держит тип и как они хранятся: одно, список, множество или словарь.
-     */
-    public enum Container {
-        /**
-         * Одно значение.
-         */
-        SINGLE,
-        /**
-         * Список: порядок и повторы сохраняются.
-         */
-        LIST,
-        /**
-         * Множество: каждое значение встречается один раз.
-         */
-        SET,
-        /**
-         * Словарь: значение находится по ключу.
-         */
-        MAP
-    }
-
     private ParamType(String name, ValueConverter<?> converter, Object defaultValue, StructType structType) {
         this(name, converter, defaultValue, structType, Container.SINGLE, null, null);
+    }
+
+    private ParamType(String name, ValueConverter<?> converter, Object defaultValue, StructType structType,
+                      Container container, ParamType key, ParamType element) {
+        this.container = container;
+        this.key = key;
+        this.element = element;
+        this.name = name;
+        this.converter = converter;
+        this.defaultValue = defaultValue;
+        this.structType = structType;
     }
 
     private static ValueConverter<?> reference() {
         return ValueConverter.of(ComponentInstance.class, ValueKind.STRING, text -> {
             throw new IllegalArgumentException("A widget reference cannot be set from text; pass it from a graph");
         });
-    }
-
-    /**
-     * Тип списка с элементами этого типа: {@code list:string}, {@code list:struct:Item}. Значение — неизменяемый
-     * {@link java.util.List}; граф меняет список, создавая новый.
-     *
-     * @return тип списка; у одного типа он один и тот же
-     */
-    public synchronized ParamType list() {
-        if (list == null) {
-            list = new ParamType(LIST + name, container(java.util.List.class, "list"), java.util.List.of(), null,
-                    Container.LIST, null, this);
-        }
-        return list;
-    }
-
-    /**
-     * Тип множества с элементами этого типа: {@code set:string}. Значение — неизменяемое {@link java.util.Set},
-     * которое помнит порядок добавления.
-     *
-     * @return тип множества; у одного типа он один и тот же
-     */
-    public synchronized ParamType set() {
-        if (set == null) {
-            set = new ParamType(SET + name, container(java.util.Set.class, "set"), java.util.Set.of(), null,
-                    Container.SET, null, this);
-        }
-        return set;
     }
 
     /**
@@ -180,47 +141,11 @@ public final class ParamType {
         });
     }
 
-    private boolean isKey() {
-        return this == STRING || this == INT || this == LONG || this == FLOAT || this == DOUBLE || this == BOOL;
-    }
-
     /**
      * @return имена типов, которые могут быть ключами словаря
      */
     public static java.util.List<String> keyNames() {
         return BY_NAME.values().stream().filter(ParamType::isKey).map(ParamType::name).toList();
-    }
-
-    /**
-     * @return как тип хранит значения
-     */
-    public Container container() {
-        return container;
-    }
-
-    /**
-     * @return тип элемента списка или множества, тип значения словаря; у остальных типов {@code null}
-     */
-    public ParamType element() {
-        return element;
-    }
-
-    /**
-     * @return тип ключа, если это словарь, иначе {@code null}
-     */
-    public ParamType key() {
-        return key;
-    }
-
-    private ParamType(String name, ValueConverter<?> converter, Object defaultValue, StructType structType,
-                      Container container, ParamType key, ParamType element) {
-        this.container = container;
-        this.key = key;
-        this.element = element;
-        this.name = name;
-        this.converter = converter;
-        this.defaultValue = defaultValue;
-        this.structType = structType;
     }
 
     /**
@@ -364,6 +289,74 @@ public final class ParamType {
         return String.valueOf(value);
     }
 
+    private static Map<String, Object> recordFields(Object record) {
+        Map<String, Object> fields = new LinkedHashMap<>();
+        for (java.lang.reflect.RecordComponent component : record.getClass().getRecordComponents()) {
+            try {
+                java.lang.reflect.Method accessor = component.getAccessor();
+                accessor.trySetAccessible();
+                fields.put(component.getName(), accessor.invoke(record));
+            } catch (ReflectiveOperationException failure) {
+                throw new IllegalArgumentException("Cannot read " + record.getClass().getSimpleName() + "."
+                        + component.getName() + ": " + failure.getMessage(), failure);
+            }
+        }
+        return fields;
+    }
+
+    /**
+     * Тип списка с элементами этого типа: {@code list:string}, {@code list:struct:Item}. Значение — неизменяемый
+     * {@link java.util.List}; граф меняет список, создавая новый.
+     *
+     * @return тип списка; у одного типа он один и тот же
+     */
+    public synchronized ParamType list() {
+        if (list == null) {
+            list = new ParamType(LIST + name, container(java.util.List.class, "list"), java.util.List.of(), null,
+                    Container.LIST, null, this);
+        }
+        return list;
+    }
+
+    /**
+     * Тип множества с элементами этого типа: {@code set:string}. Значение — неизменяемое {@link java.util.Set},
+     * которое помнит порядок добавления.
+     *
+     * @return тип множества; у одного типа он один и тот же
+     */
+    public synchronized ParamType set() {
+        if (set == null) {
+            set = new ParamType(SET + name, container(java.util.Set.class, "set"), java.util.Set.of(), null,
+                    Container.SET, null, this);
+        }
+        return set;
+    }
+
+    private boolean isKey() {
+        return this == STRING || this == INT || this == LONG || this == FLOAT || this == DOUBLE || this == BOOL;
+    }
+
+    /**
+     * @return как тип хранит значения
+     */
+    public Container container() {
+        return container;
+    }
+
+    /**
+     * @return тип элемента списка или множества, тип значения словаря; у остальных типов {@code null}
+     */
+    public ParamType element() {
+        return element;
+    }
+
+    /**
+     * @return тип ключа, если это словарь, иначе {@code null}
+     */
+    public ParamType key() {
+        return key;
+    }
+
     /**
      * @return описание структуры для типов {@code struct:Имя}, иначе {@code null}
      */
@@ -451,6 +444,13 @@ public final class ParamType {
         if (type.isInstance(value)) return value;
         if (type == Widget.class && value instanceof ComponentInstance made) return made.widget();
         if (structType != null) {
+            // Значения из Java: поля по именам картой или своим record с теми же полями.
+            if (value instanceof Map<?, ?> fields) {
+                Map<String, Object> named = new LinkedHashMap<>();
+                fields.forEach((field, fieldValue) -> named.put(String.valueOf(field), fieldValue));
+                return structType.create(Args.of(named));
+            }
+            if (value.getClass().isRecord()) return structType.create(Args.of(recordFields(value)));
             throw new IllegalArgumentException("Expected " + name + " but got " + value.getClass().getSimpleName());
         }
         if (value instanceof Number number) {
@@ -484,5 +484,27 @@ public final class ParamType {
     @Override
     public String toString() {
         return name;
+    }
+
+    /**
+     * Сколько значений держит тип и как они хранятся: одно, список, множество или словарь.
+     */
+    public enum Container {
+        /**
+         * Одно значение.
+         */
+        SINGLE,
+        /**
+         * Список: порядок и повторы сохраняются.
+         */
+        LIST,
+        /**
+         * Множество: каждое значение встречается один раз.
+         */
+        SET,
+        /**
+         * Словарь: значение находится по ключу.
+         */
+        MAP
     }
 }

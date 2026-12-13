@@ -15,44 +15,6 @@ import java.util.function.Function;
  * {@link EditorContext}.</p>
  */
 public interface EditorPanel {
-    /** @return стабильный идентификатор; на него ссылаются раскладки */
-    String id();
-
-    /** @return заголовок вкладки и пункта меню Window */
-    String title();
-
-    /**
-     * Создаёт содержимое. Вызывается один раз при сборке редактора; панель подписывается на события контекста здесь.
-     *
-     * @param context общие службы редактора
-     * @return корневой виджет панели
-     */
-    Widget create(EditorContext context);
-
-    /** @return иконка вкладки */
-    default UiIcon icon() {
-        return UiIcon.NONE;
-    }
-
-    /** @return область, в которую панель попадает при открытии через меню Window */
-    default EditorWorkspace.Slot slot() {
-        return EditorWorkspace.Slot.CENTER;
-    }
-
-    /**
-     * Доля окна, которую панель занимает, когда открывается в боковой или нижней области отдельно от других.
-     *
-     * @return число от 0 до 1
-     */
-    default float share() {
-        return 0.25f;
-    }
-
-    /** @return {@code true}, если панель можно закрыть */
-    default boolean closable() {
-        return true;
-    }
-
     /**
      * Короткая запись панели из лямбды.
      *
@@ -88,5 +50,53 @@ public interface EditorPanel {
                 return slot;
             }
         };
+    }
+
+    /**
+     * @return стабильный идентификатор; на него ссылаются раскладки
+     */
+    String id();
+
+    /**
+     * @return заголовок вкладки и пункта меню Window
+     */
+    String title();
+
+    /**
+     * Создаёт содержимое. Вызывается один раз при сборке редактора; панель подписывается на события контекста здесь.
+     *
+     * @param context общие службы редактора
+     * @return корневой виджет панели
+     */
+    Widget create(EditorContext context);
+
+    /**
+     * @return иконка вкладки
+     */
+    default UiIcon icon() {
+        return UiIcon.NONE;
+    }
+
+    /**
+     * @return область, в которую панель попадает при открытии через меню Window
+     */
+    default EditorWorkspace.Slot slot() {
+        return EditorWorkspace.Slot.CENTER;
+    }
+
+    /**
+     * Доля окна, которую панель занимает, когда открывается в боковой или нижней области отдельно от других.
+     *
+     * @return число от 0 до 1
+     */
+    default float share() {
+        return 0.25f;
+    }
+
+    /**
+     * @return {@code true}, если панель можно закрыть
+     */
+    default boolean closable() {
+        return true;
     }
 }

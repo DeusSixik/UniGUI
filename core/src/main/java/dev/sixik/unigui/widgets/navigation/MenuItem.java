@@ -1,22 +1,16 @@
 package dev.sixik.unigui.widgets.navigation;
 
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.editor.CommandManager;
 import dev.sixik.unigui.api.editor.EditorCommand;
 
 import java.util.Optional;
 import java.util.Set;
 
-/** Lightweight menu item model used by {@link MenuBar}. */
+/**
+ * Lightweight menu item model used by {@link MenuBar}.
+ */
 @AiDoc(summary = "Menu item model representing an action, command, visual separator, or cascading submenu.")
 @WikiPage(
         title = "MenuItem",
@@ -60,7 +54,7 @@ public final class MenuItem {
         this.kind = kind == null ? Kind.ACTION : kind;
     }
 
-        @AiDoc(summary = "Creates an action menu item with display label and click callback.")
+    @AiDoc(summary = "Creates an action menu item with display label and click callback.")
     @WikiMethod(summary = "<key:menu.item.method.actionCreate>")
     @WikiReturn("<key:menu.item.return.menuItem>")
     public static MenuItem action(
@@ -72,7 +66,7 @@ public final class MenuItem {
         return new MenuItem(Kind.ACTION).label(label).action(action);
     }
 
-        @AiDoc(summary = "Creates a command menu item linked to an editor command identifier.")
+    @AiDoc(summary = "Creates a command menu item linked to an editor command identifier.")
     @WikiMethod(summary = "<key:menu.item.method.commandCreate>")
     @WikiReturn("<key:menu.item.return.menuItem>")
     public static MenuItem command(
@@ -82,7 +76,7 @@ public final class MenuItem {
         return new MenuItem(Kind.COMMAND).commandId(commandId);
     }
 
-        @AiDoc(summary = "Creates a command menu item with an explicit custom label.")
+    @AiDoc(summary = "Creates a command menu item with an explicit custom label.")
     @WikiMethod(summary = "<key:menu.item.method.commandLabelCreate>")
     @WikiReturn("<key:menu.item.return.menuItem>")
     public static MenuItem command(
@@ -94,14 +88,14 @@ public final class MenuItem {
         return command(commandId).label(label);
     }
 
-        @AiDoc(summary = "Creates a visual divider separator item.")
+    @AiDoc(summary = "Creates a visual divider separator item.")
     @WikiMethod(summary = "<key:menu.item.method.separatorCreate>")
     @WikiReturn("<key:menu.item.return.menuItem>")
     public static MenuItem separator() {
         return new MenuItem(Kind.SEPARATOR).enabled(false);
     }
 
-        @AiDoc(summary = "Creates a cascading submenu item.")
+    @AiDoc(summary = "Creates a cascading submenu item.")
     @WikiMethod(summary = "<key:menu.item.method.submenuCreate>")
     @WikiReturn("<key:menu.item.return.menuItem>")
     public static MenuItem submenu(
@@ -111,21 +105,25 @@ public final class MenuItem {
         return new MenuItem(Kind.SUBMENU).menu(submenu);
     }
 
-        @AiDoc(summary = "Returns the kind of this menu item (ACTION, COMMAND, SEPARATOR, SUBMENU).")
+    private static String normalizeText(String text) {
+        return text == null ? "" : text.trim();
+    }
+
+    @AiDoc(summary = "Returns the kind of this menu item (ACTION, COMMAND, SEPARATOR, SUBMENU).")
     @WikiMethod(summary = "<key:menu.item.method.kind>")
     @WikiReturn("<key:menu.item.return.kind>")
     public Kind kind() {
         return kind;
     }
 
-        @AiDoc(summary = "Returns the item display label text.")
+    @AiDoc(summary = "Returns the item display label text.")
     @WikiMethod(summary = "<key:menu.item.method.labelGet>")
     @WikiReturn("<key:menu.item.return.label>")
     public String label() {
         return label;
     }
 
-        @AiDoc(summary = "Sets the item display label text.")
+    @AiDoc(summary = "Sets the item display label text.")
     @WikiMethod(summary = "<key:menu.item.method.labelSet>")
     @WikiReturn("<key:menu.item.return.this>")
     public MenuItem label(
@@ -136,14 +134,14 @@ public final class MenuItem {
         return this;
     }
 
-        @AiDoc(summary = "Returns the linked editor command identifier.")
+    @AiDoc(summary = "Returns the linked editor command identifier.")
     @WikiMethod(summary = "<key:menu.item.method.commandIdGet>")
     @WikiReturn("<key:menu.item.return.commandId>")
     public String commandId() {
         return commandId;
     }
 
-        @AiDoc(summary = "Sets the linked editor command identifier.")
+    @AiDoc(summary = "Sets the linked editor command identifier.")
     @WikiMethod(summary = "<key:menu.item.method.commandIdSet>")
     @WikiReturn("<key:menu.item.return.this>")
     public MenuItem commandId(
@@ -154,14 +152,14 @@ public final class MenuItem {
         return this;
     }
 
-        @AiDoc(summary = "Returns the callback runnable executed when this item is clicked.")
+    @AiDoc(summary = "Returns the callback runnable executed when this item is clicked.")
     @WikiMethod(summary = "<key:menu.item.method.actionGet>")
     @WikiReturn("<key:menu.item.return.action>")
     public Runnable action() {
         return action;
     }
 
-        @AiDoc(summary = "Sets the callback runnable executed when this item is clicked.")
+    @AiDoc(summary = "Sets the callback runnable executed when this item is clicked.")
     @WikiMethod(summary = "<key:menu.item.method.actionSet>")
     @WikiReturn("<key:menu.item.return.this>")
     public MenuItem action(
@@ -172,14 +170,14 @@ public final class MenuItem {
         return this;
     }
 
-        @AiDoc(summary = "Returns the nested submenu, or null if not a submenu item.")
+    @AiDoc(summary = "Returns the nested submenu, or null if not a submenu item.")
     @WikiMethod(summary = "<key:menu.item.method.submenuGet>")
     @WikiReturn("<key:menu.item.return.submenu>")
     public Menu submenu() {
         return submenu;
     }
 
-        @AiDoc(summary = "Sets the nested submenu container.")
+    @AiDoc(summary = "Sets the nested submenu container.")
     @WikiMethod(summary = "<key:menu.item.method.submenuSet>")
     @WikiReturn("<key:menu.item.return.this>")
     public MenuItem menu(
@@ -190,14 +188,14 @@ public final class MenuItem {
         return this;
     }
 
-        @AiDoc(summary = "Returns true if this item is interactive and clickable.")
+    @AiDoc(summary = "Returns true if this item is interactive and clickable.")
     @WikiMethod(summary = "<key:menu.item.method.enabledGet>")
     @WikiReturn("<key:menu.item.return.enabled>")
     public boolean enabled() {
         return enabled;
     }
 
-        @AiDoc(summary = "Sets whether this item is interactive and clickable.")
+    @AiDoc(summary = "Sets whether this item is interactive and clickable.")
     @WikiMethod(summary = "<key:menu.item.method.enabledSet>")
     @WikiReturn("<key:menu.item.return.this>")
     public MenuItem enabled(
@@ -208,14 +206,14 @@ public final class MenuItem {
         return this;
     }
 
-        @AiDoc(summary = "Returns true if this item displays a checkmark indicator.")
+    @AiDoc(summary = "Returns true if this item displays a checkmark indicator.")
     @WikiMethod(summary = "<key:menu.item.method.checkedGet>")
     @WikiReturn("<key:menu.item.return.checked>")
     public boolean checked() {
         return checked;
     }
 
-        @AiDoc(summary = "Sets whether this item displays a checkmark indicator.")
+    @AiDoc(summary = "Sets whether this item displays a checkmark indicator.")
     @WikiMethod(summary = "<key:menu.item.method.checkedSet>")
     @WikiReturn("<key:menu.item.return.this>")
     public MenuItem checked(
@@ -226,14 +224,14 @@ public final class MenuItem {
         return this;
     }
 
-        @AiDoc(summary = "Returns the shortcut key combination display text.")
+    @AiDoc(summary = "Returns the shortcut key combination display text.")
     @WikiMethod(summary = "<key:menu.item.method.shortcutTextGet>")
     @WikiReturn("<key:menu.item.return.shortcutText>")
     public String shortcutText() {
         return shortcutText;
     }
 
-        @AiDoc(summary = "Sets the shortcut key combination display text.")
+    @AiDoc(summary = "Sets the shortcut key combination display text.")
     @WikiMethod(summary = "<key:menu.item.method.shortcutTextSet>")
     @WikiReturn("<key:menu.item.return.this>")
     public MenuItem shortcutText(
@@ -327,10 +325,6 @@ public final class MenuItem {
     private Optional<EditorCommand> command(CommandManager manager) {
         if (manager == null || commandId.isEmpty()) return Optional.empty();
         return manager.command(commandId);
-    }
-
-    private static String normalizeText(String text) {
-        return text == null ? "" : text.trim();
     }
 
     public enum Kind {

@@ -26,6 +26,14 @@ class EditorSnapshotsTest {
     @org.junit.jupiter.api.io.TempDir
     static Path config;
 
+    /** Каждый снимок начинает с чистых настроек игрока: вид, запомненный одним тестом, не должен попасть в другой. */
+    @org.junit.jupiter.api.BeforeEach
+    void freshEditorSettings() throws IOException {
+        Path settings = dev.sixik.unigui.xaml.pack.PackLibrary.open(config).settingsFile();
+        dev.sixik.unigui.editor.ui.EditorSettings.forget(settings);
+        Files.deleteIfExists(settings);
+    }
+
     private static final float WIDTH = 1036.0f;
     private static final float HEIGHT = 550.0f;
     private static final float SCALE = 2.0f;
@@ -294,6 +302,88 @@ class EditorSnapshotsTest {
         renderer.write(OUT.resolve("delete-used.png"));
     }
 
+    /** Экран мода: члены из Java в My Blueprint с замком, их детали, а в предпросмотре — образцы данных. */
+    @Test
+    void modScreen() throws Exception {
+        try (AutoCloseable registration = dev.sixik.unigui.xaml.pack.UiMods.register(
+                dev.sixik.unigui.xaml.component.UiContract.screen("modsnap:shop")
+                        .param("Balance", "int", "100", "Coins of the player")
+                        .param("Title", "string", "Shop", "Caption of the window")
+                        .var("Selected", "string", null, "Product chosen by the player")
+                        .event("BalanceChanged", dev.sixik.unigui.xaml.component.Contract.Direction.IN)
+                        .function("Buy", f -> f.input("title", "string").description("Sends the purchase to the server"))
+                        .function("PriceText", f -> f.input("price", "int").output("text", "string").pure().overridable())
+                        .sample("Balance", 42)
+                        .build())) {
+            dev.sixik.unigui.xaml.project.Project project = dev.sixik.unigui.xaml.project.Project.create(
+                    new dev.sixik.unigui.xaml.pack.PackManifest("modsnap", "1", "Shop", ""));
+            project.createScreen("shop");
+            project.session("screens/shop.xaml").replaceText("""
+                    <VBox id="root" spacing="6" padding="10">
+                      <Label id="title" text="{Param Title}"/>
+                      <Label id="balance" text="{Param Balance}"/>
+                    </VBox>
+                    """);
+            DocumentEditor editor = UiEditor.project(project, null, null);
+            SnapshotRenderer renderer = new SnapshotRenderer(editor.root(), WIDTH, HEIGHT, SCALE);
+            renderer.settle(3);
+            for (String id : new String[]{"content.folder.screens/", "content.file.screens/shop.xaml", "content.file.screens/shop.xaml"}) {
+                ((dev.sixik.unigui.widgets.interaction.Button) byId(editor.root(), id)).click();
+                renderer.settle(2);
+            }
+            renderer.settle(3);
+            renderer.write(OUT.resolve("mod-screen.png"));
+            ((dev.sixik.unigui.widgets.interaction.Button) byId(editor.root(), "toolbar.mode.Graph")).click();
+            renderer.settle(3);
+            ((dev.sixik.unigui.widgets.interaction.Button) byId(editor.root(), "entry.Param.Balance")).click();
+            renderer.settle(3);
+            renderer.write(OUT.resolve("mod-contract.png"));
+            ((dev.sixik.unigui.widgets.interaction.Button) byId(editor.root(), "entry.Native.PriceText")).click();
+            renderer.settle(3);
+            renderer.write(OUT.resolve("mod-function.png"));
+        }
+    }
+
+    /** Библиотека редактора: проекты, пак без проекта и пример. */
+    @Test
+    void library(@org.junit.jupiter.api.io.TempDir Path own) throws Exception {
+        var library = dev.sixik.unigui.xaml.pack.PackLibrary.open(own);
+        library.createProject(new dev.sixik.unigui.xaml.pack.PackManifest("my_hud", "1.2", "My HUD", "Health and hunger bars"));
+        library.createProject(new dev.sixik.unigui.xaml.pack.PackManifest("shop_ui", "1.0", "Shop", ""));
+        var shared = dev.sixik.unigui.xaml.project.Project.create(
+                new dev.sixik.unigui.xaml.pack.PackManifest("quests", "2.0", "Quest book", "Sent by a friend"));
+        shared.createScreen("book");
+        java.nio.file.Files.createDirectories(library.packs());
+        java.nio.file.Files.write(library.packs().resolve("quests.zip"), shared.toArchive());
+        Widget root = UiEditorScreen.createLibraryScreen(own).root();
+        SnapshotRenderer renderer = new SnapshotRenderer(root, WIDTH, HEIGHT, SCALE);
+        renderer.settle(4);
+        renderer.write(OUT.resolve("library.png"));
+        ((dev.sixik.unigui.widgets.interaction.Button) byId(root, "browser.remove.shop_ui")).click();
+        renderer.settle(4);
+        renderer.write(OUT.resolve("library-remove.png"));
+    }
+
+    /** Проект поверх пака мода: файлы мода отмечены MOD, изменённые — EDITED, свои — без отметки. */
+    @Test
+    void modDefaults() throws Exception {
+        var modPack = dev.sixik.unigui.xaml.pack.AssetPack.read(new dev.sixik.unigui.xaml.pack.AssetPackWriter(
+                new dev.sixik.unigui.xaml.pack.PackManifest("sdm_shop", "1", "Shop", ""))
+                .add("screens/shop.xaml", "<VBox><Label text=\"Shop\"/></VBox>")
+                .add("screens/cart.xaml", "<VBox><Label text=\"Cart\"/></VBox>")
+                .add("screens/history.xaml", "<VBox/>").toBytes());
+        var project = dev.sixik.unigui.xaml.project.Project.of(modPack);
+        project.defaults(modPack);
+        project.session("screens/cart.xaml").replaceText("<VBox><Label text=\"My cart\"/></VBox>");
+        project.createScreen("bonus");
+        DocumentEditor editor = UiEditor.project(project, null, null);
+        SnapshotRenderer renderer = new SnapshotRenderer(editor.root(), WIDTH, HEIGHT, SCALE);
+        renderer.settle(3);
+        ((dev.sixik.unigui.widgets.interaction.Button) byId(editor.root(), "content.folder.screens/")).click();
+        renderer.settle(3);
+        renderer.write(OUT.resolve("mod-defaults.png"));
+    }
+
     /** Три вкладки: у структуры свой режим, а изменённые документы отмечены точкой. */
     @Test
     void projectStruct() throws IOException {
@@ -361,6 +451,32 @@ class EditorSnapshotsTest {
                 480.0f, 220.0f));
         renderer.settle(4);
         renderer.write(OUT.resolve("wire-palette.png"));
+    }
+
+    /** Новая переменная сразу переименовывается: поле ввода высотой в строку. */
+    @Test
+    void contractRename() throws IOException {
+        Widget root = UiEditorScreen.createProjectScreen(config).root();
+        SnapshotRenderer renderer = new SnapshotRenderer(root, WIDTH, HEIGHT, SCALE);
+        renderer.settle(3);
+        for (String id : new String[]{"content.folder.screens/", "content.file.screens/shop.xaml", "content.file.screens/shop.xaml",
+                "toolbar.mode.Graph", "add.Var"}) {
+            ((dev.sixik.unigui.widgets.interaction.Button) byId(root, id)).click();
+            renderer.settle(4);
+        }
+        renderer.write(OUT.resolve("contract-rename.png"));
+
+        var project = dev.sixik.unigui.xaml.project.Project.create(new dev.sixik.unigui.xaml.pack.PackManifest("fx", "1", "FX", ""));
+        project.createScreen("main");
+        DocumentEditor editor = UiEditor.project(project, null, null);
+        SnapshotRenderer small = new SnapshotRenderer(editor.root(), WIDTH, HEIGHT, SCALE);
+        small.settle(3);
+        for (String id : new String[]{"content.folder.screens/", "content.file.screens/main.xaml", "content.file.screens/main.xaml",
+                "toolbar.mode.Graph", "add.Var"}) {
+            ((dev.sixik.unigui.widgets.interaction.Button) byId(editor.root(), id)).click();
+            small.settle(4);
+        }
+        small.write(OUT.resolve("contract-rename-small.png"));
     }
 
     /** Граф магазина один к одному: выбранная группа, затем палитра и меню ноды по правой кнопке. */
@@ -1290,6 +1406,326 @@ class EditorSnapshotsTest {
     void projectWithoutDocuments() throws IOException {
         DocumentEditor editor = UiEditor.project(UiEditorScreen.sampleProject(), null, null);
         snap(editor.root(), "project-start");
+    }
+
+    /** Граф шейдера в своей вкладке: настройки слева, полотно, предпросмотр с кодом справа. */
+    @Test
+    void shaderGraph() throws IOException {
+        var project = dev.sixik.unigui.xaml.project.Project.create(new dev.sixik.unigui.xaml.pack.PackManifest("fx", "1", "FX", ""));
+        project.createScreen("main");
+        project.createShaderGraphIn("shaders/", "glow", dev.sixik.unigui.xaml.shader.ShaderTargets.find("ui.background").orElseThrow());
+        project.session("shaders/glow.shadergraph").replaceText("""
+                <ShaderGraph x:Name="glow" Target="ui.background" Version="150" Fallback="#203040FF" xmlns:x="https://unigui.dev/xaml">
+                  <ShaderGraph.Parameters>
+                    <Parameter Name="Tint" Type="color" Default="#66CCFFFF"/>
+                    <Parameter Name="Speed" Type="float" Default="1"/>
+                  </ShaderGraph.Parameters>
+                  <ShaderGraph.Graph>
+                    <Node Id="time" Type="Input.Time" X="-560" Y="0"/>
+                    <Node Id="speed" Type="Parameter.Speed" X="-560" Y="60"/>
+                    <Node Id="scroll" Type="Math.Multiply" X="-400" Y="20"/>
+                    <Node Id="tile" Type="UV.TilingOffset" tiling="4" X="-240" Y="20"/>
+                    <Node Id="noise" Type="Procedural.Noise" Kind="gradient" scale="3" X="-60" Y="20"/>
+                    <Node Id="tint" Type="Parameter.Tint" X="-60" Y="-80"/>
+                    <Node Id="tinted" Type="Math.Multiply" X="140" Y="-40"/>
+                    <Node Id="box" Type="SDF.RoundedRectangle" radius="6" X="-60" Y="160"/>
+                    <Node Id="fill" Type="SDF.Fill" X="140" Y="160"/>
+                    <Node Id="cut" Type="Texture.Sample" X="140" Y="260"/>
+                    <Node Id="paint" Type="Color.SetAlpha" X="330" Y="40"/>
+                    <Node Id="Output" Type="Output" X="500" Y="40"/>
+                    <Wire From="time.value" To="scroll.a"/>
+                    <Wire From="speed.value" To="scroll.b"/>
+                    <Wire From="scroll.result" To="tile.offset"/>
+                    <Wire From="tile.out" To="noise.uv"/>
+                    <Wire From="tint.value" To="tinted.a"/>
+                    <Wire From="noise.out" To="tinted.b"/>
+                    <Wire From="tinted.result" To="paint.rgb"/>
+                    <Wire From="box.distance" To="fill.distance"/>
+                    <Wire From="fill.mask" To="paint.alpha"/>
+                    <Wire From="paint.out" To="Output.Color"/>
+                  </ShaderGraph.Graph>
+                </ShaderGraph>
+                """);
+        DocumentEditor editor = UiEditor.project(project, null, null);
+        snap(editor.root(), "shader-graph", "content.folder.shaders/", "content.file.shaders/glow.shadergraph",
+                "content.file.shaders/glow.shadergraph");
+    }
+
+    private static dev.sixik.unigui.widgets.graph.NodeGraph graphWith(Widget widget, String item) {
+        if (widget instanceof dev.sixik.unigui.widgets.graph.NodeGraph graph && graph.item(item) != null) return graph;
+        for (Widget child : widget.children()) {
+            var found = graphWith(child, item);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    /** Провод из vec2, отпущенный на пустом месте: палитра предлагает ноды, которые его примут. */
+    @Test
+    void shaderWirePalette() throws IOException {
+        var project = dev.sixik.unigui.xaml.project.Project.create(new dev.sixik.unigui.xaml.pack.PackManifest("fx", "1", "FX", ""));
+        project.createScreen("main");
+        project.createShaderGraphIn("shaders/", "glow", dev.sixik.unigui.xaml.shader.ShaderTargets.find("ui.background").orElseThrow());
+        project.session("shaders/glow.shadergraph").replaceText("""
+                <ShaderGraph x:Name="glow" Target="ui.background" Version="150" xmlns:x="https://unigui.dev/xaml">
+                  <ShaderGraph.Graph>
+                    <Node Id="uv" Type="Input.UV" X="-300" Y="0"/>
+                    <Node Id="Output" Type="Output" X="200" Y="0"/>
+                  </ShaderGraph.Graph>
+                </ShaderGraph>
+                """);
+        DocumentEditor editor = UiEditor.project(project, null, null);
+        SnapshotRenderer renderer = new SnapshotRenderer(editor.root(), WIDTH, HEIGHT, SCALE);
+        renderer.settle(3);
+        for (String id : java.util.List.of("content.folder.shaders/", "content.file.shaders/glow.shadergraph",
+                "content.file.shaders/glow.shadergraph")) {
+            ((dev.sixik.unigui.widgets.interaction.Button) byId(editor.root(), id)).click();
+            renderer.settle(2);
+        }
+        var graph = graphWith(editor.root(), "uv");
+        org.junit.jupiter.api.Assertions.assertNotNull(graph);
+        var bounds = graph.layoutBounds();
+        assertTrue(graph.openNodePaletteFromPort(new dev.sixik.unigui.widgets.graph.NodeGraphPortRef("uv", "value"),
+                bounds.x() + bounds.width() * 0.45f, bounds.y() + 60.0f));
+        renderer.settle(3);
+        Path file = OUT.resolve("shader-wire-palette.png");
+        renderer.write(file);
+        assertTrue(Files.size(file) > 0);
+    }
+
+    /** Пины с ассетом на нодах: поле картинки и шейдера по размеру пина. */
+    @Test
+    void assetPins() throws IOException {
+        var project = dev.sixik.unigui.xaml.project.Project.create(new dev.sixik.unigui.xaml.pack.PackManifest("fx", "1", "FX", ""));
+        project.createScreen("main");
+        project.createShaderGraphIn("shaders/", "glow", dev.sixik.unigui.xaml.shader.ShaderTargets.find("ui.background").orElseThrow());
+        project.createComponent("Card");
+        project.session("components/card.xaml").replaceText("""
+                <Component xmlns:x="https://unigui.dev/xaml" x:Name="Card">
+                    <Component.Contract>
+                        <Var Name="Look" Type="shader" Default="glow"/>
+                        <Var Name="Empty" Type="shader"/>
+                    </Component.Contract>
+                    <Component.Graph>
+                        <Node Id="start" Type="Event.Construct" X="0" Y="0"/>
+                        <Node Id="set" Type="Var.Set" Name="Look" X="200" Y="0"/>
+                        <Node Id="none" Type="Var.Set" Name="Empty" X="200" Y="120"/>
+                        <Wire From="start.then" To="set.exec"/>
+                    </Component.Graph>
+                    <VBox/>
+                </Component>
+                """);
+        DocumentEditor editor = UiEditor.project(project, null, null);
+        SnapshotRenderer renderer = new SnapshotRenderer(editor.root(), WIDTH, HEIGHT, SCALE);
+        renderer.settle(3);
+        for (String id : new String[]{"content.folder.components/", "content.file.components/card.xaml", "content.file.components/card.xaml",
+                "toolbar.mode.Graph"}) {
+            ((dev.sixik.unigui.widgets.interaction.Button) byId(editor.root(), id)).click();
+            renderer.settle(4);
+        }
+        var graph = graphWith(editor.root(), "set");
+        org.junit.jupiter.api.Assertions.assertNotNull(graph);
+        graph.viewport(40.0f, 60.0f, 1.5f);
+        renderer.settle(3);
+        renderer.write(OUT.resolve("asset-pins.png"));
+    }
+
+    /** Глубокое дерево папок шире панели: внизу появляется полоса прокрутки вбок, и её можно прокрутить. */
+    @Test
+    void contentTreeScrollsSideways() throws Exception {
+        var project = dev.sixik.unigui.xaml.project.Project.create(new dev.sixik.unigui.xaml.pack.PackManifest("fx", "1", "FX", ""));
+        project.createScreen("main");
+        String folder = "components/";
+        for (String name : new String[]{"shop", "categories", "weapons_and_tools", "legendary_items", "enchanted", "very_long_folder_name_here"}) {
+            folder = project.createFolder(folder, name);
+        }
+        DocumentEditor editor = UiEditor.project(project, null, null);
+        SnapshotRenderer renderer = new SnapshotRenderer(editor.root(), WIDTH, HEIGHT, SCALE);
+        renderer.settle(3);
+        Object browser = editor.panel(UiEditor.CONTENT).orElseThrow();
+        var show = browser.getClass().getDeclaredMethod("show", String.class);
+        show.setAccessible(true);
+        show.invoke(browser, folder);
+        renderer.settle(3);
+        renderer.write(OUT.resolve("content-tree-scroll.png"));
+        var tree = (dev.sixik.unigui.widgets.containers.ScrollView) byId(editor.root(), "content.tree");
+        assertTrue(tree.maxScrollX() > 0.0f, "the tree is wider than its panel");
+        tree.scrollTo(tree.maxScrollX(), 0.0f);
+        renderer.settle(2);
+        renderer.write(OUT.resolve("content-tree-scrolled.png"));
+    }
+
+    /** Цветные папки в дереве, ячейках и пути, и окно выбора цвета. */
+    @Test
+    void folderColors() throws Exception {
+        var project = dev.sixik.unigui.xaml.project.Project.create(new dev.sixik.unigui.xaml.pack.PackManifest("fx", "1", "FX", ""));
+        project.createScreen("main");
+        String[] names = {"cards", "icons", "menus", "shop", "plain"};
+        String[] colors = {"#E5534B", "#3FB950", "#4C7FE0", "#D9B43B", null};
+        for (int i = 0; i < names.length; i++) {
+            String folder = project.createFolder("components/", names[i]);
+            if (colors[i] != null) project.folderColor(java.util.List.of(folder), colors[i]);
+        }
+        project.folderColor(java.util.List.of("components/"), "#A371F7");
+        DocumentEditor editor = UiEditor.project(project, null, null);
+        SnapshotRenderer renderer = new SnapshotRenderer(editor.root(), WIDTH, HEIGHT, SCALE);
+        renderer.settle(3);
+        Object browser = editor.panel(UiEditor.CONTENT).orElseThrow();
+        var show = browser.getClass().getDeclaredMethod("show", String.class);
+        show.setAccessible(true);
+        show.invoke(browser, "components/");
+        renderer.settle(3);
+        renderer.write(OUT.resolve("folder-colors.png"));
+        var color = browser.getClass().getDeclaredMethod("colorFolders", java.util.List.class);
+        color.setAccessible(true);
+        color.invoke(browser, java.util.List.of("components/cards/"));
+        renderer.settle(3);
+        renderer.write(OUT.resolve("folder-colors-window.png"));
+    }
+
+    /** Несколько выбранных ячеек Content Browser и меню папки с созданием и копированием. */
+    @Test
+    void contentSelection() throws Exception {
+        var project = dev.sixik.unigui.xaml.project.Project.create(new dev.sixik.unigui.xaml.pack.PackManifest("fx", "1", "FX", ""));
+        project.createScreen("main");
+        project.createFolder("components/", "cards");
+        for (String name : new String[]{"Card", "Badge", "Icon", "Price"}) project.createComponent(name);
+        DocumentEditor editor = UiEditor.project(project, null, null);
+        SnapshotRenderer renderer = new SnapshotRenderer(editor.root(), WIDTH, HEIGHT, SCALE);
+        renderer.settle(3);
+        Object browser = editor.panel(UiEditor.CONTENT).orElseThrow();
+        Class<?> type = browser.getClass();
+        var show = type.getDeclaredMethod("show", String.class);
+        show.setAccessible(true);
+        show.invoke(browser, "components/");
+        renderer.settle(3);
+        var pick = type.getDeclaredMethod("pick", String.class, boolean.class, boolean.class);
+        pick.setAccessible(true);
+        pick.invoke(browser, "components/badge.xaml", false, false);
+        pick.invoke(browser, "components/icon.xaml", true, false);
+        renderer.settle(2);
+        var menu = type.getDeclaredMethod("folderMenu", String.class);
+        menu.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        java.util.List<dev.sixik.unigui.editor.ContextMenus.Entry> entries =
+                (java.util.List<dev.sixik.unigui.editor.ContextMenus.Entry>) menu.invoke(browser, "components/cards/");
+        Widget tile = byId(editor.root(), "content.open.components/cards/");
+        dev.sixik.unigui.editor.ContextMenus.open(editor.context(), tile.layoutBounds().x() + 20.0f,
+                tile.layoutBounds().y() + 30.0f, entries);
+        renderer.settle(3);
+        renderer.write(OUT.resolve("content-selection.png"));
+    }
+
+    /** Путь папки в Content Browser: глубокая папка в широком окне и в узком, где начало пути прячется за «…». */
+    @Test
+    void contentPath() throws IOException {
+        for (float width : new float[]{WIDTH, 640.0f}) {
+            var project = dev.sixik.unigui.xaml.project.Project.create(new dev.sixik.unigui.xaml.pack.PackManifest("fx", "1", "FX", ""));
+            project.createScreen("main");
+            String folder = project.createFolder("components/", "shop");
+            folder = project.createFolder(folder, "cards");
+            folder = project.createFolder(folder, "rare_items");
+            project.createComponentIn(folder, "Card");
+            DocumentEditor editor = UiEditor.project(project, null, null);
+            SnapshotRenderer renderer = new SnapshotRenderer(editor.root(), width, HEIGHT, SCALE);
+            renderer.settle(3);
+            ((dev.sixik.unigui.widgets.interaction.Button) byId(editor.root(), "content.folder.components/")).click();
+            renderer.settle(3);
+            editor.panel(dev.sixik.unigui.editor.ui.UiEditor.CONTENT).ifPresent(panel -> { });
+            for (String id : new String[]{"content.open.components/shop/", "content.open.components/shop/",
+                    "content.open.components/shop/cards/", "content.open.components/shop/cards/",
+                    "content.open.components/shop/cards/rare_items/", "content.open.components/shop/cards/rare_items/"}) {
+                ((dev.sixik.unigui.widgets.interaction.Button) byId(editor.root(), id)).click();
+                renderer.settle(3);
+            }
+            renderer.write(OUT.resolve(width == WIDTH ? "content-path.png" : "content-path-narrow.png"));
+        }
+    }
+
+    /** Параметры шейдера в графе виджета: ноды Set Shader и палитра провода от виджета с графом шейдера. */
+    @Test
+    void shaderParameterNodes() throws IOException {
+        var project = dev.sixik.unigui.xaml.project.Project.create(new dev.sixik.unigui.xaml.pack.PackManifest("fx", "1", "FX", ""));
+        project.createScreen("main");
+        project.createShaderGraphIn("shaders/", "glow", dev.sixik.unigui.xaml.shader.ShaderTargets.find("ui.background").orElseThrow());
+        var shader = project.session("shaders/glow.shadergraph");
+        for (var parameter : new dev.sixik.unigui.xaml.shader.ShaderParameter[]{
+                new dev.sixik.unigui.xaml.shader.ShaderParameter("Speed", "float", "1", ""),
+                new dev.sixik.unigui.xaml.shader.ShaderParameter("Tint", "color", "#FF8800", ""),
+                new dev.sixik.unigui.xaml.shader.ShaderParameter("Offset", "vec2", "0, 0", "")}) {
+            shader.apply(dev.sixik.unigui.xaml.shader.ShaderGraphEdits.addParameter(shader.document().root(), parameter));
+        }
+        project.createComponent("Card");
+        project.session("components/card.xaml").replaceText("""
+                <Component xmlns:x="https://unigui.dev/xaml" x:Name="Card">
+                    <Component.Graph>
+                        <Node Id="start" Type="Event.Construct" X="0" Y="0"/>
+                        <Node Id="ref" Type="Widget.Reference" Target="glowing" X="0" Y="110"/>
+                        <Node Id="speed" Type="Widget.SetShaderParameter" Parameter="Speed" ShaderType="float" value="2.5" X="220" Y="0"/>
+                        <Node Id="tint" Type="Widget.SetShaderParameter" Parameter="Tint" ShaderType="color" value="#FF000080" X="460" Y="0"/>
+                        <Wire From="start.then" To="speed.exec"/>
+                        <Wire From="speed.then" To="tint.exec"/>
+                        <Wire From="ref.value" To="speed.target"/>
+                        <Wire From="ref.value" To="tint.target"/>
+                    </Component.Graph>
+                    <VBox><Box id="glowing" backgroundShader="glow"/></VBox>
+                </Component>
+                """);
+        DocumentEditor editor = UiEditor.project(project, null, null);
+        SnapshotRenderer renderer = new SnapshotRenderer(editor.root(), WIDTH, HEIGHT, SCALE);
+        renderer.settle(3);
+        for (String id : new String[]{"content.folder.components/", "content.file.components/card.xaml",
+                "content.file.components/card.xaml", "toolbar.mode.Graph"}) {
+            ((dev.sixik.unigui.widgets.interaction.Button) byId(editor.root(), id)).click();
+            renderer.settle(4);
+        }
+        var graph = graphWith(editor.root(), "speed");
+        org.junit.jupiter.api.Assertions.assertNotNull(graph);
+        graph.viewport(30.0f, 40.0f, 1.0f);
+        renderer.settle(3);
+        renderer.write(OUT.resolve("shader-parameter-graph.png"));
+        var bounds = graph.layoutBounds();
+        assertTrue(graph.openNodePaletteFromPort(new dev.sixik.unigui.widgets.graph.NodeGraphPortRef("ref", "value"),
+                bounds.x() + 260.0f, bounds.y() + 190.0f));
+        renderer.settle(4);
+        renderer.write(OUT.resolve("shader-parameter-nodes.png"));
+    }
+
+    /** Параметры шейдера из графа в группе фона виджета: у каждого поле своего типа. */
+    @Test
+    void shaderParameters() throws IOException {
+        var project = dev.sixik.unigui.xaml.project.Project.create(new dev.sixik.unigui.xaml.pack.PackManifest("fx", "1", "FX", ""));
+        project.createScreen("main");
+        project.createShaderGraphIn("shaders/", "glow", dev.sixik.unigui.xaml.shader.ShaderTargets.find("ui.background").orElseThrow());
+        var graph = project.session("shaders/glow.shadergraph");
+        for (var parameter : java.util.List.of(
+                new dev.sixik.unigui.xaml.shader.ShaderParameter("Tint", "color", "#66CCFFFF", ""),
+                new dev.sixik.unigui.xaml.shader.ShaderParameter("Speed", "float", "1", ""),
+                new dev.sixik.unigui.xaml.shader.ShaderParameter("Offset", "vec2", "0, 0", ""),
+                new dev.sixik.unigui.xaml.shader.ShaderParameter("Noise", "texture", "", ""))) {
+            graph.apply(dev.sixik.unigui.xaml.shader.ShaderGraphEdits.addParameter(graph.document().root(), parameter));
+        }
+        project.session("screens/main.xaml").replaceText("""
+                <VBox padding="12">
+                    <Box id="card" width="220" height="90" backgroundShader="glow" Shader.Tint="#FF8844FF" Shader.Speed="2.5" Shader.Offset="1"/>
+                </VBox>
+                """);
+        DocumentEditor editor = UiEditor.project(project, null, null);
+        SnapshotRenderer renderer = new SnapshotRenderer(editor.root(), WIDTH, HEIGHT, SCALE);
+        renderer.settle(3);
+        for (String id : java.util.List.of("content.folder.screens/", "content.file.screens/main.xaml", "content.file.screens/main.xaml")) {
+            ((dev.sixik.unigui.widgets.interaction.Button) byId(editor.root(), id)).click();
+            renderer.settle(2);
+        }
+        var session = project.session("screens/main.xaml");
+        session.select(find(session.document().root(), "card"));
+        renderer.settle(3);
+        for (String group : java.util.List.of("Common", "Layout", "Appearance")) {
+            ((dev.sixik.unigui.widgets.interaction.Button) byId(editor.root(), "inspector.group." + group)).click();
+            renderer.settle(2);
+        }
+        renderer.settle(3);
+        renderer.write(OUT.resolve("shader-parameters.png"));
     }
 
     private static void project(String name, String path, String... clicks) throws IOException {

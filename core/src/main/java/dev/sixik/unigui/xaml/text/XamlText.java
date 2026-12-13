@@ -40,6 +40,14 @@ public final class XamlText {
         return result;
     }
 
+    private static boolean isNameChar(char c) {
+        return !Character.isWhitespace(c) && "/><=\"'{},".indexOf(c) < 0;
+    }
+
+    private static boolean isTagNameChar(char c) {
+        return !Character.isWhitespace(c) && "/><=\"'".indexOf(c) < 0;
+    }
+
     /**
      * @return исходный текст
      */
@@ -222,10 +230,6 @@ public final class XamlText {
         return Optional.ofNullable(current);
     }
 
-    private static boolean isNameChar(char c) {
-        return !Character.isWhitespace(c) && "/><=\"'{},".indexOf(c) < 0;
-    }
-
     private void read() {
         List<Element> open = new ArrayList<>();
         int pos = 0;
@@ -350,10 +354,6 @@ public final class XamlText {
         int end = from;
         while (end < text.length() && isTagNameChar(text.charAt(end))) end++;
         return end;
-    }
-
-    private static boolean isTagNameChar(char c) {
-        return !Character.isWhitespace(c) && "/><=\"'".indexOf(c) < 0;
     }
 
     /**
@@ -545,6 +545,47 @@ public final class XamlText {
     }
 
     /**
+     * Что пишут в позиции.
+     *
+     * @param kind      вид места
+     * @param element   элемент вокруг: для {@link Kind#ELEMENT_NAME} и атрибутов — тот, чей это тег, для остальных —
+     *                  тот, внутри которого стоит каретка; может быть {@code null}
+     * @param attribute атрибут под кареткой или {@code null}
+     * @param start     начало слова, имени или значения
+     */
+    public record Place(Kind kind, Element element, Attribute attribute, int start) {
+        /**
+         * Вид места.
+         */
+        public enum Kind {
+            /**
+             * Комментарий, закрытое значение и другие места, где подсказать нечего.
+             */
+            NONE,
+            /**
+             * Между тегами.
+             */
+            CONTENT,
+            /**
+             * Имя открываемого элемента.
+             */
+            ELEMENT_NAME,
+            /**
+             * Имя в закрывающем теге.
+             */
+            CLOSING_NAME,
+            /**
+             * Имя атрибута, в том числе ещё не начатое.
+             */
+            ATTRIBUTE_NAME,
+            /**
+             * Значение атрибута.
+             */
+            ATTRIBUTE_VALUE
+        }
+    }
+
+    /**
      * Атрибут.
      */
     public final class Attribute {
@@ -641,47 +682,6 @@ public final class XamlText {
         public String value() {
             if (valueStart >= 0) return text.substring(valueStart, valueEnd);
             return bareStart >= 0 ? text.substring(bareStart, end) : "";
-        }
-    }
-
-    /**
-     * Что пишут в позиции.
-     *
-     * @param kind      вид места
-     * @param element   элемент вокруг: для {@link Kind#ELEMENT_NAME} и атрибутов — тот, чей это тег, для остальных —
-     *                  тот, внутри которого стоит каретка; может быть {@code null}
-     * @param attribute атрибут под кареткой или {@code null}
-     * @param start     начало слова, имени или значения
-     */
-    public record Place(Kind kind, Element element, Attribute attribute, int start) {
-        /**
-         * Вид места.
-         */
-        public enum Kind {
-            /**
-             * Комментарий, закрытое значение и другие места, где подсказать нечего.
-             */
-            NONE,
-            /**
-             * Между тегами.
-             */
-            CONTENT,
-            /**
-             * Имя открываемого элемента.
-             */
-            ELEMENT_NAME,
-            /**
-             * Имя в закрывающем теге.
-             */
-            CLOSING_NAME,
-            /**
-             * Имя атрибута, в том числе ещё не начатое.
-             */
-            ATTRIBUTE_NAME,
-            /**
-             * Значение атрибута.
-             */
-            ATTRIBUTE_VALUE
         }
     }
 }

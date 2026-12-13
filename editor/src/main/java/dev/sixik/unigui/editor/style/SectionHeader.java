@@ -21,16 +21,8 @@ public class SectionHeader extends Button {
     private boolean banner;
 
     /**
-     * Заголовок-полоса на всю ширину панели, как группы My Blueprint.
-     *
-     * @return этот заголовок
+     * @param text подпись, обычно с символом состояния
      */
-    public SectionHeader banner() {
-        this.banner = true;
-        return this;
-    }
-
-    /** @param text подпись, обычно с символом состояния */
     public SectionHeader(String text) {
         super(text);
         themeEnabled(false);
@@ -38,6 +30,16 @@ public class SectionHeader extends Button {
         focusable(false);
         renderer(RENDERER);
         layout(style -> style.widthPercent(100.0f).height(EditorStyles.COMPONENT_HEADER_HEIGHT).flexShrink(0.0f));
+    }
+
+    /**
+     * Заголовок-полоса на всю ширину панели, как группы My Blueprint.
+     *
+     * @return этот заголовок
+     */
+    public SectionHeader banner() {
+        this.banner = true;
+        return this;
     }
 
     private void paint(DrawScope draw) {

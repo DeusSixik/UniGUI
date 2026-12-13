@@ -12,51 +12,60 @@ import java.util.Optional;
  * примерные значения. Связывающего объекта не пересоздают, поэтому панели не зависят от порядка своего создания.
  */
 final class ComponentView {
-    /** Вид записи пользовательского события; остальные совпадают с именами элементов контракта. */
-    static final String CUSTOM = "Custom";
-    /** Вид записи именованного виджета; сам виджет показывает инспектор, как обычный выбранный узел. */
-    static final String WIDGET = "Widget";
-    /** Вид записи функции графа. */
-    static final String FUNCTION = "Function";
-    /** Вид записи анимации. */
-    static final String ANIMATION = "Animation";
-    /** Вид записи локальной переменной открытой функции. */
-    static final String LOCAL = "Local";
-
     /**
-     * Запись панели контракта.
-     *
-     * @param kind {@code Param}, {@code Var}, {@code Event}, {@link #CUSTOM}, {@link #WIDGET}, {@link #FUNCTION},
-     *             {@link #LOCAL} или {@link #ANIMATION}
-     * @param name имя
+     * Вид записи пользовательского события; остальные совпадают с именами элементов контракта.
      */
-    record Entry(String kind, String name) {
-    }
-
+    static final String CUSTOM = "Custom";
+    /**
+     * Вид записи именованного виджета; сам виджет показывает инспектор, как обычный выбранный узел.
+     */
+    static final String WIDGET = "Widget";
+    /**
+     * Вид записи функции графа.
+     */
+    static final String FUNCTION = "Function";
+    /**
+     * Вид записи анимации.
+     */
+    static final String ANIMATION = "Animation";
+    /**
+     * Вид записи локальной переменной открытой функции.
+     */
+    static final String LOCAL = "Local";
+    /**
+     * Вид записи: функция, которую реализует мод.
+     */
+    static final String NATIVE = "Native";
     private final List<Runnable> listeners = new ArrayList<>();
     private final List<Runnable> entryListeners = new ArrayList<>();
     private final List<Runnable> revealListeners = new ArrayList<>();
-    private String revealing;
     private final List<Runnable> graphListeners = new ArrayList<>();
-    private String graph = "";
-    private Entry entry;
     private final AnimationView animation = new AnimationView();
     private final OutputLog log = new OutputLog();
+    private String revealing;
+    private String graph = "";
+    private Entry entry;
     private String problem = "";
     private ComponentPreview preview;
     private ComponentPreview running;
 
-    /** @return правимая анимация и показанный её момент */
+    /**
+     * @return правимая анимация и показанный её момент
+     */
     AnimationView animation() {
         return animation;
     }
 
-    /** @return журнал запусков; один на всё окно */
+    /**
+     * @return журнал запусков; один на всё окно
+     */
     OutputLog log() {
         return log;
     }
 
-    /** @return предпросмотр компонента или пусто, если открыт не компонент */
+    /**
+     * @return предпросмотр компонента или пусто, если открыт не компонент
+     */
     Optional<ComponentPreview> preview() {
         return Optional.ofNullable(preview);
     }
@@ -71,7 +80,9 @@ final class ComponentView {
         changed();
     }
 
-    /** @return запись контракта, показанная в инспекторе */
+    /**
+     * @return запись контракта, показанная в инспекторе
+     */
     Optional<Entry> entry() {
         return Optional.ofNullable(entry);
     }
@@ -87,7 +98,9 @@ final class ComponentView {
         for (Runnable listener : List.copyOf(entryListeners)) listener.run();
     }
 
-    /** @return причина последней отклонённой правки контракта или пустая строка */
+    /**
+     * @return причина последней отклонённой правки контракта или пустая строка
+     */
     String problem() {
         return problem;
     }
@@ -109,7 +122,9 @@ final class ComponentView {
         entryListeners.add(listener);
     }
 
-    /** @return показанный граф: имя функции или пустая строка для графа событий */
+    /**
+     * @return показанный граф: имя функции или пустая строка для графа событий
+     */
     String graph() {
         return graph;
     }
@@ -153,12 +168,16 @@ final class ComponentView {
         for (Runnable listener : List.copyOf(revealListeners)) listener.run();
     }
 
-    /** @return нода, которую граф ещё не показал */
+    /**
+     * @return нода, которую граф ещё не показал
+     */
     Optional<String> revealing() {
         return Optional.ofNullable(revealing);
     }
 
-    /** Граф показал ноду. */
+    /**
+     * Граф показал ноду.
+     */
     void revealed() {
         this.revealing = null;
     }
@@ -170,7 +189,9 @@ final class ComponentView {
         revealListeners.add(listener);
     }
 
-    /** @return копия, запущенная по Play, или пусто: только в неё отправляются события */
+    /**
+     * @return копия, запущенная по Play, или пусто: только в неё отправляются события
+     */
     Optional<ComponentPreview> running() {
         return Optional.ofNullable(running);
     }
@@ -185,12 +206,16 @@ final class ComponentView {
         changed();
     }
 
-    /** @return то, что сейчас исполняется: запущенная копия, а без неё предпросмотр */
+    /**
+     * @return то, что сейчас исполняется: запущенная копия, а без неё предпросмотр
+     */
     Optional<ComponentPreview> active() {
         return running != null ? running() : preview();
     }
 
-    /** Сообщает подписчикам, что предпросмотр показал другое состояние или журнал событий вырос. */
+    /**
+     * Сообщает подписчикам, что предпросмотр показал другое состояние или журнал событий вырос.
+     */
     void changed() {
         for (Runnable listener : List.copyOf(listeners)) listener.run();
     }
@@ -200,5 +225,15 @@ final class ComponentView {
      */
     void subscribe(Runnable listener) {
         listeners.add(listener);
+    }
+
+    /**
+     * Запись панели контракта.
+     *
+     * @param kind {@code Param}, {@code Var}, {@code Event}, {@link #CUSTOM}, {@link #WIDGET}, {@link #FUNCTION},
+     *             {@link #LOCAL} или {@link #ANIMATION}
+     * @param name имя
+     */
+    record Entry(String kind, String name) {
     }
 }

@@ -74,7 +74,9 @@ public class CompactTitleModule implements NodeModule {
         this.item = null;
     }
 
-    /** Ширина самой широкой строки пинов: знак встаёт справа от полей входов. */
+    /**
+     * Ширина самой широкой строки пинов: знак встаёт справа от полей входов.
+     */
     private float rows(NodeLayoutContext context) {
         float widest = 0.0f;
         if (item == null) return widest;

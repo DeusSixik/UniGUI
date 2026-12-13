@@ -16,34 +16,12 @@ import java.util.Set;
  * показывается, лишь если он уже записан в документе.
  */
 final class BorderRows {
-    /** Вид рамки. */
-    enum Type {
-        /** Не задана: рамку рисует тема. */
-        DEFAULT("Default"),
-        /** Рамки нет. */
-        NONE("None"),
-        /** Линия одного цвета. */
-        COLOR("Color");
-
-        private final String title;
-
-        Type(String title) {
-            this.title = title;
-        }
-
-        /** @return название для автора */
-        String title() {
-            return title;
-        }
-    }
-
     private static final String BORDER = "border";
     private static final String COLOR = "borderColor";
     private static final String VISIBLE = "borderVisible";
     private static final String WIDTH = "borderWidth";
     private static final String RADIUS = "radius";
     private static final List<String> ORDER = List.of(BORDER, COLOR, VISIBLE, WIDTH, RADIUS);
-
     private BorderRows() {
     }
 
@@ -55,7 +33,9 @@ final class BorderRows {
         return names.contains(BORDER) && names.contains(VISIBLE);
     }
 
-    /** @return {@code true}, если свойство относится к рамке */
+    /**
+     * @return {@code true}, если свойство относится к рамке
+     */
     static boolean owns(String property) {
         return ORDER.contains(property);
     }
@@ -97,7 +77,8 @@ final class BorderRows {
     static boolean shows(String property, Type type, UiNode node) {
         return switch (property) {
             case RADIUS -> true; // скругляет и фон, поэтому нужен и без рамки
-            case VISIBLE -> has(node, VISIBLE) && !visible(node).equals("true") && !visible(node).equals("false"); // привязка
+            case VISIBLE ->
+                    has(node, VISIBLE) && !visible(node).equals("true") && !visible(node).equals("false"); // привязка
             case COLOR -> type != Type.NONE && has(node, COLOR);
             case BORDER -> type == Type.COLOR && (has(node, BORDER) || !has(node, COLOR));
             default -> type == Type.COLOR || type == Type.DEFAULT && has(node, property);
@@ -157,5 +138,36 @@ final class BorderRows {
             }
         }
         return Edits.group("Border: " + type.title(), edits);
+    }
+
+    /**
+     * Вид рамки.
+     */
+    enum Type {
+        /**
+         * Не задана: рамку рисует тема.
+         */
+        DEFAULT("Default"),
+        /**
+         * Рамки нет.
+         */
+        NONE("None"),
+        /**
+         * Линия одного цвета.
+         */
+        COLOR("Color");
+
+        private final String title;
+
+        Type(String title) {
+            this.title = title;
+        }
+
+        /**
+         * @return название для автора
+         */
+        String title() {
+            return title;
+        }
     }
 }

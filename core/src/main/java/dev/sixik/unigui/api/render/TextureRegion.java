@@ -338,12 +338,12 @@ public record TextureRegion(TextureHandle parent, float u, float v, float uWidth
     @Override
     public boolean equals(Object other) {
         if (this == other) return true;
-        if (!(other instanceof TextureRegion that)) return false;
-        return Float.compare(u, that.u) == 0
-                && Float.compare(v, that.v) == 0
-                && Float.compare(uWidth, that.uWidth) == 0
-                && Float.compare(vHeight, that.vHeight) == 0
-                && parent.equals(that.parent);
+        if (!(other instanceof TextureRegion matchedTextureRegion1)) return false;
+        return Float.compare(u, matchedTextureRegion1.u()) == 0
+                && Float.compare(v, matchedTextureRegion1.v()) == 0
+                && Float.compare(uWidth, matchedTextureRegion1.uWidth()) == 0
+                && Float.compare(vHeight, matchedTextureRegion1.vHeight()) == 0
+                && parent.equals(matchedTextureRegion1.parent());
     }
 
     @Override

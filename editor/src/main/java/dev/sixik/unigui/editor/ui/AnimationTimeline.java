@@ -1,10 +1,6 @@
 package dev.sixik.unigui.editor.ui;
 
-import dev.sixik.unigui.api.event.KeyPressedEvent;
-import dev.sixik.unigui.api.event.PointerEvent;
-import dev.sixik.unigui.api.event.PointerMovedEvent;
-import dev.sixik.unigui.api.event.PointerPressedEvent;
-import dev.sixik.unigui.api.event.PointerReleasedEvent;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.math.ColorView;
@@ -33,57 +29,20 @@ import java.util.Objects;
  * а документ меняет владелец.
  */
 final class AnimationTimeline {
-    /** Ширина столбца с именами дорожек. */
+    /**
+     * Шаг, к которому прилипают бегунок и ключи.
+     */
+    static final float SNAP = 0.05f;
+    /**
+     * Ширина столбца с именами дорожек.
+     */
     private static final float LABELS = 136.0f;
     private static final float RULER = 18.0f;
     private static final float ROW = 17.0f;
     private static final float PAD = 8.0f;
     private static final float KEY_SIZE = 4.0f;
     private static final float KEY_REACH = 6.0f;
-    /** Шаг, к которому прилипают бегунок и ключи. */
-    static final float SNAP = 0.05f;
     private static final float[] SPANS = {1.0f, 2.0f, 3.0f, 5.0f, 10.0f, 20.0f, 30.0f, 60.0f, 120.0f, 300.0f, 600.0f};
-
-    /**
-     * Ключ на шкале.
-     *
-     * @param target   имя виджета
-     * @param property свойство
-     * @param time     время
-     */
-    record KeyRef(String target, String property, float time) {
-        private boolean on(Row row) {
-            return target.equals(row.target) && property.equals(row.property);
-        }
-    }
-
-    /** Что автор делает со шкалой. */
-    interface Actions {
-        /** Бегунок взяли или отпустили. */
-        void scrubbing(boolean value);
-
-        /** Бегунок поставили в новый момент. */
-        void seek(float seconds);
-
-        /** Нажали на ключ. */
-        void select(KeyRef key);
-
-        /** Ключ перетащили. */
-        void move(KeyRef key, float to);
-
-        /** Нажали Delete: убрать выбранный ключ. */
-        void delete();
-
-        /** Нажали на имя виджета или дорожки; {@code property} равно {@code null} у строки виджета. */
-        void row(String target, String property);
-
-        /** Открыли меню ключа, дорожки или виджета; у строки виджета {@code property} равно {@code null}. */
-        void menu(String target, String property, KeyRef key, float seconds, float x, float y);
-    }
-
-    private record Row(String target, String property, AnimationDefinition.Track track) {
-    }
-
     private final AnimationView view;
     private final Actions actions;
     private final CanvasWidget ruler = new CanvasWidget();
@@ -96,7 +55,6 @@ final class AnimationTimeline {
     private boolean scrubbing;
     private KeyRef dragged;
     private float draggedTo;
-
     AnimationTimeline(AnimationView view, Actions actions) {
         this.view = view;
         this.actions = actions;
@@ -116,7 +74,34 @@ final class AnimationTimeline {
         root.applyQueuedMutations();
     }
 
-    /** @return виджет шкалы */
+    /**
+     * Место указателя в раскладке: прокрутка сдвигает холст, не меняя его границ.
+     */
+    private static float x(CanvasWidget canvas, PointerEvent event) {
+        return canvas.layoutBounds().x() + event.localX();
+    }
+
+    private static void diamond(DrawScope draw, float x, float y, float size, ColorView color) {
+        // Значок рисуется в квадрате 16×16 с полудиагональю 5.4.
+        float box = size * 16.0f / 5.4f;
+        EditorIcons.KEY_SET.draw(draw, x - box * 0.5f, y - box * 0.5f, box, color);
+    }
+
+    private static void text(DrawScope draw, String text, float x, float y, float height, float width, ColorView color) {
+        RichText rich = RichText.plain(text);
+        float own = TextEngine.measureTextHeight(draw.context(), rich);
+        draw.pushTextClip(x, y, width, height);
+        try {
+            TextEngine.drawInline(draw, rich, x, y + Math.max(0.0f, height - own) * 0.5f,
+                    TextEngine.measureLineWidth(draw.context(), rich), own, Paint.fill(color));
+        } finally {
+            draw.popClip();
+        }
+    }
+
+    /**
+     * @return виджет шкалы
+     */
     Widget widget() {
         return root;
     }
@@ -147,7 +132,9 @@ final class AnimationTimeline {
         redraw();
     }
 
-    /** Пока указатель держит ключ или бегунок, масштаб не меняется: иначе цель убегала бы из-под указателя. */
+    /**
+     * Пока указатель держит ключ или бегунок, масштаб не меняется: иначе цель убегала бы из-под указателя.
+     */
     private void fit() {
         if (scrubbing || dragged != null) return;
         float needed = Math.max(duration * 1.1f, view.time());
@@ -161,7 +148,9 @@ final class AnimationTimeline {
         while (span < needed) span *= 2.0f;
     }
 
-    /** @return выбранный ключ или {@code null} */
+    /**
+     * @return выбранный ключ или {@code null}
+     */
     KeyRef selected() {
         return selected;
     }
@@ -174,7 +163,9 @@ final class AnimationTimeline {
         redraw();
     }
 
-    /** Перерисовывает шкалу: сдвинулся бегунок или включилась запись. */
+    /**
+     * Перерисовывает шкалу: сдвинулся бегунок или включилась запись.
+     */
     void redraw() {
         fit();
         ruler.redraw();
@@ -209,11 +200,6 @@ final class AnimationTimeline {
             if (canvas.uiContext() != null) canvas.uiContext().releasePointer(event.pointerId(), canvas);
             release();
         });
-    }
-
-    /** Место указателя в раскладке: прокрутка сдвигает холст, не меняя его границ. */
-    private static float x(CanvasWidget canvas, PointerEvent event) {
-        return canvas.layoutBounds().x() + event.localX();
     }
 
     private void press(CanvasWidget canvas, PointerEvent event) {
@@ -285,11 +271,11 @@ final class AnimationTimeline {
         return nearest;
     }
 
-    // ------------------------------------------------------------------ геометрия
-
     private float left() {
         return ruler.layoutBounds().x() + LABELS + PAD;
     }
+
+    // ------------------------------------------------------------------ геометрия
 
     private float scale() {
         return Math.max(1.0f, ruler.layoutBounds().width() - LABELS - PAD * 3.0f) / span;
@@ -308,13 +294,12 @@ final class AnimationTimeline {
         return AnimationEdits.round(Math.round(seconds / SNAP) * SNAP);
     }
 
-    // ------------------------------------------------------------------ рисование
-
     private void drawRuler(DrawScope draw) {
         RectView b = ruler.layoutBounds();
         draw.rectFilled(b.x(), b.y(), b.width(), b.height(), EditorStyles.BG_HEADER);
         float end = x(duration);
-        if (duration > 0.0f) draw.rectFilled(left(), b.y() + b.height() - 2.0f, end - left(), 2.0f, EditorStyles.TAB_ACCENT);
+        if (duration > 0.0f)
+            draw.rectFilled(left(), b.y() + b.height() - 2.0f, end - left(), 2.0f, EditorStyles.TAB_ACCENT);
         float step = step();
         for (int i = 0; i * step <= span + 0.001f; i++) {
             float at = x(i * step);
@@ -331,7 +316,11 @@ final class AnimationTimeline {
         draw.rectFilled(head, b.y() + 8.0f, 1.0f, b.height() - 8.0f, color);
     }
 
-    /** Подписи линейки не должны слипаться. */
+    // ------------------------------------------------------------------ рисование
+
+    /**
+     * Подписи линейки не должны слипаться.
+     */
     private float step() {
         for (float candidate : new float[]{0.1f, 0.2f, 0.25f, 0.5f, 1.0f, 2.0f, 5.0f, 10.0f, 30.0f, 60.0f, 120.0f}) {
             if (candidate * scale() >= 44.0f) return candidate;
@@ -377,30 +366,70 @@ final class AnimationTimeline {
         }
     }
 
-    /** Перетаскиваемый ключ рисуется там, где его отпустят. */
+    /**
+     * Перетаскиваемый ключ рисуется там, где его отпустят.
+     */
     private float timeOf(Row row, AnimationDefinition.Key key) {
         return dragged != null && dragged.on(row) && dragged.time == key.time() ? draggedTo : key.time();
-    }
-
-    private static void diamond(DrawScope draw, float x, float y, float size, ColorView color) {
-        // Значок рисуется в квадрате 16×16 с полудиагональю 5.4.
-        float box = size * 16.0f / 5.4f;
-        EditorIcons.KEY_SET.draw(draw, x - box * 0.5f, y - box * 0.5f, box, color);
     }
 
     private ColorView headColor() {
         return view.recording() ? EditorStyles.ERROR_RED : EditorStyles.INFO_BLUE;
     }
 
-    private static void text(DrawScope draw, String text, float x, float y, float height, float width, ColorView color) {
-        RichText rich = RichText.plain(text);
-        float own = TextEngine.measureTextHeight(draw.context(), rich);
-        draw.pushTextClip(x, y, width, height);
-        try {
-            TextEngine.drawInline(draw, rich, x, y + Math.max(0.0f, height - own) * 0.5f,
-                    TextEngine.measureLineWidth(draw.context(), rich), own, Paint.fill(color));
-        } finally {
-            draw.popClip();
+    /**
+     * Что автор делает со шкалой.
+     */
+    interface Actions {
+        /**
+         * Бегунок взяли или отпустили.
+         */
+        void scrubbing(boolean value);
+
+        /**
+         * Бегунок поставили в новый момент.
+         */
+        void seek(float seconds);
+
+        /**
+         * Нажали на ключ.
+         */
+        void select(KeyRef key);
+
+        /**
+         * Ключ перетащили.
+         */
+        void move(KeyRef key, float to);
+
+        /**
+         * Нажали Delete: убрать выбранный ключ.
+         */
+        void delete();
+
+        /**
+         * Нажали на имя виджета или дорожки; {@code property} равно {@code null} у строки виджета.
+         */
+        void row(String target, String property);
+
+        /**
+         * Открыли меню ключа, дорожки или виджета; у строки виджета {@code property} равно {@code null}.
+         */
+        void menu(String target, String property, KeyRef key, float seconds, float x, float y);
+    }
+
+    /**
+     * Ключ на шкале.
+     *
+     * @param target   имя виджета
+     * @param property свойство
+     * @param time     время
+     */
+    record KeyRef(String target, String property, float time) {
+        private boolean on(Row row) {
+            return target.equals(row.target) && property.equals(row.property);
         }
+    }
+
+    private record Row(String target, String property, AnimationDefinition.Track track) {
     }
 }

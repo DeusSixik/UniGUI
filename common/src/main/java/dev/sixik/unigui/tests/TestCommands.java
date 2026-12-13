@@ -68,11 +68,30 @@ public final class TestCommands {
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        // Пример мода: контракт экрана магазина известен до того, как игрок откроет экран или редактор.
+        dev.sixik.unigui.demo.mod.DemoShopMod.register();
         dispatcher.register(Commands.literal("unigui")
+                .then(Commands.literal("shop").executes(ctx -> {
+                    Minecraft.getInstance().execute(dev.sixik.unigui.demo.mod.DemoShopMod::open);
+                    return 1;
+                }))
 //                .executes(ctx -> {
 //                    Minecraft.getInstance().execute(TestCommands::openExamplesScreen);
 //                    return 0;
 //                })
+                // Редактор UI: без имени — библиотека (выбор или создание проекта), с именем — сразу проект.
+                .then(Commands.literal("editor").executes(ctx -> {
+                    Minecraft.getInstance().execute(() -> dev.sixik.unigui.demo.ui.editor.UiEditorScreen.open());
+                    return 1;
+                }).then(Commands.argument("project", com.mojang.brigadier.arguments.StringArgumentType.word())
+                        .suggests((ctx, builder) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
+                                dev.sixik.unigui.xaml.pack.PackLibrary.open(java.nio.file.Path.of("config", "unigui"))
+                                        .projectNames(), builder))
+                        .executes(ctx -> {
+                            String project = com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "project");
+                            Minecraft.getInstance().execute(() -> dev.sixik.unigui.demo.ui.editor.UiEditorScreen.open(project));
+                            return 1;
+                        })))
                 .then(Commands.literal("docking").executes(ctx -> {
                     Minecraft.getInstance().execute(TestCommands::openDockingEditorScreen);
                     return 0;

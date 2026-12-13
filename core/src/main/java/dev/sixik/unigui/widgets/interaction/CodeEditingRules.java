@@ -20,7 +20,9 @@ public record CodeEditingRules(String lineComment,
                                String bracketPairs,
                                String autoClosePairs,
                                IndentRule indentRule) {
-    /** Скобки {@code () [] {}}, без комментариев. */
+    /**
+     * Скобки {@code () [] {}}, без комментариев.
+     */
     public static final CodeEditingRules DEFAULT = new CodeEditingRules("", "", "", "()[]{}", "()[]{}", IndentRule.NONE);
 
     /**
@@ -47,16 +49,6 @@ public record CodeEditingRules(String lineComment,
         return normalized;
     }
 
-    /** @return есть ли строчный комментарий */
-    public boolean hasLineComment() {
-        return !lineComment.isEmpty();
-    }
-
-    /** @return есть ли блочный комментарий */
-    public boolean hasBlockComment() {
-        return !blockCommentStart.isEmpty() && !blockCommentEnd.isEmpty();
-    }
-
     /**
      * @param pairs строка пар
      * @param open  открывающий символ
@@ -81,9 +73,27 @@ public record CodeEditingRules(String lineComment,
         return 0;
     }
 
-    /** Правило автоотступа сверх скобок. */
+    /**
+     * @return есть ли строчный комментарий
+     */
+    public boolean hasLineComment() {
+        return !lineComment.isEmpty();
+    }
+
+    /**
+     * @return есть ли блочный комментарий
+     */
+    public boolean hasBlockComment() {
+        return !blockCommentStart.isEmpty() && !blockCommentEnd.isEmpty();
+    }
+
+    /**
+     * Правило автоотступа сверх скобок.
+     */
     public interface IndentRule {
-        /** Ничего не добавляет к правилу скобок. */
+        /**
+         * Ничего не добавляет к правилу скобок.
+         */
         IndentRule NONE = new IndentRule() {
         };
 
@@ -105,7 +115,9 @@ public record CodeEditingRules(String lineComment,
         }
     }
 
-    /** Отступ после открывающего тега XML. */
+    /**
+     * Отступ после открывающего тега XML.
+     */
     static final class XmlIndentRule implements IndentRule {
         @Override
         public boolean increaseAfter(String before) {

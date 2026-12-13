@@ -20,32 +20,6 @@ final class TypeIcons {
     }
 
     /**
-     * Запись типа, разобранная на части.
-     *
-     * @param kind    {@code list}, {@code set}, {@code map} или пустая строка для одного значения
-     * @param key     тип ключа словаря, иначе пустая строка
-     * @param element тип элемента, значения словаря или сам тип
-     */
-    record Parts(String kind, String key, String element) {
-        static Parts of(String type) {
-            for (String kind : new String[]{LIST, SET, MAP}) {
-                if (type.equals(kind)) return new Parts(kind, kind.equals(MAP) ? "any" : "", "any");
-                if (!type.startsWith(kind + ":")) continue;
-                String rest = type.substring(kind.length() + 1);
-                int colon = rest.indexOf(':');
-                return kind.equals(MAP) && colon > 0
-                        ? new Parts(kind, rest.substring(0, colon), rest.substring(colon + 1)) : new Parts(kind, "", rest);
-            }
-            return new Parts("", "", type);
-        }
-
-        /** @return запись для документа */
-        String text() {
-            return kind.isEmpty() ? element : kind.equals(MAP) ? MAP + ":" + key + ":" + element : kind + ":" + element;
-        }
-    }
-
-    /**
      * @param type тип в записи документа
      * @return название для автора: {@code Integer}, {@code Item}, {@code List of Integer}, {@code Map of String to Item}
      */
@@ -89,7 +63,9 @@ final class TypeIcons {
         };
     }
 
-    /** @return вид коллекции для автора */
+    /**
+     * @return вид коллекции для автора
+     */
     static String kindTitle(String kind) {
         return switch (kind) {
             case LIST -> "List";
@@ -153,6 +129,34 @@ final class TypeIcons {
             float top = y + size * (0.04f + row * 0.35f);
             draw.rect(x, top, size * 0.3f, size * 0.22f, Paint.fill(key));
             draw.rect(x + size * 0.4f, top, size * 0.6f, size * 0.22f, Paint.fill(value));
+        }
+    }
+
+    /**
+     * Запись типа, разобранная на части.
+     *
+     * @param kind    {@code list}, {@code set}, {@code map} или пустая строка для одного значения
+     * @param key     тип ключа словаря, иначе пустая строка
+     * @param element тип элемента, значения словаря или сам тип
+     */
+    record Parts(String kind, String key, String element) {
+        static Parts of(String type) {
+            for (String kind : new String[]{LIST, SET, MAP}) {
+                if (type.equals(kind)) return new Parts(kind, kind.equals(MAP) ? "any" : "", "any");
+                if (!type.startsWith(kind + ":")) continue;
+                String rest = type.substring(kind.length() + 1);
+                int colon = rest.indexOf(':');
+                return kind.equals(MAP) && colon > 0
+                        ? new Parts(kind, rest.substring(0, colon), rest.substring(colon + 1)) : new Parts(kind, "", rest);
+            }
+            return new Parts("", "", type);
+        }
+
+        /**
+         * @return запись для документа
+         */
+        String text() {
+            return kind.isEmpty() ? element : kind.equals(MAP) ? MAP + ":" + key + ":" + element : kind + ":" + element;
         }
     }
 }

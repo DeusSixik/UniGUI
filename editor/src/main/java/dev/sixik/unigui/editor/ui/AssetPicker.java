@@ -33,11 +33,6 @@ final class AssetPicker extends Box implements OverlayHostAware, OverlayDismissa
     private static final float ROW = 20.0f;
     private static final float PAD = 4.0f;
     private static final int ROWS = 12;
-
-    /** Строка списка: ассет, а без него — сброс значения или набранное имя. */
-    private record Row(String title, String value, Assets.Ref ref) {
-    }
-
     private final Assets assets;
     private final GameAssets.Kind kind;
     private final String current;
@@ -50,7 +45,6 @@ final class AssetPicker extends Box implements OverlayHostAware, OverlayDismissa
     private float left;
     private float top;
     private boolean focusPending = true;
-
     /**
      * @param assets  источник ассетов
      * @param kind    какой ассет нужен полю
@@ -82,17 +76,30 @@ final class AssetPicker extends Box implements OverlayHostAware, OverlayDismissa
         refresh();
     }
 
-    /** @return имена в списке по порядку; нужны тестам */
+    /**
+     * Папка {@code textures/} есть у каждой картинки игры: без неё видно начало имени, а не одинаковые слова.
+     */
+    private static String shown(String id) {
+        return id.replace(":textures/", ":").replace(":shaders/", ":");
+    }
+
+    /**
+     * @return имена в списке по порядку; нужны тестам
+     */
     List<String> values() {
         return rows.stream().map(Row::value).toList();
     }
 
-    /** @return строка списка с обработчиком выбора; нужна тестам */
+    /**
+     * @return строка списка с обработчиком выбора; нужна тестам
+     */
     Widget row(int index) {
         return row(rows.get(index));
     }
 
-    /** Отбирает строки по поиску, как это делает ввод в поле. */
+    /**
+     * Отбирает строки по поиску, как это делает ввод в поле.
+     */
     void search(String text) {
         search.text(text);
         refresh();
@@ -118,11 +125,6 @@ final class AssetPicker extends Box implements OverlayHostAware, OverlayDismissa
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
     }
 
-    /** Папка {@code textures/} есть у каждой картинки игры: без неё видно начало имени, а не одинаковые слова. */
-    private static String shown(String id) {
-        return id.replace(":textures/", ":").replace(":shaders/", ":");
-    }
-
     private Widget row(Row row) {
         Widget picture = row.ref() == null ? Picture.icon(row.value().isEmpty() ? EditorIcons.CLOSE : Assets.icon(kind),
                 EditorStyles.TEXT_MUTED, 0.8f) : assets.preview(row.ref(), ContentTile.LIST_ICON);
@@ -137,8 +139,6 @@ final class AssetPicker extends Box implements OverlayHostAware, OverlayDismissa
         chosen.accept(row.value());
     }
 
-    // ------------------------------------------------------------------ всплывающее окно
-
     /**
      * @param overlay слой окна
      * @param x       X под полем
@@ -151,6 +151,8 @@ final class AssetPicker extends Box implements OverlayHostAware, OverlayDismissa
         overlay.addOverlay(this);
         overlay.applyQueuedMutations();
     }
+
+    // ------------------------------------------------------------------ всплывающее окно
 
     @Override
     public void handle(Event event) {
@@ -215,5 +217,11 @@ final class AssetPicker extends Box implements OverlayHostAware, OverlayDismissa
         OverlayLayer host = layer;
         layer = null;
         host.removeOverlay(this);
+    }
+
+    /**
+     * Строка списка: ассет, а без него — сброс значения или набранное имя.
+     */
+    private record Row(String title, String value, Assets.Ref ref) {
     }
 }

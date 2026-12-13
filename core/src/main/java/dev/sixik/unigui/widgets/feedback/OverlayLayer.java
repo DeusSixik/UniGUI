@@ -26,6 +26,7 @@ import dev.sixik.unigui.widgets.containers.StackPanel;
 import dev.sixik.unigui.xaml.XamlWidget;
 
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -239,7 +240,8 @@ public final class OverlayLayer extends PanelWidget {
         if (topModal != null
                 && event instanceof WidgetEvent widgetEvent
                 && widgetEvent.phase() == EventPhase.CAPTURE
-                && !isDescendantOrSelf(widgetEvent.target(), topModal)) {
+                && !isDescendantOrSelf(widgetEvent.target(), topModal)
+                && !aboveModal(widgetEvent.target(), topModal)) {
             event.cancel();
             return;
         }
@@ -254,6 +256,18 @@ public final class OverlayLayer extends PanelWidget {
             closeOverlaysOutside(pointer.target());
         }
         super.handle(event);
+    }
+
+    /**
+     * Слой, открытый поверх модального окна (палитра цвета, выпадающий список, меню из этого окна), лежит выше него и
+     * получает ввод: модальное окно отсекает только то, что под ним.
+     */
+    private boolean aboveModal(Widget target, WindowWidget topModal) {
+        Widget overlay = target;
+        while (overlay != null && overlay.parent() != this) overlay = overlay.parent();
+        if (overlay == null || overlay == content) return false;
+        List<Widget> layers = children();
+        return layers.indexOf(overlay) > layers.indexOf(topModal);
     }
 
     @Override

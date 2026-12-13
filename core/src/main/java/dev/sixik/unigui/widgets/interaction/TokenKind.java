@@ -9,34 +9,62 @@ import java.util.List;
  * {@code "keyword"}, если тема не задала цвет для уточнения отдельно.</p>
  */
 public final class TokenKind {
-    /** Ключевое слово языка. */
+    /**
+     * Ключевое слово языка.
+     */
     public static final String KEYWORD = "keyword";
-    /** Строковый литерал, значение атрибута. */
+    /**
+     * Строковый литерал, значение атрибута.
+     */
     public static final String STRING = "string";
-    /** Числовой литерал. */
+    /**
+     * Числовой литерал.
+     */
     public static final String NUMBER = "number";
-    /** Комментарий. */
+    /**
+     * Комментарий.
+     */
     public static final String COMMENT = "comment";
-    /** Встроенная константа: {@code true}, {@code false}, {@code null}. */
+    /**
+     * Встроенная константа: {@code true}, {@code false}, {@code null}.
+     */
     public static final String CONSTANT = "constant";
-    /** Оператор, знак {@code =}. */
+    /**
+     * Оператор, знак {@code =}.
+     */
     public static final String OPERATOR = "operator";
-    /** Скобки, разделители, угловые скобки тегов. */
+    /**
+     * Скобки, разделители, угловые скобки тегов.
+     */
     public static final String PUNCTUATION = "punctuation";
-    /** Имя элемента разметки. */
+    /**
+     * Имя элемента разметки.
+     */
     public static final String TAG = "tag";
-    /** Имя атрибута разметки. */
+    /**
+     * Имя атрибута разметки.
+     */
     public static final String ATTRIBUTE = "attribute";
-    /** Ключ объекта (JSON). */
+    /**
+     * Ключ объекта (JSON).
+     */
     public static final String PROPERTY = "property";
-    /** Ссылка на сущность: {@code &amp;}. */
+    /**
+     * Ссылка на сущность: {@code &amp;}.
+     */
     public static final String ENTITY = "entity";
-    /** Имя типа. */
+    /**
+     * Имя типа.
+     */
     public static final String TYPE = "type";
-    /** Имя вызываемой функции. */
+    /**
+     * Имя вызываемой функции.
+     */
     public static final String FUNCTION = "function";
 
-    /** Все стандартные виды; у каждого есть ключ стиля в {@link dev.sixik.unigui.api.style.StyleKeys}. */
+    /**
+     * Все стандартные виды; у каждого есть ключ стиля в {@link dev.sixik.unigui.api.style.StyleKeys}.
+     */
     public static final List<String> STANDARD = List.of(KEYWORD, STRING, NUMBER, COMMENT, CONSTANT, OPERATOR,
             PUNCTUATION, TAG, ATTRIBUTE, PROPERTY, ENTITY, TYPE, FUNCTION);
 

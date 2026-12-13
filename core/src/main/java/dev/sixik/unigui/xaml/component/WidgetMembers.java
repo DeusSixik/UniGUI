@@ -33,21 +33,6 @@ public final class WidgetMembers {
     }
 
     /**
-     * Свойство виджета глазами графа.
-     *
-     * @param name     имя свойства в разметке
-     * @param type     тип пина; свойства без своего типа в графе (перечисления, размеры) задаются текстом
-     * @param readable свойство можно прочитать
-     * @param category категория свойства: группа в палитре
-     * @param options  допустимые значения, если их набор известен
-     */
-    public record Member(String name, String type, boolean readable, String category, List<String> options) {
-        public Member {
-            options = List.copyOf(options);
-        }
-    }
-
-    /**
      * @param type тип пина
      * @return {@code true}, если это ссылка на виджет любого вида
      */
@@ -71,7 +56,36 @@ public final class WidgetMembers {
      */
     public static String referenceType(String tag) {
         if (Components.find(tag).isPresent()) return COMPONENT + tag;
-        return schema().type(tag).map(type -> WIDGET + type.name().local()).orElse("widget");
+        return lookup(tag).map(type -> WIDGET + tagOf(type.name())).orElse("widget");
+    }
+
+    /**
+     * Тег виджета для ссылок и контракта: локальное имя для встроенных, {@code префикс:имя} для виджетов из другого
+     * пространства имён ({@code mc:ItemPreview}). Префикс берётся из регистрации типа, а не из документа: автор может
+     * объявить своё.
+     *
+     * @param name имя узла документа
+     * @return тег
+     */
+    public static String tagOf(dev.sixik.unigui.xaml.UiName name) {
+        String namespace = name.namespace();
+        if (namespace == null || namespace.isEmpty() || namespace.equals(Schema.UI_NAMESPACE)) return name.local();
+        String prefix = schema().type(name).map(type -> type.name().prefix()).filter(each -> !each.isEmpty())
+                .orElse(name.prefix());
+        return prefix.isEmpty() ? name.local() : prefix + ":" + name.local();
+    }
+
+    /**
+     * Тип по тегу из {@link #tagOf}: {@code mc:ItemPreview} ищется по префиксу, под которым тип зарегистрирован.
+     */
+    private static Optional<TypeInfo<?>> lookup(String tag) {
+        int colon = tag.indexOf(':');
+        if (colon < 0) return schema().type(tag);
+        String prefix = tag.substring(0, colon);
+        String local = tag.substring(colon + 1);
+        return schema().types().stream()
+                .filter(type -> type.name().local().equals(local) && type.name().prefix().equals(prefix))
+                .<TypeInfo<?>>map(type -> type).findFirst();
     }
 
     /**
@@ -105,6 +119,18 @@ public final class WidgetMembers {
     }
 
     /**
+     * Вид ассета, который принимает свойство: картинка, шейдер, предмет, блок или сущность игры.
+     *
+     * @param type     тип ссылки
+     * @param property имя свойства
+     * @return вид; пусто, если значение свойства не ассет
+     */
+    public static Optional<dev.sixik.unigui.xaml.edit.GameAssets.Kind> asset(String type, String property) {
+        return info(type).flatMap(found -> found.property(property))
+                .flatMap(info -> dev.sixik.unigui.xaml.edit.ValueEditing.assetOfProperty(info.name(), info.kind()));
+    }
+
+    /**
      * @param type тип ссылки
      * @return {@code true}, если такому виджету можно добавлять детей
      */
@@ -116,7 +142,7 @@ public final class WidgetMembers {
      * @return встроенные виджеты и виджеты модов, на которые можно сослаться, по алфавиту; без виджетов автора
      */
     public static List<String> tags() {
-        return schema().types().stream().map(type -> type.name().local())
+        return schema().types().stream().map(type -> tagOf(type.name()))
                 .filter(tag -> Components.find(tag).isEmpty()).sorted().toList();
     }
 
@@ -143,7 +169,7 @@ public final class WidgetMembers {
 
     private static Optional<TypeInfo<?>> info(String type) {
         if (type.startsWith(WIDGET)) {
-            Optional<TypeInfo<?>> exact = schema().type(tag(type));
+            Optional<TypeInfo<?>> exact = lookup(tag(type));
             if (exact.isPresent()) return exact;
         }
         return isReference(type) ? Optional.of(Common.TYPE) : Optional.empty();
@@ -151,6 +177,21 @@ public final class WidgetMembers {
 
     private static Schema schema() {
         return Xaml.defaultSchema();
+    }
+
+    /**
+     * Свойство виджета глазами графа.
+     *
+     * @param name     имя свойства в разметке
+     * @param type     тип пина; свойства без своего типа в графе (перечисления, размеры) задаются текстом
+     * @param readable свойство можно прочитать
+     * @param category категория свойства: группа в палитре
+     * @param options  допустимые значения, если их набор известен
+     */
+    public record Member(String name, String type, boolean readable, String category, List<String> options) {
+        public Member {
+            options = List.copyOf(options);
+        }
     }
 
     /**

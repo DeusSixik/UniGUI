@@ -18,6 +18,7 @@ public final class Template {
     private final UiNode node;
     private final SourceLocation location;
     private final Instantiator instantiator;
+
     /**
      * Создаёт шаблон.
      *

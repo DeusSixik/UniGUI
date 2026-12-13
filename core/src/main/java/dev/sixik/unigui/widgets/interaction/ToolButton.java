@@ -1,24 +1,16 @@
 package dev.sixik.unigui.widgets.interaction;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
 import dev.sixik.unigui.api.core.InvalidationFlags;
-import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.render.RenderContext;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.style.WidgetState;
-import dev.sixik.unigui.api.text.RichText;
+import dev.sixik.unigui.api.widget.render.WidgetRole;
 import dev.sixik.unigui.widgets.ControlMetrics;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
-import dev.sixik.unigui.api.widget.render.WidgetRole;
 
-/** Compact toolbar-friendly button with optional icon, text and command metadata. */
+/**
+ * Compact toolbar-friendly button with optional icon, text and command metadata.
+ */
 @AiDoc(
         summary = "Square toolbar button displaying an icon with hover feedback and tooltip support.",
         purpose = "Standard command button for horizontal or vertical toolbars and quick-action palettes.",
@@ -64,6 +56,10 @@ public class ToolButton extends Button {
     public ToolButton(String label) {
         this();
         label(label);
+    }
+
+    private static String normalize(String value) {
+        return value == null ? "" : value.trim();
     }
 
     public String icon() {
@@ -171,10 +167,6 @@ public class ToolButton extends Button {
             case TEXT_ONLY -> label;
             case ICON_AND_TEXT -> icon.isEmpty() ? label : label.isEmpty() ? icon : icon + " " + label;
         };
-    }
-
-    private static String normalize(String value) {
-        return value == null ? "" : value.trim();
     }
 
     public enum DisplayMode {

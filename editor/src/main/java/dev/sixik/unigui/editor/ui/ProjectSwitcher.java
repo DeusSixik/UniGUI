@@ -35,7 +35,9 @@ final class ProjectSwitcher {
         this.failed = failed;
     }
 
-    /** @return пункты «открыть проект»: проекты библиотеки, затем паки без проекта */
+    /**
+     * @return пункты «открыть проект»: проекты библиотеки, затем паки без проекта
+     */
     List<ContextMenus.Entry> entries() {
         List<ContextMenus.Entry> entries = new ArrayList<>();
         List<String> names = library.projectNames();
@@ -44,12 +46,19 @@ final class ProjectSwitcher {
             boolean here = name.equals(open);
             entries.add(ContextMenus.Entry.of((here ? "• " : "") + name, !here, () -> open(name)));
         }
-        if (names.isEmpty()) entries.add(ContextMenus.Entry.of("No projects yet", false, () -> { }));
+        if (names.isEmpty()) entries.add(ContextMenus.Entry.of("No projects yet", false, () -> {
+        }));
         List<ContextMenus.Entry> imports = new ArrayList<>();
         for (PackLibrary.Found found : library.scan()) {
             if (!found.ok() || names.contains(found.manifest().id())) continue;
             imports.add(ContextMenus.Entry.of("Import " + found.file().getFileName() + " (" + found.manifest().id() + ")",
                     () -> importPack(found)));
+        }
+        // UI модов, для которых ещё нет проекта: проект ляжет поверх пака мода.
+        for (dev.sixik.unigui.xaml.pack.ModPacks.Found found : dev.sixik.unigui.xaml.pack.UiPacks.modPacks()) {
+            String namespace = found.pack().namespace();
+            if (names.contains(namespace)) continue;
+            imports.add(ContextMenus.Entry.of("Customize UI of " + namespace, () -> customize(found.pack())));
         }
         if (!imports.isEmpty()) {
             entries.add(ContextMenus.Entry.separator());
@@ -58,16 +67,21 @@ final class ProjectSwitcher {
         return entries;
     }
 
-    /** Показывает список проектов посреди окна. */
+    /**
+     * Показывает список проектов посреди окна.
+     */
     void showOpen(EditorContext context) {
         RectView window = context.require(OverlayLayer.class).layoutBounds();
         ContextMenus.open(context, window.x() + window.width() * 0.4f, window.y() + window.height() * 0.25f, entries());
     }
 
-    /** Спрашивает паспорт нового пака и открывает созданный проект. */
+    /**
+     * Спрашивает паспорт нового пака и открывает созданный проект.
+     */
     void showCreate(EditorContext context) {
         PackSettings.open(context, "New Project", "Create", new PackManifest("my_ui", "1.0", "My UI", ""), manifest -> {
-            if (library.projectNames().contains(manifest.id())) return "The project '" + manifest.id() + "' already exists.";
+            if (library.projectNames().contains(manifest.id()))
+                return "The project '" + manifest.id() + "' already exists.";
             try {
                 Project created = library.createProject(manifest);
                 switchTo(created, manifest.id());
@@ -91,6 +105,14 @@ final class ProjectSwitcher {
             switchTo(library.importPack(found.file()), found.manifest().id());
         } catch (IOException | RuntimeException failure) {
             failed.accept("Cannot import " + found.file().getFileName() + ": " + failure.getMessage());
+        }
+    }
+
+    private void customize(dev.sixik.unigui.xaml.pack.AssetPack modPack) {
+        try {
+            switchTo(library.customize(modPack), modPack.namespace());
+        } catch (IOException | RuntimeException failure) {
+            failed.accept("Cannot customize " + modPack.namespace() + ": " + failure.getMessage());
         }
     }
 

@@ -19,7 +19,9 @@ import java.util.List;
  * сам решает, удалить ноды вместе с виджетом или оставить их.
  */
 final class WidgetDeletion {
-    /** Больше мест меню не показывает: остальные видны в списке проблем. */
+    /**
+     * Больше мест меню не показывает: остальные видны в списке проблем.
+     */
     private static final int SHOWN = 8;
 
     private WidgetDeletion() {
@@ -58,7 +60,8 @@ final class WidgetDeletion {
         String name = nodes.size() > 1 ? nodes.size() + " widgets"
                 : WidgetVariables.name(nodes.get(0)).orElse(nodes.get(0).type().local());
         List<ContextMenus.Entry> entries = new ArrayList<>();
-        entries.add(ContextMenus.Entry.of((nodes.size() > 1 ? "These widgets are" : "'" + name + "' is") + " used in the graph", false, () -> { }));
+        entries.add(ContextMenus.Entry.of((nodes.size() > 1 ? "These widgets are" : "'" + name + "' is") + " used in the graph", false, () -> {
+        }));
         for (WidgetVariables.Usage usage : usages.subList(0, Math.min(SHOWN, usages.size()))) {
             entries.add(ContextMenus.Entry.of("Show " + title(usage.node()),
                     () -> GraphPanel.show(context, view, usage.graph(), usage.node().id())));
@@ -73,11 +76,14 @@ final class WidgetDeletion {
                     return UiEdits.deleteSelected(session);
                 })));
         entries.add(ContextMenus.Entry.of(nodes.size() > 1 ? "Delete Only the Widgets" : "Delete Only the Widget", () -> UiEdits.deleteSelected(session)));
-        entries.add(ContextMenus.Entry.of("Cancel", () -> { }));
+        entries.add(ContextMenus.Entry.of("Cancel", () -> {
+        }));
         return entries;
     }
 
-    /** Подпись ноды виджета не зависит от контракта, поэтому документ для неё разбирать не нужно. */
+    /**
+     * Подпись ноды виджета не зависит от контракта, поэтому документ для неё разбирать не нужно.
+     */
     static String title(GraphDefinition.Node node) {
         return NodeCatalog.titleOf(dev.sixik.unigui.xaml.component.Contract.empty(), node.type(), node.attributes());
     }

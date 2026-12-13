@@ -1,20 +1,12 @@
 package dev.sixik.unigui.widgets.containers;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiSection;
-
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.layout.LayoutConstraints;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
-import dev.sixik.unigui.widgets.display.Label;
 
 /**
  * Удобная строка настройки: подпись слева и control/parameter widget справа.
@@ -91,7 +83,7 @@ public class SettingRow extends PanelRowWidget {
      * Создаёт строку настройки с plain-text подписью и control'ом.
      *
      * @param labelText текст подписи
-     * @param control виджет управления справа
+     * @param control   виджет управления справа
      */
     public SettingRow(String labelText, Widget control) {
         this();
@@ -103,7 +95,7 @@ public class SettingRow extends PanelRowWidget {
      * Создаёт строку настройки с rich-text подписью и control'ом.
      *
      * @param labelText rich-text подпись
-     * @param control виджет управления справа
+     * @param control   виджет управления справа
      */
     public SettingRow(RichText labelText, Widget control) {
         this();

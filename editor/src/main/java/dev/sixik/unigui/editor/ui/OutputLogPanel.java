@@ -21,28 +21,26 @@ import dev.sixik.unigui.xaml.UiContent;
 import dev.sixik.unigui.xaml.UiNode;
 import dev.sixik.unigui.xaml.logic.GraphSource;
 
-import java.util.ArrayList;
-import java.util.EnumSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Output Log: журнал {@link OutputLog} с поиском и фильтром по видам. Текст журнала ({@link LogView}) выделяется и
  * копируется; двойной щелчок по ошибке открывает её ноду.
  */
 final class OutputLogPanel implements EditorPanel {
-    /** Идентификатор панели в каркасе. */
+    /**
+     * Идентификатор панели в каркасе.
+     */
     static final String ID = "log";
 
     private final ComponentView componentView;
     private final OutputLog log;
-    private final LogView view = new LogView(this::show);
     private final TextField search = EditorStyles.searchField();
     private final Label empty = EditorStyles.caption("");
     private final Set<OutputLog.Kind> shownKinds = EnumSet.allOf(OutputLog.Kind.class);
     private List<OutputLog.Line> lines = List.of();
     private EditorContext context;
+    private final LogView view = new LogView(this::show);
     private boolean stale;
 
     OutputLogPanel(ComponentView componentView) {
@@ -68,19 +66,6 @@ final class OutputLogPanel implements EditorPanel {
     @Override
     public EditorWorkspace.Slot slot() {
         return EditorWorkspace.Slot.BOTTOM;
-    }
-
-    /** Print в тике пишет много строк за кадр: список обновляется один раз, в начале кадра. */
-    private final class Refresher extends WidgetBase {
-        private Refresher() {
-            layout(style -> style.size(0.0f, 0.0f).flexShrink(0.0f));
-        }
-
-        @Override
-        public void tick(FrameContext frame) {
-            super.tick(frame);
-            if (stale) refresh();
-        }
     }
 
     @Override
@@ -155,7 +140,9 @@ final class OutputLogPanel implements EditorPanel {
                 ContextMenus.Entry.of("Clear", !log.lines().isEmpty(), log::clear));
     }
 
-    /** Отбирает строки и показывает их. */
+    /**
+     * Отбирает строки и показывает их.
+     */
     void refresh() {
         stale = false;
         String query = search.text().trim().toLowerCase(Locale.ROOT);
@@ -172,12 +159,19 @@ final class OutputLogPanel implements EditorPanel {
                 : dev.sixik.unigui.api.widget.Visibility.COLLAPSED);
     }
 
-    /** Открывает ноду, на которой граф остановился, если она ещё есть в документе. */
+    /**
+     * Открывает ноду, на которой граф остановился, если она ещё есть в документе.
+     */
     private void show(OutputLog.Line line) {
         if (line.node().isEmpty()) return;
         var session = UiEditor.sessionOf(context);
         if (session == null) return;
         UiNode root = session.document().root();
+        if (dev.sixik.unigui.xaml.shader.ShaderGraphEdits.isShaderGraph(root)) {
+            context.commands().run(DocumentModes.Mode.SHADER.command(), context);
+            componentView.reveal(line.node());
+            return;
+        }
         for (String graph : GraphSource.names(root)) {
             for (UiContent item : GraphSource.items(root, graph)) {
                 if (item instanceof UiNode node && node.attributeText("Id", "").equals(line.node())) {
@@ -195,13 +189,32 @@ final class OutputLogPanel implements EditorPanel {
         ui.focusManager().requestFocus(view); // меню забирало фокус: без него Ctrl+C дальше не работает
     }
 
-    /** @return журнал панели; нужно тестам */
+    /**
+     * @return журнал панели; нужно тестам
+     */
     OutputLog log() {
         return log;
     }
 
-    /** @return показанные строки целиком; нужно тестам */
+    /**
+     * @return показанные строки целиком; нужно тестам
+     */
     List<String> shown() {
         return lines.stream().map(OutputLog.Line::plain).toList();
+    }
+
+    /**
+     * Print в тике пишет много строк за кадр: список обновляется один раз, в начале кадра.
+     */
+    private final class Refresher extends WidgetBase {
+        private Refresher() {
+            layout(style -> style.size(0.0f, 0.0f).flexShrink(0.0f));
+        }
+
+        @Override
+        public void tick(FrameContext frame) {
+            super.tick(frame);
+            if (stale) refresh();
+        }
     }
 }

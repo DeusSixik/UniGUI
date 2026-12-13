@@ -1,12 +1,11 @@
 package dev.sixik.unigui.editor.ui;
 
-import dev.sixik.unigui.xaml.component.WidgetRoot;
-import dev.sixik.unigui.editorkit.EditorWorkspace;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.ContextMenus;
 import dev.sixik.unigui.editor.EditorContext;
 import dev.sixik.unigui.editor.style.EditorStyles;
+import dev.sixik.unigui.editorkit.EditorWorkspace;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.ScrollView;
 import dev.sixik.unigui.widgets.containers.VBox;
@@ -15,11 +14,8 @@ import dev.sixik.unigui.widgets.interaction.Button;
 import dev.sixik.unigui.widgets.interaction.TextField;
 import dev.sixik.unigui.xaml.UiContent;
 import dev.sixik.unigui.xaml.UiNode;
-import dev.sixik.unigui.xaml.edit.Edit;
-import dev.sixik.unigui.xaml.edit.EditorSession;
-import dev.sixik.unigui.xaml.edit.ElementListEdit;
-import dev.sixik.unigui.xaml.edit.SessionChange;
-import dev.sixik.unigui.xaml.edit.StyleEdits;
+import dev.sixik.unigui.xaml.component.WidgetRoot;
+import dev.sixik.unigui.xaml.edit.*;
 
 import java.util.List;
 
@@ -33,7 +29,9 @@ import java.util.List;
  * {@code style.menu.<ключ>}.</p>
  */
 final class StylePanel extends SessionPanel {
-    /** Идентификатор панели. */
+    /**
+     * Идентификатор панели.
+     */
     static final String ID = "styles";
 
     private static final MutableColor PROBLEM = MutableColor.rgba255(235, 100, 100, 255);
@@ -44,6 +42,34 @@ final class StylePanel extends SessionPanel {
     private final TextField newTarget = new TextField();
     private boolean syncing;
     private boolean applying;
+
+    /**
+     * Узел, чьи ресурсы показывает панель: корень документа или, у компонента, корень тела.
+     */
+    private static UiNode host(EditorSession session) {
+        UiNode root = session.document().root();
+        if (root.type().local().equals("Struct")) return null;
+        return WidgetRoot.body(root).orElse(null);
+    }
+
+    /**
+     * Цвет ли это свойство: по схеме целевого типа, а у стиля без типа — по самой записи.
+     */
+    private static boolean color(EditorSession session, String target, String property, String value) {
+        var type = target.isEmpty() ? java.util.Optional.<dev.sixik.unigui.xaml.schema.TypeInfo<?>>empty()
+                : session.schema().type(target);
+        if (type.isEmpty()) return value.startsWith("#");
+        for (var info : type.get().properties()) {
+            if (info.name().equals(property)) return info.kind() == dev.sixik.unigui.xaml.schema.ValueKind.COLOR;
+        }
+        return value.startsWith("#");
+    }
+
+    private static String keyOf(UiNode style) {
+        return style.properties().stream().filter(property -> property.name().local().equals("Key"))
+                .map(property -> property.value() instanceof dev.sixik.unigui.xaml.UiValue.Literal literal
+                        ? literal.text().trim() : "").findFirst().orElse("");
+    }
 
     @Override
     public String id() {
@@ -97,15 +123,9 @@ final class StylePanel extends SessionPanel {
                 if (!applying) rebuild();
             }
             case REVERTED -> rebuild();
-            default -> { }
+            default -> {
+            }
         }
-    }
-
-    /** Узел, чьи ресурсы показывает панель: корень документа или, у компонента, корень тела. */
-    private static UiNode host(EditorSession session) {
-        UiNode root = session.document().root();
-        if (root.type().local().equals("Struct")) return null;
-        return WidgetRoot.body(root).orElse(null);
     }
 
     private void rebuild() {
@@ -176,8 +196,9 @@ final class StylePanel extends SessionPanel {
             value.id("style." + key + ".setter." + property);
             value.layout(style_ -> style_.flexGrow(1.0f).flexShrink(1.0f));
             value.onTextChanged(event -> {
-                if (!syncing) commit(session, StyleEdits.setSetter(session.document(), host, key, property, value.text(),
-                        session.schema()));
+                if (!syncing)
+                    commit(session, StyleEdits.setSetter(session.document(), host, key, property, value.text(),
+                            session.schema()));
             });
             Button remove = ContextMenus.button(context(), () -> List.of(
                     ContextMenus.Entry.of("Remove setter", () -> structural(session,
@@ -221,17 +242,6 @@ final class StylePanel extends SessionPanel {
         return card;
     }
 
-    /** Цвет ли это свойство: по схеме целевого типа, а у стиля без типа — по самой записи. */
-    private static boolean color(EditorSession session, String target, String property, String value) {
-        var type = target.isEmpty() ? java.util.Optional.<dev.sixik.unigui.xaml.schema.TypeInfo<?>>empty()
-                : session.schema().type(target);
-        if (type.isEmpty()) return value.startsWith("#");
-        for (var info : type.get().properties()) {
-            if (info.name().equals(property)) return info.kind() == dev.sixik.unigui.xaml.schema.ValueKind.COLOR;
-        }
-        return value.startsWith("#");
-    }
-
     private void addStyle(EditorSession session, UiNode host) {
         String key = newKey.text().trim();
         if (key.isEmpty()) {
@@ -242,13 +252,9 @@ final class StylePanel extends SessionPanel {
                 session.schema()));
     }
 
-    private static String keyOf(UiNode style) {
-        return style.properties().stream().filter(property -> property.name().local().equals("Key"))
-                .map(property -> property.value() instanceof dev.sixik.unigui.xaml.UiValue.Literal literal
-                        ? literal.text().trim() : "").findFirst().orElse("");
-    }
-
-    /** Правка значения при вводе: панель не пересобирается. */
+    /**
+     * Правка значения при вводе: панель не пересобирается.
+     */
     private void commit(EditorSession session, Edit edit) {
         applying = true;
         boolean done;
@@ -260,7 +266,9 @@ final class StylePanel extends SessionPanel {
         report(session, done);
     }
 
-    /** Структурная правка меняет набор строк, поэтому панель пересобирается. */
+    /**
+     * Структурная правка меняет набор строк, поэтому панель пересобирается.
+     */
     private void structural(EditorSession session, Edit edit) {
         boolean done = session.apply(edit);
         report(session, done);

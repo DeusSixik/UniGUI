@@ -3,11 +3,7 @@ package dev.sixik.unigui.xaml.text;
 import dev.sixik.unigui.xaml.UiDocument;
 import dev.sixik.unigui.xaml.UiName;
 import dev.sixik.unigui.xaml.XamlNamespaces;
-import dev.sixik.unigui.xaml.component.ComponentDefinition;
-import dev.sixik.unigui.xaml.component.Contract;
-import dev.sixik.unigui.xaml.component.Library;
-import dev.sixik.unigui.xaml.component.ParamType;
-import dev.sixik.unigui.xaml.component.WidgetVariables;
+import dev.sixik.unigui.xaml.component.*;
 import dev.sixik.unigui.xaml.edit.ResourceCatalog;
 import dev.sixik.unigui.xaml.edit.ValueEditing;
 import dev.sixik.unigui.xaml.logic.GraphCompiler;
@@ -19,13 +15,7 @@ import dev.sixik.unigui.xaml.schema.Schema;
 import dev.sixik.unigui.xaml.schema.TypeInfo;
 import dev.sixik.unigui.xaml.schema.ValueKind;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Что известно о документе в момент подсказки: типы и свойства виджетов, объявленные имена, ресурсы и ноды.
@@ -56,22 +46,6 @@ final class XamlScope {
         this.resources = resources == null ? ResourceCatalog.NONE : resources;
     }
 
-    /**
-     * @return тип виджета; для property-элемента — тип владельца
-     */
-    Optional<TypeInfo<?>> type(XamlText.Element element) {
-        if (element == null || XamlVocabulary.of(element).isPresent()) return Optional.empty();
-        return type(element, element.property() ? ownerName(element.name()) : element.name());
-    }
-
-    Optional<TypeInfo<?>> type(XamlText.Element at, String written) {
-        int colon = written.indexOf(':');
-        String prefix = colon < 0 ? "" : written.substring(0, colon);
-        String local = written.substring(colon + 1);
-        if (local.isEmpty()) return Optional.empty();
-        return schema.type(new UiName(namespace(at, prefix), local, prefix));
-    }
-
     static String ownerName(String propertyElement) {
         return propertyElement.substring(0, propertyElement.lastIndexOf('.'));
     }
@@ -86,6 +60,60 @@ final class XamlScope {
             if (value.isPresent()) return value.get();
         }
         return "";
+    }
+
+    static Optional<String> id(XamlText.Element element) {
+        return idAttribute(element).map(XamlText.Attribute::value).map(String::trim).filter(value -> !value.isEmpty());
+    }
+
+    static Optional<XamlText.Attribute> idAttribute(XamlText.Element element) {
+        return element.attribute("id").or(() -> element.attribute("name")).or(() -> element.attributes().stream()
+                .filter(attribute -> attribute.name().contains(":") && attribute.local().equals("Name")).findFirst());
+    }
+
+    /**
+     * @return тип единственного выхода функции или пустая строка
+     */
+    static String outputType(Declared function) {
+        String outputs = function.attribute("Outputs");
+        if (outputs.isEmpty() || outputs.contains(",") || !function.attribute("Inputs").isEmpty()
+                || !function.attribute("Pure").equalsIgnoreCase("true")) return "";
+        return outputs.substring(outputs.indexOf(':') + 1).trim();
+    }
+
+    /**
+     * @return функция, в графе которой лежит элемент, или {@link GraphSource#EVENTS}
+     */
+    private static String function(XamlText.Element element) {
+        for (XamlText.Element current = element; current != null; current = current.parent()) {
+            if (current.local().equals("Function")) return current.localValue("Name").orElse("").trim();
+        }
+        return GraphSource.EVENTS;
+    }
+
+    private static GraphDefinition.Node node(XamlText.Element element) {
+        Map<String, String> attributes = new LinkedHashMap<>();
+        for (XamlText.Attribute attribute : element.attributes()) {
+            if (!NODE_PLACE.contains(attribute.local())) attributes.put(attribute.local(), attribute.value());
+        }
+        return new GraphDefinition.Node(element.value("Id").orElse("node"), element.value("Type").orElse(""),
+                attributes, 0.0f, 0.0f, dev.sixik.unigui.xaml.SourceLocation.UNKNOWN);
+    }
+
+    /**
+     * @return тип виджета; для property-элемента — тип владельца
+     */
+    Optional<TypeInfo<?>> type(XamlText.Element element) {
+        if (element == null || XamlVocabulary.of(element).isPresent()) return Optional.empty();
+        return type(element, element.property() ? ownerName(element.name()) : element.name());
+    }
+
+    Optional<TypeInfo<?>> type(XamlText.Element at, String written) {
+        int colon = written.indexOf(':');
+        String prefix = colon < 0 ? "" : written.substring(0, colon);
+        String local = written.substring(colon + 1);
+        if (local.isEmpty()) return Optional.empty();
+        return schema.type(new UiName(namespace(at, prefix), local, prefix));
     }
 
     /**
@@ -151,15 +179,6 @@ final class XamlScope {
         return List.copyOf(ids);
     }
 
-    static Optional<String> id(XamlText.Element element) {
-        return idAttribute(element).map(XamlText.Attribute::value).map(String::trim).filter(value -> !value.isEmpty());
-    }
-
-    static Optional<XamlText.Attribute> idAttribute(XamlText.Element element) {
-        return element.attribute("id").or(() -> element.attribute("name")).or(() -> element.attributes().stream()
-                .filter(attribute -> attribute.name().contains(":") && attribute.local().equals("Name")).findFirst());
-    }
-
     Optional<XamlText.Element> widget(String id) {
         return text.elements().stream().filter(element -> !element.property() && XamlVocabulary.of(element).isEmpty()
                 && id(element).filter(id::equals).isPresent()).findFirst();
@@ -177,19 +196,6 @@ final class XamlScope {
             if (!local && !name.isBlank()) result.add(new Declared(name.trim(), element));
         }
         return result;
-    }
-
-    /**
-     * Объявление в контракте.
-     */
-    record Declared(String name, XamlText.Element element) {
-        String attribute(String attribute) {
-            return element.localValue(attribute).orElse("").trim();
-        }
-
-        boolean outgoing() {
-            return !attribute("Direction").equalsIgnoreCase("in");
-        }
     }
 
     /**
@@ -213,16 +219,6 @@ final class XamlScope {
             if (ParamType.parse(candidate).javaType() == info.valueType()) return candidate;
         }
         return "string";
-    }
-
-    /**
-     * @return тип единственного выхода функции или пустая строка
-     */
-    static String outputType(Declared function) {
-        String outputs = function.attribute("Outputs");
-        if (outputs.isEmpty() || outputs.contains(",") || !function.attribute("Inputs").isEmpty()
-                || !function.attribute("Pure").equalsIgnoreCase("true")) return "";
-        return outputs.substring(outputs.indexOf(':') + 1).trim();
     }
 
     /**
@@ -266,16 +262,6 @@ final class XamlScope {
         return definition().map(ComponentDefinition::contract).orElseGet(Contract::empty);
     }
 
-    /**
-     * @return функция, в графе которой лежит элемент, или {@link GraphSource#EVENTS}
-     */
-    private static String function(XamlText.Element element) {
-        for (XamlText.Element current = element; current != null; current = current.parent()) {
-            if (current.local().equals("Function")) return current.localValue("Name").orElse("").trim();
-        }
-        return GraphSource.EVENTS;
-    }
-
     private GraphDefinition graph(String function) {
         if (function.equals(GraphSource.EVENTS)) {
             return definition().map(ComponentDefinition::graph).orElseGet(GraphDefinition::empty);
@@ -302,15 +288,6 @@ final class XamlScope {
             result.putIfAbsent(entry.type(), entry);
         }
         return result;
-    }
-
-    private static GraphDefinition.Node node(XamlText.Element element) {
-        Map<String, String> attributes = new LinkedHashMap<>();
-        for (XamlText.Attribute attribute : element.attributes()) {
-            if (!NODE_PLACE.contains(attribute.local())) attributes.put(attribute.local(), attribute.value());
-        }
-        return new GraphDefinition.Node(element.value("Id").orElse("node"), element.value("Type").orElse(""),
-                attributes, 0.0f, 0.0f, dev.sixik.unigui.xaml.SourceLocation.UNKNOWN);
     }
 
     /**
@@ -345,5 +322,18 @@ final class XamlScope {
 
     List<String> paramTypes() {
         return Library.in(schema.library(), () -> List.copyOf(ParamType.names()));
+    }
+
+    /**
+     * Объявление в контракте.
+     */
+    record Declared(String name, XamlText.Element element) {
+        String attribute(String attribute) {
+            return element.localValue(attribute).orElse("").trim();
+        }
+
+        boolean outgoing() {
+            return !attribute("Direction").equalsIgnoreCase("in");
+        }
     }
 }

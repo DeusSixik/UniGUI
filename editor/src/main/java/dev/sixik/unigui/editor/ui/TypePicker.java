@@ -7,15 +7,15 @@ import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.UiIcon;
-import dev.sixik.unigui.widgets.core.Orientation;
-import dev.sixik.unigui.api.widget.render.WidgetRender;
 import dev.sixik.unigui.api.text.RichText;
-import dev.sixik.unigui.impl.text.TextEngine;
+import dev.sixik.unigui.api.widget.render.WidgetRender;
 import dev.sixik.unigui.editor.EditorContext;
 import dev.sixik.unigui.editor.style.EditorIcons;
 import dev.sixik.unigui.editor.style.EditorStyles;
+import dev.sixik.unigui.impl.text.TextEngine;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.LinearBox;
+import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.dnd.DragPayload;
 import dev.sixik.unigui.widgets.dnd.DropController;
 import dev.sixik.unigui.widgets.feedback.ContextMenu;
@@ -44,9 +44,13 @@ import java.util.function.Consumer;
  * идентификаторы {@code <id>.Element}, {@code <id>.Container} и {@code <id>.Value}.</p>
  */
 final class TypePicker extends LinearBox {
-    /** Тип данных перетаскивания: в {@link DragPayload#data} лежит запись типа, например {@code struct:Item}. */
+    /**
+     * Тип данных перетаскивания: в {@link DragPayload#data} лежит запись типа, например {@code struct:Item}.
+     */
     static final String PAYLOAD_TYPE = "unigui.type";
-    /** Что принимают поля типа. */
+    /**
+     * Что принимают поля типа.
+     */
     static final String ACCEPTED = PAYLOAD_TYPE + " " + PalettePanel.PAYLOAD_TYPE;
 
     private static final List<String> KINDS = List.of("", "list", "set", "map");
@@ -55,28 +59,12 @@ final class TypePicker extends LinearBox {
     private static final String WIDGET = "component:";
     private static final int ROWS = 14;
     private static final int MIN_ROWS = 4;
-
-    /** Какие типы можно выбрать. */
-    enum Scope {
-        /** Любой тип и вид коллекции: переменные, параметры, аргументы, поля структур. */
-        ANY,
-        /** Любой тип без коллекций: элементы нод {@code List.Make}. */
-        SINGLE,
-        /** Типы, значение которых пишется текстом: литералы. */
-        TEXTUAL,
-        /** Типы, которые могут быть ключом словаря. */
-        KEY,
-        /** Только структуры. */
-        STRUCT
-    }
-
     private final EditorContext context;
     private final Library library;
     private final Scope scope;
     private final String type;
     private final Consumer<String> chosen;
     private NodePalette palette;
-
     /**
      * @param context контекст редактора: даёт слой для списка типов
      * @param library структуры и виджеты проекта; {@code null} — только встроенные и зарегистрированные
@@ -124,7 +112,50 @@ final class TypePicker extends LinearBox {
         applyQueuedMutations();
     }
 
-    /** @return тип в записи документа */
+    /**
+     * @param library структуры и виджеты проекта или {@code null}
+     * @param scope   какие типы нужны
+     * @return записи типов в порядке показа
+     */
+    static List<String> names(Library library, Scope scope) {
+        return Library.in(library, () -> switch (scope) {
+            case TEXTUAL -> ParamType.textualNames();
+            case KEY -> ParamType.keyNames();
+            case STRUCT -> Structs.names().stream().map(name -> STRUCT + name).toList();
+            default -> {
+                List<String> names = new ArrayList<>(ParamType.names());
+                for (String tag : Components.available()) names.add(WIDGET + tag);
+                for (String tag : WidgetMembers.tags()) names.add(WidgetMembers.WIDGET + tag);
+                yield names;
+            }
+        });
+    }
+
+    /**
+     * @param payload то, что тащат
+     * @return запись типа: структура проекта или ссылка на его виджет; {@code null}, если это не тип
+     */
+    static String dragged(DragPayload payload) {
+        if (payload.matchesType(PAYLOAD_TYPE) && payload.data() instanceof String name) return name;
+        if (payload.matchesType(PalettePanel.PAYLOAD_TYPE) && payload.data() instanceof TypeInfo<?> widget) {
+            return WIDGET + dev.sixik.unigui.xaml.component.WidgetMembers.tagOf(widget.name());
+        }
+        return null;
+    }
+
+    /**
+     * @param payload то, что тащат
+     * @param library структуры и виджеты проекта
+     * @return {@code true}, если это тип, которым можно объявить переменную; обычный виджет палитры им не является
+     */
+    static boolean declares(DragPayload payload, Library library) {
+        String name = dragged(payload);
+        return name != null && names(library, Scope.ANY).contains(name);
+    }
+
+    /**
+     * @return тип в записи документа
+     */
     String type() {
         return type;
     }
@@ -138,7 +169,11 @@ final class TypePicker extends LinearBox {
         if (!next.equals(type)) chosen.accept(next);
     }
 
-    /** Меняет тип элемента; у словаря это ключ, а тип, который ключом быть не может, становится типом значения. */
+    // ------------------------------------------------------------------ списки
+
+    /**
+     * Меняет тип элемента; у словаря это ключ, а тип, который ключом быть не может, становится типом значения.
+     */
     private void element(String next) {
         TypeIcons.Parts parts = TypeIcons.Parts.of(type);
         if (!parts.kind().equals("map")) choose(new TypeIcons.Parts(parts.kind(), "", next).text());
@@ -160,8 +195,6 @@ final class TypePicker extends LinearBox {
         else if (keys.contains(single)) choose(new TypeIcons.Parts(kind, single, "string").text());
         else choose(new TypeIcons.Parts(kind, "string", single).text());
     }
-
-    // ------------------------------------------------------------------ списки
 
     private void openKinds(TypeButton button) {
         ContextMenu menu = new ContextMenu();
@@ -208,52 +241,13 @@ final class TypePicker extends LinearBox {
         palette.openAt(bounds.x(), bounds.y() + bounds.height() + 2.0f);
     }
 
-    /** @return открытый список типов или {@code null}; нужно тестам */
-    NodePalette palette() {
-        return palette;
-    }
-
-    /**
-     * @param library структуры и виджеты проекта или {@code null}
-     * @param scope   какие типы нужны
-     * @return записи типов в порядке показа
-     */
-    static List<String> names(Library library, Scope scope) {
-        return Library.in(library, () -> switch (scope) {
-            case TEXTUAL -> ParamType.textualNames();
-            case KEY -> ParamType.keyNames();
-            case STRUCT -> Structs.names().stream().map(name -> STRUCT + name).toList();
-            default -> {
-                List<String> names = new ArrayList<>(ParamType.names());
-                for (String tag : Components.available()) names.add(WIDGET + tag);
-                for (String tag : WidgetMembers.tags()) names.add(WidgetMembers.WIDGET + tag);
-                yield names;
-            }
-        });
-    }
-
     // ------------------------------------------------------------------ перетаскивание
 
     /**
-     * @param payload то, что тащат
-     * @return запись типа: структура проекта или ссылка на его виджет; {@code null}, если это не тип
+     * @return открытый список типов или {@code null}; нужно тестам
      */
-    static String dragged(DragPayload payload) {
-        if (payload.matchesType(PAYLOAD_TYPE) && payload.data() instanceof String name) return name;
-        if (payload.matchesType(PalettePanel.PAYLOAD_TYPE) && payload.data() instanceof TypeInfo<?> widget) {
-            return WIDGET + widget.name().local();
-        }
-        return null;
-    }
-
-    /**
-     * @param payload то, что тащат
-     * @param library структуры и виджеты проекта
-     * @return {@code true}, если это тип, которым можно объявить переменную; обычный виджет палитры им не является
-     */
-    static boolean declares(DragPayload payload, Library library) {
-        String name = dragged(payload);
-        return name != null && names(library, Scope.ANY).contains(name);
+    NodePalette palette() {
+        return palette;
     }
 
     private TypeButton typeButton(String id, String shown, Scope from, Consumer<String> picked) {
@@ -275,7 +269,35 @@ final class TypePicker extends LinearBox {
         return button;
     }
 
-    /** Поле со значком типа, названием и стрелкой вниз. */
+    /**
+     * Какие типы можно выбрать.
+     */
+    enum Scope {
+        /**
+         * Любой тип и вид коллекции: переменные, параметры, аргументы, поля структур.
+         */
+        ANY,
+        /**
+         * Любой тип без коллекций: элементы нод {@code List.Make}.
+         */
+        SINGLE,
+        /**
+         * Типы, значение которых пишется текстом: литералы.
+         */
+        TEXTUAL,
+        /**
+         * Типы, которые могут быть ключом словаря.
+         */
+        KEY,
+        /**
+         * Только структуры.
+         */
+        STRUCT
+    }
+
+    /**
+     * Поле со значком типа, названием и стрелкой вниз.
+     */
     static final class TypeButton extends Button {
         private static final float ICON = 11.0f;
         private static final float ARROW = 9.0f;
@@ -297,7 +319,9 @@ final class TypePicker extends LinearBox {
             renderer(RENDERER);
         }
 
-        /** @return полное название того, что выбрано */
+        /**
+         * @return полное название того, что выбрано
+         */
         String hint() {
             return hint;
         }

@@ -15,16 +15,12 @@ import java.util.function.Consumer;
  * <p>Классы {@link XamlTextureResolver} и {@link XamlCommandRegistry} пока взяты из прежнего API и будут
  * перенесены в пакет {@code xaml} на этапе удаления legacy.</p>
  */
-public final class LoadContext {
+public record LoadContext(XamlTextureResolver textures, XamlCommandRegistry commands, Consumer<String> print) {
     /**
      * Контекст по умолчанию: простой резолвер текстур и пустой набор команд.
      */
     public static final LoadContext DEFAULT =
             new LoadContext(XamlTextureResolver.DEFAULT, XamlCommandRegistry.none());
-
-    private final XamlTextureResolver textures;
-    private final XamlCommandRegistry commands;
-    private final Consumer<String> print;
 
     /**
      * Создаёт контекст.
@@ -54,6 +50,7 @@ public final class LoadContext {
      *
      * @return резолвер
      */
+    @Override
     public XamlTextureResolver textures() {
         return textures;
     }
@@ -61,6 +58,7 @@ public final class LoadContext {
     /**
      * @return получатель строк ноды {@code Debug.Print} или {@code null}, если они идут в лог игры
      */
+    @Override
     public Consumer<String> print() {
         return print;
     }
@@ -70,6 +68,7 @@ public final class LoadContext {
      *
      * @return реестр
      */
+    @Override
     public XamlCommandRegistry commands() {
         return commands;
     }

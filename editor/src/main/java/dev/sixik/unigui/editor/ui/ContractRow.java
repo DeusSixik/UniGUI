@@ -7,6 +7,7 @@ import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.UiIcon;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.render.WidgetRender;
+import dev.sixik.unigui.editor.style.EditorIcons;
 import dev.sixik.unigui.editor.style.EditorStyles;
 import dev.sixik.unigui.impl.text.TextEngine;
 import dev.sixik.unigui.widgets.interaction.Button;
@@ -16,7 +17,9 @@ import dev.sixik.unigui.widgets.interaction.Button;
  * записи правятся в инспекторе, поэтому строка только показывает, выделяется и служит источником перетаскивания.
  */
 final class ContractRow extends Button {
-    /** Высота строки. */
+    /**
+     * Высота строки.
+     */
     static final float HEIGHT = 20.0f;
 
     private static final float INDENT = 14.0f;
@@ -29,6 +32,7 @@ final class ContractRow extends Button {
     private final String trailing;
     private final UiIcon type;
     private boolean selected;
+    private String provider = "";
 
     /**
      * @param text     имя
@@ -57,7 +61,25 @@ final class ContractRow extends Button {
         return this;
     }
 
-    /** @return {@code true}, если запись показана в инспекторе */
+    /**
+     * @param value пространство имён мода, который объявил запись, или пустая строка
+     * @return эта строка
+     */
+    ContractRow provider(String value) {
+        this.provider = value == null ? "" : value;
+        return this;
+    }
+
+    /**
+     * @return мод, который объявил запись, или пустая строка
+     */
+    String provider() {
+        return provider;
+    }
+
+    /**
+     * @return {@code true}, если запись показана в инспекторе
+     */
     boolean selected() {
         return selected;
     }
@@ -80,6 +102,10 @@ final class ContractRow extends Button {
         }
 
         float right = x + w - 6.0f;
+        if (!provider.isEmpty()) {
+            EditorIcons.LOCK.draw(draw, right - ICON, y + (h - ICON) * 0.5f, ICON, EditorStyles.TEXT_LABEL);
+            right -= ICON + 5.0f;
+        }
         if (!trailing.isEmpty()) {
             RichText tail = RichText.plain(trailing);
             float tailWidth = TextEngine.measureLineWidth(draw.context(), tail);

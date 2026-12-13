@@ -1,25 +1,15 @@
 package dev.sixik.unigui.widgets.navigation;
 
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
+import dev.sixik.unigui.api.docs.*;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
-import java.util.Collections;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Consumer;
 
-/** Lightweight top-level or nested menu model used by {@link MenuBar}. */
+/**
+ * Lightweight top-level or nested menu model used by {@link MenuBar}.
+ */
 @AiDoc(summary = "Hierarchical menu model containing actions, commands, submenus, and separators for MenuBar.")
 @WikiPage(
         title = "Menu",
@@ -52,7 +42,7 @@ public final class Menu {
     private String id;
     private String label;
 
-        @AiDoc(summary = "Constructs a Menu with the given display label.")
+    @AiDoc(summary = "Constructs a Menu with the given display label.")
     @WikiMethod(summary = "<key:menu.method.ctorLabel>")
     public Menu(
             @WikiParameter(description = "<key:menu.param.label>")
@@ -61,7 +51,7 @@ public final class Menu {
         this(null, label);
     }
 
-        @AiDoc(summary = "Constructs a Menu with an explicit identifier and display label.")
+    @AiDoc(summary = "Constructs a Menu with an explicit identifier and display label.")
     @WikiMethod(summary = "<key:menu.method.ctorIdLabel>")
     public Menu(
             @WikiParameter(description = "<key:menu.param.id>")
@@ -73,14 +63,39 @@ public final class Menu {
         this.id = normalizeId(id, this.label);
     }
 
-        @AiDoc(summary = "Returns the menu identifier string.")
+    private static String normalizeLabel(String label, String fallback) {
+        String normalized = label == null ? "" : label.trim();
+        if (!normalized.isEmpty()) return normalized;
+        return fallback == null || fallback.isBlank() ? "Menu" : fallback;
+    }
+
+    private static String normalizeId(String id, String label) {
+        String normalized = id == null ? "" : id.trim();
+        if (!normalized.isEmpty()) return normalized;
+        String source = normalizeLabel(label, "menu").toLowerCase(java.util.Locale.ROOT);
+        StringBuilder builder = new StringBuilder();
+        for (int i = 0; i < source.length(); i++) {
+            char ch = source.charAt(i);
+            if (Character.isLetterOrDigit(ch)) {
+                builder.append(ch);
+            } else if (!builder.isEmpty() && builder.charAt(builder.length() - 1) != '.') {
+                builder.append('.');
+            }
+        }
+        while (!builder.isEmpty() && builder.charAt(builder.length() - 1) == '.') {
+            builder.deleteCharAt(builder.length() - 1);
+        }
+        return builder.isEmpty() ? "menu" : builder.toString();
+    }
+
+    @AiDoc(summary = "Returns the menu identifier string.")
     @WikiMethod(summary = "<key:menu.method.idGet>")
     @WikiReturn("<key:menu.return.id>")
     public String id() {
         return id;
     }
 
-        @AiDoc(summary = "Sets the menu identifier string.")
+    @AiDoc(summary = "Sets the menu identifier string.")
     @WikiMethod(summary = "<key:menu.method.idSet>")
     @WikiReturn("<key:menu.return.this>")
     public Menu id(
@@ -91,14 +106,14 @@ public final class Menu {
         return this;
     }
 
-        @AiDoc(summary = "Returns the menu display label.")
+    @AiDoc(summary = "Returns the menu display label.")
     @WikiMethod(summary = "<key:menu.method.labelGet>")
     @WikiReturn("<key:menu.return.label>")
     public String label() {
         return label;
     }
 
-        @AiDoc(summary = "Sets the menu display label.")
+    @AiDoc(summary = "Sets the menu display label.")
     @WikiMethod(summary = "<key:menu.method.labelSet>")
     @WikiReturn("<key:menu.return.this>")
     public Menu label(
@@ -112,14 +127,14 @@ public final class Menu {
         return this;
     }
 
-        @AiDoc(summary = "Returns an unmodifiable list of menu items.")
+    @AiDoc(summary = "Returns an unmodifiable list of menu items.")
     @WikiMethod(summary = "<key:menu.method.items>")
     @WikiReturn("<key:menu.return.items>")
     public List<MenuItem> items() {
         return itemsView;
     }
 
-        @AiDoc(summary = "Appends a MenuItem to this menu.")
+    @AiDoc(summary = "Appends a MenuItem to this menu.")
     @WikiMethod(summary = "<key:menu.method.item>")
     @WikiReturn("<key:menu.return.this>")
     public Menu item(
@@ -130,7 +145,7 @@ public final class Menu {
         return this;
     }
 
-        @AiDoc(summary = "Appends an action item with label and callback.")
+    @AiDoc(summary = "Appends an action item with label and callback.")
     @WikiMethod(summary = "<key:menu.method.action>")
     @WikiReturn("<key:menu.return.this>")
     public Menu action(
@@ -142,7 +157,7 @@ public final class Menu {
         return item(MenuItem.action(label, action));
     }
 
-        @AiDoc(summary = "Appends an editor command item by command identifier.")
+    @AiDoc(summary = "Appends an editor command item by command identifier.")
     @WikiMethod(summary = "<key:menu.method.command>")
     @WikiReturn("<key:menu.return.this>")
     public Menu command(
@@ -152,7 +167,7 @@ public final class Menu {
         return item(MenuItem.command(commandId));
     }
 
-        @AiDoc(summary = "Appends an editor command item with custom display label.")
+    @AiDoc(summary = "Appends an editor command item with custom display label.")
     @WikiMethod(summary = "<key:menu.method.commandLabel>")
     @WikiReturn("<key:menu.return.this>")
     public Menu command(
@@ -164,7 +179,7 @@ public final class Menu {
         return item(MenuItem.command(commandId, label));
     }
 
-        @AiDoc(summary = "Appends a visual separator divider.")
+    @AiDoc(summary = "Appends a visual separator divider.")
     @WikiMethod(summary = "<key:menu.method.separator>")
     @WikiReturn("<key:menu.return.this>")
     public Menu separator() {
@@ -174,7 +189,7 @@ public final class Menu {
         return this;
     }
 
-        @AiDoc(summary = "Appends a cascading nested submenu.")
+    @AiDoc(summary = "Appends a cascading nested submenu.")
     @WikiMethod(summary = "<key:menu.method.submenu>")
     @WikiReturn("<key:menu.return.this>")
     public Menu submenu(
@@ -187,7 +202,7 @@ public final class Menu {
     /**
      * Builds a nested menu in place and appends it to this menu.
      *
-     * @param label submenu label
+     * @param label     submenu label
      * @param configure adds items to the submenu
      * @return this menu
      * @throws NullPointerException if the configuration callback is null
@@ -229,36 +244,11 @@ public final class Menu {
         return copy;
     }
 
-        @AiDoc(summary = "Clears all items from this menu.")
+    @AiDoc(summary = "Clears all items from this menu.")
     @WikiMethod(summary = "<key:menu.method.clear>")
     @WikiReturn("<key:menu.return.this>")
     public Menu clear() {
         items.clear();
         return this;
-    }
-
-    private static String normalizeLabel(String label, String fallback) {
-        String normalized = label == null ? "" : label.trim();
-        if (!normalized.isEmpty()) return normalized;
-        return fallback == null || fallback.isBlank() ? "Menu" : fallback;
-    }
-
-    private static String normalizeId(String id, String label) {
-        String normalized = id == null ? "" : id.trim();
-        if (!normalized.isEmpty()) return normalized;
-        String source = normalizeLabel(label, "menu").toLowerCase(java.util.Locale.ROOT);
-        StringBuilder builder = new StringBuilder();
-        for (int i = 0; i < source.length(); i++) {
-            char ch = source.charAt(i);
-            if (Character.isLetterOrDigit(ch)) {
-                builder.append(ch);
-            } else if (!builder.isEmpty() && builder.charAt(builder.length() - 1) != '.') {
-                builder.append('.');
-            }
-        }
-        while (!builder.isEmpty() && builder.charAt(builder.length() - 1) == '.') {
-            builder.deleteCharAt(builder.length() - 1);
-        }
-        return builder.isEmpty() ? "menu" : builder.toString();
     }
 }

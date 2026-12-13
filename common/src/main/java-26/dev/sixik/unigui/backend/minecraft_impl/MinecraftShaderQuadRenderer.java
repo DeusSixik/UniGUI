@@ -8,6 +8,7 @@ import dev.sixik.unigui.api.render.DrawCommand;
 import dev.sixik.unigui.api.render.TextureHandle;
 import dev.sixik.unigui.api.render.shaders.*;
 import dev.sixik.unigui.impl.render.shaders.GlslUniformBlocks;
+import dev.sixik.unigui.impl.render.shaders.ShaderGenerations;
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
@@ -54,7 +55,14 @@ final class MinecraftShaderQuadRenderer implements AutoCloseable {
      */
     private static final Float FIXED_TIME = fixedTime();
     private static final GlslUniformBlocks.Result UNCONVERTIBLE = GlslUniformBlocks.convert(null, "void main() {}");
+    /** Найденные исходники: провайдер ресурсов читает файлы, и делать это на каждой отрисовке дорого. */
+    private final dev.sixik.unigui.impl.render.shaders.ShaderSourceCache sources =
+            new dev.sixik.unigui.impl.render.shaders.ShaderSourceCache();
+    private final java.util.function.Function<ShaderHandle, ShaderSource> lookup =
+            this::lookupSource;
     private final Int2IntMap programs = new Int2IntOpenHashMap();
+    /** Какой исходник сейчас у каждого шейдера: прежние программы правленого шейдера освобождаются. */
+    private final ShaderGenerations generations = new ShaderGenerations();
     private final MinecraftUniformLocationCache uniformLocations = new MinecraftUniformLocationCache();
     private final UiTextureBinding.Cache textureBindings = new UiTextureBinding.Cache(TEXTURE_BINDING_CACHE_SIZE);
     private final MinecraftResourceShaderProvider shaderProvider;
@@ -95,13 +103,28 @@ final class MinecraftShaderQuadRenderer implements AutoCloseable {
                    float screenHeight,
                    float guiScale) {
         if (graphics == null || minecraft == null || command == null || command.shader() == null) return false;
+        ShaderSource source = resolveSource(command.shader());
+        if (source == null) return false;
+        if (render(graphics, command, source, renderingToPremultipliedTarget, screenWidth, screenHeight, guiScale)) {
+            return true;
+        }
+        // Шейдер не собрался на этой видеокарте: виджет заливается запасным цветом, а не пропадает.
+        ShaderSource fallback = source.fallback();
+        return fallback != null
+                && render(graphics, command, fallback, renderingToPremultipliedTarget, screenWidth, screenHeight, guiScale);
+    }
+
+    private boolean render(UniGuiGraphics graphics, DrawCommand command, ShaderSource source,
+                           boolean renderingToPremultipliedTarget, float screenWidth, float screenHeight,
+                           float guiScale) {
+        retire(source);
         if (UiUserShaderPipeline.available()
-                && renderPipeline(command, renderingToPremultipliedTarget, screenWidth, screenHeight, guiScale)) {
+                && renderPipeline(command, source, renderingToPremultipliedTarget, screenWidth, screenHeight, guiScale)) {
             return true;
         }
         // Прямой GL-путь возможен только на OpenGL-бэкенде (в 26.2 бэкенд может быть Vulkan).
         if (!MinecraftGpuCompat.openGl()) return false;
-        int program = program(minecraft, command.shader());
+        int program = program(source);
         if (program == 0) return false;
 
         UiGl.Session session = UiGl.begin();
@@ -114,6 +137,8 @@ final class MinecraftShaderQuadRenderer implements AutoCloseable {
                     Math.max(1.0f, screenWidth),
                     Math.max(1.0f, screenHeight),
                     sanitizeScale(guiScale));
+            // Юниформы программы живут между отрисовками: без значений по умолчанию виджет получил бы значение соседа.
+            uploadUniforms(program, source.defaults());
             uploadUniforms(program, command.shaderUniforms());
             if (FIXED_TIME != null) uploadFloat(program, "Time", FIXED_TIME);
 
@@ -144,10 +169,8 @@ final class MinecraftShaderQuadRenderer implements AutoCloseable {
      *
      * @return {@code false}, если путь недоступен для этого шейдера
      */
-    private boolean renderPipeline(DrawCommand command, boolean renderingToPremultipliedTarget,
+    private boolean renderPipeline(DrawCommand command, ShaderSource source, boolean renderingToPremultipliedTarget,
                                    float screenWidth, float screenHeight, float guiScale) {
-        ShaderSource source = resolveSource(command.shader());
-        if (source == null) return false;
         GlslUniformBlocks.Result shader = converted(source);
         if (shader == UNCONVERTIBLE) return false;
 
@@ -176,6 +199,9 @@ final class MinecraftShaderQuadRenderer implements AutoCloseable {
         if (command.shaderOptions().builtinUniforms()) {
             putBuiltins(values, command, Math.max(1.0f, screenWidth), Math.max(1.0f, screenHeight),
                     sanitizeScale(guiScale));
+        }
+        for (Map.Entry<String, ShaderUniform> entry : source.defaults().values().entrySet()) {
+            values.set(entry.getKey(), entry.getValue());
         }
         ShaderUniforms user = command.shaderUniforms();
         if (user != null && !user.isEmpty()) {
@@ -267,7 +293,7 @@ final class MinecraftShaderQuadRenderer implements AutoCloseable {
     }
 
     private ShaderSource resolveSource(ShaderHandle shader) {
-        ShaderSource source = ShaderProviders.resolveOrNull(shader, shaderProvider);
+        ShaderSource source = sources.resolve(shader, lookup);
         if (source == null || source.fragmentSource().isBlank()) {
             LOGGER.warn("UniGUI shader source not found: {}", shader.id());
             return null;
@@ -275,9 +301,23 @@ final class MinecraftShaderQuadRenderer implements AutoCloseable {
         return source;
     }
 
-    private int program(Minecraft minecraft, ShaderHandle shader) {
-        ShaderSource source = resolveSource(shader);
-        if (source == null) return 0;
+    /**
+     * Освобождает прежнюю программу шейдера, если его исходник сменился (правка в редакторе): иначе каждая правка
+     * оставляла бы программу до закрытия экрана.
+     */
+    private void retire(ShaderSource source) {
+        int old = generations.use(source.id(), source.intId());
+        if (old == ShaderGenerations.NONE) return;
+        int program = programs.remove(old);
+        if (program > 0) {
+            uniformLocations.remove(program);
+            GL20.glDeleteProgram(program);
+        }
+        converted.remove(old);
+        UiUserShaderPipeline.release(old);
+    }
+
+    private int program(ShaderSource source) {
 
         String vertexSource = source.hasVertexSource() ? source.vertexSource() : DEFAULT_VERTEX_SOURCE;
         String fragmentSource = source.fragmentSource();
@@ -428,6 +468,10 @@ final class MinecraftShaderQuadRenderer implements AutoCloseable {
         return shader;
     }
 
+    private ShaderSource lookupSource(ShaderHandle handle) {
+        return ShaderProviders.resolveOrNull(handle, shaderProvider);
+    }
+
     @Override
     public void close() {
         for (int program : programs.values()) {
@@ -436,6 +480,8 @@ final class MinecraftShaderQuadRenderer implements AutoCloseable {
             }
         }
         programs.clear();
+        generations.clear();
+        sources.clear();
         converted.clear();
         pipelineTextures.clear();
         uniformLocations.clear();

@@ -262,6 +262,17 @@ public final class ShaderUniforms {
     /**
      * @return unmodifiable view of uniforms by name
      */
+    /**
+     * Убирает юниформу.
+     *
+     * @param name имя
+     * @return эти же юниформы
+     */
+    public ShaderUniforms remove(String name) {
+        if (name != null) values.remove(name.trim());
+        return this;
+    }
+
     @WikiMethod(
             title = "<key:shader.uniforms.method.values.title>",
             summary = "<key:shader.uniforms.method.values.summary>",

@@ -1,7 +1,5 @@
 package dev.sixik.unigui.editor.ui;
 
-import dev.sixik.unigui.xaml.component.WidgetRoot;
-import dev.sixik.unigui.editorkit.EditorWorkspace;
 import dev.sixik.unigui.api.event.KeyPressedEvent;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.math.MutableColor;
@@ -11,58 +9,27 @@ import dev.sixik.unigui.editor.EditorContext;
 import dev.sixik.unigui.editor.style.EditorIcons;
 import dev.sixik.unigui.editor.style.EditorStyles;
 import dev.sixik.unigui.editor.style.ToolButton;
+import dev.sixik.unigui.editorkit.EditorWorkspace;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.display.Label;
-import dev.sixik.unigui.widgets.graph.NodeGraph;
-import dev.sixik.unigui.widgets.graph.NodeGraphAlign;
-import dev.sixik.unigui.widgets.graph.NodeGraphConnection;
-import dev.sixik.unigui.widgets.graph.NodeGraphConnectionPolicy;
-import dev.sixik.unigui.widgets.graph.NodeGraphConnectionValidation;
-import dev.sixik.unigui.widgets.graph.NodeGraphControls;
-import dev.sixik.unigui.widgets.graph.NodeGraphItem;
-import dev.sixik.unigui.widgets.graph.NodeGraphPort;
-import dev.sixik.unigui.widgets.graph.NodeGraphPortKind;
-import dev.sixik.unigui.widgets.graph.NodeGraphPortRef;
-import dev.sixik.unigui.widgets.graph.NodeGraphRegion;
-import dev.sixik.unigui.widgets.graph.NodePalette;
-import dev.sixik.unigui.widgets.graph.RegionEditor;
-import dev.sixik.unigui.widgets.graph.node.CompactTitleModule;
-import dev.sixik.unigui.widgets.graph.node.HeaderModule;
-import dev.sixik.unigui.widgets.graph.node.NodeBuilder;
-import dev.sixik.unigui.widgets.graph.node.NodeStyle;
-import dev.sixik.unigui.widgets.graph.node.PortRowModule;
-import dev.sixik.unigui.widgets.graph.node.PortShape;
-import dev.sixik.unigui.widgets.graph.node.PortType;
-import dev.sixik.unigui.widgets.graph.node.NodeType;
-import dev.sixik.unigui.widgets.graph.node.ValueEditors;
+import dev.sixik.unigui.widgets.graph.*;
+import dev.sixik.unigui.widgets.graph.node.*;
 import dev.sixik.unigui.widgets.interaction.TextField;
 import dev.sixik.unigui.xaml.UiNode;
-import dev.sixik.unigui.xaml.component.ComponentDefinition;
 import dev.sixik.unigui.xaml.component.Contract;
 import dev.sixik.unigui.xaml.component.Renames;
+import dev.sixik.unigui.xaml.component.WidgetRoot;
 import dev.sixik.unigui.xaml.component.WidgetVariables;
 import dev.sixik.unigui.xaml.edit.Edit;
-import dev.sixik.unigui.xaml.edit.ValueEditing;
 import dev.sixik.unigui.xaml.edit.EditorSession;
 import dev.sixik.unigui.xaml.edit.SessionChange;
+import dev.sixik.unigui.xaml.edit.ValueEditing;
 import dev.sixik.unigui.xaml.load.XamlLoadException;
-import dev.sixik.unigui.xaml.logic.GraphCompiler;
-import dev.sixik.unigui.xaml.logic.GraphDefinition;
-import dev.sixik.unigui.xaml.logic.GraphDebugger;
-import dev.sixik.unigui.xaml.logic.GraphEdits;
-import dev.sixik.unigui.xaml.logic.FunctionDefinition;
-import dev.sixik.unigui.xaml.logic.GraphFragments;
-import dev.sixik.unigui.xaml.logic.GraphSource;
-import dev.sixik.unigui.xaml.logic.NodeCatalog;
+import dev.sixik.unigui.xaml.logic.*;
 import dev.sixik.unigui.xaml.preview.ComponentPreview;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 
 /**
  * Граф поведения компонента ({@code Component.Graph}) в виде полотна нод.
@@ -79,38 +46,208 @@ import java.util.Optional;
  * тестов и автоматизации — {@code graph.view}.</p>
  */
 final class GraphPanel extends SessionPanel {
-    /** Идентификатор панели в каркасе. */
+    /**
+     * Идентификатор панели в каркасе.
+     */
     static final String ID = "graph";
 
     private static final int ERROR_LEVEL = 2;
     private static final int PALETTE_ROWS = 14;
     private static final String FLOW = "flow";
-    /** Типы данных графа: пины и провода окрашиваются одинаково, цвет совпадает с записями контракта. */
+    /**
+     * Типы данных графа: пины и провода окрашиваются одинаково, цвет совпадает с записями контракта.
+     */
     private static final List<String> DATA_TYPES = List.of("bool", "int", "long", "float", "double", "string", "color", "widget");
-
+    private static final String NO_RUNS = "No runs yet";
+    /**
+     * Рамки-комментарии в Blueprint по умолчанию серые: они не спорят с цветами нод.
+     */
+    private static final int COMMENT_COLOR = 0xFFB4B4B4;
     private final NodeGraph graph = new DocumentGraph();
-    /** Показанный граф: имя функции или пустая строка для графа событий. */
-    private String graphName = GraphSource.EVENTS;
     private final HBox path = new HBox();
     private final Label pathName = new Label("");
-    /** Записи каталога по идентификаторам типов во встроенной палитре полотна. */
+    /**
+     * Записи каталога по идентификаторам типов во встроенной палитре полотна.
+     */
     private final Map<String, NodeCatalog.Entry> typeEntries = new LinkedHashMap<>();
-    /** Запись, по которой палитра только что создала ноду; к событию добавления она превращается в правку. */
+    /**
+     * Запись, по которой палитра только что создала ноду; к событию добавления она превращается в правку.
+     */
     private final Map<String, NodeCatalog.Entry> spawned = new LinkedHashMap<>();
     private final Label problem = new Label("");
-    private static final String NO_RUNS = "No runs yet";
-
     private final Label debugStatus = new Label(NO_RUNS);
     private final ComponentView componentView;
+    private final dev.sixik.unigui.widgets.display.CanvasWidget probe = new dev.sixik.unigui.widgets.display.CanvasWidget();
+    /**
+     * Показанный граф: имя функции или пустая строка для графа событий.
+     */
+    private String graphName = GraphSource.EVENTS;
     private dev.sixik.unigui.xaml.logic.GraphTrace.Run shownRun;
     private int stepIndex = -1;
     private boolean syncing;
     private boolean applying;
-    /** Причина последней отклонённой правки: переживает перестройку полотна, которая откатывает жест. */
+    /**
+     * Причина последней отклонённой правки: переживает перестройку полотна, которая откатывает жест.
+     */
     private String rejection = "";
+    private boolean showingPause;
+    private boolean framePending = true;
+    private boolean framedOnce;
 
     GraphPanel(ComponentView componentView) {
         this.componentView = componentView;
+    }
+
+    private static boolean typing(Widget target) {
+        return target instanceof dev.sixik.unigui.widgets.interaction.TextInput
+                || target instanceof dev.sixik.unigui.widgets.interaction.TextArea
+                || target instanceof dev.sixik.unigui.widgets.interaction.NumberField;
+    }
+
+    /**
+     * Вид ноды Blueprint: почти чёрное просвечивающее тело, шапка растворяется вправо, пины внутри ноды.
+     */
+    private static NodeStyle nodeStyle() {
+        return new NodeStyle()
+                .bodyColor(0xE80E0F10)
+                .cornerRadius(7.0f)
+                .headerHeight(22.0f)
+                .headerFade(true)
+                .rowHeight(20.0f)
+                .padding(7.0f)
+                .pinInset(11.0f)
+                .minWidth(110.0f);
+    }
+
+    /**
+     * Открывает граф и показывает в нём ноду.
+     *
+     * @param context контекст редактора
+     * @param view    общий вид: панель графа может быть ещё не построена
+     * @param nodeId  идентификатор ноды
+     */
+    static void show(dev.sixik.unigui.editor.EditorContext context, ComponentView view, String nodeId) {
+        show(context, view, GraphSource.EVENTS, nodeId);
+    }
+
+    /**
+     * Открывает граф событий или функции и показывает в нём ноду.
+     *
+     * @param context контекст редактора
+     * @param view    общий вид
+     * @param graph   имя функции или пустая строка
+     * @param nodeId  идентификатор ноды
+     */
+    static void show(dev.sixik.unigui.editor.EditorContext context, ComponentView view, String graph, String nodeId) {
+        context.commands().run(DocumentModes.Mode.GRAPH.command(), context);
+        view.reveal(graph, nodeId);
+    }
+
+    /**
+     * @return имя переменной или параметра, если нода его читает или пишет; иначе {@code null}
+     */
+    private static String variable(GraphDefinition.Node node) {
+        return switch (node.type()) {
+            case "Var.Get", "Var.Set", "Param.Get", "Param.Set" -> node.attributes().getOrDefault("Name", "None");
+            case "Widget.Reference" -> node.attributes().getOrDefault("Target", "None");
+            default -> null;
+        };
+    }
+
+    /**
+     * @return знак, который Blueprint рисует вместо шапки ({@code GraphNode.sign}); {@code null} у обычных нод
+     */
+    private static String sign(String type) {
+        return dev.sixik.unigui.xaml.logic.node.NodeRegistry.find(
+                dev.sixik.unigui.xaml.logic.node.BlueprintNodes.class, type).map(dev.sixik.unigui.xaml.logic.node.NodeType::sign).filter(sign -> !sign.isEmpty()).orElse(null);
+    }
+
+    /**
+     * Значение свойства подписано его именем: «Text», «Visibility», а не общим «Value».
+     */
+    private static String pinLabel(GraphDefinition.Node node, String pin) {
+        boolean member = (node.type().equals("Widget.Get") || node.type().equals("Widget.Set")) && pin.equals("value");
+        return pinName(member ? node.attributes().getOrDefault("Property", pin) : pin);
+    }
+
+    // ------------------------------------------------------------------ отладка
+
+    /**
+     * Имя пина как в Blueprint: {@code itemCount} показывается как «Item Count».
+     */
+    static String pinName(String id) {
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < id.length(); i++) {
+            char at = id.charAt(i);
+            boolean word = i > 0 && Character.isUpperCase(at) && Character.isLowerCase(id.charAt(i - 1));
+            if (at == '_' || word) text.append(' ');
+            if (at != '_') text.append(i == 0 || id.charAt(i - 1) == '_' ? Character.toUpperCase(at) : at);
+        }
+        return text.toString();
+    }
+
+    /**
+     * Смешивает цвет с другим: {@code share} — доля первого.
+     */
+    private static int mix(int color, int other, float share, int alpha) {
+        int mixed = alpha << 24;
+        for (int shift = 0; shift <= 16; shift += 8) {
+            float part = ((color >> shift) & 0xFF) * share + ((other >> shift) & 0xFF) * (1.0f - share);
+            mixed |= Math.round(part) << shift;
+        }
+        return mixed;
+    }
+
+    /**
+     * Список, структуру и ссылку на виджет текстом не записать: у таких пинов есть только провод.
+     */
+    private static boolean textual(String type) {
+        return TypeIcons.Parts.of(type).kind().isEmpty() && !type.startsWith("struct:")
+                && !dev.sixik.unigui.xaml.component.WidgetMembers.isReference(type) && !type.equals("object");
+    }
+
+    /**
+     * Значение из известного набора выбирается списком; незаписанное показано пустой строкой, а не первым значением.
+     */
+    private static dev.sixik.unigui.widgets.graph.node.ValueEditor optionEditor(List<String> options, String text) {
+        List<String> items = new ArrayList<>(options);
+        String current = text == null ? "" : text;
+        if (!items.contains(current)) items.add(0, current);
+        return ValueEditors.choice(items, items.indexOf(current));
+    }
+
+    /**
+     * Цвета шапок Blueprint: события красные, вычисления зелёные, управление потоком серое, вызовы синие.
+     */
+    private static int colorOf(String type) {
+        int declared = dev.sixik.unigui.xaml.logic.node.NodeRegistry.find(
+                        dev.sixik.unigui.xaml.logic.node.BlueprintNodes.class, type)
+                .map(dev.sixik.unigui.xaml.logic.node.NodeType::color).orElse(0);
+        if (declared != 0) return declared;
+        String group = type.contains(".") ? type.substring(0, type.indexOf('.')) : type;
+        return switch (group) {
+            case "Event" -> type.equals("Event.Call") ? 0xFF2C6A94 : 0xFF961212;
+            case "Flow" -> 0xFF7A7A7A;
+            case "Math", "Logic", "Text", "Value", "List", "Set", "Map" -> 0xFF4F8545;
+            case "Struct" -> 0xFF17498C;
+            case "Function" -> type.equals("Function.Call") ? 0xFF2C6A94 : 0xFF6A3B93;
+            default -> 0xFF2C6A94;
+        };
+    }
+
+    /**
+     * Идентификатор типа в палитре без точек: из него NodeGraph строит идентификаторы нод, а точка разделяет ноду и пин.
+     */
+    private static String typeKey(NodeCatalog.Entry entry) {
+        StringBuilder key = new StringBuilder(entry.type().replace('.', '_'));
+        for (String value : entry.attributes().values()) {
+            if (key.length() > 0 && !value.isEmpty()) key.append('_').append(value.replaceAll("[^A-Za-z0-9_]", "_"));
+        }
+        return key.toString();
+    }
+
+    private static String endpoint(NodeGraphPortRef ref) {
+        return ref.itemId() + "." + ref.portId();
     }
 
     @Override
@@ -137,6 +274,12 @@ final class GraphPanel extends SessionPanel {
     protected Widget build(EditorContext editorContext) {
         VBox root = new VBox();
         root.layout(style -> style.sizePercent(100.0f, 100.0f));
+        // Настройки игрока сохраняют вид полотна, который панель держит у себя до ухода с документа.
+        editorContext.events().on(EditorState.Collecting.class, event -> {
+            if (UiEditor.sessionOf(editorContext) == null) return;
+            rememberCamera(documentView());
+            documentView().graph = graphName;
+        });
 
         graph.id("graph.view");
         styleCanvas();
@@ -192,8 +335,8 @@ final class GraphPanel extends SessionPanel {
             String type = TypePicker.dragged(event.payload());
             List<ContextMenus.Entry> choices = type != null ? typeMenu(type, x, y)
                     : dropMenu(event.payload().matchesType(DropActions.NODE_TYPE)
-                            ? widgetEntry(event.payload().data(UiNode.class))
-                            : event.payload().data(ComponentView.Entry.class), x, y);
+                    ? widgetEntry(event.payload().data(UiNode.class))
+                    : event.payload().data(ComponentView.Entry.class), x, y);
             if (choices.size() == 1) choices.get(0).action().run(); // выбирать не из чего: нода встаёт сразу
             else ContextMenus.open(context(), event.rootX(), event.rootY(), choices);
         });
@@ -239,6 +382,8 @@ final class GraphPanel extends SessionPanel {
         view.cameras.put(graphName, new DocumentView.GraphCamera(camera.x(), camera.y(), camera.zoom()));
     }
 
+    // ------------------------------------------------------------------ вид полотна
+
     private void restoreCamera() {
         DocumentView.GraphCamera camera = documentView().cameras.get(graphName);
         framePending = camera == null;
@@ -247,7 +392,9 @@ final class GraphPanel extends SessionPanel {
         probe.invalidate(dev.sixik.unigui.api.core.InvalidationFlags.VISUAL);
     }
 
-    /** Показывает другой граф документа; вид каждого графа запоминается отдельно. */
+    /**
+     * Показывает другой граф документа; вид каждого графа запоминается отдельно.
+     */
     private void switchGraph(String name) {
         if (graphName.equals(name) || session().isEmpty()) return;
         rememberCamera(documentView());
@@ -258,7 +405,9 @@ final class GraphPanel extends SessionPanel {
         restoreCamera();
     }
 
-    /** Строка над полотном: какой граф открыт и как вернуться к графу событий. */
+    /**
+     * Строка над полотном: какой граф открыт и как вернуться к графу событий.
+     */
     private Widget pathBar() {
         path.spacing(2.0f);
         path.layout(style -> style.widthPercent(100.0f).flexShrink(0.0f).padding(4.0f, 2.0f)
@@ -305,11 +454,10 @@ final class GraphPanel extends SessionPanel {
                 rejection = "";
                 rebuild();
             }
-            default -> { }
+            default -> {
+            }
         }
     }
-
-    // ------------------------------------------------------------------ отладка
 
     private Widget debugBar() {
         HBox bar = new HBox();
@@ -361,7 +509,9 @@ final class GraphPanel extends SessionPanel {
         return componentView.preview().map(ComponentPreview::debugger);
     }
 
-    /** Ставит или снимает точку останова на выбранных нодах (клавиша F9 делает то же). */
+    /**
+     * Ставит или снимает точку останова на выбранных нодах (клавиша F9 делает то же).
+     */
     void toggleBreakpoints() {
         GraphDebugger debugger = debugger().orElse(null);
         if (debugger == null) return;
@@ -372,7 +522,11 @@ final class GraphPanel extends SessionPanel {
         for (String id : graph.selectedItemIds()) debugger.toggle(id);
     }
 
-    /** Отмечает на полотне ноды с точками останова; рамка предупреждения не трогает ноды с ошибками. */
+    // ------------------------------------------------------------------ документ → полотно
+
+    /**
+     * Отмечает на полотне ноды с точками останова; рамка предупреждения не трогает ноды с ошибками.
+     */
     private void markBreakpoints(GraphDebugger debugger) {
         if (!graphName.isEmpty()) return;
         for (NodeGraphItem item : graph.items()) {
@@ -381,11 +535,6 @@ final class GraphPanel extends SessionPanel {
             item.issues(marked ? 1 : 0, marked ? List.of("Breakpoint") : List.of());
         }
     }
-
-    private boolean showingPause;
-    private boolean framePending = true;
-    private boolean framedOnce;
-    private final dev.sixik.unigui.widgets.display.CanvasWidget probe = new dev.sixik.unigui.widgets.display.CanvasWidget();
 
     /**
      * Показывает остановку запуска, а без неё — итог последнего запуска. Остановка выделяет ноду, перед которой
@@ -423,7 +572,9 @@ final class GraphPanel extends SessionPanel {
         }
     }
 
-    /** Переходит на шаг записи вперёд или назад и выделяет его ноду на полотне. */
+    /**
+     * Переходит на шаг записи вперёд или назад и выделяет его ноду на полотне.
+     */
     private void step(int delta) {
         var run = lastRun();
         if (run == null || run.steps().isEmpty()) return;
@@ -439,28 +590,23 @@ final class GraphPanel extends SessionPanel {
         debugStatus.text(text.toString());
     }
 
-    /** Запуск записывает ноды графа событий: на полотне функции выделять нечего. */
+    /**
+     * Запуск записывает ноды графа событий: на полотне функции выделять нечего.
+     */
     private void selectStep(String nodeId) {
         if (graphName.isEmpty() && graph.item(nodeId) != null) graph.selectItem(nodeId);
     }
 
-    /** @return текст строки отладки; нужен тестам */
+    /**
+     * @return текст строки отладки; нужен тестам
+     */
     String debugText() {
         return debugStatus.text();
     }
 
-    private static boolean typing(Widget target) {
-        return target instanceof dev.sixik.unigui.widgets.interaction.TextInput
-                || target instanceof dev.sixik.unigui.widgets.interaction.TextArea
-                || target instanceof dev.sixik.unigui.widgets.interaction.NumberField;
-    }
-
-    // ------------------------------------------------------------------ вид полотна
-
-    /** Рамки-комментарии в Blueprint по умолчанию серые: они не спорят с цветами нод. */
-    private static final int COMMENT_COLOR = 0xFFB4B4B4;
-
-    /** Цвета полотна редактора Blueprint: тёмный стол, чёрные линейки через восемь клеток, оранжевое выделение. */
+    /**
+     * Цвета полотна редактора Blueprint: тёмный стол, чёрные линейки через восемь клеток, оранжевое выделение.
+     */
     private void styleCanvas() {
         graph.gridSize(16.0f);
         graph.majorGridEvery(8);
@@ -489,20 +635,9 @@ final class GraphPanel extends SessionPanel {
         }
     }
 
-    /** Вид ноды Blueprint: почти чёрное просвечивающее тело, шапка растворяется вправо, пины внутри ноды. */
-    private static NodeStyle nodeStyle() {
-        return new NodeStyle()
-                .bodyColor(0xE80E0F10)
-                .cornerRadius(7.0f)
-                .headerHeight(22.0f)
-                .headerFade(true)
-                .rowHeight(20.0f)
-                .padding(7.0f)
-                .pinInset(11.0f)
-                .minWidth(110.0f);
-    }
-
-    /** Подгоняет вид под ноды один раз после того, как полотно получило размер. */
+    /**
+     * Подгоняет вид под ноды один раз после того, как полотно получило размер.
+     */
     private void frameOnce() {
         if (!framePending || graph.layoutBounds().width() <= 0.0f || graph.items().isEmpty()) return;
         // Размеры новых нод известны только после первой отрисовки, поэтому вид подгоняется дважды.
@@ -513,14 +648,18 @@ final class GraphPanel extends SessionPanel {
         keepActualSize();
     }
 
-    /** Показывает выбранное, а без выбора — весь граф (Home). */
+    /**
+     * Показывает выбранное, а без выбора — весь граф (Home).
+     */
     private void frame() {
         if (graph.selectedItemIds().isEmpty()) graph.frameAll();
         else graph.frameSelection();
         keepActualSize();
     }
 
-    /** Небольшой граф не раздувается на всё полотно: один к одному читается лучше всего. */
+    /**
+     * Небольшой граф не раздувается на всё полотно: один к одному читается лучше всего.
+     */
     private void keepActualSize() {
         var view = graph.viewport();
         if (view.zoom() > 1.0f) {
@@ -532,30 +671,8 @@ final class GraphPanel extends SessionPanel {
     }
 
     /**
-     * Открывает граф и показывает в нём ноду.
-     *
-     * @param context контекст редактора
-     * @param view    общий вид: панель графа может быть ещё не построена
-     * @param nodeId  идентификатор ноды
+     * Выделяет ноду, которую попросили показать, и ставит её в середину, как только известен размер полотна.
      */
-    static void show(dev.sixik.unigui.editor.EditorContext context, ComponentView view, String nodeId) {
-        show(context, view, GraphSource.EVENTS, nodeId);
-    }
-
-    /**
-     * Открывает граф событий или функции и показывает в нём ноду.
-     *
-     * @param context контекст редактора
-     * @param view    общий вид
-     * @param graph   имя функции или пустая строка
-     * @param nodeId  идентификатор ноды
-     */
-    static void show(dev.sixik.unigui.editor.EditorContext context, ComponentView view, String graph, String nodeId) {
-        context.commands().run(DocumentModes.Mode.GRAPH.command(), context);
-        view.reveal(graph, nodeId);
-    }
-
-    /** Выделяет ноду, которую попросили показать, и ставит её в середину, как только известен размер полотна. */
     private void revealNode() {
         String id = componentView.revealing().orElse(null);
         NodeGraphItem item = id == null ? null : graph.item(id);
@@ -572,19 +689,21 @@ final class GraphPanel extends SessionPanel {
         graph.viewport(bounds.width() * 0.5f - x * zoom, bounds.height() * 0.4f - y * zoom, zoom);
     }
 
-    // ------------------------------------------------------------------ документ → полотно
-
     private UiNode root() {
         return session().map(session -> session.document().root()).orElse(null);
     }
 
-    /** Граф есть у любого виджета; у экрана, в котором ещё нет нод, полотно просто пустое. */
+    /**
+     * Граф есть у любого виджета; у экрана, в котором ещё нет нод, полотно просто пустое.
+     */
     private boolean hasGraph() {
         UiNode root = root();
-        return root != null && WidgetRoot.canHaveGraph(root);
+        return WidgetRoot.canHaveGraph(root);
     }
 
-    /** Контракт документа или {@code null}, если он сейчас не читается. */
+    /**
+     * Контракт документа или {@code null}, если он сейчас не читается.
+     */
     private Contract contract() {
         UiNode root = root();
         if (!hasGraph()) return null;
@@ -732,7 +851,9 @@ final class GraphPanel extends SessionPanel {
             if (in != null && !in.flow() && textual(in.type())) {
                 String value = node.attributes().getOrDefault(in.id(), NodeCatalog.initial(node.type(), in.id()).orElse(null));
                 List<String> options = NodeCatalog.pinOptions(contract, graphName, definition, node, in.id());
-                row.editor(options.isEmpty() ? pinEditor(in.type(), value) : optionEditor(options, value));
+                var asset = NodeCatalog.pinAsset(contract, graphName, definition, node, in.id());
+                row.editor(asset.isPresent() ? new AssetValue(context(), asset.get(), value)
+                        : options.isEmpty() ? pinEditor(in.type(), value) : optionEditor(options, value));
                 row.stretchInline(false);
             }
             builder.module(row);
@@ -742,56 +863,9 @@ final class GraphPanel extends SessionPanel {
         return built;
     }
 
-    /** @return имя переменной или параметра, если нода его читает или пишет; иначе {@code null} */
-    private static String variable(GraphDefinition.Node node) {
-        return switch (node.type()) {
-            case "Var.Get", "Var.Set", "Param.Get", "Param.Set" -> node.attributes().getOrDefault("Name", "None");
-            case "Widget.Reference" -> node.attributes().getOrDefault("Target", "None");
-            default -> null;
-        };
-    }
-
-    /** @return знак, который Blueprint рисует вместо шапки ({@code GraphNode.sign}); {@code null} у обычных нод */
-    private static String sign(String type) {
-        return dev.sixik.unigui.xaml.logic.node.NodeRegistry.find(type).map(
-                dev.sixik.unigui.xaml.logic.node.NodeType::sign).filter(sign -> !sign.isEmpty()).orElse(null);
-    }
-
-    /** Значение свойства подписано его именем: «Text», «Visibility», а не общим «Value». */
-    private static String pinLabel(GraphDefinition.Node node, String pin) {
-        boolean member = (node.type().equals("Widget.Get") || node.type().equals("Widget.Set")) && pin.equals("value");
-        return pinName(member ? node.attributes().getOrDefault("Property", pin) : pin);
-    }
-
-    /** Имя пина как в Blueprint: {@code itemCount} показывается как «Item Count». */
-    static String pinName(String id) {
-        StringBuilder text = new StringBuilder();
-        for (int i = 0; i < id.length(); i++) {
-            char at = id.charAt(i);
-            boolean word = i > 0 && Character.isUpperCase(at) && Character.isLowerCase(id.charAt(i - 1));
-            if (at == '_' || word) text.append(' ');
-            if (at != '_') text.append(i == 0 || id.charAt(i - 1) == '_' ? Character.toUpperCase(at) : at);
-        }
-        return text.toString();
-    }
-
-    /** Смешивает цвет с другим: {@code share} — доля первого. */
-    private static int mix(int color, int other, float share, int alpha) {
-        int mixed = alpha << 24;
-        for (int shift = 0; shift <= 16; shift += 8) {
-            float part = ((color >> shift) & 0xFF) * share + ((other >> shift) & 0xFF) * (1.0f - share);
-            mixed |= Math.round(part) << shift;
-        }
-        return mixed;
-    }
-
-    /** Список, структуру и ссылку на виджет текстом не записать: у таких пинов есть только провод. */
-    private static boolean textual(String type) {
-        return TypeIcons.Parts.of(type).kind().isEmpty() && !type.startsWith("struct:")
-                && !dev.sixik.unigui.xaml.component.WidgetMembers.isReference(type) && !type.equals("object");
-    }
-
-    /** Структуры, виджеты и списки появляются вместе с проектом, поэтому их пины окрашиваются по мере встречи. */
+    /**
+     * Структуры, виджеты и списки появляются вместе с проектом, поэтому их пины окрашиваются по мере встречи.
+     */
     private void registerPin(GraphCompiler.Pin pin) {
         if (pin.flow() || graph.portTypes().has(pin.type())) return;
         TypeIcons.Parts parts = TypeIcons.Parts.of(pin.type());
@@ -804,15 +878,9 @@ final class GraphPanel extends SessionPanel {
         });
     }
 
-    /** Значение из известного набора выбирается списком; незаписанное показано пустой строкой, а не первым значением. */
-    private static dev.sixik.unigui.widgets.graph.node.ValueEditor optionEditor(List<String> options, String text) {
-        List<String> items = new ArrayList<>(options);
-        String current = text == null ? "" : text;
-        if (!items.contains(current)) items.add(0, current);
-        return ValueEditors.choice(items, items.indexOf(current));
-    }
-
-    /** Редактор значения пина по его типу: флажок, целое, число, цвет или текст. */
+    /**
+     * Редактор значения пина по его типу: флажок, целое, число, цвет или текст.
+     */
     private dev.sixik.unigui.widgets.graph.node.ValueEditor pinEditor(String type, String text) {
         var asset = Assets.kindOf(type);
         if (asset.isPresent()) return new AssetValue(context(), asset.get(), text);
@@ -821,7 +889,8 @@ final class GraphPanel extends SessionPanel {
                 case "bool" -> ValueEditors.bool(text != null && Boolean.parseBoolean(text.trim()));
                 case "int" -> ValueEditors.integer(text == null || text.isBlank() ? 0 : Integer.parseInt(text.trim()),
                         Integer.MIN_VALUE, Integer.MAX_VALUE);
-                case "float", "double" -> ValueEditors.number(text == null || text.isBlank() ? 0.0 : Double.parseDouble(text.trim()));
+                case "float", "double" ->
+                        ValueEditors.number(text == null || text.isBlank() ? 0.0 : Double.parseDouble(text.trim()));
                 case "color" -> {
                     if (text == null || text.isBlank()) yield ValueEditors.color(0xFFFFFFFF);
                     ValueEditing.ColorValue color = ValueEditing.ColorValue.parse(text);
@@ -834,7 +903,9 @@ final class GraphPanel extends SessionPanel {
         }
     }
 
-    /** Атрибут с известным набором значений выбирается из списка, остальные вводятся текстом. */
+    /**
+     * Атрибут с известным набором значений выбирается из списка, остальные вводятся текстом.
+     */
     private Widget attributeRow(Contract contract, GraphDefinition definition, GraphDefinition.Node node, String attribute) {
         TypePicker.Scope types = switch (attribute) {
             case "Of" -> TypePicker.Scope.SINGLE;
@@ -849,7 +920,9 @@ final class GraphPanel extends SessionPanel {
         return options.isEmpty() ? attributeField(node, attribute) : attributeChoice(node, attribute, options);
     }
 
-    /** Атрибут с типом: то же поле со значком, поиском и перетаскиванием, что у переменных. */
+    /**
+     * Атрибут с типом: то же поле со значком, поиском и перетаскиванием, что у переменных.
+     */
     private Widget attributeType(Contract contract, GraphDefinition.Node node, String attribute, TypePicker.Scope scope) {
         HBox row = new HBox();
         row.spacing(4.0f);
@@ -872,6 +945,8 @@ final class GraphPanel extends SessionPanel {
         row.applyQueuedMutations();
         return row;
     }
+
+    // ------------------------------------------------------------------ палитра
 
     private Widget attributeChoice(GraphDefinition.Node node, String attribute, List<String> options) {
         HBox row = new HBox();
@@ -917,25 +992,9 @@ final class GraphPanel extends SessionPanel {
         return row;
     }
 
-    /** Цвета шапок Blueprint: события красные, вычисления зелёные, управление потоком серое, вызовы синие. */
-    private static int colorOf(String type) {
-        int declared = dev.sixik.unigui.xaml.logic.node.NodeRegistry.find(type)
-                .map(dev.sixik.unigui.xaml.logic.node.NodeType::color).orElse(0);
-        if (declared != 0) return declared;
-        String group = type.contains(".") ? type.substring(0, type.indexOf('.')) : type;
-        return switch (group) {
-            case "Event" -> type.equals("Event.Call") ? 0xFF2C6A94 : 0xFF961212;
-            case "Flow" -> 0xFF7A7A7A;
-            case "Math", "Logic", "Text", "Value", "List", "Set", "Map" -> 0xFF4F8545;
-            case "Struct" -> 0xFF17498C;
-            case "Function" -> type.equals("Function.Call") ? 0xFF2C6A94 : 0xFF6A3B93;
-            default -> 0xFF2C6A94;
-        };
-    }
-
-    // ------------------------------------------------------------------ палитра
-
-    /** Наполняет встроенную палитру полотна записями каталога для текущего контракта. */
+    /**
+     * Наполняет встроенную палитру полотна записями каталога для текущего контракта.
+     */
     private void registerTypes(Contract contract, GraphDefinition definition) {
         for (NodeCatalog.Entry entry : NodeCatalog.entries(contract, graphName, targets(), customEvents())) {
             String key = typeKey(entry);
@@ -954,20 +1013,26 @@ final class GraphPanel extends SessionPanel {
         }
     }
 
-    /** Двух пользовательских событий с одним именем быть не может, поэтому новое сразу получает свободное. */
+    /**
+     * Двух пользовательских событий с одним именем быть не может, поэтому новое сразу получает свободное.
+     */
     private NodeCatalog.Entry named(NodeCatalog.Entry entry) {
         if (!entry.type().equals("Event.Custom")) return entry;
         return new NodeCatalog.Entry(entry.type(), entry.title(), entry.category(),
                 Map.of("Name", freshEvent(entry.attributes().getOrDefault("Name", "CustomEvent"))));
     }
 
-    /** Именованные виджеты тела: цели для нод {@code Widget.*}. */
+    /**
+     * Именованные виджеты тела: цели для нод {@code Widget.*}.
+     */
     private List<NodeCatalog.Target> targets() {
         return session().map(session -> WidgetVariables.targets(session.document().root(), session.schema()))
                 .orElse(List.of());
     }
 
-    /** Пользовательские события, которые уже объявлены нодами графа событий. */
+    /**
+     * Пользовательские события, которые уже объявлены нодами графа событий.
+     */
     private List<String> customEvents() {
         List<String> names = new ArrayList<>();
         for (GraphDefinition.Node node : GraphEdits.read(root()).nodes()) {
@@ -978,16 +1043,9 @@ final class GraphPanel extends SessionPanel {
         return names;
     }
 
-    /** Идентификатор типа в палитре без точек: из него NodeGraph строит идентификаторы нод, а точка разделяет ноду и пин. */
-    private static String typeKey(NodeCatalog.Entry entry) {
-        StringBuilder key = new StringBuilder(entry.type().replace('.', '_'));
-        for (String value : entry.attributes().values()) {
-            if (key.length() > 0 && !value.isEmpty()) key.append('_').append(value.replaceAll("[^A-Za-z0-9_]", "_"));
-        }
-        return key.toString();
-    }
-
-    /** Виджет из иерархии: безымянный получает имя, потому что граф обращается к виджетам по именам. */
+    /**
+     * Виджет из иерархии: безымянный получает имя, потому что граф обращается к виджетам по именам.
+     */
     private ComponentView.Entry widgetEntry(UiNode node) {
         EditorSession session = session().orElseThrow();
         if (WidgetVariables.name(node).isEmpty()) {
@@ -1047,7 +1105,7 @@ final class GraphPanel extends SessionPanel {
     }
 
     private ContextMenus.Entry spawnEntry(String title, String type, Map<String, String> attributes,
-                                                                  float x, float y) {
+                                          float x, float y) {
         return ContextMenus.Entry.of(title, () -> {
             UiNode root = root();
             if (root != null && commit(GraphEdits.addNode(root, graphName, GraphEdits.freshId(root, graphName, type), type, attributes, x, y))) {
@@ -1056,7 +1114,11 @@ final class GraphPanel extends SessionPanel {
         });
     }
 
-    /** Палитра создала ноду на полотне: записываем её в документ. */
+    // ------------------------------------------------------------------ полотно → документ
+
+    /**
+     * Палитра создала ноду на полотне: записываем её в документ.
+     */
     private void added(String itemId) {
         NodeCatalog.Entry entry = spawned.remove(itemId);
         NodeGraphItem item = graph.item(itemId);
@@ -1071,8 +1133,6 @@ final class GraphPanel extends SessionPanel {
             }
         }
     }
-
-    // ------------------------------------------------------------------ полотно → документ
 
     private NodeGraphConnectionValidation policy(NodeGraph view, NodeGraphPortRef from, NodeGraphPortRef to) {
         if (from == null || to == null || from.empty() || to.empty()) {
@@ -1091,10 +1151,6 @@ final class GraphPanel extends SessionPanel {
         if (root == null || session == null) return NodeGraphConnectionValidation.invalid("No document");
         Optional<String> reason = GraphEdits.connect(root, graphName, endpoint(from), endpoint(to)).check(session.schema());
         return reason.map(NodeGraphConnectionValidation::invalid).orElseGet(NodeGraphConnectionValidation::accepted);
-    }
-
-    private static String endpoint(NodeGraphPortRef ref) {
-        return ref.itemId() + "." + ref.portId();
     }
 
     private void connected(NodeGraphPortRef from, NodeGraphPortRef to) {
@@ -1116,7 +1172,9 @@ final class GraphPanel extends SessionPanel {
         else retainBreakpoints(root);
     }
 
-    /** У удалённой ноды точка останова пропадает вместе с ней. */
+    /**
+     * У удалённой ноды точка останова пропадает вместе с ней.
+     */
     private void retainBreakpoints(UiNode root) {
         if (!graphName.isEmpty()) return;
         java.util.Set<String> ids = new java.util.HashSet<>();
@@ -1124,7 +1182,9 @@ final class GraphPanel extends SessionPanel {
         debugger().ifPresent(debugger -> debugger.retain(ids));
     }
 
-    /** Записывает новые положения всех сдвинутых нод и рамок: группа едет одним шагом отмены. */
+    /**
+     * Записывает новые положения всех сдвинутых нод и рамок: группа едет одним шагом отмены.
+     */
     private void moved() {
         UiNode root = root();
         if (root == null) return;
@@ -1161,7 +1221,8 @@ final class GraphPanel extends SessionPanel {
         if (port != null && text != null && !text.isEmpty()) {
             try {
                 // Палитра цвета в графе пишет #AARRGGBB, а документ хранит #RRGGBBAA.
-                if (port.type().equals("color") && text.length() == 9) text = "#" + text.substring(3) + text.substring(1, 3);
+                if (port.type().equals("color") && text.length() == 9)
+                    text = "#" + text.substring(3) + text.substring(1, 3);
                 value = ValueEditing.normalize(ValueEditing.editorForType(port.type(), null), text);
             } catch (IllegalArgumentException invalid) {
                 showProblem(invalid.getMessage());
@@ -1171,7 +1232,9 @@ final class GraphPanel extends SessionPanel {
         commit(GraphEdits.setAttribute(root, graphName, itemId, pin, value == null || value.isEmpty() ? null : value));
     }
 
-    /** Атрибут ноды изменён. Если от него зависят пины, полотно перестраивается. */
+    /**
+     * Атрибут ноды изменён. Если от него зависят пины, полотно перестраивается.
+     */
     private void attributeChanged(String itemId, String attribute, String text) {
         UiNode root = root();
         if (root == null) return;
@@ -1180,7 +1243,9 @@ final class GraphPanel extends SessionPanel {
         if (!before.equals(pinSignature(root, itemId))) rebuild();
     }
 
-    /** Значение из списка: подпись и пины ноды могут зависеть от него, поэтому полотно перестраивается. */
+    /**
+     * Значение из списка: подпись и пины ноды могут зависеть от него, поэтому полотно перестраивается.
+     */
     private void attributeChosen(String itemId, String attribute, String value) {
         UiNode root = root();
         if (root == null) return;
@@ -1236,7 +1301,9 @@ final class GraphPanel extends SessionPanel {
         return "";
     }
 
-    /** Удаляет выбранные провода и ноды правками документа. */
+    /**
+     * Удаляет выбранные провода и ноды правками документа.
+     */
     private void deleteSelection() {
         UiNode root = root();
         if (root == null) return;
@@ -1268,12 +1335,16 @@ final class GraphPanel extends SessionPanel {
         rebuild();
     }
 
-    /** Применяет правку без перестройки полотна: оно уже показывает результат жеста. */
+    /**
+     * Применяет правку без перестройки полотна: оно уже показывает результат жеста.
+     */
     private boolean commit(Edit edit) {
         return run(edit.label(), session -> session.apply(edit));
     }
 
-    /** То же для нескольких правок, которые отменяются одним шагом. */
+    /**
+     * То же для нескольких правок, которые отменяются одним шагом.
+     */
     private boolean commit(String label, java.util.function.Predicate<EditorSession> steps) {
         return run(label, session -> session.transaction(label, () -> steps.test(session)));
     }
@@ -1301,10 +1372,6 @@ final class GraphPanel extends SessionPanel {
 
     // ------------------------------------------------------------------ нода от провода
 
-    /** Запись палитры, подходящая к проводу, и вход, в который он войдёт. */
-    record Match(NodeCatalog.Entry entry, String input) {
-    }
-
     /**
      * Ноды, которые можно поставить на конец протянутого провода. Первыми идут ноды, имеющие смысл только для этого
      * типа: параметры и события виджета по ссылке.
@@ -1317,7 +1384,8 @@ final class GraphPanel extends SessionPanel {
         Contract contract = contract();
         String type = pinType(root, contract, from);
         if (type == null) return List.of();
-        List<NodeCatalog.Entry> entries = new ArrayList<>(NodeCatalog.forWire(contract, graphName, type));
+        List<NodeCatalog.Entry> entries = new ArrayList<>(NodeCatalog.shaderParameters(shaderParametersOf(root, from)));
+        entries.addAll(NodeCatalog.forWire(contract, graphName, type));
         boolean members = !entries.isEmpty();
         for (NodeCatalog.Entry entry : NodeCatalog.entries(contract, graphName, targets(), customEvents())) {
             // Общие ноды свойств не нужны, когда свойства виджета уже предложены по именам.
@@ -1345,6 +1413,21 @@ final class GraphPanel extends SessionPanel {
             }
         }
         return found;
+    }
+
+    /**
+     * Параметры графа шейдера, который стоит фоном у виджета на конце провода. Виджет известен, только когда провод
+     * идёт от {@code Widget.Reference} с именем: у ссылки из переменной шейдер выяснится лишь при запуске.
+     */
+    private List<dev.sixik.unigui.xaml.shader.ShaderParameter> shaderParametersOf(UiNode root, NodeGraphPortRef from) {
+        GraphDefinition definition = GraphEdits.read(root, graphName);
+        String target = definition.nodes().stream().filter(node -> node.id().equals(from.itemId()))
+                .filter(node -> node.type().equals("Widget.Reference")).map(node -> node.attributes().get("Target"))
+                .findFirst().orElse(null);
+        if (target == null || target.isEmpty()) return List.of();
+        String shader = dev.sixik.unigui.xaml.component.WidgetVariables.find(root, target)
+                .flatMap(widget -> widget.attributeText("backgroundShader")).map(String::trim).orElse("");
+        return shader.isEmpty() ? List.of() : Assets.of(context()).shaderParameters(shader);
     }
 
     /**
@@ -1378,7 +1461,9 @@ final class GraphPanel extends SessionPanel {
         return found;
     }
 
-    /** @return тип выхода в документе; {@code null}, если его нет */
+    /**
+     * @return тип выхода в документе; {@code null}, если его нет
+     */
     private String pinType(UiNode root, Contract contract, NodeGraphPortRef ref) {
         return pinType(root, contract, ref, false);
     }
@@ -1470,7 +1555,9 @@ final class GraphPanel extends SessionPanel {
         graph.selectRegion(null);
     }
 
-    /** Ставит ноду по типу и выделяет её. */
+    /**
+     * Ставит ноду по типу и выделяет её.
+     */
     private void spawn(String type, Map<String, String> attributes, float x, float y) {
         UiNode root = root();
         if (root == null) return;
@@ -1495,8 +1582,6 @@ final class GraphPanel extends SessionPanel {
                 .flatMap(target -> target.contract().event(event))
                 .map(found -> dev.sixik.unigui.xaml.component.FunctionEdits.write(found.args())).orElse("");
     }
-
-    // ------------------------------------------------------------------ копирование, рамки, функции
 
     /**
      * Клавиши полотна повторяют Blueprint: Ctrl+A, C, X, V, D — выбор и буфер обмена, Ctrl+E — функция из выбранного,
@@ -1538,6 +1623,8 @@ final class GraphPanel extends SessionPanel {
         return true;
     }
 
+    // ------------------------------------------------------------------ копирование, рамки, функции
+
     private void align(NodeGraphAlign mode) {
         if (graph.alignSelected(mode)) moved();
     }
@@ -1566,7 +1653,9 @@ final class GraphPanel extends SessionPanel {
         return ui == null ? "" : ui.clipboard().getText();
     }
 
-    /** @return выбранные ноды и рамка текстом */
+    /**
+     * @return выбранные ноды и рамка текстом
+     */
     String selectionText() {
         UiNode root = root();
         if (root == null) return "";
@@ -1599,7 +1688,9 @@ final class GraphPanel extends SessionPanel {
         return (float) Math.min(nodes, comments);
     }
 
-    /** Вставленное встаёт под курсор, как в Blueprint. */
+    /**
+     * Вставленное встаёт под курсор, как в Blueprint.
+     */
     private void pasteText(String text) {
         paste(text, graph.pointerWorldX(), graph.pointerWorldY());
     }
@@ -1623,7 +1714,9 @@ final class GraphPanel extends SessionPanel {
         for (String id : ids) if (graph.region(id) != null) graph.selectRegion(graph.region(id), true);
     }
 
-    /** Ставит рамку вокруг выбранного, а без выбора — пустую под курсором. */
+    /**
+     * Ставит рамку вокруг выбранного, а без выбора — пустую под курсором.
+     */
     void addComment() {
         UiNode root = root();
         if (root == null) return;
@@ -1655,7 +1748,9 @@ final class GraphPanel extends SessionPanel {
         graph.openRegionEditor(region, RegionEditor.Mode.TITLE);
     }
 
-    /** Переносит выбранные ноды в новую функцию; имя автор меняет сразу в панели контракта. */
+    /**
+     * Переносит выбранные ноды в новую функцию; имя автор меняет сразу в панели контракта.
+     */
     void collapse() {
         UiNode root = root();
         if (root == null) return;
@@ -1676,7 +1771,9 @@ final class GraphPanel extends SessionPanel {
         return GraphEdits.read(root, graphName).nodes().stream().filter(node -> node.id().equals(id)).findFirst();
     }
 
-    /** @return действия над выбранными нодами в порядке меню ноды Blueprint */
+    /**
+     * @return действия над выбранными нодами в порядке меню ноды Blueprint
+     */
     List<ContextMenus.Entry> nodeMenu() {
         List<ContextMenus.Entry> entries = new ArrayList<>();
         List<String> selected = graph.selectedItemIds();
@@ -1723,7 +1820,9 @@ final class GraphPanel extends SessionPanel {
         return graph.connections().stream().anyMatch(wire -> wire.fromItemId().equals(id) || wire.toItemId().equals(id));
     }
 
-    /** Другие переменные или параметры, которые нода может читать или писать вместо своей. */
+    /**
+     * Другие переменные или параметры, которые нода может читать или писать вместо своей.
+     */
     private List<ContextMenus.Entry> replacements(GraphDefinition.Node node) {
         Contract contract = contract();
         if (contract == null) return List.of();
@@ -1733,7 +1832,9 @@ final class GraphPanel extends SessionPanel {
                 .map(name -> ContextMenus.Entry.of(name, () -> attributeChosen(node.id(), attribute, name))).toList();
     }
 
-    /** @return действия над пином: провода, сброс значения, вынос в переменную */
+    /**
+     * @return действия над пином: провода, сброс значения, вынос в переменную
+     */
     List<ContextMenus.Entry> pinMenu(NodeGraphPortRef ref) {
         NodeGraphPort port = graph.port(ref);
         if (port == null) return List.of();
@@ -1764,7 +1865,9 @@ final class GraphPanel extends SessionPanel {
                 : NodeCatalog.titleOf(contract, node.type(), node.attributes())).orElse(id);
     }
 
-    /** @return действия над проводом */
+    /**
+     * @return действия над проводом
+     */
     private List<ContextMenus.Entry> wireMenu(NodeGraphConnection wire, float x, float y) {
         return List.of(ContextMenus.Entry.of("Break Link", "Alt+Click", true, () -> graph.breakLink(wire)),
                 ContextMenus.Entry.of("Add Reroute Node", () -> graph.insertReroute(wire.id(), x, y)));
@@ -1808,25 +1911,68 @@ final class GraphPanel extends SessionPanel {
         breakPairs(pairs);
     }
 
-    /** Пара «выход, вход» для провода между двумя пинами. */
+    /**
+     * Пара «выход, вход» для провода между двумя пинами.
+     */
     private NodeGraphPortRef[] pair(NodeGraphPortRef ref, NodeGraphPortRef other) {
         return graph.port(ref).kind() == NodeGraphPortKind.OUTPUT ? new NodeGraphPortRef[]{ref, other}
                 : new NodeGraphPortRef[]{other, ref};
     }
 
-    /** Снимает провода одним шагом отмены. */
+    /**
+     * Снимает провода одним шагом отмены.
+     */
     private void breakPairs(List<NodeGraphPortRef[]> pairs) {
         if (pairs.isEmpty()) return;
         commit("Break links", session -> {
             for (NodeGraphPortRef[] wire : pairs) {
-                if (!session.apply(GraphEdits.disconnect(root(), graphName, endpoint(wire[0]), endpoint(wire[1])))) return false;
+                if (!session.apply(GraphEdits.disconnect(root(), graphName, endpoint(wire[0]), endpoint(wire[1]))))
+                    return false;
             }
             return true;
         });
         rebuild();
     }
 
-    /** Полотно, жесты которого сразу становятся правками документа. */
+    private void showProblem(String text) {
+        problem.text(text == null ? "" : text);
+        problem.visibility(text == null || text.isEmpty() ? dev.sixik.unigui.api.widget.Visibility.COLLAPSED
+                : dev.sixik.unigui.api.widget.Visibility.VISIBLE);
+    }
+
+    /**
+     * Подсказка для автоматизации: сколько проводов и нод сейчас на полотне.
+     */
+    Map<String, Integer> counts() {
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        counts.put("nodes", graph.items().size());
+        counts.put("wires", graph.connections().size());
+        return counts;
+    }
+
+    /**
+     * @return полотно; нужно тестам
+     */
+    NodeGraph view() {
+        return graph;
+    }
+
+    /**
+     * @return текст проблемы под полотном
+     */
+    String problemText() {
+        return problem.text();
+    }
+
+    /**
+     * Запись палитры, подходящая к проводу, и вход, в который он войдёт.
+     */
+    record Match(NodeCatalog.Entry entry, String input) {
+    }
+
+    /**
+     * Полотно, жесты которого сразу становятся правками документа.
+     */
     private final class DocumentGraph extends NodeGraph {
         private final Label watermark = new Label("WIDGET BLUEPRINT").textAlignment(dev.sixik.unigui.api.layout.Alignment.END);
         private final Label zoomLabel = new Label("").textAlignment(dev.sixik.unigui.api.layout.Alignment.END);
@@ -1935,7 +2081,8 @@ final class GraphPanel extends SessionPanel {
 
         @Override
         public void breakLink(NodeGraphConnection connection) {
-            if (connection != null) breakPairs(List.<NodeGraphPortRef[]>of(new NodeGraphPortRef[]{connection.from(), connection.to()}));
+            if (connection != null)
+                breakPairs(List.<NodeGraphPortRef[]>of(new NodeGraphPortRef[]{connection.from(), connection.to()}));
         }
 
         @Override
@@ -1943,7 +2090,8 @@ final class GraphPanel extends SessionPanel {
             List<NodeGraphPortRef[]> old = linkedTo(from).stream().map(other -> pair(from, other)).toList();
             boolean done = commit("Move links", session -> {
                 for (NodeGraphPortRef[] wire : old) {
-                    if (!session.apply(GraphEdits.disconnect(root(), graphName, endpoint(wire[0]), endpoint(wire[1])))) return false;
+                    if (!session.apply(GraphEdits.disconnect(root(), graphName, endpoint(wire[0]), endpoint(wire[1]))))
+                        return false;
                 }
                 for (NodeGraphPortRef[] wire : old) {
                     String source = endpoint(wire[0].equals(from) ? to : wire[0]);
@@ -1956,7 +2104,9 @@ final class GraphPanel extends SessionPanel {
             return done;
         }
 
-        /** Клавиша и клик ставят частую ноду, как в Blueprint. */
+        /**
+         * Клавиша и клик ставят частую ноду, как в Blueprint.
+         */
         @Override
         protected boolean emptySpacePressed(float rootX, float rootY) {
             String type = keyHeld(KeyCodes.B) ? "Flow.Branch" : keyHeld(KeyCodes.S) ? "Flow.Sequence"
@@ -2012,7 +2162,9 @@ final class GraphPanel extends SessionPanel {
             super.renderRegions(context, draw);
         }
 
-        /** Точка останова отмечена кружком на углу, поэтому рамку красит только ошибка. */
+        /**
+         * Точка останова отмечена кружком на углу, поэтому рамку красит только ошибка.
+         */
         @Override
         protected dev.sixik.unigui.api.math.ColorView issueColor(NodeGraphItem item) {
             return item.issueLevel() >= ERROR_LEVEL ? super.issueColor(item) : null;
@@ -2077,29 +2229,5 @@ final class GraphPanel extends SessionPanel {
             ContextMenus.open(GraphPanel.this.context(), rootX, rootY, entries);
             return true;
         }
-    }
-
-    private void showProblem(String text) {
-        problem.text(text == null ? "" : text);
-        problem.visibility(text == null || text.isEmpty() ? dev.sixik.unigui.api.widget.Visibility.COLLAPSED
-                : dev.sixik.unigui.api.widget.Visibility.VISIBLE);
-    }
-
-    /** Подсказка для автоматизации: сколько проводов и нод сейчас на полотне. */
-    Map<String, Integer> counts() {
-        Map<String, Integer> counts = new LinkedHashMap<>();
-        counts.put("nodes", graph.items().size());
-        counts.put("wires", graph.connections().size());
-        return counts;
-    }
-
-    /** @return полотно; нужно тестам */
-    NodeGraph view() {
-        return graph;
-    }
-
-    /** @return текст проблемы под полотном */
-    String problemText() {
-        return problem.text();
     }
 }

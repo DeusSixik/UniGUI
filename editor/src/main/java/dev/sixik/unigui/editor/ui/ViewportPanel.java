@@ -1,34 +1,34 @@
 package dev.sixik.unigui.editor.ui;
 
-import dev.sixik.unigui.xaml.component.WidgetRoot;
-import dev.sixik.unigui.editor.DocumentEditor;
-import dev.sixik.unigui.editorkit.EditorWorkspace;
 import dev.sixik.unigui.api.event.PointerPressedEvent;
-import dev.sixik.unigui.api.math.MutableColor;
-import dev.sixik.unigui.api.math.RectView;
-import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.editor.EditorContext;
-import dev.sixik.unigui.widgets.containers.StackPanel;
-import dev.sixik.unigui.api.widget.Visibility;
-import dev.sixik.unigui.widgets.containers.Box;
-import dev.sixik.unigui.widgets.containers.HBox;
-import dev.sixik.unigui.widgets.containers.VBox;
-import dev.sixik.unigui.widgets.display.CanvasWidget;
-import dev.sixik.unigui.widgets.display.Label;
-import dev.sixik.unigui.widgets.interaction.ComboBox;
-import dev.sixik.unigui.widgets.dnd.DropController;
-import dev.sixik.unigui.xaml.UiDocument;
-import dev.sixik.unigui.xaml.UiNode;
-import dev.sixik.unigui.xaml.edit.EditorSession;
-import dev.sixik.unigui.xaml.edit.Resizing;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.MouseCursor;
-import dev.sixik.unigui.xaml.edit.SessionChange;
-import dev.sixik.unigui.xaml.load.LoadOptions;
-import dev.sixik.unigui.xaml.load.LoadedScreen;
+import dev.sixik.unigui.api.math.MutableColor;
+import dev.sixik.unigui.api.math.RectView;
+import dev.sixik.unigui.api.widget.Visibility;
+import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.editor.DocumentEditor;
+import dev.sixik.unigui.editor.EditorContext;
 import dev.sixik.unigui.editor.style.EditorIcons;
 import dev.sixik.unigui.editor.style.EditorStyles;
 import dev.sixik.unigui.editor.style.ToolButton;
+import dev.sixik.unigui.editorkit.EditorWorkspace;
+import dev.sixik.unigui.widgets.containers.Box;
+import dev.sixik.unigui.widgets.containers.HBox;
+import dev.sixik.unigui.widgets.containers.StackPanel;
+import dev.sixik.unigui.widgets.containers.VBox;
+import dev.sixik.unigui.widgets.display.CanvasWidget;
+import dev.sixik.unigui.widgets.display.Label;
+import dev.sixik.unigui.widgets.dnd.DropController;
+import dev.sixik.unigui.widgets.interaction.ComboBox;
+import dev.sixik.unigui.xaml.UiDocument;
+import dev.sixik.unigui.xaml.UiNode;
+import dev.sixik.unigui.xaml.component.WidgetRoot;
+import dev.sixik.unigui.xaml.edit.EditorSession;
+import dev.sixik.unigui.xaml.edit.Resizing;
+import dev.sixik.unigui.xaml.edit.SessionChange;
+import dev.sixik.unigui.xaml.load.LoadOptions;
+import dev.sixik.unigui.xaml.load.LoadedScreen;
 import dev.sixik.unigui.xaml.preview.ComponentPreview;
 import dev.sixik.unigui.xaml.preview.GameWindow;
 import dev.sixik.unigui.xaml.preview.Preview;
@@ -47,45 +47,165 @@ final class ViewportPanel extends SessionPanel {
     private static final MutableColor ERROR = EditorStyles.ERROR_RED;
     private static final float GRID_STEP = 18.0f;
     private static final float HANDLE = 5.0f;
-    /** С какого расстояния на экране прилипает сторона. */
+    /**
+     * С какого расстояния на экране прилипает сторона.
+     */
     private static final float SNAP_REACH = 4.0f;
-    /** Пока указатель не ушёл дальше, виджет не прилипает: щелчок с дрожанием руки не должен его сдвинуть. */
+    /**
+     * Пока указатель не ушёл дальше, виджет не прилипает: щелчок с дрожанием руки не должен его сдвинуть.
+     */
     private static final float SNAP_START = 3.0f;
     private static final MutableColor GUIDE = MutableColor.rgba255(255, 92, 158, 255);
     private static final float STAGE_MARGIN = 18.0f;
     private static final MutableColor SHEET_SHADOW = MutableColor.rgba255(0, 0, 0, 46);
-
-    /** Что именно показывает панель: экран или компонент. Различие скрыто за одним набором операций. */
-    private interface Shown extends AutoCloseable {
-        Preview.Result show(UiDocument document);
-
-        Widget root();
-
-        Optional<Widget> widgetOf(UiNode node);
-
-        Optional<UiNode> pick(UiDocument document, float x, float y);
-
-        boolean component();
-
-        /** Экран с его собственными настройками масштаба. */
-        Optional<LoadedScreen<Widget>> screen();
-
-        @Override
-        void close();
-    }
-
+    /**
+     * Размеры окна игры в пикселях монитора; место под интерфейс получается делением на GUI Scale.
+     */
+    private static final List<String> SCREENS = List.of("Free", "640x360", "854x480", "1280x720", "1920x1080", "2560x1440",
+            "3840x2160");
+    private static final List<String> ZOOMS = List.of("Fit", "50%", "100%", "200%");
+    private static final MutableColor MARQUEE = MutableColor.rgba255(77, 139, 255, 40);
+    private static final MutableColor FRAME_BORDER = EditorStyles.BORDER_BUTTON;
+    private static final MutableColor STAGE = EditorStyles.BG_STAGE;
     private final LoadOptions previewOptions;
     private final ComponentView componentView;
     private final StackPanel holder = new StackPanel();
     private final Label status = new Label("");
+    private final Box frame = new Box();
+    private final StackPanel frameContent = new StackPanel();
+    private final VBox frameColumn = new VBox();
+    private final Label info = new Label("");
+    /**
+     * Какой кадр анимации показан вместо обычного вида; нажатие возвращает обычный вид.
+     */
+    private final ToolButton frameBadge = new ToolButton(EditorIcons.ANIMATION, "", ToolButton.Variant.SOLID);
+    private final ToolButton play = new ToolButton(EditorIcons.PLAY, "Play", ToolButton.Variant.RUN);
+    private final ComboBox screenChoice = new ComboBox();
+    private final ComboBox guiChoice = new ComboBox();
+    private final ComboBox zoomChoice = new ComboBox();
+    private final ToolButton snapButton = new ToolButton(EditorIcons.MAGNET, "Snap to the edges and centers of other widgets. Hold Ctrl to move freely");
+    private final StackPanel playHolder = new StackPanel();    private final Box stage = new Box() {
+        @Override
+        public void tick(dev.sixik.unigui.api.core.FrameContext frame) {
+            super.tick(frame);
+            if (outlineLayer != null) followLayout();
+        }
+    };
+    /**
+     * Переносимые виджеты и их копии с отступами, какими они были в начале.
+     */
+    private final java.util.Map<UiNode, UiNode> origins = new java.util.LinkedHashMap<>();
     private String previewError = "";
     private boolean playFailed;
     private Shown preview;
     private Widget shown;
+    private CanvasWidget outlineLayer;
+    private CanvasWidget backdrop;
+    /**
+     * Места, по которым нарисованы рамки; см. {@link #followLayout()}.
+     */
+    private List<Float> drawnAt = List.of();
+    private Object playCopy;
+    private Widget playRootWidget;
+    /**
+     * Выбранное окно игры; {@code null} — предпросмотр занимает всю панель.
+     */
+    private GameWindow window;
+    /**
+     * Место под интерфейс в этом окне.
+     */
+    private float screenWidth;
+    private float screenHeight;
+    /**
+     * 0 — вписать в панель; иначе фиксированный масштаб.
+     */
+    private float zoom;
+    private boolean playing;
+    /**
+     * Контекст окна: через него выбор окна и масштаба попадает в настройки игрока.
+     */
+    private EditorContext settingsContext;
+    private Resizing resizing;
+    private float resizeX;
+    private float resizeY;
+    private Marquee marquee;
+    /**
+     * Нажатый узел из нескольких выбранных: если его отпустят, не сдвинув, останется выбран он один.
+     */
+    private UiNode alone;
+    private boolean moving;
+    private float moveX;
+    private float moveY;
+    private float movedX;
+    private float movedY;
+    /**
+     * Метка переноса: весь он отменяется одним шагом.
+     */
+    private Object gesture = new Object();
+    /**
+     * Линии соседей на время жеста; {@code null}, если прилипать не к чему.
+     */
+    private dev.sixik.unigui.xaml.edit.Snapping snapping;
+    private RectView snapBox;
+    private List<UiNode> snapNodes = List.of();
+    /**
+     * Жест сдвинулся достаточно, чтобы прилипать.
+     */
+    private boolean snapStarted;
+    private boolean snapActive;
+    private Handle resized;
+    private Recorded recorded;
 
     ViewportPanel(LoadOptions previewOptions, ComponentView componentView) {
         this.previewOptions = previewOptions;
         this.componentView = componentView;
+    }
+
+    private static String tagOf(UiNode node) {
+        String id = node.attributeText("id").orElse("");
+        return id.isBlank() ? node.type().local() : node.type().local() + " #" + id;
+    }
+
+    private static boolean squeezed(UiNode node, String property, float actual) {
+        try {
+            return Float.parseFloat(node.attributeText(property, "0").trim().replace("px", "")) > actual + 0.5f;
+        } catch (NumberFormatException notPixels) {
+            return false;
+        }
+    }
+
+    /**
+     * Первый пункт списка — «вписать в панель», остальные — проценты.
+     */
+    private static float zoomAt(int index) {
+        return index == 0 ? 0.0f : Float.parseFloat(ZOOMS.get(index).replace("%", "")) / 100.0f;
+    }
+
+    private static int zoomIndex(float value) {
+        for (int i = 1; i < ZOOMS.size(); i++) if (zoomAt(i) == value) return i;
+        return 0;
+    }
+
+    /**
+     * Имя виджета, а у документа без имени — имя файла.
+     */
+    private static String sourceName(EditorSession session) {
+        return dev.sixik.unigui.xaml.component.WidgetRoot.name(session.document().root())
+                .map(dev.sixik.unigui.xaml.UiName::local).orElse(session.title());
+    }
+
+    private static UiNode parentOf(EditorSession session, UiNode node) {
+        return dev.sixik.unigui.xaml.edit.Hierarchy.parentOf(session.document(), node).orElse(null);
+    }
+
+    private static boolean stretched(EditorSession session, UiNode node, boolean horizontal) {
+        String size = node.attributeText(horizontal ? "width" : "height", "").trim();
+        return (size.isEmpty() || size.equalsIgnoreCase("auto"))
+                && dev.sixik.unigui.xaml.edit.Anchoring.alignment(session, node, horizontal).equals("stretch");
+    }
+
+    private static boolean isComponent(UiDocument document) {
+        return WidgetRoot.isComponent(document.root());
     }
 
     @Override
@@ -108,50 +228,13 @@ final class ViewportPanel extends SessionPanel {
         return EditorWorkspace.Slot.CENTER;
     }
 
-    /** Размеры окна игры в пикселях монитора; место под интерфейс получается делением на GUI Scale. */
-    private static final List<String> SCREENS = List.of("Free", "640x360", "854x480", "1280x720", "1920x1080", "2560x1440",
-            "3840x2160");
-    private static final List<String> ZOOMS = List.of("Fit", "50%", "100%", "200%");
-    private static final MutableColor MARQUEE = MutableColor.rgba255(77, 139, 255, 40);
-    private static final MutableColor FRAME_BORDER = EditorStyles.BORDER_BUTTON;
-    private static final MutableColor STAGE = EditorStyles.BG_STAGE;
-
-    private final Box stage = new Box() {
-        @Override
-        public void tick(dev.sixik.unigui.api.core.FrameContext frame) {
-            super.tick(frame);
-            if (outlineLayer != null) followLayout();
-        }
-    };
-    private final Box frame = new Box();
-    private final StackPanel frameContent = new StackPanel();
-    private final VBox frameColumn = new VBox();
-    private final Label info = new Label("");
-    /** Какой кадр анимации показан вместо обычного вида; нажатие возвращает обычный вид. */
-    private final ToolButton frameBadge = new ToolButton(EditorIcons.ANIMATION, "", ToolButton.Variant.SOLID);
-    private final ToolButton play = new ToolButton(EditorIcons.PLAY, "Play", ToolButton.Variant.RUN);
-    private final ComboBox screenChoice = new ComboBox();
-    private final ComboBox guiChoice = new ComboBox();
-    private final ComboBox zoomChoice = new ComboBox();
-    private final ToolButton snapButton = new ToolButton(EditorIcons.MAGNET, "Snap to the edges and centers of other widgets. Hold Ctrl to move freely");
-    private CanvasWidget outlineLayer;
-    private CanvasWidget backdrop;
-    /** Места, по которым нарисованы рамки; см. {@link #followLayout()}. */
-    private List<Float> drawnAt = List.of();
-    private final StackPanel playHolder = new StackPanel();
-    private Object playCopy;
-    private Widget playRootWidget;
-    /** Выбранное окно игры; {@code null} — предпросмотр занимает всю панель. */
-    private GameWindow window;
-    /** Место под интерфейс в этом окне. */
-    private float screenWidth;
-    private float screenHeight;
-    /** 0 — вписать в панель; иначе фиксированный масштаб. */
-    private float zoom;
-    private boolean playing;
+    private void touchSettings() {
+        if (settingsContext != null) settingsContext.service(EditorSettings.class).ifPresent(EditorSettings::touch);
+    }
 
     @Override
     protected Widget build(EditorContext context) {
+        settingsContext = context;
         VBox root = new VBox();
         root.layout(style -> style.sizePercent(100.0f, 100.0f));
         holder.layout(style -> style.sizePercent(100.0f, 100.0f));
@@ -164,7 +247,8 @@ final class ViewportPanel extends SessionPanel {
         // узла идёт по месту щелчка. В режиме Play слой скрыт, и щелчки доходят до живого интерфейса.
         outline.focusable(true); // щелчок по предпросмотру даёт окну редактора фокус, и горячие клавиши работают
         outline.on(PointerPressedEvent.TYPE, event -> {
-            if (event.button() == dev.sixik.unigui.api.input.PointerButton.SECONDARY) menu(event.rootX(), event.rootY());
+            if (event.button() == dev.sixik.unigui.api.input.PointerButton.SECONDARY)
+                menu(event.rootX(), event.rootY());
             else press(event.rootX(), event.rootY(), held(KeyCodes.LEFT_CONTROL, KeyCodes.RIGHT_CONTROL,
                     KeyCodes.LEFT_SHIFT, KeyCodes.RIGHT_SHIFT));
         });
@@ -265,7 +349,9 @@ final class ViewportPanel extends SessionPanel {
         return root;
     }
 
-    /** Панель над предпросмотром: запуск, формат экрана, масштаб и состояние. */
+    /**
+     * Панель над предпросмотром: запуск, формат экрана, масштаб и состояние.
+     */
     private Widget toolbar() {
         HBox bar = new HBox();
         bar.spacing(6.0f);
@@ -282,12 +368,14 @@ final class ViewportPanel extends SessionPanel {
         screenChoice.layout(style -> style.width(84.0f).flexShrink(0.0f));
         screenChoice.onSelectionChanged(event -> {
             if (screenChoice.selectedIndex() >= 0) screen(SCREENS.get(screenChoice.selectedIndex()));
+            touchSettings();
         });
         guiChoice.id("viewport.guiScale");
         EditorStyles.restyle(guiChoice);
         guiChoice.layout(style -> style.width(84.0f).flexShrink(0.0f));
         guiChoice.onSelectionChanged(event -> {
             if (guiChoice.selectedIndex() >= 0) guiScale(guiChoice.selectedIndex());
+            touchSettings();
         });
         showGuiScales();
         zoomChoice.id("viewport.zoom");
@@ -298,6 +386,7 @@ final class ViewportPanel extends SessionPanel {
         zoomChoice.onSelectionChanged(event -> {
             int index = zoomChoice.selectedIndex();
             if (index >= 0) zoom(zoomAt(index));
+            touchSettings();
         });
 
         snapButton.id("viewport.snap");
@@ -324,10 +413,13 @@ final class ViewportPanel extends SessionPanel {
         return bar;
     }
 
-    /** Другой момент той же анимации ставится на месте, а другая анимация начинается с обычного вида. */
+    /**
+     * Другой момент той же анимации ставится на месте, а другая анимация начинается с обычного вида.
+     */
     private void animation(AnimationView.Change change) {
         if (change == AnimationView.Change.ANIMATION) reload();
-        else if (change == AnimationView.Change.TIME) componentView.preview().ifPresent(componentView.animation()::pose);
+        else if (change == AnimationView.Change.TIME)
+            componentView.preview().ifPresent(componentView.animation()::pose);
         showBadge();
         if (outlineLayer != null) outlineLayer.redraw();
     }
@@ -360,7 +452,9 @@ final class ViewportPanel extends SessionPanel {
         backdrop.redraw();
     }
 
-    /** Точечная сетка рабочего стола и мягкая тень под рамкой экрана. */
+    /**
+     * Точечная сетка рабочего стола и мягкая тень под рамкой экрана.
+     */
     private void drawBackdrop(dev.sixik.unigui.api.render.DrawScope draw) {
         RectView area = stage.layoutBounds();
         for (float y = area.y() + GRID_STEP * 0.5f; y < area.y() + area.height(); y += GRID_STEP) {
@@ -376,7 +470,9 @@ final class ViewportPanel extends SessionPanel {
         }
     }
 
-    /** Рамка выбора: контур, восемь маркеров и ярлык с типом узла над виджетом. */
+    /**
+     * Рамка выбора: контур, восемь маркеров и ярлык с типом узла над виджетом.
+     */
     private void drawSelection(dev.sixik.unigui.api.render.DrawScope draw, RectView bounds) {
         float x = bounds.x();
         float y = bounds.y();
@@ -403,11 +499,6 @@ final class ViewportPanel extends SessionPanel {
         draw.addRectFilled(x, tagY, width, height, 2.0f, OUTLINE);
         draw.text(text, x + 5.0f, tagY + (height - textHeight) * 0.5f, width, textHeight,
                 dev.sixik.unigui.api.render.Paint.fill(EditorStyles.TEXT_BOLD));
-    }
-
-    private static String tagOf(UiNode node) {
-        String id = node.attributeText("id").orElse("");
-        return id.isBlank() ? node.type().local() : node.type().local() + " #" + id;
     }
 
     /**
@@ -439,7 +530,11 @@ final class ViewportPanel extends SessionPanel {
         applyScreen();
     }
 
-    /** Масштабы, которые игра даст выбрать в таком окне; без окна выбирать нечего. */
+    // ------------------------------------------------------------------ мышь на предпросмотре
+
+    /**
+     * Масштабы, которые игра даст выбрать в таком окне; без окна выбирать нечего.
+     */
     private void showGuiScales() {
         List<String> scales = new java.util.ArrayList<>();
         int largest = window == null ? 0 : window.largestScale();
@@ -450,7 +545,9 @@ final class ViewportPanel extends SessionPanel {
         guiChoice.enabled(window != null);
     }
 
-    /** @return {@code true}, если места под интерфейс стало больше или меньше */
+    /**
+     * @return {@code true}, если места под интерфейс стало больше или меньше
+     */
     private boolean measureScreen() {
         GameWindow.Size size = window == null ? new GameWindow.Size(0.0f, 0.0f)
                 : window.size(preview == null ? null : preview.screen().orElse(null));
@@ -470,14 +567,6 @@ final class ViewportPanel extends SessionPanel {
         return body == null ? Optional.empty() : unfit(body, holder.layoutBounds());
     }
 
-    private static boolean squeezed(UiNode node, String property, float actual) {
-        try {
-            return Float.parseFloat(node.attributeText(property, "0").trim().replace("px", "")) > actual + 0.5f;
-        } catch (NumberFormatException notPixels) {
-            return false;
-        }
-    }
-
     private Optional<UiNode> unfit(UiNode node, RectView screen) {
         Widget widget = preview.widgetOf(node).orElse(null);
         if (widget != null) {
@@ -486,27 +575,19 @@ final class ViewportPanel extends SessionPanel {
             if (box.x() < screen.x() - 0.5f || box.y() < screen.y() - 0.5f
                     || box.x() + box.width() > screen.x() + screen.width() + 0.5f
                     || box.y() + box.height() > screen.y() + screen.height() + 0.5f
-                    || squeezed(node, "width", box.width()) || squeezed(node, "height", box.height())) return Optional.of(node);
+                    || squeezed(node, "width", box.width()) || squeezed(node, "height", box.height()))
+                return Optional.of(node);
             if (widget instanceof dev.sixik.unigui.widgets.containers.ScrollView
                     || widget instanceof dev.sixik.unigui.impl.widget.WidgetBase base
                     && (base.layoutStyle().overflowX() != dev.sixik.unigui.api.layout.Overflow.VISIBLE
-                    || base.layoutStyle().overflowY() != dev.sixik.unigui.api.layout.Overflow.VISIBLE)) return Optional.empty();
+                    || base.layoutStyle().overflowY() != dev.sixik.unigui.api.layout.Overflow.VISIBLE))
+                return Optional.empty();
         }
         for (UiNode child : node.children()) {
             Optional<UiNode> found = unfit(child, screen);
             if (found.isPresent()) return found;
         }
         return Optional.empty();
-    }
-
-    /** Первый пункт списка — «вписать в панель», остальные — проценты. */
-    private static float zoomAt(int index) {
-        return index == 0 ? 0.0f : Float.parseFloat(ZOOMS.get(index).replace("%", "")) / 100.0f;
-    }
-
-    private static int zoomIndex(float value) {
-        for (int i = 1; i < ZOOMS.size(); i++) if (zoomAt(i) == value) return i;
-        return 0;
     }
 
     /**
@@ -601,18 +682,14 @@ final class ViewportPanel extends SessionPanel {
         showStatus();
     }
 
-    /** На экране только отметка об ошибке: причина бывает длинной и целиком лежит в журнале. */
+    /**
+     * На экране только отметка об ошибке: причина бывает длинной и целиком лежит в журнале.
+     */
     private void showStatus() {
         boolean failed = playing ? playFailed : !previewError.isEmpty();
         status.text(failed ? "ERROR: see Output Log" : "");
         // Пустая подпись лежала бы поверх предпросмотра и перехватывала щелчки в режиме Play.
         status.visibility(failed ? Visibility.VISIBLE : Visibility.COLLAPSED);
-    }
-
-    /** Имя виджета, а у документа без имени — имя файла. */
-    private static String sourceName(EditorSession session) {
-        return dev.sixik.unigui.xaml.component.WidgetRoot.name(session.document().root())
-                .map(dev.sixik.unigui.xaml.UiName::local).orElse(session.title());
     }
 
     private void stopPlayCopy() {
@@ -631,12 +708,16 @@ final class ViewportPanel extends SessionPanel {
         playHolder.applyQueuedMutations();
     }
 
-    /** @return корень интерфейса копии, запущенной по Play, или {@code null}; нужно тестам */
+    /**
+     * @return корень интерфейса копии, запущенной по Play, или {@code null}; нужно тестам
+     */
     Widget playRoot() {
         return playRootWidget;
     }
 
-    /** @return {@code true} в режиме Play */
+    /**
+     * @return {@code true} в режиме Play
+     */
     boolean playing() {
         return playing;
     }
@@ -661,7 +742,9 @@ final class ViewportPanel extends SessionPanel {
         applyView();
     }
 
-    /** Ставит рамку экрана по центру панели с нужным масштабом; в режиме Free масштаб единичный. */
+    /**
+     * Ставит рамку экрана по центру панели с нужным масштабом; в режиме Free масштаб единичный.
+     */
     void applyView() {
         if (screenWidth <= 0.0f) {
             frame.transform().scale().set(1.0f, 1.0f);
@@ -686,13 +769,19 @@ final class ViewportPanel extends SessionPanel {
                 + Math.round(screenHeight) + " @ " + Math.round(z * 100.0f) + "%");
     }
 
-    /** Точка окна → точка в раскладке предпросмотра (с учётом масштаба и сдвига рамки). */
+    /**
+     * Точка окна → точка в раскладке предпросмотра (с учётом масштаба и сдвига рамки).
+     */
     private dev.sixik.unigui.api.math.TransformGeometry.Point toLayout(float x, float y) {
         return dev.sixik.unigui.api.math.TransformGeometry.inverseTransformPoint(x, y, frame.layoutBounds(),
                 frame.transform());
     }
 
-    /** Прямоугольник раскладки → прямоугольник на экране окна. */
+    // ------------------------------------------------------------------ свободное перемещение
+
+    /**
+     * Прямоугольник раскладки → прямоугольник на экране окна.
+     */
     RectView onScreen(RectView bounds) {
         return dev.sixik.unigui.api.math.TransformGeometry.transformedBounds(bounds, frame.layoutBounds(),
                 frame.transform());
@@ -722,11 +811,14 @@ final class ViewportPanel extends SessionPanel {
                 // Рамка выбора рисуется колбэком холста; без явного запроса холст перерисуется только от чужого события.
                 if (outlineLayer != null) outlineLayer.redraw();
             }
-            default -> { }
+            default -> {
+            }
         }
     }
 
-    /** Бросок на предпросмотр: в узел под указателем, а если там пусто, в корень документа. */
+    /**
+     * Бросок на предпросмотр: в узел под указателем, а если там пусто, в корень документа.
+     */
     void dropAt(dev.sixik.unigui.widgets.dnd.DragPayload payload, float x, float y) {
         EditorSession session = session().orElse(null);
         if (session == null || preview == null) return;
@@ -735,68 +827,19 @@ final class ViewportPanel extends SessionPanel {
         DropActions.drop(session, payload, target);
     }
 
-    // ------------------------------------------------------------------ мышь на предпросмотре
-
-    /**
-     * Маркер рамки выбора.
-     *
-     * @param horizontal {@code -1} левая сторона, {@code 1} правая, {@code 0} середина
-     * @param vertical   {@code -1} верхняя сторона, {@code 1} нижняя, {@code 0} середина
-     */
-    private record Handle(int horizontal, int vertical) {
-        private float x(RectView bounds) {
-            return bounds.x() + bounds.width() * (horizontal + 1) * 0.5f;
-        }
-
-        private float y(RectView bounds) {
-            return bounds.y() + bounds.height() * (vertical + 1) * 0.5f;
-        }
-
-        private MouseCursor cursor() {
-            if (horizontal == 0) return MouseCursor.RESIZE_VERTICAL;
-            if (vertical == 0) return MouseCursor.RESIZE_HORIZONTAL;
-            return horizontal == vertical ? MouseCursor.RESIZE_NWSE : MouseCursor.RESIZE_NESW;
-        }
-    }
-
-    /** Рамка, которой обводят несколько виджетов; выбранное до неё остаётся, если её начали с Ctrl или Shift. */
-    private static final class Marquee {
-        private final float startX;
-        private final float startY;
-        private final List<UiNode> kept;
-        private float x;
-        private float y;
-        private boolean moved;
-
-        private Marquee(float x, float y, List<UiNode> kept) {
-            this.startX = this.x = x;
-            this.startY = this.y = y;
-            this.kept = kept;
-        }
-
-        private RectView area() {
-            return new dev.sixik.unigui.api.math.MutableRect(Math.min(startX, x), Math.min(startY, y),
-                    Math.abs(x - startX), Math.abs(y - startY));
-        }
-    }
-
-    private Resizing resizing;
-    private float resizeX;
-    private float resizeY;
-    private Marquee marquee;
-    /** Нажатый узел из нескольких выбранных: если его отпустят, не сдвинув, останется выбран он один. */
-    private UiNode alone;
-
     private boolean held(int... keys) {
         return outlineLayer != null && outlineLayer.uiContext() != null && outlineLayer.uiContext().keyboard().isAnyDown(keys);
     }
 
-    /** Маркеры есть у одного выбранного виджета, у которого задаётся размер; при записи анимации их нет. */
+    /**
+     * Маркеры есть у одного выбранного виджета, у которого задаётся размер; при записи анимации их нет.
+     */
     private List<Handle> handles(RectView bounds) {
         EditorSession session = session().orElse(null);
         UiNode node = session == null ? null : session.selected().orElse(null);
         if (node == null || session.selection().size() != 1 || componentView.animation().recording()
-                || UiEdits.isComponentRoot(session.document().root(), node) || !Resizing.supported(session, node)) return List.of();
+                || UiEdits.isComponentRoot(session.document().root(), node) || !Resizing.supported(session, node))
+            return List.of();
         List<Handle> handles = new java.util.ArrayList<>();
         for (int vertical = -1; vertical <= 1; vertical++) {
             for (int horizontal = -1; horizontal <= 1; horizontal++) {
@@ -862,6 +905,8 @@ final class ViewportPanel extends SessionPanel {
         }
     }
 
+    // ------------------------------------------------------------------ прилипание
+
     /**
      * Движение указателя: продолжает начатый жест, а без него подсвечивает виджет под указателем.
      *
@@ -897,7 +942,9 @@ final class ViewportPanel extends SessionPanel {
         }
     }
 
-    /** Отпускание кнопки заканчивает любой жест. */
+    /**
+     * Отпускание кнопки заканчивает любой жест.
+     */
     void release() {
         boolean marked = marquee != null || snapping != null || resizing != null;
         marquee = null;
@@ -912,7 +959,9 @@ final class ViewportPanel extends SessionPanel {
         if (marked && outlineLayer != null) outlineLayer.redraw();
     }
 
-    /** Выбирает виджеты, целиком попавшие в рамку; вложенные в них отдельно не выбираются. */
+    /**
+     * Выбирает виджеты, целиком попавшие в рамку; вложенные в них отдельно не выбираются.
+     */
     private void selectInside() {
         EditorSession session = session().orElse(null);
         UiNode body = session == null ? null
@@ -935,7 +984,9 @@ final class ViewportPanel extends SessionPanel {
         }
     }
 
-    /** Меню по правой кнопке: то же, что в иерархии. */
+    /**
+     * Меню по правой кнопке: то же, что в иерархии.
+     */
     private void menu(float x, float y) {
         EditorSession session = session().orElse(null);
         if (session == null || preview == null) return;
@@ -946,19 +997,9 @@ final class ViewportPanel extends SessionPanel {
         dev.sixik.unigui.editor.ContextMenus.open(context(), x, y, WidgetMenu.entries(context(), componentView, session));
     }
 
-    // ------------------------------------------------------------------ свободное перемещение
-
-    private boolean moving;
-    private float moveX;
-    private float moveY;
-    private float movedX;
-    private float movedY;
-    /** Переносимые виджеты и их копии с отступами, какими они были в начале. */
-    private final java.util.Map<UiNode, UiNode> origins = new java.util.LinkedHashMap<>();
-    /** Метка переноса: весь он отменяется одним шагом. */
-    private Object gesture = new Object();
-
-    /** Нажатие на выбранный виджет в StackPanel начинает перемещение: меняются только отступы, якорь остаётся. */
+    /**
+     * Нажатие на выбранный виджет в StackPanel начинает перемещение: меняются только отступы, якорь остаётся.
+     */
     void beginMove(float x, float y) {
         EditorSession session = session().orElse(null);
         UiNode node = session == null ? null : session.selected().orElse(null);
@@ -969,7 +1010,8 @@ final class ViewportPanel extends SessionPanel {
         }
         origins.clear();
         if (node != null && recorded == null) {
-            for (UiNode moved : UiEdits.movable(session)) if (Anchors.supported(session, moved)) origins.put(moved, moved.copy());
+            for (UiNode moved : UiEdits.movable(session))
+                if (Anchors.supported(session, moved)) origins.put(moved, moved.copy());
         }
         moving = recorded != null || !origins.isEmpty();
         if (!moving) return;
@@ -980,17 +1022,6 @@ final class ViewportPanel extends SessionPanel {
         movedY = 0.0f;
         if (recorded == null) beginSnapping(session, List.copyOf(origins.keySet()), false);
     }
-
-    // ------------------------------------------------------------------ прилипание
-
-    /** Линии соседей на время жеста; {@code null}, если прилипать не к чему. */
-    private dev.sixik.unigui.xaml.edit.Snapping snapping;
-    private RectView snapBox;
-    private List<UiNode> snapNodes = List.of();
-    /** Жест сдвинулся достаточно, чтобы прилипать. */
-    private boolean snapStarted;
-    private boolean snapActive;
-    private Handle resized;
 
     /**
      * Запоминает, где стоят соседи. Прилипают виджеты с одним родителем: у разных родителей общих линий нет.
@@ -1034,17 +1065,9 @@ final class ViewportPanel extends SessionPanel {
         snapActive = false;
     }
 
-    private static UiNode parentOf(EditorSession session, UiNode node) {
-        return dev.sixik.unigui.xaml.edit.Hierarchy.parentOf(session.document(), node).orElse(null);
-    }
-
-    private static boolean stretched(EditorSession session, UiNode node, boolean horizontal) {
-        String size = node.attributeText(horizontal ? "width" : "height", "").trim();
-        return (size.isEmpty() || size.equalsIgnoreCase("auto"))
-                && dev.sixik.unigui.xaml.edit.Anchoring.alignment(session, node, horizontal).equals("stretch");
-    }
-
-    /** Общий прямоугольник виджетов в раскладке предпросмотра; {@code null}, если кого-то из них на экране нет. */
+    /**
+     * Общий прямоугольник виджетов в раскладке предпросмотра; {@code null}, если кого-то из них на экране нет.
+     */
     private RectView boundsOf(List<UiNode> nodes) {
         float left = Float.POSITIVE_INFINITY;
         float top = Float.POSITIVE_INFINITY;
@@ -1066,7 +1089,9 @@ final class ViewportPanel extends SessionPanel {
         return SNAP_REACH / frame.transform().scale().x();
     }
 
-    /** Прилипать ли на этом шаге жеста: Ctrl и кнопка с магнитом это отключают. */
+    /**
+     * Прилипать ли на этом шаге жеста: Ctrl и кнопка с магнитом это отключают.
+     */
     private boolean snaps(float dx, float dy) {
         snapStarted |= (Math.abs(dx) + Math.abs(dy)) * frame.transform().scale().x() >= SNAP_START;
         snapActive = snapping != null && snapStarted && snapButton.active()
@@ -1074,14 +1099,18 @@ final class ViewportPanel extends SessionPanel {
         return snapActive;
     }
 
-    /** Линии считаются по настоящему месту виджета: если край его не пустил, ложной линии не будет. */
+    /**
+     * Линии считаются по настоящему месту виджета: если край его не пустил, ложной линии не будет.
+     */
     List<dev.sixik.unigui.xaml.edit.Snapping.Guide> guides() {
         RectView box = snapActive ? boundsOf(snapNodes) : null;
         if (box == null) return List.of();
         return resized == null ? snapping.guides(box) : snapping.guides(box, resized.horizontal(), resized.vertical());
     }
 
-    /** Двигает выбранные виджеты вслед за указателем; сдвиг считается от начала, поэтому дробные доли не теряются. */
+    /**
+     * Двигает выбранные виджеты вслед за указателем; сдвиг считается от начала, поэтому дробные доли не теряются.
+     */
     void moveTo(float x, float y) {
         EditorSession session = session().orElse(null);
         UiNode node = session == null ? null : session.selected().orElse(null);
@@ -1121,46 +1150,6 @@ final class ViewportPanel extends SessionPanel {
         if (done != null) done.commit();
     }
 
-    private Recorded recorded;
-
-    /** Перенос виджета при записи: показывается сразу, а ключи X и Y ставятся одним шагом, когда виджет отпустят. */
-    private static final class Recorded {
-        private final AnimationRecorder recorder;
-        private final UiNode node;
-        private final dev.sixik.unigui.impl.widget.WidgetBase widget;
-        private final float startX;
-        private final float startY;
-        private float x;
-        private float y;
-
-        private Recorded(AnimationRecorder recorder, UiNode node, dev.sixik.unigui.impl.widget.WidgetBase widget) {
-            this.recorder = recorder;
-            this.node = node;
-            this.widget = widget;
-            this.startX = x = widget.transform().position().x();
-            this.startY = y = widget.transform().position().y();
-        }
-
-        private static Recorded start(EditorSession session, ComponentView view, UiNode node, Widget widget) {
-            AnimationRecorder recorder = new AnimationRecorder(session, view.animation());
-            return widget instanceof dev.sixik.unigui.impl.widget.WidgetBase base && recorder.property(node, "x").isPresent()
-                    && recorder.property(node, "y").isPresent() ? new Recorded(recorder, node, base) : null;
-        }
-
-        private void to(float dx, float dy) {
-            x = startX + Math.round(dx);
-            y = startY + Math.round(dy);
-            widget.transform().position().set(x, y);
-        }
-
-        private void commit() {
-            java.util.Map<String, String> values = new java.util.LinkedHashMap<>();
-            if (x != startX) values.put("x", dev.sixik.unigui.xaml.animation.AnimationEdits.number(x));
-            if (y != startY) values.put("y", dev.sixik.unigui.xaml.animation.AnimationEdits.number(y));
-            if (!values.isEmpty()) recorder.record(node, values);
-        }
-    }
-
     private void hoverAt(float x, float y) {
         EditorSession session = session().orElse(null);
         if (session == null || preview == null) return;
@@ -1168,13 +1157,17 @@ final class ViewportPanel extends SessionPanel {
         hover().set(preview.pick(session.document(), at.x(), at.y()).orElse(null));
     }
 
-    /** @return виджет предпросмотра под наведённым узлом (из любой панели) или {@code null} */
+    /**
+     * @return виджет предпросмотра под наведённым узлом (из любой панели) или {@code null}
+     */
     Widget hoveredWidget() {
         UiNode node = hover().node();
         return preview == null || node == null ? null : preview.widgetOf(node).orElse(null);
     }
 
-    /** Выбирает узел под точкой щелчка. */
+    /**
+     * Выбирает узел под точкой щелчка.
+     */
     void pick(float x, float y) {
         EditorSession session = session().orElse(null);
         if (session == null || preview == null) return;
@@ -1182,13 +1175,17 @@ final class ViewportPanel extends SessionPanel {
         preview.pick(session.document(), at.x(), at.y()).ifPresent(session::select);
     }
 
-    /** @return виджет предпросмотра, созданный из выбранного узла, или {@code null} */
+    /**
+     * @return виджет предпросмотра, созданный из выбранного узла, или {@code null}
+     */
     Widget selectedWidget() {
         if (preview == null) return null;
         return session().flatMap(EditorSession::selected).flatMap(preview::widgetOf).orElse(null);
     }
 
-    /** @return текущий корень предпросмотра или {@code null} */
+    /**
+     * @return текущий корень предпросмотра или {@code null}
+     */
     Widget previewRoot() {
         return preview == null ? null : preview.root();
     }
@@ -1199,7 +1196,9 @@ final class ViewportPanel extends SessionPanel {
         componentView.preview(null);
     }
 
-    /** Предпросмотр нужного вида для документа; прежний закрывается, если вид сменился. */
+    /**
+     * Предпросмотр нужного вида для документа; прежний закрывается, если вид сменился.
+     */
     private void ensurePreview(EditorSession session) {
         boolean wantsComponent = isComponent(session.document());
         if (preview != null && preview.component() == wantsComponent) return;
@@ -1251,7 +1250,8 @@ final class ViewportPanel extends SessionPanel {
             componentView.preview(component);
         } else {
             // Чертёж пересобирается на каждой правке: печать его графов засоряла бы лог игры.
-            Preview screen = new Preview(session.schema(), previewOptions.print(line -> { }));
+            Preview screen = new Preview(session.schema(), previewOptions.print(line -> {
+            }));
             preview = new Shown() {
                 @Override
                 public Preview.Result show(UiDocument document) {
@@ -1291,10 +1291,6 @@ final class ViewportPanel extends SessionPanel {
         }
     }
 
-    private static boolean isComponent(UiDocument document) {
-        return WidgetRoot.isComponent(document.root());
-    }
-
     private void reload() {
         EditorSession session = session().orElse(null);
         if (session == null) {
@@ -1323,4 +1319,114 @@ final class ViewportPanel extends SessionPanel {
         }
         componentView.changed();
     }
+
+    /**
+     * Что именно показывает панель: экран или компонент. Различие скрыто за одним набором операций.
+     */
+    private interface Shown extends AutoCloseable {
+        Preview.Result show(UiDocument document);
+
+        Widget root();
+
+        Optional<Widget> widgetOf(UiNode node);
+
+        Optional<UiNode> pick(UiDocument document, float x, float y);
+
+        boolean component();
+
+        /**
+         * Экран с его собственными настройками масштаба.
+         */
+        Optional<LoadedScreen<Widget>> screen();
+
+        @Override
+        void close();
+    }
+
+    /**
+     * Маркер рамки выбора.
+     *
+     * @param horizontal {@code -1} левая сторона, {@code 1} правая, {@code 0} середина
+     * @param vertical   {@code -1} верхняя сторона, {@code 1} нижняя, {@code 0} середина
+     */
+    private record Handle(int horizontal, int vertical) {
+        private float x(RectView bounds) {
+            return bounds.x() + bounds.width() * (horizontal + 1) * 0.5f;
+        }
+
+        private float y(RectView bounds) {
+            return bounds.y() + bounds.height() * (vertical + 1) * 0.5f;
+        }
+
+        private MouseCursor cursor() {
+            if (horizontal == 0) return MouseCursor.RESIZE_VERTICAL;
+            if (vertical == 0) return MouseCursor.RESIZE_HORIZONTAL;
+            return horizontal == vertical ? MouseCursor.RESIZE_NWSE : MouseCursor.RESIZE_NESW;
+        }
+    }
+
+    /**
+     * Рамка, которой обводят несколько виджетов; выбранное до неё остаётся, если её начали с Ctrl или Shift.
+     */
+    private static final class Marquee {
+        private final float startX;
+        private final float startY;
+        private final List<UiNode> kept;
+        private float x;
+        private float y;
+        private boolean moved;
+
+        private Marquee(float x, float y, List<UiNode> kept) {
+            this.startX = this.x = x;
+            this.startY = this.y = y;
+            this.kept = kept;
+        }
+
+        private RectView area() {
+            return new dev.sixik.unigui.api.math.MutableRect(Math.min(startX, x), Math.min(startY, y),
+                    Math.abs(x - startX), Math.abs(y - startY));
+        }
+    }
+
+    /**
+     * Перенос виджета при записи: показывается сразу, а ключи X и Y ставятся одним шагом, когда виджет отпустят.
+     */
+    private static final class Recorded {
+        private final AnimationRecorder recorder;
+        private final UiNode node;
+        private final dev.sixik.unigui.impl.widget.WidgetBase widget;
+        private final float startX;
+        private final float startY;
+        private float x;
+        private float y;
+
+        private Recorded(AnimationRecorder recorder, UiNode node, dev.sixik.unigui.impl.widget.WidgetBase widget) {
+            this.recorder = recorder;
+            this.node = node;
+            this.widget = widget;
+            this.startX = x = widget.transform().position().x();
+            this.startY = y = widget.transform().position().y();
+        }
+
+        private static Recorded start(EditorSession session, ComponentView view, UiNode node, Widget widget) {
+            AnimationRecorder recorder = new AnimationRecorder(session, view.animation());
+            return widget instanceof dev.sixik.unigui.impl.widget.WidgetBase base && recorder.property(node, "x").isPresent()
+                    && recorder.property(node, "y").isPresent() ? new Recorded(recorder, node, base) : null;
+        }
+
+        private void to(float dx, float dy) {
+            x = startX + Math.round(dx);
+            y = startY + Math.round(dy);
+            widget.transform().position().set(x, y);
+        }
+
+        private void commit() {
+            java.util.Map<String, String> values = new java.util.LinkedHashMap<>();
+            if (x != startX) values.put("x", dev.sixik.unigui.xaml.animation.AnimationEdits.number(x));
+            if (y != startY) values.put("y", dev.sixik.unigui.xaml.animation.AnimationEdits.number(y));
+            if (!values.isEmpty()) recorder.record(node, values);
+        }
+    }
+
+
 }

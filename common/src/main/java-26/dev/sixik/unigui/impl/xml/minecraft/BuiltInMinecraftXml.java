@@ -104,7 +104,7 @@ final class BuiltInMinecraftXml {
 
     private static void item(MinecraftItemPreviewWidget preview, String value) {
         Item item = itemById(value);
-        preview.stack(item == null || item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item));
+        preview.item(item == null || item == Items.AIR ? null : item); // стек создастся, когда мир позволит
     }
 
     private static void block(MinecraftBlockPreviewWidget preview, String value) {

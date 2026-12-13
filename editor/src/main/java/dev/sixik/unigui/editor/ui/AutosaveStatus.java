@@ -32,7 +32,9 @@ import java.util.Objects;
 final class AutosaveStatus extends LinearBox {
     private static final float WIDTH = 320.0f;
     private static final float HEIGHT = 132.0f;
-    /** Больше имён файлов вопрос не перечисляет. */
+    /**
+     * Больше имён файлов вопрос не перечисляет.
+     */
     private static final int SHOWN = 3;
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT);
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale.ENGLISH);
@@ -58,6 +60,17 @@ final class AutosaveStatus extends LinearBox {
         label.id("status.autosave");
         layout(style -> style.flexShrink(0.0f).alignItems(Align.CENTER));
         addChild(label);
+    }
+
+    private static String files(List<String> names) {
+        if (names.isEmpty()) return "Project settings changed.";
+        String shown = String.join(", ", names.subList(0, Math.min(SHOWN, names.size())));
+        return "Changed: " + shown + (names.size() > SHOWN ? " and " + (names.size() - SHOWN) + " more" : "") + ".";
+    }
+
+    private static String format(Instant time) {
+        ZonedDateTime local = time.atZone(ZoneId.systemDefault());
+        return local.toLocalDate().equals(LocalDate.now()) ? "at " + TIME.format(local) : "on " + DATE.format(local);
     }
 
     @Override
@@ -118,7 +131,9 @@ final class AutosaveStatus extends LinearBox {
         question.openModal();
     }
 
-    /** На первом кадре размер окна ещё не известен, а потом его могут изменить. */
+    /**
+     * На первом кадре размер окна ещё не известен, а потом его могут изменить.
+     */
     private void center() {
         RectView window = context.require(OverlayLayer.class).layoutBounds();
         question.position(Math.max(0.0f, (window.width() - WIDTH) * 0.5f), Math.max(0.0f, (window.height() - HEIGHT) * 0.4f));
@@ -133,16 +148,5 @@ final class AutosaveStatus extends LinearBox {
             action.run();
         });
         return button;
-    }
-
-    private static String files(List<String> names) {
-        if (names.isEmpty()) return "Project settings changed.";
-        String shown = String.join(", ", names.subList(0, Math.min(SHOWN, names.size())));
-        return "Changed: " + shown + (names.size() > SHOWN ? " and " + (names.size() - SHOWN) + " more" : "") + ".";
-    }
-
-    private static String format(Instant time) {
-        ZonedDateTime local = time.atZone(ZoneId.systemDefault());
-        return local.toLocalDate().equals(LocalDate.now()) ? "at " + TIME.format(local) : "on " + DATE.format(local);
     }
 }

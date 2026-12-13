@@ -19,12 +19,10 @@ import java.util.Objects;
  * порядком отрисовки и хит-теста. Интеграция рантайма затем может применить эти результаты
  * к Popup, ComboBox, DropDownBox, Tooltip и подобным плавающим виджетам.</p>
  */
-public final class OverlayLayoutResolver {
+public record OverlayLayoutResolver(ClippingPolicy defaultClippingPolicy) {
     public static final int DEFAULT_DRAW_ORDER_BASE = 10_000;
     public static final int DEFAULT_HIT_TEST_PRIORITY_BASE = 10_000;
     public static final ClippingPolicy DEFAULT_CLIPPING_POLICY = ClippingPolicy.CLIP_TO_ROOT;
-
-    private final ClippingPolicy defaultClippingPolicy;
 
     public OverlayLayoutResolver() {
         this(DEFAULT_CLIPPING_POLICY);
@@ -95,10 +93,6 @@ public final class OverlayLayoutResolver {
 
     private static float sanitizeSize(float value) {
         return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
-    }
-
-    public ClippingPolicy defaultClippingPolicy() {
-        return defaultClippingPolicy;
     }
 
     public Host resolveHost(List<Host> hostChain) {

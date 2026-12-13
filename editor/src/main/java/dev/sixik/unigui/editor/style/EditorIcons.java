@@ -12,81 +12,6 @@ import java.util.function.Consumer;
  * остаются чёткими при любом масштабе интерфейса и не требуют атласа текстур.
  */
 public final class EditorIcons {
-    private EditorIcons() {
-    }
-
-    /** Перо на сетке 16×16: координаты иконки переводятся в квадрат, в котором её просят нарисовать. */
-    public static final class Pen {
-        private final DrawScope draw;
-        private final float x;
-        private final float y;
-        private final float unit;
-        private final float stroke;
-        private final ColorView color;
-
-        private Pen(DrawScope draw, float x, float y, float size, ColorView color) {
-            this.draw = draw;
-            this.x = x;
-            this.y = y;
-            this.unit = size / 16.0f;
-            this.stroke = Math.max(1.0f, size / 12.0f);
-            this.color = color;
-        }
-
-        private float px(float value) {
-            return x + value * unit;
-        }
-
-        private float py(float value) {
-            return y + value * unit;
-        }
-
-        /** Ломаная через пары координат. */
-        void line(float... points) {
-            draw.pathClear();
-            for (int i = 0; i + 1 < points.length; i += 2) draw.pathLineTo(px(points[i]), py(points[i + 1]));
-            draw.pathStroke(color, false, stroke);
-        }
-
-        /** Замкнутый контур через пары координат. */
-        void loop(float... points) {
-            draw.pathClear();
-            for (int i = 0; i + 1 < points.length; i += 2) draw.pathLineTo(px(points[i]), py(points[i + 1]));
-            draw.pathStroke(color, true, stroke);
-        }
-
-        /** Залитый выпуклый многоугольник. */
-        void solid(float... points) {
-            draw.pathClear();
-            for (int i = 0; i + 1 < points.length; i += 2) draw.pathLineTo(px(points[i]), py(points[i + 1]));
-            draw.pathFillConvex(color);
-        }
-
-        void rect(float left, float top, float width, float height, float radius) {
-            draw.roundedRectStroke(px(left), py(top), width * unit, height * unit, radius * unit, color, stroke);
-        }
-
-        void fill(float left, float top, float width, float height, float radius) {
-            draw.roundedRectFilled(px(left), py(top), width * unit, height * unit, radius * unit, color);
-        }
-
-        void ring(float centerX, float centerY, float radius) {
-            draw.circleStroke(px(centerX - radius), py(centerY - radius), radius * 2.0f * unit, radius * 2.0f * unit,
-                    color, stroke);
-        }
-
-        void dot(float centerX, float centerY, float radius) {
-            draw.circleFilled(px(centerX - radius), py(centerY - radius), radius * 2.0f * unit, radius * 2.0f * unit,
-                    color);
-        }
-    }
-
-    private static UiIcon icon(Consumer<Pen> shape) {
-        return (draw, x, y, size, tint) -> shape.accept(new Pen(draw, x, y, size, tint));
-    }
-
-    // ------------------------------------------------------------------ панели
-
     public static final UiIcon HIERARCHY = icon(p -> {
         p.fill(2, 2.5f, 5, 3, 0.8f);
         p.line(4.5f, 5.5f, 4.5f, 12, 8, 12);
@@ -107,6 +32,8 @@ public final class EditorIcons {
         p.dot(10.5f, 4.5f, 2);
         p.dot(5.5f, 11.5f, 2);
     });
+
+    // ------------------------------------------------------------------ панели
     public static final UiIcon VIEWPORT = icon(p -> {
         p.rect(2, 3, 12, 8.5f, 1.2f);
         p.line(5.5f, 14, 10.5f, 14);
@@ -143,10 +70,9 @@ public final class EditorIcons {
         p.loop(10.5f, 2, 14, 5.5f, 7.5f, 12, 4, 8.5f);
         p.line(4, 8.5f, 2, 14, 7.5f, 12);
     });
-
-    // ------------------------------------------------------------------ ассеты
-
-    /** Залитая папка: дерево и плитки Content Browser. */
+    /**
+     * Залитая папка: дерево и плитки Content Browser.
+     */
     public static final UiIcon FOLDER = icon(p -> {
         p.fill(1.5f, 3, 6, 3, 0.8f);
         p.fill(1.5f, 4.5f, 13, 9, 1.0f);
@@ -160,6 +86,8 @@ public final class EditorIcons {
         p.ring(8, 8, 6);
         p.line(3.5f, 10, 6, 8, 8.5f, 9.5f, 12.8f, 6);
     });
+
+    // ------------------------------------------------------------------ ассеты
     public static final UiIcon CUBE = icon(p -> {
         p.loop(8, 1.8f, 13.5f, 4.8f, 13.5f, 11.2f, 8, 14.2f, 2.5f, 11.2f, 2.5f, 4.8f);
         p.line(2.5f, 4.8f, 8, 7.8f, 13.5f, 4.8f);
@@ -169,9 +97,6 @@ public final class EditorIcons {
         p.ring(8, 5, 2.8f);
         p.line(3, 14, 3.6f, 10.8f, 6, 9.5f, 10, 9.5f, 12.4f, 10.8f, 13, 14);
     });
-
-    // ------------------------------------------------------------------ действия
-
     public static final UiIcon PLAY = icon(p -> p.solid(4.5f, 2.5f, 13.5f, 8, 4.5f, 13.5f));
     public static final UiIcon STOP = icon(p -> p.fill(3.5f, 3.5f, 9, 9, 1.2f));
     public static final UiIcon SAVE = icon(p -> {
@@ -179,6 +104,8 @@ public final class EditorIcons {
         p.line(5, 2.5f, 5, 6, 10, 6, 10, 2.5f);
         p.rect(5, 9, 6, 4.5f, 0.5f);
     });
+
+    // ------------------------------------------------------------------ действия
     public static final UiIcon UNDO = icon(p -> {
         p.line(5.5f, 3, 2.5f, 6, 5.5f, 9);
         p.line(2.5f, 6, 10, 6, 13.5f, 8, 13.5f, 11, 10, 13, 6, 13);
@@ -260,6 +187,13 @@ public final class EditorIcons {
         p.line(2.5f, 9.5f, 2.5f, 13.5f, 13.5f, 13.5f, 13.5f, 9.5f);
     });
     public static final UiIcon BOLT = icon(p -> p.loop(9, 1.8f, 3.5f, 9, 7.5f, 9, 6.5f, 14.2f, 12.5f, 6.8f, 8.5f, 6.8f));
+    /**
+     * Замок: запись объявил мод, её нельзя удалить и переименовать.
+     */
+    public static final UiIcon LOCK = icon(p -> {
+        p.fill(3.5f, 7.0f, 9.0f, 6.5f, 1.2f);
+        p.line(5.5f, 7.0f, 5.5f, 5.0f, 6.5f, 3.4f, 8.0f, 3.0f, 9.5f, 3.4f, 10.5f, 5.0f, 10.5f, 7.0f);
+    });
     public static final UiIcon LINK = icon(p -> {
         p.ring(4.2f, 8, 2.4f);
         p.ring(11.8f, 8, 2.4f);
@@ -277,13 +211,12 @@ public final class EditorIcons {
         p.line(8, 7.5f, 8, 11);
         p.dot(8, 5.2f, 0.8f);
     });
-    /** Знак-логотип редактора: окно с подсвеченной панелью. */
+    /**
+     * Знак-логотип редактора: окно с подсвеченной панелью.
+     */
     public static final UiIcon LOGO = icon(p -> {
         p.fill(1.5f, 1.5f, 13, 13, 2.8f);
     });
-
-    // ------------------------------------------------------------------ виджеты
-
     private static final UiIcon W_VERTICAL = icon(p -> {
         p.rect(3, 1.8f, 10, 12.4f, 1.2f);
         p.line(3, 6, 13, 6);
@@ -295,6 +228,8 @@ public final class EditorIcons {
         p.line(10, 3, 10, 13);
     });
     private static final UiIcon W_BOX = icon(p -> p.rect(2.2f, 2.8f, 11.6f, 10.4f, 1.5f));
+
+    // ------------------------------------------------------------------ виджеты
     private static final UiIcon W_STACK = icon(p -> {
         p.rect(2, 2, 9, 9, 1.2f);
         p.line(5, 14, 14, 14, 14, 5);
@@ -365,6 +300,12 @@ public final class EditorIcons {
         p.line(2.2f, 5, 8, 8.2f, 13.8f, 5);
         p.line(8, 8.2f, 8, 14.2f);
     });
+    private EditorIcons() {
+    }
+
+    private static UiIcon icon(Consumer<Pen> shape) {
+        return (draw, x, y, size, tint) -> shape.accept(new Pen(draw, x, y, size, tint));
+    }
 
     /**
      * Подбирает иконку по имени типа виджета.
@@ -387,12 +328,88 @@ public final class EditorIcons {
         if (name.contains("slider") || name.contains("range")) return W_SLIDER;
         if (name.contains("progress") || name.contains("bar")) return W_PROGRESS;
         if (name.contains("button")) return W_BUTTON;
-        if (name.contains("field") || name.contains("input") || name.contains("area") || name.contains("editor")) return W_INPUT;
+        if (name.contains("field") || name.contains("input") || name.contains("area") || name.contains("editor"))
+            return W_INPUT;
         if (name.contains("label") || name.contains("text")) return W_TEXT;
         if (name.contains("image") || name.contains("texture") || name.contains("icon")) return W_IMAGE;
         if (name.contains("list") || name.contains("tree")) return W_LIST;
         if (name.contains("separator")) return W_SEPARATOR;
-        if (name.contains("box") || name.contains("panel") || name.contains("border") || name.contains("frame")) return W_BOX;
+        if (name.contains("box") || name.contains("panel") || name.contains("border") || name.contains("frame"))
+            return W_BOX;
         return W_GENERIC;
+    }
+
+    /**
+     * Перо на сетке 16×16: координаты иконки переводятся в квадрат, в котором её просят нарисовать.
+     */
+    public static final class Pen {
+        private final DrawScope draw;
+        private final float x;
+        private final float y;
+        private final float unit;
+        private final float stroke;
+        private final ColorView color;
+
+        private Pen(DrawScope draw, float x, float y, float size, ColorView color) {
+            this.draw = draw;
+            this.x = x;
+            this.y = y;
+            this.unit = size / 16.0f;
+            this.stroke = Math.max(1.0f, size / 12.0f);
+            this.color = color;
+        }
+
+        private float px(float value) {
+            return x + value * unit;
+        }
+
+        private float py(float value) {
+            return y + value * unit;
+        }
+
+        /**
+         * Ломаная через пары координат.
+         */
+        void line(float... points) {
+            draw.pathClear();
+            for (int i = 0; i + 1 < points.length; i += 2) draw.pathLineTo(px(points[i]), py(points[i + 1]));
+            draw.pathStroke(color, false, stroke);
+        }
+
+        /**
+         * Замкнутый контур через пары координат.
+         */
+        void loop(float... points) {
+            draw.pathClear();
+            for (int i = 0; i + 1 < points.length; i += 2) draw.pathLineTo(px(points[i]), py(points[i + 1]));
+            draw.pathStroke(color, true, stroke);
+        }
+
+        /**
+         * Залитый выпуклый многоугольник.
+         */
+        void solid(float... points) {
+            draw.pathClear();
+            for (int i = 0; i + 1 < points.length; i += 2) draw.pathLineTo(px(points[i]), py(points[i + 1]));
+            draw.pathFillConvex(color);
+        }
+
+        void rect(float left, float top, float width, float height, float radius) {
+            draw.roundedRectStroke(px(left), py(top), width * unit, height * unit, radius * unit, color, stroke);
+        }
+
+        void fill(float left, float top, float width, float height, float radius) {
+            draw.roundedRectFilled(px(left), py(top), width * unit, height * unit, radius * unit, color);
+        }
+
+        void ring(float centerX, float centerY, float radius) {
+            draw.circleStroke(px(centerX - radius), py(centerY - radius), radius * 2.0f * unit, radius * 2.0f * unit,
+                    color, stroke);
+        }
+
+        void dot(float centerX, float centerY, float radius) {
+            draw.circleFilled(px(centerX - radius), py(centerY - radius), radius * 2.0f * unit, radius * 2.0f * unit,
+                    color);
+        }
     }
 }

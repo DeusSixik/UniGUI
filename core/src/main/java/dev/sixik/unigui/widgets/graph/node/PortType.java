@@ -50,26 +50,6 @@ public class PortType {
     }
 
     /**
-     * Второй цвет маркера: у словаря им рисуются значения, а основным — ключи и провод.
-     *
-     * @param argb цвет {@code 0xAARRGGBB}
-     * @return копия с другим вторым цветом
-     */
-    public PortType accent(int argb) {
-        PortType copy = new PortType(id, displayName, this.argb, shape, flow);
-        copy.accentArgb = argb;
-        copy.accent = NodeColors.argb(argb);
-        return copy;
-    }
-
-    /**
-     * @return второй цвет маркера; без {@link #accent(int)} совпадает с основным. Не модифицируйте его
-     */
-    public ColorView accent() {
-        return accent;
-    }
-
-    /**
      * Создаёт data-тип с круглым маркером.
      *
      * @param id   уникальный id типа
@@ -89,6 +69,26 @@ public class PortType {
      */
     public static PortType flow(String id, int argb) {
         return new PortType(id, id, argb, PortShape.SQUARE, true);
+    }
+
+    /**
+     * Второй цвет маркера: у словаря им рисуются значения, а основным — ключи и провод.
+     *
+     * @param argb цвет {@code 0xAARRGGBB}
+     * @return копия с другим вторым цветом
+     */
+    public PortType accent(int argb) {
+        PortType copy = new PortType(id, displayName, this.argb, shape, flow);
+        copy.accentArgb = argb;
+        copy.accent = NodeColors.argb(argb);
+        return copy;
+    }
+
+    /**
+     * @return второй цвет маркера; без {@link #accent(int)} совпадает с основным. Не модифицируйте его
+     */
+    public ColorView accent() {
+        return accent;
     }
 
     /**

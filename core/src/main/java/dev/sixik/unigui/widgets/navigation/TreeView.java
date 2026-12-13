@@ -1,46 +1,34 @@
 package dev.sixik.unigui.widgets.navigation;
 
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.layout.Alignment;
-import dev.sixik.unigui.api.layout.PositionType;
-import dev.sixik.unigui.widgets.ControlMetrics;
-import dev.sixik.unigui.widgets.interaction.TextInput;
 import dev.sixik.unigui.api.layout.LayoutConstraints;
 import dev.sixik.unigui.api.layout.LayoutContext;
+import dev.sixik.unigui.api.layout.PositionType;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.render.TextureHandle;
-import dev.sixik.unigui.api.style.MutableStyle;
-import dev.sixik.unigui.api.style.Style;
-import dev.sixik.unigui.api.style.StyleKeys;
-import dev.sixik.unigui.api.style.TreeDisclosureStyle;
-import dev.sixik.unigui.api.style.TreeRowStyle;
+import dev.sixik.unigui.api.style.*;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.render.WidgetRender;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.impl.text.TextEngine;
+import dev.sixik.unigui.widgets.ControlMetrics;
+import dev.sixik.unigui.widgets.WidgetStyles;
 import dev.sixik.unigui.widgets.containers.LinearBox;
 import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.interaction.Button;
-import dev.sixik.unigui.widgets.WidgetStyles;
+import dev.sixik.unigui.widgets.interaction.TextInput;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 import java.util.Collections;
@@ -94,10 +82,10 @@ public class TreeView extends LinearBox {
     private static final float CHEVRON_STROKE = 1.5f;
     private static final float ICON_STROKE = 1.25f;
     private static final float ROW_TEXT_HOVER_SCROLL_SPEED = 24.0f;
-    private Consumer<TreeRowButton> onRowCreated;
     private final VBox rowsHost = new VBox();
     private final List<TreeViewNode> roots = new ObjectArrayList<>();
     private final List<TreeViewNode> visibleNodes = new ObjectArrayList<>();
+    private Consumer<TreeRowButton> onRowCreated;
     private TreeViewNode selectedNode;
     private java.util.Set<TreeViewNode> alsoSelected = java.util.Set.of();
     private TreeIconMode iconMode = TreeIconMode.FOLDERS;
@@ -106,6 +94,27 @@ public class TreeView extends LinearBox {
     private boolean rebuildPending;
     private TreeViewNode editingNode;
     private TextInput editingInput;
+
+    @AiDoc(summary = "Constructs an empty TreeView container.")
+    @WikiMethod(summary = "<key:tree.view.method.ctorDefault>")
+    public TreeView() {
+        super(Orientation.VERTICAL);
+        spacing(1.0f);
+        focusable(true);
+
+        rowsHost.spacing(1.0f);
+        rowsHost.layout(style -> style.flexGrow(0).flexShrink(0.0f));
+        super.addChild(rowsHost);
+    }
+
+    private static boolean isDescendantOrSelf(TreeViewNode node, TreeViewNode ancestor) {
+        TreeViewNode current = node;
+        while (current != null) {
+            if (current == ancestor) return true;
+            current = current.parent();
+        }
+        return false;
+    }
 
     @AiDoc(summary = "Returns the node currently being edited in-place, or null if not editing.")
     @WikiMethod(summary = "<key:tree.view.method.editingNode>")
@@ -242,18 +251,6 @@ public class TreeView extends LinearBox {
         return this;
     }
 
-    @AiDoc(summary = "Constructs an empty TreeView container.")
-    @WikiMethod(summary = "<key:tree.view.method.ctorDefault>")
-    public TreeView() {
-        super(Orientation.VERTICAL);
-        spacing(1.0f);
-        focusable(true);
-
-        rowsHost.spacing(1.0f);
-        rowsHost.layout(style -> style.flexGrow(0).flexShrink(0.0f));
-        super.addChild(rowsHost);
-    }
-
     @Override
     protected Style defaultStyle() {
         return WidgetStyles.Navigation.TREE_VIEW;
@@ -296,21 +293,21 @@ public class TreeView extends LinearBox {
      */
     protected ColorView styledTextColor(TreeViewNode node) {
         if (!node.selectable()) {
-            return styleValue(StyleKeys.TREE_DISABLED_TEXT_COLOR, (ColorView) null);
+            return styleValue(StyleKeys.TREE_DISABLED_TEXT_COLOR, null);
         }
         return shownSelected(node)
-                ? styleValue(StyleKeys.TREE_SELECTED_TEXT_COLOR, (ColorView) null)
-                : styleValue(StyleKeys.TREE_TEXT_COLOR, (ColorView) null);
+                ? styleValue(StyleKeys.TREE_SELECTED_TEXT_COLOR, null)
+                : styleValue(StyleKeys.TREE_TEXT_COLOR, null);
     }
 
     private ColorView styledRowColor(boolean selected) {
         return selected
-                ? styleValue(StyleKeys.TREE_SELECTED_COLOR, (ColorView) null)
-                : styleValue(StyleKeys.TREE_HOVER_COLOR, (ColorView) null);
+                ? styleValue(StyleKeys.TREE_SELECTED_COLOR, null)
+                : styleValue(StyleKeys.TREE_HOVER_COLOR, null);
     }
 
     private ColorView styledIconColor() {
-        return styleValue(StyleKeys.TREE_ICON_COLOR, (ColorView) null);
+        return styleValue(StyleKeys.TREE_ICON_COLOR, null);
     }
 
     @AiDoc(summary = "Registers a listener invoked whenever a row button is instantiated or re-bound.")
@@ -383,9 +380,7 @@ public class TreeView extends LinearBox {
             node.parentInternal().removeChild(node);
         } else if (node.ownerInternal() != null && node.ownerInternal() != this) {
             node.ownerInternal().removeRoot(node);
-        } else if (roots.contains(node)) {
-            roots.remove(node);
-        }
+        } else roots.remove(node);
         int clamped = Math.max(0, Math.min(roots.size(), index));
         roots.add(clamped, node);
         node.attach(this, null);
@@ -514,7 +509,9 @@ public class TreeView extends LinearBox {
         return this;
     }
 
-    /** @return {@code true}, если строка узла показана выбранной */
+    /**
+     * @return {@code true}, если строка узла показана выбранной
+     */
     private boolean shownSelected(TreeViewNode node) {
         return node == selectedNode || alsoSelected.contains(node);
     }
@@ -889,18 +886,6 @@ public class TreeView extends LinearBox {
         return List.copyOf(path);
     }
 
-    private static boolean isDescendantOrSelf(TreeViewNode node, TreeViewNode ancestor) {
-        TreeViewNode current = node;
-        while (current != null) {
-            if (current == ancestor) return true;
-            current = current.parent();
-        }
-        return false;
-    }
-
-    private record VisibleEntry(TreeViewNode node, int depth) {
-    }
-
     /**
      * Рисует одну строку дерева: custom renderer дерева или skin-default.
      *
@@ -924,6 +909,24 @@ public class TreeView extends LinearBox {
      */
     protected boolean toggleExpansionOnRowClick() {
         return true;
+    }
+
+    /**
+     * Режим иконок для узлов без собственной текстуры или отрисовки.
+     */
+    @AiDoc(summary = "Defines how icons are rendered in tree view rows.")
+    public enum TreeIconMode {
+        /**
+         * Папка у ветки, файл у листа.
+         */
+        FOLDERS,
+        /**
+         * Только шеврон и текст, без слота иконки.
+         */
+        NONE
+    }
+
+    private record VisibleEntry(TreeViewNode node, int depth) {
     }
 
     @AiDoc(summary = "Row button component rendering an individual tree node line.")
@@ -1081,7 +1084,7 @@ public class TreeView extends LinearBox {
         private void renderDisclosureGlyph(DrawScope draw, float cursor, float y, float height) {
             float centerX = cursor + DISCLOSURE_SLOT * 0.5f;
             float centerY = y + height * 0.5f;
-            ColorView disclosureColor = tree.styleValue(StyleKeys.TREE_DISCLOSURE_COLOR, (ColorView) null);
+            ColorView disclosureColor = tree.styleValue(StyleKeys.TREE_DISCLOSURE_COLOR, null);
             if (tree.styleValue(StyleKeys.TREE_DISCLOSURE_STYLE, TreeDisclosureStyle.CHEVRON)
                     == TreeDisclosureStyle.TRIANGLE) {
                 float half = 3.5f;
@@ -1292,21 +1295,6 @@ public class TreeView extends LinearBox {
             float phase = hoverScrollOffset % period;
             return phase <= overflow ? phase : period - phase;
         }
-    }
-
-    /**
-     * Режим иконок для узлов без собственной текстуры или отрисовки.
-     */
-    @AiDoc(summary = "Defines how icons are rendered in tree view rows.")
-    public enum TreeIconMode {
-        /**
-         * Папка у ветки, файл у листа.
-         */
-        FOLDERS,
-        /**
-         * Только шеврон и текст, без слота иконки.
-         */
-        NONE
     }
 
 }

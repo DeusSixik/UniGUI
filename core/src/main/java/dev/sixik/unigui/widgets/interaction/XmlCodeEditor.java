@@ -48,6 +48,10 @@ public class XmlCodeEditor extends CodeEditor {
     private Schema schema = Xaml.defaultSchema();
     private DocumentValidator.Result lastResult;
     /**
+     * Последний разобранный документ: по нему подсказываются пины нод, пока текст не закончен.
+     */
+    private volatile UiDocument parsed;
+    /**
      * Проверка по текущей схеме; ставится вместе с языком XAML и запускается автоматически после паузы.
      */
     private final CodeValidator schemaValidator = context -> {
@@ -55,10 +59,6 @@ public class XmlCodeEditor extends CodeEditor {
         if (result.document() != null) parsed = result.document();
         return XamlAssist.locate(context.text(), result.diagnostics());
     };
-    /**
-     * Последний разобранный документ: по нему подсказываются пины нод, пока текст не закончен.
-     */
-    private volatile UiDocument parsed;
     private final XamlAssist assist = new XamlAssist(this::schema, () -> parsed, () -> ResourceCatalog.NONE);
 
     public XmlCodeEditor() {

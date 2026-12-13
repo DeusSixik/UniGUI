@@ -14,12 +14,16 @@ import java.util.*;
  * <p>Порядок регистрации — порядок в палитре. Встроенные ноды ({@link BuiltinNodes}) регистрируются первыми.</p>
  */
 public final class NodeRegistry {
-    private static final Map<String, NodeType> TYPES = new LinkedHashMap<>();
+    /**
+     * Типы по порядку регистрации; имя уникально в пределах провайдера: {@code Math.Add} есть и у графа компонента, и у шейдера.
+     */
+    private static final List<NodeType> TYPES = new ArrayList<>();
     private static final Map<Class<? extends NodeProvider>, NodeProvider> PROVIDERS = new LinkedHashMap<>();
     private static long version;
 
     static {
         BuiltinNodes.register();
+        dev.sixik.unigui.xaml.shader.nodes.ShaderNodes.register();
     }
 
     private NodeRegistry() {
@@ -37,8 +41,8 @@ public final class NodeRegistry {
         List<NodeType> read = new ArrayList<>();
         for (Class<? extends BaseNode> type : types) {
             NodeType node = NodeType.of(type);
-            NodeType existing = TYPES.get(node.id());
-            if (existing != null || read.stream().anyMatch(other -> other.id().equals(node.id()))) {
+            NodeType existing = TYPES.stream().filter(other -> clash(other, node)).findFirst().orElse(null);
+            if (existing != null || read.stream().anyMatch(other -> clash(other, node))) {
                 throw new IllegalArgumentException("Node type '" + node.id() + "' is already registered"
                         + (existing == null ? "" : " by " + existing.nodeClass().getName()));
             }
@@ -51,8 +55,12 @@ public final class NodeRegistry {
             }
             read.add(node);
         }
-        for (NodeType node : read) TYPES.put(node.id(), node);
+        TYPES.addAll(read);
         version++;
+    }
+
+    private static boolean clash(NodeType a, NodeType b) {
+        return a.id().equals(b.id()) && a.providers().stream().anyMatch(b.providers()::contains);
     }
 
     /**
@@ -62,21 +70,26 @@ public final class NodeRegistry {
      * @return {@code true}, если он был
      */
     public static synchronized boolean unregister(String id) {
-        boolean removed = TYPES.remove(id) != null;
+        boolean removed = TYPES.removeIf(type -> type.id().equals(id));
         if (removed) version++;
         return removed;
     }
 
     /**
      * @param id тип ноды
-     * @return тип; пусто, если не зарегистрирован
+     * @return первый зарегистрированный тип с таким именем в любом провайдере; пусто, если его нет
      */
     public static synchronized Optional<NodeType> find(String id) {
-        NodeType exact = TYPES.get(id);
-        if (exact != null) return Optional.of(exact);
+        return lookup(TYPES, id);
+    }
+
+    private static Optional<NodeType> lookup(List<NodeType> types, String id) {
+        for (NodeType type : types) if (type.id().equals(id)) return Optional.of(type);
         int dot = id.indexOf('.');
         if (dot <= 0 || dot == id.length() - 1) return Optional.empty();
-        return Optional.ofNullable(TYPES.get(id.substring(0, dot) + ".*"));
+        String family = id.substring(0, dot) + ".*";
+        for (NodeType type : types) if (type.id().equals(family)) return Optional.of(type);
+        return Optional.empty();
     }
 
     /**
@@ -85,8 +98,7 @@ public final class NodeRegistry {
      * @return тип, если он есть в этом наборе
      */
     public static synchronized Optional<NodeType> find(Class<? extends NodeProvider> provider, String id) {
-        NodeType type = find(id).orElse(null);
-        return type != null && type.providers().contains(provider) ? Optional.of(type) : Optional.empty();
+        return lookup(types(provider), id);
     }
 
     /**
@@ -94,14 +106,14 @@ public final class NodeRegistry {
      * @return его типы в порядке регистрации
      */
     public static synchronized List<NodeType> types(Class<? extends NodeProvider> provider) {
-        return TYPES.values().stream().filter(type -> type.providers().contains(provider)).toList();
+        return TYPES.stream().filter(type -> type.providers().contains(provider)).toList();
     }
 
     /**
      * @return все типы в порядке регистрации
      */
     public static synchronized List<NodeType> all() {
-        return List.copyOf(TYPES.values());
+        return List.copyOf(TYPES);
     }
 
     /**

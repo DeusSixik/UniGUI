@@ -12,28 +12,22 @@ import java.util.function.Consumer;
  * показывает кадр, и инспектора, который пишет в этот кадр ключи.
  */
 final class AnimationView {
-    /** Что изменилось. */
-    enum Change {
-        /** Выбрана другая анимация или ни одной. */
-        ANIMATION,
-        /** Сдвинулся показанный момент. */
-        TIME,
-        /** Включилась или выключилась запись, время остановилось. */
-        MODE
-    }
-
     private final List<Consumer<Change>> listeners = new ArrayList<>();
     private String name = "";
     private float time;
     private boolean recording;
     private boolean moving;
 
-    /** @return имя правимой анимации или пустая строка */
+    /**
+     * @return имя правимой анимации или пустая строка
+     */
     String name() {
         return name;
     }
 
-    /** @return {@code true}, если анимация выбрана */
+    /**
+     * @return {@code true}, если анимация выбрана
+     */
     boolean active() {
         return !name.isEmpty();
     }
@@ -62,7 +56,9 @@ final class AnimationView {
         fire(Change.ANIMATION);
     }
 
-    /** @return показанный момент в секундах */
+    /**
+     * @return показанный момент в секундах
+     */
     float time() {
         return time;
     }
@@ -79,7 +75,9 @@ final class AnimationView {
         fire(Change.TIME);
     }
 
-    /** @return {@code true}, если правки свойств становятся ключами */
+    /**
+     * @return {@code true}, если правки свойств становятся ключами
+     */
     boolean recording() {
         return recording && active();
     }
@@ -95,7 +93,9 @@ final class AnimationView {
         fire(Change.MODE);
     }
 
-    /** @return {@code true}, пока время идёт само или его тянут: тяжёлые панели ждут остановки */
+    /**
+     * @return {@code true}, пока время идёт само или его тянут: тяжёлые панели ждут остановки
+     */
     boolean moving() {
         return moving;
     }
@@ -129,5 +129,23 @@ final class AnimationView {
 
     private void fire(Change change) {
         for (Consumer<Change> listener : List.copyOf(listeners)) listener.accept(change);
+    }
+
+    /**
+     * Что изменилось.
+     */
+    enum Change {
+        /**
+         * Выбрана другая анимация или ни одной.
+         */
+        ANIMATION,
+        /**
+         * Сдвинулся показанный момент.
+         */
+        TIME,
+        /**
+         * Включилась или выключилась запись, время остановилось.
+         */
+        MODE
     }
 }

@@ -5,12 +5,7 @@ import dev.sixik.unigui.xaml.schema.LoadContext;
 import dev.sixik.unigui.xaml.schema.PropertyInfo;
 import dev.sixik.unigui.xaml.schema.TypeInfo;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Locale;
-import java.util.Optional;
+import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -31,6 +26,52 @@ final class XamlFixes {
         this.scope = scope;
         this.text = scope.text;
         this.source = text.text();
+    }
+
+    private static boolean accepts(PropertyInfo<?, ?> property, String value) {
+        try {
+            property.convert(value, LoadContext.DEFAULT);
+            return true;
+        } catch (RuntimeException unfit) {
+            return false;
+        }
+    }
+
+    /**
+     * @param wrong написанное имя
+     * @param names допустимые имена
+     * @return самые похожие, не больше трёх; пусто, если ничего похожего нет
+     */
+    static List<String> similar(String wrong, Collection<String> names) {
+        String pattern = wrong.trim().toLowerCase(Locale.ROOT);
+        if (pattern.isEmpty()) return List.of();
+        int limit = Math.max(1, pattern.length() / 3);
+        record Near(String name, int distance) {
+        }
+        return names.stream().distinct()
+                .map(name -> new Near(name, distance(pattern, name.toLowerCase(Locale.ROOT))))
+                .filter(near -> near.distance() <= limit && !near.name().equals(wrong))
+                .sorted(Comparator.comparingInt(Near::distance).thenComparing(Near::name))
+                .limit(SUGGESTIONS).map(Near::name).toList();
+    }
+
+    /**
+     * Число вставок, удалений, замен и перестановок соседних букв.
+     */
+    private static int distance(String a, String b) {
+        int[][] cost = new int[a.length() + 1][b.length() + 1];
+        for (int i = 0; i <= a.length(); i++) cost[i][0] = i;
+        for (int j = 0; j <= b.length(); j++) cost[0][j] = j;
+        for (int i = 1; i <= a.length(); i++) {
+            for (int j = 1; j <= b.length(); j++) {
+                int same = a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1;
+                cost[i][j] = Math.min(Math.min(cost[i - 1][j], cost[i][j - 1]) + 1, cost[i - 1][j - 1] + same);
+                if (i > 1 && j > 1 && a.charAt(i - 1) == b.charAt(j - 2) && a.charAt(i - 2) == b.charAt(j - 1)) {
+                    cost[i][j] = Math.min(cost[i][j], cost[i - 2][j - 2] + 1);
+                }
+            }
+        }
+        return cost[a.length()][b.length()];
     }
 
     /**
@@ -268,15 +309,6 @@ final class XamlFixes {
         if (close.isEmpty() && number.find() && accepts(property, number.group(1))) value(attribute, number.group(1));
     }
 
-    private static boolean accepts(PropertyInfo<?, ?> property, String value) {
-        try {
-            property.convert(value, LoadContext.DEFAULT);
-            return true;
-        } catch (RuntimeException unfit) {
-            return false;
-        }
-    }
-
     /**
      * Ссылка на имя, которого нет: похожее имя или новое объявление.
      */
@@ -347,42 +379,5 @@ final class XamlFixes {
         int start = offset;
         while (start > 0 && (source.charAt(start - 1) == ' ' || source.charAt(start - 1) == '\t')) start--;
         return start > 0 && source.charAt(start - 1) == '\n' ? start - 1 : offset;
-    }
-
-    /**
-     * @param wrong написанное имя
-     * @param names допустимые имена
-     * @return самые похожие, не больше трёх; пусто, если ничего похожего нет
-     */
-    static List<String> similar(String wrong, Collection<String> names) {
-        String pattern = wrong.trim().toLowerCase(Locale.ROOT);
-        if (pattern.isEmpty()) return List.of();
-        int limit = Math.max(1, pattern.length() / 3);
-        record Near(String name, int distance) {
-        }
-        return names.stream().distinct()
-                .map(name -> new Near(name, distance(pattern, name.toLowerCase(Locale.ROOT))))
-                .filter(near -> near.distance() <= limit && !near.name().equals(wrong))
-                .sorted(Comparator.comparingInt(Near::distance).thenComparing(Near::name))
-                .limit(SUGGESTIONS).map(Near::name).toList();
-    }
-
-    /**
-     * Число вставок, удалений, замен и перестановок соседних букв.
-     */
-    private static int distance(String a, String b) {
-        int[][] cost = new int[a.length() + 1][b.length() + 1];
-        for (int i = 0; i <= a.length(); i++) cost[i][0] = i;
-        for (int j = 0; j <= b.length(); j++) cost[0][j] = j;
-        for (int i = 1; i <= a.length(); i++) {
-            for (int j = 1; j <= b.length(); j++) {
-                int same = a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1;
-                cost[i][j] = Math.min(Math.min(cost[i - 1][j], cost[i][j - 1]) + 1, cost[i - 1][j - 1] + same);
-                if (i > 1 && j > 1 && a.charAt(i - 1) == b.charAt(j - 2) && a.charAt(i - 2) == b.charAt(j - 1)) {
-                    cost[i][j] = Math.min(cost[i][j], cost[i - 2][j - 2] + 1);
-                }
-            }
-        }
-        return cost[a.length()][b.length()];
     }
 }

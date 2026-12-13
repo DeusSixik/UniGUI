@@ -7,10 +7,7 @@ import dev.sixik.unigui.xaml.UiValue;
 import dev.sixik.unigui.xaml.edit.EditorSession;
 import dev.sixik.unigui.xaml.edit.Edits;
 import dev.sixik.unigui.xaml.logic.GraphEdits;
-import dev.sixik.unigui.xaml.schema.LoadContext;
-import dev.sixik.unigui.xaml.schema.PropertyInfo;
-import dev.sixik.unigui.xaml.schema.TypeInfo;
-import dev.sixik.unigui.xaml.schema.ValueKind;
+import dev.sixik.unigui.xaml.schema.*;
 
 import java.util.List;
 import java.util.Map;
@@ -46,7 +43,7 @@ public final class Promotions {
         if (!isWidget(root, node) || binding(node, property).isPresent()) return false;
         if (property.equals("id") || property.equals("class")) return false;
         return info(session, node, property).filter(found -> found.kind() != ValueKind.BINDING_OR_ACTION)
-                .flatMap(found -> typeFor(found.valueType())).isPresent();
+                .flatMap(found -> typeFor(node, property, found)).isPresent();
     }
 
     /**
@@ -70,7 +67,7 @@ public final class Promotions {
     public static Optional<String> promote(EditorSession session, UiNode node, String property, Kind kind) {
         if (!supported(session, node, property)) return Optional.empty();
         return promote(session, node, property, kind,
-                info(session, node, property).flatMap(info -> typeFor(info.valueType())).orElseThrow());
+                info(session, node, property).flatMap(info -> typeFor(node, property, info)).orElseThrow());
     }
 
     /**
@@ -86,6 +83,23 @@ public final class Promotions {
      */
     public static Optional<String> promote(EditorSession session, UiNode node, String property, Kind kind,
                                            ParamType type) {
+        return promote(session, node, property, kind, type, null);
+    }
+
+    /**
+     * Создаёт значение контракта выбранного типа с запасным значением по умолчанию: оно нужно, когда значение
+     * свойства задаёт не схема, а другой ассет (параметр шейдера берёт его из графа).
+     *
+     * @param session  сессия документа компонента
+     * @param node     узел тела
+     * @param property имя свойства
+     * @param kind     параметр или переменная
+     * @param type     тип значения; должен подходить свойству
+     * @param fallback значение по умолчанию, если у свойства его нет; {@code null} — без него
+     * @return имя созданного значения или пусто, если свойство превратить нельзя
+     */
+    public static Optional<String> promote(EditorSession session, UiNode node, String property, Kind kind,
+                                           ParamType type, String fallback) {
         if (!supported(session, node, property)) return Optional.empty();
         UiNode root = session.document().root();
         PropertyInfo<?, ?> info = info(session, node, property).orElseThrow();
@@ -93,14 +107,15 @@ public final class Promotions {
             return Optional.empty();
         }
         String name = freshName(root, node, property);
-        String defaultText = defaultText(node, property, info, type);
+        String own = defaultText(node, property, info, type);
+        String defaultText = own != null || fallback == null || fallback.isBlank() ? own : fallback.trim();
         String label = "Promote " + property + " to " + name;
         boolean plain = !WidgetRoot.isComponent(root);
         boolean done = step(session, label, () -> {
             boolean added = session.apply(kind == Kind.PARAM
                     ? ContractEdits.addParam(root, name, type.name(), defaultText)
                     : ContractEdits.addVar(root, name, type.name(), defaultText));
-            return added && session.apply(Edits.setProperty(target(root, node, plain), null, UiName.of(property),
+            return added && session.apply(Edits.setProperty(target(root, node, plain), property,
                     new UiValue.Extension(UiName.of(kind.element()), List.of(new UiValue.Literal(name)), Map.of())));
         });
         return done ? Optional.of(name) : Optional.empty();
@@ -276,8 +291,7 @@ public final class Promotions {
      * @return {@code true}, если привязано
      */
     public static boolean bind(EditorSession session, UiNode node, String property, Kind kind, String name) {
-        return canBind(session, node, property, kind, name) && session.apply(Edits.setProperty(node, null,
-                UiName.of(property), new UiValue.Extension(UiName.of(kind.element()), List.of(new UiValue.Literal(name)), Map.of())));
+        return canBind(session, node, property, kind, name) && session.apply(Edits.setProperty(node, property, new UiValue.Extension(UiName.of(kind.element()), List.of(new UiValue.Literal(name)), Map.of())));
     }
 
     /**
@@ -305,7 +319,7 @@ public final class Promotions {
      * @return {@code true}, если назначено
      */
     public static boolean raise(EditorSession session, UiNode node, String property, String event) {
-        return canRaise(session, node, property, event) && session.apply(Edits.setProperty(node, null, UiName.of(property),
+        return canRaise(session, node, property, event) && session.apply(Edits.setProperty(node, property,
                 new UiValue.Extension(UiName.of("Raise"), List.of(new UiValue.Literal(event)), Map.of())));
     }
 
@@ -331,7 +345,7 @@ public final class Promotions {
         if (!supported(session, node, property)) return Optional.empty();
         UiNode root = session.document().root();
         PropertyInfo<?, ?> info = info(session, node, property).orElseThrow();
-        ParamType type = typeFor(info.valueType()).orElseThrow();
+        ParamType type = typeFor(node, property, info).orElseThrow();
         String base = "Get" + freshName(root, node, property);
         String name = dev.sixik.unigui.xaml.logic.GraphSource.names(root).contains(base)
                 ? FunctionEdits.freshName(root, base) : base;
@@ -343,7 +357,7 @@ public final class Promotions {
                         && session.apply(FunctionEdits.setAttribute(root, name, "Outputs", "value:" + type.name()))
                         // Функция сразу отдаёт прежнее значение свойства: вид виджета от привязки не меняется.
                         && (current == null || session.apply(GraphEdits.setAttribute(root, name, "result", "value", current)))
-                        && session.apply(Edits.setProperty(target(root, node, plain), null, UiName.of(property),
+                        && session.apply(Edits.setProperty(target(root, node, plain), property,
                         new UiValue.Extension(UiName.of("Function"), List.of(new UiValue.Literal(name)), Map.of()))));
         return done ? Optional.of(name) : Optional.empty();
     }
@@ -376,7 +390,7 @@ public final class Promotions {
             }
         }
         return session.apply(defaultText.isEmpty() ? Edits.removeProperty(node, property)
-                : Edits.setProperty(node, null, UiName.of(property), new UiValue.Literal(defaultText)));
+                : Edits.setProperty(node, property, new UiValue.Literal(defaultText)));
     }
 
     /**
@@ -395,10 +409,10 @@ public final class Promotions {
      */
     private static Optional<String> named(UiNode node, String property, List<String> kinds) {
         for (UiProperty candidate : node.properties()) {
-            if (candidate.name().local().equals(property) && candidate.value() instanceof UiValue.Extension use
+            if (candidate.displayName().equals(property) && candidate.value() instanceof UiValue.Extension use
                     && kinds.contains(use.name().local()) && !use.positional().isEmpty()
-                    && use.positional().get(0) instanceof UiValue.Literal name) {
-                return Optional.of(name.text().trim());
+                    && use.positional().get(0) instanceof UiValue.Literal matchedLiteral1) {
+                return Optional.of(matchedLiteral1.text().trim());
             }
         }
         return Optional.empty();
@@ -407,10 +421,23 @@ public final class Promotions {
     private static Optional<PropertyInfo<?, ?>> info(EditorSession session, UiNode node, String property) {
         TypeInfo<?> type = session.schema().type(node.type()).orElse(null);
         if (type == null) return Optional.empty();
-        for (PropertyInfo<?, ?> candidate : type.properties()) {
-            if (candidate.name().equals(property)) return Optional.of(candidate);
-        }
-        return Optional.empty();
+        // Через поиск по имени находятся и свойства, которые схема создаёт сама, например Shader.Tint.
+        return type.property(property).map(found -> (PropertyInfo<?, ?>) found);
+    }
+
+    /**
+     * Тип значения контракта для свойства. У параметра шейдера типа в схеме нет: он берётся из записанного значения,
+     * а без него параметр считается числом.
+     */
+    private static Optional<ParamType> typeFor(UiNode node, String property, PropertyInfo<?, ?> info) {
+        Optional<ParamType> own = typeFor(info.valueType());
+        if (own.isPresent() || !ShaderParameterProperties.isParameter(property)) return own;
+        Object value = ShaderParameterProperties.parse(node.attributeText(property).orElse(""));
+        if (value instanceof dev.sixik.unigui.api.math.ColorView) return Optional.of(ParamType.COLOR);
+        if (value instanceof Boolean) return Optional.of(ParamType.BOOL);
+        if (value instanceof float[]) return Optional.of(ParamType.STRING);
+        if (value instanceof String text && !text.isEmpty()) return Optional.of(ParamType.TEXTURE);
+        return Optional.of(ParamType.FLOAT);
     }
 
     /**
@@ -418,7 +445,7 @@ public final class Promotions {
      */
     static Optional<ParamType> typeOf(EditorSession session, UiNode node, String property) {
         return info(session, node, property).filter(found -> found.kind() != ValueKind.BINDING_OR_ACTION)
-                .flatMap(found -> typeFor(found.valueType()));
+                .flatMap(found -> typeFor(node, property, found));
     }
 
     /**
@@ -450,7 +477,9 @@ public final class Promotions {
      */
     private static String freshName(UiNode root, UiNode node, String property) {
         String owner = node.attributeText("id").filter(id -> !id.isBlank()).orElse(node.type().local());
-        String base = capitalize(owner.replaceAll("[^A-Za-z0-9_]", "")) + capitalize(property);
+        // Shader.Speed даёт CardSpeed: в имени значения контракта точки быть не может.
+        String member = UiNode.ownerDot(property) < 0 ? property : property.substring(UiNode.ownerDot(property) + 1);
+        String base = capitalize(owner.replaceAll("[^A-Za-z0-9_]", "")) + capitalize(member.replaceAll("[^A-Za-z0-9_]", ""));
         java.util.Set<String> used = new java.util.HashSet<>();
         for (var item : dev.sixik.unigui.xaml.edit.ElementListEdit.items(root, "Component", "Contract")) {
             if (item instanceof UiNode entry) entry.attributeText("Name").ifPresent(used::add);
@@ -484,12 +513,12 @@ public final class Promotions {
 
         private final String element;
 
-        private String member() {
-            return this == FUNCTION ? "Functions" : "Contract";
-        }
-
         Kind(String element) {
             this.element = element;
+        }
+
+        private String member() {
+            return this == FUNCTION ? "Functions" : "Contract";
         }
 
         /**

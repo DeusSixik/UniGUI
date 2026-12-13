@@ -15,54 +15,17 @@ import java.util.List;
  * проекта.
  */
 final class DocumentModes {
-    /** Раскладка окна проекта, в котором ничего не открыто. */
-    static final String START_LAYOUT = "Project";
-
-    /** Режим: одна раскладка каркаса и одна кнопка переключателя. */
-    enum Mode {
-        DESIGNER("Designer", EditorIcons.VIEWPORT),
-        GRAPH("Graph", EditorIcons.GRAPH),
-        FIELDS("Fields", EditorIcons.STRUCT),
-        STYLES("Styles", EditorIcons.STYLE),
-        XAML("XAML", EditorIcons.CODE);
-
-        private final String title;
-        private final UiIcon icon;
-
-        Mode(String title, UiIcon icon) {
-            this.title = title;
-            this.icon = icon;
-        }
-
-        /** @return имя режима; оно же имя раскладки */
-        String title() {
-            return title;
-        }
-
-        UiIcon icon() {
-            return icon;
-        }
-
-        /** @return идентификатор команды, включающей режим */
-        String command() {
-            return "view." + title.toLowerCase(java.util.Locale.ROOT);
-        }
-    }
-
     /**
-     * Окно показывает документ в другом режиме.
-     *
-     * @param mode режим или {@code null}, если документа нет
+     * Раскладка окна проекта, в котором ничего не открыто.
      */
-    record Changed(Mode mode) {
-    }
-
+    static final String START_LAYOUT = "Project";
     private final EditorContext context;
     private final DocumentEditor editor;
     private final ComponentView componentView;
     private DocumentView shown;
-
-    /** Создаётся после панелей: к смене режима они уже показывают новый документ. */
+    /**
+     * Создаётся после панелей: к смене режима они уже показывают новый документ.
+     */
     DocumentModes(DocumentEditor editor, ComponentView componentView) {
         this.editor = editor;
         this.context = editor.context();
@@ -85,6 +48,9 @@ final class DocumentModes {
      */
     static List<Mode> available(EditorSession session) {
         if (session == null) return List.of();
+        if (dev.sixik.unigui.xaml.shader.ShaderGraphEdits.isShaderGraph(session.document().root())) {
+            return List.of(Mode.SHADER, Mode.XAML);
+        }
         return isStruct(session) ? List.of(Mode.FIELDS, Mode.XAML)
                 : List.of(Mode.DESIGNER, Mode.GRAPH, Mode.STYLES, Mode.XAML);
     }
@@ -93,7 +59,17 @@ final class DocumentModes {
         return session.document().root().type().local().equals("Struct");
     }
 
-    /** @return режим текущего документа или {@code null}, если ничего не открыто */
+    /**
+     * @return состояние вида текущего документа
+     */
+    static DocumentView viewOf(EditorContext context) {
+        EditorDocument document = context.document().orElse(null);
+        return context.documents().state(document, DocumentView.class, () -> EditorState.view(context, document));
+    }
+
+    /**
+     * @return режим текущего документа или {@code null}, если ничего не открыто
+     */
     Mode current() {
         List<Mode> modes = available(UiEditor.sessionOf(context));
         if (modes.isEmpty()) return null;
@@ -101,7 +77,9 @@ final class DocumentModes {
         return chosen != null && modes.contains(chosen) ? chosen : modes.get(0);
     }
 
-    /** @return общий вид панелей; нужен тестам */
+    /**
+     * @return общий вид панелей; нужен тестам
+     */
     ComponentView componentView() {
         return componentView;
     }
@@ -119,7 +97,9 @@ final class DocumentModes {
         refresh();
     }
 
-    /** Показывает раскладку, которая положена текущему документу. */
+    /**
+     * Показывает раскладку, которая положена текущему документу.
+     */
     void refresh() {
         Mode mode = current();
         String layout = mode != null ? mode.title() : START_LAYOUT;
@@ -127,7 +107,9 @@ final class DocumentModes {
         context.events().post(new Changed(mode));
     }
 
-    /** Возвращает панели текущего режима на свои места. */
+    /**
+     * Возвращает панели текущего режима на свои места.
+     */
     void reset() {
         editor.shell().applyLayout(editor.shell().currentLayout());
     }
@@ -136,9 +118,49 @@ final class DocumentModes {
         return viewOf(context);
     }
 
-    /** @return состояние вида текущего документа */
-    static DocumentView viewOf(EditorContext context) {
-        EditorDocument document = context.document().orElse(null);
-        return context.documents().state(document, DocumentView.class, DocumentView::new);
+    /**
+     * Режим: одна раскладка каркаса и одна кнопка переключателя.
+     */
+    enum Mode {
+        DESIGNER("Designer", EditorIcons.VIEWPORT),
+        GRAPH("Graph", EditorIcons.GRAPH),
+        FIELDS("Fields", EditorIcons.STRUCT),
+        STYLES("Styles", EditorIcons.STYLE),
+        SHADER("Shader", EditorIcons.SHADER),
+        XAML("XAML", EditorIcons.CODE);
+
+        private final String title;
+        private final UiIcon icon;
+
+        Mode(String title, UiIcon icon) {
+            this.title = title;
+            this.icon = icon;
+        }
+
+        /**
+         * @return имя режима; оно же имя раскладки
+         */
+        String title() {
+            return title;
+        }
+
+        UiIcon icon() {
+            return icon;
+        }
+
+        /**
+         * @return идентификатор команды, включающей режим
+         */
+        String command() {
+            return "view." + title.toLowerCase(java.util.Locale.ROOT);
+        }
+    }
+
+    /**
+     * Окно показывает документ в другом режиме.
+     *
+     * @param mode режим или {@code null}, если документа нет
+     */
+    record Changed(Mode mode) {
     }
 }

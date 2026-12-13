@@ -1,20 +1,13 @@
 package dev.sixik.unigui.xaml.animation;
 
-import dev.sixik.unigui.api.animation.DiscreteKeyframe;
-import dev.sixik.unigui.api.animation.Interpolators;
-import dev.sixik.unigui.api.animation.Keyframe;
-import dev.sixik.unigui.api.animation.PropertyAccessor;
-import dev.sixik.unigui.api.animation.PropertyTrack;
-import dev.sixik.unigui.api.animation.SplineKeyframe;
-import dev.sixik.unigui.api.animation.Storyboard;
-import dev.sixik.unigui.api.animation.StoryboardPlayer;
+import dev.sixik.unigui.api.animation.*;
 import dev.sixik.unigui.api.layout.EdgeInsets;
 import dev.sixik.unigui.api.layout.SizeValue;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.xaml.UiDiagnostic;
 import dev.sixik.unigui.xaml.UiNode;
 import dev.sixik.unigui.xaml.component.WidgetVariables;
-import dev.sixik.unigui.xaml.UiDiagnostic;
 import dev.sixik.unigui.xaml.schema.LoadContext;
 import dev.sixik.unigui.xaml.schema.PropertyInfo;
 import dev.sixik.unigui.xaml.schema.Schema;
@@ -24,7 +17,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Consumer;
 
 /**
  * Дорожки документа на языке {@link Storyboard}: значения ключей читаются конвертером свойства из схемы, поэтому
@@ -148,14 +140,17 @@ public final class AnimationTracks {
             return new MutableColor(channel(a.r(), b.r(), progress), channel(a.g(), b.g(), progress),
                     channel(a.b(), b.b(), progress), channel(a.a(), b.a(), progress));
         }
-        if (from instanceof EdgeInsets a && to instanceof EdgeInsets b) {
-            return new EdgeInsets(lerp(a.left(), b.left(), progress), lerp(a.top(), b.top(), progress),
-                    lerp(a.right(), b.right(), progress), lerp(a.bottom(), b.bottom(), progress));
+        if (from instanceof EdgeInsets matchedEdgeInsets1 && to instanceof EdgeInsets matchedEdgeInsets2) {
+            return new EdgeInsets(
+                    lerp(matchedEdgeInsets1.left(), matchedEdgeInsets2.left(), progress),
+                    lerp(matchedEdgeInsets1.top(), matchedEdgeInsets2.top(), progress),
+                    lerp(matchedEdgeInsets1.right(), matchedEdgeInsets2.right(), progress),
+                    lerp(matchedEdgeInsets1.bottom(), matchedEdgeInsets2.bottom(), progress));
         }
-        if (from instanceof SizeValue a && to instanceof SizeValue b && a.unit() == b.unit()
+        if (from instanceof SizeValue a && to instanceof SizeValue matchedSizeValue3 && a.unit() == matchedSizeValue3.unit()
                 && (a.isPixels() || a.isPercent())) {
             // Кривая с выбросом за край не должна дать отрицательный размер.
-            return new SizeValue(a.unit(), Math.max(0.0f, lerp(a.value(), b.value(), progress)));
+            return new SizeValue(a.unit(), Math.max(0.0f, lerp(a.value(), matchedSizeValue3.value(), progress)));
         }
         return Interpolators.discrete().interpolate(from, to, progress);
     }

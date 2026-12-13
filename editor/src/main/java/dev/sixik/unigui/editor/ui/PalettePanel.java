@@ -1,11 +1,11 @@
 package dev.sixik.unigui.editor.ui;
 
-import dev.sixik.unigui.editorkit.EditorWorkspace;
 import dev.sixik.unigui.api.render.UiIcon;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.EditorContext;
 import dev.sixik.unigui.editor.style.EditorIcons;
 import dev.sixik.unigui.editor.style.EditorStyles;
+import dev.sixik.unigui.editorkit.EditorWorkspace;
 import dev.sixik.unigui.widgets.containers.ScrollView;
 import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.dnd.DragController;
@@ -17,12 +17,7 @@ import dev.sixik.unigui.widgets.navigation.TreeViewNode;
 import dev.sixik.unigui.xaml.edit.EditorSession;
 import dev.sixik.unigui.xaml.schema.TypeInfo;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Типы виджетов схемы списком по группам, как меню Create в Unity: группа раскрывается и сворачивается, внутри неё
@@ -30,12 +25,16 @@ import java.util.Set;
  * на строку иерархии. Поиск оставляет подходящие типы и раскрывает их группы.
  */
 final class PalettePanel extends SessionPanel {
-    /** Тип данных перетаскивания: в {@link DragPayload#data} лежит {@link TypeInfo}. */
+    /**
+     * Тип данных перетаскивания: в {@link DragPayload#data} лежит {@link TypeInfo}.
+     */
     static final String PAYLOAD_TYPE = "unigui.widget";
 
     private final TreeView tree = new TreeView();
     private final TextField filter = EditorStyles.searchField();
-    /** Свёрнутые группы запоминаются между обновлениями. */
+    /**
+     * Свёрнутые группы запоминаются между обновлениями.
+     */
     private final Set<String> collapsedGroups = new HashSet<>();
 
     @Override
@@ -83,10 +82,6 @@ final class PalettePanel extends SessionPanel {
         root.addChild(scroll);
         root.applyQueuedMutations();
         return root;
-    }
-
-    /** Набор типов изменился: в проекте появился, исчез или получил другое имя виджет. */
-    record TypesChanged() {
     }
 
     @Override
@@ -142,7 +137,9 @@ final class PalettePanel extends SessionPanel {
                 .ghost(DragGhost.text());
     }
 
-    /** Сворачивает или разворачивает группу по имени; нужно тестам и командам. */
+    /**
+     * Сворачивает или разворачивает группу по имени; нужно тестам и командам.
+     */
     void toggleGroup(String category) {
         for (TreeViewNode root : tree.roots()) {
             if (category.equals(root.userData())) {
@@ -154,15 +151,25 @@ final class PalettePanel extends SessionPanel {
         }
     }
 
-    /** @return группы палитры в порядке показа; нужно тестам */
+    /**
+     * @return группы палитры в порядке показа; нужно тестам
+     */
     List<String> groups() {
         List<String> names = new ArrayList<>();
         for (TreeViewNode root : tree.roots()) names.add((String) root.userData());
         return names;
     }
 
-    /** @return число видимых строк (группы и развёрнутые типы); нужно тестам */
+    /**
+     * @return число видимых строк (группы и развёрнутые типы); нужно тестам
+     */
     int visibleRows() {
         return tree.visibleNodes().size();
+    }
+
+    /**
+     * Набор типов изменился: в проекте появился, исчез или получил другое имя виджет.
+     */
+    record TypesChanged() {
     }
 }

@@ -17,10 +17,8 @@ import dev.sixik.unigui.api.style.StyleKeys;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.api.widget.render.WidgetRender;
-import dev.sixik.unigui.widgets.ControlMetrics;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.impl.widget.WidgetBase;
+import dev.sixik.unigui.widgets.ControlMetrics;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.LinearBox;
 import dev.sixik.unigui.widgets.containers.VBox;
@@ -28,6 +26,8 @@ import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.feedback.Popup;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 import java.util.List;
@@ -108,7 +108,7 @@ public final class ColorPicker extends LinearBox {
     private float hue;
     private float saturation;
     private float value = 1.0f;
-    private MutableColor originalColor = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
+    private final MutableColor originalColor = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
 
     public ColorPicker() {
         super(Orientation.VERTICAL);
@@ -145,10 +145,111 @@ public final class ColorPicker extends LinearBox {
         popup.focusable(true); // щелчок по палитре оставляет клавиши у неё
     }
 
+    private static String formatHex(ColorView color) {
+        return String.format(java.util.Locale.ROOT, "#%02X%02X%02X%02X",
+                channel(color.r()), channel(color.g()), channel(color.b()), channel(color.a()));
+    }
+
+    private static Slider channelSlider() {
+        Slider slider = new Slider().range(0.0f, 255.0f).step(1.0f).value(255.0f);
+        slider.layout(style -> style.size(CHANNEL_SLIDER_WIDTH, ROW_HEIGHT).flexGrow(0).flexShrink(0.0f));
+        return slider;
+    }
+
+    private static int channel(float value) {
+        return clamp255(Math.round(value * 255.0f));
+    }
+
+    private static int clamp255(int value) {
+        return Math.max(0, Math.min(255, value));
+    }
+
+    private static MutableColor mix(ColorView a, ColorView b, float t) {
+        float normalized = Math.max(0.0f, Math.min(1.0f, t));
+        return MutableColor.rgba(
+                a.r() + (b.r() - a.r()) * normalized,
+                a.g() + (b.g() - a.g()) * normalized,
+                a.b() + (b.b() - a.b()) * normalized,
+                a.a() + (b.a() - a.a()) * normalized);
+    }
+
+    private static float[] hsvToRgb(float hue, float saturation, float value) {
+        float h = ((hue % 360.0f) + 360.0f) % 360.0f;
+        float c = value * saturation;
+        float x = c * (1.0f - Math.abs((h / 60.0f) % 2.0f - 1.0f));
+        float m = value - c;
+        float r;
+        float g;
+        float b;
+        if (h < 60.0f) {
+            r = c;
+            g = x;
+            b = 0.0f;
+        } else if (h < 120.0f) {
+            r = x;
+            g = c;
+            b = 0.0f;
+        } else if (h < 180.0f) {
+            r = 0.0f;
+            g = c;
+            b = x;
+        } else if (h < 240.0f) {
+            r = 0.0f;
+            g = x;
+            b = c;
+        } else if (h < 300.0f) {
+            r = x;
+            g = 0.0f;
+            b = c;
+        } else {
+            r = c;
+            g = 0.0f;
+            b = x;
+        }
+        return new float[]{r + m, g + m, b + m};
+    }
+
+    private static float[] rgbToHsv(float red, float green, float blue) {
+        float max = Math.max(red, Math.max(green, blue));
+        float min = Math.min(red, Math.min(green, blue));
+        float delta = max - min;
+        float hue;
+        if (delta <= 0.00001f) {
+            hue = 0.0f;
+        } else if (max == red) {
+            hue = 60.0f * (((green - blue) / delta) % 6.0f);
+        } else if (max == green) {
+            hue = 60.0f * (((blue - red) / delta) + 2.0f);
+        } else {
+            hue = 60.0f * (((red - green) / delta) + 4.0f);
+        }
+        if (hue < 0.0f) hue += 360.0f;
+        float saturation = max <= 0.00001f ? 0.0f : delta / max;
+        return new float[]{hue, saturation, max};
+    }
+
+    private static float clamp01(float value) {
+        return Math.max(0.0f, Math.min(1.0f, value));
+    }
+
+    private static boolean sameColor(ColorView left, ColorView right) {
+        if (left == right) return true;
+        if (left == null || right == null) return false;
+        return left.r() == right.r()
+                && left.g() == right.g()
+                && left.b() == right.b()
+                && left.a() == right.a();
+    }
+
+    private static MutableColor hueColor(float hue) {
+        float[] rgb = hsvToRgb(hue, 1.0f, 1.0f);
+        return MutableColor.rgba(rgb[0], rgb[1], rgb[2], 1.0f);
+    }
+
     @Override
     protected void applyTheme() {
         super.applyTheme();
-        ColorView textColor = styleValue(StyleKeys.TEXT_COLOR, (ColorView) null);
+        ColorView textColor = styleValue(StyleKeys.TEXT_COLOR, null);
         if (textColor != null) {
             for (Label label : styleLabels) label.color(textColor);
             alpha.textColor().set(textColor);
@@ -159,7 +260,7 @@ public final class ColorPicker extends LinearBox {
         }
 
         ColorView swatchBorder = styleValue(StyleKeys.COLOR_PICKER_SWATCH_BORDER_COLOR,
-                styleValue(StyleKeys.BORDER_COLOR, (ColorView) null));
+                styleValue(StyleKeys.BORDER_COLOR, null));
         if (swatchBorder != null) {
             preview.borderColor().set(swatchBorder);
             currentSwatch.borderColor().set(swatchBorder);
@@ -599,21 +700,10 @@ public final class ColorPicker extends LinearBox {
                 styleValue(StyleKeys.ACCENT_COLOR, MutableColor.rgba(1.0f, 1.0f, 1.0f, 1.0f)));
     }
 
-    private static String formatHex(ColorView color) {
-        return String.format(java.util.Locale.ROOT, "#%02X%02X%02X%02X",
-                channel(color.r()), channel(color.g()), channel(color.b()), channel(color.a()));
-    }
-
     private ChannelField channelField() {
         ChannelField field = new ChannelField();
         field.layout(style -> style.size(CHANNEL_FIELD_WIDTH, ROW_HEIGHT).flexGrow(0).flexShrink(0.0f));
         return field;
-    }
-
-    private static Slider channelSlider() {
-        Slider slider = new Slider().range(0.0f, 255.0f).step(1.0f).value(255.0f);
-        slider.layout(style -> style.size(CHANNEL_SLIDER_WIDTH, ROW_HEIGHT).flexGrow(0).flexShrink(0.0f));
-        return slider;
     }
 
     private HBox channelRow(String label, ChannelField field, Slider slider) {
@@ -634,91 +724,6 @@ public final class ColorPicker extends LinearBox {
         return label;
     }
 
-    private static int channel(float value) {
-        return clamp255(Math.round(value * 255.0f));
-    }
-
-    private static int clamp255(int value) {
-        return Math.max(0, Math.min(255, value));
-    }
-
-    private static MutableColor mix(ColorView a, ColorView b, float t) {
-        float normalized = Math.max(0.0f, Math.min(1.0f, t));
-        return MutableColor.rgba(
-                a.r() + (b.r() - a.r()) * normalized,
-                a.g() + (b.g() - a.g()) * normalized,
-                a.b() + (b.b() - a.b()) * normalized,
-                a.a() + (b.a() - a.a()) * normalized);
-    }
-
-    private static float[] hsvToRgb(float hue, float saturation, float value) {
-        float h = ((hue % 360.0f) + 360.0f) % 360.0f;
-        float c = value * saturation;
-        float x = c * (1.0f - Math.abs((h / 60.0f) % 2.0f - 1.0f));
-        float m = value - c;
-        float r;
-        float g;
-        float b;
-        if (h < 60.0f) {
-            r = c;
-            g = x;
-            b = 0.0f;
-        } else if (h < 120.0f) {
-            r = x;
-            g = c;
-            b = 0.0f;
-        } else if (h < 180.0f) {
-            r = 0.0f;
-            g = c;
-            b = x;
-        } else if (h < 240.0f) {
-            r = 0.0f;
-            g = x;
-            b = c;
-        } else if (h < 300.0f) {
-            r = x;
-            g = 0.0f;
-            b = c;
-        } else {
-            r = c;
-            g = 0.0f;
-            b = x;
-        }
-        return new float[]{r + m, g + m, b + m};
-    }
-
-    private static float[] rgbToHsv(float red, float green, float blue) {
-        float max = Math.max(red, Math.max(green, blue));
-        float min = Math.min(red, Math.min(green, blue));
-        float delta = max - min;
-        float hue;
-        if (delta <= 0.00001f) {
-            hue = 0.0f;
-        } else if (max == red) {
-            hue = 60.0f * (((green - blue) / delta) % 6.0f);
-        } else if (max == green) {
-            hue = 60.0f * (((blue - red) / delta) + 2.0f);
-        } else {
-            hue = 60.0f * (((red - green) / delta) + 4.0f);
-        }
-        if (hue < 0.0f) hue += 360.0f;
-        float saturation = max <= 0.00001f ? 0.0f : delta / max;
-        return new float[]{hue, saturation, max};
-    }
-
-    private static float clamp01(float value) {
-        return Math.max(0.0f, Math.min(1.0f, value));
-    }
-
-    private static boolean sameColor(ColorView left, ColorView right) {
-        if (left == right) return true;
-        if (left == null || right == null) return false;
-        return left.r() == right.r()
-                && left.g() == right.g()
-                && left.b() == right.b()
-                && left.a() == right.a();
-    }
-
     public enum Type {
         HSV,
         ARGB
@@ -732,6 +737,10 @@ public final class ColorPicker extends LinearBox {
         private ChannelField() {
             maxLength(3);
             text("255");
+        }
+
+        private static boolean isDigit(int codePoint) {
+            return codePoint >= '0' && codePoint <= '9';
         }
 
         private int value255() {
@@ -769,10 +778,6 @@ public final class ColorPicker extends LinearBox {
                     .limit(3)
                     .forEach(builder::appendCodePoint);
             return builder.toString();
-        }
-
-        private static boolean isDigit(int codePoint) {
-            return codePoint >= '0' && codePoint <= '9';
         }
     }
 
@@ -943,10 +948,5 @@ public final class ColorPicker extends LinearBox {
             hue = clamp01((rootY - layoutBounds().y()) / height) * 360.0f;
             updateFromHsv();
         }
-    }
-
-    private static MutableColor hueColor(float hue) {
-        float[] rgb = hsvToRgb(hue, 1.0f, 1.0f);
-        return MutableColor.rgba(rgb[0], rgb[1], rgb[2], 1.0f);
     }
 }

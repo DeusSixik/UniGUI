@@ -1,9 +1,9 @@
 package dev.sixik.unigui.editor.ui;
 
-import dev.sixik.unigui.editor.DocumentEditor;
 import dev.sixik.unigui.api.layout.Align;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.editor.DocumentEditor;
 import dev.sixik.unigui.editor.EditorContext;
 import dev.sixik.unigui.editor.style.EditorIcons;
 import dev.sixik.unigui.editor.style.EditorStyles;
@@ -26,7 +26,9 @@ final class EditorChrome {
     private EditorChrome() {
     }
 
-    /** @return квадратный знак редактора в начале строки меню */
+    /**
+     * @return квадратный знак редактора в начале строки меню
+     */
     static Widget logo() {
         CanvasWidget logo = new CanvasWidget();
         logo.layout(style -> style.size(16.0f, 16.0f).flexShrink(0.0f));
@@ -39,7 +41,9 @@ final class EditorChrome {
         return logo;
     }
 
-    /** @return сохранение и история документа */
+    /**
+     * @return сохранение и история документа
+     */
     static Widget documentActions(EditorContext context) {
         HBox group = group(1.0f);
         group.addChild(DocumentEditor.commandButton(context, "file.save", EditorIcons.SAVE));
@@ -50,7 +54,9 @@ final class EditorChrome {
         return group;
     }
 
-    /** @return кнопки режимов текущего документа; у структуры и у виджета набор разный */
+    /**
+     * @return кнопки режимов текущего документа; у структуры и у виджета набор разный
+     */
     static Widget modeSwitch(EditorContext context) {
         HBox group = group(2.0f);
         List<DocumentModes.Mode> shown = new ArrayList<>();
@@ -77,7 +83,9 @@ final class EditorChrome {
         return group;
     }
 
-    /** @return путь к выбранному узлу */
+    /**
+     * @return путь к выбранному узлу
+     */
     static Widget selectionStatus(EditorContext context) {
         Label path = EditorStyles.caption("");
         path.id("status.selection");
@@ -90,7 +98,9 @@ final class EditorChrome {
         return path;
     }
 
-    /** @return число проблем и состояние сохранения */
+    /**
+     * @return число проблем и состояние сохранения
+     */
     static Widget documentStatus(EditorContext context) {
         HBox group = group(12.0f);
         StatusBadge problems = new StatusBadge(
@@ -131,7 +141,9 @@ final class EditorChrome {
         return group;
     }
 
-    /** @return тонкая вертикальная черта между группами кнопок */
+    /**
+     * @return тонкая вертикальная черта между группами кнопок
+     */
     static Box divider() {
         Box line = new Box();
         line.themeEnabled(false);
@@ -142,14 +154,18 @@ final class EditorChrome {
         return line;
     }
 
-    /** Значок с числом проблем: зелёная галочка, пока их нет. */
+    /**
+     * Значок с числом проблем: зелёная галочка, пока их нет.
+     */
     private static final class StatusBadge {
         private final HBox row = group(4.0f);
         private final CanvasWidget mark = new CanvasWidget();
         private final Label text = EditorStyles.caption("");
         private int count;
 
-        /** @param open открывает список проблем */
+        /**
+         * @param open открывает список проблем
+         */
         StatusBadge(Runnable open) {
             row.on(dev.sixik.unigui.api.event.PointerPressedEvent.TYPE, event -> open.run());
             mark.layout(style -> style.size(10.0f, 10.0f).flexShrink(0.0f));
@@ -176,7 +192,9 @@ final class EditorChrome {
         }
     }
 
-    /** Вызывает обновление при смене документа и при любом изменении его сессии. */
+    /**
+     * Вызывает обновление при смене документа и при любом изменении его сессии.
+     */
     private static final class Follower {
         private Follower() {
         }

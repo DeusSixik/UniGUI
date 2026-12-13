@@ -2,15 +2,10 @@ package dev.sixik.unigui.widgets.interaction;
 
 import dev.sixik.unigui.xaml.text.XamlAssist;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 
 /**
- * Реестр языков {@link CodeLanguage} по идентификатору. Встроены {@link #PLAIN}, {@link #XAML} и {@link #JSON};
+ * Реестр языков {@link CodeLanguage} по идентификатору. Встроены {@link #PLAIN}, {@link #XAML}, {@link #JSON} и {@link #GLSL};
  * свои языки (например {@link KeywordLanguage}) добавляются через {@link #register}. Реестр общий для процесса
  * и потокобезопасен.
  */
@@ -95,12 +90,18 @@ public final class CodeLanguages {
      */
     public static final CodeLanguage JSON = JsonLanguage.INSTANCE;
 
+    /**
+     * GLSL: шейдеры {@code .fsh}, {@code .vsh}, {@code .glsl}.
+     */
+    public static final CodeLanguage GLSL = GlslLanguage.INSTANCE;
+
     private static final Map<String, CodeLanguage> LANGUAGES = new LinkedHashMap<>();
 
     static {
         register(PLAIN);
         register(XAML);
         register(JSON);
+        register(GLSL);
     }
 
     private CodeLanguages() {

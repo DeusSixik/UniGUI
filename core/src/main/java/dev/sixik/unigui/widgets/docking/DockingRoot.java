@@ -1164,7 +1164,7 @@ public final class DockingRoot extends Box {
                 && pointer.phase() == EventPhase.TARGET
                 && pointer.button() == PointerButton.MIDDLE) {
             DockPane pane = tabAt(rootNode(), layoutBounds(), pointer.rootX(), pointer.rootY());
-            if (pane != null && requestClosePane(pane)) {
+            if (requestClosePane(pane)) {
                 event.cancel();
                 return;
             }
@@ -1685,10 +1685,7 @@ public final class DockingRoot extends Box {
         if (intent.floating()) {
             DockPane pane = manager.detachPaneForFloating(paneId);
             lastFloatingWindow = pane == null ? null : createFloatingPaneWindow(pane, intent);
-            if (lastFloatingWindow != null) {
-                return true;
-            }
-            return false;
+            return lastFloatingWindow != null;
         }
         lastFloatingWindow = null;
         return manager.dockPane(paneId, intent.targetPaneId(), intent.area());
@@ -2566,7 +2563,7 @@ public final class DockingRoot extends Box {
     }
 
     private LeafHit overflowButtonAt(DockNode node, RectView bounds, float rootX, float rootY) {
-        if (node == null || bounds == null || !contains(bounds, rootX, rootY)) return null;
+        if (node == null || !contains(bounds, rootX, rootY)) return null;
         if (node.isLeaf()) {
             if (!tabsOverflow(node, bounds)) return null;
             MutableRect button = overflowButtonBounds(bounds);
@@ -2578,7 +2575,7 @@ public final class DockingRoot extends Box {
     }
 
     private LeafHit tabStripAt(DockNode node, RectView bounds, float rootX, float rootY) {
-        if (node == null || bounds == null || !contains(bounds, rootX, rootY)) return null;
+        if (node == null || !contains(bounds, rootX, rootY)) return null;
         if (node.isLeaf()) {
             float tabStripHeight = Math.min(tabHeight, bounds.height());
             if (rootY < bounds.y() || rootY > bounds.y() + tabStripHeight) return null;

@@ -529,6 +529,24 @@ public final class DrawScope {
         }
     }
 
+    /**
+     * Рисует шейдер с текстурами: каждая привязывается к sampler-юниформе с тем же именем.
+     *
+     * @param shader   шейдер
+     * @param x        левый край
+     * @param y        верхний край
+     * @param width    ширина
+     * @param height   высота
+     * @param uniforms юниформы
+     * @param options  настройки отрисовки
+     * @param textures текстуры по именам юниформ или {@code null}
+     */
+    public void shader(ShaderHandle shader, float x, float y, float width, float height, ShaderUniforms uniforms,
+                       ShaderDrawOptions options, java.util.Map<String, TextureHandle> textures) {
+        context.shader(shader, x, y, width, height, uniforms, options, transform == null ? null : transformFor(x, y),
+                textures);
+    }
+
     @WikiMethod(
             title = "<key:draw.scope.method.text_string.title>",
             summary = "<key:draw.scope.method.text_string.summary>",

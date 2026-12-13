@@ -13,7 +13,9 @@ import java.util.Optional;
  * получают саму сессию через {@link #session()}.</p>
  */
 public class XamlEditorDocument implements EditorDocument {
-    /** Значение {@link #kind()} для документов XAML. */
+    /**
+     * Значение {@link #kind()} для документов XAML.
+     */
     public static final String KIND = "xaml";
 
     private final String id;
@@ -33,7 +35,9 @@ public class XamlEditorDocument implements EditorDocument {
         this.session = Objects.requireNonNull(session, "session");
     }
 
-    /** @return сессия редактирования: выбранный узел, диагностика, правки */
+    /**
+     * @return сессия редактирования: выбранный узел, диагностика, правки
+     */
     public EditorSession session() {
         return session;
     }
@@ -110,7 +114,8 @@ public class XamlEditorDocument implements EditorDocument {
         return session.onChanged(change -> {
             switch (change.kind()) {
                 case DOCUMENT_CHANGED, TEXT_CHANGED, SAVED, REVERTED -> listener.run();
-                default -> { }
+                default -> {
+                }
             }
         });
     }

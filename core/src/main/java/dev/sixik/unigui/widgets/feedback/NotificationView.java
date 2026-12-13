@@ -63,6 +63,7 @@ public class NotificationView extends Box implements OverlayHostAware {
     private float margin = 10.0f;
     private int maxVisible = 3;
     private Placement placement = Placement.TOP_RIGHT;
+
     @AiDoc(summary = "Constructs an empty NotificationView.")
     @WikiMethod(summary = "<key:notification.view.method.ctorDefault>")
     public NotificationView() {

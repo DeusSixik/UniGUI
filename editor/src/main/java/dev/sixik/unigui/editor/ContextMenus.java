@@ -1,12 +1,12 @@
 package dev.sixik.unigui.editor;
 
-import dev.sixik.unigui.editorkit.EditorTheme;
 import dev.sixik.unigui.api.event.PointerPressedEvent;
 import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.style.EditorIcons;
 import dev.sixik.unigui.editor.style.ToolButton;
+import dev.sixik.unigui.editorkit.EditorTheme;
 import dev.sixik.unigui.widgets.feedback.ContextMenu;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.interaction.Button;
@@ -25,70 +25,6 @@ public final class ContextMenus {
     }
 
     /**
-     * Пункт меню.
-     *
-     * @param title    подпись; {@code null} означает разделитель
-     * @param enabled  доступен ли пункт
-     * @param action   действие
-     * @param shortcut клавиши, которые делают то же; только подсказка
-     * @param children пункты вложенного меню; пустой список — обычный пункт
-     */
-    public record Entry(String title, boolean enabled, Runnable action, String shortcut, List<Entry> children) {
-        public Entry {
-            shortcut = shortcut == null ? "" : shortcut;
-            children = children == null ? List.of() : List.copyOf(children);
-        }
-
-        private Entry(String title, boolean enabled, Runnable action) {
-            this(title, enabled, action, "", List.of());
-        }
-
-        /**
-         * @param title    подпись
-         * @param shortcut клавиши, которые делают то же
-         * @param enabled  доступность
-         * @param action   действие
-         * @return пункт с подсказкой о клавишах
-         */
-        public static Entry of(String title, String shortcut, boolean enabled, Runnable action) {
-            return new Entry(title, enabled, action, shortcut, List.of());
-        }
-
-        /**
-         * @param title    подпись
-         * @param children пункты вложенного меню; без них пункт недоступен
-         * @return вложенное меню
-         */
-        public static Entry submenu(String title, List<Entry> children) {
-            return new Entry(title, !children.isEmpty(), null, "", children);
-        }
-
-        /**
-         * @param title  подпись
-         * @param action действие
-         * @return доступный пункт
-         */
-        public static Entry of(String title, Runnable action) {
-            return new Entry(title, true, action);
-        }
-
-        /**
-         * @param title   подпись
-         * @param enabled доступность
-         * @param action  действие
-         * @return пункт
-         */
-        public static Entry of(String title, boolean enabled, Runnable action) {
-            return new Entry(title, enabled, action);
-        }
-
-        /** @return разделитель */
-        public static Entry separator() {
-            return new Entry(null, false, null);
-        }
-    }
-
-    /**
      * Строит меню по теме редактора.
      *
      * @param context контекст редактора
@@ -99,7 +35,9 @@ public final class ContextMenus {
         return build(context.require(EditorTheme.class), entries, null);
     }
 
-    /** Выбор во вложенном меню закрывает и все внешние: {@code closing} закрывает то, из которого меню открыто. */
+    /**
+     * Выбор во вложенном меню закрывает и все внешние: {@code closing} закрывает то, из которого меню открыто.
+     */
     private static ContextMenu build(EditorTheme theme, List<Entry> entries, Runnable closing) {
         ContextMenu menu = new ContextMenu();
         theme.styleMenu(menu);
@@ -169,5 +107,71 @@ public final class ContextMenus {
             open(context, bounds.x(), bounds.y() + bounds.height() + 2.0f, entries.get());
         });
         return more;
+    }
+
+    /**
+     * Пункт меню.
+     *
+     * @param title    подпись; {@code null} означает разделитель
+     * @param enabled  доступен ли пункт
+     * @param action   действие
+     * @param shortcut клавиши, которые делают то же; только подсказка
+     * @param children пункты вложенного меню; пустой список — обычный пункт
+     */
+    public record Entry(String title, boolean enabled, Runnable action, String shortcut, List<Entry> children) {
+        public Entry {
+            shortcut = shortcut == null ? "" : shortcut;
+            children = children == null ? List.of() : List.copyOf(children);
+        }
+
+        private Entry(String title, boolean enabled, Runnable action) {
+            this(title, enabled, action, "", List.of());
+        }
+
+        /**
+         * @param title    подпись
+         * @param shortcut клавиши, которые делают то же
+         * @param enabled  доступность
+         * @param action   действие
+         * @return пункт с подсказкой о клавишах
+         */
+        public static Entry of(String title, String shortcut, boolean enabled, Runnable action) {
+            return new Entry(title, enabled, action, shortcut, List.of());
+        }
+
+        /**
+         * @param title    подпись
+         * @param children пункты вложенного меню; без них пункт недоступен
+         * @return вложенное меню
+         */
+        public static Entry submenu(String title, List<Entry> children) {
+            return new Entry(title, !children.isEmpty(), null, "", children);
+        }
+
+        /**
+         * @param title  подпись
+         * @param action действие
+         * @return доступный пункт
+         */
+        public static Entry of(String title, Runnable action) {
+            return new Entry(title, true, action);
+        }
+
+        /**
+         * @param title   подпись
+         * @param enabled доступность
+         * @param action  действие
+         * @return пункт
+         */
+        public static Entry of(String title, boolean enabled, Runnable action) {
+            return new Entry(title, enabled, action);
+        }
+
+        /**
+         * @return разделитель
+         */
+        public static Entry separator() {
+            return new Entry(null, false, null);
+        }
     }
 }

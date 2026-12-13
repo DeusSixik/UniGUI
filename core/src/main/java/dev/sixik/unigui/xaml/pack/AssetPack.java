@@ -5,6 +5,7 @@ import dev.sixik.unigui.api.render.TextureHandle;
 import dev.sixik.unigui.api.render.TextureOptions;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.xaml.Xaml;
+import dev.sixik.unigui.xaml.format.Baml;
 import dev.sixik.unigui.xaml.load.LoadOptions;
 import dev.sixik.unigui.xaml.load.LoadedScreen;
 import dev.sixik.unigui.xaml.load.XamlLoadException;
@@ -36,7 +37,7 @@ import java.util.zip.ZipInputStream;
  * </ul>
  *
  * <p>Документ может лежать и текстом ({@code .xaml}), и в двоичном виде ({@code .baml}, см.
- * {@link dev.sixik.unigui.xaml.format.Baml}): {@link #toBinary()} собирает пак, где все документы двоичные.</p>
+ * {@link Baml}): {@link #toBinary()} собирает пак, где все документы двоичные.</p>
  *
  * <p>Ссылки на ресурсы: имя без пространства ({@code icons/sword.png}) — файл этого пака; с пространством
  * ({@code shop:icons/sword.png}) — файл пака с этим пространством имён, а если такого пака нет, ресурс игры.</p>
@@ -78,6 +79,32 @@ public final class AssetPack {
         this.manifest = manifest;
         this.files = Collections.unmodifiableMap(files);
         this.folders = Collections.unmodifiableSet(folders);
+    }
+
+    /**
+     * Пак из слоёв с одним пространством имён: файл берётся из верхнего слоя, где он есть, как у ресурспаков.
+     * Документ одного слоя ({@code main.baml}) закрывает документ нижнего с другим расширением ({@code main.xaml}).
+     *
+     * @param layers паки снизу вверх; паспорт берётся у верхнего
+     * @return пак-вид; у одного слоя — сам этот пак
+     */
+    static AssetPack layered(List<AssetPack> layers) {
+        if (layers.isEmpty()) throw new IllegalArgumentException("no layers");
+        if (layers.size() == 1) return layers.get(0);
+        Map<String, byte[]> files = new java.util.TreeMap<>();
+        Set<String> folders = new java.util.TreeSet<>();
+        for (AssetPack layer : layers) {
+            for (String path : layer.files.keySet()) {
+                if (isDocument(path)) {
+                    String stem = path.substring(0, path.lastIndexOf('.'));
+                    files.remove(stem + XAML);
+                    files.remove(stem + BAML);
+                }
+            }
+            files.putAll(layer.files);
+            folders.addAll(layer.folders);
+        }
+        return new AssetPack(layers.get(layers.size() - 1).manifest, files, folders);
     }
 
     /**
@@ -216,6 +243,14 @@ public final class AssetPack {
     }
 
     /**
+     * @param path путь
+     * @return {@code true}, если это документ: {@code .xaml} или {@code .baml}
+     */
+    public static boolean isDocument(String path) {
+        return path.endsWith(XAML) || path.endsWith(BAML);
+    }
+
+    /**
      * @return паспорт
      */
     public PackManifest manifest() {
@@ -287,15 +322,7 @@ public final class AssetPack {
      */
     public Optional<String> documentText(String path) {
         byte[] data = files.get(path);
-        return data == null ? Optional.empty() : Optional.of(dev.sixik.unigui.xaml.format.Baml.textOf(data));
-    }
-
-    /**
-     * @param path путь
-     * @return {@code true}, если это документ: {@code .xaml} или {@code .baml}
-     */
-    public static boolean isDocument(String path) {
-        return path.endsWith(XAML) || path.endsWith(BAML);
+        return data == null ? Optional.empty() : Optional.of(Baml.textOf(data));
     }
 
     /**
@@ -416,7 +443,7 @@ public final class AssetPack {
             if (path.endsWith(XAML)) {
                 try {
                     writer.add(path.substring(0, path.length() - XAML.length()) + BAML,
-                            dev.sixik.unigui.xaml.format.Baml.compile(new String(data, StandardCharsets.UTF_8)));
+                            Baml.compile(new String(data, StandardCharsets.UTF_8)));
                     continue;
                 } catch (RuntimeException unreadable) {
                     // Битый документ так и едет текстом: ошибку покажет установка.

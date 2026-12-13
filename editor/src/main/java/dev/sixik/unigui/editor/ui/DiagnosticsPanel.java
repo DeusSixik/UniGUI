@@ -1,6 +1,5 @@
 package dev.sixik.unigui.editor.ui;
 
-import dev.sixik.unigui.editorkit.EditorWorkspace;
 import dev.sixik.unigui.api.event.PointerEnteredEvent;
 import dev.sixik.unigui.api.event.PointerExitedEvent;
 import dev.sixik.unigui.api.event.PointerPressedEvent;
@@ -11,6 +10,7 @@ import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.EditorContext;
 import dev.sixik.unigui.editor.style.EditorIcons;
 import dev.sixik.unigui.editor.style.EditorStyles;
+import dev.sixik.unigui.editorkit.EditorWorkspace;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.ScrollView;
 import dev.sixik.unigui.widgets.containers.VBox;
@@ -28,6 +28,22 @@ final class DiagnosticsPanel extends SessionPanel {
     private static final MutableColor TRANSPARENT = MutableColor.rgba255(0, 0, 0, 0);
 
     private final VBox lines = new VBox();
+
+    private static HBox row(UiIcon icon, MutableColor tint, String text, MutableColor color) {
+        HBox row = new HBox();
+        row.spacing(6.0f);
+        row.layout(style -> style.widthPercent(100.0f).flexShrink(0.0f).alignItems(Align.CENTER));
+        CanvasWidget mark = new CanvasWidget();
+        mark.layout(style -> style.size(11.0f, 11.0f).flexShrink(0.0f));
+        mark.onDraw(draw -> icon.draw(EditorStyles.scope(draw, mark), mark.layoutBounds().x(), mark.layoutBounds().y(), 11.0f, tint));
+        Label label = new Label(text);
+        label.color(color);
+        label.layout(style -> style.flexGrow(1.0f).flexShrink(1.0f).minWidth(0.0f));
+        row.addChild(mark);
+        row.addChild(label);
+        row.applyQueuedMutations();
+        return row;
+    }
 
     @Override
     public String id() {
@@ -73,7 +89,8 @@ final class DiagnosticsPanel extends SessionPanel {
     protected void changed(EditorSession current, SessionChange change) {
         switch (change.kind()) {
             case DIAGNOSTICS_CHANGED, DOCUMENT_CHANGED, REVERTED -> refresh();
-            default -> { }
+            default -> {
+            }
         }
     }
 
@@ -102,21 +119,5 @@ final class DiagnosticsPanel extends SessionPanel {
             context().events().post(new CodePanel.Reveal(diagnostic.line(), diagnostic.column()));
             event.cancel();
         });
-    }
-
-    private static HBox row(UiIcon icon, MutableColor tint, String text, MutableColor color) {
-        HBox row = new HBox();
-        row.spacing(6.0f);
-        row.layout(style -> style.widthPercent(100.0f).flexShrink(0.0f).alignItems(Align.CENTER));
-        CanvasWidget mark = new CanvasWidget();
-        mark.layout(style -> style.size(11.0f, 11.0f).flexShrink(0.0f));
-        mark.onDraw(draw -> icon.draw(EditorStyles.scope(draw, mark), mark.layoutBounds().x(), mark.layoutBounds().y(), 11.0f, tint));
-        Label label = new Label(text);
-        label.color(color);
-        label.layout(style -> style.flexGrow(1.0f).flexShrink(1.0f).minWidth(0.0f));
-        row.addChild(mark);
-        row.addChild(label);
-        row.applyQueuedMutations();
-        return row;
     }
 }

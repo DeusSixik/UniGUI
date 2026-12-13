@@ -156,7 +156,7 @@ public final class AwtFontFace implements SdfGlyphProvider {
         float size = normalizedPixelSize(pixelSize);
         return unitAdvanceCache.computeIfAbsent(codePoint, ignored -> {
             GlyphVector glyphs = glyphVector(codePoint, UNIT_PIXEL_SIZE);
-            return Math.max(0.0f, (float) glyphs.getGlyphMetrics(0).getAdvanceX()) / UNIT_PIXEL_SIZE;
+            return Math.max(0.0f, glyphs.getGlyphMetrics(0).getAdvanceX()) / UNIT_PIXEL_SIZE;
         }) * size;
     }
 

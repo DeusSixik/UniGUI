@@ -1,18 +1,9 @@
 package dev.sixik.unigui.xaml.animation;
 
-import dev.sixik.unigui.xaml.SourceLocation;
-import dev.sixik.unigui.xaml.UiContent;
-import dev.sixik.unigui.xaml.UiNode;
-import dev.sixik.unigui.xaml.UiProperty;
-import dev.sixik.unigui.xaml.UiValue;
+import dev.sixik.unigui.xaml.*;
 import dev.sixik.unigui.xaml.load.XamlLoadException;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 import java.util.function.BiFunction;
 import java.util.regex.Pattern;
 
@@ -45,67 +36,6 @@ public record AnimationDefinition(String name, List<Track> tracks, SourceLocatio
     }
 
     /**
-     * Дорожка: свойство одного виджета.
-     *
-     * @param target   {@code id} виджета
-     * @param property имя свойства
-     * @param keys     ключи по возрастанию времени
-     * @param location место в документе
-     */
-    public record Track(String target, String property, List<Key> keys, SourceLocation location) {
-        public Track {
-            List<Key> sorted = new ArrayList<>(keys);
-            sorted.sort(Comparator.comparingDouble(Key::time));
-            keys = List.copyOf(sorted);
-        }
-
-        /**
-         * @return время последнего ключа
-         */
-        public float duration() {
-            return keys.isEmpty() ? 0.0f : keys.get(keys.size() - 1).time();
-        }
-
-        /**
-         * @param time время
-         * @return ключ ровно в это время или пусто
-         */
-        public Optional<Key> key(float time) {
-            return keys.stream().filter(key -> key.time() == time).findFirst();
-        }
-    }
-
-    /**
-     * Ключ: значение свойства в момент времени.
-     *
-     * @param time     секунды от начала
-     * @param value    значение в записи документа
-     * @param easing   кривая перехода от прошлого ключа к этому, см. {@link Curves}
-     * @param location место в документе
-     */
-    public record Key(float time, String value, String easing, SourceLocation location) {
-    }
-
-    /**
-     * @return длительность в секундах
-     */
-    public float duration() {
-        float duration = 0.0f;
-        for (Track track : tracks) duration = Math.max(duration, track.duration());
-        return duration;
-    }
-
-    /**
-     * @param target   {@code id} виджета
-     * @param property имя свойства
-     * @return дорожка или пусто
-     */
-    public Optional<Track> track(String target, String property) {
-        return tracks.stream().filter(track -> track.target().equals(target) && track.property().equals(property))
-                .findFirst();
-    }
-
-    /**
      * Читает {@code Component.Animations}.
      *
      * @param property свойство-элемент компонента
@@ -114,13 +44,13 @@ public record AnimationDefinition(String name, List<Track> tracks, SourceLocatio
      */
     public static List<AnimationDefinition> read(UiProperty property,
                                                  BiFunction<SourceLocation, String, XamlLoadException> fail) {
-        if (property.value() instanceof UiValue.Literal blank && blank.text().isBlank()) return List.of();
-        if (!(property.value() instanceof UiValue.Elements elements)) {
+        if (property.value() instanceof UiValue.Literal matchedLiteral1 && matchedLiteral1.text().isBlank()) return List.of();
+        if (!(property.value() instanceof UiValue.Elements matchedElements2)) {
             throw fail.apply(property.location(), "Component.Animations must contain <Animation> elements.");
         }
         List<AnimationDefinition> animations = new ArrayList<>();
         Set<String> names = new HashSet<>();
-        for (UiNode node : elements(elements.content(), "Animation", "Component.Animations", property.location(), fail)) {
+        for (UiNode node : elements(matchedElements2.content(), "Animation", "Component.Animations", property.location(), fail)) {
             AnimationDefinition animation = read(node, fail);
             if (!names.add(animation.name())) {
                 throw fail.apply(node.location(), "Animation '" + animation.name() + "' is declared twice.");
@@ -215,5 +145,66 @@ public record AnimationDefinition(String name, List<Track> tracks, SourceLocatio
                 throw fail.apply(property.location(), "'" + property.displayName() + "' must be plain text.");
             }
         }
+    }
+
+    /**
+     * @return длительность в секундах
+     */
+    public float duration() {
+        float duration = 0.0f;
+        for (Track track : tracks) duration = Math.max(duration, track.duration());
+        return duration;
+    }
+
+    /**
+     * @param target   {@code id} виджета
+     * @param property имя свойства
+     * @return дорожка или пусто
+     */
+    public Optional<Track> track(String target, String property) {
+        return tracks.stream().filter(track -> track.target().equals(target) && track.property().equals(property))
+                .findFirst();
+    }
+
+    /**
+     * Дорожка: свойство одного виджета.
+     *
+     * @param target   {@code id} виджета
+     * @param property имя свойства
+     * @param keys     ключи по возрастанию времени
+     * @param location место в документе
+     */
+    public record Track(String target, String property, List<Key> keys, SourceLocation location) {
+        public Track {
+            List<Key> sorted = new ArrayList<>(keys);
+            sorted.sort(Comparator.comparingDouble(Key::time));
+            keys = List.copyOf(sorted);
+        }
+
+        /**
+         * @return время последнего ключа
+         */
+        public float duration() {
+            return keys.isEmpty() ? 0.0f : keys.get(keys.size() - 1).time();
+        }
+
+        /**
+         * @param time время
+         * @return ключ ровно в это время или пусто
+         */
+        public Optional<Key> key(float time) {
+            return keys.stream().filter(key -> key.time() == time).findFirst();
+        }
+    }
+
+    /**
+     * Ключ: значение свойства в момент времени.
+     *
+     * @param time     секунды от начала
+     * @param value    значение в записи документа
+     * @param easing   кривая перехода от прошлого ключа к этому, см. {@link Curves}
+     * @param location место в документе
+     */
+    public record Key(float time, String value, String easing, SourceLocation location) {
     }
 }

@@ -54,6 +54,11 @@ public final class MinecraftBlockPreviewWidget extends MinecraftPreviewWidget {
     }
 
     @Override
+    protected boolean previewReady() {
+        return !stack().isEmpty();
+    }
+
+    @Override
     protected String fallbackText() {
         return "block";
     }

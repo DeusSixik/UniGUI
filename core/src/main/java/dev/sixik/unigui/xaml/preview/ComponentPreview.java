@@ -116,6 +116,10 @@ public final class ComponentPreview implements AutoCloseable {
             next.traceTo(trace);
             next.debugTo(debugger);
             if (still) next.still();
+            java.util.Map<String, Object> modSamples = new java.util.LinkedHashMap<>(
+                    ComponentHost.samples(definition.contract()).asMap());
+            modSamples.keySet().removeAll(samples.keySet());
+            next.arguments(Args.of(modSamples));
             applySamples(next, definition.contract());
             subscribe(next, definition.contract());
             next.build(context);
@@ -181,34 +185,6 @@ public final class ComponentPreview implements AutoCloseable {
      */
     public void onLog(java.util.function.Consumer<LogEntry> listener) {
         this.logListener = listener;
-    }
-
-    /**
-     * Вид записи журнала.
-     */
-    public enum LogKind {
-        /**
-         * Исходящее событие компонента.
-         */
-        EVENT,
-        /**
-         * Строка ноды {@code Debug.Print}.
-         */
-        PRINT,
-        /**
-         * Граф остановился с ошибкой.
-         */
-        ERROR
-    }
-
-    /**
-     * Запись журнала.
-     *
-     * @param kind вид
-     * @param text текст
-     * @param node нода, на которой граф остановился; пустая строка, если неизвестна
-     */
-    public record LogEntry(LogKind kind, String text, String node) {
     }
 
     /**
@@ -394,5 +370,33 @@ public final class ComponentPreview implements AutoCloseable {
         if (closed) return;
         clear();
         closed = true;
+    }
+
+    /**
+     * Вид записи журнала.
+     */
+    public enum LogKind {
+        /**
+         * Исходящее событие компонента.
+         */
+        EVENT,
+        /**
+         * Строка ноды {@code Debug.Print}.
+         */
+        PRINT,
+        /**
+         * Граф остановился с ошибкой.
+         */
+        ERROR
+    }
+
+    /**
+     * Запись журнала.
+     *
+     * @param kind вид
+     * @param text текст
+     * @param node нода, на которой граф остановился; пустая строка, если неизвестна
+     */
+    public record LogEntry(LogKind kind, String text, String node) {
     }
 }

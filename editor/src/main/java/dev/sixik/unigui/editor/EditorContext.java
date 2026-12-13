@@ -3,11 +3,7 @@ package dev.sixik.unigui.editor;
 import dev.sixik.unigui.api.event.EventSubscription;
 import dev.sixik.unigui.editorkit.EditorSelection;
 
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.*;
 
 /**
  * Общие службы одного редактора: шина событий, команды, открытые документы с их выбором и реестр сервисов.
@@ -16,52 +12,29 @@ import java.util.Optional;
  * его можно создавать и проверять без экрана.</p>
  */
 public final class EditorContext {
-    /**
-     * Текущий документ сменился.
-     *
-     * @param previous прежний документ или {@code null}
-     * @param current  новый документ или {@code null}
-     */
-    public record DocumentChanged(EditorDocument previous, EditorDocument current) {
-    }
-
-    /**
-     * Текущий документ изменился (правка, отмена, сохранение).
-     *
-     * @param document документ
-     */
-    public record DocumentEdited(EditorDocument document) {
-    }
-
-    /**
-     * Выбор текущего документа изменился или текущим стал документ с другим выбором.
-     *
-     * @param items выбранные объекты
-     */
-    public record SelectionChanged(List<Object> items) {
-        public SelectionChanged {
-            items = List.copyOf(items);
-        }
-    }
-
     private final EditorEvents events = new EditorEvents();
     private final EditorDocuments documents = new EditorDocuments(this);
-    private List<Object> announced = List.of();
     private final EditorCommands commands = new EditorCommands(this);
     private final Map<Class<?>, Object> services = new LinkedHashMap<>();
+    private List<Object> announced = List.of();
     private EditorDocument document;
     private EventSubscription documentSubscription;
-
-    /** Создаёт пустой контекст. */
+    /**
+     * Создаёт пустой контекст.
+     */
     public EditorContext() {
     }
 
-    /** @return шина событий */
+    /**
+     * @return шина событий
+     */
     public EditorEvents events() {
         return events;
     }
 
-    /** @return открытые документы */
+    /**
+     * @return открытые документы
+     */
     public EditorDocuments documents() {
         return documents;
     }
@@ -75,20 +48,6 @@ public final class EditorContext {
         return documents.state(document, DocumentSelection.class, () -> new DocumentSelection(this)).items;
     }
 
-    /** Выбор одного документа; об изменениях текущего узнают подписчики {@link SelectionChanged}. */
-    private static final class DocumentSelection {
-        private final EditorSelection<Object> items = new EditorSelection<>();
-        private boolean ready;
-
-        private DocumentSelection(EditorContext context) {
-            // Подписка сразу отдаёт исходное пустое состояние: сообщать о нём незачем.
-            items.subscribe(state -> {
-                if (ready) context.announceSelection();
-            });
-            ready = true;
-        }
-    }
-
     private void announceSelection() {
         List<Object> items = selection().state().items();
         if (items.equals(announced)) return;
@@ -96,12 +55,16 @@ public final class EditorContext {
         events.post(new SelectionChanged(items));
     }
 
-    /** @return реестр команд */
+    /**
+     * @return реестр команд
+     */
     public EditorCommands commands() {
         return commands;
     }
 
-    /** @return текущий документ */
+    /**
+     * @return текущий документ
+     */
     public Optional<EditorDocument> document() {
         return Optional.ofNullable(document);
     }
@@ -160,5 +123,49 @@ public final class EditorContext {
     public <T> T require(Class<T> type) {
         return service(type).orElseThrow(
                 () -> new IllegalStateException("Editor service is not provided: " + type.getName()));
+    }
+
+    /**
+     * Текущий документ сменился.
+     *
+     * @param previous прежний документ или {@code null}
+     * @param current  новый документ или {@code null}
+     */
+    public record DocumentChanged(EditorDocument previous, EditorDocument current) {
+    }
+
+    /**
+     * Текущий документ изменился (правка, отмена, сохранение).
+     *
+     * @param document документ
+     */
+    public record DocumentEdited(EditorDocument document) {
+    }
+
+    /**
+     * Выбор текущего документа изменился или текущим стал документ с другим выбором.
+     *
+     * @param items выбранные объекты
+     */
+    public record SelectionChanged(List<Object> items) {
+        public SelectionChanged {
+            items = List.copyOf(items);
+        }
+    }
+
+    /**
+     * Выбор одного документа; об изменениях текущего узнают подписчики {@link SelectionChanged}.
+     */
+    private static final class DocumentSelection {
+        private final EditorSelection<Object> items = new EditorSelection<>();
+        private boolean ready;
+
+        private DocumentSelection(EditorContext context) {
+            // Подписка сразу отдаёт исходное пустое состояние: сообщать о нём незачем.
+            items.subscribe(state -> {
+                if (ready) context.announceSelection();
+            });
+            ready = true;
+        }
     }
 }

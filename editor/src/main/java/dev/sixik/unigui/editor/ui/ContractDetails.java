@@ -1,6 +1,5 @@
 package dev.sixik.unigui.editor.ui;
 
-import dev.sixik.unigui.xaml.component.WidgetRoot;
 import dev.sixik.unigui.api.event.CheckedChangedEvent;
 import dev.sixik.unigui.api.layout.Align;
 import dev.sixik.unigui.api.widget.CheckboxState;
@@ -18,19 +17,11 @@ import dev.sixik.unigui.widgets.interaction.Checkbox;
 import dev.sixik.unigui.widgets.interaction.ComboBox;
 import dev.sixik.unigui.widgets.interaction.TextField;
 import dev.sixik.unigui.xaml.UiNode;
-import dev.sixik.unigui.xaml.component.ContractEdits;
-import dev.sixik.unigui.xaml.component.ParamType;
-import dev.sixik.unigui.xaml.component.Renames;
-import dev.sixik.unigui.xaml.edit.Edit;
-import dev.sixik.unigui.xaml.edit.EditorSession;
-import dev.sixik.unigui.xaml.edit.ElementListEdit;
-import dev.sixik.unigui.xaml.edit.GameAssets;
-import dev.sixik.unigui.xaml.edit.ValueEditing;
+import dev.sixik.unigui.xaml.component.*;
+import dev.sixik.unigui.xaml.edit.*;
 import dev.sixik.unigui.xaml.logic.GraphDefinition;
 import dev.sixik.unigui.xaml.logic.GraphEdits;
 import dev.sixik.unigui.xaml.logic.GraphSource;
-import dev.sixik.unigui.xaml.component.FunctionEdits;
-import dev.sixik.unigui.xaml.component.Library;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -46,11 +37,6 @@ import java.util.List;
 final class ContractDetails {
     private static final float LABEL_WIDTH = 100.0f;
     private static final List<String> DIRECTIONS = List.of("Incoming", "Outgoing");
-
-    /** Аргумент события в записи документа. */
-    private record Argument(String name, String type) {
-    }
-
     private final EditorContext context;
     private final EditorSession session;
     private final UiNode root;
@@ -58,6 +44,7 @@ final class ContractDetails {
     private final ComponentView.Entry entry;
     private final Runnable rebuild;
     private final Label problem = new Label("");
+    private final List<VBox> lists = new ArrayList<>();
     private boolean syncing;
     private boolean applying;
 
@@ -78,11 +65,6 @@ final class ContractDetails {
         this.rebuild = rebuild;
     }
 
-    /** @return {@code true}, пока идёт правка из поля: инспектор не должен пересобираться и терять фокус */
-    boolean applying() {
-        return applying;
-    }
-
     /**
      * @param session сессия
      * @param graph   показанная функция или пустая строка
@@ -91,6 +73,9 @@ final class ContractDetails {
      */
     static boolean exists(EditorSession session, String graph, ComponentView.Entry entry) {
         UiNode root = session.document().root();
+        // Члены мода есть у экрана всегда, даже если документ их не объявил.
+        if (!entry.kind().equals(ComponentView.FUNCTION) && !ContractPanel.provider(session, entry).isEmpty())
+            return true;
         if (!WidgetRoot.isComponent(root)) return false;
         if (entry.kind().equals(ComponentView.FUNCTION)) return FunctionEdits.find(root, entry.name()).isPresent();
         if (entry.kind().equals(ComponentView.LOCAL)) return localNode(root, graph, entry.name()) != null;
@@ -98,7 +83,112 @@ final class ContractDetails {
         return contractNode(root, entry.kind(), entry.name()) != null;
     }
 
-    /** Заполняет контейнер инспектора. */
+    /**
+     * Значение, которое здесь не правится: его задаёт мод.
+     */
+    private static Widget fixed(String id, String text) {
+        Label label = new Label(text);
+        label.id(id);
+        label.color(EditorStyles.TEXT_PRIMARY);
+        label.layout(style -> style.flexGrow(1.0f).flexShrink(1.0f).width(10.0f).minWidth(0.0f)
+                .height(EditorStyles.ROW_HEIGHT));
+        return label;
+    }
+
+    /**
+     * @param root корень документа
+     * @param kind {@code Param}, {@code Var} или {@code Event}
+     * @param name имя
+     * @return {@code true}, если документ объявляет запись
+     */
+    static boolean declared(UiNode root, String kind, String name) {
+        return contractNode(root, kind, name) != null;
+    }
+
+    private static String pins(List<UiContract.Pin> pins) {
+        if (pins.isEmpty()) return "none";
+        StringBuilder text = new StringBuilder();
+        for (UiContract.Pin pin : pins) {
+            if (text.length() > 0) text.append(", ");
+            text.append(pin.name()).append(": ").append(pin.type());
+        }
+        return text.toString();
+    }
+
+    private static HBox row(String title, Widget editor) {
+        HBox row = new HBox();
+        row.spacing(4.0f);
+        row.layout(style -> style.widthPercent(100.0f).flexShrink(0.0f).minHeight(EditorStyles.ROW_HEIGHT));
+        Label label = new Label(title);
+        label.color(EditorStyles.TEXT_LABEL);
+        label.layout(style -> style.width(LABEL_WIDTH).height(EditorStyles.ROW_HEIGHT).flexShrink(0.0f));
+        row.addChild(label);
+        row.addChild(editor);
+        row.applyQueuedMutations();
+        return row;
+    }
+
+    private static void grow(dev.sixik.unigui.impl.widget.WidgetBase widget) {
+        widget.layout(style -> style.flexGrow(1.0f).flexShrink(1.0f).width(10.0f).minWidth(0.0f));
+    }
+
+    private static String freshArgument(List<Argument> arguments) {
+        for (int i = 1; ; i++) {
+            String candidate = "arg" + i;
+            if (arguments.stream().noneMatch(argument -> argument.name().equals(candidate))) return candidate;
+        }
+    }
+
+    private static List<Argument> parse(String text) {
+        List<Argument> arguments = new ArrayList<>();
+        for (String part : text.split(",")) {
+            int colon = part.indexOf(':');
+            if (colon > 0)
+                arguments.add(new Argument(part.substring(0, colon).trim(), part.substring(colon + 1).trim()));
+        }
+        return arguments;
+    }
+
+    private static String write(List<Argument> arguments) {
+        StringBuilder text = new StringBuilder();
+        for (Argument argument : arguments) {
+            if (text.length() > 0) text.append(", ");
+            text.append(argument.name()).append(':').append(argument.type());
+        }
+        return text.toString();
+    }
+
+    private static UiNode contractNode(UiNode root, String kind, String name) {
+        return ElementListEdit.items(root, "Component", "Contract").stream()
+                .filter(UiNode.class::isInstance).map(UiNode.class::cast)
+                .filter(node -> node.type().local().equals(kind) && name.equals(node.attributeText("Name", "")))
+                .findFirst().orElse(null);
+    }
+
+    private static UiNode localNode(UiNode root, String function, String name) {
+        return function.isEmpty() ? null : GraphSource.items(root, function).stream()
+                .filter(UiNode.class::isInstance).map(UiNode.class::cast)
+                .filter(node -> node.type().local().equals("Var") && name.equals(node.attributeText("Name", "")))
+                .findFirst().orElse(null);
+    }
+
+    private static GraphDefinition.Node customNode(UiNode root, String name) {
+        for (GraphDefinition.Node node : GraphEdits.read(root).nodes()) {
+            if (node.type().equals("Event.Custom") && name.equals(node.attributes().get("Name"))) return node;
+        }
+        return null;
+    }
+
+    /**
+     * @return {@code true}, пока идёт правка из поля: инспектор не должен пересобираться и терять фокус
+     */
+    boolean applying() {
+        return applying;
+    }
+
+    /**
+     * Заполняет контейнер инспектора.
+     */
     void fill(VBox into) {
         syncing = true;
         try {
@@ -106,8 +196,15 @@ final class ContractDetails {
             VBox body = new VBox();
             body.spacing(3.0f);
             body.layout(style -> style.widthPercent(100.0f).flexShrink(0.0f).padding(0.0f, 1.0f, 0.0f, 6.0f));
-            body.addChild(row("Name", nameField()));
+            String provider = ContractPanel.provider(session, entry);
+            if (provider.isEmpty()) {
+                body.addChild(row("Name", nameField()));
+            } else {
+                body.addChild(row("Name", fixed("entry.name", entry.name())));
+                body.addChild(row("Provided by", fixed("entry.provider", provider)));
+            }
             switch (entry.kind()) {
+                case ComponentView.NATIVE -> nativeFunction(body);
                 case "Param", "Var" -> value(body);
                 case ComponentView.LOCAL -> value(body);
                 case ComponentView.FUNCTION -> function(body);
@@ -128,7 +225,43 @@ final class ContractDetails {
         }
     }
 
-    private final List<VBox> lists = new ArrayList<>();
+    // ------------------------------------------------------------------ параметры и переменные
+
+    private boolean provided() {
+        return !local() && !ContractPanel.provider(session, entry).isEmpty();
+    }
+
+    /**
+     * Функция мода: форма из Java и замена графом, если мод её разрешает.
+     */
+    private void nativeFunction(VBox body) {
+        UiContract.Function function = session.provided().function(entry.name()).orElseThrow();
+        body.addChild(row("Inputs", fixed("native.inputs", pins(function.inputs()))));
+        body.addChild(row("Outputs", fixed("native.outputs", pins(function.outputs()))));
+        if (!function.description().isEmpty())
+            body.addChild(row("Description", fixed("native.description", function.description())));
+        boolean replaced = FunctionEdits.find(root, function.name()).isPresent();
+        if (function.overridable()) {
+            dev.sixik.unigui.widgets.interaction.Button override =
+                    new dev.sixik.unigui.widgets.interaction.Button(replaced ? "Open Override" : "Override");
+            override.id("native.override");
+            grow(override);
+            override.onClick(click -> {
+                if (!ContractPanel.override(context, view, session, function.name())) show(reason());
+            });
+            body.addChild(row("Graph", override));
+        } else {
+            body.addChild(row("Graph", fixed("native.override", "Called with Call " + function.name())));
+        }
+    }
+
+    private UiContract.Member member() {
+        UiContract mod = session.provided();
+        for (UiContract.Member member : entry.kind().equals("Param") ? mod.params() : mod.vars()) {
+            if (member.name().equals(entry.name())) return member;
+        }
+        return null;
+    }
 
     private Widget heading() {
         String title = switch (entry.kind()) {
@@ -137,6 +270,7 @@ final class ContractDetails {
             case "Event" -> "Event";
             case ComponentView.FUNCTION -> "Function";
             case ComponentView.LOCAL -> "Local variable";
+            case ComponentView.NATIVE -> "Mod function";
             default -> "Custom event";
         };
         Label label = new Label(title);
@@ -145,26 +279,15 @@ final class ContractDetails {
         return label;
     }
 
-    private static HBox row(String title, Widget editor) {
-        HBox row = new HBox();
-        row.spacing(4.0f);
-        row.layout(style -> style.widthPercent(100.0f).flexShrink(0.0f).minHeight(EditorStyles.ROW_HEIGHT));
-        Label label = new Label(title);
-        label.color(EditorStyles.TEXT_LABEL);
-        label.layout(style -> style.width(LABEL_WIDTH).height(EditorStyles.ROW_HEIGHT).flexShrink(0.0f));
-        row.addChild(label);
-        row.addChild(editor);
-        row.applyQueuedMutations();
-        return row;
-    }
-
     private Widget nameField() {
         FlatField field = new FlatField(entry.name(), this::rename).boxed();
         field.id("entry.name");
         return field;
     }
 
-    /** Новое имя применяется рефакторингом: контракт, тело и граф меняются одним шагом отмены. */
+    /**
+     * Новое имя применяется рефакторингом: контракт, тело и граф меняются одним шагом отмены.
+     */
     private void rename(String next) {
         // Полотно, потеряв функцию из виду, уходит на граф событий, поэтому открытую запоминаем до правки.
         boolean open = entry.kind().equals(ComponentView.FUNCTION) && view.graph().equals(entry.name());
@@ -186,24 +309,31 @@ final class ContractDetails {
         }
     }
 
-    // ------------------------------------------------------------------ параметры и переменные
-
     private void value(VBox body) {
         UiNode node = local() ? localNode(root, view.graph(), entry.name()) : contractNode(root, entry.kind(), entry.name());
         String prefix = entry.kind().toLowerCase() + "." + entry.name() + ".";
-        String type = node.attributeText("Type", "");
-        body.addChild(row("Type", typeChoice(prefix + "Type", type, chosen ->
-                structural(local() ? FunctionEdits.setLocal(root, view.graph(), entry.name(), "Type", chosen)
-                        : ContractEdits.setType(root, entry.kind(), entry.name(), chosen)))));
-        if (textual(type)) {
-            body.addChild(row("Default", defaultEditor(prefix + "Default", type, node.attributeText("Default", ""))));
+        UiContract.Member member = provided() ? member() : null;
+        // Член мода, которого документ не объявил, берёт тип и значения из Java.
+        String type = node != null ? node.attributeText("Type", "") : member.type();
+        String defaultText = node != null ? node.attributeText("Default", "")
+                : member.defaultValue() == null ? "" : member.defaultValue();
+        String descriptionText = node != null ? node.attributeText("Description", "") : member.description();
+        if (provided()) {
+            body.addChild(row("Type", fixed(prefix + "Type", type)));
+        } else {
+            body.addChild(row("Type", typeChoice(prefix + "Type", type, chosen ->
+                    structural(local() ? FunctionEdits.setLocal(root, view.graph(), entry.name(), "Type", chosen)
+                            : ContractEdits.setType(root, entry.kind(), entry.name(), chosen)))));
         }
-        TextField description = new TextField(node.attributeText("Description", ""));
+        if (textual(type)) {
+            body.addChild(row("Default", defaultEditor(prefix + "Default", type, defaultText)));
+        }
+        TextField description = new TextField(descriptionText);
         description.id(prefix + "Description");
         description.placeholder("shown as a hint");
         grow(description);
         description.onTextChanged(event -> {
-            if (!syncing) commit(attribute("Description", description.text()));
+            if (!syncing) set("Description", description.text());
         });
         body.addChild(row("Description", description));
     }
@@ -212,12 +342,53 @@ final class ContractDetails {
         return entry.kind().equals(ComponentView.LOCAL);
     }
 
+    /**
+     * Задаёт атрибут записи. Член мода, которого документ ещё не объявил, сначала объявляется (и экран при нужде
+     * становится виджетом с контрактом): всё одним шагом отмены.
+     */
+    private void set(String name, String value) {
+        if (local() || !provided() || contractNode(root, entry.kind(), entry.name()) != null) {
+            commit(attribute(name, value));
+            return;
+        }
+        applying = true;
+        try {
+            boolean done = session.transaction("Set " + name + " of " + entry.name(), () -> WidgetRoot.ensure(session,
+                    "Declare " + entry.name(), () -> session.apply(declaration()) && session.apply(attribute(name, value))));
+            show(done ? "" : reason());
+        } finally {
+            applying = false;
+        }
+    }
+
+    // ------------------------------------------------------------------ события
+
+    private Edit declaration() {
+        if (entry.kind().equals("Event")) {
+            UiContract.EventSpec event = session.provided().events().stream()
+                    .filter(spec -> spec.name().equals(entry.name())).findFirst().orElseThrow();
+            StringBuilder args = new StringBuilder();
+            for (UiContract.Pin pin : event.args()) {
+                if (args.length() > 0) args.append(", ");
+                args.append(pin.name()).append(':').append(pin.type());
+            }
+            return ContractEdits.addEvent(root, entry.name(),
+                    event.direction() == dev.sixik.unigui.xaml.component.Contract.Direction.IN ? "In" : "Out",
+                    args.toString(), false);
+        }
+        UiContract.Member member = member();
+        return entry.kind().equals("Param") ? ContractEdits.addParam(root, entry.name(), member.type(), member.defaultValue())
+                : ContractEdits.addVar(root, entry.name(), member.type(), member.defaultValue());
+    }
+
     private Edit attribute(String name, String value) {
         return local() ? FunctionEdits.setLocal(root, view.graph(), entry.name(), name, value)
                 : ContractEdits.setAttribute(root, entry.kind(), entry.name(), name, value);
     }
 
-    /** Список, структура и ссылка на виджет начинаются пустыми: записать их текстом нельзя. */
+    /**
+     * Список, структура и ссылка на виджет начинаются пустыми: записать их текстом нельзя.
+     */
     private boolean textual(String type) {
         try {
             return Library.in(root.library(), () -> ParamType.parse(type)).textual();
@@ -226,15 +397,13 @@ final class ContractDetails {
         }
     }
 
-    private static void grow(dev.sixik.unigui.impl.widget.WidgetBase widget) {
-        widget.layout(style -> style.flexGrow(1.0f).flexShrink(1.0f).width(10.0f).minWidth(0.0f));
-    }
-
     private Widget typeChoice(String id, String declared, java.util.function.Consumer<String> chosen) {
         return new TypePicker(context, root.library(), id, declared, TypePicker.Scope.ANY, chosen);
     }
 
-    /** Значение по умолчанию: флажок для логического типа, картинка или шейдер из списка, иначе поле, приводящее запись к типу. */
+    /**
+     * Значение по умолчанию: флажок для логического типа, картинка или шейдер из списка, иначе поле, приводящее запись к типу.
+     */
     private Widget defaultEditor(String id, String type, String value) {
         if (type.equals("bool")) {
             Checkbox box = new Checkbox();
@@ -242,14 +411,14 @@ final class ContractDetails {
             box.silentState(Boolean.parseBoolean(value) ? CheckboxState.CHECKED : CheckboxState.UNCHECKED);
             box.layout(style -> style.height(EditorStyles.ROW_HEIGHT));
             box.on(CheckedChangedEvent.TYPE, event -> {
-                if (!syncing) commit(attribute("Default", event.newValue() ? "true" : null));
+                if (!syncing) set("Default", event.newValue() ? "true" : null);
             });
             return box;
         }
         GameAssets.Kind asset = Assets.kindOf(type).orElse(null);
         if (asset != null) {
             return new AssetField(context, id, asset, value, "None", next ->
-                    commit(attribute("Default", next.isEmpty() ? null : next)));
+                    set("Default", next.isEmpty() ? null : next));
         }
         TextField field = new TextField(value);
         field.id(id);
@@ -267,7 +436,7 @@ final class ContractDetails {
                     return;
                 }
             }
-            commit(attribute("Default", text));
+            set("Default", text);
         });
         if (!type.equals("color")) return field;
         HBox color = new HBox();
@@ -279,9 +448,15 @@ final class ContractDetails {
         return color;
     }
 
-    // ------------------------------------------------------------------ события
-
     private void event(VBox body) {
+        if (provided()) {
+            UiContract.EventSpec spec = session.provided().events().stream()
+                    .filter(event -> event.name().equals(entry.name())).findFirst().orElseThrow();
+            body.addChild(row("Direction", fixed("event." + entry.name() + ".Direction",
+                    spec.direction() == dev.sixik.unigui.xaml.component.Contract.Direction.IN ? "Incoming" : "Outgoing")));
+            body.addChild(row("Arguments", fixed("event." + entry.name() + ".Args", pins(spec.args()))));
+            return;
+        }
         UiNode node = contractNode(root, "Event", entry.name());
         String direction = node.attributeText("Direction", "Out");
         ComboBox kind = new ComboBox();
@@ -317,7 +492,9 @@ final class ContractDetails {
                 ? Renames.arguments(session, event, text) : Renames.argument(session, event, text, oldName, newName)));
     }
 
-    /** Функция: считает ли она только значение, её входы и выходы. */
+    /**
+     * Функция: считает ли она только значение, её входы и выходы.
+     */
     private void function(VBox body) {
         String name = entry.name();
         UiNode node = FunctionEdits.find(root, name).orElseThrow();
@@ -345,17 +522,16 @@ final class ContractDetails {
                 Renames.functionPins(session, name, false, text, oldName, newName)));
     }
 
-    /** Применяет новый список аргументов; при переименовании известны прежнее и новое имя. */
-    private interface ListChange {
-        boolean apply(String text, String oldName, String newName);
-    }
-
     private void custom() {
         GraphDefinition.Node node = customNode(root, entry.name());
         eventArguments(node == null ? "" : node.attributes().getOrDefault("Args", ""));
     }
 
-    /** Аргументы списком: у каждого имя, тип и кнопка удаления, как входы функции в Blueprint. */
+    // ------------------------------------------------------------------ правки
+
+    /**
+     * Аргументы списком: у каждого имя, тип и кнопка удаления, как входы функции в Blueprint.
+     */
     private VBox argumentList(String caption, String event, String text, ListChange change) {
         List<Argument> list = parse(text);
         VBox block = new VBox();
@@ -407,34 +583,9 @@ final class ContractDetails {
         return block;
     }
 
-    private static String freshArgument(List<Argument> arguments) {
-        for (int i = 1; ; i++) {
-            String candidate = "arg" + i;
-            if (arguments.stream().noneMatch(argument -> argument.name().equals(candidate))) return candidate;
-        }
-    }
-
-    private static List<Argument> parse(String text) {
-        List<Argument> arguments = new ArrayList<>();
-        for (String part : text.split(",")) {
-            int colon = part.indexOf(':');
-            if (colon > 0) arguments.add(new Argument(part.substring(0, colon).trim(), part.substring(colon + 1).trim()));
-        }
-        return arguments;
-    }
-
-    private static String write(List<Argument> arguments) {
-        StringBuilder text = new StringBuilder();
-        for (Argument argument : arguments) {
-            if (text.length() > 0) text.append(", ");
-            text.append(argument.name()).append(':').append(argument.type());
-        }
-        return text.toString();
-    }
-
-    // ------------------------------------------------------------------ правки
-
-    /** Правка поля: инспектор не пересобирается, чтобы ввод не терял фокус. */
+    /**
+     * Правка поля: инспектор не пересобирается, чтобы ввод не терял фокус.
+     */
     private void commit(Edit edit) {
         applying = true;
         try {
@@ -445,7 +596,9 @@ final class ContractDetails {
         }
     }
 
-    /** Структурная правка меняет набор полей; сессия сама сообщает об изменении, и инспектор пересобирается. */
+    /**
+     * Структурная правка меняет набор полей; сессия сама сообщает об изменении, и инспектор пересобирается.
+     */
     private void structural(Edit edit) {
         if (!session.apply(edit)) show(reason());
     }
@@ -468,24 +621,16 @@ final class ContractDetails {
         problem.visibility(text == null || text.isEmpty() ? Visibility.COLLAPSED : Visibility.VISIBLE);
     }
 
-    private static UiNode contractNode(UiNode root, String kind, String name) {
-        return ElementListEdit.items(root, "Component", "Contract").stream()
-                .filter(UiNode.class::isInstance).map(UiNode.class::cast)
-                .filter(node -> node.type().local().equals(kind) && name.equals(node.attributeText("Name", "")))
-                .findFirst().orElse(null);
+    /**
+     * Применяет новый список аргументов; при переименовании известны прежнее и новое имя.
+     */
+    private interface ListChange {
+        boolean apply(String text, String oldName, String newName);
     }
 
-    private static UiNode localNode(UiNode root, String function, String name) {
-        return function.isEmpty() ? null : GraphSource.items(root, function).stream()
-                .filter(UiNode.class::isInstance).map(UiNode.class::cast)
-                .filter(node -> node.type().local().equals("Var") && name.equals(node.attributeText("Name", "")))
-                .findFirst().orElse(null);
-    }
-
-    private static GraphDefinition.Node customNode(UiNode root, String name) {
-        for (GraphDefinition.Node node : GraphEdits.read(root).nodes()) {
-            if (node.type().equals("Event.Custom") && name.equals(node.attributes().get("Name"))) return node;
-        }
-        return null;
+    /**
+     * Аргумент события в записи документа.
+     */
+    private record Argument(String name, String type) {
     }
 }

@@ -9,22 +9,34 @@ import java.util.Optional;
  * нужен один общий набор возможностей: имя, признак несохранённых правок, отмена и сохранение.
  */
 public interface EditorDocument {
-    /** @return стабильный идентификатор (путь файла, идентификатор в паке) */
+    /**
+     * @return стабильный идентификатор (путь файла, идентификатор в паке)
+     */
     String id();
 
-    /** @return заголовок для вкладки и строки состояния */
+    /**
+     * @return заголовок для вкладки и строки состояния
+     */
     String title();
 
-    /** @return вид документа ({@code xaml}, {@code graph}…): по нему панели решают, подходит ли им документ */
+    /**
+     * @return вид документа ({@code xaml}, {@code graph}…): по нему панели решают, подходит ли им документ
+     */
     String kind();
 
-    /** @return {@code true}, если есть несохранённые правки */
+    /**
+     * @return {@code true}, если есть несохранённые правки
+     */
     boolean dirty();
 
-    /** @return {@code true}, если можно отменить правку */
+    /**
+     * @return {@code true}, если можно отменить правку
+     */
     boolean canUndo();
 
-    /** @return {@code true}, если можно повторить отменённую правку */
+    /**
+     * @return {@code true}, если можно повторить отменённую правку
+     */
     boolean canRedo();
 
     /**
@@ -41,17 +53,23 @@ public interface EditorDocument {
      */
     boolean redo();
 
-    /** @return подпись правки, которую отменит {@link #undo()} */
+    /**
+     * @return подпись правки, которую отменит {@link #undo()}
+     */
     default Optional<String> undoLabel() {
         return Optional.empty();
     }
 
-    /** @return подпись правки, которую повторит {@link #redo()} */
+    /**
+     * @return подпись правки, которую повторит {@link #redo()}
+     */
     default Optional<String> redoLabel() {
         return Optional.empty();
     }
 
-    /** @return {@code true}, если документ можно сохранить */
+    /**
+     * @return {@code true}, если документ можно сохранить
+     */
     boolean canSave();
 
     /**

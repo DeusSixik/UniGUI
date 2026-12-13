@@ -113,8 +113,8 @@ public final class Hierarchy {
         for (UiProperty property : node.properties()) {
             String local = property.name().local();
             if (property.owner() == null && (local.equals("id") || local.equals("name") || local.equals("Name"))
-                    && property.value() instanceof UiValue.Literal literal) {
-                return literal.text().trim();
+                    && property.value() instanceof UiValue.Literal matchedLiteral1) {
+                return matchedLiteral1.text().trim();
             }
         }
         return "";

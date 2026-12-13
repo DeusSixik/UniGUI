@@ -106,6 +106,16 @@ final class UiUserShaderPipeline {
         return true;
     }
 
+    /**
+     * Освобождает пайплайн исходника, который больше не нужен (шейдер поправили в редакторе).
+     *
+     * @param key ключ прежнего исходника
+     */
+    static void release(int key) {
+        // В 26.2 у устройства нет способа закрыть скомпилированный пайплайн: забываем только свой объект.
+        PIPELINES.remove(key);
+    }
+
     private static UiCustomPipeline create(int key, String id, GlslUniformBlocks.Result shader) {
         String suffix = Integer.toHexString(key);
         Identifier shaderId = Identifier.fromNamespaceAndPath("unigui", "user_shader/" + suffix);

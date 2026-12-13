@@ -29,6 +29,58 @@ final class XamlCompletion {
         this.text = scope.text;
     }
 
+    private static boolean present(XamlText.Element around, String child) {
+        return around.children().stream().anyMatch(element -> element.name().equals(child));
+    }
+
+    static String describe(TypeInfo<?> type) {
+        String own = type.description();
+        if (own.isEmpty()) own = type.acceptsChildren() ? "Can contain other widgets." : "Has no child widgets.";
+        return own;
+    }
+
+    /**
+     * То, ради чего виджет ставят, идёт первым: имя, содержимое, действия, а общее оформление и раскладка — после.
+     */
+    private static int rank(PropertyInfo<?, ?> property) {
+        if (property.name().equals("id")) return 0;
+        if (property.category().equals("Content")) return 1;
+        if (property.action()) return 2;
+        return switch (property.name()) {
+            case "width", "height", "padding", "margin", "color", "background", "spacing" -> 3;
+            default -> 4;
+        };
+    }
+
+    static String kind(PropertyInfo<?, ?> property) {
+        return switch (property.kind()) {
+            case BINDING_OR_ACTION -> "action";
+            case RESOURCE_ID -> "resource";
+            case SIZE_VALUE -> "size";
+            default -> property.kind().name().toLowerCase(Locale.ROOT);
+        };
+    }
+
+    static String describe(PropertyInfo<?, ?> property, XamlScope scope) {
+        StringBuilder result = new StringBuilder(property.description());
+        List<String> options = property.kind() == ValueKind.RESOURCE_ID ? List.of() : scope.options(property);
+        if (!options.isEmpty() && property.valueType() != Boolean.class) {
+            line(result, "Values: " + String.join(", ", options));
+        }
+        if (!property.defaultValue().isEmpty()) line(result, "Default: " + property.defaultValue());
+        return result.toString();
+    }
+
+    static void line(StringBuilder target, String line) {
+        if (line.isEmpty()) return;
+        if (!target.isEmpty()) target.append('\n');
+        target.append(line);
+    }
+
+    private static List<Value> plain(List<String> values) {
+        return values.stream().map(value -> new Value(value, "", "")).toList();
+    }
+
     List<CompletionItem> complete(int caret) {
         XamlText.Place place = text.placeAt(caret);
         start = place.start();
@@ -113,16 +165,6 @@ final class XamlCompletion {
         }
     }
 
-    private static boolean present(XamlText.Element around, String child) {
-        return around.children().stream().anyMatch(element -> element.name().equals(child));
-    }
-
-    static String describe(TypeInfo<?> type) {
-        String own = type.description();
-        if (own.isEmpty()) own = type.acceptsChildren() ? "Can contain other widgets." : "Has no child widgets.";
-        return own;
-    }
-
     private void attributes(XamlText.Element element, XamlText.Attribute current) {
         Set<String> used = new HashSet<>();
         for (XamlText.Attribute attribute : element.attributes()) if (attribute != current) used.add(attribute.local());
@@ -163,19 +205,6 @@ final class XamlCompletion {
         return prefix.orElse("x") + ":" + name;
     }
 
-    /**
-     * То, ради чего виджет ставят, идёт первым: имя, содержимое, действия, а общее оформление и раскладка — после.
-     */
-    private static int rank(PropertyInfo<?, ?> property) {
-        if (property.name().equals("id")) return 0;
-        if (property.category().equals("Content")) return 1;
-        if (property.action()) return 2;
-        return switch (property.name()) {
-            case "width", "height", "padding", "margin", "color", "background", "spacing" -> 3;
-            default -> 4;
-        };
-    }
-
     private void nodeAttributes(XamlText.Element element, Set<String> used, boolean assigned) {
         GraphCompiler.Shape shape = scope.shape(element).orElse(null);
         Set<String> names = new java.util.LinkedHashSet<>();
@@ -202,31 +231,6 @@ final class XamlCompletion {
     private void attribute(String name, boolean assigned, String detail, String description, boolean choice) {
         CompletionItem item = item(name, assigned ? name : name + "=\"\"", detail, TokenKind.ATTRIBUTE, description);
         items.add(assigned ? item : item.caret(name.length() + 2, choice));
-    }
-
-    static String kind(PropertyInfo<?, ?> property) {
-        return switch (property.kind()) {
-            case BINDING_OR_ACTION -> "action";
-            case RESOURCE_ID -> "resource";
-            case SIZE_VALUE -> "size";
-            default -> property.kind().name().toLowerCase(Locale.ROOT);
-        };
-    }
-
-    static String describe(PropertyInfo<?, ?> property, XamlScope scope) {
-        StringBuilder result = new StringBuilder(property.description());
-        List<String> options = property.kind() == ValueKind.RESOURCE_ID ? List.of() : scope.options(property);
-        if (!options.isEmpty() && property.valueType() != Boolean.class) {
-            line(result, "Values: " + String.join(", ", options));
-        }
-        if (!property.defaultValue().isEmpty()) line(result, "Default: " + property.defaultValue());
-        return result.toString();
-    }
-
-    static void line(StringBuilder target, String line) {
-        if (line.isEmpty()) return;
-        if (!target.isEmpty()) target.append('\n');
-        target.append(line);
     }
 
     private void values(XamlText.Attribute attribute) {
@@ -356,10 +360,6 @@ final class XamlCompletion {
                     .forEach(pin -> result.add(new Value(id + "." + pin.id(), pin.type(), node.value("Type").orElse("")))));
         }
         return result;
-    }
-
-    private static List<Value> plain(List<String> values) {
-        return values.stream().map(value -> new Value(value, "", "")).toList();
     }
 
     /**

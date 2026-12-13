@@ -94,10 +94,10 @@ class UiEditorScreenTest {
         Widget root = UiEditorScreen.createProjectScreen(config).root();
         assertEquals("4 items", shown(root, "screens/"));
 
-        // Сохраняли только отдельные документы: структуры, на которую они ссылаются, в папке нет.
+        // Пример — обычный проект библиотеки: удалённый файл не возвращается сам.
         java.nio.file.Files.delete(folder.resolve("structs/item.xaml"));
         root = UiEditorScreen.createProjectScreen(config).root();
-        assertEquals("2 items", shown(root, "structs/"));
+        assertEquals("1 item", shown(root, "structs/"));
         root.dispose();
         assertTrue(java.nio.file.Files.notExists(config.resolve("projects/demo.autosave.zip")), "opening is not an edit");
     }

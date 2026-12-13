@@ -1,13 +1,9 @@
 package dev.sixik.unigui.widgets.interaction;
 
-import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
 import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
 import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.math.ColorView;
 
 /**
  * Вид токена для подсветки в {@link CodeEditor}.
@@ -37,7 +33,9 @@ import dev.sixik.unigui.api.docs.WikiSection;
         markdown = "<key:token.style.section.overview.body>",
         order = 10)
 public record TokenStyle(String kind, ColorView color) {
-    /** Токен без вида и цвета: рисуется цветом текста. */
+    /**
+     * Токен без вида и цвета: рисуется цветом текста.
+     */
     public static final TokenStyle NONE = new TokenStyle(null, null);
     public static final TokenStyle KEYWORD = of(TokenKind.KEYWORD);
     public static final TokenStyle STRING = of(TokenKind.STRING);
@@ -83,12 +81,16 @@ public record TokenStyle(String kind, ColorView color) {
         return new TokenStyle(kind, null);
     }
 
-    /** @return задан ли явный видимый цвет */
+    /**
+     * @return задан ли явный видимый цвет
+     */
     public boolean hasColor() {
         return color != null && color.a() > 0.0f;
     }
 
-    /** @return задан ли вид токена */
+    /**
+     * @return задан ли вид токена
+     */
     public boolean hasKind() {
         return kind != null;
     }

@@ -24,6 +24,7 @@ public final class XamlObservableList<T> extends AbstractList<T> {
      */
     public XamlObservableList() {
     }
+
     /**
      * Создаёт список с начальным содержимым; слушателей пока нет, поэтому событий не будет.
      *

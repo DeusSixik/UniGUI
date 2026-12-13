@@ -28,56 +28,17 @@ import dev.sixik.unigui.xaml.project.Project;
 import dev.sixik.unigui.xaml.project.ProjectSearch;
 import dev.sixik.unigui.xaml.project.ProjectSearch.Hit;
 
-import java.util.ArrayList;
-import java.util.EnumSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Find in Project: ищет виджеты, переменные, ноды и текст во всех файлах проекта, а без проекта в открытом документе.
  * Щелчок по находке открывает её документ в подходящем режиме и показывает место.
  */
 final class FindPanel extends SessionPanel {
-    /** Идентификатор панели в каркасе. */
+    /**
+     * Идентификатор панели в каркасе.
+     */
     static final String ID = "find";
-
-    /**
-     * Просьба искать; панель к этому моменту открыта.
-     *
-     * @param query искомый текст или {@code null}, чтобы оставить прежний
-     */
-    private record Request(String query) {
-    }
-
-    /** Кнопки отбора. */
-    private enum Group {
-        WIDGETS("Widgets", ProjectSearch.Kind.WIDGET, ProjectSearch.Kind.ANIMATION),
-        VARIABLES("Variables", ProjectSearch.Kind.VARIABLE),
-        GRAPH("Graph", ProjectSearch.Kind.FUNCTION, ProjectSearch.Kind.NODE, ProjectSearch.Kind.COMMENT),
-        TEXT("Text", ProjectSearch.Kind.TEXT);
-
-        private final String title;
-        private final List<ProjectSearch.Kind> kinds;
-
-        Group(String title, ProjectSearch.Kind... kinds) {
-            this.title = title;
-            this.kinds = List.of(kinds);
-        }
-    }
-
-    /**
-     * Строка списка.
-     *
-     * @param path файл
-     * @param hit  находка или {@code null} у строки самого файла
-     * @param hits сколько находок в файле
-     */
-    private record Row(String path, Hit hit, int hits) {
-    }
-
     private final ComponentView componentView;
     private final ProjectSearch engine = new ProjectSearch();
     private final TextField search = EditorStyles.searchField();
@@ -87,7 +48,6 @@ final class FindPanel extends SessionPanel {
     private List<Row> rows = List.of();
     private int selected = -1;
     private boolean stale;
-
     FindPanel(ComponentView componentView) {
         this.componentView = componentView;
     }
@@ -101,6 +61,40 @@ final class FindPanel extends SessionPanel {
     static void open(EditorContext context, String query) {
         context.commands().run(DocumentEditor.OPEN_PANEL + ID, context);
         context.events().post(new Request(query));
+    }
+
+    private static String count(int number, String one, String many) {
+        return number + " " + (number == 1 ? one : many);
+    }
+
+    private static UiIcon icon(Hit hit) {
+        return switch (hit.kind()) {
+            case WIDGET -> EditorIcons.HIERARCHY;
+            case VARIABLE -> hit.element().equals("Event") ? EditorIcons.BOLT : EditorIcons.CONTRACT;
+            case FUNCTION, NODE -> EditorIcons.GRAPH;
+            case ANIMATION -> EditorIcons.ANIMATION;
+            case COMMENT -> EditorIcons.INFO;
+            default -> EditorIcons.CODE;
+        };
+    }
+
+    private static ColorView tint(Hit hit) {
+        return hit.kind() == ProjectSearch.Kind.TEXT ? EditorStyles.TEXT_MUTED : EditorStyles.TEXT_LABEL;
+    }
+
+    private static String where(Hit hit) {
+        return switch (hit.kind()) {
+            case VARIABLE -> switch (hit.element()) {
+                case "Param" -> "Parameter";
+                case "Var" -> hit.graph().isEmpty() ? "Variable" : "Variable in " + hit.graph();
+                default -> hit.element();
+            };
+            case FUNCTION -> "Function";
+            case ANIMATION -> "Animation";
+            case WIDGET -> "Widget";
+            case NODE, COMMENT -> hit.graph().isEmpty() ? "EventGraph" : hit.graph();
+            default -> "Line " + hit.line();
+        };
     }
 
     @Override
@@ -126,26 +120,6 @@ final class FindPanel extends SessionPanel {
     @Override
     public float share() {
         return 0.32f;
-    }
-
-    /** Правка документа приходит много раз за кадр: поиск повторяется один раз, в начале кадра. */
-    private final class Refresher extends WidgetBase {
-        private boolean focus;
-
-        private Refresher() {
-            layout(style -> style.size(0.0f, 0.0f).flexShrink(0.0f));
-        }
-
-        @Override
-        public void tick(FrameContext frame) {
-            super.tick(frame);
-            if (focus && uiContext() != null) {
-                focus = false;
-                uiContext().focusManager().requestFocus(search);
-                search.selectAll();
-            }
-            if (stale) refresh();
-        }
     }
 
     @Override
@@ -221,7 +195,8 @@ final class FindPanel extends SessionPanel {
     protected void changed(EditorSession current, SessionChange change) {
         switch (change.kind()) {
             case DOCUMENT_CHANGED, REVERTED -> stale = true;
-            default -> { }
+            default -> {
+            }
         }
     }
 
@@ -235,7 +210,9 @@ final class FindPanel extends SessionPanel {
                 : List.of(new ProjectSearch.Source(context().document().orElseThrow().title(), session.text()));
     }
 
-    /** Повторяет поиск и показывает находки. */
+    /**
+     * Повторяет поиск и показывает находки.
+     */
     void refresh() {
         stale = false;
         Set<ProjectSearch.Kind> kinds = EnumSet.of(ProjectSearch.Kind.FILE);
@@ -264,12 +241,6 @@ final class FindPanel extends SessionPanel {
         summary.visibility(asked ? Visibility.VISIBLE : Visibility.COLLAPSED);
     }
 
-    private static String count(int number, String one, String many) {
-        return number + " " + (number == 1 ? one : many);
-    }
-
-    // ------------------------------------------------------------------ строки
-
     private Widget row(int index) {
         Row row = rows.get(index);
         String query = search.text().trim().toLowerCase(Locale.ROOT);
@@ -289,42 +260,12 @@ final class FindPanel extends SessionPanel {
         return widget;
     }
 
+    // ------------------------------------------------------------------ строки
+
     private Project.Kind kindOf(String path) {
         return context().service(Project.class).flatMap(project -> project.entries().stream()
                 .filter(entry -> entry.path().equals(path)).findFirst()).map(Project.Entry::kind).orElse(Project.Kind.SCREEN);
     }
-
-    private static UiIcon icon(Hit hit) {
-        return switch (hit.kind()) {
-            case WIDGET -> EditorIcons.HIERARCHY;
-            case VARIABLE -> hit.element().equals("Event") ? EditorIcons.BOLT : EditorIcons.CONTRACT;
-            case FUNCTION, NODE -> EditorIcons.GRAPH;
-            case ANIMATION -> EditorIcons.ANIMATION;
-            case COMMENT -> EditorIcons.INFO;
-            default -> EditorIcons.CODE;
-        };
-    }
-
-    private static ColorView tint(Hit hit) {
-        return hit.kind() == ProjectSearch.Kind.TEXT ? EditorStyles.TEXT_MUTED : EditorStyles.TEXT_LABEL;
-    }
-
-    private static String where(Hit hit) {
-        return switch (hit.kind()) {
-            case VARIABLE -> switch (hit.element()) {
-                case "Param" -> "Parameter";
-                case "Var" -> hit.graph().isEmpty() ? "Variable" : "Variable in " + hit.graph();
-                default -> hit.element();
-            };
-            case FUNCTION -> "Function";
-            case ANIMATION -> "Animation";
-            case WIDGET -> "Widget";
-            case NODE, COMMENT -> hit.graph().isEmpty() ? "EventGraph" : hit.graph();
-            default -> "Line " + hit.line();
-        };
-    }
-
-    // ------------------------------------------------------------------ выбор и переход
 
     private boolean key(int code) {
         if (rows.isEmpty()) return false;
@@ -353,12 +294,14 @@ final class FindPanel extends SessionPanel {
         for (Widget child : list.children()) child.invalidate(dev.sixik.unigui.api.core.InvalidationFlags.VISUAL);
     }
 
-    /** Открывает строку списка. */
+    /**
+     * Открывает строку списка.
+     */
     private void choose(int index) {
         select(index);
         Row row = rows.get(index);
         ContentBrowser files = context().service(ContentBrowser.class).orElse(null);
-        if (files != null && !kindOf(row.path()).document()) {
+        if (files != null && !Project.isDocument(row.path())) {
             run(DocumentEditor.OPEN_PANEL + ContentBrowser.ID);
             files.locate(row.path());
             return;
@@ -376,7 +319,9 @@ final class FindPanel extends SessionPanel {
         if (row.hit().kind() == ProjectSearch.Kind.ANIMATION) run(DocumentEditor.OPEN_PANEL + AnimationsPanel.ID);
     }
 
-    /** @return {@code false}, если место видно только в тексте */
+    /**
+     * @return {@code false}, если место видно только в тексте
+     */
     private boolean show(EditorSession session, Hit hit) {
         switch (hit.kind()) {
             case WIDGET -> {
@@ -407,6 +352,8 @@ final class FindPanel extends SessionPanel {
         return true;
     }
 
+    // ------------------------------------------------------------------ выбор и переход
+
     private void showEntry(EditorSession session, String kind, Hit hit) {
         run(DocumentModes.Mode.GRAPH.command());
         if (kind.equals(ComponentView.FUNCTION)) componentView.graph(hit.name());
@@ -424,8 +371,68 @@ final class FindPanel extends SessionPanel {
         context().commands().run(command, context());
     }
 
-    /** @return строки списка: файлы и находки под ними; нужны тестам */
+    /**
+     * @return строки списка: файлы и находки под ними; нужны тестам
+     */
     List<String> shown() {
         return rows.stream().map(row -> row.hit() == null ? row.path() : "  " + row.hit().title()).toList();
+    }
+
+    /**
+     * Кнопки отбора.
+     */
+    private enum Group {
+        WIDGETS("Widgets", ProjectSearch.Kind.WIDGET, ProjectSearch.Kind.ANIMATION),
+        VARIABLES("Variables", ProjectSearch.Kind.VARIABLE),
+        GRAPH("Graph", ProjectSearch.Kind.FUNCTION, ProjectSearch.Kind.NODE, ProjectSearch.Kind.COMMENT),
+        TEXT("Text", ProjectSearch.Kind.TEXT);
+
+        private final String title;
+        private final List<ProjectSearch.Kind> kinds;
+
+        Group(String title, ProjectSearch.Kind... kinds) {
+            this.title = title;
+            this.kinds = List.of(kinds);
+        }
+    }
+
+    /**
+     * Просьба искать; панель к этому моменту открыта.
+     *
+     * @param query искомый текст или {@code null}, чтобы оставить прежний
+     */
+    private record Request(String query) {
+    }
+
+    /**
+     * Строка списка.
+     *
+     * @param path файл
+     * @param hit  находка или {@code null} у строки самого файла
+     * @param hits сколько находок в файле
+     */
+    private record Row(String path, Hit hit, int hits) {
+    }
+
+    /**
+     * Правка документа приходит много раз за кадр: поиск повторяется один раз, в начале кадра.
+     */
+    private final class Refresher extends WidgetBase {
+        private boolean focus;
+
+        private Refresher() {
+            layout(style -> style.size(0.0f, 0.0f).flexShrink(0.0f));
+        }
+
+        @Override
+        public void tick(FrameContext frame) {
+            super.tick(frame);
+            if (focus && uiContext() != null) {
+                focus = false;
+                uiContext().focusManager().requestFocus(search);
+                search.selectAll();
+            }
+            if (stale) refresh();
+        }
     }
 }

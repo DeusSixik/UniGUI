@@ -16,7 +16,9 @@ import java.util.Optional;
  * ноды узнаётся до чтения названия, как в Blueprint.
  */
 final class GraphIcons {
-    /** «f»: вызов функции и вычисление. */
+    /**
+     * «f»: вызов функции и вычисление.
+     */
     private static final UiIcon FUNCTION = (draw, x, y, size, tint) -> {
         float u = size / 12.0f;
         Paint pen = Paint.stroke(tint, Math.max(1.0f, 1.5f * u));
@@ -25,10 +27,14 @@ final class GraphIcons {
         draw.line(x + 4.9f * u, y + 10.2f * u, x + 3.0f * u, y + 10.3f * u, pen);
         draw.line(x + 3.8f * u, y + 5.2f * u, x + 8.4f * u, y + 5.2f * u, pen);
     };
-    /** Пилюля цвета типа: переменная или параметр. */
+    /**
+     * Пилюля цвета типа: переменная или параметр.
+     */
     private static final UiIcon VARIABLE = (draw, x, y, size, tint) ->
             draw.roundedRect(x + size * 0.04f, y + size * 0.27f, size * 0.92f, size * 0.46f, size * 0.23f, Paint.fill(tint));
-    /** Ромб со стрелкой: событие. */
+    /**
+     * Ромб со стрелкой: событие.
+     */
     private static final UiIcon EVENT = (draw, x, y, size, tint) -> {
         float half = size * 0.5f;
         draw.pathClear();
