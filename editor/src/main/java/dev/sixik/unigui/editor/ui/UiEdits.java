@@ -11,7 +11,10 @@ import dev.sixik.unigui.xaml.edit.WidgetFragments;
 import dev.sixik.unigui.xaml.schema.TypeInfo;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -82,6 +85,127 @@ final class UiEdits {
         Optional<UiNode> oldParent = Hierarchy.parentOf(session.document(), node);
         if (oldParent.isPresent() && oldParent.get() == parent && parent.children().indexOf(node) < index) index--;
         return session.apply(Edits.move(session.document(), node, parent, index));
+    }
+
+    /**
+     * Место, куда узел будет вставлен относительно строки иерархии.
+     */
+    enum DropPosition {
+        BEFORE,
+        INSIDE,
+        AFTER
+    }
+
+    /**
+     * Определяет drop-зону строки. У контейнера центральная часть означает вложение, у листа — перестановку до или после.
+     */
+    static DropPosition dropPosition(EditorSession session, UiNode target, float rowTop, float rowHeight, float pointerY) {
+        if (session == null || target == null || rowHeight <= 0.0f) return null;
+        float relative = Math.max(0.0f, Math.min(1.0f, (pointerY - rowTop) / rowHeight));
+        boolean acceptsChildren = !isComponentRoot(session.document().root(), target)
+                && session.schema().type(target.type()).map(TypeInfo::acceptsChildren).orElse(false);
+        if (acceptsChildren) {
+            if (relative < 0.25f) return DropPosition.BEFORE;
+            if (relative > 0.75f) return DropPosition.AFTER;
+            return DropPosition.INSIDE;
+        }
+        return relative < 0.5f ? DropPosition.BEFORE : DropPosition.AFTER;
+    }
+
+    /**
+     * @return {@code true}, если выбранные узлы можно переместить в это место
+     */
+    static boolean canMoveAt(EditorSession session, UiNode dragged, UiNode target, DropPosition position) {
+        return movePlan(session, dragged, target, position) != null;
+    }
+
+    /**
+     * Перемещает выбранные узлы до строки, внутрь неё или после неё одной отменяемой правкой.
+     */
+    static boolean moveAt(EditorSession session, UiNode dragged, UiNode target, DropPosition position) {
+        MovePlan plan = movePlan(session, dragged, target, position);
+        if (plan == null) return false;
+        boolean moved = session.transaction("Move", () -> {
+            for (UiNode node : plan.nodes()) {
+                if (!session.apply(Edits.remove(session.document(), node))) return false;
+            }
+            int index = insertionIndex(plan.parent(), target, position);
+            if (index < 0) return false;
+            for (int i = 0; i < plan.nodes().size(); i++) {
+                if (!session.apply(Edits.addChild(plan.parent(), index + i, plan.nodes().get(i)))) return false;
+            }
+            return true;
+        });
+        if (moved) session.selectAll(plan.nodes());
+        return moved;
+    }
+
+    private static MovePlan movePlan(EditorSession session, UiNode dragged, UiNode target, DropPosition position) {
+        if (session == null || dragged == null || target == null || position == null) return null;
+        UiNode root = session.document().root();
+        Map<UiNode, Integer> order = new IdentityHashMap<>();
+        Map<UiNode, Hierarchy.Row> rows = new IdentityHashMap<>();
+        List<Hierarchy.Row> documentRows = Hierarchy.rows(session.document(), session.schema());
+        for (int i = 0; i < documentRows.size(); i++) {
+            Hierarchy.Row row = documentRows.get(i);
+            order.put(row.node(), i);
+            rows.put(row.node(), row);
+        }
+        Hierarchy.Row targetRow = rows.get(target);
+        if (targetRow == null || !targetRow.structureEditable()) return null;
+
+        List<UiNode> nodes = session.selection().contains(dragged) ? movable(session) : new ArrayList<>(List.of(dragged));
+        if (nodes.isEmpty() || nodes.contains(target)) return null;
+        for (UiNode node : nodes) {
+            Hierarchy.Row row = rows.get(node);
+            if (node == root || row == null || !row.structureEditable()
+                    || WidgetRoot.isComponent(root) && root.children().contains(node)) return null;
+        }
+        nodes.sort(Comparator.comparingInt(node -> order.getOrDefault(node, Integer.MAX_VALUE)));
+
+        UiNode parent;
+        if (position == DropPosition.INSIDE) {
+            if (isComponentRoot(root, target)
+                    || !session.schema().type(target.type()).map(TypeInfo::acceptsChildren).orElse(false)) return null;
+            parent = target;
+        } else {
+            if (isComponentBodyRoot(root, target)) return null;
+            parent = Hierarchy.parentOf(session.document(), target).orElse(null);
+            if (parent == null) return null;
+        }
+        for (UiNode node : nodes) {
+            if (node == parent || isInside(node, parent)) return null;
+        }
+
+        List<UiNode> original = parent.children();
+        List<UiNode> remaining = new ArrayList<>(original);
+        remaining.removeAll(nodes);
+        int index = position == DropPosition.INSIDE ? remaining.size() : remaining.indexOf(target)
+                + (position == DropPosition.AFTER ? 1 : 0);
+        if (index < 0 || index > remaining.size()) return null;
+
+        boolean sameParent = true;
+        for (UiNode node : nodes) {
+            if (Hierarchy.parentOf(session.document(), node).orElse(null) != parent) sameParent = false;
+            if (Edits.move(session.document(), node, parent, index).check(session.schema()).isPresent()) return null;
+        }
+        List<UiNode> movedOrder = new ArrayList<>(remaining);
+        movedOrder.addAll(index, nodes);
+        if (sameParent && movedOrder.equals(original)) return null;
+        return new MovePlan(List.copyOf(nodes), parent);
+    }
+
+    private static int insertionIndex(UiNode parent, UiNode target, DropPosition position) {
+        if (position == DropPosition.INSIDE) return parent.children().size();
+        int index = parent.children().indexOf(target);
+        return index < 0 ? -1 : index + (position == DropPosition.AFTER ? 1 : 0);
+    }
+
+    private static boolean isComponentBodyRoot(UiNode root, UiNode node) {
+        return WidgetRoot.isComponent(root) && root.children().contains(node);
+    }
+
+    private record MovePlan(List<UiNode> nodes, UiNode parent) {
     }
 
     /**

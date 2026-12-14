@@ -2,6 +2,7 @@ package dev.sixik.unigui.editor.ui;
 
 import dev.sixik.unigui.api.event.PointerEnteredEvent;
 import dev.sixik.unigui.api.event.PointerExitedEvent;
+import dev.sixik.unigui.api.event.EventPhase;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.render.UiIcon;
 import dev.sixik.unigui.api.text.RichText;
@@ -17,6 +18,8 @@ import dev.sixik.unigui.widgets.display.CanvasWidget;
 import dev.sixik.unigui.widgets.dnd.DragController;
 import dev.sixik.unigui.widgets.dnd.DragGhost;
 import dev.sixik.unigui.widgets.dnd.DragPayload;
+import dev.sixik.unigui.widgets.dnd.DragOverEvent;
+import dev.sixik.unigui.widgets.dnd.DragDropEvent;
 import dev.sixik.unigui.widgets.dnd.DropController;
 import dev.sixik.unigui.widgets.interaction.TextField;
 import dev.sixik.unigui.widgets.navigation.TreeView;
@@ -240,8 +243,10 @@ final class HierarchyPanel extends SessionPanel {
         row.on(PointerExitedEvent.TYPE, event -> {
             if (hover().node() == uiNode) hover().set(null);
         });
-        DropController.attach(row).accepts(DropActions.ACCEPTED)
+        DropController.attach(row).accepts(PalettePanel.PAYLOAD_TYPE)
                 .onDrop(event -> DropActions.drop(session, event.payload(), uiNode));
+        row.on(DragOverEvent.TYPE, event -> dragOver(session, row, uiNode, event));
+        row.on(DragDropEvent.TYPE, event -> dropAt(session, row, uiNode, event));
         if (uiNode != session.document().root()) {
             String label = treeNode.text();
             DragController.attach(row).dragged(row).threshold(4.0f)
@@ -252,6 +257,41 @@ final class HierarchyPanel extends SessionPanel {
             if (!session.selection().contains(uiNode)) session.select(uiNode);
             return WidgetMenu.entries(context(), componentView, session);
         });
+    }
+
+    private void dragOver(EditorSession session, TreeView.TreeRowButton row, UiNode target, DragOverEvent event) {
+        if (event.phase() == EventPhase.CAPTURE || event.isCancelled()
+                || !event.payload().matchesType(DropActions.NODE_TYPE)) return;
+        UiNode dragged = event.payload().data(UiNode.class);
+        if (dragged == null || !filter.text().isBlank()) {
+            event.cancel();
+            return;
+        }
+        var bounds = row.layoutBounds();
+        UiEdits.DropPosition position = UiEdits.dropPosition(session, target, bounds.y(), bounds.height(), event.rootY());
+        if (!UiEdits.canMoveAt(session, dragged, target, position)) {
+            event.cancel();
+            return;
+        }
+        float x = bounds.x() + 5.0f;
+        float width = Math.max(0.0f, bounds.width() - 10.0f);
+        switch (position) {
+            case BEFORE -> event.session().showIndicator(x, bounds.y() + 1.0f, width, 2.5f, EditorStyles.TAB_ACCENT);
+            case INSIDE -> event.session().showIndicator(x, bounds.y() + 1.0f, width,
+                    Math.max(0.0f, bounds.height() - 2.0f), EditorStyles.ACCENT_SOFT);
+            case AFTER -> event.session().showIndicator(x, bounds.bottom() - 3.5f, width, 2.5f, EditorStyles.TAB_ACCENT);
+        }
+        event.accept(row);
+    }
+
+    private void dropAt(EditorSession session, TreeView.TreeRowButton row, UiNode target, DragDropEvent event) {
+        if (event.phase() == EventPhase.CAPTURE || !event.payload().matchesType(DropActions.NODE_TYPE)) return;
+        event.cancel();
+        UiNode dragged = event.payload().data(UiNode.class);
+        if (dragged == null || !filter.text().isBlank()) return;
+        var bounds = row.layoutBounds();
+        UiEdits.DropPosition position = UiEdits.dropPosition(session, target, bounds.y(), bounds.height(), event.rootY());
+        UiEdits.moveAt(session, dragged, target, position);
     }
 
     // ------------------------------------------------------------------ строки

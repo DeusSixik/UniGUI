@@ -1,23 +1,39 @@
 package dev.sixik.unigui.editor.ui;
 
+import dev.sixik.unigui.api.layout.Align;
+import dev.sixik.unigui.api.render.UiIcon;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.ContextMenus;
 import dev.sixik.unigui.editor.EditorContext;
 import dev.sixik.unigui.editor.style.*;
 import dev.sixik.unigui.editorkit.EditorWorkspace;
+import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.ScrollView;
 import dev.sixik.unigui.widgets.containers.VBox;
+import dev.sixik.unigui.widgets.display.CanvasWidget;
 import dev.sixik.unigui.widgets.display.Label;
+import dev.sixik.unigui.widgets.dnd.DropController;
+import dev.sixik.unigui.widgets.interaction.Checkbox;
 import dev.sixik.unigui.widgets.interaction.ComboBox;
 import dev.sixik.unigui.widgets.interaction.TextField;
 import dev.sixik.unigui.xaml.UiNode;
 import dev.sixik.unigui.xaml.UiProperty;
+import dev.sixik.unigui.xaml.animation.AnimationEdits;
+import dev.sixik.unigui.xaml.component.ParamType;
 import dev.sixik.unigui.xaml.component.Promotions;
+import dev.sixik.unigui.xaml.component.Renames;
+import dev.sixik.unigui.xaml.component.WidgetVariables;
 import dev.sixik.unigui.xaml.edit.*;
+import dev.sixik.unigui.xaml.schema.PropertyInfo;
+import dev.sixik.unigui.xaml.schema.ShaderParameterProperties;
+import dev.sixik.unigui.xaml.schema.ValueKind;
+import dev.sixik.unigui.xaml.shader.ShaderParameter;
 
 import java.util.*;
+import java.util.function.Function;
+import java.util.function.IntConsumer;
 
 /**
  * Свойства выбранного узла. Пустое поле означает «не задано» (действует значение по умолчанию), любое другое
@@ -60,7 +76,7 @@ final class InspectorPanel extends SessionPanel {
     /**
      * Группа Grid нужна редко и длинная, поэтому изначально свёрнута.
      */
-    private final java.util.Set<String> collapsed = new java.util.HashSet<>(List.of("Grid"));
+    private final Set<String> collapsed = new HashSet<>(List.of("Grid"));
     private final TextField search = EditorStyles.searchField();
     /**
      * Строки свойств с текстом, по которому их ищет поле поиска.
@@ -73,11 +89,11 @@ final class InspectorPanel extends SessionPanel {
     /**
      * Действия, которым автор решил дать команду игры: вместо кнопки показывается поле с именем команды.
      */
-    private final java.util.Set<String> commands = new java.util.HashSet<>();
+    private final Set<String> commands = new HashSet<>();
     /**
      * Параметры шейдера фона, показанные строками, по именам свойств {@code Shader.<имя>}.
      */
-    private final Map<String, dev.sixik.unigui.xaml.shader.ShaderParameter> shaderParameters = new LinkedHashMap<>();
+    private final Map<String, ShaderParameter> shaderParameters = new LinkedHashMap<>();
     private final Label nameProblem = new Label("");
     /**
      * Кнопки ключей по свойствам; есть, только пока выбрана анимация.
@@ -101,13 +117,13 @@ final class InspectorPanel extends SessionPanel {
     private boolean syncing;
     private boolean applying;
     private FlatField nameField;
-    private dev.sixik.unigui.widgets.interaction.Checkbox variableBox;
+    private Checkbox variableBox;
     InspectorPanel(ComponentView componentView) {
         this.componentView = componentView;
     }
 
-    private static java.util.Set<String> names(Inspector.Inspection inspection) {
-        java.util.Set<String> names = new java.util.LinkedHashSet<>();
+    private static Set<String> names(Inspector.Inspection inspection) {
+        Set<String> names = new LinkedHashSet<>();
         for (Inspector.PropertyView property : inspection.properties()) names.add(property.name());
         return names;
     }
@@ -119,7 +135,7 @@ final class InspectorPanel extends SessionPanel {
     }
 
     private static void show(Widget widget, boolean visible) {
-        if (widget instanceof dev.sixik.unigui.impl.widget.WidgetBase base) {
+        if (widget instanceof WidgetBase base) {
             base.visibility(visible ? Visibility.VISIBLE : Visibility.COLLAPSED);
         }
     }
@@ -166,8 +182,8 @@ final class InspectorPanel extends SessionPanel {
     }
 
     @Override
-    public dev.sixik.unigui.api.render.UiIcon icon() {
-        return dev.sixik.unigui.editor.style.EditorIcons.INSPECTOR;
+    public UiIcon icon() {
+        return EditorIcons.INSPECTOR;
     }
 
     @Override
@@ -284,7 +300,7 @@ final class InspectorPanel extends SessionPanel {
         AnimationRecorder recorder = recorder().orElse(null);
         if (recorder == null || shown == null || keys.isEmpty()) return;
         float time = componentView.animation().time();
-        String target = dev.sixik.unigui.xaml.component.WidgetVariables.name(shown).orElse("");
+        String target = WidgetVariables.name(shown).orElse("");
         var animation = recorder.animation().orElse(null);
         keys.forEach((property, button) -> {
             var track = animation == null ? null : animation.track(target, property).orElse(null);
@@ -376,7 +392,7 @@ final class InspectorPanel extends SessionPanel {
         Label count = new Label(group.size() + " widgets");
         count.id("inspector.several");
         count.color(EditorStyles.TEXT_BOLD);
-        java.util.Set<String> types = new java.util.LinkedHashSet<>();
+        Set<String> types = new LinkedHashSet<>();
         for (UiNode node : group) types.add(node.type().local());
         Label names = EditorStyles.caption(String.join(", ", types));
         names.layout(style -> style.widthPercent(100.0f));
@@ -407,7 +423,7 @@ final class InspectorPanel extends SessionPanel {
                     everywhere = false;
                     break;
                 }
-                same &= java.util.Objects.equals(view.valueText(), property.valueText());
+                same &= Objects.equals(view.valueText(), property.valueText());
             }
             if (!everywhere) continue;
             properties.add(same ? property : new Inspector.PropertyView(name, property.displayName(), property.category(),
@@ -421,7 +437,7 @@ final class InspectorPanel extends SessionPanel {
     /**
      * Одна правка для всех выбранных виджетов.
      */
-    private Edit forAll(java.util.function.Function<UiNode, Edit> edit) {
+    private Edit forAll(Function<UiNode, Edit> edit) {
         if (!several()) return edit.apply(shown);
         List<Edit> edits = group.stream().map(edit).toList();
         return Edits.group(edits.get(0).label(), edits);
@@ -434,8 +450,8 @@ final class InspectorPanel extends SessionPanel {
         HBox head = new HBox();
         head.spacing(6.0f);
         head.layout(style -> style.widthPercent(100.0f).flexShrink(0.0f).margin(0.0f, 0.0f, 0.0f, 4.0f)
-                .alignItems(dev.sixik.unigui.api.layout.Align.CENTER));
-        dev.sixik.unigui.widgets.display.CanvasWidget tile = new dev.sixik.unigui.widgets.display.CanvasWidget();
+                .alignItems(Align.CENTER));
+        CanvasWidget tile = new CanvasWidget();
         tile.layout(style -> style.size(24.0f, 24.0f).flexShrink(0.0f));
         var icon = EditorIcons.forWidget(inspection.typeName());
         tile.onDraw(draw -> {
@@ -485,7 +501,7 @@ final class InspectorPanel extends SessionPanel {
      * выберется сам.
      */
     private void addBackground(EditorSession session, List<Inspector.PropertyView> properties) {
-        java.util.Set<String> names = new java.util.LinkedHashSet<>();
+        Set<String> names = new LinkedHashSet<>();
         for (Inspector.PropertyView property : properties) names.add(property.name());
         UiNode node = shown;
         BackgroundRows.Type type = pendingBackground != null ? pendingBackground : BackgroundRows.of(node);
@@ -494,14 +510,14 @@ final class InspectorPanel extends SessionPanel {
             if (!BackgroundRows.shows(property.name(), type, node)) continue;
             visible.add(titled(property, BackgroundRows.title(property.name(), property.displayName())));
         }
-        visible.sort(java.util.Comparator.comparingInt(property -> BackgroundRows.rank(property.name())));
+        visible.sort(Comparator.comparingInt(property -> BackgroundRows.rank(property.name())));
         if (type == BackgroundRows.Type.SHADER && !several()) {
             // Параметры шейдера идут под самим шейдером: у каждого виджета свои значения.
             String shader = node.attributeText(BackgroundRows.property(type), "").trim();
             if (!shader.isEmpty()) {
-                List<dev.sixik.unigui.xaml.shader.ShaderParameter> declared = Assets.of(context()).shaderParameters(shader);
+                List<ShaderParameter> declared = Assets.of(context()).shaderParameters(shader);
                 for (var parameter : declared) {
-                    shaderParameters.put(dev.sixik.unigui.xaml.schema.ShaderParameterProperties.PREFIX + parameter.name(),
+                    shaderParameters.put(ShaderParameterProperties.PREFIX + parameter.name(),
                             parameter);
                 }
                 visible.addAll(ShaderParameterRows.views(node, shader, declared));
@@ -518,7 +534,7 @@ final class InspectorPanel extends SessionPanel {
     /**
      * Строка Type в начале группы: от вида зависит, какие поля стоят под ней. Первый вид — «не задано».
      */
-    private Widget typeRow(String group, List<String> titles, int selected, java.util.function.IntConsumer chosen) {
+    private Widget typeRow(String group, List<String> titles, int selected, IntConsumer chosen) {
         ComboBox choice = new ComboBox();
         choice.id("inspector." + group + ".type");
         choice.items(titles);
@@ -547,7 +563,7 @@ final class InspectorPanel extends SessionPanel {
                 visible.add(titled(property, BorderRows.title(property.name(), property.displayName(), node)));
             }
         }
-        visible.sort(java.util.Comparator.comparingInt(property -> BorderRows.rank(property.name())));
+        visible.sort(Comparator.comparingInt(property -> BorderRows.rank(property.name())));
         List<BorderRows.Type> types = List.of(BorderRows.Type.values());
         addGroup(session, BORDER, visible, typeRow("border", types.stream().map(BorderRows.Type::title).toList(),
                 types.indexOf(type), index -> border(types.get(index))));
@@ -569,7 +585,7 @@ final class InspectorPanel extends SessionPanel {
      * Картинка или шейдер, брошенные мимо своего поля, но на группу фона.
      */
     private void acceptBackground(Widget part) {
-        dev.sixik.unigui.widgets.dnd.DropController.attach(part).accepts(Assets.PAYLOAD_TYPE)
+        DropController.attach(part).accepts(Assets.PAYLOAD_TYPE)
                 .accepts(payload -> Assets.dropped(payload, GameAssets.Kind.TEXTURE).isPresent()
                         || Assets.dropped(payload, GameAssets.Kind.SHADER).isPresent())
                 .onDrop(event -> dropBackground((Assets.Ref) event.payload().data()));
@@ -585,7 +601,7 @@ final class InspectorPanel extends SessionPanel {
         EditorSession session = session().orElse(null);
         if (session == null || shown == null) return false;
         BackgroundRows.Type type = ref.kind() == GameAssets.Kind.SHADER ? BackgroundRows.Type.SHADER : BackgroundRows.Type.TEXTURE;
-        java.util.Set<String> names = names(Inspector.inspect(session.schema(), shown));
+        Set<String> names = names(Inspector.inspect(session.schema(), shown));
         if (!BackgroundRows.supported(names) || !BackgroundRows.types(names).contains(type)) return false;
         pendingBackground = null;
         return session.apply(forAll(node -> BackgroundRows.place(node, names, type,
@@ -600,7 +616,7 @@ final class InspectorPanel extends SessionPanel {
     void background(BackgroundRows.Type type) {
         EditorSession session = session().orElse(null);
         if (session == null || shown == null) return;
-        java.util.Set<String> names = names(Inspector.inspect(session.schema(), shown));
+        Set<String> names = names(Inspector.inspect(session.schema(), shown));
         pendingBackground = type;
         if (several() || BackgroundRows.of(shown) != type)
             session.apply(forAll(node -> BackgroundRows.choose(node, names, type)));
@@ -635,10 +651,10 @@ final class InspectorPanel extends SessionPanel {
      * Свойство — действие виджета, а не значение: {@code onClick}, событие вложенного компонента.
      */
     private boolean action(Inspector.PropertyView property) {
-        if (property.kind() != dev.sixik.unigui.xaml.schema.ValueKind.BINDING_OR_ACTION) return false;
+        if (property.kind() != ValueKind.BINDING_OR_ACTION) return false;
         return session().flatMap(session -> session.schema().type(shown.type()))
                 .map(type -> type.property(property.name()).orElse(null))
-                .filter(dev.sixik.unigui.xaml.schema.PropertyInfo::action).isPresent();
+                .filter(PropertyInfo::action).isPresent();
     }
 
     private List<Inspector.PropertyView> actions(Inspector.Inspection inspection) {
@@ -650,13 +666,13 @@ final class InspectorPanel extends SessionPanel {
      */
     private void nameRow(EditorSession session) {
         UiNode node = shown;
-        String name = dev.sixik.unigui.xaml.component.WidgetVariables.name(node).orElse("");
+        String name = WidgetVariables.name(node).orElse("");
         HBox row = propertyRow();
         row.spacing(6.0f);
         FlatField field = new FlatField(name, next -> rename(next)).boxed();
         field.id("inspector.name");
         field.placeholder("Name");
-        dev.sixik.unigui.widgets.interaction.Checkbox box = new dev.sixik.unigui.widgets.interaction.Checkbox();
+        Checkbox box = new Checkbox();
         box.id("inspector.variable");
         box.text("Is Variable");
         box.silentChecked(!name.isEmpty());
@@ -683,7 +699,7 @@ final class InspectorPanel extends SessionPanel {
     boolean rename(String name) {
         EditorSession session = session().orElse(null);
         if (session == null || shown == null) return false;
-        boolean done = dev.sixik.unigui.xaml.component.Renames.widget(session, shown, name);
+        boolean done = Renames.widget(session, shown, name);
         if (!done) {
             var found = session.diagnostics(EditorSession.Channel.EDIT);
             rebuild();
@@ -702,15 +718,15 @@ final class InspectorPanel extends SessionPanel {
         EditorSession session = session().orElse(null);
         if (session == null || shown == null) return false;
         UiNode root = session.document().root();
-        if (value) return rename(dev.sixik.unigui.xaml.component.WidgetVariables.freshName(root, shown));
-        String name = dev.sixik.unigui.xaml.component.WidgetVariables.name(shown).orElse("");
-        int usages = dev.sixik.unigui.xaml.component.WidgetVariables.usages(root, List.of(name)).size();
+        if (value) return rename(WidgetVariables.freshName(root, shown));
+        String name = WidgetVariables.name(shown).orElse("");
+        int usages = WidgetVariables.usages(root, List.of(name)).size();
         if (usages > 0) {
             rebuild();
             show(nameProblem, "The graph uses this widget in " + usages + (usages == 1 ? " node." : " nodes."));
             return false;
         }
-        List<String> animations = dev.sixik.unigui.xaml.animation.AnimationEdits.using(root, List.of(name));
+        List<String> animations = AnimationEdits.using(root, List.of(name));
         if (!animations.isEmpty()) {
             rebuild();
             show(nameProblem, "Animation '" + animations.get(0) + "' moves this widget.");
@@ -725,7 +741,7 @@ final class InspectorPanel extends SessionPanel {
     private void applySearch() {
         String query = search.text().trim().toLowerCase();
         for (Map.Entry<Widget, String> row : searchable.entrySet()) {
-            if (row.getKey() instanceof dev.sixik.unigui.impl.widget.WidgetBase widget) {
+            if (row.getKey() instanceof WidgetBase widget) {
                 widget.visibility(query.isEmpty() || row.getValue().contains(query)
                         ? Visibility.VISIBLE : Visibility.COLLAPSED);
             }
@@ -762,7 +778,7 @@ final class InspectorPanel extends SessionPanel {
         if (first != null) body.addChild(first);
         Map<String, Inspector.PropertyView> byName = new LinkedHashMap<>();
         for (Inspector.PropertyView property : properties) byName.put(property.name(), property);
-        java.util.Set<String> done = new java.util.HashSet<>();
+        Set<String> done = new HashSet<>();
         for (Inspector.PropertyView property : properties) {
             if (!done.add(property.name())) continue;
             // Имя привязки и кнопка ключа в половину строки не влезают: такая пара показывается двумя полными строками.
@@ -840,7 +856,7 @@ final class InspectorPanel extends SessionPanel {
      * Запись контракта, брошенная на строку, привязывается к свойству: значение к значению, событие к действию.
      */
     private void acceptDrop(HBox row, String property) {
-        dev.sixik.unigui.widgets.dnd.DropController.attach(row).accepts(ContractPanel.PAYLOAD_TYPE)
+        DropController.attach(row).accepts(ContractPanel.PAYLOAD_TYPE)
                 .onDrop(event -> dropped(event.payload().data(ComponentView.Entry.class), property));
     }
 
@@ -1036,7 +1052,7 @@ final class InspectorPanel extends SessionPanel {
             entries.add(ContextMenus.Entry.of("Promote to Variable", () -> promote(property, Promotions.Kind.VARIABLE)));
             if (Promotions.isText(session, node, property)) {
                 entries.add(ContextMenus.Entry.of("Promote to Number Variable", () -> Promotions.promote(session, node,
-                        property, Promotions.Kind.VARIABLE, dev.sixik.unigui.xaml.component.ParamType.INT)));
+                        property, Promotions.Kind.VARIABLE, ParamType.INT)));
             }
             entries.add(ContextMenus.Entry.of("Promote to Parameter", () -> promote(property, Promotions.Kind.PARAM)));
             entries.add(ContextMenus.Entry.of("Create Function", () -> createFunction(property)));
@@ -1144,7 +1160,7 @@ final class InspectorPanel extends SessionPanel {
         boolean event = action(view) && (view.valueText() == null || Promotions.raised(shown, property).isPresent());
         return (event ? eventMenu(session, property) : rowMenu(session, view, () -> {
         })).stream().map(ContextMenus.Entry::title)
-                .filter(java.util.Objects::nonNull).toList();
+                .filter(Objects::nonNull).toList();
     }
 
     /**
@@ -1379,7 +1395,7 @@ final class InspectorPanel extends SessionPanel {
     /**
      * Ставит каждому выбранному виджету своё значение одним шагом отмены.
      */
-    private void commit(EditorSession session, String name, java.util.function.Function<UiNode, String> text) {
+    private void commit(EditorSession session, String name, Function<UiNode, String> text) {
         if (shown != null) apply(session, name, forAll(node -> Edits.setProperty(node, name, text.apply(node))), true);
     }
 
@@ -1419,7 +1435,7 @@ final class InspectorPanel extends SessionPanel {
             applying = false;
         }
         // Запись могла дать виджету имя. Перестраивать поля нельзя: автор ещё печатает.
-        String given = dev.sixik.unigui.xaml.component.WidgetVariables.name(node).orElse("");
+        String given = WidgetVariables.name(node).orElse("");
         if (nameField != null && !nameField.text().equals(given)) nameField.text(given);
         if (variableBox != null) variableBox.silentChecked(!given.isEmpty());
     }

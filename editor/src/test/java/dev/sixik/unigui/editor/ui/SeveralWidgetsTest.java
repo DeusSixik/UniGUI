@@ -270,6 +270,28 @@ class SeveralWidgetsTest {
     }
 
     @Test
+    void hierarchyDropCanInsertBesideAWidgetOrMoveItIntoAContainer() {
+        session.replaceText("<StackPanel><VBox id=\"box\"/><Button id=\"two\"/><Button id=\"one\"/></StackPanel>");
+        UiNode box = node(0);
+        UiNode two = node(1);
+        UiNode one = node(2);
+        int steps = session.undoCount();
+
+        session.select(one);
+        assertTrue(UiEdits.moveAt(session, one, two, UiEdits.DropPosition.BEFORE));
+        assertEquals(List.of(box, one, two), session.document().root().children());
+        assertEquals(steps + 1, session.undoCount());
+
+        assertTrue(UiEdits.moveAt(session, one, box, UiEdits.DropPosition.INSIDE));
+        assertEquals(List.of(box, two), session.document().root().children());
+        assertSame(one, box.children().get(0));
+        assertTrue(session.undo());
+        assertEquals(List.of(box, one, two), session.document().root().children());
+        assertTrue(session.undo());
+        assertEquals(List.of(box, two, one), session.document().root().children());
+    }
+
+    @Test
     void theInspectorEditsCommonProperties() {
         session.selectAll(List.of(node(0), node(2)));
         assertNotNull(inspector("inspector.several"));
