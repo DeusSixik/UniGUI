@@ -310,6 +310,7 @@ public final class EditorIcons {
         p.line(2.2f, 5, 8, 8.2f, 13.8f, 5);
         p.line(8, 8.2f, 8, 14.2f);
     });
+
     private EditorIcons() {
     }
 

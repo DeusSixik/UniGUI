@@ -1,10 +1,13 @@
 package dev.sixik.unigui.editor.ui;
 
 import dev.sixik.unigui.api.math.MutableColor;
+import dev.sixik.unigui.api.render.UiIcon;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.ContextMenus;
 import dev.sixik.unigui.editor.EditorContext;
+import dev.sixik.unigui.editor.style.EditorIcons;
 import dev.sixik.unigui.editor.style.EditorStyles;
+import dev.sixik.unigui.editor.style.ToolButton;
 import dev.sixik.unigui.editorkit.EditorWorkspace;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.ScrollView;
@@ -14,10 +17,14 @@ import dev.sixik.unigui.widgets.interaction.Button;
 import dev.sixik.unigui.widgets.interaction.TextField;
 import dev.sixik.unigui.xaml.UiContent;
 import dev.sixik.unigui.xaml.UiNode;
+import dev.sixik.unigui.xaml.UiValue;
 import dev.sixik.unigui.xaml.component.WidgetRoot;
 import dev.sixik.unigui.xaml.edit.*;
+import dev.sixik.unigui.xaml.schema.TypeInfo;
+import dev.sixik.unigui.xaml.schema.ValueKind;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Стили документа: ключ, тип-цель и сеттеры каждого стиля из ресурсов корня (для компонента — из ресурсов его тела).
@@ -56,18 +63,18 @@ final class StylePanel extends SessionPanel {
      * Цвет ли это свойство: по схеме целевого типа, а у стиля без типа — по самой записи.
      */
     private static boolean color(EditorSession session, String target, String property, String value) {
-        var type = target.isEmpty() ? java.util.Optional.<dev.sixik.unigui.xaml.schema.TypeInfo<?>>empty()
+        var type = target.isEmpty() ? Optional.<TypeInfo<?>>empty()
                 : session.schema().type(target);
         if (type.isEmpty()) return value.startsWith("#");
         for (var info : type.get().properties()) {
-            if (info.name().equals(property)) return info.kind() == dev.sixik.unigui.xaml.schema.ValueKind.COLOR;
+            if (info.name().equals(property)) return info.kind() == ValueKind.COLOR;
         }
         return value.startsWith("#");
     }
 
     private static String keyOf(UiNode style) {
         return style.properties().stream().filter(property -> property.name().local().equals("Key"))
-                .map(property -> property.value() instanceof dev.sixik.unigui.xaml.UiValue.Literal literal
+                .map(property -> property.value() instanceof UiValue.Literal literal
                         ? literal.text().trim() : "").findFirst().orElse("");
     }
 
@@ -82,8 +89,8 @@ final class StylePanel extends SessionPanel {
     }
 
     @Override
-    public dev.sixik.unigui.api.render.UiIcon icon() {
-        return dev.sixik.unigui.editor.style.EditorIcons.STYLE;
+    public UiIcon icon() {
+        return EditorIcons.STYLE;
     }
 
     @Override
@@ -144,7 +151,7 @@ final class StylePanel extends SessionPanel {
             add.spacing(4.0f);
             newKey.layout(style -> style.flexGrow(1.0f).flexShrink(1.0f).width(10.0f).minWidth(0.0f));
             newTarget.layout(style -> style.flexGrow(1.0f).flexShrink(1.0f).width(10.0f).minWidth(0.0f));
-            Button addStyle = new dev.sixik.unigui.editor.style.ToolButton(dev.sixik.unigui.editor.style.EditorIcons.PLUS, "Add style");
+            Button addStyle = new ToolButton(EditorIcons.PLUS, "Add style");
             addStyle.id("style.add");
             addStyle.onClick(click -> addStyle(session, host));
             add.addChild(newKey);

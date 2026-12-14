@@ -125,7 +125,7 @@ final class DocumentModes {
         DESIGNER("Designer", EditorIcons.VIEWPORT),
         GRAPH("Graph", EditorIcons.GRAPH),
         FIELDS("Fields", EditorIcons.STRUCT),
-        STYLES("Styles", EditorIcons.STYLE),
+        STYLES("Styles (WIP)", EditorIcons.STYLE),
         SHADER("Shader", EditorIcons.SHADER),
         XAML("XAML", EditorIcons.CODE);
 
