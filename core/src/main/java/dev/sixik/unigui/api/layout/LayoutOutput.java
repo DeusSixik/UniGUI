@@ -1,9 +1,9 @@
-package dev.sixik.unigui.api.layout.v3;
+package dev.sixik.unigui.api.layout;
 
 import java.util.*;
 
 /**
- * Ordered set of results from a single V3 layout computation pass.
+ * Ordered set of results from one layout computation pass.
  */
 public final class LayoutOutput {
     /**
@@ -53,7 +53,7 @@ public final class LayoutOutput {
     }
 
     /**
-     * Returns layout results in tree traversal order.
+     * Returns layout results in node creation order.
      */
     public Collection<LayoutResult> orderedResults() {
         return results.values();
@@ -81,8 +81,23 @@ public final class LayoutOutput {
          */
         public Builder add(LayoutResult result) {
             if (result != null) {
+                if (results.containsKey(result.id())) {
+                    throw new IllegalArgumentException("Duplicate layout result id: " + result.id());
+                }
                 results.put(result.id(), result);
             }
+            return this;
+        }
+
+        /**
+         * Replaces an existing result while preserving its original tree order.
+         */
+        public Builder update(LayoutResult result) {
+            Objects.requireNonNull(result, "result");
+            if (!results.containsKey(result.id())) {
+                throw new IllegalArgumentException("No layout result to update for id: " + result.id());
+            }
+            results.put(result.id(), result);
             return this;
         }
 

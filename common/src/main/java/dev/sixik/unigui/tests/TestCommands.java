@@ -1155,7 +1155,7 @@ public final class TestCommands {
         breadcrumb.layout(style -> style.size(LayoutConstraints.AUTO, LayoutConstraints.AUTO).flexGrow(0).flexShrink(0.0f));
         page.addChild(section("Breadcrumb", breadcrumb));
 
-        page.addChild(layoutV3SmokeSection());
+        page.addChild(layoutEngineSmokeSection());
 
         SplitPanel split = new SplitPanel(
                 samplePane("Left Pane", "Drag the divider. Minimum sizes prevent collapse."),
@@ -1375,12 +1375,12 @@ public final class TestCommands {
         return layer;
     }
 
-    private static Box layoutV3SmokeSection() {
+    private static Box layoutEngineSmokeSection() {
         VBox smoke = new VBox();
         smoke.spacing(8.0f);
         smoke.layout(style -> style.flexGrow(0).flexShrink(0.0f));
 
-        Label hint = new Label("Layout V3 is the default layout path for these widgets.");
+        Label hint = new Label("Layout engine is the default layout path for these widgets.");
         hint.layout(style -> style.size(LayoutConstraints.AUTO, 22.0f).align(Alignment.START, Alignment.CENTER).flexGrow(1).flexShrink(1.0f));
         HBox controls = new HBox();
         controls.spacing(8.0f);
@@ -1395,7 +1395,7 @@ public final class TestCommands {
         row.addChild(smokeTile("Grow", 44.0f, 20.0f, 0.18f, 0.48f, 0.32f)
                 .layout(style -> style.flexGrow(1.0f).flexShrink(1.0f).flexBasis(SizeValue.px(44.0f))));
         row.addChild(smokeTile("End", 46.0f, 28.0f, 0.50f, 0.32f, 0.18f));
-        smoke.addChild(section("V3 LinearBox row/column", row));
+        smoke.addChild(section("Layout engine LinearBox row/column", row));
 
         WrapPanel cards = wrap();
         cards.layout(style -> style.size(LayoutConstraints.AUTO, 92.0f).flexGrow(0).flexShrink(0.0f));
@@ -1404,7 +1404,7 @@ public final class TestCommands {
         cards.addChild(smokeTile("Clamp", 82.0f, 28.0f, 0.28f, 0.52f, 0.38f));
         cards.addChild(smokeTile("Wrap", 96.0f, 28.0f, 0.55f, 0.40f, 0.22f));
         cards.addChild(smokeTile("Next line", 110.0f, 28.0f, 0.44f, 0.26f, 0.56f));
-        smoke.addChild(section("V3 WrapPanel cards", cards));
+        smoke.addChild(section("Layout engine WrapPanel cards", cards));
 
         StackPanel stack = new StackPanel();
         stack.layout(style -> style.size(LayoutConstraints.AUTO, 64.0f).flexGrow(0).flexShrink(0.0f));
@@ -1419,17 +1419,17 @@ public final class TestCommands {
                 .height(24.0f));
         stack.addChild(base);
         stack.addChild(overlay);
-        smoke.addChild(section("V3 StackPanel overlay", stack));
+        smoke.addChild(section("Layout engine StackPanel overlay", stack));
 
         SplitPanel split = new SplitPanel(
-                samplePane("First pane", "Pane slots are V3 flex items."),
+                samplePane("First pane", "Pane slots are flex items."),
                 samplePane("Second pane", "Splitter is an absolute handle over the gap."));
         split.splitRatio(0.42f)
                 .splitterThickness(6.0f)
                 .minFirstSize(90.0f)
                 .minSecondSize(110.0f);
         split.layout(style -> style.size(LayoutConstraints.AUTO, 76.0f).flexGrow(0).flexShrink(0.0f));
-        smoke.addChild(section("V3 SplitPanel panes", split));
+        smoke.addChild(section("Layout engine SplitPanel panes", split));
 
         VBox nestedPanels = new VBox();
         nestedPanels.spacing(5.0f);
@@ -1450,7 +1450,7 @@ public final class TestCommands {
                 .layout(style -> style.widthPercent(100.0f).minWidth(90.0f).height(14.0f)));
         nestedPanels.addChild(nestedRow);
         nestedPanels.addChild(nestedColumn);
-        smoke.addChild(section("V3 nested panels percent/min/max", nestedPanels));
+        smoke.addChild(section("Layout engine nested panels percent/min/max", nestedPanels));
 
         StackPanel edgeCanvas = new StackPanel();
         edgeCanvas.layout(style -> style.size(LayoutConstraints.AUTO, 72.0f).flexGrow(0).flexShrink(0.0f));
@@ -1528,7 +1528,7 @@ public final class TestCommands {
         clippedScroll.layout(style -> style.size(LayoutConstraints.AUTO, 58.0f).flexGrow(0).flexShrink(0.0f));
         smoke.addChild(section("Overlay smoke: dropdown in clipped scroll", clippedScroll));
 
-        return section("Layout V3 Smoke", smoke);
+        return section("Layout engine Smoke", smoke);
     }
 
     private static VBox dataPage() {

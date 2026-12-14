@@ -1,7 +1,6 @@
-package dev.sixik.unigui.impl.layout.v3;
+package dev.sixik.unigui.impl.layout.engine;
 
 import dev.sixik.unigui.api.layout.*;
-import dev.sixik.unigui.api.layout.v3.*;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Visibility;
@@ -14,14 +13,14 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * V3-адаптер миграции для слотов панелей SplitPanel и абсолютной ручки разделителя.
+ * Computes the two {@code SplitPanel} slots and absolute splitter handle.
  */
-public final class LayoutV3SplitAdapter {
+public final class SplitLayoutAdapter {
     private static final LayoutNodeId FIRST_ID = LayoutNodeId.of("first");
     private static final LayoutNodeId SECOND_ID = LayoutNodeId.of("second");
     private static final LayoutNodeId SPLITTER_ID = LayoutNodeId.of("splitter");
 
-    private LayoutV3SplitAdapter() {
+    private SplitLayoutAdapter() {
     }
 
     public static void measure(Widget first,
@@ -29,20 +28,22 @@ public final class LayoutV3SplitAdapter {
                                Splitter splitter,
                                float width,
                                float height,
+                               float scale,
                                Orientation orientation,
                                float splitRatio,
                                float splitterThickness,
                                float minFirstSize,
                                float minSecondSize) {
         LayoutBuild build = build(first, second, splitter, width, height,
-                orientation, splitRatio, splitterThickness, minFirstSize, minSecondSize);
-        WebLayoutEngine.INSTANCE.compute(build.root(), LayoutInput.of(width, height));
+                scale, orientation, splitRatio, splitterThickness, minFirstSize, minSecondSize);
+        DefaultLayoutEngine.INSTANCE.compute(build.root(), LayoutInput.of(width, height, scale));
     }
 
     public static void arrange(Widget first,
                                Widget second,
                                Splitter splitter,
                                RectView bounds,
+                               float scale,
                                Orientation orientation,
                                float splitRatio,
                                float splitterThickness,
@@ -52,10 +53,10 @@ public final class LayoutV3SplitAdapter {
             return;
         }
         LayoutBuild build = build(first, second, splitter, bounds.width(), bounds.height(),
-                orientation, splitRatio, splitterThickness, minFirstSize, minSecondSize);
-        LayoutOutput output = WebLayoutEngine.INSTANCE.compute(
+                scale, orientation, splitRatio, splitterThickness, minFirstSize, minSecondSize);
+        LayoutOutput output = DefaultLayoutEngine.INSTANCE.compute(
                 build.root(),
-                LayoutInput.of(bounds.width(), bounds.height()));
+                LayoutInput.of(bounds.width(), bounds.height(), scale));
         applySlotResults(output, build.widgets(), bounds);
     }
 
@@ -64,6 +65,7 @@ public final class LayoutV3SplitAdapter {
                                      Splitter splitter,
                                      float width,
                                      float height,
+                                     float scale,
                                      Orientation orientation,
                                      float splitRatio,
                                      float splitterThickness,
@@ -82,9 +84,9 @@ public final class LayoutV3SplitAdapter {
         LayoutNode.Builder root = LayoutNode.builder("root")
                 .debugName("SplitPanel")
                 .style(rootStyle)
-                .child(slotNode(FIRST_ID, "SplitPanel.first", first, normalized, sizes.firstSize()))
-                .child(slotNode(SECOND_ID, "SplitPanel.second", second, normalized, sizes.secondSize()))
-                .child(splitterNode(splitter, normalized, sizes.firstSize(), splitterThickness));
+                .child(slotNode(FIRST_ID, "SplitPanel.first", first, normalized, sizes.firstSize(), scale))
+                .child(slotNode(SECOND_ID, "SplitPanel.second", second, normalized, sizes.secondSize(), scale))
+                .child(splitterNode(splitter, normalized, sizes.firstSize(), splitterThickness, scale));
 
         Map<LayoutNodeId, Widget> widgets = new LinkedHashMap<>();
         if (visible(first)) {
@@ -103,13 +105,14 @@ public final class LayoutV3SplitAdapter {
                                        String debugName,
                                        Widget widget,
                                        Orientation orientation,
-                                       float mainSize) {
+                                       float mainSize,
+                                       float scale) {
         LayoutNode.Builder builder = LayoutNode.builder(id)
                 .debugName(debugName)
                 .style(slotStyle(orientation, mainSize));
         if (visible(widget)) {
             builder.measure(context -> {
-                widget.measure(context);
+                widget.measure(new LayoutContext(context.availableWidth(), context.availableHeight(), scale));
                 return widget.desiredSize();
             });
         }
@@ -119,7 +122,8 @@ public final class LayoutV3SplitAdapter {
     private static LayoutNode splitterNode(Splitter splitter,
                                            Orientation orientation,
                                            float firstSize,
-                                           float splitterThickness) {
+                                           float splitterThickness,
+                                           float scale) {
         LayoutNode.Builder builder = LayoutNode.builder(SPLITTER_ID)
                 .debugName("Splitter")
                 .style(splitterStyle(orientation, firstSize, splitterThickness));
@@ -127,7 +131,8 @@ public final class LayoutV3SplitAdapter {
             builder.measure(context -> {
                 splitter.measure(new LayoutContext(
                         orientation == Orientation.HORIZONTAL ? splitterThickness : context.availableWidth(),
-                        orientation == Orientation.HORIZONTAL ? context.availableHeight() : splitterThickness));
+                        orientation == Orientation.HORIZONTAL ? context.availableHeight() : splitterThickness,
+                        scale));
                 return splitter.desiredSize();
             });
         }

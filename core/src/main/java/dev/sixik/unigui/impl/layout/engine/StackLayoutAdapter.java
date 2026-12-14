@@ -1,4 +1,4 @@
-package dev.sixik.unigui.impl.layout.v3;
+package dev.sixik.unigui.impl.layout.engine;
 
 import dev.sixik.unigui.api.layout.EdgeInsets;
 import dev.sixik.unigui.api.layout.LayoutContext;
@@ -14,10 +14,10 @@ import dev.sixik.unigui.impl.layout.SlotLayout;
 import java.util.List;
 
 /**
- * V3-адаптер миграции для семантики оверлей-стека StackPanel.
+ * Measures and arranges overlay children in {@code StackPanel}.
  */
-public final class LayoutV3StackAdapter {
-    private LayoutV3StackAdapter() {
+public final class StackLayoutAdapter {
+    private StackLayoutAdapter() {
     }
 
     public static LayoutSize measure(List<Widget> children, LayoutContext context, LayoutStyle containerStyle) {
@@ -27,7 +27,8 @@ public final class LayoutV3StackAdapter {
         float availableHeight = context == null ? Float.POSITIVE_INFINITY : context.availableHeight();
         LayoutContext childContext = new LayoutContext(
                 subtractAvailable(availableWidth, padding.horizontal()),
-                subtractAvailable(availableHeight, padding.vertical()));
+                subtractAvailable(availableHeight, padding.vertical()),
+                context == null ? 1.0f : context.scale());
 
         float desiredWidth = 0.0f;
         float desiredHeight = 0.0f;

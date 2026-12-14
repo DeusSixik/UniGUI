@@ -1033,7 +1033,8 @@ public final class DockingRoot extends Box {
         applyQueuedMutations();
         float width = finiteOr(context == null ? Float.NaN : context.availableWidth(), DEFAULT_WIDTH);
         float height = finiteOr(context == null ? Float.NaN : context.availableHeight(), DEFAULT_HEIGHT);
-        measureSelectedContents(rootNode(), new LayoutContext(width, Math.max(0.0f, height - tabHeight)));
+        measureSelectedContents(rootNode(), new LayoutContext(width,
+                Math.max(0.0f, height - tabHeight), context == null ? 1.0f : context.scale()));
         setDesiredSize(resolveDesiredSize(context, width, height));
     }
 

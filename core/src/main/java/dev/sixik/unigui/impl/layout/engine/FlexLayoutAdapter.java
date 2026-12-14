@@ -1,4 +1,4 @@
-package dev.sixik.unigui.impl.layout.v3;
+package dev.sixik.unigui.impl.layout.engine;
 
 import dev.sixik.unigui.api.layout.*;
 import dev.sixik.unigui.api.math.RectView;
@@ -10,12 +10,12 @@ import java.util.List;
 /**
  * Производственный адаптер для мигрированных flex-контейнеров.
  *
- * <p>Нейтральный к бэкенду путь LayoutNode/Taffy по-прежнему покрыт LayoutV3SelfTest, но живой
+ * <p>Нейтральный к бэкенду путь LayoutNode/Taffy по-прежнему покрыт LayoutEngineSelfTest, но живой
  * путь виджетов использует специализированный flex-решатель, чтобы не перестраивать деревья узлов, карты и объекты
  * вывода на каждый кадр Minecraft.</p>
  */
-public final class LayoutV3FlexAdapter {
-    private LayoutV3FlexAdapter() {
+public final class FlexLayoutAdapter {
+    private FlexLayoutAdapter() {
     }
 
     public static LayoutSize measure(List<Widget> children,
@@ -34,7 +34,8 @@ public final class LayoutV3FlexAdapter {
                                FlexWrap wrap,
                                float rowGap,
                                float columnGap,
-                               LayoutStyle containerStyle) {
-        FlexLayoutEngine.arrange(children, bounds, direction, wrap, rowGap, columnGap, containerStyle);
+                               LayoutStyle containerStyle,
+                               float scale) {
+        FlexLayoutEngine.arrange(children, bounds, direction, wrap, rowGap, columnGap, containerStyle, scale);
     }
 }

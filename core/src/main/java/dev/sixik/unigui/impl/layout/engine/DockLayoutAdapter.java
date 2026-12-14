@@ -1,12 +1,12 @@
-package dev.sixik.unigui.impl.layout.v3;
+package dev.sixik.unigui.impl.layout.engine;
 
 import dev.sixik.unigui.api.layout.EdgeInsets;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.layout.LayoutSize;
 import dev.sixik.unigui.api.layout.LayoutStyle;
-import dev.sixik.unigui.api.layout.v3.LayoutNodeId;
-import dev.sixik.unigui.api.layout.v3.LayoutOutput;
-import dev.sixik.unigui.api.layout.v3.LayoutResult;
+import dev.sixik.unigui.api.layout.LayoutNodeId;
+import dev.sixik.unigui.api.layout.LayoutOutput;
+import dev.sixik.unigui.api.layout.LayoutResult;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Visibility;
@@ -22,12 +22,12 @@ import java.util.Map;
 import java.util.function.Function;
 
 /**
- * V3-адаптер миграции для последовательного алгоритма стыковки по краям DockPanel.
+ * Computes sequential edge docking for {@code DockPanel} children.
  */
-public final class LayoutV3DockAdapter {
+public final class DockLayoutAdapter {
     private static final LayoutNodeId ROOT_ID = LayoutNodeId.of("root");
 
-    private LayoutV3DockAdapter() {
+    private DockLayoutAdapter() {
     }
 
     public static LayoutSize measure(List<Widget> children,
@@ -41,7 +41,8 @@ public final class LayoutV3DockAdapter {
                 ? null
                 : new LayoutContext(
                 subtractAvailable(context.availableWidth(), padding.horizontal()),
-                subtractAvailable(context.availableHeight(), padding.vertical()));
+                subtractAvailable(context.availableHeight(), padding.vertical()),
+                context.scale());
 
         List<Widget> snapshot = visibleLayoutChildren(children);
         measureAbsoluteChildren(children, childContext);

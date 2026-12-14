@@ -6,7 +6,7 @@ import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.layout.LayoutSize;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Visibility;
-import dev.sixik.unigui.impl.layout.v3.LayoutV3FlexAdapter;
+import dev.sixik.unigui.impl.layout.engine.FlexLayoutAdapter;
 import dev.sixik.unigui.xaml.XamlWidget;
 
 /**
@@ -48,6 +48,7 @@ import dev.sixik.unigui.xaml.XamlWidget;
 @XamlWidget("FlexBox")
 public final class FlexBox extends PanelWidget {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.FLEX_BOX;
+    private float measuredScale = 1.0f;
 
     @WikiMethod(order = 10, title = "<key:flex.box.method.ctor.title>", summary = "<key:flex.box.method.ctor.summary>")
     @AiDoc(section = "Lifecycle", sectionOrder = 10, order = 10, summary = "Creates an unconstrained FlexBox with ROW direction.")
@@ -62,8 +63,9 @@ public final class FlexBox extends PanelWidget {
             return;
         }
         applyQueuedMutations();
+        measuredScale = context == null ? 1.0f : context.scale();
         var style = layoutStyle();
-        LayoutSize measured = LayoutV3FlexAdapter.measure(children(), context,
+        LayoutSize measured = FlexLayoutAdapter.measure(children(), context,
                 style.flexDirection(), style.flexWrap(), style.rowGap(), style.columnGap(), style);
         setDesiredSize(resolveDesiredSize(context, measured.width(), measured.height()));
     }
@@ -74,7 +76,7 @@ public final class FlexBox extends PanelWidget {
         if (visibility() == Visibility.COLLAPSED) return;
         applyQueuedMutations();
         var style = layoutStyle();
-        LayoutV3FlexAdapter.arrange(children(), bounds,
-                style.flexDirection(), style.flexWrap(), style.rowGap(), style.columnGap(), style);
+        FlexLayoutAdapter.arrange(children(), bounds,
+                style.flexDirection(), style.flexWrap(), style.rowGap(), style.columnGap(), style, measuredScale);
     }
 }

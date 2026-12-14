@@ -3,7 +3,7 @@ package dev.sixik.unigui.api.layout;
 import dev.sixik.unigui.api.docs.AiDoc;
 
 /**
- * V2 flex layout alignment used by {@code alignItems} and {@code alignSelf}.
+ * Flex alignment used by {@code alignItems} and {@code alignSelf}.
  */
 @AiDoc(
         summary = "Cross-axis alignment for flex and grid containers (`alignItems`) and individual children (`alignSelf`).",

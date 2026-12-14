@@ -57,6 +57,7 @@ public class Breadcrumb extends PanelWidget {
     private final List<Button> itemButtons = new ObjectArrayList<>();
     private String separator = "\u203A";
     private int selectedIndex = -1;
+    private float layoutScale = 1.0f;
 
     @AiDoc(summary = "Constructs an empty Breadcrumb navigation bar.")
     @WikiMethod(summary = "<key:breadcrumb.method.ctorDefault>")
@@ -338,6 +339,12 @@ public class Breadcrumb extends PanelWidget {
         return on(SelectionChangedEvent.TYPE, listener);
     }
 
+    @Override
+    public void measure(LayoutContext context) {
+        layoutScale = context == null ? 1.0f : context.scale();
+        super.measure(context);
+    }
+
     private void rebuild() {
         host.clearChildren();
         itemButtons.clear();
@@ -366,7 +373,7 @@ public class Breadcrumb extends PanelWidget {
 
     private void arrangeHostIfReady() {
         if (layoutBounds().width() <= 0.0f || layoutBounds().height() <= 0.0f) return;
-        host.measure(new LayoutContext(layoutBounds().width(), layoutBounds().height()));
+        host.measure(new LayoutContext(layoutBounds().width(), layoutBounds().height(), layoutScale));
         host.arrange(layoutBounds());
     }
 

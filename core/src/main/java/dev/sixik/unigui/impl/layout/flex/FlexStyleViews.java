@@ -1,7 +1,7 @@
 package dev.sixik.unigui.impl.layout.flex;
 
 import dev.sixik.unigui.api.layout.*;
-import dev.sixik.unigui.api.layout.v3.LayoutStyleSnapshot;
+import dev.sixik.unigui.api.layout.LayoutStyleSnapshot;
 
 /**
  * Фабрики {@link FlexStyleView} для изменяемой модели стилей и модели снапшотов.

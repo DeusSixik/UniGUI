@@ -1,7 +1,7 @@
-package dev.sixik.unigui.impl.layout.v3;
+package dev.sixik.unigui.impl.layout.engine;
 
-import dev.sixik.unigui.api.layout.v3.LayoutNodeId;
-import dev.sixik.unigui.api.layout.v3.LayoutResult;
+import dev.sixik.unigui.api.layout.LayoutNodeId;
+import dev.sixik.unigui.api.layout.LayoutResult;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.impl.layout.AbsoluteLayoutEngine;
@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Нейтральный к бэкенду резолвер для оверлей-порталов Layout V3.
+ * Нейтральный к бэкенду резолвер для оверлей-порталов Layout engine.
  *
  * <p>Резолвер намеренно не мутирует виджеты. Он преобразует список якорных
  * запросов оверлея в синтетические результаты раскладки порталов с явным

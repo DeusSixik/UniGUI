@@ -331,6 +331,18 @@ public interface Widget extends EventEmitter {
     }
 
     /**
+     * Measures minimum content size with the platform scale from the current layout pass.
+     *
+     * @param context layout constraints and platform scale
+     * @return minimum content size
+     */
+    default LayoutSize minContentSize(LayoutContext context) {
+        float scale = context == null ? 1.0f : context.scale();
+        measure(new LayoutContext(0.0f, Float.POSITIVE_INFINITY, scale));
+        return desiredSize();
+    }
+
+    /**
      * Measures the maximum content size (without line wrapping or shrinking).
      *
      * <p>Calling this overwrites {@link #desiredSize()}, so a regular {@code measure} pass is
@@ -340,6 +352,18 @@ public interface Widget extends EventEmitter {
      */
     default LayoutSize maxContentSize() {
         measure(new LayoutContext(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY));
+        return desiredSize();
+    }
+
+    /**
+     * Measures maximum content size with the platform scale from the current layout pass.
+     *
+     * @param context layout constraints and platform scale
+     * @return maximum content size
+     */
+    default LayoutSize maxContentSize(LayoutContext context) {
+        float scale = context == null ? 1.0f : context.scale();
+        measure(new LayoutContext(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY, scale));
         return desiredSize();
     }
 

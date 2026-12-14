@@ -1,9 +1,9 @@
-package dev.sixik.unigui.impl.layout.v3;
+package dev.sixik.unigui.impl.layout.engine;
 
-import dev.sixik.unigui.api.layout.v3.LayoutNode;
-import dev.sixik.unigui.api.layout.v3.LayoutNodeId;
-import dev.sixik.unigui.api.layout.v3.LayoutStyleMapper;
-import dev.sixik.unigui.api.layout.v3.LayoutStyleSnapshot;
+import dev.sixik.unigui.api.layout.LayoutNode;
+import dev.sixik.unigui.api.layout.LayoutNodeId;
+import dev.sixik.unigui.api.layout.LayoutStyleMapper;
+import dev.sixik.unigui.api.layout.LayoutStyleSnapshot;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.layout.flex.FlexSolver;
@@ -13,7 +13,7 @@ import dev.sixik.unigui.impl.widget.WidgetBase;
 import java.util.Objects;
 
 /**
- * Преобразует текущее дерево виджетов в нейтральное к бэкенду дерево Layout V3.
+ * Преобразует текущее дерево виджетов в нейтральное к бэкенду дерево Layout engine.
  */
 public final class LayoutTreeBuilder {
     public LayoutNode build(Widget root) {

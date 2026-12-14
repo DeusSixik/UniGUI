@@ -2748,7 +2748,7 @@ public final class LayoutStyle {
      *
      * @param fallback values for unsupported and percentage fields
      * @return legacy representation of the current layout style
-     * @deprecated use {@code LayoutStyle} or V3 snapshots directly;
+     * @deprecated use {@code LayoutStyle} or immutable layout snapshots directly;
      * kept for backward compatibility
      */
     @Deprecated(forRemoval = false)

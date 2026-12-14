@@ -1,14 +1,14 @@
-package dev.sixik.unigui.impl.layout.v3;
+package dev.sixik.unigui.impl.layout.engine;
 
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.layout.LayoutSize;
 import dev.sixik.unigui.api.widget.Widget;
 
 /**
- * V3-адаптер миграции для измерения вьюпорта/экстента контента ScrollView.
+ * Measures the content extent of a {@code ScrollView}.
  */
-public final class LayoutV3ScrollAdapter {
-    private LayoutV3ScrollAdapter() {
+public final class ScrollLayoutAdapter {
+    private ScrollLayoutAdapter() {
     }
 
     /**
@@ -35,7 +35,8 @@ public final class LayoutV3ScrollAdapter {
         float availableHeight = context == null ? Float.POSITIVE_INFINITY : context.availableHeight();
         LayoutContext contentContext = new LayoutContext(
                 horizontalScrolling ? Float.POSITIVE_INFINITY : availableWidth,
-                verticalScrolling ? Float.POSITIVE_INFINITY : availableHeight);
+                verticalScrolling ? Float.POSITIVE_INFINITY : availableHeight,
+                context == null ? 1.0f : context.scale());
         content.measure(contentContext);
         LayoutSize measured = content.desiredSize();
         return new Extent(measured.width(), measured.height());

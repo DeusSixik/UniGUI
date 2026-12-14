@@ -7,7 +7,7 @@ import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.layout.SlotLayout;
-import dev.sixik.unigui.impl.layout.v3.LayoutV3GridAdapter;
+import dev.sixik.unigui.impl.layout.engine.GridLayoutAdapter;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
 
@@ -321,7 +321,7 @@ public final class GridBox extends PanelWidget {
         applyQueuedMutations();
 
         float available = context == null ? Float.POSITIVE_INFINITY : context.availableWidth();
-        LayoutSize measured = LayoutV3GridAdapter.measure(
+        LayoutSize measured = GridLayoutAdapter.measure(
                 children(), effectiveColumns(available), horizontalSpacing, verticalSpacing, context, layoutStyle());
         setDesiredSize(resolveDesiredSize(context, measured.width(), measured.height()));
     }
@@ -331,7 +331,7 @@ public final class GridBox extends PanelWidget {
         mutableLayoutBounds().set(bounds);
         if (visibility() == Visibility.COLLAPSED) return;
         applyQueuedMutations();
-        LayoutV3GridAdapter.arrange(children(), effectiveColumns(bounds.width()), horizontalSpacing, verticalSpacing, bounds, layoutStyle());
+        GridLayoutAdapter.arrange(children(), effectiveColumns(bounds.width()), horizontalSpacing, verticalSpacing, bounds, layoutStyle());
     }
 
     private int effectiveColumns(float outerWidth) {

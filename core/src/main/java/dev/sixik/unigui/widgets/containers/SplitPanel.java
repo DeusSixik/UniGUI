@@ -9,7 +9,7 @@ import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.impl.layout.v3.LayoutV3SplitAdapter;
+import dev.sixik.unigui.impl.layout.engine.SplitLayoutAdapter;
 import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
@@ -75,6 +75,7 @@ public class SplitPanel extends PanelWidget {
     private Widget second;
     private Orientation orientation = Orientation.HORIZONTAL;
     private float splitRatio = 0.5f;
+    private float layoutScale = 1.0f;
     private float splitterThickness = 5.0f;
     private float minFirstSize = 32.0f;
     private float minSecondSize = 32.0f;
@@ -401,9 +402,11 @@ public class SplitPanel extends PanelWidget {
         float fallbackHeight = orientation == Orientation.HORIZONTAL ? 120.0f : 160.0f;
         float width = finiteOr(context == null ? Float.NaN : context.availableWidth(), fallbackWidth);
         float height = finiteOr(context == null ? Float.NaN : context.availableHeight(), fallbackHeight);
+        layoutScale = context == null ? 1.0f : context.scale();
         LayoutSize desired = resolveDesiredSize(context, width, height);
-        LayoutV3SplitAdapter.measure(first, second, splitter,
+        SplitLayoutAdapter.measure(first, second, splitter,
                 desired.width(), desired.height(),
+                layoutScale,
                 orientation, splitRatio, splitterThickness, minFirstSize, minSecondSize);
         setDesiredSize(desired);
     }
@@ -413,7 +416,7 @@ public class SplitPanel extends PanelWidget {
         mutableLayoutBounds().set(bounds);
         if (visibility() == Visibility.COLLAPSED) return;
         applyQueuedMutations();
-        LayoutV3SplitAdapter.arrange(first, second, splitter, bounds,
+        SplitLayoutAdapter.arrange(first, second, splitter, bounds, layoutScale,
                 orientation, splitRatio, splitterThickness, minFirstSize, minSecondSize);
     }
 

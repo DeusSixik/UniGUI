@@ -4,7 +4,7 @@ import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.layout.LayoutSize;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Visibility;
-import dev.sixik.unigui.impl.layout.v3.LayoutV3StackAdapter;
+import dev.sixik.unigui.impl.layout.engine.StackLayoutAdapter;
 import dev.sixik.unigui.widgets.containers.PanelWidget;
 import dev.sixik.unigui.xaml.schema.Template;
 
@@ -35,7 +35,7 @@ public final class TemplateItem extends PanelWidget {
             return;
         }
         applyQueuedMutations();
-        LayoutSize measured = LayoutV3StackAdapter.measure(children(), context, layoutStyle());
+        LayoutSize measured = StackLayoutAdapter.measure(children(), context, layoutStyle());
         setDesiredSize(resolveDesiredSize(context, measured.width(), measured.height()));
     }
 
@@ -44,7 +44,7 @@ public final class TemplateItem extends PanelWidget {
         mutableLayoutBounds().set(bounds);
         if (visibility() == Visibility.COLLAPSED) return;
         applyQueuedMutations();
-        LayoutV3StackAdapter.arrange(children(), bounds, layoutStyle());
+        StackLayoutAdapter.arrange(children(), bounds, layoutStyle());
     }
 
     @Override

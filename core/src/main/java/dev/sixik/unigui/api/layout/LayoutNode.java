@@ -1,4 +1,4 @@
-package dev.sixik.unigui.api.layout.v3;
+package dev.sixik.unigui.api.layout;
 
 import dev.sixik.unigui.api.layout.LayoutConstraints;
 import dev.sixik.unigui.api.layout.LayoutSize;
@@ -6,11 +6,13 @@ import dev.sixik.unigui.api.layout.LayoutStyle;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
- * Immutable V3 layout tree node.
+ * Immutable node in a layout input tree.
  */
 public final class LayoutNode {
     /**
@@ -59,7 +61,21 @@ public final class LayoutNode {
         this.baseline = builder.baseline;
         this.minContentSize = builder.minContentSize;
         this.maxContentSize = builder.maxContentSize;
+        validateChildren(builder.children);
         this.children = List.copyOf(builder.children);
+    }
+
+    private static void validateChildren(List<LayoutNode> children) {
+        Set<LayoutNodeId> ids = new HashSet<>();
+        Set<LayoutNode> identities = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (LayoutNode child : children) {
+            if (!ids.add(child.id())) {
+                throw new IllegalArgumentException("Duplicate child layout node id: " + child.id());
+            }
+            if (!identities.add(child)) {
+                throw new IllegalArgumentException("Layout node is attached more than once: " + child.id());
+            }
+        }
     }
 
     /**
@@ -74,6 +90,36 @@ public final class LayoutNode {
      */
     public static Builder builder(LayoutNodeId id) {
         return new Builder(id);
+    }
+
+    /**
+     * Validates that every node in the tree has a unique identifier and a single parent.
+     *
+     * @param root tree root
+     */
+    public static void validateTree(LayoutNode root) {
+        Objects.requireNonNull(root, "root");
+        validateTree(root, root.id().value(), new java.util.HashMap<>(),
+                java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
+    }
+
+    private static void validateTree(LayoutNode node,
+                                     String path,
+                                     java.util.Map<LayoutNodeId, String> paths,
+                                     java.util.Set<LayoutNode> visited) {
+        Objects.requireNonNull(node, "node");
+        if (!visited.add(node)) {
+            throw new IllegalArgumentException("Layout node is attached more than once at " + path);
+        }
+        String previous = paths.putIfAbsent(node.id(), path);
+        if (previous != null) {
+            throw new IllegalArgumentException("Duplicate layout node id " + node.id()
+                    + " at " + previous + " and " + path);
+        }
+        for (int index = 0; index < node.children().size(); index++) {
+            LayoutNode child = node.children().get(index);
+            validateTree(child, path + "/" + index + ":" + child.id().value(), paths, visited);
+        }
     }
 
     /**

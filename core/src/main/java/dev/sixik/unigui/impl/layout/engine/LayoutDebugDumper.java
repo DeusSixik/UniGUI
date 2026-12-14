@@ -1,13 +1,13 @@
-package dev.sixik.unigui.impl.layout.v3;
+package dev.sixik.unigui.impl.layout.engine;
 
-import dev.sixik.unigui.api.layout.v3.LayoutNode;
-import dev.sixik.unigui.api.layout.v3.LayoutOutput;
-import dev.sixik.unigui.api.layout.v3.LayoutResult;
+import dev.sixik.unigui.api.layout.LayoutNode;
+import dev.sixik.unigui.api.layout.LayoutOutput;
+import dev.sixik.unigui.api.layout.LayoutResult;
 
 import java.util.Locale;
 
 /**
- * Помощник стабильного текстового дампа для снапшот-тестов Layout V3.
+ * Помощник стабильного текстового дампа для снапшот-тестов Layout engine.
  */
 public final class LayoutDebugDumper {
     private LayoutDebugDumper() {

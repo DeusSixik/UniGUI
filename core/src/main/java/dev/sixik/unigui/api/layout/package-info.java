@@ -1,10 +1,9 @@
 /**
- * Public V2 layout contracts.
+ * Public layout contracts for widget measurement, positioning, and container rules.
  *
  * <p>New code should configure widgets via {@code widget.layout(style -> ...)}.
- * Legacy helpers {@code preferredSize}, {@code minSize}, {@code maxSize},
- * {@code margin}, {@code align}, and {@code grow} remain supported as narrow
- * convenience methods and do not replace the remaining V2 layout properties.</p>
+ * The older {@code LayoutConstraints} and widget helper methods remain available for
+ * existing integrations.</p>
  *
  * <pre>{@code
  * VBox content = new VBox();

@@ -2498,7 +2498,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         // Measure children in world-space (unscaled) so their preferred sizes
         // are stable across zoom levels.
         LayoutContext childContext = new LayoutContext(
-                Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY);
+                Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY, context == null ? 1.0f : context.scale());
         for (NodeGraphItem item : itemSnapshot()) {
             if (!item.visible()) continue;
             if (item.modular()) {

@@ -72,7 +72,8 @@ public final class AbsoluteLayoutEngine {
         EdgeInsets padding = style.padding();
         return new LayoutContext(
                 subtractAvailable(context.availableWidth(), padding.horizontal()),
-                subtractAvailable(context.availableHeight(), padding.vertical()));
+                subtractAvailable(context.availableHeight(), padding.vertical()),
+                context.scale());
     }
 
     public static MutableRect resolveRect(Widget child, RectView hostBounds) {

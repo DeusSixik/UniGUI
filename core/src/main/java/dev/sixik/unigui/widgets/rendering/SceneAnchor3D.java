@@ -61,7 +61,7 @@ public final class SceneAnchor3D extends WidgetBase implements HitTestChildrenOn
     /**
      * Layout constraints for measuring the anchored widget at its own desired size.
      */
-    private static final LayoutContext UNBOUNDED = new LayoutContext(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY);
+    private float layoutScale = 1.0f;
 
     /**
      * Attached UI widget.
@@ -286,8 +286,13 @@ public final class SceneAnchor3D extends WidgetBase implements HitTestChildrenOn
      */
     @Override
     public void measure(LayoutContext context) {
-        widget.measure(UNBOUNDED);
+        layoutScale = context == null ? 1.0f : context.scale();
+        widget.measure(unboundedContext());
         setDesiredSize(widget.desiredSize());
+    }
+
+    private LayoutContext unboundedContext() {
+        return new LayoutContext(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY, layoutScale);
     }
 
     /**
@@ -325,7 +330,7 @@ public final class SceneAnchor3D extends WidgetBase implements HitTestChildrenOn
      */
     void projectAt(float x, float y) {
         boolean needsLayout = InvalidationFlags.has(subtreeInvalidationFlags(), InvalidationFlags.LAYOUT);
-        if (needsLayout || !projected) measure(UNBOUNDED);
+        if (needsLayout || !projected) measure(unboundedContext());
         float width = desiredSize().width();
         float height = desiredSize().height();
         float left = x - width * pivotX + offsetX;
