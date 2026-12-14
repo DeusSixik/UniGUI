@@ -13,9 +13,11 @@ import dev.sixik.unigui.api.layout.LayoutSize;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.math.Transform;
 import dev.sixik.unigui.api.render.RenderContext;
+import dev.sixik.unigui.api.schema.WidgetSchema;
 import dev.sixik.unigui.api.style.MutableStyle;
 import dev.sixik.unigui.api.style.Style;
 import dev.sixik.unigui.xaml.UiDiagnostic;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -671,5 +673,19 @@ public interface Widget extends EventEmitter {
             title = "<key:widget.method.dispose.title>", summary = "<key:widget.method.dispose.summary>")
     @AiDoc(section = "Lifecycle", sectionOrder = 50, order = 70, summary = "Releases widget-owned resources prior to removal.")
     default void dispose() {
+    }
+
+    /**
+     * {@link dev.sixik.unigui.api.schema.WidgetSchemaTypes}
+     */
+    default @NotNull WidgetSchema.ResultData saveWidget(@NotNull WidgetSchema schema) {
+        return schema.save(this);
+    }
+
+    /**
+     * {@link dev.sixik.unigui.api.schema.WidgetSchemaTypes}
+     */
+    static @NotNull Widget loadWidget(@NotNull Object input, @NotNull WidgetSchema schema) {
+        return schema.load(input);
     }
 }

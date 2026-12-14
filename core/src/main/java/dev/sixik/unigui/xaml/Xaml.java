@@ -2,13 +2,17 @@ package dev.sixik.unigui.xaml;
 
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.containers.ScrollView;
+import dev.sixik.unigui.xaml.component.Component;
+import dev.sixik.unigui.xaml.component.Components;
 import dev.sixik.unigui.xaml.format.Baml;
+import dev.sixik.unigui.xaml.format.XamlFormat;
 import dev.sixik.unigui.xaml.load.LoadOptions;
 import dev.sixik.unigui.xaml.load.LoadedScreen;
 import dev.sixik.unigui.xaml.load.XamlLoadException;
 import dev.sixik.unigui.xaml.load.XamlLoader;
 import dev.sixik.unigui.xaml.schema.Schema;
 import dev.sixik.unigui.xaml.schema.SchemaContributions;
+import dev.sixik.unigui.xaml.snapshot.Snapshotter;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -60,14 +64,14 @@ public final class Xaml {
     }
 
     /**
-     * Возвращает зарегистрированный компонент (см. {@link dev.sixik.unigui.xaml.component.Components}).
+     * Возвращает зарегистрированный компонент (см. {@link Components}).
      *
      * @param id идентификатор регистрации, например {@code mymod:product_card}
      * @return компонент, из которого создаются экземпляры
      * @throws IllegalArgumentException если компонент не зарегистрирован
      */
-    public static dev.sixik.unigui.xaml.component.Component component(String id) {
-        return dev.sixik.unigui.xaml.component.Components.get(id);
+    public static Component component(String id) {
+        return Components.get(id);
     }
 
     /**
@@ -302,14 +306,14 @@ public final class Xaml {
     }
 
     /**
-     * Записывает живое дерево виджетов в документ (см. {@link dev.sixik.unigui.xaml.snapshot.Snapshotter}).
+     * Записывает живое дерево виджетов в документ (см. {@link Snapshotter}).
      *
      * @param root корень
      * @return документ и замечания о том, что записать не удалось
      * @throws IllegalArgumentException если для класса корня нет типа XAML
      */
-    public static dev.sixik.unigui.xaml.snapshot.Snapshotter.Result snapshot(Widget root) {
-        return new dev.sixik.unigui.xaml.snapshot.Snapshotter(defaultSchema()).snapshot(root);
+    public static Snapshotter.Result snapshot(Widget root) {
+        return new Snapshotter(defaultSchema()).snapshot(root);
     }
 
     /**
@@ -322,7 +326,7 @@ public final class Xaml {
      * @return текст XAML
      */
     public static String save(Widget root) {
-        return dev.sixik.unigui.xaml.format.XamlFormat.INSTANCE.write(snapshot(root).document());
+        return XamlFormat.INSTANCE.write(snapshot(root).document());
     }
 
     /**
