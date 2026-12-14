@@ -44,7 +44,8 @@ public record AnimationDefinition(String name, List<Track> tracks, SourceLocatio
      */
     public static List<AnimationDefinition> read(UiProperty property,
                                                  BiFunction<SourceLocation, String, XamlLoadException> fail) {
-        if (property.value() instanceof UiValue.Literal matchedLiteral1 && matchedLiteral1.text().isBlank()) return List.of();
+        if (property.value() instanceof UiValue.Literal matchedLiteral1 && matchedLiteral1.text().isBlank())
+            return List.of();
         if (!(property.value() instanceof UiValue.Elements matchedElements2)) {
             throw fail.apply(property.location(), "Component.Animations must contain <Animation> elements.");
         }

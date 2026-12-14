@@ -11,8 +11,8 @@ import java.util.Map;
  * {@link PureNode} или {@link FlowNode}, а не этот класс.
  */
 public abstract class BaseNode {
-    private NodeContext context;
     public NodeScope scope;
+    private NodeContext context;
     private GraphRuntime runtime;
     private NodeType.Resolved resolved;
 

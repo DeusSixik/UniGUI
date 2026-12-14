@@ -434,28 +434,28 @@ public final class Edits {
     }
 
     private record Group(String label, List<Edit> edits) implements Edit {
-            private Group(String label, List<Edit> edits) {
-                this.label = label;
-                this.edits = new ArrayList<>(edits);
-            }
-
-            @Override
-            public Optional<String> check(Schema schema) {
-                for (Edit edit : edits) {
-                    Optional<String> problem = edit.check(schema);
-                    if (problem.isPresent()) return problem;
-                }
-                return Optional.empty();
-            }
-
-            @Override
-            public void apply() {
-                for (Edit edit : edits) edit.apply();
-            }
-
-            @Override
-            public void undo() {
-                for (int i = edits.size() - 1; i >= 0; i--) edits.get(i).undo();
-            }
+        private Group(String label, List<Edit> edits) {
+            this.label = label;
+            this.edits = new ArrayList<>(edits);
         }
+
+        @Override
+        public Optional<String> check(Schema schema) {
+            for (Edit edit : edits) {
+                Optional<String> problem = edit.check(schema);
+                if (problem.isPresent()) return problem;
+            }
+            return Optional.empty();
+        }
+
+        @Override
+        public void apply() {
+            for (Edit edit : edits) edit.apply();
+        }
+
+        @Override
+        public void undo() {
+            for (int i = edits.size() - 1; i >= 0; i--) edits.get(i).undo();
+        }
+    }
 }

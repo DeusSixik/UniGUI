@@ -270,9 +270,6 @@ public final class UiContract {
      */
     public static final class Builder {
         private final String id;
-        private String group = "Screens";
-        private String description = "";
-        private boolean protectedFromDeletion;
         private final List<StructSpec> structs = new ArrayList<>();
         private final List<Member> params = new ArrayList<>();
         private final List<Member> vars = new ArrayList<>();
@@ -280,6 +277,9 @@ public final class UiContract {
         private final List<Function> functions = new ArrayList<>();
         private final Set<String> names = new HashSet<>();
         private final java.util.Map<String, Object> samples = new java.util.LinkedHashMap<>();
+        private String group = "Screens";
+        private String description = "";
+        private boolean protectedFromDeletion;
 
         private Builder(String id) {
             int colon = id == null ? -1 : id.indexOf(':');

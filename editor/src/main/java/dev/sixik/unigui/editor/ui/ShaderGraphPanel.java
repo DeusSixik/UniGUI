@@ -1,33 +1,54 @@
 package dev.sixik.unigui.editor.ui;
 
+import dev.sixik.unigui.api.event.EventPhase;
 import dev.sixik.unigui.api.event.KeyPressedEvent;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.KeyModifiers;
+import dev.sixik.unigui.api.layout.Alignment;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.RenderContext;
+import dev.sixik.unigui.api.render.UiIcon;
+import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.ContextMenus;
+import dev.sixik.unigui.editor.ContextMenus.Entry;
 import dev.sixik.unigui.editor.EditorContext;
 import dev.sixik.unigui.editor.style.EditorIcons;
 import dev.sixik.unigui.editor.style.EditorStyles;
+import dev.sixik.unigui.editor.ui.OutputLog.Kind;
 import dev.sixik.unigui.editorkit.EditorWorkspace;
+import dev.sixik.unigui.editorkit.EditorWorkspace.Slot;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.VBox;
+import dev.sixik.unigui.widgets.display.CanvasWidget;
 import dev.sixik.unigui.widgets.display.Label;
+import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.graph.*;
+import dev.sixik.unigui.widgets.graph.RegionEditor.Mode;
 import dev.sixik.unigui.widgets.graph.node.*;
 import dev.sixik.unigui.widgets.interaction.ComboBox;
+import dev.sixik.unigui.widgets.interaction.NumberField;
+import dev.sixik.unigui.widgets.interaction.TextArea;
 import dev.sixik.unigui.widgets.interaction.TextField;
+import dev.sixik.unigui.widgets.interaction.TextInput;
+import dev.sixik.unigui.xaml.SourceLocation;
 import dev.sixik.unigui.xaml.UiNode;
 import dev.sixik.unigui.xaml.edit.Edit;
 import dev.sixik.unigui.xaml.edit.EditorSession;
+import dev.sixik.unigui.xaml.edit.EditorSession.Channel;
 import dev.sixik.unigui.xaml.edit.SessionChange;
 import dev.sixik.unigui.xaml.logic.GraphDefinition;
+import dev.sixik.unigui.xaml.logic.GraphDefinition.Comment;
+import dev.sixik.unigui.xaml.logic.GraphDefinition.Node;
+import dev.sixik.unigui.xaml.logic.GraphDefinition.Wire;
 import dev.sixik.unigui.xaml.logic.GraphFragments;
 import dev.sixik.unigui.xaml.logic.node.NodeRegistry;
 import dev.sixik.unigui.xaml.logic.node.NodeType.Pin;
 import dev.sixik.unigui.xaml.shader.*;
+import dev.sixik.unigui.xaml.shader.ShaderGraphCompiler.Problem;
+import dev.sixik.unigui.xaml.shader.ShaderGraphCompiler.Report;
+import dev.sixik.unigui.xaml.shader.ShaderGraphEdits.Pasted;
 
 import java.util.*;
 
@@ -65,7 +86,7 @@ final class ShaderGraphPanel extends SessionPanel {
      * Ошибки, уже записанные в журнал: одна и та же не пишется на каждую перестройку.
      */
     private Set<String> logged = new LinkedHashSet<>();
-    private ShaderGraphCompiler.Report report;
+    private Report report;
     private boolean syncing;
     private boolean applying;
     private boolean framePending = true;
@@ -75,17 +96,17 @@ final class ShaderGraphPanel extends SessionPanel {
         this.componentView = componentView;
     }
 
-    private static String title(GraphDefinition.Node node, dev.sixik.unigui.xaml.logic.node.NodeType type) {
+    private static String title(Node node, dev.sixik.unigui.xaml.logic.node.NodeType type) {
         if (node.type().startsWith("Input.") || node.type().startsWith("Parameter.")) {
             return node.type().substring(node.type().indexOf('.') + 1);
         }
         return type == null ? node.type() : type.title();
     }
 
-    private static String label(dev.sixik.unigui.xaml.logic.node.NodeType.Pin pin) {
+    private static String label(Pin pin) {
         String id = pin.id();
         if (id.length() <= 3 && id.chars().allMatch(Character::isLetter) && !id.equals("out") && !id.equals("in")) {
-            return id.toUpperCase(java.util.Locale.ROOT); // uv, rgb, a — сокращения
+            return id.toUpperCase(Locale.ROOT); // uv, rgb, a — сокращения
         }
         return id.isEmpty() ? "" : Character.toUpperCase(id.charAt(0)) + id.substring(1);
     }
@@ -162,9 +183,9 @@ final class ShaderGraphPanel extends SessionPanel {
     }
 
     private static boolean typing(Widget target) {
-        return target instanceof dev.sixik.unigui.widgets.interaction.TextInput
-                || target instanceof dev.sixik.unigui.widgets.interaction.TextArea
-                || target instanceof dev.sixik.unigui.widgets.interaction.NumberField;
+        return target instanceof TextInput
+                || target instanceof TextArea
+                || target instanceof NumberField;
     }
 
     @Override
@@ -178,13 +199,13 @@ final class ShaderGraphPanel extends SessionPanel {
     }
 
     @Override
-    public dev.sixik.unigui.api.render.UiIcon icon() {
+    public UiIcon icon() {
         return EditorIcons.SHADER;
     }
 
     @Override
-    public EditorWorkspace.Slot slot() {
-        return EditorWorkspace.Slot.CENTER;
+    public Slot slot() {
+        return Slot.CENTER;
     }
 
     @Override
@@ -217,7 +238,7 @@ final class ShaderGraphPanel extends SessionPanel {
             if (!syncing) valueChanged(event.itemId(), event.portId(), event.serialized());
         });
         graph.on(KeyPressedEvent.TYPE, event -> {
-            if (event.phase() == dev.sixik.unigui.api.event.EventPhase.CAPTURE || typing(event.target())) return;
+            if (event.phase() == EventPhase.CAPTURE || typing(event.target())) return;
             if (event.keyCode() == KeyCodes.DELETE || event.keyCode() == KeyCodes.BACKSPACE) {
                 deleteSelection();
                 event.cancel();
@@ -227,8 +248,8 @@ final class ShaderGraphPanel extends SessionPanel {
         });
         problem.color(EditorStyles.ERROR_RED);
         problem.layout(style -> style.flexShrink(0.0f).margin(6.0f, 2.0f));
-        problem.visibility(dev.sixik.unigui.api.widget.Visibility.COLLAPSED);
-        dev.sixik.unigui.widgets.display.CanvasWidget probe = new dev.sixik.unigui.widgets.display.CanvasWidget();
+        problem.visibility(Visibility.COLLAPSED);
+        CanvasWidget probe = new CanvasWidget();
         probe.layout(style -> style.size(0.0f, 0.0f).flexShrink(0.0f));
         probe.onDraw(draw -> {
             frameOnce();
@@ -321,15 +342,15 @@ final class ShaderGraphPanel extends SessionPanel {
             }
             report = ShaderGraphEdits.analyze(shaderName(), root);
             registerTypes(root, definition);
-            for (GraphDefinition.Node node : definition.nodes()) graph.addItem(item(node));
-            for (GraphDefinition.Comment comment : definition.comments()) {
+            for (Node node : definition.nodes()) graph.addItem(item(node));
+            for (Comment comment : definition.comments()) {
                 graph.addRegion(comment.id(), comment.text(), comment.x(), comment.y(),
                         Math.max(NodeGraphRegion.MIN_WIDTH, comment.width()),
                         Math.max(NodeGraphRegion.MIN_HEIGHT, comment.height()));
                 graph.region(comment.id()).color(COMMENT_COLOR);
             }
             int index = 0;
-            for (GraphDefinition.Wire wire : definition.wires()) {
+            for (Wire wire : definition.wires()) {
                 NodeGraphPortRef from = new NodeGraphPortRef(wire.fromNode(), wire.fromPort());
                 NodeGraphPortRef to = new NodeGraphPortRef(wire.toNode(), wire.toPort());
                 if (graph.port(from) == null || graph.port(to) == null) continue;
@@ -355,7 +376,7 @@ final class ShaderGraphPanel extends SessionPanel {
         if (root == null) return;
         report = ShaderGraphEdits.analyze(shaderName(), root);
         for (NodeGraphItem item : graph.items()) {
-            Optional<ShaderGraphCompiler.Problem> found = report.problem(item.id());
+            Optional<Problem> found = report.problem(item.id());
             item.issues(found.isPresent() ? ERROR_LEVEL : 0, found.map(problem -> List.of(problem.message())).orElse(List.of()));
         }
         publish();
@@ -365,28 +386,28 @@ final class ShaderGraphPanel extends SessionPanel {
      * Показывает первую ошибку под полотном и пишет новые в журнал.
      */
     private void publish() {
-        List<ShaderGraphCompiler.Problem> all = report == null ? List.of() : report.all();
+        List<Problem> all = report == null ? List.of() : report.all();
         Set<String> now = new LinkedHashSet<>();
-        for (ShaderGraphCompiler.Problem found : all) {
+        for (Problem found : all) {
             String line = found.message();
             now.add(line);
             if (!logged.contains(line)) {
-                componentView.log().add(OutputLog.Kind.ERROR, shaderName(), line, found.nodeId() == null ? "" : found.nodeId());
+                componentView.log().add(Kind.ERROR, shaderName(), line, found.nodeId() == null ? "" : found.nodeId());
             }
         }
         logged = now;
         showProblem(!rejection.isEmpty() ? rejection : all.isEmpty() ? "" : all.get(0).message());
     }
 
-    private NodeGraphItem item(GraphDefinition.Node node) {
+    private NodeGraphItem item(Node node) {
         var type = NodeRegistry.find(ShaderGraphNodes.class, node.type()).orElse(null);
         String title = title(node, type);
         List<Pin> pins = report.pins().get(node.id());
-        Optional<ShaderGraphCompiler.Problem> issue = report.problem(node.id());
+        Optional<Problem> issue = report.problem(node.id());
         if (pins == null) {
             NodeGraphItem broken = NodeBuilder.node(node.id()).at(node.x(), node.y()).type(node.type())
                     .style(nodeStyle()).color(0xFF8E3434).header(title).build();
-            broken.issues(ERROR_LEVEL, List.of(issue.map(ShaderGraphCompiler.Problem::message)
+            broken.issues(ERROR_LEVEL, List.of(issue.map(Problem::message)
                     .orElse("This node cannot be described")));
             return broken;
         }
@@ -423,7 +444,7 @@ final class ShaderGraphPanel extends SessionPanel {
         return built;
     }
 
-    private Widget attributeRow(GraphDefinition.Node node, String attribute, List<String> options) {
+    private Widget attributeRow(Node node, String attribute, List<String> options) {
         HBox row = new HBox();
         row.spacing(4.0f);
         Label name = new Label(attribute);
@@ -462,7 +483,7 @@ final class ShaderGraphPanel extends SessionPanel {
 
     // ------------------------------------------------------------------ палитра
 
-    private void registerPin(dev.sixik.unigui.xaml.logic.node.NodeType.Pin pin) {
+    private void registerPin(Pin pin) {
         if (pin == null || graph.portTypes().has(pin.type())) return;
         graph.portTypes().register(PortType.data(pin.type(), pinColor(pin.type())).shape(PortShape.PIN));
     }
@@ -492,7 +513,7 @@ final class ShaderGraphPanel extends SessionPanel {
         ShaderTarget target = target(root);
         if (target == null) return;
         boolean hasOutput = definition.nodes().stream().anyMatch(node -> node.type().equals(ShaderGraphCompiler.OUTPUT));
-        List<dev.sixik.unigui.xaml.shader.ShaderParameter> parameters = ShaderGraphEdits.parameters(root);
+        List<ShaderParameter> parameters = ShaderGraphEdits.parameters(root);
         for (ShaderGraphCatalog.Entry entry : ShaderGraphCatalog.entries(target, version(root), parameters, hasOutput)) {
             String key = entry.type().replace('.', '_');
             entries.put(key, entry);
@@ -501,8 +522,8 @@ final class ShaderGraphPanel extends SessionPanel {
                 UiNode current = root();
                 String itemId = current == null ? proposed.replace('-', '_') : ShaderGraphEdits.freshId(current, entry.type());
                 spawned.put(itemId, entry);
-                GraphDefinition.Node node = new GraphDefinition.Node(itemId, entry.type(), entry.attributes(), 0, 0,
-                        dev.sixik.unigui.xaml.SourceLocation.UNKNOWN);
+                Node node = new Node(itemId, entry.type(), entry.attributes(), 0, 0,
+                        SourceLocation.UNKNOWN);
                 return NodeBuilder.node(itemId).type(entry.type()).style(nodeStyle())
                         .color(colorOf(entry.type(), NodeRegistry.find(ShaderGraphNodes.class, entry.type()).orElse(null)))
                         .header(title(node, NodeRegistry.find(ShaderGraphNodes.class, entry.type()).orElse(null))).build();
@@ -638,17 +659,17 @@ final class ShaderGraphPanel extends SessionPanel {
         if (root == null) return;
         GraphDefinition definition = ShaderGraphEdits.read(root);
         Map<String, float[]> positions = new LinkedHashMap<>();
-        for (GraphDefinition.Node node : definition.nodes()) {
+        for (Node node : definition.nodes()) {
             NodeGraphItem item = graph.item(node.id());
             if (item != null && (item.x() != node.x() || item.y() != node.y())) {
                 positions.put(node.id(), new float[]{item.x(), item.y()});
             }
         }
-        List<GraphDefinition.Comment> comments = new ArrayList<>();
-        for (GraphDefinition.Comment comment : definition.comments()) {
+        List<Comment> comments = new ArrayList<>();
+        for (Comment comment : definition.comments()) {
             NodeGraphRegion region = graph.region(comment.id());
             if (region == null) continue;
-            GraphDefinition.Comment now = new GraphDefinition.Comment(comment.id(), region.title(), region.x(),
+            Comment now = new Comment(comment.id(), region.title(), region.x(),
                     region.y(), region.width(), region.height());
             if (!now.equals(comment)) comments.add(now);
         }
@@ -720,7 +741,7 @@ final class ShaderGraphPanel extends SessionPanel {
         if (done) {
             rejection = "";
         } else {
-            var found = session.diagnostics(EditorSession.Channel.EDIT);
+            var found = session.diagnostics(Channel.EDIT);
             rejection = found.isEmpty() ? "The edit was rejected" : found.get(0).message();
         }
         refreshIssues();
@@ -796,7 +817,7 @@ final class ShaderGraphPanel extends SessionPanel {
     void paste(String text, float x, float y) {
         UiNode root = root();
         if (root == null) return;
-        Optional<ShaderGraphEdits.Pasted> pasted = ShaderGraphEdits.paste(root, text, x, y);
+        Optional<Pasted> pasted = ShaderGraphEdits.paste(root, text, x, y);
         if (pasted.isEmpty()) return;
         boolean done = commit(pasted.get().edit());
         rebuild();
@@ -838,14 +859,14 @@ final class ShaderGraphPanel extends SessionPanel {
             right = x + 304.0f;
             bottom = y + 112.0f;
         }
-        commit(ShaderGraphEdits.addComment(root, new GraphDefinition.Comment(id, "Comment", Math.round(x), Math.round(y),
+        commit(ShaderGraphEdits.addComment(root, new Comment(id, "Comment", Math.round(x), Math.round(y),
                 Math.round(right + 16.0f - x), Math.round(bottom + 16.0f - y))));
         rebuild();
         NodeGraphRegion region = graph.region(id);
         if (region == null) return;
         graph.clearSelection();
         graph.selectRegion(region);
-        graph.openRegionEditor(region, dev.sixik.unigui.widgets.graph.RegionEditor.Mode.TITLE);
+        graph.openRegionEditor(region, Mode.TITLE);
     }
 
     // ------------------------------------------------------------------ вид
@@ -885,8 +906,8 @@ final class ShaderGraphPanel extends SessionPanel {
 
     private void showProblem(String text) {
         problem.text(text == null ? "" : text);
-        problem.visibility(text == null || text.isEmpty() ? dev.sixik.unigui.api.widget.Visibility.COLLAPSED
-                : dev.sixik.unigui.api.widget.Visibility.VISIBLE);
+        problem.visibility(text == null || text.isEmpty() ? Visibility.COLLAPSED
+                : Visibility.VISIBLE);
     }
 
     /**
@@ -906,7 +927,7 @@ final class ShaderGraphPanel extends SessionPanel {
     /**
      * @return последний разбор документа или {@code null}
      */
-    ShaderGraphCompiler.Report report() {
+    Report report() {
         return report;
     }
 
@@ -914,7 +935,7 @@ final class ShaderGraphPanel extends SessionPanel {
      * Полотно, провода которого меняет только документ.
      */
     private final class ShaderCanvas extends NodeGraph {
-        private final Label watermark = new Label("SHADER GRAPH").textAlignment(dev.sixik.unigui.api.layout.Alignment.END);
+        private final Label watermark = new Label("SHADER GRAPH").textAlignment(Alignment.END);
         private NodePalette actions;
 
         ShaderCanvas() {
@@ -939,9 +960,9 @@ final class ShaderGraphPanel extends SessionPanel {
          * Слой оверлеев: предок полотна, а если полотно ещё не в окне — слой редактора.
          */
         @Override
-        protected dev.sixik.unigui.widgets.feedback.OverlayLayer overlayHost() {
+        protected OverlayLayer overlayHost() {
             var host = super.overlayHost();
-            return host != null ? host : ShaderGraphPanel.this.context().service(dev.sixik.unigui.widgets.feedback.OverlayLayer.class)
+            return host != null ? host : ShaderGraphPanel.this.context().service(OverlayLayer.class)
                     .orElse(null);
         }
 
@@ -967,9 +988,9 @@ final class ShaderGraphPanel extends SessionPanel {
             float x = (rootX - layoutBounds().x() - viewport().x()) / viewport().zoom();
             float y = (rootY - layoutBounds().y() - viewport().y()) / viewport().zoom();
             List<Map.Entry<String, ShaderGraphCatalog.Entry>> listed = List.copyOf(entries.entrySet());
-            List<List<dev.sixik.unigui.xaml.logic.node.NodeType.Pin>> pins = ShaderGraphCatalog.pins(root,
+            List<List<Pin>> pins = ShaderGraphCatalog.pins(root,
                     listed.stream().map(Map.Entry::getValue).toList());
-            var types = new dev.sixik.unigui.widgets.graph.node.NodeTypeRegistry();
+            var types = new NodeTypeRegistry();
             Map<String, String> fitting = new LinkedHashMap<>();
             for (int i = 0; i < listed.size(); i++) {
                 String key = listed.get(i).getKey();
@@ -1032,7 +1053,7 @@ final class ShaderGraphPanel extends SessionPanel {
 
         @Override
         protected String portHint(NodeGraphPortRef ref, NodeGraphPort port) {
-            return label(new dev.sixik.unigui.xaml.logic.node.NodeType.Pin(port.id(), true, port.type(), false))
+            return label(new Pin(port.id(), true, port.type(), false))
                     + ": " + port.type();
         }
 
@@ -1040,27 +1061,27 @@ final class ShaderGraphPanel extends SessionPanel {
         public boolean openNodeMenu(float rootX, float rootY) {
             boolean any = !graph.selectedItemIds().isEmpty();
             ContextMenus.open(ShaderGraphPanel.this.context(), rootX, rootY, List.of(
-                    ContextMenus.Entry.of("Copy", "Ctrl+C", any, ShaderGraphPanel.this::copySelection),
-                    ContextMenus.Entry.of("Duplicate", "Ctrl+D", any, ShaderGraphPanel.this::duplicate),
-                    ContextMenus.Entry.of("Delete", "Delete", any, ShaderGraphPanel.this::deleteSelection),
-                    ContextMenus.Entry.separator(),
-                    ContextMenus.Entry.of("Add Comment", "C", true, ShaderGraphPanel.this::addComment)));
+                    Entry.of("Copy", "Ctrl+C", any, ShaderGraphPanel.this::copySelection),
+                    Entry.of("Duplicate", "Ctrl+D", any, ShaderGraphPanel.this::duplicate),
+                    Entry.of("Delete", "Delete", any, ShaderGraphPanel.this::deleteSelection),
+                    Entry.separator(),
+                    Entry.of("Add Comment", "C", true, ShaderGraphPanel.this::addComment)));
             return true;
         }
 
-        private void editEntries(List<ContextMenus.Entry> entries) {
-            entries.add(ContextMenus.Entry.of("Delete", "Del", true, ShaderGraphPanel.this::deleteSelection));
-            entries.add(ContextMenus.Entry.of("Cut", "Ctrl+X", true, this::cutSelection));
-            entries.add(ContextMenus.Entry.of("Copy", "Ctrl+C", true, this::copySelection));
+        private void editEntries(List<Entry> entries) {
+            entries.add(Entry.of("Delete", "Del", true, ShaderGraphPanel.this::deleteSelection));
+            entries.add(Entry.of("Cut", "Ctrl+X", true, this::cutSelection));
+            entries.add(Entry.of("Copy", "Ctrl+C", true, this::copySelection));
         }
 
         @Override
         public boolean openRegionMenu(float rootX, float rootY) {
-            List<ContextMenus.Entry> entries = new ArrayList<>();
+            List<Entry> entries = new ArrayList<>();
             editEntries(entries);
-            entries.add(ContextMenus.Entry.separator());
-            entries.add(ContextMenus.Entry.of("Rename", "F2", selectedRegions().size() == 1, this::renameComment));
-            entries.add(ContextMenus.Entry.of("Comment", selectedRegions().size() == 1, () -> graph.openRegionEditor(selectedRegions().get(0), RegionEditor.Mode.COMMENT)));
+            entries.add(Entry.separator());
+            entries.add(Entry.of("Rename", "F2", selectedRegions().size() == 1, this::renameComment));
+            entries.add(Entry.of("Comment", selectedRegions().size() == 1, () -> graph.openRegionEditor(selectedRegions().get(0), Mode.COMMENT)));
             ContextMenus.open(ShaderGraphPanel.this.context(), rootX, rootY, entries);
             return true;
         }
@@ -1072,7 +1093,7 @@ final class ShaderGraphPanel extends SessionPanel {
 
         private void renameComment() {
             if (graph.selectedRegions().size() == 1) {
-                graph.openRegionEditor(graph.selectedRegions().get(0), RegionEditor.Mode.TITLE);
+                graph.openRegionEditor(graph.selectedRegions().get(0), Mode.TITLE);
             }
         }
 

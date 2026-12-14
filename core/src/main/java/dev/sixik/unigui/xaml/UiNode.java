@@ -93,7 +93,8 @@ public final class UiNode implements UiContent {
                 return false;
             }
             for (int i = 0; i < matchedExtension3.positional().size(); i++) {
-                if (!valueSame(matchedExtension3.positional().get(i), matchedExtension4.positional().get(i))) return false;
+                if (!valueSame(matchedExtension3.positional().get(i), matchedExtension4.positional().get(i)))
+                    return false;
             }
             for (Map.Entry<String, UiValue> entry : matchedExtension3.named().entrySet()) {
                 if (!valueSame(entry.getValue(), matchedExtension4.named().get(entry.getKey()))) return false;
@@ -106,7 +107,8 @@ public final class UiNode implements UiContent {
     private static UiValue copyValue(UiValue value) {
         if (value instanceof UiValue.Elements matchedElements5) {
             List<UiContent> copy = new ArrayList<>(matchedElements5.content().size());
-            for (UiContent item : matchedElements5.content()) copy.add(item instanceof UiNode node ? node.copy() : item);
+            for (UiContent item : matchedElements5.content())
+                copy.add(item instanceof UiNode node ? node.copy() : item);
             return new UiValue.Elements(copy);
         }
         return value;

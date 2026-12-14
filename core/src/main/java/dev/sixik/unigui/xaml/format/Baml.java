@@ -262,7 +262,8 @@ public final class Baml {
         private void collect(UiContent item) {
             if (item instanceof UiNode node) collect(node);
             else if (item instanceof UiContent.Text matchedText4) string(matchedText4.value());
-            else if (item instanceof UiContent.Comment matchedComment5 && options.comments()) string(matchedComment5.value());
+            else if (item instanceof UiContent.Comment matchedComment5 && options.comments())
+                string(matchedComment5.value());
         }
 
         private void name(UiName name) {

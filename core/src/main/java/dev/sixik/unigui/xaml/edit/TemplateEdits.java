@@ -109,7 +109,8 @@ public final class TemplateEdits {
                         ? "" : matchedLiteral1.text().trim();
                 found.add(new ItemBinding(node, property.name().local(), path));
             } else if (property.value() instanceof UiValue.Elements matchedElements2) {
-                for (UiContent item : matchedElements2.content()) if (item instanceof UiNode nested) collect(nested, found);
+                for (UiContent item : matchedElements2.content())
+                    if (item instanceof UiNode nested) collect(nested, found);
             }
         }
         for (UiNode child : node.children()) collect(child, found);

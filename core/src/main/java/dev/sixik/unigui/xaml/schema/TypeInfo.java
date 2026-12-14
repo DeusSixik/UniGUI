@@ -485,7 +485,7 @@ public final class TypeInfo<T extends Widget> {
                 if (property == null) {
                     throw new IllegalArgumentException("Unknown property '" + bindableName + "' on " + name.local());
                 }
-                all.put(bindableName, (PropertyInfo<? super T, ?>) property.withBindingType(property.valueType()));
+                all.put(bindableName, property.withBindingType(property.valueType()));
             }
             for (Map.Entry<String, Function<? super T, ?>> entry : getters.entrySet()) {
                 PropertyInfo<? super T, ?> property = all.get(entry.getKey());

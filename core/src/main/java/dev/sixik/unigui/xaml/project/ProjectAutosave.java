@@ -51,6 +51,7 @@ public final class ProjectAutosave {
     private CompletableFuture<Void> writing = CompletableFuture.completedFuture(null);
     private volatile Instant written;
     private volatile String failure = "";
+
     /**
      * @param project проект в том виде, в каком его только что открыли
      * @param folder  папка, в которую он сохраняется

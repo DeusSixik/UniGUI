@@ -446,27 +446,27 @@ final class XamlReader {
     }
 
     /**
-         * Цепочка объявлений namespace.
-         */
-        private record Scope(Scope parent, Map<String, String> declarations) {
-            static final Scope ROOT = new Scope(null, Map.of("xml", XML_NAMESPACE));
+     * Цепочка объявлений namespace.
+     */
+    private record Scope(Scope parent, Map<String, String> declarations) {
+        static final Scope ROOT = new Scope(null, Map.of("xml", XML_NAMESPACE));
 
-            private Scope(Scope parent, Map<String, String> declarations) {
-                this.parent = parent;
-                this.declarations = new HashMap<>(declarations);
-            }
-
-            String resolve(String prefix) {
-                for (Scope scope = this; scope != null; scope = scope.parent) {
-                    String uri = scope.declarations.get(prefix);
-                    if (uri != null) return uri;
-                }
-                return prefix.isEmpty() ? "" : null;
-            }
-
-            String defaultNamespace() {
-                String uri = resolve("");
-                return uri == null ? "" : uri;
-            }
+        private Scope(Scope parent, Map<String, String> declarations) {
+            this.parent = parent;
+            this.declarations = new HashMap<>(declarations);
         }
+
+        String resolve(String prefix) {
+            for (Scope scope = this; scope != null; scope = scope.parent) {
+                String uri = scope.declarations.get(prefix);
+                if (uri != null) return uri;
+            }
+            return prefix.isEmpty() ? "" : null;
+        }
+
+        String defaultNamespace() {
+            String uri = resolve("");
+            return uri == null ? "" : uri;
+        }
+    }
 }

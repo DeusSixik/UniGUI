@@ -29,7 +29,8 @@ public final class ElementListEdit {
      */
     public static List<UiContent> items(UiNode root, String owner, String member) {
         UiProperty property = find(root, owner, member).orElse(null);
-        if (property != null && property.value() instanceof UiValue.Elements matchedElements1) return matchedElements1.content();
+        if (property != null && property.value() instanceof UiValue.Elements matchedElements1)
+            return matchedElements1.content();
         return List.of();
     }
 
@@ -122,38 +123,38 @@ public final class ElementListEdit {
                         String mergeKey) implements Edit {
 
         @Override
-            public Optional<String> check(Schema schema) {
-                if (check == null) return Optional.empty();
-                install(after);
-                try {
-                    return check.verify(root);
-                } finally {
-                    install(before);
-                }
-            }
-
-            @Override
-            public void apply() {
-                install(after);
-            }
-
-            @Override
-            public void undo() {
+        public Optional<String> check(Schema schema) {
+            if (check == null) return Optional.empty();
+            install(after);
+            try {
+                return check.verify(root);
+            } finally {
                 install(before);
             }
-
-            @Override
-            public Edit mergeWith(Edit next) {
-                if (mergeKey == null || !(next instanceof Swap later) || !mergeKey.equals(later.mergeKey)
-                        || later.root != root) {
-                    return null;
-                }
-                return new Swap(root, label, before, later.after, check, mergeKey);
-            }
-
-            private void install(UiProperty property) {
-                if (property != null) root.set(property);
-                else root.remove(after.owner(), after.name());
-            }
         }
+
+        @Override
+        public void apply() {
+            install(after);
+        }
+
+        @Override
+        public void undo() {
+            install(before);
+        }
+
+        @Override
+        public Edit mergeWith(Edit next) {
+            if (mergeKey == null || !(next instanceof Swap later) || !mergeKey.equals(later.mergeKey)
+                    || later.root != root) {
+                return null;
+            }
+            return new Swap(root, label, before, later.after, check, mergeKey);
+        }
+
+        private void install(UiProperty property) {
+            if (property != null) root.set(property);
+            else root.remove(after.owner(), after.name());
+        }
+    }
 }

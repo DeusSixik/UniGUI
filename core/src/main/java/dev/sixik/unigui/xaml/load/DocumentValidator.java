@@ -243,7 +243,8 @@ public final class DocumentValidator {
         private void descendUnknown(UiNode node, ResourceScope scope) {
             for (UiProperty property : node.properties()) {
                 if (property.value() instanceof UiValue.Elements matchedElements1) {
-                    for (UiContent item : matchedElements1.content()) if (item instanceof UiNode child) node(child, scope);
+                    for (UiContent item : matchedElements1.content())
+                        if (item instanceof UiNode child) node(child, scope);
                 }
             }
             for (UiNode child : node.children()) node(child, scope);

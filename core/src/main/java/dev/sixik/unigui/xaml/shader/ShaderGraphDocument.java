@@ -184,147 +184,148 @@ public final class ShaderGraphDocument {
     private record Reader(String id) {
 
         private XamlLoadException fail(SourceLocation at, String message) {
-                return new XamlLoadException("Shader graph '" + id + "': " + message, at, null);
-            }
+            return new XamlLoadException("Shader graph '" + id + "': " + message, at, null);
+        }
 
-            ShaderGraphDocument read(UiNode root) {
-                UiName type = root.type();
-                boolean plain = type.namespace().isEmpty() || type.namespace().equals(Schema.UI_NAMESPACE);
-                if (!plain || !type.local().equals("ShaderGraph")) {
-                    throw fail(root.location(), "A shader graph document must start with <ShaderGraph>, got <"
-                            + type.qualified() + ">.");
-                }
-                String name = null;
-                String description = "";
-                String target = UiBackgroundTarget.ID;
-                int version = DEFAULT_VERSION;
-                Integer fallback = null;
-                List<ShaderParameter> parameters = List.of();
-                GraphDefinition graph = GraphDefinition.empty();
-                Set<String> seen = new HashSet<>();
-                for (UiProperty property : root.properties()) {
-                    if (property.owner() == null && !(property.value() instanceof UiValue.Elements)) {
-                        String local = property.name().local();
-                        boolean known = property.name().namespace().isEmpty()
-                                || XamlNamespaces.isLanguage(property.name().namespace());
-                        if (!known || !ROOT_ATTRIBUTES.contains(local)) {
-                            throw fail(property.location(), "Unknown attribute '" + property.displayName()
-                                    + "' on ShaderGraph. Allowed: x:Name, Target, Version, Fallback, Description.");
-                        }
-                        String text = literal(property).trim();
-                        switch (local) {
-                            case "Name" -> name = text;
-                            case "Description" -> description = text;
-                            case "Target" -> target = text;
-                            case "Version" -> version = version(property, text);
-                            default -> {
-                                try {
-                                    fallback = color(text);
-                                } catch (IllegalArgumentException failure) {
-                                    throw fail(property.location(), "Fallback: " + failure.getMessage());
-                                }
+        ShaderGraphDocument read(UiNode root) {
+            UiName type = root.type();
+            boolean plain = type.namespace().isEmpty() || type.namespace().equals(Schema.UI_NAMESPACE);
+            if (!plain || !type.local().equals("ShaderGraph")) {
+                throw fail(root.location(), "A shader graph document must start with <ShaderGraph>, got <"
+                        + type.qualified() + ">.");
+            }
+            String name = null;
+            String description = "";
+            String target = UiBackgroundTarget.ID;
+            int version = DEFAULT_VERSION;
+            Integer fallback = null;
+            List<ShaderParameter> parameters = List.of();
+            GraphDefinition graph = GraphDefinition.empty();
+            Set<String> seen = new HashSet<>();
+            for (UiProperty property : root.properties()) {
+                if (property.owner() == null && !(property.value() instanceof UiValue.Elements)) {
+                    String local = property.name().local();
+                    boolean known = property.name().namespace().isEmpty()
+                            || XamlNamespaces.isLanguage(property.name().namespace());
+                    if (!known || !ROOT_ATTRIBUTES.contains(local)) {
+                        throw fail(property.location(), "Unknown attribute '" + property.displayName()
+                                + "' on ShaderGraph. Allowed: x:Name, Target, Version, Fallback, Description.");
+                    }
+                    String text = literal(property).trim();
+                    switch (local) {
+                        case "Name" -> name = text;
+                        case "Description" -> description = text;
+                        case "Target" -> target = text;
+                        case "Version" -> version = version(property, text);
+                        default -> {
+                            try {
+                                fallback = color(text);
+                            } catch (IllegalArgumentException failure) {
+                                throw fail(property.location(), "Fallback: " + failure.getMessage());
                             }
                         }
-                        continue;
                     }
-                    if (property.owner() == null || !property.owner().local().equals("ShaderGraph")) {
-                        throw fail(property.location(), "Unexpected property element '" + property.displayName()
-                                + "' in ShaderGraph.");
-                    }
-                    String local = property.name().local();
-                    if (!seen.add(local))
-                        throw fail(property.location(), "ShaderGraph." + local + " is set more than once.");
-                    switch (local) {
-                        case "Parameters" -> parameters = parameters(property);
-                        case "Graph" -> graph = graph(property);
-                        default -> throw fail(property.location(), "Unknown property element 'ShaderGraph." + local
-                                + "'. Allowed: ShaderGraph.Parameters, ShaderGraph.Graph.");
-                    }
+                    continue;
                 }
-                if (name == null || name.isEmpty()) throw fail(root.location(), "ShaderGraph requires x:Name.");
-                return new ShaderGraphDocument(id, name, description, target, version, fallback, parameters, graph,
-                        root.location());
+                if (property.owner() == null || !property.owner().local().equals("ShaderGraph")) {
+                    throw fail(property.location(), "Unexpected property element '" + property.displayName()
+                            + "' in ShaderGraph.");
+                }
+                String local = property.name().local();
+                if (!seen.add(local))
+                    throw fail(property.location(), "ShaderGraph." + local + " is set more than once.");
+                switch (local) {
+                    case "Parameters" -> parameters = parameters(property);
+                    case "Graph" -> graph = graph(property);
+                    default -> throw fail(property.location(), "Unknown property element 'ShaderGraph." + local
+                            + "'. Allowed: ShaderGraph.Parameters, ShaderGraph.Graph.");
+                }
             }
-
-            private int version(UiProperty property, String text) {
-                try {
-                    int version = Integer.parseInt(text);
-                    if (VERSIONS.contains(version)) return version;
-                } catch (NumberFormatException ignored) {
-                    // ниже — общее сообщение
-                }
-                throw fail(property.location(), "Version must be one of " + VERSIONS + ", got '" + text + "'.");
-            }
-
-            private List<ShaderParameter> parameters(UiProperty property) {
-                List<ShaderParameter> parameters = new ArrayList<>();
-                Set<String> names = new HashSet<>();
-                for (UiNode element : elements(property)) {
-                    if (!element.type().local().equals("Parameter")) {
-                        throw fail(element.location(), "ShaderGraph.Parameters can hold <Parameter>, got <"
-                                + element.type().qualified() + ">.");
-                    }
-                    for (UiProperty attribute : element.properties()) {
-                        if (attribute.owner() != null || !PARAMETER_ATTRIBUTES.contains(attribute.name().local())) {
-                            throw fail(attribute.location(), "Unknown attribute '" + attribute.displayName()
-                                    + "' on <Parameter>. Allowed: Name, Type, Default, Description.");
-                        }
-                    }
-                    String name = element.attributeText("Name", "").trim();
-                    if (!IDENTIFIER.matcher(name).matches() || name.startsWith("gl_") || name.startsWith("n_")
-                            || name.startsWith("sg_")) {
-                        throw fail(element.location(), "Parameter name '" + name + "' must start with a letter and hold "
-                                + "letters, digits and underscores (not gl_, n_ or sg_ at the start).");
-                    }
-                    if (!names.add(name)) throw fail(element.location(), "Parameter '" + name + "' is declared twice.");
-                    String type = element.attributeText("Type", "").trim();
-                    if (!ShaderTypes.known(type)) {
-                        throw fail(element.location(), "Parameter '" + name + "' has type '" + type + "'. Types: "
-                                + ShaderTypes.ALL + ".");
-                    }
-                    String initial = element.attributeText("Default", "");
-                    if (!initial.isBlank()) {
-                        try {
-                            ShaderTypes.literal(type, initial);
-                        } catch (IllegalArgumentException failure) {
-                            throw fail(element.location(), "Parameter '" + name + "': " + failure.getMessage());
-                        }
-                    }
-                    parameters.add(new ShaderParameter(name, type, initial.trim(),
-                            element.attributeText("Description", "").trim()));
-                }
-                return parameters;
-            }
-
-            private GraphDefinition graph(UiProperty property) {
-                if (property.value() instanceof UiValue.Literal matchedLiteral1 && matchedLiteral1.text().isBlank()) {
-                    return GraphDefinition.empty();
-                }
-                if (!(property.value() instanceof UiValue.Elements matchedElements2)) {
-                    throw fail(property.location(), "ShaderGraph.Graph must contain <Node> and <Wire> elements.");
-                }
-                return GraphDefinition.read(matchedElements2.content(), property.location(), "ShaderGraph.Graph", Set.of(),
-                        this::fail);
-            }
-
-            private List<UiNode> elements(UiProperty property) {
-                if (property.value() instanceof UiValue.Literal matchedLiteral3 && matchedLiteral3.text().isBlank()) return List.of();
-                if (!(property.value() instanceof UiValue.Elements matchedElements4)) {
-                    throw fail(property.location(), "ShaderGraph." + property.name().local() + " must contain elements.");
-                }
-                List<UiNode> nodes = new ArrayList<>();
-                for (UiContent item : matchedElements4.content()) {
-                    if (item instanceof UiNode node) nodes.add(node);
-                    else if (item instanceof UiContent.Text text && !text.blank()) {
-                        throw fail(property.location(), "ShaderGraph." + property.name().local() + " cannot contain text.");
-                    }
-                }
-                return nodes;
-            }
-
-            private String literal(UiProperty property) {
-                if (property.value() instanceof UiValue.Literal matchedLiteral5) return matchedLiteral5.text();
-                throw fail(property.location(), "'" + property.displayName() + "' must be plain text.");
-            }
+            if (name == null || name.isEmpty()) throw fail(root.location(), "ShaderGraph requires x:Name.");
+            return new ShaderGraphDocument(id, name, description, target, version, fallback, parameters, graph,
+                    root.location());
         }
+
+        private int version(UiProperty property, String text) {
+            try {
+                int version = Integer.parseInt(text);
+                if (VERSIONS.contains(version)) return version;
+            } catch (NumberFormatException ignored) {
+                // ниже — общее сообщение
+            }
+            throw fail(property.location(), "Version must be one of " + VERSIONS + ", got '" + text + "'.");
+        }
+
+        private List<ShaderParameter> parameters(UiProperty property) {
+            List<ShaderParameter> parameters = new ArrayList<>();
+            Set<String> names = new HashSet<>();
+            for (UiNode element : elements(property)) {
+                if (!element.type().local().equals("Parameter")) {
+                    throw fail(element.location(), "ShaderGraph.Parameters can hold <Parameter>, got <"
+                            + element.type().qualified() + ">.");
+                }
+                for (UiProperty attribute : element.properties()) {
+                    if (attribute.owner() != null || !PARAMETER_ATTRIBUTES.contains(attribute.name().local())) {
+                        throw fail(attribute.location(), "Unknown attribute '" + attribute.displayName()
+                                + "' on <Parameter>. Allowed: Name, Type, Default, Description.");
+                    }
+                }
+                String name = element.attributeText("Name", "").trim();
+                if (!IDENTIFIER.matcher(name).matches() || name.startsWith("gl_") || name.startsWith("n_")
+                        || name.startsWith("sg_")) {
+                    throw fail(element.location(), "Parameter name '" + name + "' must start with a letter and hold "
+                            + "letters, digits and underscores (not gl_, n_ or sg_ at the start).");
+                }
+                if (!names.add(name)) throw fail(element.location(), "Parameter '" + name + "' is declared twice.");
+                String type = element.attributeText("Type", "").trim();
+                if (!ShaderTypes.known(type)) {
+                    throw fail(element.location(), "Parameter '" + name + "' has type '" + type + "'. Types: "
+                            + ShaderTypes.ALL + ".");
+                }
+                String initial = element.attributeText("Default", "");
+                if (!initial.isBlank()) {
+                    try {
+                        ShaderTypes.literal(type, initial);
+                    } catch (IllegalArgumentException failure) {
+                        throw fail(element.location(), "Parameter '" + name + "': " + failure.getMessage());
+                    }
+                }
+                parameters.add(new ShaderParameter(name, type, initial.trim(),
+                        element.attributeText("Description", "").trim()));
+            }
+            return parameters;
+        }
+
+        private GraphDefinition graph(UiProperty property) {
+            if (property.value() instanceof UiValue.Literal matchedLiteral1 && matchedLiteral1.text().isBlank()) {
+                return GraphDefinition.empty();
+            }
+            if (!(property.value() instanceof UiValue.Elements matchedElements2)) {
+                throw fail(property.location(), "ShaderGraph.Graph must contain <Node> and <Wire> elements.");
+            }
+            return GraphDefinition.read(matchedElements2.content(), property.location(), "ShaderGraph.Graph", Set.of(),
+                    this::fail);
+        }
+
+        private List<UiNode> elements(UiProperty property) {
+            if (property.value() instanceof UiValue.Literal matchedLiteral3 && matchedLiteral3.text().isBlank())
+                return List.of();
+            if (!(property.value() instanceof UiValue.Elements matchedElements4)) {
+                throw fail(property.location(), "ShaderGraph." + property.name().local() + " must contain elements.");
+            }
+            List<UiNode> nodes = new ArrayList<>();
+            for (UiContent item : matchedElements4.content()) {
+                if (item instanceof UiNode node) nodes.add(node);
+                else if (item instanceof UiContent.Text text && !text.blank()) {
+                    throw fail(property.location(), "ShaderGraph." + property.name().local() + " cannot contain text.");
+                }
+            }
+            return nodes;
+        }
+
+        private String literal(UiProperty property) {
+            if (property.value() instanceof UiValue.Literal matchedLiteral5) return matchedLiteral5.text();
+            throw fail(property.location(), "'" + property.displayName() + "' must be plain text.");
+        }
+    }
 }

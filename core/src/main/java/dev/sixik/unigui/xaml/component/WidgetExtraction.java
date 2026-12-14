@@ -48,6 +48,7 @@ public final class WidgetExtraction {
      * Обход внутри шаблона списка, который выносится целиком: {@code {Item}} и {@code {Binding}} там свои.
      */
     private boolean template;
+
     private WidgetExtraction(EditorSession session, UiNode node) {
         this.session = session;
         this.root = session.document().root();
@@ -95,7 +96,8 @@ public final class WidgetExtraction {
     private static Optional<String> key(UiNode entry) {
         for (UiProperty property : entry.properties()) {
             if (property.name().local().equals("Key") && XamlNamespaces.isLanguage(property.name().namespace())
-                    && property.value() instanceof UiValue.Literal matchedLiteral2) return Optional.of(matchedLiteral2.text().trim());
+                    && property.value() instanceof UiValue.Literal matchedLiteral2)
+                return Optional.of(matchedLiteral2.text().trim());
         }
         return Optional.empty();
     }
@@ -262,7 +264,8 @@ public final class WidgetExtraction {
             if (property.value() instanceof UiValue.Elements matchedElements4) {
                 boolean outer = template;
                 template |= property.name().local().endsWith("Template");
-                for (UiContent item : matchedElements4.content()) if (item instanceof UiNode nested) rewrite(nested, keys);
+                for (UiContent item : matchedElements4.content())
+                    if (item instanceof UiNode nested) rewrite(nested, keys);
                 template = outer;
                 continue;
             }
