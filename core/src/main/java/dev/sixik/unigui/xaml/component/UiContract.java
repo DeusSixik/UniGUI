@@ -34,6 +34,9 @@ public final class UiContract {
     private static final Pattern IDENTIFIER = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
 
     private final String id;
+    private final String group;
+    private final String description;
+    private final boolean protectedFromDeletion;
     private final List<StructSpec> structs;
     private final List<Member> params;
     private final List<Member> vars;
@@ -44,6 +47,9 @@ public final class UiContract {
     private UiContract(Builder builder) {
         this.samples = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(builder.samples));
         this.id = builder.id;
+        this.group = builder.group;
+        this.description = builder.description;
+        this.protectedFromDeletion = builder.protectedFromDeletion;
         this.structs = List.copyOf(builder.structs);
         this.params = List.copyOf(builder.params);
         this.vars = List.copyOf(builder.vars);
@@ -88,6 +94,27 @@ public final class UiContract {
      */
     public String namespace() {
         return id.substring(0, id.indexOf(':'));
+    }
+
+    /**
+     * @return группа экрана в каталоге UI мода
+     */
+    public String group() {
+        return group;
+    }
+
+    /**
+     * @return короткое описание экрана для каталога UI мода
+     */
+    public String description() {
+        return description;
+    }
+
+    /**
+     * @return {@code true}, если экран нельзя удалить в UI Editor
+     */
+    public boolean protectedFromDeletion() {
+        return protectedFromDeletion;
     }
 
     /**
@@ -243,6 +270,9 @@ public final class UiContract {
      */
     public static final class Builder {
         private final String id;
+        private String group = "Screens";
+        private String description = "";
+        private boolean protectedFromDeletion;
         private final List<StructSpec> structs = new ArrayList<>();
         private final List<Member> params = new ArrayList<>();
         private final List<Member> vars = new ArrayList<>();
@@ -266,6 +296,39 @@ public final class UiContract {
         private void claim(String what, String name) {
             checkIdentifier(what, name);
             if (!names.add(name)) throw new IllegalArgumentException("Duplicate name '" + name + "' in " + id + ".");
+        }
+
+        /**
+         * Задаёт подгруппу экрана в UI мода. Экраны с одинаковой группой отображаются вместе.
+         *
+         * @param group название группы; пустое значение означает {@code Screens}
+         * @return этот билдер
+         */
+        public Builder group(String group) {
+            String normalized = text(group).trim();
+            this.group = normalized.isEmpty() ? "Screens" : normalized;
+            return this;
+        }
+
+        /**
+         * Задаёт короткое описание экрана в UI мода.
+         *
+         * @param description описание
+         * @return этот билдер
+         */
+        public Builder description(String description) {
+            this.description = text(description).trim();
+            return this;
+        }
+
+        /**
+         * Запрещает удалять экран из проекта UI Editor. Используйте для экранов, на которые мод ссылается по ID.
+         *
+         * @return этот билдер
+         */
+        public Builder protectFromDeletion() {
+            this.protectedFromDeletion = true;
+            return this;
         }
 
         /**

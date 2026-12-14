@@ -1,9 +1,11 @@
 package dev.sixik.unigui.demo.ui.editor;
 
+import dev.sixik.unigui.api.backend.UniGuiRuntime;
 import dev.sixik.unigui.api.core.UnityLikeUIScaleProvider;
 import dev.sixik.unigui.api.render.UiRenderPolicy;
 import dev.sixik.unigui.api.screen.UniScreen;
 import dev.sixik.unigui.api.text.Fonts;
+import dev.sixik.unigui.demo.mod.DemoShopMod;
 import dev.sixik.unigui.editor.DocumentEditor;
 import dev.sixik.unigui.editor.UiEditorTheme;
 import dev.sixik.unigui.editor.XamlEditorDocument;
@@ -20,10 +22,7 @@ import dev.sixik.unigui.xaml.pack.PackLibrary;
 import dev.sixik.unigui.xaml.pack.PackManifest;
 import dev.sixik.unigui.xaml.project.Project;
 
-import dev.sixik.unigui.api.backend.UniGuiRuntime;
-
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.function.Function;
 
@@ -92,7 +91,7 @@ public final class UiEditorScreen {
 
     /** Открывает библиотеку редактора: выбор или создание проекта. */
     public static void open() {
-        dev.sixik.unigui.demo.mod.DemoShopMod.register();
+        DemoShopMod.register();
         createLibraryScreen(Path.of("config", "unigui")).openGui();
     }
 
@@ -102,7 +101,7 @@ public final class UiEditorScreen {
      * @param project имя проекта в {@code config/unigui/projects}
      */
     public static void open(String project) {
-        dev.sixik.unigui.demo.mod.DemoShopMod.register();
+        DemoShopMod.register();
         createProjectScreen(Path.of("config", "unigui"), project).openGui();
     }
 

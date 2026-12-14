@@ -3,7 +3,9 @@ package dev.sixik.unigui.editor.ui;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.editor.ContextMenus;
 import dev.sixik.unigui.editor.DocumentEditor;
+import dev.sixik.unigui.xaml.component.UiContract;
 import dev.sixik.unigui.xaml.pack.PackManifest;
+import dev.sixik.unigui.xaml.pack.UiMods;
 import dev.sixik.unigui.xaml.project.Project;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -79,6 +81,40 @@ final class ContentSelectionTest {
         assertTrue(browser().key(KeyCodes.DELETE, false));
         assertFalse(project.has("components/badge.xaml") || project.has("components/icon.xaml"));
         assertTrue(project.has("components/card.xaml"));
+    }
+
+    @Test
+    void modRequiredScreensCannotBeDeletedFromTheContentBrowser() throws Exception {
+        try (AutoCloseable support = UiMods.register(UiContract.screen("shop:main")
+                .protectFromDeletion().build())) {
+            browser().show("screens/");
+            browser().pick("screens/main.xaml", false, false);
+
+            Project.Entry screen = project.entries().stream().filter(item -> item.path().equals("screens/main.xaml"))
+                    .findFirst().orElseThrow();
+            assertFalse(entry(browser().menu(screen), "Delete").enabled());
+            assertTrue(browser().key(KeyCodes.DELETE, false));
+            assertTrue(project.has("screens/main.xaml"));
+            assertTrue(browser().statusText().contains("cannot be deleted"));
+        }
+    }
+
+    @Test
+    void modProvidedStructsCannotBeDeletedFromTheContentBrowser() throws Exception {
+        project.createStruct("Product");
+        try (AutoCloseable support = UiMods.register(UiContract.screen("shop:main")
+                .struct("Product", fields -> fields.field("id", "string"))
+                .build())) {
+            browser().show("structs/");
+            browser().pick("structs/product.xaml", false, false);
+            Project.Entry product = project.entries().stream().filter(item -> item.path().equals("structs/product.xaml"))
+                    .findFirst().orElseThrow();
+
+            assertFalse(entry(browser().menu(product), "Delete").enabled());
+            assertTrue(browser().key(KeyCodes.DELETE, false));
+            assertTrue(project.has("structs/product.xaml"));
+            assertTrue(browser().statusText().contains("cannot be deleted"));
+        }
     }
 
     @Test

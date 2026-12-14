@@ -117,7 +117,7 @@ final class NodeCatalogTest {
                     List.of(new NodeCatalog.Target("label", List.of("text"), List.of("text"), List.of("text"), true)),
                     List.of("CustomEvent"));
             List<String> types = entries.stream().map(NodeCatalog.Entry::type).toList();
-            assertTrue(types.containsAll(List.of("Widget.Get", "Widget.Set", "Widget.AddChild", "Widget.Clear", "Struct.Make",
+            assertTrue(types.containsAll(List.of("Widget.Create", "Widget.Get", "Widget.Set", "Widget.AddChild", "Widget.Clear", "Struct.Make",
                     "Struct.Break", "Struct.With", "Component.Create", "Event.Custom", "Event.Call")), types.toString());
 
             // Event.Call ссылается на объявленное в графе событие: сначала объявляем.

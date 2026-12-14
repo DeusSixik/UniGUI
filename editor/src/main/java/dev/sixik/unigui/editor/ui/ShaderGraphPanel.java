@@ -4,6 +4,8 @@ import dev.sixik.unigui.api.event.KeyPressedEvent;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.KeyModifiers;
 import dev.sixik.unigui.api.math.MutableColor;
+import dev.sixik.unigui.api.render.DrawScope;
+import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.ContextMenus;
 import dev.sixik.unigui.editor.EditorContext;
@@ -22,7 +24,9 @@ import dev.sixik.unigui.xaml.edit.Edit;
 import dev.sixik.unigui.xaml.edit.EditorSession;
 import dev.sixik.unigui.xaml.edit.SessionChange;
 import dev.sixik.unigui.xaml.logic.GraphDefinition;
+import dev.sixik.unigui.xaml.logic.GraphFragments;
 import dev.sixik.unigui.xaml.logic.node.NodeRegistry;
+import dev.sixik.unigui.xaml.logic.node.NodeType.Pin;
 import dev.sixik.unigui.xaml.shader.*;
 
 import java.util.*;
@@ -375,9 +379,9 @@ final class ShaderGraphPanel extends SessionPanel {
     }
 
     private NodeGraphItem item(GraphDefinition.Node node) {
-        dev.sixik.unigui.xaml.logic.node.NodeType type = NodeRegistry.find(ShaderGraphNodes.class, node.type()).orElse(null);
+        var type = NodeRegistry.find(ShaderGraphNodes.class, node.type()).orElse(null);
         String title = title(node, type);
-        List<dev.sixik.unigui.xaml.logic.node.NodeType.Pin> pins = report.pins().get(node.id());
+        List<Pin> pins = report.pins().get(node.id());
         Optional<ShaderGraphCompiler.Problem> issue = report.problem(node.id());
         if (pins == null) {
             NodeGraphItem broken = NodeBuilder.node(node.id()).at(node.x(), node.y()).type(node.type())
@@ -394,8 +398,8 @@ final class ShaderGraphPanel extends SessionPanel {
                 builder.widget("attr:" + attribute, attributeRow(node, attribute, type.attributeOptions(attribute)));
             }
         }
-        List<dev.sixik.unigui.xaml.logic.node.NodeType.Pin> inputs = pins.stream().filter(pin -> pin.input()).toList();
-        List<dev.sixik.unigui.xaml.logic.node.NodeType.Pin> outputs = pins.stream().filter(pin -> !pin.input()).toList();
+        List<Pin> inputs = pins.stream().filter(pin -> pin.input()).toList();
+        List<Pin> outputs = pins.stream().filter(pin -> !pin.input()).toList();
         for (int i = 0; i < Math.max(inputs.size(), outputs.size()); i++) {
             var in = i < inputs.size() ? inputs.get(i) : null;
             var out = i < outputs.size() ? outputs.get(i) : null;
@@ -1044,6 +1048,34 @@ final class ShaderGraphPanel extends SessionPanel {
             return true;
         }
 
+        private void editEntries(List<ContextMenus.Entry> entries) {
+            entries.add(ContextMenus.Entry.of("Delete", "Del", true, ShaderGraphPanel.this::deleteSelection));
+            entries.add(ContextMenus.Entry.of("Cut", "Ctrl+X", true, this::cutSelection));
+            entries.add(ContextMenus.Entry.of("Copy", "Ctrl+C", true, this::copySelection));
+        }
+
+        @Override
+        public boolean openRegionMenu(float rootX, float rootY) {
+            List<ContextMenus.Entry> entries = new ArrayList<>();
+            editEntries(entries);
+            entries.add(ContextMenus.Entry.separator());
+            entries.add(ContextMenus.Entry.of("Rename", "F2", selectedRegions().size() == 1, this::renameComment));
+            entries.add(ContextMenus.Entry.of("Comment", selectedRegions().size() == 1, () -> graph.openRegionEditor(selectedRegions().get(0), RegionEditor.Mode.COMMENT)));
+            ContextMenus.open(ShaderGraphPanel.this.context(), rootX, rootY, entries);
+            return true;
+        }
+
+        private void cutSelection() {
+            copySelection();
+            deleteSelection();
+        }
+
+        private void renameComment() {
+            if (graph.selectedRegions().size() == 1) {
+                graph.openRegionEditor(graph.selectedRegions().get(0), RegionEditor.Mode.TITLE);
+            }
+        }
+
         @Override
         protected void regionDragEnded(NodeGraphRegion region) {
             moved();
@@ -1057,8 +1089,8 @@ final class ShaderGraphPanel extends SessionPanel {
         }
 
         @Override
-        protected void renderRegions(dev.sixik.unigui.api.render.RenderContext context,
-                                     dev.sixik.unigui.api.render.DrawScope draw) {
+        protected void renderRegions(RenderContext context,
+                                     DrawScope draw) {
             var bounds = layoutBounds();
             paintLabel(context, watermark, bounds.x(), bounds.y() + bounds.height() - 48.0f, bounds.width() - 14.0f, 40.0f);
             super.renderRegions(context, draw);

@@ -12,7 +12,7 @@ import java.util.Map;
  */
 public abstract class BaseNode {
     private NodeContext context;
-    private NodeScope scope;
+    public NodeScope scope;
     private GraphRuntime runtime;
     private NodeType.Resolved resolved;
 

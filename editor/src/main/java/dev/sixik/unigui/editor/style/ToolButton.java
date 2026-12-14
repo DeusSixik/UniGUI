@@ -19,7 +19,7 @@ import java.util.function.BooleanSupplier;
  * {@link Variant#GHOST} не имеет фона, поэтому ряд кнопок не шумит; фон появляется при наведении.
  */
 public class ToolButton extends Button {
-    private static final float ICON_SIZE = 12.0f;
+    private static final float ICON_SIZE = 14.0f;
     private static final float ICON_GAP = 4.0f;
     private static final MutableColor HOVER_WASH = MutableColor.rgba255(255, 255, 255, 18);
     private static final MutableColor PRESS_WASH = MutableColor.rgba255(255, 255, 255, 10);

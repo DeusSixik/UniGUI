@@ -1399,7 +1399,7 @@ final class GraphPanel extends SessionPanel {
             try {
                 String input = null;
                 // Созданный виджет кладут в контейнер, а не наоборот.
-                boolean child = entry.type().equals("Widget.AddChild") && type.startsWith("component");
+                boolean child = entry.type().equals("Widget.AddChild") && (type.startsWith("widget") || type.startsWith("component"));
                 boolean target = members && entry.type().startsWith("Component.") && !entry.type().equals("Component.Create");
                 for (GraphCompiler.Pin pin : GraphCompiler.shape(contract, graphName, definition, node).pins()) {
                     if (!pin.input() || !GraphCompiler.connects(type, pin.type())
@@ -2226,6 +2226,7 @@ final class GraphPanel extends SessionPanel {
             editEntries(entries);
             entries.add(ContextMenus.Entry.separator());
             entries.add(ContextMenus.Entry.of("Rename", "F2", selectedRegions().size() == 1, GraphPanel.this::renameComment));
+            entries.add(ContextMenus.Entry.of("Comment", selectedRegions().size() == 1, () -> graph.openRegionEditor(selectedRegions().get(0), RegionEditor.Mode.COMMENT)));
             ContextMenus.open(GraphPanel.this.context(), rootX, rootY, entries);
             return true;
         }

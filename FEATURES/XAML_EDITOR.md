@@ -74,7 +74,7 @@ A project also has `pack.xaml`, the manifest (`id`, `version`, `name`, `descript
 | State | `Param.Get/Set` (`Name`), `Var.Get/Set` (`Name`) |
 | Output | `Raise.<Event>`, `Call.<function>` (registered with `GraphFunctions.register`), `Native.Call` / `Native.Parent` (functions of a mod screen) |
 | Debug | `Debug.Print` (`value`, any type): a line in the Output Log while playing in the editor, in the game log otherwise (`LoadOptions.print` redirects it) |
-| Widgets | `Widget.Reference` (`Target`) gives a reference; `Widget.Get`, `Widget.Set` (`Property`), `Widget.AddChild`, `Widget.Clear` take it on the `target` pin. The older form with a `Target` attribute instead of the wire still works |
+| Widgets | `Widget.Reference` (`Target`) gives a reference; `Widget.Create` creates a registered widget type, `Widget.Get`, `Widget.Set` (`Property`), `Widget.AddChild`, `Widget.Clear` take references on their pins. Connect `Widget.Create.value` to `Widget.Set.target` to configure a new widget, then connect it to `Widget.AddChild.child` to insert it into a panel. The older form with a `Target` attribute instead of the wire still works |
 | Components | `Component.Create`, `Component.Get/Set` (`Name`), `Component.Send` (`Event`), `Dispatcher.Bind/Unbind`, `Event.Custom`, `Event.Call` |
 | Animations | `Animation.Play` (`speed`, `loops`; 0 loops = until stopped), `Animation.Reverse`, `Animation.Stop`, `Animation.IsPlaying`, entry `Animation.Finished` (`Name`) |
 | Structs | `Struct.Make`, `Struct.Break`, `Struct.With` (`Struct`, `Field`) |
@@ -417,6 +417,7 @@ so a player can redesign the screen without losing the data or the actions the m
 
 ```java
 UiMods.register(UiContract.screen("sdm_shop:shop")
+        .protectFromDeletion() // UI Editor keeps this externally referenced screen in the project
         .struct("Product", s -> s.field("id", "string").field("title", "string").field("price", "int"))
         .param("Products", "list:struct:Product", "Goods for sale")
         .param("Balance", "int", "100", "Coins of the player")
@@ -466,6 +467,10 @@ is the screen `sdm_shop:shop` (`Project.screenContract(path)`, `EditorSession.pr
 - **Samples.** `UiContract.Builder.sample(name, value)` gives preview data: the Viewport and Play show it instead of
   the type defaults. The game never uses samples.
 - **Checks** see the screen as the game does: Problems and `Project.check()` know the mod's members.
+- **Required screens** can opt into `.protectFromDeletion()` on `UiContract.Builder`. UI Editor disables Delete and the
+  project model refuses file, multi-file and containing-folder deletion. Demo Shop uses this for `demo_shop:shop`.
+- **Mod-provided structs** declared with `.struct(...)` are protected automatically when a project file has the same
+  `x:Name`. UI Editor disables Delete, and the project model refuses file, multi-file and containing-folder deletion.
 
 ## BAML and saving live widgets
 

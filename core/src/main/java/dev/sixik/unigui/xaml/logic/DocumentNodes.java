@@ -1004,6 +1004,45 @@ public final class DocumentNodes {
         }
     }
 
+    @GraphNode(id = "Widget.Create", title = "Create Widget", category = "Widgets")
+    public static final class WidgetCreate extends DocumentFlow {
+        @NodeAttribute
+        public String widget;
+        @OutputPort
+        public Object value;
+        @OutputPort
+        public Exec then;
+
+        @Override
+        protected void ports(NodePorts ports) {
+            widget = scope().chosen("Widget");
+            if (widget.isEmpty()) {
+                if (scope().complete()) throw scope().fail(node(scope) + " requires Widget.");
+                ports.type("value", WIDGET);
+            } else {
+                if (!WidgetMembers.tags().contains(widget)) {
+                    throw scope().fail(node(scope) + " refers to unknown widget type '" + widget + "'. Available: "
+                            + WidgetMembers.tags() + ".");
+                }
+                ports.type("value", WIDGET + ":" + widget);
+            }
+            ports.toEnd("then");
+        }
+
+        @Override
+        protected void run() {
+            value = runtime().createWidget(widget);
+            then.fire();
+        }
+
+        @Override
+        protected void palette(NodePalette palette) {
+            for (String type : WidgetMembers.tags()) {
+                palette.add("Widget.Create", "Create " + type, "Widgets", "Widget", type);
+            }
+        }
+    }
+
     @GraphNode(id = "Widget.Get", title = "Get property of a widget", category = "Widgets")
     public static final class WidgetGet extends PureNode {
         @NodeAttribute
@@ -1089,7 +1128,7 @@ public final class DocumentNodes {
 
     @GraphNode(id = "Widget.AddChild", title = "Add child", category = "Widgets")
     public static final class WidgetAddChild extends WidgetFlow {
-        @InputPort(type = COMPONENT, required = true)
+        @InputPort(type = WIDGET, required = true)
         public Object child;
         @OutputPort
         public Exec then;

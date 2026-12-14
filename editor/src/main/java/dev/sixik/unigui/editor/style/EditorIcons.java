@@ -8,8 +8,8 @@ import java.util.Locale;
 import java.util.function.Consumer;
 
 /**
- * Векторные иконки редактора. Рисуются линиями на сетке 16×16 и красятся цветом, который предложила тема, поэтому
- * остаются чёткими при любом масштабе интерфейса и не требуют атласа текстур.
+ * Векторные иконки редактора. Старые пиктограммы рисуются на сетке 16×16, основные действия адаптированы из Lucide и
+ * рисуются на сетке 24×24. Все иконки красятся цветом темы и остаются чёткими при любом масштабе интерфейса.
  */
 public final class EditorIcons {
     public static final UiIcon HIERARCHY = icon(p -> {
@@ -99,40 +99,42 @@ public final class EditorIcons {
     });
     public static final UiIcon PLAY = icon(p -> p.solid(4.5f, 2.5f, 13.5f, 8, 4.5f, 13.5f));
     public static final UiIcon STOP = icon(p -> p.fill(3.5f, 3.5f, 9, 9, 1.2f));
-    public static final UiIcon SAVE = icon(p -> {
-        p.loop(2.5f, 2.5f, 11, 2.5f, 13.5f, 5, 13.5f, 13.5f, 2.5f, 13.5f);
-        p.line(5, 2.5f, 5, 6, 10, 6, 10, 2.5f);
-        p.rect(5, 9, 6, 4.5f, 0.5f);
+    public static final UiIcon SAVE = lucide(p -> {
+        p.line(5, 3, 15.2f, 3, 16.6f, 3.6f, 20.4f, 7.4f, 21, 8.8f, 21, 19, 19, 21, 5, 21, 3, 19, 3, 5, 5, 3);
+        p.line(7, 3, 7, 7, 8, 8, 15, 8);
+        p.line(7, 21, 7, 14, 8, 13, 16, 13, 17, 14, 17, 21);
     });
 
     // ------------------------------------------------------------------ действия
-    public static final UiIcon UNDO = icon(p -> {
-        p.line(5.5f, 3, 2.5f, 6, 5.5f, 9);
-        p.line(2.5f, 6, 10, 6, 13.5f, 8, 13.5f, 11, 10, 13, 6, 13);
+    public static final UiIcon UNDO = lucide(p -> {
+        p.line(9, 4, 4, 9, 9, 14);
+        p.line(4, 9, 14, 9, 16, 9.4f, 17.5f, 10.2f, 18.7f, 11.5f, 19.4f, 13, 19.5f, 14.5f,
+                19, 16, 18, 17.5f, 16.5f, 18.6f, 14.7f, 19.2f, 11, 19.2f);
     });
-    public static final UiIcon REDO = icon(p -> {
-        p.line(10.5f, 3, 13.5f, 6, 10.5f, 9);
-        p.line(13.5f, 6, 6, 6, 2.5f, 8, 2.5f, 11, 6, 13, 10, 13);
+    public static final UiIcon REDO = lucide(p -> {
+        p.line(15, 4, 20, 9, 15, 14);
+        p.line(20, 9, 10, 9, 8, 9.4f, 6.5f, 10.2f, 5.3f, 11.5f, 4.6f, 13, 4.5f, 14.5f,
+                5, 16, 6, 17.5f, 7.5f, 18.6f, 9.3f, 19.2f, 13, 19.2f);
     });
-    public static final UiIcon PLUS = icon(p -> {
-        p.line(8, 3, 8, 13);
-        p.line(3, 8, 13, 8);
+    public static final UiIcon PLUS = lucide(p -> {
+        p.line(12, 5, 12, 19);
+        p.line(5, 12, 19, 12);
     });
-    public static final UiIcon CLOSE = icon(p -> {
-        p.line(4, 4, 12, 12);
-        p.line(12, 4, 4, 12);
+    public static final UiIcon CLOSE = lucide(p -> {
+        p.line(18, 6, 6, 18);
+        p.line(6, 6, 18, 18);
     });
     public static final UiIcon MORE = icon(p -> {
         p.dot(3.5f, 8, 1.2f);
         p.dot(8, 8, 1.2f);
         p.dot(12.5f, 8, 1.2f);
     });
-    public static final UiIcon SEARCH = icon(p -> {
-        p.ring(7, 7, 4.2f);
-        p.line(10.2f, 10.2f, 13.8f, 13.8f);
+    public static final UiIcon SEARCH = lucide(p -> {
+        p.ring(11, 11, 8);
+        p.line(17, 17, 21, 21);
     });
-    public static final UiIcon CHEVRON_DOWN = icon(p -> p.line(4, 6, 8, 10.5f, 12, 6));
-    public static final UiIcon CHEVRON_RIGHT = icon(p -> p.line(6, 4, 10.5f, 8, 6, 12));
+    public static final UiIcon CHEVRON_DOWN = lucide(p -> p.line(6, 9, 12, 15, 18, 9));
+    public static final UiIcon CHEVRON_RIGHT = lucide(p -> p.line(9, 6, 15, 12, 9, 18));
     public static final UiIcon SWAP = icon(p -> {
         p.line(2.5f, 5.5f, 13.5f, 5.5f);
         p.line(10.5f, 2.5f, 13.5f, 5.5f, 10.5f, 8.5f);
@@ -181,18 +183,26 @@ public final class EditorIcons {
         p.line(2, 14, 14, 14);
         p.loop(10.5f, 2.5f, 13, 5, 6, 12, 3, 12.5f, 3.5f, 9.5f);
     });
-    public static final UiIcon EXPORT = icon(p -> {
-        p.line(8, 10, 8, 2.5f);
-        p.line(5, 5.5f, 8, 2.5f, 11, 5.5f);
-        p.line(2.5f, 9.5f, 2.5f, 13.5f, 13.5f, 13.5f, 13.5f, 9.5f);
+    public static final UiIcon EXPORT = lucide(p -> {
+        p.line(12, 3, 12, 15);
+        p.line(17, 8, 12, 3, 7, 8);
+        p.line(21, 15, 21, 19, 19, 21, 5, 21, 3, 19, 3, 15);
+    });
+    public static final UiIcon DOWNLOAD = lucide(p -> {
+        p.line(12, 3, 12, 15);
+        p.line(7, 10, 12, 15, 17, 10);
+        p.line(21, 15, 21, 19, 19, 21, 5, 21, 3, 19, 3, 15);
     });
     public static final UiIcon BOLT = icon(p -> p.loop(9, 1.8f, 3.5f, 9, 7.5f, 9, 6.5f, 14.2f, 12.5f, 6.8f, 8.5f, 6.8f));
     /**
      * Замок: запись объявил мод, её нельзя удалить и переименовать.
      */
-    public static final UiIcon LOCK = icon(p -> {
-        p.fill(3.5f, 7.0f, 9.0f, 6.5f, 1.2f);
-        p.line(5.5f, 7.0f, 5.5f, 5.0f, 6.5f, 3.4f, 8.0f, 3.0f, 9.5f, 3.4f, 10.5f, 5.0f, 10.5f, 7.0f);
+    public static final UiIcon LOCK = lucide(p -> {
+        p.rect(3, 10, 18, 12, 2);
+        p.line(7, 10, 7, 7, 7.4f, 5.2f, 8.5f, 3.8f, 10, 3.2f, 12, 3, 14, 3.2f, 15.5f, 3.8f,
+                16.6f, 5.2f, 17, 7, 17, 10);
+        p.dot(12, 16, 1);
+        p.line(12, 17, 12, 18);
     });
     public static final UiIcon LINK = icon(p -> {
         p.ring(4.2f, 8, 2.4f);
@@ -200,16 +210,16 @@ public final class EditorIcons {
         p.line(6.6f, 8, 9.4f, 8);
     });
     public static final UiIcon ANCHOR_OFF = icon(p -> p.dot(8, 8, 1.6f));
-    public static final UiIcon CHECK = icon(p -> p.line(3, 8.5f, 6.5f, 12, 13, 4.5f));
+    public static final UiIcon CHECK = lucide(p -> p.line(20, 6, 9, 17, 4, 12));
     public static final UiIcon ERROR = icon(p -> {
         p.ring(8, 8, 6);
         p.line(5.8f, 5.8f, 10.2f, 10.2f);
         p.line(10.2f, 5.8f, 5.8f, 10.2f);
     });
-    public static final UiIcon INFO = icon(p -> {
-        p.ring(8, 8, 6);
-        p.line(8, 7.5f, 8, 11);
-        p.dot(8, 5.2f, 0.8f);
+    public static final UiIcon INFO = lucide(p -> {
+        p.ring(12, 12, 10);
+        p.line(12, 16, 12, 12);
+        p.dot(12, 8, 0.8f);
     });
     /**
      * Знак-логотип редактора: окно с подсвеченной панелью.
@@ -304,7 +314,11 @@ public final class EditorIcons {
     }
 
     private static UiIcon icon(Consumer<Pen> shape) {
-        return (draw, x, y, size, tint) -> shape.accept(new Pen(draw, x, y, size, tint));
+        return (draw, x, y, size, tint) -> shape.accept(new Pen(draw, x, y, size, tint, 16.0f));
+    }
+
+    private static UiIcon lucide(Consumer<Pen> shape) {
+        return (draw, x, y, size, tint) -> shape.accept(new Pen(draw, x, y, size, tint, 24.0f));
     }
 
     /**
@@ -350,11 +364,11 @@ public final class EditorIcons {
         private final float stroke;
         private final ColorView color;
 
-        private Pen(DrawScope draw, float x, float y, float size, ColorView color) {
+        private Pen(DrawScope draw, float x, float y, float size, ColorView color, float grid) {
             this.draw = draw;
             this.x = x;
             this.y = y;
-            this.unit = size / 16.0f;
+            this.unit = size / grid;
             this.stroke = Math.max(1.0f, size / 12.0f);
             this.color = color;
         }

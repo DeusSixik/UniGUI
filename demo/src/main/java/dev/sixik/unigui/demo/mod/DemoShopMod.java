@@ -44,6 +44,9 @@ public final class DemoShopMod {
 
     /** Контракт экрана магазина: что мод даёт разметке и что разметка может вызвать. */
     public static final UiContract CONTRACT = UiContract.screen(SCREEN)
+            .protectFromDeletion()
+            .group("Shop")
+            .description("Browse products and purchase them with player coins.")
             .struct("DemoShopProduct", s -> s.field("id", "string").field("title", "string").field("price", "int"))
             .param("Title", "string", "Shop", "Caption of the window")
             .param("Products", "list:struct:DemoShopProduct", "Goods for sale")

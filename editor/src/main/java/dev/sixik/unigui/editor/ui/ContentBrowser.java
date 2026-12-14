@@ -771,7 +771,8 @@ final class ContentBrowser implements EditorPanel {
                 () -> colorFolders(painted, null)));
         entries.add(ContextMenus.Entry.separator());
         entries.add(ContextMenus.Entry.of("Rename", "F2", subject.size() == 1, () -> startRenaming(key)));
-        entries.add(ContextMenus.Entry.of("Delete", "Del", !subject.isEmpty(), () -> delete(subject)));
+        entries.add(ContextMenus.Entry.of("Delete", "Del", !subject.isEmpty()
+                && subject.stream().noneMatch(project::protectedFromDeletion), () -> delete(subject)));
         return entries;
     }
 
@@ -868,6 +869,10 @@ final class ContentBrowser implements EditorPanel {
     }
 
     private void deleteFolder(String key) {
+        if (project.protectedFromDeletion(key)) {
+            fail("'" + key + "' contains content required by the mod and cannot be deleted.");
+            return;
+        }
         if (!project.deleteFolder(key)) {
             fail("'" + key + "' cannot be deleted.");
             return;
@@ -1291,7 +1296,8 @@ final class ContentBrowser implements EditorPanel {
         entries.addAll(clipboardEntries(folder, subject));
         entries.add(ContextMenus.Entry.separator());
         entries.add(ContextMenus.Entry.of("Rename", "F2", document && !many, () -> startRenaming(entry.path())));
-        entries.add(ContextMenus.Entry.of("Delete", "Del", true, () -> delete(subject)));
+        entries.add(ContextMenus.Entry.of("Delete", "Del", subject.stream().noneMatch(project::protectedFromDeletion),
+                () -> delete(subject)));
         if (project.defaults().isPresent()) {
             boolean edited = subject.stream().anyMatch(path -> project.origin(path) == Project.Origin.MODIFIED);
             entries.add(ContextMenus.Entry.separator());

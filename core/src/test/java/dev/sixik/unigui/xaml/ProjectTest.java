@@ -1,9 +1,11 @@
 package dev.sixik.unigui.xaml;
 
 import dev.sixik.unigui.xaml.component.Components;
+import dev.sixik.unigui.xaml.component.UiContract;
 import dev.sixik.unigui.xaml.edit.EditorSession;
 import dev.sixik.unigui.xaml.edit.Edits;
 import dev.sixik.unigui.xaml.pack.PackManifest;
+import dev.sixik.unigui.xaml.pack.UiMods;
 import dev.sixik.unigui.xaml.project.Project;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -45,6 +47,47 @@ final class ProjectTest {
         assertThrows(IllegalArgumentException.class, () -> project.createScreen("main"));
         assertThrows(IllegalArgumentException.class, () -> project.createComponent("1bad"));
         assertThrows(IllegalArgumentException.class, () -> project.addResource("../escape.png", new byte[1]));
+    }
+
+    @Test
+    void modContractCanProtectScreensFromFileAndFolderDeletion() throws Exception {
+        project.createScreen("shop");
+        project.createFolder("screens/", "menus");
+        project.createScreenIn("screens/menus/", "window");
+        try (AutoCloseable shopSupport = UiMods.register(UiContract.screen("shop:shop")
+                .protectFromDeletion().build());
+             AutoCloseable windowSupport = UiMods.register(UiContract.screen("shop:menus/window")
+                     .protectFromDeletion().build())) {
+            assertTrue(project.protectedFromDeletion("screens/shop.xaml"));
+            assertTrue(project.deleteIfUnused("screens/shop.xaml").contains("cannot be deleted"));
+            assertFalse(project.delete("screens/shop.xaml"));
+            assertTrue(project.has("screens/shop.xaml"));
+
+            assertTrue(project.protectedFromDeletion("screens/menus/"));
+            assertFalse(project.deleteFolder("screens/menus/"));
+            assertTrue(project.deleteIfUnused(List.of("screens/menus/")).contains("cannot be deleted"));
+            assertTrue(project.has("screens/menus/window.xaml"));
+        }
+    }
+
+    @Test
+    void modContractStructsCannotBeDeletedFromFilesOrFolders() throws Exception {
+        project.createFolder("structs/", "shop");
+        project.createStructIn("structs/shop/", "Product");
+        try (AutoCloseable support = UiMods.register(UiContract.screen("shop:main")
+                .struct("Product", fields -> fields.field("id", "string"))
+                .build())) {
+            String path = "structs/shop/product.xaml";
+            assertTrue(project.protectedFromDeletion(path));
+            assertTrue(project.deleteIfUnused(path).contains("cannot be deleted"));
+            assertFalse(project.delete(path));
+            assertTrue(project.has(path));
+
+            assertTrue(project.protectedFromDeletion("structs/shop/"));
+            assertFalse(project.deleteFolder("structs/shop/"));
+            assertTrue(project.deleteIfUnused(List.of("structs/shop/")).contains("cannot be deleted"));
+            assertTrue(project.has(path));
+        }
     }
 
     @Test

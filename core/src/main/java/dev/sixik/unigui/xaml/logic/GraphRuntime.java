@@ -47,6 +47,7 @@ public final class GraphRuntime {
     private final Map<String, Pending> pending = new LinkedHashMap<>();
     private final List<Binding> bindings = new ArrayList<>();
     private final List<ComponentInstance> created = new ArrayList<>();
+    private final List<Widget> createdWidgets = new ArrayList<>();
     private final java.util.ArrayDeque<Fire> queued = new java.util.ArrayDeque<>();
     private final java.util.ArrayDeque<Frame> frames = new java.util.ArrayDeque<>();
     private final Map<String, GraphExecutor> functionExecutors = new LinkedHashMap<>();
@@ -535,10 +536,20 @@ public final class GraphRuntime {
         return made;
     }
 
+    Widget createWidget(String widgetType) {
+        TypeInfo<?> type = schema.types().stream()
+                .filter(candidate -> WidgetMembers.tagOf(candidate.name()).equals(widgetType))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("No widget type '" + widgetType + "' is registered"));
+        Widget made = type.create();
+        createdWidgets.add(made);
+        return made;
+    }
+
     void addChild(Widget target, Object child) {
-        ComponentInstance made = asInstance(child, "Widget.AddChild");
+        Widget made = asWidget(child, "Widget.AddChild");
         PanelWidget panel = container(target);
-        panel.addChild(made.widget());
+        panel.addChild(made);
         panel.applyQueuedMutations();
     }
 
@@ -547,6 +558,11 @@ public final class GraphRuntime {
         created.removeIf(made -> {
             boolean inside = made.widget().parent() == panel;
             if (inside) made.widget().dispose();
+            return inside;
+        });
+        createdWidgets.removeIf(made -> {
+            boolean inside = made.parent() == panel;
+            if (inside) made.dispose();
             return inside;
         });
         panel.clearChildren();
@@ -587,6 +603,8 @@ public final class GraphRuntime {
         bindings.clear();
         for (ComponentInstance made : created) made.widget().dispose();
         created.clear();
+        for (Widget made : createdWidgets) made.dispose();
+        createdWidgets.clear();
     }
 
     /**

@@ -5,19 +5,26 @@ import dev.sixik.unigui.api.layout.Justify;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.UiIcon;
 import dev.sixik.unigui.api.text.TextOverflowMode;
+import dev.sixik.unigui.api.event.KeyPressedEvent;
+import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.api.widget.render.WidgetRender;
 import dev.sixik.unigui.editor.EditorContext;
 import dev.sixik.unigui.editor.style.EditorIcons;
 import dev.sixik.unigui.editor.style.EditorStyles;
+import dev.sixik.unigui.editor.style.FlatField;
 import dev.sixik.unigui.editor.style.ToolButton;
 import dev.sixik.unigui.widgets.containers.Box;
+import dev.sixik.unigui.widgets.containers.GridBox;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.ScrollView;
 import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.feedback.WindowWidget;
+import dev.sixik.unigui.widgets.interaction.TextInput;
+import dev.sixik.unigui.widgets.navigation.ExpandablePanel;
+import dev.sixik.unigui.xaml.component.UiContract;
 import dev.sixik.unigui.xaml.pack.*;
 import dev.sixik.unigui.xaml.project.Project;
 
@@ -25,7 +32,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 
 /**
@@ -43,10 +52,14 @@ public final class ProjectBrowser extends Box {
         RectView b = box.layoutBounds();
         draw.rectFilled(b.x(), b.y(), b.width(), b.height(), EditorStyles.BG_WORKSPACE);
     });
-    private static final WidgetRender ROW = WidgetRender.of(HBox.class, (draw, row) -> {
-        RectView b = row.layoutBounds();
-        draw.roundedRectFilled(b.x(), b.y(), b.width(), b.height(), EditorStyles.RADIUS,
-                row.hovered() ? EditorStyles.BG_HEADER_HOVER : EditorStyles.BG_PANEL);
+    private static final WidgetRender CARD = WidgetRender.of(VBox.class, (draw, card) -> {
+        RectView b = card.layoutBounds();
+        draw.roundedRectFilled(b.x(), b.y(), b.width(), b.height(), EditorStyles.RADIUS, EditorStyles.BG_PANEL);
+        draw.roundedRectStroke(b.x(), b.y(), b.width(), b.height(), EditorStyles.RADIUS, EditorStyles.BORDER_SUBTLE, 1.0f);
+    });
+    private static final WidgetRender PREVIEW = WidgetRender.of(HBox.class, (draw, preview) -> {
+        RectView b = preview.layoutBounds();
+        draw.rectFilled(b.x(), b.y(), b.width(), b.height(), EditorStyles.BG_HEADER);
     });
     private final PackLibrary library;
     private final List<Example> examples;
@@ -55,6 +68,9 @@ public final class ProjectBrowser extends Box {
     private final OverlayLayer overlay = new OverlayLayer();
     private final VBox list = new VBox();
     private final Label status = EditorStyles.caption("");
+    private final TextInput search = new TextInput("");
+    private final Map<String, Boolean> expandedSections = new LinkedHashMap<>();
+    private String query = "";
     /**
      * @param library  библиотека
      * @param examples примеры, которые можно добавить
@@ -85,6 +101,10 @@ public final class ProjectBrowser extends Box {
         create.id("browser.new");
         create.onClick(click -> showCreate());
         header.addChild(create);
+        ToolButton importPack = new ToolButton(EditorIcons.DOWNLOAD, "Import Pack…", ToolButton.Variant.GHOST);
+        importPack.id("browser.import.external");
+        importPack.onClick(click -> showImportPath());
+        header.addChild(importPack);
         if (trailing != null) header.addChild(trailing);
         page.addChild(header);
 
@@ -93,6 +113,20 @@ public final class ProjectBrowser extends Box {
         hint.wrap(true);
         hint.layout(style -> style.widthPercent(100.0f).flexShrink(0.0f));
         page.addChild(hint);
+
+        search.id("browser.search");
+        search.placeholder("Search projects, mods and packs…");
+        search.themeEnabled(false).backgroundVisible(true).borderVisible(true).borderWidth(1).radius(3);
+        search.background().set(EditorStyles.BG_INPUT);
+        search.borderColor().set(EditorStyles.BORDER_INPUT);
+        search.textColor().set(EditorStyles.TEXT_PRIMARY);
+        search.textPaddingX(7.0f);
+        search.layout(style -> style.widthPercent(100.0f).height(EditorStyles.ROW_HEIGHT + 4.0f).flexShrink(0.0f));
+        search.onTextChanged(event -> {
+            query = event.newText().trim().toLowerCase(java.util.Locale.ROOT);
+            refresh();
+        });
+        page.addChild(search);
 
         list.spacing(2.0f);
         list.layout(style -> style.widthPercent(100.0f).alignItems(Align.STRETCH));
@@ -130,34 +164,6 @@ public final class ProjectBrowser extends Box {
         Label label = EditorStyles.caption(text);
         label.layout(style -> style.widthPercent(100.0f).flexShrink(0.0f).margin(2.0f, 0.0f, 2.0f, 8.0f));
         return label;
-    }
-
-    private static Widget row(UiIcon icon, dev.sixik.unigui.api.math.ColorView color, String title, String subtitle,
-                              Widget... actions) {
-        HBox row = new HBox();
-        row.spacing(10.0f);
-        row.layout(style -> style.widthPercent(100.0f).height(44.0f).flexShrink(0.0f).alignItems(Align.CENTER)
-                .padding(4.0f, 10.0f, 4.0f, 10.0f));
-        row.renderer(ROW);
-        row.addChild(sized(Picture.icon(icon, color, 0.8f), 26.0f));
-        VBox text = new VBox();
-        text.spacing(2.0f);
-        text.layout(style -> style.flexGrow(1.0f).flexShrink(1.0f).width(10.0f).justifyContent(Justify.CENTER));
-        Label name = new Label(title);
-        name.color(EditorStyles.TEXT_BOLD);
-        name.wrap(false);
-        name.overflowMode(TextOverflowMode.ELLIPSIS);
-        name.layout(style -> style.widthPercent(100.0f));
-        Label line = EditorStyles.caption(subtitle);
-        line.wrap(false);
-        line.overflowMode(TextOverflowMode.ELLIPSIS);
-        line.layout(style -> style.widthPercent(100.0f));
-        text.addChild(name);
-        text.addChild(line);
-        row.addChild(text);
-        for (Widget action : actions) row.addChild(action);
-        row.applyQueuedMutations();
-        return row;
     }
 
     private static ToolButton button(String id, String text, ToolButton.Variant variant, Runnable action) {
@@ -199,74 +205,222 @@ public final class ProjectBrowser extends Box {
         list.clearChildren();
         List<String> names = library.projectNames();
 
-        section("PROJECTS");
-        if (names.isEmpty()) list.addChild(empty("No projects yet: create one or customize the UI of a mod."));
-        for (String name : names) list.addChild(projectRow(name));
+        GridBox projectCards = grid("browser.grid.projects");
+        int projectCount = 0;
+        for (String name : names) {
+            PackManifest manifest = readManifest(name);
+            String description = manifest == null ? "Unreadable project" : describe(manifest);
+            if (manifest != null && UiPacks.modPacks().stream()
+                    .anyMatch(found -> found.pack().namespace().equals(manifest.id()))) {
+                description += " · customized mod UI";
+            }
+            if (!matches(name, description)) continue;
+            Widget remove = button("browser.remove." + name, "Remove", ToolButton.Variant.GHOST,
+                    () -> confirmRemove(name));
+            Widget open = button("browser.open." + name, "Open", ToolButton.Variant.SOLID, () -> open(name));
+            projectCards.addChild(card(name, description, EditorIcons.PROJECT, EditorStyles.INFO_BLUE,
+                    "browser.card.project." + name, open, remove));
+            projectCount++;
+        }
+        if (projectCount == 0 && query.isEmpty()) projectCards.addChild(empty("No projects yet. Create one or customize a mod's UI."));
+        if (projectCount > 0 || query.isEmpty()) addSection("projects", "Projects", true, projectCards);
 
-        List<Widget> mods = new ArrayList<>();
+        VBox modCards = new VBox();
+        modCards.spacing(8.0f);
+        modCards.layout(style -> style.widthPercent(100.0f).alignItems(Align.STRETCH));
+        int modCount = 0;
         for (ModPacks.Found found : UiPacks.modPacks()) {
             AssetPack pack = found.pack();
             if (names.contains(pack.namespace())) continue;
-            mods.add(row(EditorIcons.CUBE, EditorStyles.CUBE_BLUE_TOP, pack.manifest().name().isBlank()
-                            ? pack.namespace() : pack.manifest().name(),
-                    pack.namespace() + " · " + pack.screens().size() + " screens · from " + found.source(),
-                    button("browser.customize." + pack.namespace(), "Customize", ToolButton.Variant.SOLID,
-                            () -> customize(pack))));
-        }
-        if (!mods.isEmpty()) {
-            section("UI OF MODS");
-            mods.forEach(list::addChild);
-        }
+            String displayName = pack.manifest().name().isBlank() ? pack.namespace() : pack.manifest().name();
+            List<UiContract> contracts = UiMods.contracts().stream()
+                    .filter(contract -> contract.namespace().equals(pack.namespace())).toList();
+            boolean packMatches = matches(pack.namespace(), displayName, pack.manifest().description(), found.source());
+            boolean contractMatches = contracts.stream().anyMatch(contract -> matches(contract.id(), contract.group(),
+                    contract.description()));
+            if (!packMatches && !contractMatches) continue;
 
-        List<Widget> packs = new ArrayList<>();
+            ExpandablePanel mod = panel("browser.mod." + pack.namespace(),
+                    pack.namespace() + " · " + displayName, false);
+            if (contracts.isEmpty()) {
+                GridBox cards = grid("browser.grid.mod." + pack.namespace());
+                cards.addChild(card(displayName, pack.manifest().description().isBlank()
+                                ? pack.screens().size() + " screens · " + found.source()
+                                : pack.manifest().description(),
+                        EditorIcons.CUBE, EditorStyles.CUBE_BLUE_TOP, "browser.card.mod." + pack.namespace(),
+                        button("browser.customize." + pack.namespace(), "Customize UI", ToolButton.Variant.SOLID,
+                                () -> customize(pack))));
+                mod.addContent(cards);
+            } else {
+                Map<String, List<UiContract>> grouped = new LinkedHashMap<>();
+                for (UiContract contract : contracts) {
+                    if (!packMatches && !matches(contract.id(), contract.group(), contract.description())) continue;
+                    grouped.computeIfAbsent(contract.group(), ignored -> new ArrayList<>()).add(contract);
+                }
+                for (Map.Entry<String, List<UiContract>> entry : grouped.entrySet()) {
+                    ExpandablePanel subgroup = panel("browser.mod." + pack.namespace() + ".group." + entry.getKey(),
+                            entry.getKey(), true);
+                    GridBox cards = grid("browser.grid.mod." + pack.namespace() + "." + entry.getKey());
+                    for (UiContract contract : entry.getValue()) {
+                        String title = contract.id().substring(contract.id().indexOf(':') + 1);
+                        String description = contract.description().isBlank()
+                                ? "UI screen · " + pack.manifest().name() : contract.description();
+                        cards.addChild(card(title, description, EditorIcons.CUBE, EditorStyles.CUBE_BLUE_TOP,
+                                "browser.card.contract." + contract.id(),
+                        button("browser.customize." + pack.namespace() + (entry.getValue().get(0) == contract
+                                        ? "" : "." + title), "Customize UI",
+                                        ToolButton.Variant.SOLID, () -> customize(pack))));
+                    }
+                    subgroup.addContent(cards);
+                    mod.addContent(subgroup);
+                }
+            }
+            modCards.addChild(mod);
+            modCount++;
+        }
+        if (modCount == 0 && query.isEmpty()) modCards.addChild(empty("No mods provide a UI pack."));
+        if (modCount > 0 || query.isEmpty()) addSection("mods", "UI of Mods", true, modCards);
+
+        GridBox packCards = grid("browser.grid.packs");
+        int packCount = 0;
         for (PackLibrary.Found found : library.scan()) {
             if (!found.ok() || names.contains(found.manifest().id())) continue;
-            packs.add(row(EditorIcons.EXPORT, EditorStyles.TEXT_LABEL, found.file().getFileName().toString(),
-                    describe(found.manifest()),
+            String name = found.file().getFileName().toString();
+            String description = describe(found.manifest());
+            if (!matches(name, description, found.file().toString())) continue;
+            packCards.addChild(card(name, description, EditorIcons.CUBE, EditorStyles.CUBE_BLUE_TOP,
+                    "browser.card.pack." + found.manifest().id(),
                     button("browser.import." + found.manifest().id(), "Import", ToolButton.Variant.SOLID,
                             () -> importPack(found))));
+            packCount++;
         }
-        if (!packs.isEmpty()) {
-            section("PACKS WITHOUT A PROJECT");
-            packs.forEach(list::addChild);
-        }
+        if (packCount == 0 && query.isEmpty()) packCards.addChild(empty("No packs in " + library.packs()
+                + ". Use Import Pack to select a ZIP anywhere on your computer."));
+        if (packCount > 0 || query.isEmpty())
+            addSection("packs", "Packs Ready to Import · " + packCount, true, packCards);
 
-        List<Widget> samples = new ArrayList<>();
+        GridBox exampleCards = grid("browser.grid.examples");
+        int exampleCount = 0;
         for (Example example : examples) {
-            if (names.contains(example.id())) continue;
-            samples.add(row(EditorIcons.INFO, EditorStyles.PLAY_GREEN, example.title(), example.description(),
-                    button("browser.example." + example.id(), "Add", ToolButton.Variant.SOLID, () -> addExample(example))));
+            if (names.contains(example.id()) || !matches(example.id(), example.title(), example.description())) continue;
+            exampleCards.addChild(card(example.title(), example.description(), EditorIcons.INFO, EditorStyles.PLAY_GREEN,
+                    "browser.card.example." + example.id(),
+                    button("browser.example." + example.id(), "Add Example", ToolButton.Variant.SOLID,
+                            () -> addExample(example))));
+            exampleCount++;
         }
-        if (!samples.isEmpty()) {
-            section("EXAMPLES");
-            samples.forEach(list::addChild);
-        }
+        if (exampleCount == 0 && query.isEmpty()) exampleCards.addChild(empty("All examples are already in your projects."));
+        if (exampleCount > 0 || query.isEmpty()) addSection("examples", "Examples", true, exampleCards);
+
+        if (!query.isEmpty() && projectCount == 0 && modCount == 0 && packCount == 0 && exampleCount == 0)
+            list.addChild(empty("No projects, mods, packs or examples match your search."));
         list.applyQueuedMutations();
     }
 
-    private Widget projectRow(String name) {
-        String subtitle;
-        UiIcon icon = EditorIcons.PROJECT;
+    private PackManifest readManifest(String name) {
         try {
-            PackManifest manifest = PackManifest.parse(Files.readString(library.projects().resolve(name)
-                    .resolve(PackManifest.FILE)));
-            subtitle = describe(manifest);
-            boolean mod = UiPacks.modPacks().stream().anyMatch(found -> found.pack().namespace().equals(manifest.id()));
-            if (mod) subtitle += " · on top of the mod's UI";
-        } catch (IOException | RuntimeException unreadable) {
-            subtitle = "Cannot read " + PackManifest.FILE + ": " + unreadable.getMessage();
-            icon = EditorIcons.ERROR;
+            return PackManifest.parse(Files.readString(library.projects().resolve(name).resolve(PackManifest.FILE)));
+        } catch (IOException | RuntimeException ignored) {
+            return null;
         }
-        return row(icon, EditorStyles.INFO_BLUE, name, subtitle,
-                button("browser.remove." + name, "Remove", ToolButton.Variant.GHOST, () -> confirmRemove(name)),
-                button("browser.open." + name, "Open", ToolButton.Variant.SOLID, () -> open(name)));
     }
 
-    private void section(String title) {
-        Label label = new Label(title);
-        label.color(EditorStyles.TEXT_LABEL);
-        label.layout(style -> style.widthPercent(100.0f).flexShrink(0.0f).margin(10.0f, 0.0f, 4.0f, 2.0f));
-        list.addChild(label);
+    private String projectSearchText(String name) {
+        try {
+            return describe(PackManifest.parse(Files.readString(library.projects().resolve(name)
+                    .resolve(PackManifest.FILE))));
+        } catch (IOException | RuntimeException ignored) {
+            return "";
+        }
+    }
+
+    private boolean matches(String... values) {
+        if (query.isEmpty()) return true;
+        for (String value : values) {
+            if (value != null && value.toLowerCase(java.util.Locale.ROOT).contains(query)) return true;
+        }
+        return false;
+    }
+
+    private GridBox grid(String id) {
+        GridBox grid = new GridBox().minColumnWidth(230.0f).maxColumns(6).spacing(10.0f);
+        grid.id(id);
+        grid.layout(style -> style.widthPercent(100.0f).flexShrink(0.0f));
+        return grid;
+    }
+
+    private Widget card(String title, String description, UiIcon icon,
+                        dev.sixik.unigui.api.math.ColorView color, String id, Widget... actions) {
+        VBox card = new VBox();
+        card.id(id);
+        card.spacing(0.0f);
+        card.layout(style -> style.widthPercent(100.0f).height(280.0f).flexShrink(0.0f));
+        card.renderer(CARD);
+
+        HBox preview = new HBox();
+        preview.layout(style -> style.widthPercent(100.0f).height(118.0f).flexShrink(0.0f)
+                .alignItems(Align.CENTER).justifyContent(Justify.CENTER));
+        preview.renderer(PREVIEW);
+        preview.addChild(sized(Picture.icon(icon, color, 1.0f), 70.0f));
+        card.addChild(preview);
+
+        VBox details = new VBox();
+        details.spacing(5.0f);
+        details.layout(style -> style.widthPercent(100.0f).height(108.0f).flexShrink(0.0f).padding(10.0f));
+        Label name = new Label(title);
+        name.color(EditorStyles.TEXT_BOLD);
+        name.wrap(false);
+        name.overflowMode(TextOverflowMode.ELLIPSIS);
+        name.layout(style -> style.widthPercent(100.0f).flexShrink(0.0f));
+        Label summary = EditorStyles.caption(description);
+        summary.wrap(true);
+        summary.overflowMode(TextOverflowMode.ELLIPSIS);
+        summary.layout(style -> style.widthPercent(100.0f).height(52.0f).flexShrink(0.0f));
+        details.addChild(name);
+        details.addChild(summary);
+        card.addChild(details);
+
+        HBox footer = new HBox();
+        footer.spacing(6.0f);
+        footer.layout(style -> style.widthPercent(100.0f).height(48.0f).flexShrink(0.0f).padding(6.0f, 8.0f)
+                .alignItems(Align.CENTER).justifyContent(Justify.START));
+        card.addChild(EditorStyles.separatorLine());
+        HBox actionRow = new HBox();
+        actionRow.spacing(6.0f);
+        actionRow.layout(style -> style.widthPercent(100.0f).alignItems(Align.CENTER).justifyContent(Justify.START));
+        for (Widget action : actions) actionRow.addChild(action);
+        footer.addChild(actionRow);
+        card.addChild(footer);
+        card.applyQueuedMutations();
+        return card;
+    }
+
+    private ExpandablePanel panel(String key, String title, boolean expandedByDefault) {
+        ExpandablePanel panel = new ExpandablePanel(title);
+        panel.id(key);
+        panel.layout(style -> style.widthPercent(100.0f).flexShrink(0.0f));
+        panel.contentHost().layout(style -> style.widthPercent(100.0f).flexShrink(0.0f));
+        panel.headerButton().themeEnabled(false);
+        panel.headerButton().backgroundVisible(true);
+        panel.headerButton().background().set(EditorStyles.BG_HEADER);
+        panel.headerButton().hoverBackground().set(EditorStyles.BG_HEADER_HOVER);
+        panel.headerButton().pressedBackground().set(EditorStyles.BG_PANEL);
+        panel.headerButton().layout(style -> style.widthPercent(100.0f).height(EditorStyles.ROW_HEIGHT + 4.0f)
+                .flexGrow(0.0f).flexShrink(0.0f));
+        panel.headerButton().borderVisible(true);
+        panel.headerButton().borderColor().set(EditorStyles.BORDER_SUBTLE);
+        panel.headerButton().textColor().set(EditorStyles.TEXT_PRIMARY);
+        panel.headerButton().textPaddingX(8.0f);
+        panel.headerButton().id(key + ".header");
+        panel.silentExpanded(expandedSections.getOrDefault(key, expandedByDefault));
+        panel.onExpandedChanged(event -> expandedSections.put(key, event.newValue()));
+        return panel;
+    }
+
+    private void addSection(String key, String title, boolean expandedByDefault, Widget content) {
+        ExpandablePanel panel = panel("browser.section." + key, title, expandedByDefault);
+        panel.addContent(content);
+        list.addChild(panel);
     }
 
     /**
@@ -297,6 +451,71 @@ public final class ProjectBrowser extends Box {
                 return "Cannot create the project: " + failure.getMessage();
             }
         });
+    }
+
+    private void showImportPath() {
+        VBox body = new VBox();
+        body.spacing(7.0f);
+        body.layout(style -> style.sizePercent(100.0f, 100.0f));
+        Label hint = EditorStyles.caption("Paste the path to a UI pack ZIP. The pack will be copied into your project library.");
+        hint.wrap(true);
+        hint.layout(style -> style.widthPercent(100.0f).flexShrink(0.0f));
+        FlatField path = new FlatField("", ignored -> { }).boxed();
+        path.id("browser.import.path");
+        path.layout(style -> style.widthPercent(100.0f).flexShrink(0.0f));
+        Label problem = EditorStyles.caption("");
+        problem.id("browser.import.path.problem");
+        problem.color(EditorStyles.ERROR_RED);
+        problem.layout(style -> style.widthPercent(100.0f).flexGrow(1.0f));
+
+        WindowWidget window = new WindowWidget("Import UI Pack", body).dockable(false).fixedModal(true)
+                .resizable(false).closeButtonVisible(false);
+        Runnable close = () -> {
+            window.close();
+            overlay.removeOverlay(window);
+        };
+        Runnable importPath = () -> {
+            String value = path.text().trim();
+            if (value.length() >= 2 && value.startsWith("\"") && value.endsWith("\""))
+                value = value.substring(1, value.length() - 1);
+            if (value.isEmpty()) {
+                problem.text("Enter the path to a ZIP file.");
+                return;
+            }
+            try {
+                Path source = Path.of(value);
+                Project imported = library.importPack(source);
+                close.run();
+                opener.open(imported, library.projects().resolve(imported.manifest().id()));
+            } catch (IOException | RuntimeException failure) {
+                problem.text("Cannot import pack: " + failure.getMessage());
+            }
+        };
+        path.on(KeyPressedEvent.TYPE, event -> {
+            if (event.keyCode() == KeyCodes.ENTER || event.keyCode() == KeyCodes.KEYPAD_ENTER) importPath.run();
+            if (event.keyCode() == KeyCodes.ESCAPE) close.run();
+        });
+        HBox buttons = new HBox();
+        buttons.spacing(6.0f);
+        buttons.layout(style -> style.widthPercent(100.0f).flexShrink(0.0f).alignItems(Align.CENTER)
+                .justifyContent(Justify.END));
+        buttons.addChild(button("browser.import.path.cancel", "Cancel", ToolButton.Variant.GHOST, close));
+        buttons.addChild(button("browser.import.path.accept", "Import", ToolButton.Variant.SOLID, importPath));
+        body.addChild(hint);
+        body.addChild(path);
+        body.addChild(problem);
+        body.addChild(buttons);
+        body.applyQueuedMutations();
+        window.id("browser.import.path.dialog");
+        window.layout(style -> style.size(460.0f, 170.0f));
+        window.background().set(EditorStyles.BG_WINDOW);
+        overlay.addOverlay(window);
+        overlay.applyQueuedMutations();
+        window.openModal();
+        RectView area = overlay.layoutBounds();
+        window.position(Math.max(0.0f, (area.width() - 460.0f) * 0.5f),
+                Math.max(0.0f, (area.height() - 170.0f) * 0.4f));
+        path.beginEdit();
     }
 
     // ------------------------------------------------------------------ действия

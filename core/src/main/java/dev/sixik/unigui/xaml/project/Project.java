@@ -967,6 +967,32 @@ public final class Project {
     }
 
     /**
+     * @param path путь файла или папки проекта
+     * @return {@code true}, если файл — защищённый экран или структура мода либо папка содержит такой файл
+     */
+    public boolean protectedFromDeletion(String path) {
+        if (path == null) return false;
+        if (path.endsWith("/")) return filesIn(path).stream().anyMatch(this::protectedDocument);
+        return protectedDocument(path);
+    }
+
+    private boolean protectedDocument(String path) {
+        if (screenContract(path).map(dev.sixik.unigui.xaml.component.UiContract::protectedFromDeletion).orElse(false))
+            return true;
+        if (Kind.of(path) != Kind.STRUCT) return false;
+        String name = structName(path);
+        if (name == null || name.isEmpty()) return false;
+        return dev.sixik.unigui.xaml.pack.UiMods.contracts().stream()
+                .filter(contract -> contract.namespace().equals(manifest.id()))
+                .flatMap(contract -> contract.structs().stream())
+                .anyMatch(struct -> struct.name().equals(name));
+    }
+
+    private String protectedDeletionReason(String path) {
+        return "'" + path + "' is required by the mod and cannot be deleted.";
+    }
+
+    /**
      * Записывает правки всех открытых документов в проект.
      */
     public void sync() {
@@ -1406,6 +1432,8 @@ public final class Project {
             }
         }
         if (roots.isEmpty()) return "Nothing to delete.";
+        String protectedPath = gone.stream().filter(this::protectedDocument).sorted().findFirst().orElse(null);
+        if (protectedPath != null) return protectedDeletionReason(protectedPath);
         for (String path : gone) {
             for (Usage usage : usages(path)) {
                 if (!gone.contains(usage.path())) {
@@ -1551,7 +1579,7 @@ public final class Project {
      * @return {@code true}, если папка была
      */
     public boolean deleteFolder(String folder) {
-        if (!hasFolder(folder) || kindRoot(folder)) return false;
+        if (!hasFolder(folder) || kindRoot(folder) || protectedFromDeletion(folder)) return false;
         record("Delete " + folder);
         for (String path : filesIn(folder)) {
             files.remove(path);
@@ -1571,7 +1599,7 @@ public final class Project {
      * @return {@code true}, если файл был
      */
     public boolean delete(String path) {
-        if (!files.containsKey(path)) return false;
+        if (!files.containsKey(path) || protectedDocument(path)) return false;
         record("Delete " + path);
         files.remove(path);
         sessions.remove(path);
@@ -1686,6 +1714,7 @@ public final class Project {
      */
     public String deleteIfUnused(String path) {
         if (!files.containsKey(path)) return "No file '" + path + "'.";
+        if (protectedDocument(path)) return protectedDeletionReason(path);
         List<Usage> users = usages(path);
         if (!users.isEmpty()) {
             StringBuilder reason = new StringBuilder("'" + path + "' is used by ");
