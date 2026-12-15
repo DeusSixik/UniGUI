@@ -278,12 +278,17 @@ tasks.register("textureManagementSelfTest", JavaExec) {
     mainClass = "dev.sixik.unigui.tests.TextureManagementSelfTest"
 }
 
-tasks.register("textureBindingCacheSelfTest", JavaExec) {
-    group = "verification"
-    description = "Runs GUI backend texture binding cache self-test assertions."
-    dependsOn tasks.named("testClasses")
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = "dev.sixik.unigui.tests.TextureBindingCacheSelfTest"
+if (!unobfuscated) {
+    def textureBindingCacheSelfTest = tasks.register("textureBindingCacheSelfTest", JavaExec) {
+        group = "verification"
+        description = "Runs texture binding cache self-tests for the legacy OpenGL backend."
+        dependsOn tasks.named("testClasses")
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = "dev.sixik.unigui.tests.TextureBindingCacheSelfTest"
+    }
+    tasks.named("test") {
+        dependsOn textureBindingCacheSelfTest
+    }
 }
 
 tasks.register("surfaceVisualSelfTest", JavaExec) {
@@ -415,7 +420,6 @@ tasks.named("test") {
     dependsOn tasks.named("renderPolishSelfTest")
     dependsOn tasks.named("widgetRenderCacheSelfTest")
     dependsOn tasks.named("textureManagementSelfTest")
-    dependsOn tasks.named("textureBindingCacheSelfTest")
     dependsOn tasks.named("holdButtonSelfTest")
     dependsOn tasks.named("animationInterpolationSelfTest")
     dependsOn tasks.named("storyboardSelfTest")

@@ -3,11 +3,11 @@ package dev.sixik.unigui.tests;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.render.*;
+import dev.sixik.unigui.api.resource.UniResource;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftTextureHandle;
 import dev.sixik.unigui.impl.render.DefaultRenderContext;
 import dev.sixik.unigui.impl.render.RenderTargetCache;
 import dev.sixik.unigui.impl.render.SimpleDrawBatcher;
-import net.minecraft.resources.ResourceLocation;
 
 public final class TextureManagementSelfTest {
     public static void main(String[] args) {
@@ -76,8 +76,8 @@ public final class TextureManagementSelfTest {
         expect(simple.withOptions(TextureOptions.nearest()) != simple,
                 "SimpleTextureHandle.withOptions should create a new handle for different options");
 
-        ResourceLocation location = ResourceLocation.tryParse("test:textures/ui/panel.png");
-        MinecraftTextureHandle minecraft = new MinecraftTextureHandle(location, 128, 64).withOptions(smooth);
+        var resource = new UniResource("test", "textures/ui/panel.png");
+        MinecraftTextureHandle minecraft = new MinecraftTextureHandle(resource, 128, 64).withOptions(smooth);
         expect(minecraft.options().equals(smooth), "MinecraftTextureHandle should expose configured options");
         expect(minecraft.withOptions(TextureOptions.linear()) == minecraft,
                 "MinecraftTextureHandle.withOptions should reuse equivalent handles");

@@ -284,8 +284,9 @@ public final class WindowManagerSelfTest {
                 32,
                 PointerButton.PRIMARY));
         expect(!fixedModal.dragging()
-                        && context.capturedPointer(32) == null,
-                "fixedModal(true) should prevent header dragging");
+                        && context.capturedPointer(32) == fixedModal
+                        && context.implicitPointerCapture(32),
+                "fixedModal(true) should prevent header dragging and leave only implicit pointer capture");
 
         context.routedEvents().dispatch(new PointerPressedEvent(
                 fixedModal,
@@ -297,8 +298,9 @@ public final class WindowManagerSelfTest {
                 PointerButton.PRIMARY));
         expect(!fixedModal.resizing()
                         && fixedModal.resizeHandle().equals("none")
-                        && context.capturedPointer(33) == null,
-                "fixedModal(true) should prevent resize handles from starting a resize");
+                        && context.capturedPointer(33) == fixedModal
+                        && context.implicitPointerCapture(33),
+                "fixedModal(true) should prevent resizing and leave only implicit pointer capture");
     }
 
     private void testCloseWhileResizingReleasesCaptureAndEndsResizeLifecycle() {

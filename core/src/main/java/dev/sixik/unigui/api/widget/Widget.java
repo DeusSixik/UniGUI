@@ -16,6 +16,7 @@ import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.schema.WidgetSchema;
 import dev.sixik.unigui.api.style.MutableStyle;
 import dev.sixik.unigui.api.style.Style;
+import dev.sixik.unigui.widgets.rendering.RenderToTexture;
 import dev.sixik.unigui.xaml.UiDiagnostic;
 import org.jetbrains.annotations.NotNull;
 
@@ -687,5 +688,9 @@ public interface Widget extends EventEmitter {
      */
     static @NotNull Widget loadWidget(@NotNull Object input, @NotNull WidgetSchema schema) {
         return schema.load(input);
+    }
+
+    default RenderToTexture renderToTexture() {
+        return new RenderToTexture(this);
     }
 }

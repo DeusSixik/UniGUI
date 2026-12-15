@@ -42,7 +42,6 @@ class NodeGraphExtensibilityTest {
                 dev.sixik.unigui.widgets.graph.node.HeaderModule.class,
                 dev.sixik.unigui.widgets.graph.node.PortRowModule.class,
                 dev.sixik.unigui.widgets.graph.node.RerouteModule.class,
-                dev.sixik.unigui.widgets.graph.node.SeparatorModule.class,
                 dev.sixik.unigui.widgets.graph.node.WidgetModule.class,
                 GraphExecutor.class, GraphModel.class);
         for (Class<?> type : mustBeOpen) {

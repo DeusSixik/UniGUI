@@ -1267,8 +1267,8 @@ public class Button extends SurfaceWidget<Button> {
 
     private void applyInteractionTransition() {
         if (!interactionTransitions) return;
-        float targetScale = pressed ? pressedScale : hovered() ? hoveredScale : normalScale;
-        float targetOpacity = !enabled() ? disabledOpacity : pressed ? pressedOpacity : normalOpacity;
+        float targetScale = pressed ? pressedScale : (hovered() ? hoveredScale : normalScale);
+        float targetOpacity = !enabled() ? disabledOpacity : (pressed ? pressedOpacity : normalOpacity);
         animateScale(targetScale, targetScale, interactionTransition);
         animateOpacity(targetOpacity, interactionTransition);
     }

@@ -41,6 +41,7 @@ import dev.sixik.unigui.impl.style.DefaultTheme;
 import dev.sixik.unigui.impl.text.AwtFontFace;
 import dev.sixik.unigui.impl.text.SdfGlyph;
 import dev.sixik.unigui.impl.text.TextEngine;
+import dev.sixik.unigui.impl.xml.minecraft.SceneXmlCompat;
 import dev.sixik.unigui.widgets.containers.*;
 import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.core.Widgets;
@@ -57,11 +58,11 @@ import dev.sixik.unigui.widgets.minecraft.MinecraftTexturePickerWidget;
 import dev.sixik.unigui.widgets.minecraft.MinecraftWidgets;
 import dev.sixik.unigui.widgets.navigation.*;
 import dev.sixik.unigui.widgets.world.WorldCanvas;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 
 import java.util.List;
+import java.util.stream.IntStream;
 
 public final class BasicControlsSelfTest {
     public static void main(String[] args) {
@@ -2872,9 +2873,9 @@ public final class BasicControlsSelfTest {
         net.minecraft.SharedConstants.tryDetectVersion();
         net.minecraft.server.Bootstrap.bootStrap();
 
-        ResourceLocation copperId = ResourceLocation.tryBuild("example", "copper_gear");
-        ResourceLocation wrenchId = ResourceLocation.tryBuild("example", "wrench");
-        ResourceLocation diamondId = ResourceLocation.tryBuild("minecraft", "diamond");
+        var copperId = SceneXmlCompat.id("example:copper_gear");
+        var wrenchId = SceneXmlCompat.id("example:wrench");
+        var diamondId = SceneXmlCompat.id("minecraft:diamond");
         Item copper = Items.COPPER_INGOT;
         Item wrench = Items.TRIPWIRE_HOOK;
         Item diamond = Items.DIAMOND;
@@ -2925,8 +2926,8 @@ public final class BasicControlsSelfTest {
         expect(rightItemTooltipAnchor != null && rightItemTooltipAnchor != thirdItemTile && rightItemTooltipAnchor.hovered() && rightItemTooltipAnchor.layoutBounds().x() > itemTooltipAnchor.layoutBounds().x() + 60.0f && itemPicker.idTooltip().text().equals(copperId.toString()), "SearchableGridPickerWidget should position tooltip anchor on the hovered virtual cell");
         itemPicker.close();
 
-        ResourceLocation stoneTexture = ResourceLocation.tryBuild("minecraft", "textures/block/stone.png");
-        ResourceLocation zombieTexture = ResourceLocation.tryBuild("minecraft", "textures/entity/zombie/zombie.png");
+        var stoneTexture = SceneXmlCompat.id("minecraft:textures/block/stone.png");
+        var zombieTexture = SceneXmlCompat.id("minecraft:textures/entity/zombie/zombie.png");
         MinecraftTexturePickerWidget texturePicker = new MinecraftTexturePickerWidget(false).textureIds(java.util.List.of(zombieTexture, stoneTexture));
         expect(texturePicker.textureCount() == 2 && texturePicker.textures().get(0).id().equals(zombieTexture) && texturePicker.textures().get(1).id().equals(stoneTexture), "MinecraftTexturePickerWidget should accept injected texture ids and preserve resource order");
 
@@ -2969,7 +2970,7 @@ public final class BasicControlsSelfTest {
     private void verifyMinecraftPickerGridReflowsOnResize() {
         java.util.List<MinecraftItemPickerWidget.ItemEntry> manyItems = new java.util.ArrayList<>();
         for (int i = 0; i < 24; i++) {
-            manyItems.add(new MinecraftItemPickerWidget.ItemEntry(ResourceLocation.tryBuild("example", "registry_item_" + i), Items.STICK));
+            manyItems.add(new MinecraftItemPickerWidget.ItemEntry(SceneXmlCompat.id("example:registry_item_" + i), Items.STICK));
         }
         MinecraftItemPickerWidget itemPicker = new MinecraftItemPickerWidget(false).items(manyItems);
         OverlayLayer itemLayer = new OverlayLayer(itemPicker);
@@ -2986,10 +2987,9 @@ public final class BasicControlsSelfTest {
         itemLayer.arrange(new MutableRect(0.0f, 0.0f, 520.0f, 460.0f));
         expect(itemPicker.gridColumns() < wideItemColumns && itemPicker.resultGrid().contentHeight() > wideItemHeight && itemPicker.resultGrid().itemCount() == wideItemCount, "MinecraftItemPickerWidget grid should reflow columns without changing logical item count");
 
-        java.util.List<ResourceLocation> manyTextures = new java.util.ArrayList<>();
-        for (int i = 0; i < 24; i++) {
-            manyTextures.add(ResourceLocation.tryBuild("example", "textures/block/registry_texture_" + i + ".png"));
-        }
+        var manyTextures = IntStream.range(0, 24)
+                .mapToObj(i -> SceneXmlCompat.id("example:textures/block/registry_texture_" + i + ".png"))
+                .toList();
         MinecraftTexturePickerWidget texturePicker = new MinecraftTexturePickerWidget(false).textureIds(manyTextures);
         OverlayLayer textureLayer = new OverlayLayer(texturePicker);
         textureLayer.setUiContextInternal(new DefaultUIContext());

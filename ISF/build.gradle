@@ -201,3 +201,9 @@ tasks.register('isfGeneratePathsSelfTest', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'dev.sixik.isf.importer.IsfGeneratePathsSelfTest'
 }
+
+tasks.named('test', Test) {
+    // В ISF проверки запускаются через main, поэтому Gradle не обнаруживает их как юнит-тесты.
+    dependsOn tasks.withType(JavaExec).matching { it.name.startsWith('isf') && it.name.endsWith('SelfTest') }
+    failOnNoDiscoveredTests = false
+}

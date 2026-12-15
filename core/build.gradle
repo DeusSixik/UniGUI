@@ -50,7 +50,7 @@ dependencies {
 
     // The published binary targets Java 21. Build the same release for the Java 17 core.
     tracySources "${rootProject.property('tracy_java_dependency')}:sources@jar"
-
+    
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
     testImplementation 'it.unimi.dsi:fastutil:7.1.0'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'

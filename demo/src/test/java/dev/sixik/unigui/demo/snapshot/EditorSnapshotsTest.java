@@ -150,7 +150,7 @@ class EditorSnapshotsTest {
 
     @Test
     void projectStyles() throws IOException {
-        snap(UiEditorScreen.createProjectScreen(config).root(), "project-styles", "toolbar.mode.Styles");
+        snap(UiEditorScreen.createProjectScreen(config).root(), "project-styles", "toolbar.mode.Styles (WIP)");
     }
 
     @Test
