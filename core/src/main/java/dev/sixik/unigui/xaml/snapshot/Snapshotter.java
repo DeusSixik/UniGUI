@@ -1,9 +1,12 @@
 package dev.sixik.unigui.xaml.snapshot;
 
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.widgets.containers.PanelWidget;
 import dev.sixik.unigui.xaml.*;
+import dev.sixik.unigui.xaml.component.ComponentHost;
 import dev.sixik.unigui.xaml.load.XamlSources;
 import dev.sixik.unigui.xaml.schema.*;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 
 import java.util.*;
 
@@ -78,7 +81,7 @@ public final class Snapshotter {
 
         UiNode node(Widget widget, String path) {
             // Все компоненты — один Java-класс, поэтому тип определяет не класс, а определение компонента.
-            Optional<TypeInfo<?>> found = widget instanceof dev.sixik.unigui.xaml.component.ComponentHost host
+            Optional<TypeInfo<?>> found = widget instanceof ComponentHost host
                     ? schema.type(host.definition().tag())
                     : schema.typeOf(widget.getClass());
             if (found.isEmpty()) {
@@ -130,7 +133,7 @@ public final class Snapshotter {
                 return node;
             }
             // Дети, добавленные из кода, до первого layout стоят в очереди.
-            if (widget instanceof dev.sixik.unigui.widgets.containers.PanelWidget panel) panel.applyQueuedMutations();
+            if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
             int index = 0;
             for (Widget child : type.exportChildren(typed)) {
                 String label = (child.id() == null || child.id().isBlank())
@@ -167,7 +170,7 @@ public final class Snapshotter {
          */
         private <T extends Widget> Map<String, String> defaultsOf(TypeInfo<T> type) {
             return defaults.computeIfAbsent(type, key -> {
-                Map<String, String> texts = new HashMap<>();
+                Map<String, String> texts = new Object2ObjectOpenHashMap<>();
                 T fresh;
                 try {
                     fresh = type.create();

@@ -100,6 +100,8 @@ final class NodeCatalogTest {
         assertEquals("Set Title", NodeCatalog.titleOf(definition.contract(), "Param.Set", Map.of("Name", "Title")));
         assertEquals("Add", NodeCatalog.titleOf(definition.contract(), "Math.Add", Map.of()));
         assertEquals("Param.Set Gone", NodeCatalog.titleOf(definition.contract(), "Param.Set", Map.of("Name", "Gone")));
+        assertEquals("Create Button", NodeCatalog.titleOf(definition.contract(), "Widget.Create", Map.of("Widget", "Button")));
+        assertEquals("Create Accordion", NodeCatalog.titleOf(definition.contract(), "Widget.Create", Map.of("Widget", "Accordion")));
     }
 
     @Test

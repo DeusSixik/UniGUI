@@ -407,6 +407,9 @@ public final class NodeCatalog {
             case "Component.Create" -> {
                 return "Create " + attributes.getOrDefault("Component", "");
             }
+            case "Widget.Create" -> {
+                return "Create " + attributes.getOrDefault("Widget", "Widget");
+            }
             case "Var.Get" -> {
                 return "Get " + name;
             }

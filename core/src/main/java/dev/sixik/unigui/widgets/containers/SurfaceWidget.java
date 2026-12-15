@@ -26,10 +26,13 @@ import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.xaml.load.TextureResolution;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import org.jetbrains.annotations.Contract;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /**
@@ -101,11 +104,11 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
     /**
      * Значения параметров шейдера фона в том виде, в каком их задали: число, цвет, набор чисел, текстура.
      */
-    private final java.util.Map<String, Object> shaderParameters = new java.util.LinkedHashMap<>();
+    private final Map<String, Object> shaderParameters = new LinkedHashMap<>();
     /**
      * Текстуры параметров шейдера фона по именам sampler-юниформ.
      */
-    private final java.util.Map<String, dev.sixik.unigui.api.render.TextureHandle> shaderTextures = new java.util.LinkedHashMap<>();
+    private final Map<String, TextureHandle> shaderTextures = new LinkedHashMap<>();
     /**
      * Мастер-переключатель отрисовки поверхности. Контролы со своим foreground
      * (слайдеры, текстовые поля) выключают его, чтобы рисовать только контент.
@@ -132,13 +135,13 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
     }
 
     private static boolean containsStyleValue(
-            java.util.Map<WidgetState, java.util.Map<StyleKey<?>, Object>> values,
+            Map<WidgetState, Map<StyleKey<?>, Object>> values,
             StyleKey<?> key,
             WidgetState state) {
-        java.util.Map<StyleKey<?>, Object> stateValues = values.get(state);
+        Map<StyleKey<?>, Object> stateValues = values.get(state);
         if (stateValues != null && stateValues.containsKey(key)) return true;
         if (state != WidgetState.NORMAL) {
-            java.util.Map<StyleKey<?>, Object> normalValues = values.get(WidgetState.NORMAL);
+            Map<StyleKey<?>, Object> normalValues = values.get(WidgetState.NORMAL);
             return normalValues != null && normalValues.containsKey(key);
         }
         return false;
@@ -150,6 +153,7 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
      * @return этот виджет с точным типом наследника
      */
     @SuppressWarnings("unchecked")
+    @Contract("-> this")
     protected final T self() {
         return (T) this;
     }
@@ -415,7 +419,7 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
             shaderParameters.remove(key);
         } else {
             shaderParameters.put(key, value);
-            if (value instanceof dev.sixik.unigui.api.render.TextureHandle texture) {
+            if (value instanceof TextureHandle texture) {
                 shaderTextures.put(key, texture);
             } else if (value instanceof Number number) {
                 uniforms.setFloat(key, number.floatValue());
@@ -437,7 +441,7 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
             }
         }
         surface.shaderUniforms(uniforms);
-        invalidate(dev.sixik.unigui.api.core.InvalidationFlags.VISUAL);
+        invalidate(InvalidationFlags.VISUAL);
         return self();
     }
 
@@ -452,8 +456,8 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
     /**
      * @return заданные параметры шейдера фона по именам
      */
-    public java.util.Map<String, Object> shaderParameters() {
-        return java.util.Collections.unmodifiableMap(shaderParameters);
+    public Map<String, Object> shaderParameters() {
+        return Collections.unmodifiableMap(shaderParameters);
     }
 
     /**
