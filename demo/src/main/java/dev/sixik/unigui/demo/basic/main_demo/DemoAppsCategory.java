@@ -15,10 +15,10 @@ final class DemoAppsCategory extends DemoCategory {
     private static final List<Control> CONTROLS = List.of(
             new Control("solar-navigation", "Solar Navigation", "Fly through a seeded star system, locate stations, and dock at your targets."),
             new Control("retro-terminal", "Retro Terminal", "Explore a CRT-style command terminal with interactive output and post-processing."),
-            new Control("unity", "Unity", "Open a Unity-inspired editor interface with hierarchy, scene, project, and inspector panels."),
-            new Control("ui-editor", "UI Editor", "Build screens and widgets like in UMG: place widgets in Designer, script them in Graph and manage the project's files."),
+            new Control("unity", "Unity", "Open a Unity-inspired editor interface with hierarchy, scene, project, and inspector panels.")
+            /* new Control("ui-editor", "UI Editor", "Build screens and widgets like in UMG: place widgets in Designer, script them in Graph and manage the project's files."),
             new Control("terrain-editor", "Terrain Editor", "Connect terrain nodes and edit their parameters while the 3D landscape updates."),
-            new Control("ui-layout-editor", "UI Layout Editor", "Add and remove widgets in a hierarchy and see the layout update in Preview.")
+            new Control("ui-layout-editor", "UI Layout Editor", "Add and remove widgets in a hierarchy and see the layout update in Preview.") */
     );
 
     @Override
