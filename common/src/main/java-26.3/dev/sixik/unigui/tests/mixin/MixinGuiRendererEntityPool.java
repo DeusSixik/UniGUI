@@ -16,12 +16,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Несколько сущностей в GUI за один кадр (Minecraft 26.2).
+ * Несколько сущностей в GUI за один кадр (ванильный путь Minecraft 26.2+).
  *
  * <p>{@code GuiRenderer} держит по одному picture-in-picture рендереру на класс состояния, а у рендерера одна
  * текстура. Каждая следующая сущность кадра перерисовывает эту текстуру, и все превью показывают последнюю
  * сущность. Здесь первая сущность кадра идёт в ванильный рендерер, а остальные — в собственные рендереры из пула,
- * у каждого своя текстура. Порядок наложения и обрезка остаются ванильными.</p>
+ * у каждого своя текстура. Если платформа уже регистрирует {@code PictureInPictureRendererPool}, например NeoForge
+ * 26.3, mixin оставляет платформенный пул без изменений. Порядок наложения и обрезка остаются ванильными.</p>
  */
 @Mixin(GuiRenderer.class)
 public abstract class MixinGuiRendererEntityPool {
@@ -38,9 +39,12 @@ public abstract class MixinGuiRendererEntityPool {
     @Redirect(method = "preparePictureInPictureState",
             at = @At(value = "INVOKE", target = "Ljava/util/Map;get(Ljava/lang/Object;)Ljava/lang/Object;"))
     private Object unigui$pickRenderer(Map<?, ?> renderers, Object stateClass) {
-        if (stateClass != GuiEntityRenderState.class) return renderers.get(stateClass);
+        Object renderer = renderers.get(stateClass);
+        // NeoForge stores a PictureInPictureRendererPool here and resolves the actual renderer later. Keep its pool
+        // intact: returning a GuiEntityRenderer makes GuiRenderer cast it to PictureInPictureRendererPool and crash.
+        if (stateClass != GuiEntityRenderState.class || !(renderer instanceof GuiEntityRenderer)) return renderer;
         int index = unigui$entityIndex++;
-        if (index == 0) return renderers.get(stateClass);
+        if (index == 0) return renderer;
         while (unigui$entityRenderers.size() < index) {
             unigui$entityRenderers.add(new GuiEntityRenderer(Minecraft.getInstance().getEntityRenderDispatcher()));
         }
