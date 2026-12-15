@@ -83,18 +83,18 @@ jobs:
         shell: bash
         run: |
           chmod +x gradlew
-          # Stonecutter writes jars to build/stonecutter/<mc>/<module>/libs.
+          # Stonecutter writes jars to build/stonecutter/minecraft/<mc>/<module>/libs.
           # Java 17 for 1.20.1 is fetched by the foojay toolchain resolver.
           ./gradlew \
             :core:jar \
             :editor:jar \
             :editor-kit:jar \
             :demo:jar \
-            :1.20.1:fabric:build \
-            :1.20.1:forge:build \
-            :1.21.1:fabric:build \
-            :1.21.1:forge:build \
-            :1.21.1:neoforge:build \
+            :minecraft:1.20.1:fabric:build \
+            :minecraft:1.20.1:forge:build \
+            :minecraft:1.21.1:fabric:build \
+            :minecraft:1.21.1:forge:build \
+            :minecraft:1.21.1:neoforge:build \
             --no-daemon
 
 
@@ -111,7 +111,7 @@ jobs:
           tasks=()
           for minecraft in 26.1.2 26.2 26.3; do
             for loader in fabric forge neoforge; do
-              tasks+=(":$minecraft:$loader:build")
+              tasks+=(":minecraft:$minecraft:$loader:build")
             done
           done
           ./gradlew "${tasks[@]}" --no-daemon
@@ -120,16 +120,16 @@ jobs:
       - name: Build Cleanroom 1.12.2
         shell: bash
         run: |
-          chmod +x 1.12.2-cleanroom/gradlew
-          cd 1.12.2-cleanroom
+          chmod +x Minecraft/1.12.2/gradlew
+          cd Minecraft/1.12.2
           ./gradlew build --no-daemon
 
 
       - name: Build GTNH 1.7.10
         shell: bash
         run: |
-          chmod +x 1.7.10-gtnh/gradlew
-          cd 1.7.10-gtnh
+          chmod +x Minecraft/1.7.10/gradlew
+          cd Minecraft/1.7.10
           ./gradlew build --no-daemon
 
 
@@ -142,7 +142,7 @@ jobs:
             local minecraft=$1 loader=$2
             local destination="release-files/$loader-$minecraft"
             mkdir -p "$destination"
-            cp "build/stonecutter/$minecraft/$loader/libs/unigui-$loader-$minecraft-$MOD_VERSION.jar" "$destination/"
+            cp "build/stonecutter/minecraft/$minecraft/$loader/libs/unigui-$loader-$minecraft-$MOD_VERSION.jar" "$destination/"
           }
 
           copy_modern_jar 1.20.1 forge
@@ -157,8 +157,8 @@ jobs:
           done
 
           mkdir -p release-files/cleanroom release-files/gtnh
-          cp "1.12.2-cleanroom/build/libs/unigui-cleanroom-1.12.2-$MOD_VERSION.jar" release-files/cleanroom/
-          cp "1.7.10-gtnh/build/libs/unigui-gtnh-1.7.10-$MOD_VERSION.jar" release-files/gtnh/
+          cp "Minecraft/1.12.2/build/libs/unigui-cleanroom-1.12.2-$MOD_VERSION.jar" release-files/cleanroom/
+          cp "Minecraft/1.7.10/build/libs/unigui-gtnh-1.7.10-$MOD_VERSION.jar" release-files/gtnh/
 
 
       - name: Upload build artifacts

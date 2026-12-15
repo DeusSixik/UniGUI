@@ -120,30 +120,22 @@ runs/
 # Avoid ignoring Gradle wrapper jar file (.jar files are usually ignored)
 !gradle-wrapper.jar
 
-common/build/
-common/.gradle/
-common/run/
-
-forge/build/
-forge/run/
-forge/.gradle/
-
-fabric/build/
-fabric/run/
-fabric/.gradle/
-/common/logs
+/Minecraft/common/logs
 /ldlib
 profile-2916-2916___dev.architectury.transformer.Tran.jfr
 *.jfr
 .profileconfig.json
 /net
 gradle.properties
-!/versions/*/gradle.properties
-!/1.12.2-cleanroom/gradle.properties
-/ISF/logs
+!/Minecraft/versions/*/gradle.properties
+!/Minecraft/1.12.2/gradle.properties
+!/Minecraft/forge/gradle.properties
+!/Minecraft/neoforge/gradle.properties
+!/Minecraft-app/ISF/gradle.properties
+/Minecraft-app/ISF/logs
 
 # MkDocs
 site/
 .cache/
-/1.12.2-cleanroom/.idea
+/Minecraft/1.12.2/.idea
 /.openidea

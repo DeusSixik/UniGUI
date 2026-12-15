@@ -72,7 +72,7 @@ include one `../` for each category segment, plus one for the locale directory.
 Generate Markdown for the current Minecraft profile:
 
 ```powershell
-./gradlew :1.20.1:common:generateWiki
+./gradlew :minecraft:1.20.1:common:generateWiki
 ```
 
 The `common:generateWiki` task also compiles and scans the portable `demo` and `editor-kit` modules. Any
@@ -82,7 +82,7 @@ pages. Both modules use the same `docs/lang` translations and `docs/assets` dire
 links can cross between modules. The same classpath merge is used by
 `common:generateAiDocs` for `@AiDoc` entries.
 
-By default, output is written under `build/stonecutter/1.20.1/common/generated/wiki`.
+By default, output is written under `build/stonecutter/minecraft/1.20.1/common/generated/wiki`.
 The directory contains shared `assets` and one tree per locale:
 
 ```text
@@ -109,7 +109,7 @@ To write
 directly into a site's content directory, set `wikiOutputDir`:
 
 ```powershell
-./gradlew :1.20.1:common:generateWiki -PwikiOutputDir=../site/content/unigui
+./gradlew :minecraft:1.20.1:common:generateWiki -PwikiOutputDir=../../site/content/unigui
 ```
 
 Input directories can also be replaced with `-PwikiLangDir=...` and
@@ -131,7 +131,7 @@ with bilingual support (English and Russian).
    ```
 2. Generate Markdown files and start the local development server:
    ```powershell
-   ./gradlew :1.20.1:common:generateWiki
+   ./gradlew :minecraft:1.20.1:common:generateWiki
    python -m mkdocs serve
    ```
 3. Open `http://127.0.0.1:8000/` in your browser. Live reloading is active as docs are generated.
@@ -147,7 +147,7 @@ Build output is generated into the `site/` directory.
 
 Deployment is automated via `.github/workflows/deploy-docs.yml`. On every push to
 `Main_other` or `main`, GitHub Actions automatically:
-1. Runs `./gradlew :1.20.1:common:generateWiki`
+1. Runs `./gradlew :minecraft:1.20.1:common:generateWiki`
 2. Builds the website with MkDocs
 3. Publishes it directly to GitHub Pages.
 
@@ -184,13 +184,13 @@ public VirtualListView grid(boolean enabled) { ... }
 ```
 
 ```powershell
-./gradlew :1.20.1:common:generateAiDocs
+./gradlew :minecraft:1.20.1:common:generateAiDocs
 ```
 
-The default output is `build/stonecutter/1.20.1/common/generated/ai-docs`. Look up
+The default output is `build/stonecutter/minecraft/1.20.1/common/generated/ai-docs`. Look up
 `dev.sixik.unigui.widgets.rendering.Scene3D` in `index.md` to find the scene API
 and its usage examples. Override the output directory with:
 
 ```powershell
-./gradlew :1.20.1:common:generateAiDocs -PaiDocsOutputDir=../ai-context/unigui
+./gradlew :minecraft:1.20.1:common:generateAiDocs -PaiDocsOutputDir=../../ai-context/unigui
 ```

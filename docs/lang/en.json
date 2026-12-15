@@ -7147,5 +7147,5 @@
   "ui.mods.example.open.title": "Open the shop",
   "ui.mods.example.open.code": "UiScreenHandle shop = UiMods.open(\"demo_shop:shop\",\n        Args.of(\"Products\", products, \"Balance\", balance));\n// later, when the server confirms the purchase\nshop.set(\"Balance\", newBalance).send(\"BalanceChanged\", Args.empty());",
   "ui.mods.example.demo.title": "The example in the demo",
-  "ui.mods.example.demo.code": "// demo/src/main/java/dev/sixik/unigui/demo/mod/DemoShopMod.java\n// demo/src/main/resources/uipacks/demo_shop/\nDemoShopMod.register();   // at client start\nDemoShopMod.open();       // the /unigui shop command"
+  "ui.mods.example.demo.code": "// unigui-app/demo/src/main/java/dev/sixik/unigui/demo/mod/DemoShopMod.java\n// unigui-app/demo/src/main/resources/uipacks/demo_shop/\nDemoShopMod.register();   // at client start\nDemoShopMod.open();       // the /unigui shop command"
 }

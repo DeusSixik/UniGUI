@@ -133,33 +133,42 @@ integrations are GTNH and Cleanroom builds respectively; they are not generic Fo
 
 | Minecraft | Module / platform projects              | Notes                                             |
 |-----------|-----------------------------------------|---------------------------------------------------|
-| 1.7.10    | `1.7.10-gtnh`                           | GTNH-based build; requires Java 21 or newer.      |
-| 1.12.2    | `1.12.2-cleanroom`                      | Cleanroom-based build.                            |
+| 1.7.10    | `Minecraft/1.7.10`                      | GTNH-based build; requires Java 21 or newer.      |
+| 1.12.2    | `Minecraft/1.12.2`                      | Cleanroom-based build.                            |
 | 1.20.1    | `common`, `fabric`, `forge`             | Stonecutter profile; Fabric and Forge.            |
 | 1.21.1    | `common`, `fabric`, `forge`, `neoforge` | Stonecutter profile; Fabric, Forge, and NeoForge. |
 
-The legacy 1.7.10 and 1.12.2 projects consume the `core` and `demo` jars from the repository build. When working from
-source, build those modules first, then build the corresponding legacy project.
+The legacy builds consume the `core`, `editor`, `editor-kit`, and `demo` jars. From the repository root, run
+`./gradlew :core:jar :editor:jar :editor-kit:jar :demo:jar`, then run `./gradlew build` in the legacy project's directory.
 
 ## Layout
 
 ```text
 core/                  Minecraft-independent widget, layout, input, and rendering APIs
-demo/                  Reusable demo screens and examples built on core
-common/                Minecraft integration shared by the modern version profiles
-fabric/ forge/          Fabric and Forge platform entrypoints
-neoforge/              NeoForge platform entrypoint (1.21.1)
-TestMod/                Modern Fabric sandbox and in-game demo
-1.7.10-gtnh/            GTNH 1.7.10 backend and integration
-1.12.2-cleanroom/       Cleanroom 1.12.2 backend and integration
-docs/                   Documentation sources and UI images
+Minecraft/
+  1.7.10/              GTNH backend and integration
+  1.12.2/              Cleanroom backend and integration
+  common/              Minecraft integration shared by the modern version profiles
+  fabric/              Fabric platform entrypoint
+  forge/               Forge platform entrypoint
+  neoforge/            NeoForge platform entrypoint
+  versions/            Stonecutter version profiles
+unigui-extensions/
+  editor/              Editor UI and framework
+  editor-kit/          Shared editor tools and components
+unigui-app/
+  demo/                Reusable demo screens and examples built on core
+Minecraft-app/
+  ISF/                 Forge recipe framework and recipe browser
+  TestMod/             Fabric sandbox and in-game demo
+docs/                  Documentation sources and UI images
 ```
 
 The modern Minecraft projects use [Stonecutter](https://stonecutter.kikugie.dev/). For example, build the 1.21.1 Fabric
 sandbox with:
 
 ```powershell
-.\gradlew.bat :1.21.1:TestMod:runClient
+.\gradlew.bat :minecraft:1.21.1:TestMod:runClient
 ```
 
 The demo client exposes the widget catalog and examples in game. Documentation for the generated API wiki is in [

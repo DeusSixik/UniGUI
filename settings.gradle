@@ -18,11 +18,15 @@ plugins {
 
 rootProject.name = 'unigui'
 
+include 'minecraft'
+def minecraftProject = project(':minecraft')
+minecraftProject.projectDir = file('Minecraft')
+
 stonecutter {
     kotlinController = false
     centralScript = 'build.gradle'
 
-    create(rootProject) {
+    create(minecraftProject) {
         versions '1.20.1', '1.21.1', '26.1.2', '26.2', '26.3'
         vcsVersion = '1.20.1'
     }
@@ -31,10 +35,11 @@ stonecutter {
 include 'core'
 project(':core').projectDir = file('core')
 include 'demo'
-project(':demo').projectDir = file('demo')
+project(':demo').projectDir = file('unigui-app/demo')
 include 'editor'
-project(':editor').projectDir = file('editor')
+project(':editor').projectDir = file('unigui-extensions/editor')
 include 'editor-kit'
+project(':editor-kit').projectDir = file('unigui-extensions/editor-kit')
 
 /** Forge 26.1+ собирается ForgeGradle 7, а не Architectury Loom. */
 static boolean usesForgeGradle(String minecraftVersion, String moduleName) {
@@ -53,9 +58,11 @@ def modulesByMinecraftVersion = [
 
 modulesByMinecraftVersion.each { minecraftVersion, modules ->
     modules.each { moduleName ->
-        def modulePath = ":${minecraftVersion}:${moduleName}"
+        def modulePath = "${minecraftProject.path}:${minecraftVersion}:${moduleName}"
         include modulePath
-        project(modulePath).projectDir = file(moduleName)
+        project(modulePath).projectDir = moduleName in ['TestMod', 'ISF']
+                ? file("Minecraft-app/${moduleName}")
+                : new File(minecraftProject.projectDir, moduleName)
         project(modulePath).buildFileName = usesForgeGradle(minecraftVersion, moduleName) ? 'build-fg7.gradle' : 'build.gradle'
     }
 }
