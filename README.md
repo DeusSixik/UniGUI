@@ -68,6 +68,18 @@ of these contexts.
   <p><em>UniGUI screen and HUD overlays in Minecraft</em></p>
 </div>
 
+### GUI Editor
+
+`/unigui editor`
+
+A built-in GUI editor inspired by Unreal Engine 5. It lets you both modify the interfaces provided by mods and create 
+your own. You can also program logic with Blueprints, just like in Unreal Engine.
+
+<div align="center">
+  <img src="docs/assets/ui/ui_editor.png" alt="GUI Editor" width="50%">
+  <p><em>GUI Editor</em></p>
+</div>
+
 ### Retro terminal
 
 A terminal interface inspired by classic DOS consoles, built with UniGUI widgets.
