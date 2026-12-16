@@ -325,7 +325,7 @@ public class Tooltip extends Box implements OverlayHostAware {
     @WikiMethod(summary = "<key:tooltip.method.showing>")
     @WikiReturn("<key:tooltip.return.showing>")
     public boolean showing() {
-        return visibility() == Visibility.VISIBLE && anchor != null && isAnchorHovered(anchor)
+        return visibility() == Visibility.VISIBLE && isAnchorHovered(anchor)
                 && isEffectivelyVisible(anchor) && !text.isEmpty();
     }
 

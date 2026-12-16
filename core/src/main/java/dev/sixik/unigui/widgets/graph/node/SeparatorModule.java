@@ -17,21 +17,14 @@ import dev.sixik.unigui.api.render.Paint;
         related = {"NodeModule", "NodeBuilder"})
 @WikiPage(title = "SeparatorModule", slug = "separator-module", category = "<key:graph.category>", summary = "<key:separator.module.summary>")
 @WikiSection(title = "<key:wiki.section.overview.title>", markdown = "<key:separator.module.overview>", order = 10)
-public class SeparatorModule implements NodeModule {
+public record SeparatorModule(String id) implements NodeModule {
     private static final float HEIGHT = 6.0f;
-
-    private final String id;
 
     /**
      * @param id id модуля, уникальный внутри ноды
      */
     public SeparatorModule(String id) {
         this.id = id == null || id.isBlank() ? "separator" : id;
-    }
-
-    @Override
-    public String id() {
-        return id;
     }
 
     @Override

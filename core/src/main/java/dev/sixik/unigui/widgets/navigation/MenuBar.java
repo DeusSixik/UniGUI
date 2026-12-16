@@ -1,22 +1,10 @@
 package dev.sixik.unigui.widgets.navigation;
 
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
 import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.editor.CommandManager;
-import dev.sixik.unigui.api.event.Event;
-import dev.sixik.unigui.api.event.EventPhase;
-import dev.sixik.unigui.api.event.EventSubscription;
-import dev.sixik.unigui.api.event.KeyPressedEvent;
-import dev.sixik.unigui.api.event.PointerEnteredEvent;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.layout.Overflow;
@@ -24,19 +12,21 @@ import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.ControlMetrics;
-import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.widgets.containers.LinearBox;
 import dev.sixik.unigui.widgets.containers.PanelWidget;
 import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.feedback.ContextMenu;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.interaction.Button;
+import dev.sixik.unigui.xaml.XamlWidget;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 import java.util.Collections;
 import java.util.List;
 
-/** Horizontal application menu bar backed by {@link CommandManager}. */
+/**
+ * Horizontal application menu bar backed by {@link CommandManager}.
+ */
 @AiDoc(summary = "Desktop-style top menu bar displaying menus, keyboard shortcuts, command execution, and popup dropdowns.")
 @WikiPage(
         title = "MenuBar",
@@ -75,7 +65,7 @@ public final class MenuBar extends LinearBox {
     private EventSubscription commandSubscription;
     private int openedMenuIndex = -1;
 
-        @AiDoc(summary = "Constructs an empty top-level MenuBar.")
+    @AiDoc(summary = "Constructs an empty top-level MenuBar.")
     @WikiMethod(summary = "<key:menu.bar.method.ctorDefault>")
     public MenuBar() {
         super(Orientation.HORIZONTAL);
@@ -85,14 +75,14 @@ public final class MenuBar extends LinearBox {
         subscribeToCommandManager();
     }
 
-        @AiDoc(summary = "Returns the CommandManager used to resolve commands and shortcut bindings.")
+    @AiDoc(summary = "Returns the CommandManager used to resolve commands and shortcut bindings.")
     @WikiMethod(summary = "<key:menu.bar.method.commandManagerGet>")
     @WikiReturn("<key:menu.bar.return.commandManager>")
     public CommandManager commandManager() {
         return commandManager;
     }
 
-        @AiDoc(summary = "Sets the CommandManager used to execute menu commands.")
+    @AiDoc(summary = "Sets the CommandManager used to execute menu commands.")
     @WikiMethod(summary = "<key:menu.bar.method.commandManagerSet>")
     @WikiReturn("<key:menu.bar.return.this>")
     public MenuBar commandManager(
@@ -108,21 +98,21 @@ public final class MenuBar extends LinearBox {
         return this;
     }
 
-        @AiDoc(summary = "Returns an unmodifiable list of top-level menus.")
+    @AiDoc(summary = "Returns an unmodifiable list of top-level menus.")
     @WikiMethod(summary = "<key:menu.bar.method.menusGet>")
     @WikiReturn("<key:menu.bar.return.menus>")
     public List<Menu> menus() {
         return menusView;
     }
 
-        @AiDoc(summary = "Returns the number of top-level menus in the menu bar.")
+    @AiDoc(summary = "Returns the number of top-level menus in the menu bar.")
     @WikiMethod(summary = "<key:menu.bar.method.menuCount>")
     @WikiReturn("<key:menu.bar.return.count>")
     public int menuCount() {
         return menus.size();
     }
 
-        @AiDoc(summary = "Finds a top-level menu by its label, or returns null if not found.")
+    @AiDoc(summary = "Finds a top-level menu by its label, or returns null if not found.")
     @WikiMethod(summary = "<key:menu.bar.method.menuByLabel>")
     @WikiReturn("<key:menu.bar.return.menu>")
     public Menu menu(
@@ -134,7 +124,7 @@ public final class MenuBar extends LinearBox {
         return menu;
     }
 
-        @AiDoc(summary = "Appends a top-level Menu to the menu bar.")
+    @AiDoc(summary = "Appends a top-level Menu to the menu bar.")
     @WikiMethod(summary = "<key:menu.bar.method.addMenu>")
     @WikiReturn("<key:menu.bar.return.this>")
     public MenuBar menu(
@@ -147,7 +137,7 @@ public final class MenuBar extends LinearBox {
         return this;
     }
 
-        @AiDoc(summary = "Replaces the entire list of top-level menus.")
+    @AiDoc(summary = "Replaces the entire list of top-level menus.")
     @WikiMethod(summary = "<key:menu.bar.method.menusSet>")
     @WikiReturn("<key:menu.bar.return.this>")
     public MenuBar menus(
@@ -164,7 +154,7 @@ public final class MenuBar extends LinearBox {
         return this;
     }
 
-        @AiDoc(summary = "Removes all menus from the menu bar.")
+    @AiDoc(summary = "Removes all menus from the menu bar.")
     @WikiMethod(summary = "<key:menu.bar.method.clearMenus>")
     @WikiReturn("<key:menu.bar.return.this>")
     public MenuBar clearMenus() {
@@ -173,7 +163,7 @@ public final class MenuBar extends LinearBox {
         return this;
     }
 
-        @AiDoc(summary = "Returns the index of the currently opened dropdown menu, or -1 if closed.")
+    @AiDoc(summary = "Returns the index of the currently opened dropdown menu, or -1 if closed.")
     @WikiMethod(summary = "<key:menu.bar.method.openedMenuIndex>")
     @WikiReturn("<key:menu.bar.return.index>")
     public int openedMenuIndex() {
@@ -181,7 +171,7 @@ public final class MenuBar extends LinearBox {
         return openedMenuIndex;
     }
 
-        @AiDoc(summary = "Returns the active dropdown ContextMenu popup widget, or null if closed.")
+    @AiDoc(summary = "Returns the active dropdown ContextMenu popup widget, or null if closed.")
     @WikiMethod(summary = "<key:menu.bar.method.openedPopup>")
     @WikiReturn("<key:menu.bar.return.popup>")
     public ContextMenu openedPopup() {
@@ -189,7 +179,7 @@ public final class MenuBar extends LinearBox {
         return openedPopup(true);
     }
 
-        @AiDoc(summary = "Opens the dropdown menu at the specified index.")
+    @AiDoc(summary = "Opens the dropdown menu at the specified index.")
     @WikiMethod(summary = "<key:menu.bar.method.openMenu>")
     @WikiReturn("<key:menu.bar.return.this>")
     public MenuBar openMenu(
@@ -215,7 +205,7 @@ public final class MenuBar extends LinearBox {
         return this;
     }
 
-        @AiDoc(summary = "Closes the active dropdown menu.")
+    @AiDoc(summary = "Closes the active dropdown menu.")
     @WikiMethod(summary = "<key:menu.bar.method.closeOpenMenu>")
     @WikiReturn("<key:menu.bar.return.this>")
     public MenuBar closeOpenMenu() {

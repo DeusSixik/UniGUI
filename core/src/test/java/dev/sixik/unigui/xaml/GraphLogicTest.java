@@ -58,6 +58,38 @@ final class GraphLogicTest {
         functions.add(function.name());
     }
 
+    /** Print принимает любое значение и пишет туда, куда велели настройки загрузки, даже из вложенного компонента. */
+    @Test
+    void printWritesAnyValueAndLetsTheFlowGoOn() {
+        register("g:inner", component("Inner", "", """
+                <Node Id="start" Type="Event.Construct"/><Node Id="say" Type="Debug.Print" value="inner"/>
+                <Wire From="start.then" To="say.exec"/>"""));
+        register("g:printer", component("Printer", """
+                <Event Name="Go" Direction="In" Args="n:float"/>""", """
+                <Node Id="go" Type="Event.Go"/>
+                <Node Id="text" Type="Debug.Print" value="Hello"/>
+                <Node Id="number" Type="Debug.Print"/>
+                <Node Id="list" Type="List.Make" Of="string" Count="2" item0="a" item1="b"/>
+                <Node Id="all" Type="Debug.Print"/>
+                <Node Id="label" Type="Widget.Reference" Target="label"/>
+                <Node Id="widget" Type="Debug.Print"/>
+                <Node Id="empty" Type="Debug.Print"/>
+                <Node Id="make" Type="Component.Create" Component="g:inner"/>
+                <Wire From="go.then" To="text.exec"/>
+                <Wire From="text.then" To="number.exec"/><Wire From="go.n" To="number.value"/>
+                <Wire From="number.then" To="all.exec"/><Wire From="list.list" To="all.value"/>
+                <Wire From="all.then" To="widget.exec"/><Wire From="label.value" To="widget.value"/>
+                <Wire From="widget.then" To="empty.exec"/>
+                <Wire From="empty.then" To="make.exec"/>"""));
+        List<String> lines = new ArrayList<>();
+        ComponentInstance printer = Xaml.component("g:printer").create(Args.empty(),
+                dev.sixik.unigui.xaml.load.LoadOptions.DEFAULT.print(lines::add));
+        printer.send("Go", Args.of("n", 5.0));
+        printer.flush();
+        assertEquals(List.of("Hello", "5", "[a, b]", "Label#label", "None"), lines.subList(0, 5));
+        assertEquals(List.of("inner"), lines.subList(5, lines.size()), "a created component prints to the same place");
+    }
+
     // ------------------------------------------------------------------ исполнение
 
     @Test
@@ -267,7 +299,7 @@ final class GraphLogicTest {
     @Test
     void graphMistakesAreReportedWithPositionsBeforeAnythingRuns() {
         String go = "<Event Name=\"Go\" Direction=\"In\" Args=\"n:int\"/><Event Name=\"Out\" Direction=\"Out\"/>"
-                + "<Param Name=\"Title\" Type=\"string\"/>";
+                + "<Param Name=\"Title\" Type=\"string\"/><Param Name=\"Shown\" Type=\"widget:Label\"/>";
         assertRejected(go, "<Node Id=\"a\" Type=\"Nope.Thing\"/>", "Unknown node type 'Nope.Thing'");
         assertRejected(go, "<Node Id=\"a\" Type=\"Event.Missing\"/>", "does not declare");
         assertRejected(go, "<Node Id=\"a\" Type=\"Param.Get\" Name=\"Nope\"/>", "parameter 'Nope'");
@@ -284,8 +316,8 @@ final class GraphLogicTest {
         assertRejected(go, "<Node Id=\"a\" Type=\"Event.Go\"/><Node Id=\"b\" Type=\"Math.Add\"/>"
                 + "<Node Id=\"c\" Type=\"Math.Add\"/><Wire From=\"b.result\" To=\"c.a\"/>"
                 + "<Wire From=\"a.n\" To=\"c.a\"/>", "already has a wire");
-        assertRejected(go, "<Node Id=\"a\" Type=\"Event.Go\"/><Node Id=\"b\" Type=\"Param.Set\" Name=\"Title\"/>"
-                + "<Wire From=\"a.then\" To=\"b.exec\"/>", "value");
+        assertRejected(go, "<Node Id=\"a\" Type=\"Event.Go\"/><Node Id=\"b\" Type=\"Param.Set\" Name=\"Shown\"/>"
+                + "<Wire From=\"a.then\" To=\"b.exec\"/>", "value"); // у входа виджета нет поля на ноде
     }
 
     @Test
@@ -306,7 +338,7 @@ final class GraphLogicTest {
                 {"<Node Id=\"bad id\" Type=\"Math.Add\"/>", "letters, digits"},
                 {"<Wire From=\"a\" To=\"b.x\"/>", "must look like node.pin"},
                 {"<Wire From=\"a.x\"/>", "requires To"},
-                {"<Thing/>", "can hold <Node> and <Wire>"},
+                {"<Thing/>", "can hold <Node>, <Wire> and <Comment>"},
                 {"<Node Id=\"a\" Type=\"Math.Add\" X=\"far\"/>", "not a number"}}) {
             XamlLoadException failure = assertThrows(XamlLoadException.class,
                     () -> ComponentDefinition.parse("g:x", shell.formatted(bad[0])), bad[0]);

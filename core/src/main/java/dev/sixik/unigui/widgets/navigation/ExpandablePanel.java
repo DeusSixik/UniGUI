@@ -1,16 +1,8 @@
 package dev.sixik.unigui.widgets.navigation;
 
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
 import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.event.EventListener;
 import dev.sixik.unigui.api.event.EventSubscription;
 import dev.sixik.unigui.api.event.ExpandedChangedEvent;
@@ -20,14 +12,14 @@ import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.ControlMetrics;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
-
-import java.util.Objects;
 import dev.sixik.unigui.widgets.containers.LinearBox;
 import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.interaction.ToggleButton;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
+
+import java.util.Objects;
 
 @AiDoc(summary = "Collapsible container widget with interactive title bar header and animated show/hide content host.")
 @WikiPage(
@@ -62,13 +54,13 @@ public class ExpandablePanel extends LinearBox {
     private RichText richTitle = RichText.plain("");
     private boolean expanded = true;
 
-        @AiDoc(summary = "Constructs an empty ExpandablePanel.")
+    @AiDoc(summary = "Constructs an empty ExpandablePanel.")
     @WikiMethod(summary = "<key:expandable.panel.method.ctorDefault>")
     public ExpandablePanel() {
         this("");
     }
 
-        @AiDoc(summary = "Constructs an ExpandablePanel with a plain text title.")
+    @AiDoc(summary = "Constructs an ExpandablePanel with a plain text title.")
     @WikiMethod(summary = "<key:expandable.panel.method.ctorTitle>")
     public ExpandablePanel(
             @WikiParameter(description = "<key:expandable.panel.param.title>")
@@ -94,7 +86,7 @@ public class ExpandablePanel extends LinearBox {
         updateHeaderText();
     }
 
-        @AiDoc(summary = "Constructs an ExpandablePanel with a RichText formatted title.")
+    @AiDoc(summary = "Constructs an ExpandablePanel with a RichText formatted title.")
     @WikiMethod(summary = "<key:expandable.panel.method.ctorRichTitle>")
     public ExpandablePanel(
             @WikiParameter(description = "<key:expandable.panel.param.title>")
@@ -104,7 +96,11 @@ public class ExpandablePanel extends LinearBox {
         richTitle(title);
     }
 
-        @AiDoc(summary = "Returns the plain text title string.")
+    private static String normalize(String title) {
+        return title == null ? "" : title;
+    }
+
+    @AiDoc(summary = "Returns the plain text title string.")
     @WikiMethod(summary = "<key:expandable.panel.method.titleGet>")
     @WikiReturn("<key:expandable.panel.return.title>")
     public String title() {
@@ -112,7 +108,7 @@ public class ExpandablePanel extends LinearBox {
     }
 
     @XamlProperty(value = "title", category = "Content", defaultValue = "", description = "Panel header title text.")
-        @AiDoc(summary = "Sets the plain text title.")
+    @AiDoc(summary = "Sets the plain text title.")
     @WikiMethod(summary = "<key:expandable.panel.method.titleSet>")
     @WikiReturn("<key:expandable.panel.return.this>")
     public ExpandablePanel title(
@@ -128,14 +124,14 @@ public class ExpandablePanel extends LinearBox {
         return this;
     }
 
-        @AiDoc(summary = "Returns the RichText formatted title.")
+    @AiDoc(summary = "Returns the RichText formatted title.")
     @WikiMethod(summary = "<key:expandable.panel.method.richTitleGet>")
     @WikiReturn("<key:expandable.panel.return.richTitle>")
     public RichText richTitle() {
         return richTitle;
     }
 
-        @AiDoc(summary = "Sets the RichText formatted title.")
+    @AiDoc(summary = "Sets the RichText formatted title.")
     @WikiMethod(summary = "<key:expandable.panel.method.richTitleSet>")
     @WikiReturn("<key:expandable.panel.return.this>")
     public ExpandablePanel richTitle(
@@ -151,14 +147,14 @@ public class ExpandablePanel extends LinearBox {
         return this;
     }
 
-        @AiDoc(summary = "Returns true if the panel content is currently expanded.")
+    @AiDoc(summary = "Returns true if the panel content is currently expanded.")
     @WikiMethod(summary = "<key:expandable.panel.method.expandedGet>")
     @WikiReturn("<key:expandable.panel.return.expanded>")
     public boolean expanded() {
         return expanded;
     }
 
-        @AiDoc(summary = "Sets the expanded state and dispatches an expansion event.")
+    @AiDoc(summary = "Sets the expanded state and dispatches an expansion event.")
     @WikiMethod(summary = "<key:expandable.panel.method.expandedSet>")
     @WikiReturn("<key:expandable.panel.return.this>")
     public ExpandablePanel expanded(
@@ -170,7 +166,7 @@ public class ExpandablePanel extends LinearBox {
     }
 
     @XamlProperty(value = "expanded", category = "Behavior", defaultValue = "true", description = "Initial expanded state without emitting change events during XML load.")
-        @AiDoc(summary = "Sets the expanded state without triggering event callbacks.")
+    @AiDoc(summary = "Sets the expanded state without triggering event callbacks.")
     @WikiMethod(summary = "<key:expandable.panel.method.silentExpanded>")
     @WikiReturn("<key:expandable.panel.return.this>")
     public ExpandablePanel silentExpanded(
@@ -181,28 +177,28 @@ public class ExpandablePanel extends LinearBox {
         return this;
     }
 
-        @AiDoc(summary = "Toggles between expanded and collapsed states.")
+    @AiDoc(summary = "Toggles between expanded and collapsed states.")
     @WikiMethod(summary = "<key:expandable.panel.method.toggleExpanded>")
     @WikiReturn("<key:expandable.panel.return.this>")
     public ExpandablePanel toggleExpanded() {
         return expanded(!expanded);
     }
 
-        @AiDoc(summary = "Returns the header ToggleButton controlling panel expansion.")
+    @AiDoc(summary = "Returns the header ToggleButton controlling panel expansion.")
     @WikiMethod(summary = "<key:expandable.panel.method.headerButton>")
     @WikiReturn("<key:expandable.panel.return.headerButton>")
     public ToggleButton headerButton() {
         return headerButton;
     }
 
-        @AiDoc(summary = "Returns the vertical container hosting expandable content widgets.")
+    @AiDoc(summary = "Returns the vertical container hosting expandable content widgets.")
     @WikiMethod(summary = "<key:expandable.panel.method.contentHost>")
     @WikiReturn("<key:expandable.panel.return.contentHost>")
     public VBox contentHost() {
         return contentHost;
     }
 
-        @AiDoc(summary = "Adds a content widget into the expandable body.")
+    @AiDoc(summary = "Adds a content widget into the expandable body.")
     @WikiMethod(summary = "<key:expandable.panel.method.addContent>")
     @WikiReturn("<key:expandable.panel.return.this>")
     public ExpandablePanel addContent(
@@ -215,7 +211,7 @@ public class ExpandablePanel extends LinearBox {
         return this;
     }
 
-        @AiDoc(summary = "Removes a content widget from the expandable body.")
+    @AiDoc(summary = "Removes a content widget from the expandable body.")
     @WikiMethod(summary = "<key:expandable.panel.method.removeContent>")
     @WikiReturn("<key:expandable.panel.return.this>")
     public ExpandablePanel removeContent(
@@ -228,7 +224,7 @@ public class ExpandablePanel extends LinearBox {
         return this;
     }
 
-        @AiDoc(summary = "Clears all content widgets from the expandable body.")
+    @AiDoc(summary = "Clears all content widgets from the expandable body.")
     @WikiMethod(summary = "<key:expandable.panel.method.clearContent>")
     @WikiReturn("<key:expandable.panel.return.this>")
     public ExpandablePanel clearContent() {
@@ -237,7 +233,7 @@ public class ExpandablePanel extends LinearBox {
         return this;
     }
 
-        @AiDoc(summary = "Registers a listener invoked when the panel expands or collapses.")
+    @AiDoc(summary = "Registers a listener invoked when the panel expands or collapses.")
     @WikiMethod(summary = "<key:expandable.panel.method.onExpandedChanged>")
     @WikiReturn("<key:expandable.panel.return.subscription>")
     public EventSubscription onExpandedChanged(
@@ -285,10 +281,6 @@ public class ExpandablePanel extends LinearBox {
     private void updateHeaderText() {
         headerButton.richText(richTitle);
         headerButton.chevronUp(expanded);
-    }
-
-    private static String normalize(String title) {
-        return title == null ? "" : title;
     }
 
     /**

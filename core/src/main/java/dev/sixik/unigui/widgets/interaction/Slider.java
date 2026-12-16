@@ -14,14 +14,17 @@ import dev.sixik.unigui.api.style.Style;
 import dev.sixik.unigui.api.style.StyleAnimationIds;
 import dev.sixik.unigui.api.style.StyleIds;
 import dev.sixik.unigui.api.style.StyleKeys;
-import dev.sixik.unigui.api.utils.reactive.*;
+import dev.sixik.unigui.api.utils.reactive.BindingData;
+import dev.sixik.unigui.api.utils.reactive.BindingKeys;
+import dev.sixik.unigui.api.utils.reactive.FloatSignal;
+import dev.sixik.unigui.api.utils.reactive.SignalSubscription;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.render.WidgetRole;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.widgets.WidgetStyles;
 import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.core.Orientation;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
 
 @AiDoc(
         summary = "Range slider control allowing continuous or stepped value adjustment with draggable thumb.",
@@ -52,49 +55,10 @@ import dev.sixik.unigui.widgets.core.Orientation;
 @XamlWidget("Slider")
 public class Slider extends Box {
     public static final String STYLE_TYPE = StyleIds.Widget.SLIDER;
-
-    public static final class StyleProperties {
-        public static final String TRACK_COLOR = StyleIds.Key.TRACK_COLOR;
-        public static final String ACCENT_COLOR = StyleIds.Key.ACCENT_COLOR;
-        public static final String THUMB_COLOR = StyleIds.Key.THUMB_COLOR;
-
-        private StyleProperties() {
-        }
-    }
-
-    public static final class AnimationProperties {
-        public static final String VALUE = StyleAnimationIds.Property.VALUE;
-        public static final String PROGRESS = StyleAnimationIds.Property.PROGRESS;
-        public static final String TRACK_COLOR = StyleAnimationIds.Property.TRACK_COLOR;
-        public static final String ACCENT_COLOR = StyleAnimationIds.Property.ACCENT_COLOR;
-        public static final String THUMB_COLOR = StyleAnimationIds.Property.THUMB_COLOR;
-        public static final String OPACITY = StyleAnimationIds.Property.OPACITY;
-        public static final String SCALE = StyleAnimationIds.Property.SCALE;
-        public static final java.util.List<String> ALL = StyleAnimationIds.Property.VALUE_CONTROL;
-
-        private AnimationProperties() {
-        }
-    }
-
-    public static final class AnimationEvents {
-        public static final String ON_VALUE_CHANGED = StyleAnimationIds.Event.ON_VALUE_CHANGED;
-        public static final String ON_FOCUS = StyleAnimationIds.Event.ON_FOCUS;
-        public static final String ON_BLUR = StyleAnimationIds.Event.ON_BLUR;
-        public static final String ON_HOVER = StyleAnimationIds.Event.ON_HOVER;
-        public static final String ON_PRESS = StyleAnimationIds.Event.ON_PRESS;
-        public static final String ON_RELEASE = StyleAnimationIds.Event.ON_RELEASE;
-        public static final java.util.List<String> ALL = StyleAnimationIds.Event.VALUE_CONTROL;
-
-        private AnimationEvents() {
-        }
-    }
-
     public static final float DEFAULT_PREFERRED_WIDTH = 120.0f;
     public static final float DEFAULT_PREFERRED_HEIGHT = 18.0f;
-
     private static final float DEFAULT_TRACK_THICKNESS = 0.0f;
     private static final float DEFAULT_KNOB_WIDTH = 8.0f;
-
     private final MutableColor trackColor = new MutableColor(0.25f, 0.25f, 0.25f, 1.0f);
     private final MutableColor fillColor = new MutableColor(0.25f, 0.78f, 1.0f, 1.0f);
     private final MutableColor knobColor = new MutableColor(0.95f, 0.95f, 0.95f, 1.0f);
@@ -106,7 +70,6 @@ public class Slider extends Box {
     private float step;
     private boolean dragging;
     private Orientation orientation = Orientation.HORIZONTAL;
-
     public Slider() {
         boxVisualEnabled(false);
         applyComponentStyleDefaults(WidgetStyles.RangeControls.SLIDER);
@@ -114,6 +77,14 @@ public class Slider extends Box {
         trackColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         fillColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         knobColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
+    }
+
+    private static float clamp(float value, float min, float max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    private static float positiveOr(float value, float fallback) {
+        return Float.isFinite(value) && value > 0.0f ? value : fallback;
     }
 
     /**
@@ -503,11 +474,39 @@ public class Slider extends Box {
         return clamp(clamped, min, max);
     }
 
-    private static float clamp(float value, float min, float max) {
-        return Math.max(min, Math.min(max, value));
+    public static final class StyleProperties {
+        public static final String TRACK_COLOR = StyleIds.Key.TRACK_COLOR;
+        public static final String ACCENT_COLOR = StyleIds.Key.ACCENT_COLOR;
+        public static final String THUMB_COLOR = StyleIds.Key.THUMB_COLOR;
+
+        private StyleProperties() {
+        }
     }
 
-    private static float positiveOr(float value, float fallback) {
-        return Float.isFinite(value) && value > 0.0f ? value : fallback;
+    public static final class AnimationProperties {
+        public static final String VALUE = StyleAnimationIds.Property.VALUE;
+        public static final String PROGRESS = StyleAnimationIds.Property.PROGRESS;
+        public static final String TRACK_COLOR = StyleAnimationIds.Property.TRACK_COLOR;
+        public static final String ACCENT_COLOR = StyleAnimationIds.Property.ACCENT_COLOR;
+        public static final String THUMB_COLOR = StyleAnimationIds.Property.THUMB_COLOR;
+        public static final String OPACITY = StyleAnimationIds.Property.OPACITY;
+        public static final String SCALE = StyleAnimationIds.Property.SCALE;
+        public static final java.util.List<String> ALL = StyleAnimationIds.Property.VALUE_CONTROL;
+
+        private AnimationProperties() {
+        }
+    }
+
+    public static final class AnimationEvents {
+        public static final String ON_VALUE_CHANGED = StyleAnimationIds.Event.ON_VALUE_CHANGED;
+        public static final String ON_FOCUS = StyleAnimationIds.Event.ON_FOCUS;
+        public static final String ON_BLUR = StyleAnimationIds.Event.ON_BLUR;
+        public static final String ON_HOVER = StyleAnimationIds.Event.ON_HOVER;
+        public static final String ON_PRESS = StyleAnimationIds.Event.ON_PRESS;
+        public static final String ON_RELEASE = StyleAnimationIds.Event.ON_RELEASE;
+        public static final java.util.List<String> ALL = StyleAnimationIds.Event.VALUE_CONTROL;
+
+        private AnimationEvents() {
+        }
     }
 }

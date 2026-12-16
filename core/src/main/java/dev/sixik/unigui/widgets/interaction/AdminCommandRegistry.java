@@ -1,25 +1,15 @@
 package dev.sixik.unigui.widgets.interaction;
 
+import dev.sixik.unigui.api.docs.AiDoc;
+import dev.sixik.unigui.api.docs.WikiMethod;
+import dev.sixik.unigui.api.docs.WikiPage;
+import dev.sixik.unigui.api.docs.WikiSection;
 import dev.sixik.unigui.api.input.TextEditorModel;
 import dev.sixik.unigui.api.text.RichText;
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 import java.util.function.Supplier;
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
 
 /**
  * Динамический реестр команд для {@link AdminConsole}.
@@ -70,6 +60,126 @@ public final class AdminCommandRegistry {
     private int version;
 
     /**
+     * Создаёт builder описания команды.
+     *
+     * @param name        имя команды
+     * @param description описание команды
+     * @return новый builder команды
+     */
+    public static Builder command(String name, String description) {
+        return new Builder(name, description);
+    }
+
+    /**
+     * Создаёт provider подсказок из фиксированного массива значений.
+     *
+     * @param values возможные значения аргумента
+     * @return provider подсказок
+     */
+    public static ArgumentSuggestionProvider fixedValues(String... values) {
+        List<String> copy = values == null ? List.of() : List.of(values);
+        return fixedValues(copy, "");
+    }
+
+    /**
+     * Создаёт provider подсказок из фиксированной коллекции значений.
+     *
+     * @param values      возможные значения аргумента
+     * @param description описание, которое будет показано у каждой подсказки
+     * @return provider подсказок
+     */
+    public static ArgumentSuggestionProvider fixedValues(Collection<String> values, String description) {
+        List<String> copy = values == null ? List.of() : List.copyOf(values);
+        return context -> suggestionsFrom(copy, description, true);
+    }
+
+    /**
+     * Создаёт provider подсказок, который каждый раз читает актуальные значения из supplier'а.
+     *
+     * @param values      supplier динамического списка значений
+     * @param description описание, которое будет показано у каждой подсказки
+     * @return provider подсказок
+     */
+    public static ArgumentSuggestionProvider dynamicValues(Supplier<? extends Collection<String>> values, String description) {
+        return context -> suggestionsFrom(values == null ? List.of() : values.get(), description, true);
+    }
+
+    private static List<Suggestion> suggestionsFrom(Collection<String> values, String description, boolean appendSpace) {
+        if (values == null || values.isEmpty()) return List.of();
+        List<Suggestion> result = new ArrayList<>();
+        for (String value : values) {
+            if (value == null || value.isBlank()) continue;
+            result.add(new Suggestion(value, value, description, appendSpace));
+        }
+        return result;
+    }
+
+    private static String stripCommandPrefix(String value) {
+        String normalized = normalize(value, "").trim();
+        return normalized.startsWith("/") ? normalized.substring(1) : normalized;
+    }
+
+    private static boolean matchesPrefix(String prefix, String insertText, String displayText) {
+        String value = normalize(prefix, "").toLowerCase(Locale.ROOT);
+        if (value.isEmpty()) return true;
+        return normalize(insertText, "").toLowerCase(Locale.ROOT).startsWith(value)
+                || normalize(displayText, "").toLowerCase(Locale.ROOT).startsWith(value);
+    }
+
+    private static String normalizeCommandName(String value) {
+        String normalized = normalize(value, "").trim();
+        if (normalized.startsWith("/")) normalized = normalized.substring(1);
+        return normalized.toLowerCase(Locale.ROOT);
+    }
+
+    private static String normalize(String value, String fallback) {
+        return value == null ? fallback : value;
+    }
+
+    private static RichText richText(String value) {
+        return RichText.resolve(normalize(value, ""));
+    }
+
+    private static List<Token> tokenize(String input) {
+        if (input == null || input.isEmpty()) return List.of();
+        List<Token> result = new ArrayList<>();
+        int index = 0;
+        int length = input.length();
+        while (index < length) {
+            while (index < length && Character.isWhitespace(input.charAt(index))) index++;
+            if (index >= length) break;
+            int start = index;
+            StringBuilder value = new StringBuilder();
+            boolean quoted = false;
+            boolean escaped = false;
+            while (index < length) {
+                char ch = input.charAt(index);
+                if (escaped) {
+                    value.append(ch);
+                    escaped = false;
+                    index++;
+                    continue;
+                }
+                if (ch == '\\') {
+                    escaped = true;
+                    index++;
+                    continue;
+                }
+                if (ch == '"') {
+                    quoted = !quoted;
+                    index++;
+                    continue;
+                }
+                if (Character.isWhitespace(ch) && !quoted) break;
+                value.append(ch);
+                index++;
+            }
+            result.add(new Token(value.toString(), start, index));
+        }
+        return result;
+    }
+
+    /**
      * Задаёт listener изменений реестра.
      *
      * <p>Консоль использует его, чтобы обновлять подсказки при регистрации, удалении или очистке команд.</p>
@@ -95,9 +205,9 @@ public final class AdminCommandRegistry {
     /**
      * Регистрирует простую команду без описания аргументов.
      *
-     * @param name имя команды, начальный {@code /} допускается
+     * @param name        имя команды, начальный {@code /} допускается
      * @param description описание для help и автодополнения
-     * @param executor обработчик команды
+     * @param executor    обработчик команды
      * @return этот реестр для fluent-настройки
      */
     @WikiMethod(
@@ -195,8 +305,8 @@ public final class AdminCommandRegistry {
      * <p>Ошибки executor'а перехватываются и выводятся в консоль как строка ошибки, чтобы UI не падал
      * от исключения пользовательской команды.</p>
      *
-     * @param console консоль, из которой пришёл вызов
-     * @param invocation разобранная команда
+     * @param console          консоль, из которой пришёл вызов
+     * @param invocation       разобранная команда
      * @param fallbackExecutor обработчик неизвестных команд или {@code null}
      * @return {@code true}, если команда была обработана реестром или fallback'ом
      */
@@ -226,7 +336,7 @@ public final class AdminCommandRegistry {
      * <p>Если курсор стоит на имени команды, возвращаются подходящие команды. Если команда уже выбрана,
      * возвращаются подсказки только для текущего аргумента и только когда предыдущие аргументы валидны.</p>
      *
-     * @param inputText полный текст input-поля
+     * @param inputText   полный текст input-поля
      * @param cursorIndex позиция курсора в UTF-16 индексах, будет приведена к code point boundary
      * @return список элементов автодополнения
      */
@@ -326,85 +436,18 @@ public final class AdminCommandRegistry {
         changeListener.run();
     }
 
+    @FunctionalInterface
     /**
-     * Создаёт builder описания команды.
-     *
-     * @param name имя команды
-     * @param description описание команды
-     * @return новый builder команды
+     * Provider значений для одного аргумента команды.
      */
-    public static Builder command(String name, String description) {
-        return new Builder(name, description);
-    }
-
-    /**
-     * Создаёт provider подсказок из фиксированного массива значений.
-     *
-     * @param values возможные значения аргумента
-     * @return provider подсказок
-     */
-    public static ArgumentSuggestionProvider fixedValues(String... values) {
-        List<String> copy = values == null ? List.of() : List.of(values);
-        return fixedValues(copy, "");
-    }
-
-    /**
-     * Создаёт provider подсказок из фиксированной коллекции значений.
-     *
-     * @param values возможные значения аргумента
-     * @param description описание, которое будет показано у каждой подсказки
-     * @return provider подсказок
-     */
-    public static ArgumentSuggestionProvider fixedValues(Collection<String> values, String description) {
-        List<String> copy = values == null ? List.of() : List.copyOf(values);
-        return context -> suggestionsFrom(copy, description, true);
-    }
-
-    /**
-     * Создаёт provider подсказок, который каждый раз читает актуальные значения из supplier'а.
-     *
-     * @param values supplier динамического списка значений
-     * @param description описание, которое будет показано у каждой подсказки
-     * @return provider подсказок
-     */
-    public static ArgumentSuggestionProvider dynamicValues(Supplier<? extends Collection<String>> values, String description) {
-        return context -> suggestionsFrom(values == null ? List.of() : values.get(), description, true);
-    }
-
-    private static List<Suggestion> suggestionsFrom(Collection<String> values, String description, boolean appendSpace) {
-        if (values == null || values.isEmpty()) return List.of();
-        List<Suggestion> result = new ArrayList<>();
-        for (String value : values) {
-            if (value == null || value.isBlank()) continue;
-            result.add(new Suggestion(value, value, description, appendSpace));
-        }
-        return result;
-    }
-
-    private static String stripCommandPrefix(String value) {
-        String normalized = normalize(value, "").trim();
-        return normalized.startsWith("/") ? normalized.substring(1) : normalized;
-    }
-
-    private static boolean matchesPrefix(String prefix, String insertText, String displayText) {
-        String value = normalize(prefix, "").toLowerCase(Locale.ROOT);
-        if (value.isEmpty()) return true;
-        return normalize(insertText, "").toLowerCase(Locale.ROOT).startsWith(value)
-                || normalize(displayText, "").toLowerCase(Locale.ROOT).startsWith(value);
-    }
-
-    private static String normalizeCommandName(String value) {
-        String normalized = normalize(value, "").trim();
-        if (normalized.startsWith("/")) normalized = normalized.substring(1);
-        return normalized.toLowerCase(Locale.ROOT);
-    }
-
-    private static String normalize(String value, String fallback) {
-        return value == null ? fallback : value;
-    }
-
-    private static RichText richText(String value) {
-        return RichText.resolve(normalize(value, ""));
+    public interface ArgumentSuggestionProvider {
+        /**
+         * Возвращает подсказки для текущего аргумента.
+         *
+         * @param context контекст команды, аргумента и текущего ввода
+         * @return список подсказок или пустой список
+         */
+        List<Suggestion> suggest(CompletionContext context);
     }
 
     /**
@@ -424,7 +467,7 @@ public final class AdminCommandRegistry {
         /**
          * Добавляет обязательный аргумент, значение которого должно совпадать с одной из подсказок.
          *
-         * @param name имя аргумента для signature
+         * @param name        имя аргумента для signature
          * @param description описание аргумента
          * @param suggestions provider значений
          * @return этот builder
@@ -437,9 +480,9 @@ public final class AdminCommandRegistry {
         /**
          * Добавляет обязательный аргумент с фиксированными значениями.
          *
-         * @param name имя аргумента
+         * @param name        имя аргумента
          * @param description описание аргумента
-         * @param values допустимые значения
+         * @param values      допустимые значения
          * @return этот builder
          */
         public Builder argument(String name, String description, Collection<String> values) {
@@ -449,9 +492,9 @@ public final class AdminCommandRegistry {
         /**
          * Добавляет обязательный аргумент с динамическими значениями.
          *
-         * @param name имя аргумента
+         * @param name        имя аргумента
          * @param description описание аргумента
-         * @param values supplier актуальных значений
+         * @param values      supplier актуальных значений
          * @return этот builder
          */
         public Builder argument(String name, String description, Supplier<? extends Collection<String>> values) {
@@ -461,7 +504,7 @@ public final class AdminCommandRegistry {
         /**
          * Добавляет аргумент с подсказками, но разрешает ввод произвольного значения.
          *
-         * @param name имя аргумента
+         * @param name        имя аргумента
          * @param description описание аргумента
          * @param suggestions provider рекомендуемых значений
          * @return этот builder
@@ -474,9 +517,9 @@ public final class AdminCommandRegistry {
         /**
          * Добавляет аргумент с фиксированными подсказками и разрешённым произвольным вводом.
          *
-         * @param name имя аргумента
+         * @param name        имя аргумента
          * @param description описание аргумента
-         * @param values рекомендуемые значения
+         * @param values      рекомендуемые значения
          * @return этот builder
          */
         public Builder customArgument(String name, String description, Collection<String> values) {
@@ -486,9 +529,9 @@ public final class AdminCommandRegistry {
         /**
          * Добавляет аргумент с динамическими подсказками и разрешённым произвольным вводом.
          *
-         * @param name имя аргумента
+         * @param name        имя аргумента
          * @param description описание аргумента
-         * @param values supplier рекомендуемых значений
+         * @param values      supplier рекомендуемых значений
          * @return этот builder
          */
         public Builder customArgument(String name, String description, Supplier<? extends Collection<String>> values) {
@@ -519,10 +562,10 @@ public final class AdminCommandRegistry {
     /**
      * Описание команды в реестре.
      *
-     * @param name нормализованное имя команды без начального {@code /}
+     * @param name        нормализованное имя команды без начального {@code /}
      * @param description описание команды
-     * @param arguments список аргументов в порядке ввода
-     * @param executor обработчик команды
+     * @param arguments   список аргументов в порядке ввода
+     * @param executor    обработчик команды
      */
     public record CommandDefinition(String name, String description, List<ArgumentDefinition> arguments,
                                     AdminConsole.CommandExecutor executor) {
@@ -560,9 +603,9 @@ public final class AdminCommandRegistry {
     /**
      * Описание одного аргумента команды.
      *
-     * @param name имя аргумента для signature
-     * @param description описание аргумента
-     * @param suggestions provider подсказок или {@code null}
+     * @param name             имя аргумента для signature
+     * @param description      описание аргумента
+     * @param suggestions      provider подсказок или {@code null}
      * @param allowCustomValue {@code true}, если пользователь может ввести значение вне списка подсказок
      */
     public record ArgumentDefinition(String name, String description, ArgumentSuggestionProvider suggestions,
@@ -570,7 +613,7 @@ public final class AdminCommandRegistry {
         /**
          * Создаёт аргумент, который требует значение из списка подсказок.
          *
-         * @param name имя аргумента
+         * @param name        имя аргумента
          * @param description описание аргумента
          * @param suggestions provider допустимых значений
          */
@@ -588,13 +631,13 @@ public final class AdminCommandRegistry {
     /**
      * Контекст запроса подсказок для аргумента.
      *
-     * @param command команда, для которой строятся подсказки
+     * @param command       команда, для которой строятся подсказки
      * @param argumentIndex индекс текущего аргумента
-     * @param argument описание текущего аргумента
-     * @param prefix уже введённый префикс аргумента
-     * @param inputText полный текст input-поля
-     * @param cursorIndex позиция курсора
-     * @param arguments уже разобранные аргументы команды
+     * @param argument      описание текущего аргумента
+     * @param prefix        уже введённый префикс аргумента
+     * @param inputText     полный текст input-поля
+     * @param cursorIndex   позиция курсора
+     * @param arguments     уже разобранные аргументы команды
      */
     public record CompletionContext(CommandDefinition command, int argumentIndex, ArgumentDefinition argument,
                                     String prefix, String inputText, int cursorIndex, List<String> arguments) {
@@ -609,7 +652,7 @@ public final class AdminCommandRegistry {
     /**
      * Одна подсказка значения аргумента.
      *
-     * @param insertText текст, который будет вставлен
+     * @param insertText  текст, который будет вставлен
      * @param displayText rich text, который увидит пользователь
      * @param description rich text с описанием подсказки
      * @param appendSpace {@code true}, если после вставки нужно добавить пробел для перехода к следующему аргументу
@@ -625,14 +668,6 @@ public final class AdminCommandRegistry {
             description = description == null ? RichText.plain("") : description;
         }
 
-        public String displayPlainText() {
-            return displayText.plainText();
-        }
-
-        public String descriptionPlainText() {
-            return description.plainText();
-        }
-
         /**
          * Создаёт подсказку, где вставка и отображаемый текст равны одному значению.
          *
@@ -646,7 +681,7 @@ public final class AdminCommandRegistry {
         /**
          * Создаёт подсказку со значением и описанием.
          *
-         * @param value значение аргумента
+         * @param value       значение аргумента
          * @param description описание значения
          * @return подсказка с автоматическим пробелом после вставки
          */
@@ -661,7 +696,7 @@ public final class AdminCommandRegistry {
         /**
          * Создаёт raw-подсказку без автоматического пробела после вставки.
          *
-         * @param insertText текст вставки
+         * @param insertText  текст вставки
          * @param displayText отображаемый текст
          * @param description описание подсказки
          * @return подсказка без автоматического пробела
@@ -673,20 +708,14 @@ public final class AdminCommandRegistry {
         public static Suggestion raw(String insertText, RichText displayText, RichText description) {
             return new Suggestion(insertText, displayText, description, false);
         }
-    }
 
-    @FunctionalInterface
-    /**
-     * Provider значений для одного аргумента команды.
-     */
-    public interface ArgumentSuggestionProvider {
-        /**
-         * Возвращает подсказки для текущего аргумента.
-         *
-         * @param context контекст команды, аргумента и текущего ввода
-         * @return список подсказок или пустой список
-         */
-        List<Suggestion> suggest(CompletionContext context);
+        public String displayPlainText() {
+            return displayText.plainText();
+        }
+
+        public String descriptionPlainText() {
+            return description.plainText();
+        }
     }
 
     private record CompletionRequest(String inputText, int cursorIndex, boolean commandMode, String commandName,
@@ -747,44 +776,5 @@ public final class AdminCommandRegistry {
     }
 
     private record Token(String value, int start, int end) {
-    }
-
-    private static List<Token> tokenize(String input) {
-        if (input == null || input.isEmpty()) return List.of();
-        List<Token> result = new ArrayList<>();
-        int index = 0;
-        int length = input.length();
-        while (index < length) {
-            while (index < length && Character.isWhitespace(input.charAt(index))) index++;
-            if (index >= length) break;
-            int start = index;
-            StringBuilder value = new StringBuilder();
-            boolean quoted = false;
-            boolean escaped = false;
-            while (index < length) {
-                char ch = input.charAt(index);
-                if (escaped) {
-                    value.append(ch);
-                    escaped = false;
-                    index++;
-                    continue;
-                }
-                if (ch == '\\') {
-                    escaped = true;
-                    index++;
-                    continue;
-                }
-                if (ch == '"') {
-                    quoted = !quoted;
-                    index++;
-                    continue;
-                }
-                if (Character.isWhitespace(ch) && !quoted) break;
-                value.append(ch);
-                index++;
-            }
-            result.add(new Token(value.toString(), start, index));
-        }
-        return result;
     }
 }

@@ -552,24 +552,24 @@ public class GraphView extends WidgetBase {
     private void resolveStyle() {
         backgroundVisible = styleValue(StyleKeys.BACKGROUND_VISIBLE, false);
         borderVisible = styleValue(StyleKeys.BORDER_VISIBLE, false);
-        background = styleValue(StyleKeys.BACKGROUND_COLOR, (ColorView) null);
-        border = styleValue(StyleKeys.BORDER_COLOR, (ColorView) null);
+        background = styleValue(StyleKeys.BACKGROUND_COLOR, null);
+        border = styleValue(StyleKeys.BORDER_COLOR, null);
         borderWidth = Math.max(0.0f, styleValue(StyleKeys.BORDER_WIDTH, 1.0f));
         surfaceRadius = Math.max(0.0f, styleValue(StyleKeys.RADIUS, 0.0f));
         textSize = Math.max(4.0f, styleValue(StyleKeys.TEXT_SIZE, 9.0f));
-        textColor = labelColor.resolve(styleValue(StyleKeys.TEXT_COLOR, (ColorView) null));
-        resolvedNodeColor = nodeColor.resolve(styleValue(StyleKeys.GRAPH_NODE_COLOR, (ColorView) null));
-        resolvedHoverNodeColor = hoveredNodeColor.resolve(styleValue(StyleKeys.GRAPH_NODE_HOVER_COLOR, (ColorView) null));
-        resolvedNodeBorder = nodeBorderColor.resolve(styleValue(StyleKeys.GRAPH_NODE_BORDER_COLOR, (ColorView) null));
+        textColor = labelColor.resolve(styleValue(StyleKeys.TEXT_COLOR, null));
+        resolvedNodeColor = nodeColor.resolve(styleValue(StyleKeys.GRAPH_NODE_COLOR, null));
+        resolvedHoverNodeColor = hoveredNodeColor.resolve(styleValue(StyleKeys.GRAPH_NODE_HOVER_COLOR, null));
+        resolvedNodeBorder = nodeBorderColor.resolve(styleValue(StyleKeys.GRAPH_NODE_BORDER_COLOR, null));
         nodeRadius = Math.max(1.0f, styleValue(StyleKeys.GRAPH_NODE_RADIUS, 6.0f));
-        resolvedEdgeColor = edgeColor.resolve(styleValue(StyleKeys.GRAPH_EDGE_COLOR, (ColorView) null));
-        resolvedHoverEdgeColor = hoveredEdgeColor.resolve(styleValue(StyleKeys.GRAPH_EDGE_HOVER_COLOR, (ColorView) null));
+        resolvedEdgeColor = edgeColor.resolve(styleValue(StyleKeys.GRAPH_EDGE_COLOR, null));
+        resolvedHoverEdgeColor = hoveredEdgeColor.resolve(styleValue(StyleKeys.GRAPH_EDGE_HOVER_COLOR, null));
         edgeWidth = Math.max(0.5f, styleValue(StyleKeys.GRAPH_EDGE_WIDTH, 1.5f));
         arrowSize = Math.max(0.0f, styleValue(StyleKeys.GRAPH_ARROW_SIZE, 7.0f));
         resolvedTooltipBackground = tooltipBackground.resolve(
-                styleValue(StyleKeys.PLOT_TOOLTIP_BACKGROUND_COLOR, (ColorView) null));
-        resolvedTooltipBorder = tooltipBorder.resolve(styleValue(StyleKeys.PLOT_TOOLTIP_BORDER_COLOR, (ColorView) null));
-        resolvedTooltipText = labelColor.resolve(styleValue(StyleKeys.PLOT_TOOLTIP_TEXT_COLOR, (ColorView) null));
+                styleValue(StyleKeys.PLOT_TOOLTIP_BACKGROUND_COLOR, null));
+        resolvedTooltipBorder = tooltipBorder.resolve(styleValue(StyleKeys.PLOT_TOOLTIP_BORDER_COLOR, null));
+        resolvedTooltipText = labelColor.resolve(styleValue(StyleKeys.PLOT_TOOLTIP_TEXT_COLOR, null));
     }
 
     // ------------------------------------------------------------------ отрисовка

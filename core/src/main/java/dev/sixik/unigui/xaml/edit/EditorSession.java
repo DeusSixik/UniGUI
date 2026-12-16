@@ -33,12 +33,24 @@ public final class EditorSession {
     private UiDocument document;
     private String text;
     private String savedText;
-    private UiNode selection;
+    /**
+     * Текст новее дерева: он набран через {@link #deferText} и ещё не разобран.
+     */
+    private boolean textPending;
+    /**
+     * Выбранные узлы по порядку выбора; последний — главный, его показывает инспектор.
+     */
+    private List<UiNode> selection = List.of();
     private Mode mode = Mode.VISUAL;
+    /**
+     * Контракт мода, если документ — экран мода.
+     */
+    private dev.sixik.unigui.xaml.component.UiContract provided;
+
     private EditorSession(Schema schema, DocumentSource source, String initialText) {
         this.schema = schema == null ? Xaml.defaultSchema() : schema;
         this.source = source;
-        this.document = parseOrThrow(initialText);
+        this.document = owned(parseOrThrow(initialText));
         this.text = initialText;
         this.savedText = initialText;
         for (Channel channel : Channel.values()) diagnostics.put(channel, List.of());
@@ -67,8 +79,6 @@ public final class EditorSession {
     public static EditorSession create(String xaml, Schema schema) {
         return new EditorSession(schema, null, xaml);
     }
-
-    // ------------------------------------------------------------------ создание
 
     /**
      * Открывает документ из источника.
@@ -100,6 +110,43 @@ public final class EditorSession {
         }
     }
 
+    private static boolean same(List<UiNode> first, List<UiNode> second) {
+        if (first.size() != second.size()) return false;
+        for (int i = 0; i < first.size(); i++) if (first.get(i) != second.get(i)) return false;
+        return true;
+    }
+
+    /**
+     * Документ проекта видит структуры и виджеты этого проекта.
+     */
+    private UiDocument owned(UiDocument parsed) {
+        parsed.root().library(dev.sixik.unigui.xaml.component.Library.providing(schema.library(), provided));
+        return parsed;
+    }
+
+    /**
+     * Делает документ экраном мода: граф, палитра и проверка видят члены контракта мода.
+     *
+     * @param contract контракт мода или {@code null}
+     * @return эта сессия
+     */
+    public EditorSession provided(dev.sixik.unigui.xaml.component.UiContract contract) {
+        this.provided = contract;
+        document.root().library(dev.sixik.unigui.xaml.component.Library.providing(schema.library(), contract));
+        // Документ уже проверили при открытии без членов мода: та проверка устарела.
+        List<UiDiagnostic> before = diagnostics.get(Channel.VALIDATION);
+        revalidate();
+        if (!before.equals(diagnostics.get(Channel.VALIDATION))) emit(SessionChange.Kind.DIAGNOSTICS_CHANGED);
+        return this;
+    }
+
+    /**
+     * @return контракт мода этого документа или {@code null}
+     */
+    public dev.sixik.unigui.xaml.component.UiContract provided() {
+        return provided;
+    }
+
     /**
      * @return последнее корректное дерево документа
      */
@@ -108,13 +155,18 @@ public final class EditorSession {
     }
 
     /**
+     * @return имя источника документа (обычно имя файла) или пустая строка, если источника нет
+     */
+    public String title() {
+        return source == null ? "" : source.title();
+    }
+
+    /**
      * @return текст документа; при ошибке разбора это то, что набрал пользователь
      */
     public String text() {
         return text;
     }
-
-    // ------------------------------------------------------------------ состояние
 
     /**
      * @return {@code true}, если текст отличается от сохранённого
@@ -149,20 +201,25 @@ public final class EditorSession {
     }
 
     /**
-     * @return выбранный узел
+     * @return главный выбранный узел: единственный или выбранный последним
      */
     public Optional<UiNode> selected() {
-        return Optional.ofNullable(selection);
+        return selection.isEmpty() ? Optional.empty() : Optional.of(selection.get(selection.size() - 1));
+    }
+
+    /**
+     * @return все выбранные узлы по порядку выбора; главный ({@link #selected()}) последний
+     */
+    public List<UiNode> selection() {
+        return selection;
     }
 
     /**
      * @return адрес выбранного узла
      */
     public Optional<NodePath> selectedPath() {
-        return NodePath.find(document, selection);
+        return NodePath.find(document, selected().orElse(null));
     }
-
-    // ------------------------------------------------------------------ выбор
 
     /**
      * Выбирает узел. Повторный выбор того же узла событий не вызывает.
@@ -170,9 +227,32 @@ public final class EditorSession {
      * @param node узел документа или {@code null}, чтобы снять выбор
      */
     public void select(UiNode node) {
-        if (node == selection) return;
-        selection = node;
+        selectAll(node == null ? List.of() : List.of(node));
+    }
+
+    /**
+     * Выбирает несколько узлов. Повторы отбрасываются; тот же выбор событий не вызывает.
+     *
+     * @param nodes узлы документа; последний становится главным
+     */
+    public void selectAll(Collection<UiNode> nodes) {
+        Set<UiNode> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        List<UiNode> next = new ArrayList<>();
+        for (UiNode node : nodes) if (node != null && seen.add(node)) next.add(node);
+        if (same(selection, next)) return;
+        selection = List.copyOf(next);
         emit(SessionChange.Kind.SELECTION_CHANGED);
+    }
+
+    /**
+     * Добавляет узел к выбору, а выбранный убирает из него (Ctrl и щелчок).
+     *
+     * @param node узел документа
+     */
+    public void toggleSelection(UiNode node) {
+        List<UiNode> next = new ArrayList<>(selection);
+        if (!next.removeIf(selected -> selected == node)) next.add(node);
+        selectAll(next);
     }
 
     /**
@@ -192,6 +272,20 @@ public final class EditorSession {
      * {@link Channel#EDIT}
      */
     public boolean apply(Edit edit) {
+        return apply(edit, null);
+    }
+
+    /**
+     * Применяет правку как часть непрерывного жеста: все правки с одним и тем же объектом {@code gesture}, идущие
+     * подряд, отменяются одним шагом. Так перетаскивание мышью меняет документ на каждом движении, а в истории
+     * остаётся один шаг.
+     *
+     * @param edit    правка, которая только задаёт свойства
+     * @param gesture метка жеста, своя у каждого перетаскивания, или {@code null}
+     * @return то же, что {@link #apply(Edit)}
+     */
+    public boolean apply(Edit edit, Object gesture) {
+        flushText();
         Optional<String> problem = edit.check(schema);
         if (problem.isPresent()) {
             setDiagnostics(Channel.EDIT, List.of(new UiDiagnostic(problem.get())));
@@ -199,7 +293,7 @@ public final class EditorSession {
         }
         int undoBefore = history.undoCount();
         int redoBefore = history.redoCount();
-        history.execute(edit);
+        history.execute(edit, gesture);
         afterDocumentChange(undoBefore, redoBefore);
         return true;
     }
@@ -208,23 +302,32 @@ public final class EditorSession {
      * Выполняет несколько правок как одну: один шаг отмены на всё действие. Если тело вернуло {@code false} или
      * бросило исключение, всё уже применённое внутри откатывается, и документ остаётся прежним.
      *
+     * <p>Действие внутри другого действия становится его частью: шаг отмены один, а откатывает всё внешнее. Поэтому
+     * внешнее тело обязано вернуть {@code false}, если не вышло вложенное.</p>
+     *
      * @param label описание шага отмены
      * @param body  правки; внутри вызывается {@link #apply}; {@code false} означает «не вышло»
      * @return {@code true}, если все правки применены
      */
     public boolean transaction(String label, java.util.function.BooleanSupplier body) {
+        if (history.grouping()) return body.getAsBoolean();
+        flushText();
+        String before = text;
         history.beginGroup();
         boolean done;
         try {
             done = body.getAsBoolean();
         } catch (RuntimeException failure) {
             history.abortGroup();
-            afterDocumentChange(history.undoCount(), history.redoCount());
+            afterDocumentChange(history.undoCount(), history.redoCount(), before);
             throw failure;
         }
         if (!done) {
+            // Причина отказа последней правки переживает откат: без неё автор увидел бы только «правка отклонена».
+            List<UiDiagnostic> reason = diagnostics(Channel.EDIT);
             history.abortGroup();
-            afterDocumentChange(history.undoCount(), history.redoCount());
+            afterDocumentChange(history.undoCount(), history.redoCount(), before);
+            if (!reason.isEmpty()) setDiagnostics(Channel.EDIT, reason);
             return false;
         }
         history.endGroup(label);
@@ -232,14 +335,13 @@ public final class EditorSession {
         return true;
     }
 
-    // ------------------------------------------------------------------ правки
-
     /**
      * Отменяет последнюю правку.
      *
      * @return {@code true}, если было что отменять
      */
     public boolean undo() {
+        flushText();
         int undoBefore = history.undoCount();
         int redoBefore = history.redoCount();
         if (history.undo().isEmpty()) return false;
@@ -253,6 +355,7 @@ public final class EditorSession {
      * @return {@code true}, если было что повторять
      */
     public boolean redo() {
+        flushText();
         int undoBefore = history.undoCount();
         int redoBefore = history.redoCount();
         if (history.redo().isEmpty()) return false;
@@ -289,7 +392,15 @@ public final class EditorSession {
     }
 
     private void afterDocumentChange(int undoBefore, int redoBefore) {
-        text = XamlFormat.INSTANCE.write(document);
+        afterDocumentChange(undoBefore, redoBefore, XamlFormat.INSTANCE.write(document));
+    }
+
+    /**
+     * Откат группы возвращает и прежний текст: отклонённая правка не должна переформатировать документ.
+     */
+    private void afterDocumentChange(int undoBefore, int redoBefore, String newText) {
+        text = newText;
+        textPending = false;
         setDiagnosticsQuietly(Channel.PARSE, List.of());
         setDiagnosticsQuietly(Channel.EDIT, List.of());
         keepSelectionInDocument();
@@ -301,13 +412,37 @@ public final class EditorSession {
     }
 
     /**
-     * Если выбранный узел исчез из документа (удалён или откат вставки), выбор снимается.
+     * Узел, исчезнувший из документа (удалён или откат вставки), уходит и из выбора.
      */
     private void keepSelectionInDocument() {
-        if (selection != null && NodePath.find(document, selection).isEmpty()) {
-            selection = null;
-            emit(SessionChange.Kind.SELECTION_CHANGED);
-        }
+        if (selection.isEmpty()) return;
+        List<UiNode> kept = selection.stream().filter(node -> NodePath.find(document, node).isPresent()).toList();
+        if (kept.size() == selection.size()) return;
+        selection = kept;
+        emit(SessionChange.Kind.SELECTION_CHANGED);
+    }
+
+    /**
+     * Запоминает набираемый текст, не разбирая его. {@link #text()}, {@link #dirty()} и {@link #save()} сразу видят
+     * новый текст, а дерево и диагностика обновятся при {@link #flushText()}; любая правка документа вызывает его сама.
+     *
+     * @param newText текст на экране
+     */
+    public void deferText(String newText) {
+        String value = newText == null ? "" : newText;
+        if (value.equals(text)) return;
+        text = value;
+        textPending = true;
+        emit(SessionChange.Kind.TEXT_CHANGED);
+    }
+
+    /**
+     * Разбирает текст, отложенный {@link #deferText}, так же, как {@link #replaceText}.
+     *
+     * @return {@code false}, если текст не разобрался
+     */
+    public boolean flushText() {
+        return textPending ? replaceText(text) : diagnostics(Channel.PARSE).isEmpty();
     }
 
     /**
@@ -322,11 +457,14 @@ public final class EditorSession {
      */
     public boolean replaceText(String newText) {
         String value = newText == null ? "" : newText;
+        textPending = false;
         UiDocument parsed;
         try {
             parsed = XamlFormat.INSTANCE.read(value);
         } catch (UiParseException failure) {
             text = value;
+            // Позиции прежних замечаний относятся к тексту, которого больше нет.
+            setDiagnosticsQuietly(Channel.VALIDATION, List.of());
             setDiagnostics(Channel.PARSE, List.of(new UiDiagnostic(
                     "Cannot parse XAML source: " + failure.reason(), failure.location())));
             return false;
@@ -336,22 +474,20 @@ public final class EditorSession {
     }
 
     private void install(UiDocument parsed, String newText) {
-        NodePath keptSelection = selectedPath().orElse(null);
+        List<NodePath> kept = selection.stream().flatMap(node -> NodePath.find(document, node).stream()).toList();
         boolean hadHistory = history.undoCount() > 0 || history.redoCount() > 0;
         history.clear();
-        document = parsed;
+        document = owned(parsed);
         text = newText;
         setDiagnosticsQuietly(Channel.PARSE, List.of());
         setDiagnosticsQuietly(Channel.EDIT, List.of());
-        UiNode before = selection;
-        selection = keptSelection == null ? null : keptSelection.resolve(document).orElse(null);
+        List<UiNode> before = selection;
+        selection = kept.stream().flatMap(path -> path.resolve(document).stream()).toList();
         revalidate();
         emit(SessionChange.Kind.DOCUMENT_CHANGED);
         if (hadHistory) emit(SessionChange.Kind.UNDO_STACK_CHANGED);
-        if (before != selection) emit(SessionChange.Kind.SELECTION_CHANGED);
+        if (!same(before, selection)) emit(SessionChange.Kind.SELECTION_CHANGED);
     }
-
-    // ------------------------------------------------------------------ текст
 
     /**
      * @return {@code true}, если у сессии есть источник и он принимает запись
@@ -373,8 +509,6 @@ public final class EditorSession {
         return true;
     }
 
-    // ------------------------------------------------------------------ сохранение
-
     /**
      * Возвращает документ к сохранённому состоянию.
      *
@@ -382,6 +516,7 @@ public final class EditorSession {
      */
     public boolean revert() {
         String saved = source != null ? source.readText() : savedText;
+        textPending = false;
         UiDocument parsed;
         try {
             parsed = XamlFormat.INSTANCE.read(saved);
@@ -424,11 +559,19 @@ public final class EditorSession {
         return all;
     }
 
-    // ------------------------------------------------------------------ диагностика
-
     private void revalidate() {
-        setDiagnosticsQuietly(Channel.VALIDATION,
-                new DocumentValidator(schema).validate(document).diagnostics());
+        List<UiDiagnostic> found = new DocumentValidator(schema).validate(document).diagnostics();
+        if (!found.isEmpty()) {
+            // Узлы помнят место, где их прочли; после правок дерева оно устарело, а новые узлы места не имеют.
+            try {
+                UiDocument current = owned(XamlFormat.INSTANCE.read(text));
+                List<UiDiagnostic> located = new DocumentValidator(schema).validate(current).diagnostics();
+                if (!located.isEmpty()) found = located;
+            } catch (UiParseException impossible) {
+                // записанный документ обязан читаться; если нет, остаются прежние позиции
+            }
+        }
+        setDiagnosticsQuietly(Channel.VALIDATION, found);
     }
 
     private void setDiagnostics(Channel channel, List<UiDiagnostic> next) {
@@ -457,8 +600,6 @@ public final class EditorSession {
         SessionChange change = new SessionChange(kind);
         for (Consumer<SessionChange> listener : listeners) listener.accept(change);
     }
-
-    // ------------------------------------------------------------------ события
 
     /**
      * Режим представления документа.

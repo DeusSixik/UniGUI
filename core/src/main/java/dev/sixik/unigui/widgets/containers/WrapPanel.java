@@ -1,26 +1,14 @@
 package dev.sixik.unigui.widgets.containers;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
 import dev.sixik.unigui.api.core.InvalidationFlags;
-import dev.sixik.unigui.api.layout.FlexDirection;
-import dev.sixik.unigui.api.layout.FlexWrap;
-import dev.sixik.unigui.api.layout.LayoutContext;
-import dev.sixik.unigui.api.layout.LayoutSize;
-import dev.sixik.unigui.api.layout.LayoutStyle;
+import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.layout.*;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Visibility;
+import dev.sixik.unigui.impl.layout.engine.FlexLayoutAdapter;
+import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
-import dev.sixik.unigui.impl.layout.v3.LayoutV3FlexAdapter;
-import dev.sixik.unigui.widgets.core.Orientation;
 
 /**
  * Flow-контейнер, который переносит детей на следующую строку или колонку.
@@ -76,6 +64,7 @@ public final class WrapPanel extends PanelWidget {
     private Orientation orientation = Orientation.HORIZONTAL;
     private float spacing;
     private float lineSpacing;
+    private float measuredScale = 1.0f;
 
     /**
      * Создаёт горизонтальный wrap-контейнер.
@@ -177,8 +166,9 @@ public final class WrapPanel extends PanelWidget {
             return;
         }
         applyQueuedMutations();
+        measuredScale = context == null ? 1.0f : context.scale();
         LayoutStyle style = layoutStyle();
-        LayoutSize measured = LayoutV3FlexAdapter.measure(
+        LayoutSize measured = FlexLayoutAdapter.measure(
                 children(), context, style.flexDirection(), style.flexWrap(),
                 style.rowGap(), style.columnGap(), style);
         setDesiredSize(resolveDesiredSize(context, measured.width(), measured.height()));
@@ -190,9 +180,9 @@ public final class WrapPanel extends PanelWidget {
         if (visibility() == Visibility.COLLAPSED) return;
         applyQueuedMutations();
         LayoutStyle style = layoutStyle();
-        LayoutV3FlexAdapter.arrange(
+        FlexLayoutAdapter.arrange(
                 children(), bounds, style.flexDirection(), style.flexWrap(),
-                style.rowGap(), style.columnGap(), style);
+                style.rowGap(), style.columnGap(), style, measuredScale);
     }
 
     private void syncLayoutStyle() {

@@ -1,11 +1,7 @@
 package dev.sixik.unigui.widgets.interaction;
 
 import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
 import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
 import dev.sixik.unigui.api.docs.WikiSection;
 
 /**
@@ -36,9 +32,13 @@ import dev.sixik.unigui.api.docs.WikiSection;
         markdown = "<key:code.language.preset.section.overview.body>",
         order = 10)
 public enum CodeLanguagePreset {
-    /** No built-in tokenizer is installed. */
+    /**
+     * No built-in tokenizer is installed.
+     */
     NONE,
 
-    /** XML/XAML markup tokenizer preset. */
+    /**
+     * XML/XAML markup tokenizer preset.
+     */
     XAML
 }

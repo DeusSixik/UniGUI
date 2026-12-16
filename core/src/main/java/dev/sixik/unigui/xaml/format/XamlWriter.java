@@ -72,7 +72,10 @@ final class XamlWriter {
 
         boolean onlyText = elementProperties.isEmpty();
         for (UiContent item : content) {
-            if (!(item instanceof UiContent.Text)) onlyText = false;
+            if (!(item instanceof UiContent.Text)) {
+                onlyText = false;
+                break;
+            }
         }
         if (onlyText) {
             for (UiContent item : content) out.append(escapeText(((UiContent.Text) item).value()));
@@ -101,10 +104,10 @@ final class XamlWriter {
             out.append('\n');
             indent(out, depth, options);
             out.append(escapeText(text.value().trim()));
-        } else if (item instanceof UiContent.Comment comment) {
+        } else if (item instanceof UiContent.Comment matchedComment1) {
             out.append('\n');
             indent(out, depth, options);
-            out.append("<!--").append(comment.value()).append("-->");
+            out.append("<!--").append(matchedComment1.value()).append("-->");
         }
     }
 
@@ -113,8 +116,8 @@ final class XamlWriter {
         String ownerName = property.owner() != null ? property.owner().qualified() : node.type().qualified();
         String tag = ownerName + "." + property.name().local();
         out.append('<').append(tag).append('>');
-        if (property.value() instanceof UiValue.Elements elements) {
-            for (UiContent item : elements.content()) writeContent(out, item, depth + 1, options);
+        if (property.value() instanceof UiValue.Elements matchedElements2) {
+            for (UiContent item : matchedElements2.content()) writeContent(out, item, depth + 1, options);
             out.append('\n');
             indent(out, depth, options);
         } else {

@@ -1,0 +1,68 @@
+<Component xmlns:x="https://unigui.dev/xaml" x:Name="DemoShop">
+    <Component.Graph>
+        <Comment Id="open" Text="Show the goods when the screen opens and when the mod says the balance changed" X="-20" Y="-50" Width="520" Height="300"/>
+        <Comment Id="rows" Text="A row for every product; the price text comes from the mod (PriceText can be overridden)" X="-20" Y="280" Width="1900" Height="480"/>
+        <Comment Id="buying" Text="Buy asks the mod; its answer is shown and the rows are drawn again" X="-20" Y="800" Width="1160" Height="330"/>
+        <Node Id="construct" Type="Event.Construct" X="0" Y="0"/>
+        <Node Id="refreshOnOpen" Type="Event.Call" Name="Refresh" X="250" Y="0"/>
+        <Node Id="balanceChanged" Type="Event.BalanceChanged" X="0" Y="120"/>
+        <Node Id="refreshOnBalance" Type="Event.Call" Name="Refresh" X="250" Y="120"/>
+        <Node Id="refresh" Type="Event.Custom" Name="Refresh" X="0" Y="330"/>
+        <Node Id="rowsRef" Type="Widget.Reference" Target="rows" X="0" Y="450"/>
+        <Node Id="clear" Type="Widget.Clear" X="220" Y="330"/>
+        <Node Id="products" Type="Param.Get" Name="Products" X="220" Y="450"/>
+        <Node Id="each" Type="Flow.ForEach" X="470" Y="330"/>
+        <Node Id="product" Type="Struct.Break" Struct="DemoShopProduct" X="700" Y="470"/>
+        <Node Id="priceText" Type="Native.Call" Name="PriceText" X="930" Y="560"/>
+        <Node Id="balance" Type="Param.Get" Name="Balance" X="700" Y="640"/>
+        <Node Id="affordable" Type="Math.Compare" Op="&gt;=" X="930" Y="660"/>
+        <Node Id="create" Type="Component.Create" Component="ShopProductRow" X="1170" Y="330"/>
+        <Node Id="rowsRef2" Type="Widget.Reference" Target="rows" X="1170" Y="600"/>
+        <Node Id="add" Type="Widget.AddChild" X="1410" Y="330"/>
+        <Node Id="bind" Type="Dispatcher.Bind" Event="Buy" Handler="OnBuy" X="1650" Y="330"/>
+        <Node Id="onBuy" Type="Event.Custom" Name="OnBuy" Args="item:struct:DemoShopProduct" X="0" Y="850"/>
+        <Node Id="bought" Type="Struct.Break" Struct="DemoShopProduct" X="220" Y="950"/>
+        <Node Id="buy" Type="Native.Call" Name="Buy" X="470" Y="850"/>
+        <Node Id="message" Type="Var.Set" Name="Message" X="700" Y="850"/>
+        <Node Id="refreshAfterBuy" Type="Event.Call" Name="Refresh" X="930" Y="850"/>
+        <Wire From="construct.then" To="refreshOnOpen.exec"/>
+        <Wire From="balanceChanged.then" To="refreshOnBalance.exec"/>
+        <Wire From="refresh.then" To="clear.exec"/>
+        <Wire From="rowsRef.value" To="clear.target"/>
+        <Wire From="clear.then" To="each.exec"/>
+        <Wire From="products.value" To="each.list"/>
+        <Wire From="each.item" To="product.value"/>
+        <Wire From="product.price" To="priceText.price"/>
+        <Wire From="balance.value" To="affordable.a"/>
+        <Wire From="product.price" To="affordable.b"/>
+        <Wire From="each.body" To="create.exec"/>
+        <Wire From="product.title" To="create.Title"/>
+        <Wire From="priceText.text" To="create.Price"/>
+        <Wire From="affordable.result" To="create.Affordable"/>
+        <Wire From="create.then" To="add.exec"/>
+        <Wire From="rowsRef2.value" To="add.target"/>
+        <Wire From="create.instance" To="add.child"/>
+        <Wire From="add.then" To="bind.exec"/>
+        <Wire From="create.instance" To="bind.target"/>
+        <Wire From="each.item" To="bind.item"/>
+        <Wire From="onBuy.then" To="buy.exec"/>
+        <Wire From="onBuy.item" To="bought.value"/>
+        <Wire From="bought.id" To="buy.id"/>
+        <Wire From="buy.then" To="message.exec"/>
+        <Wire From="buy.message" To="message.value"/>
+        <Wire From="message.then" To="refreshAfterBuy.exec"/>
+    </Component.Graph>
+    <VBox id="root" width="100%" height="100%" alignItems="center" justifyContent="center">
+        <Box id="window" width="320" padding="12" background="#2B2D33F0">
+            <VBox spacing="8">
+                <HBox spacing="8" alignItems="center">
+                    <Label id="title" flexGrow="1" text="{Param Title}"/>
+                    <Label text="Balance:"/>
+                    <Label id="balance" text="{Param Balance}"/>
+                </HBox>
+                <VBox id="rows" spacing="4"/>
+                <Label id="message" text="{Var Message}"/>
+            </VBox>
+        </Box>
+    </VBox>
+</Component>

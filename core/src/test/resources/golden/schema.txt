@@ -75,6 +75,7 @@ Accordion category=Navigation children=true
   @styleClass:STRING default= category=Common
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -83,7 +84,7 @@ Accordion category=Navigation children=true
   @y:NUMBER default=0 category=Layout
   @zIndex:NUMBER default=0 category=Layout
   .Panels single=false
-Block category=Minecraft children=false
+Block category=3D Scene children=false
   @align:ENUM default=stretch category=Layout
   @alignContent:ENUM default=stretch category=Layout
   @alignItems:ENUM default=stretch category=Layout
@@ -137,6 +138,7 @@ Block category=Minecraft children=false
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -218,6 +220,7 @@ Box category=Containers children=true
   @styleClass:STRING default= category=Common
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -288,6 +291,8 @@ Button category=Controls children=false
   @minHeight:SIZE_VALUE default=0 category=Layout
   @minWidth:SIZE_VALUE default=0 category=Layout
   @onClick:BINDING_OR_ACTION default= category=Behavior
+  @onHovered:BINDING_OR_ACTION default= category=Behavior
+  @onUnhovered:BINDING_OR_ACTION default= category=Behavior
   @opacity:NUMBER default=1 category=Appearance
   @order:NUMBER default=0 category=Layout
   @overflow:ENUM default=visible category=Layout
@@ -313,6 +318,7 @@ Button category=Controls children=false
   @textPaddingY:NUMBER default=4 category=Layout
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -374,6 +380,7 @@ CachedSubtreeWidget category=Performance children=true
   @targetOptions:ENUM default=color category=Performance
   @tint:COLOR default=#FFFFFFFF category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -434,6 +441,7 @@ CanvasWidget category=Display children=false
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -518,6 +526,7 @@ Carousel category=Navigation children=true
   @styleClass:STRING default= category=Common
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -586,6 +595,7 @@ Chart category=Widgets children=false
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @type:ENUM default=line category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
@@ -660,7 +670,10 @@ Checkbox category=Controls children=false
   @maxWidth:SIZE_VALUE default=auto category=Layout
   @minHeight:SIZE_VALUE default=0 category=Layout
   @minWidth:SIZE_VALUE default=0 category=Layout
+  @onCheckedChanged:BINDING_OR_ACTION default= category=Behavior
   @onClick:BINDING_OR_ACTION default= category=Behavior
+  @onHovered:BINDING_OR_ACTION default= category=Behavior
+  @onUnhovered:BINDING_OR_ACTION default= category=Behavior
   @opacity:NUMBER default=1 category=Appearance
   @order:NUMBER default=0 category=Layout
   @overflow:ENUM default=visible category=Layout
@@ -688,6 +701,7 @@ Checkbox category=Controls children=false
   @textPaddingY:NUMBER default=4 category=Layout
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @triState:BOOLEAN default=false category=Behavior
   @uncheckedBackground:COLOR default= category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
@@ -770,6 +784,7 @@ CodeEditor category=Controls children=false
   @overflow:ENUM default=visible category=Layout
   @overflowX:ENUM default=visible category=Layout
   @overflowY:ENUM default=visible category=Layout
+  @overlayScrollBars:BOOLEAN default=true category=Behavior
   @padding:INSETS default=0 category=Layout
   @placeholder:STRING default=Code... category=Content
   @position:ENUM default=relative category=Layout
@@ -793,6 +808,7 @@ CodeEditor category=Controls children=false
   @text:STRING default= category=Content
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @validationDelayMs:NUMBER default=300 category=Behavior
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
@@ -881,6 +897,7 @@ ColorPicker category=Controls children=false
   @styleClass:STRING default= category=Common
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @type:ENUM default=hsv category=Behavior
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
@@ -949,6 +966,7 @@ ComboBox category=Controls children=false
   @maxWidth:SIZE_VALUE default=auto category=Layout
   @minHeight:SIZE_VALUE default=0 category=Layout
   @minWidth:SIZE_VALUE default=0 category=Layout
+  @onSelectionChanged:BINDING_OR_ACTION default= category=Behavior
   @opacity:NUMBER default=1 category=Appearance
   @opened:BOOLEAN default=false category=Behavior
   @optionHoverBackground:COLOR default=#3D4759EB category=Appearance
@@ -977,6 +995,7 @@ ComboBox category=Controls children=false
   @styleClass:STRING default= category=Common
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -1061,6 +1080,7 @@ ContextMenu category=Feedback children=true
   @styleClass:STRING default= category=Common
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -1145,6 +1165,7 @@ DatePicker category=Controls children=false
   @styleClass:STRING default= category=Common
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @value:STRING default=today category=Behavior
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
@@ -1233,6 +1254,7 @@ DockingRoot category=Containers children=true
   @tearOffOnDragOut:BOOLEAN default=true category=Behavior
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -1324,6 +1346,7 @@ DropDownBox category=Controls children=true
   @styleClass:STRING default= category=Common
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -1332,7 +1355,7 @@ DropDownBox category=Controls children=true
   @y:NUMBER default=0 category=Layout
   @zIndex:NUMBER default=0 category=Layout
   .Content single=true
-Entity category=Minecraft children=false
+Entity category=3D Scene children=false
   @align:ENUM default=stretch category=Layout
   @alignContent:ENUM default=stretch category=Layout
   @alignItems:ENUM default=stretch category=Layout
@@ -1385,6 +1408,7 @@ Entity category=Minecraft children=false
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @type:RESOURCE_ID default=minecraft:zombie category=Minecraft
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
@@ -1471,6 +1495,7 @@ ExpandablePanel category=Navigation children=true
   @themeEnabled:BOOLEAN default=true category=Appearance
   @title:STRING default= category=Content
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -1531,6 +1556,7 @@ FlexBox category=Widgets children=true
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -1595,6 +1621,7 @@ GridBox category=Widgets children=true
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @verticalSpacing:NUMBER default=0 category=Layout
   @visibility:ENUM default=visible category=Behavior
@@ -1680,6 +1707,7 @@ HBox category=Containers children=true
   @styleClass:STRING default= category=Common
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -1755,6 +1783,8 @@ IconButton category=Controls children=false
   @minHeight:SIZE_VALUE default=0 category=Layout
   @minWidth:SIZE_VALUE default=0 category=Layout
   @onClick:BINDING_OR_ACTION default= category=Behavior
+  @onHovered:BINDING_OR_ACTION default= category=Behavior
+  @onUnhovered:BINDING_OR_ACTION default= category=Behavior
   @opacity:NUMBER default=1 category=Appearance
   @order:NUMBER default=0 category=Layout
   @overflow:ENUM default=visible category=Layout
@@ -1781,6 +1811,7 @@ IconButton category=Controls children=false
   @themeEnabled:BOOLEAN default=true category=Appearance
   @tooltip:STRING default= category=Content
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -1852,6 +1883,7 @@ ImageView category=Display children=false
   @textureWrap:ENUM default=clamp-to-edge category=Assets
   @tint:COLOR default=#FFFFFFFF category=Assets
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -1859,7 +1891,7 @@ ImageView category=Display children=false
   @x:NUMBER default=0 category=Layout
   @y:NUMBER default=0 category=Layout
   @zIndex:NUMBER default=0 category=Layout
-Item category=Minecraft children=false
+Item category=3D Scene children=false
   @align:ENUM default=stretch category=Layout
   @alignContent:ENUM default=stretch category=Layout
   @alignItems:ENUM default=stretch category=Layout
@@ -1913,6 +1945,7 @@ Item category=Minecraft children=false
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -1997,6 +2030,7 @@ Label category=Display children=false
   @text:STRING default= category=Content
   @textBrush:STRING default=none category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -2092,6 +2126,7 @@ LoadingIndicator category=Feedback children=false
   @themeEnabled:BOOLEAN default=true category=Appearance
   @thickness:NUMBER default=3 category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -2175,6 +2210,7 @@ MenuBar category=Navigation children=false
   @styleClass:STRING default= category=Common
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -2262,6 +2298,7 @@ NotificationView category=Feedback children=false
   @text:STRING default= category=Content
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -2328,6 +2365,7 @@ NumberField category=Controls children=false
   @min:NUMBER default=-Double.MAX_VALUE category=Behavior
   @minHeight:SIZE_VALUE default=0 category=Layout
   @minWidth:SIZE_VALUE default=0 category=Layout
+  @onTextChanged:BINDING_OR_ACTION default= category=Behavior
   @opacity:NUMBER default=1 category=Appearance
   @order:NUMBER default=0 category=Layout
   @overflow:ENUM default=visible category=Layout
@@ -2353,6 +2391,7 @@ NumberField category=Controls children=false
   @textPaddingX:NUMBER default=8 category=Layout
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @value:NUMBER default=0 category=Behavior
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
@@ -2415,6 +2454,7 @@ OverlayLayer category=Feedback children=true
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -2477,6 +2517,7 @@ PageView category=Navigation children=true
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -2537,6 +2578,7 @@ Panel category=Containers children=true
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -2603,6 +2645,7 @@ PasswordField category=Controls children=false
   @maxWidth:SIZE_VALUE default=auto category=Layout
   @minHeight:SIZE_VALUE default=0 category=Layout
   @minWidth:SIZE_VALUE default=0 category=Layout
+  @onTextChanged:BINDING_OR_ACTION default= category=Behavior
   @opacity:NUMBER default=1 category=Appearance
   @order:NUMBER default=0 category=Layout
   @overflow:ENUM default=visible category=Layout
@@ -2627,6 +2670,7 @@ PasswordField category=Controls children=false
   @textPaddingX:NUMBER default=8 category=Layout
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -2691,6 +2735,7 @@ Path category=Display children=false
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -2775,6 +2820,7 @@ Popup category=Feedback children=true
   @styleClass:STRING default= category=Common
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -2837,6 +2883,7 @@ PostProcessingLayer category=Widgets children=true
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -2928,6 +2975,7 @@ ProgressBar category=Controls children=false
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
   @trackColor:COLOR default= category=Appearance
+  @transformOrigin:ENUM default=custom category=Appearance
   @value:NUMBER default=0 category=Behavior
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
@@ -3001,6 +3049,8 @@ RadioButton category=Controls children=false
   @minHeight:SIZE_VALUE default=0 category=Layout
   @minWidth:SIZE_VALUE default=0 category=Layout
   @onClick:BINDING_OR_ACTION default= category=Behavior
+  @onHovered:BINDING_OR_ACTION default= category=Behavior
+  @onUnhovered:BINDING_OR_ACTION default= category=Behavior
   @opacity:NUMBER default=1 category=Appearance
   @order:NUMBER default=0 category=Layout
   @outerSize:NUMBER default=12 category=Layout
@@ -3028,6 +3078,7 @@ RadioButton category=Controls children=false
   @textPaddingY:NUMBER default=4 category=Layout
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @value:STRING default= category=Behavior
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
@@ -3098,6 +3149,7 @@ RenderToTexture category=Display children=true
   @textureSize:RESOURCE_ID default= category=Rendering
   @tint:COLOR default=#FFFFFFFF category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @updateMode:ENUM default=EVERY_FRAME category=Rendering
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
@@ -3172,6 +3224,7 @@ Scene3D category=Display children=true
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @updateMode:ENUM default=ON_CHANGE category=Rendering
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
@@ -3246,6 +3299,7 @@ ScrollView category=Containers children=true
   @styleClass:STRING default= category=Common
   @tickCulling:BOOLEAN default=true category=Behavior
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -3311,6 +3365,7 @@ SearchField category=Controls children=false
   @maxWidth:SIZE_VALUE default=auto category=Layout
   @minHeight:SIZE_VALUE default=0 category=Layout
   @minWidth:SIZE_VALUE default=0 category=Layout
+  @onTextChanged:BINDING_OR_ACTION default= category=Behavior
   @opacity:NUMBER default=1 category=Appearance
   @order:NUMBER default=0 category=Layout
   @overflow:ENUM default=visible category=Layout
@@ -3336,6 +3391,7 @@ SearchField category=Controls children=false
   @textPaddingX:NUMBER default=8 category=Layout
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -3399,6 +3455,7 @@ Separator category=Display children=false
   @styleClass:STRING default= category=Common
   @thickness:NUMBER default=1 category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -3466,6 +3523,7 @@ SettingRow category=Widgets children=false
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -3529,6 +3587,7 @@ Shape category=Widgets children=false
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @type:ENUM default=rect category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
@@ -3596,6 +3655,7 @@ Slider category=Controls children=false
   @min:NUMBER default=0 category=Behavior
   @minHeight:SIZE_VALUE default=0 category=Layout
   @minWidth:SIZE_VALUE default=0 category=Layout
+  @onValueChanged:BINDING_OR_ACTION default= category=Behavior
   @opacity:NUMBER default=1 category=Appearance
   @order:NUMBER default=0 category=Layout
   @orientation:ENUM default=horizontal category=Layout
@@ -3620,6 +3680,7 @@ Slider category=Controls children=false
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
   @trackColor:COLOR default= category=Appearance
+  @transformOrigin:ENUM default=custom category=Appearance
   @value:NUMBER default=0 category=Behavior
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
@@ -3686,6 +3747,7 @@ Sparkline category=Widgets children=false
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -3780,6 +3842,7 @@ Spinner category=Widgets children=false
   @themeEnabled:BOOLEAN default=true category=Appearance
   @thickness:NUMBER default=3 category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -3839,6 +3902,7 @@ StackPanel category=Containers children=true
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -3847,7 +3911,7 @@ StackPanel category=Containers children=true
   @y:NUMBER default=0 category=Layout
   @zIndex:NUMBER default=0 category=Layout
   .Children single=false
-Structure category=Minecraft children=false
+Structure category=3D Scene children=false
   @align:ENUM default=stretch category=Layout
   @alignContent:ENUM default=stretch category=Layout
   @alignItems:ENUM default=stretch category=Layout
@@ -3903,6 +3967,7 @@ Structure category=Minecraft children=false
   @styleClass:STRING default= category=Common
   @top:SIZE_VALUE default=auto category=Layout
   @topVisibleY:NUMBER default=2147483647 category=Transform
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -3987,6 +4052,7 @@ TabControl category=Navigation children=true
   @styleClass:STRING default= category=Common
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -4072,6 +4138,7 @@ Text category=Display children=false
   @text:STRING default= category=Content
   @textBrush:STRING default=none category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -4144,6 +4211,7 @@ TextArea category=Controls children=false
   @overflow:ENUM default=visible category=Layout
   @overflowX:ENUM default=visible category=Layout
   @overflowY:ENUM default=visible category=Layout
+  @overlayScrollBars:BOOLEAN default=true category=Behavior
   @padding:INSETS default=0 category=Layout
   @placeholder:STRING default= category=Content
   @position:ENUM default=relative category=Layout
@@ -4164,6 +4232,7 @@ TextArea category=Controls children=false
   @text:STRING default= category=Content
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -4250,6 +4319,7 @@ TextBlock category=Display children=false
   @text:STRING default= category=Content
   @textBrush:STRING default=none category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -4315,6 +4385,7 @@ TextField category=Widgets children=false
   @maxWidth:SIZE_VALUE default=auto category=Layout
   @minHeight:SIZE_VALUE default=0 category=Layout
   @minWidth:SIZE_VALUE default=0 category=Layout
+  @onTextChanged:BINDING_OR_ACTION default= category=Behavior
   @opacity:NUMBER default=1 category=Appearance
   @order:NUMBER default=0 category=Layout
   @overflow:ENUM default=visible category=Layout
@@ -4339,6 +4410,7 @@ TextField category=Widgets children=false
   @textPaddingX:NUMBER default=8 category=Layout
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -4404,6 +4476,7 @@ TextInput category=Controls children=false
   @maxWidth:SIZE_VALUE default=auto category=Layout
   @minHeight:SIZE_VALUE default=0 category=Layout
   @minWidth:SIZE_VALUE default=0 category=Layout
+  @onTextChanged:BINDING_OR_ACTION default= category=Behavior
   @opacity:NUMBER default=1 category=Appearance
   @order:NUMBER default=0 category=Layout
   @overflow:ENUM default=visible category=Layout
@@ -4428,6 +4501,7 @@ TextInput category=Controls children=false
   @textPaddingX:NUMBER default=8 category=Layout
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -4513,6 +4587,7 @@ TextWidget category=Display children=false
   @text:STRING default= category=Content
   @textBrush:STRING default=none category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -4585,6 +4660,7 @@ TextureWidget category=Display children=false
   @textureWrap:ENUM default=clamp-to-edge category=Assets
   @tint:COLOR default=#FFFFFFFF category=Assets
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -4649,6 +4725,7 @@ TimeSpanField category=Controls children=false
   @maxWidth:SIZE_VALUE default=auto category=Layout
   @minHeight:SIZE_VALUE default=0 category=Layout
   @minWidth:SIZE_VALUE default=0 category=Layout
+  @onTextChanged:BINDING_OR_ACTION default= category=Behavior
   @opacity:NUMBER default=1 category=Appearance
   @order:NUMBER default=0 category=Layout
   @overflow:ENUM default=visible category=Layout
@@ -4673,6 +4750,7 @@ TimeSpanField category=Controls children=false
   @textPaddingX:NUMBER default=8 category=Layout
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @value:STRING default=00:00:00 category=Behavior
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
@@ -4759,6 +4837,7 @@ Toast category=Feedback children=false
   @text:STRING default= category=Content
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -4829,7 +4908,10 @@ ToggleButton category=Controls children=false
   @maxWidth:SIZE_VALUE default=auto category=Layout
   @minHeight:SIZE_VALUE default=0 category=Layout
   @minWidth:SIZE_VALUE default=0 category=Layout
+  @onCheckedChanged:BINDING_OR_ACTION default= category=Behavior
   @onClick:BINDING_OR_ACTION default= category=Behavior
+  @onHovered:BINDING_OR_ACTION default= category=Behavior
+  @onUnhovered:BINDING_OR_ACTION default= category=Behavior
   @opacity:NUMBER default=1 category=Appearance
   @order:NUMBER default=0 category=Layout
   @overflow:ENUM default=visible category=Layout
@@ -4855,6 +4937,7 @@ ToggleButton category=Controls children=false
   @textPaddingY:NUMBER default=4 category=Layout
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @uncheckedBackground:COLOR default= category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
@@ -4928,7 +5011,10 @@ ToggleSwitch category=Controls children=false
   @maxWidth:SIZE_VALUE default=auto category=Layout
   @minHeight:SIZE_VALUE default=0 category=Layout
   @minWidth:SIZE_VALUE default=0 category=Layout
+  @onCheckedChanged:BINDING_OR_ACTION default= category=Behavior
   @onClick:BINDING_OR_ACTION default= category=Behavior
+  @onHovered:BINDING_OR_ACTION default= category=Behavior
+  @onUnhovered:BINDING_OR_ACTION default= category=Behavior
   @opacity:NUMBER default=1 category=Appearance
   @order:NUMBER default=0 category=Layout
   @overflow:ENUM default=visible category=Layout
@@ -4958,6 +5044,7 @@ ToggleSwitch category=Controls children=false
   @top:SIZE_VALUE default=auto category=Layout
   @trackHeight:NUMBER default=18 category=Layout
   @trackWidth:NUMBER default=34 category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @uncheckedBackground:COLOR default= category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
@@ -5033,6 +5120,8 @@ ToggleToolButton category=Controls children=false
   @minHeight:SIZE_VALUE default=0 category=Layout
   @minWidth:SIZE_VALUE default=0 category=Layout
   @onClick:BINDING_OR_ACTION default= category=Behavior
+  @onHovered:BINDING_OR_ACTION default= category=Behavior
+  @onUnhovered:BINDING_OR_ACTION default= category=Behavior
   @opacity:NUMBER default=1 category=Appearance
   @order:NUMBER default=0 category=Layout
   @overflow:ENUM default=visible category=Layout
@@ -5059,6 +5148,7 @@ ToggleToolButton category=Controls children=false
   @themeEnabled:BOOLEAN default=true category=Appearance
   @tooltip:STRING default= category=Content
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -5142,6 +5232,7 @@ ToolBar category=Controls children=false
   @styleClass:STRING default= category=Common
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -5216,6 +5307,8 @@ ToolButton category=Controls children=false
   @minHeight:SIZE_VALUE default=0 category=Layout
   @minWidth:SIZE_VALUE default=0 category=Layout
   @onClick:BINDING_OR_ACTION default= category=Behavior
+  @onHovered:BINDING_OR_ACTION default= category=Behavior
+  @onUnhovered:BINDING_OR_ACTION default= category=Behavior
   @opacity:NUMBER default=1 category=Appearance
   @order:NUMBER default=0 category=Layout
   @overflow:ENUM default=visible category=Layout
@@ -5242,6 +5335,7 @@ ToolButton category=Controls children=false
   @themeEnabled:BOOLEAN default=true category=Appearance
   @tooltip:STRING default= category=Content
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -5324,6 +5418,7 @@ Tooltip category=Feedback children=false
   @text:STRING default= category=Content
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -5410,6 +5505,7 @@ TreeList category=Navigation children=false
   @styleClass:STRING default= category=Common
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -5505,6 +5601,7 @@ TreeListPicker category=Controls children=false
   @styleClass:STRING default= category=Common
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -5591,6 +5688,7 @@ TreeView category=Navigation children=false
   @styleClass:STRING default= category=Common
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -5674,6 +5772,7 @@ VBox category=Containers children=true
   @styleClass:STRING default= category=Common
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -5746,6 +5845,7 @@ VirtualListView category=Data children=false
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @viewMode:ENUM default=list category=Layout
   @visibility:ENUM default=visible category=Behavior
@@ -5820,6 +5920,7 @@ VirtualTableView category=Data children=false
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -5920,6 +6021,7 @@ WindowWidget category=Feedback children=true
   @themeEnabled:BOOLEAN default=true category=Appearance
   @title:STRING default= category=Content
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -5985,6 +6087,7 @@ WrapPanel category=Containers children=true
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior
   @visible:BOOLEAN default=true category=Behavior
@@ -6066,6 +6169,7 @@ XmlCodeEditor category=Controls children=false
   @overflow:ENUM default=visible category=Layout
   @overflowX:ENUM default=visible category=Layout
   @overflowY:ENUM default=visible category=Layout
+  @overlayScrollBars:BOOLEAN default=true category=Behavior
   @padding:INSETS default=0 category=Layout
   @placeholder:STRING default=Code... category=Content
   @position:ENUM default=relative category=Layout
@@ -6089,6 +6193,7 @@ XmlCodeEditor category=Controls children=false
   @text:STRING default= category=Content
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
   @validationDelayMs:NUMBER default=300 category=Behavior
   @verticalAlignment:ENUM default=stretch category=Layout
   @visibility:ENUM default=visible category=Behavior

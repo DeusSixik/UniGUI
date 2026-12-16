@@ -37,6 +37,7 @@ public class NodeGraphClipboard {
     private final List<Wire> wires;
     private final float minX;
     private final float minY;
+
     NodeGraphClipboard(List<Node> nodes, List<Wire> wires) {
         this.nodes = List.copyOf(nodes);
         this.wires = List.copyOf(wires);

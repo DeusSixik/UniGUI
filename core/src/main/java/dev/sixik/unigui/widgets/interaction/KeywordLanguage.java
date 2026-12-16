@@ -1,12 +1,6 @@
 package dev.sixik.unigui.widgets.interaction;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Простой язык по спискам слов, например для скриптов модов. Подсвечивает ключевые слова, константы, типы,
@@ -38,7 +32,9 @@ public final class KeywordLanguage implements CodeLanguage {
     private final boolean caseSensitive;
     private final boolean highlightCalls;
     private final boolean capitalizedTypes;
-    /** Префикс аннотаций ({@code '@'}) или {@code 0}. */
+    /**
+     * Префикс аннотаций ({@code '@'}) или {@code 0}.
+     */
     private final char annotationPrefix;
     private final String quotes;
     private final CodeEditingRules rules;
@@ -77,7 +73,8 @@ public final class KeywordLanguage implements CodeLanguage {
     private Set<String> normalize(Collection<String> words) {
         Set<String> result = new HashSet<>();
         for (String word : words) {
-            if (word != null && !word.isBlank()) result.add(caseSensitive ? word.trim() : word.trim().toLowerCase(Locale.ROOT));
+            if (word != null && !word.isBlank())
+                result.add(caseSensitive ? word.trim() : word.trim().toLowerCase(Locale.ROOT));
         }
         return Set.copyOf(result);
     }
@@ -117,7 +114,130 @@ public final class KeywordLanguage implements CodeLanguage {
         return completionProvider;
     }
 
-    /** Построчная подсветка. Состояние {@code 1}: строка продолжает блочный комментарий. */
+    /**
+     * Построитель {@link KeywordLanguage}.
+     */
+    public static final class Builder {
+        private final String id;
+        private final List<String> fileExtensions = new ArrayList<>();
+        private final List<String> keywords = new ArrayList<>();
+        private final List<String> constants = new ArrayList<>();
+        private final List<String> types = new ArrayList<>();
+        private String displayName;
+        private boolean caseSensitive = true;
+        private boolean highlightCalls = true;
+        private boolean capitalizedTypes;
+        private char annotationPrefix;
+        private String quotes = "\"'";
+        private String lineComment = "";
+        private String blockCommentStart = "";
+        private String blockCommentEnd = "";
+        private CodeValidator validator = CodeValidator.NONE;
+        private CompletionProvider completionProvider = CompletionProvider.NONE;
+
+        private Builder(String id) {
+            String normalized = Objects.requireNonNull(id, "id").trim().toLowerCase(Locale.ROOT);
+            if (normalized.isEmpty()) throw new IllegalArgumentException("language id must not be blank");
+            this.id = normalized;
+        }
+
+        public Builder displayName(String value) {
+            displayName = value;
+            return this;
+        }
+
+        public Builder fileExtensions(String... values) {
+            for (String value : values) {
+                if (value != null && !value.isBlank()) fileExtensions.add(value.trim().replaceFirst("^\\.", ""));
+            }
+            return this;
+        }
+
+        public Builder keywords(String... values) {
+            keywords.addAll(List.of(values));
+            return this;
+        }
+
+        public Builder constants(String... values) {
+            constants.addAll(List.of(values));
+            return this;
+        }
+
+        public Builder types(String... values) {
+            types.addAll(List.of(values));
+            return this;
+        }
+
+        /**
+         * Слова сравниваются без учёта регистра; по умолчанию с учётом.
+         */
+        public Builder caseInsensitive() {
+            caseSensitive = false;
+            return this;
+        }
+
+        /**
+         * Не подсвечивать имя перед {@code (} как вызов функции.
+         */
+        public Builder noCallHighlight() {
+            highlightCalls = false;
+            return this;
+        }
+
+        /**
+         * Слова с заглавной буквы считаются типами ({@code String}, {@code List}), как принято в Java.
+         */
+        public Builder capitalizedTypes() {
+            capitalizedTypes = true;
+            return this;
+        }
+
+        /**
+         * @param prefix символ перед именем аннотации, например {@code '@'}; аннотация помечается видом
+         *               {@code type.annotation} и без своего цвета в теме окрашивается как тип
+         */
+        public Builder annotations(char prefix) {
+            annotationPrefix = prefix;
+            return this;
+        }
+
+        /**
+         * @param value символы кавычек строк, по умолчанию {@code "'}
+         */
+        public Builder quotes(String value) {
+            quotes = value == null ? "" : value;
+            return this;
+        }
+
+        public Builder lineComment(String value) {
+            lineComment = value == null ? "" : value;
+            return this;
+        }
+
+        public Builder blockComment(String start, String end) {
+            blockCommentStart = start == null ? "" : start;
+            blockCommentEnd = end == null ? "" : end;
+            return this;
+        }
+
+        public Builder validator(CodeValidator value) {
+            validator = value == null ? CodeValidator.NONE : value;
+            return this;
+        }
+
+        public Builder completionProvider(CompletionProvider value) {
+            completionProvider = value == null ? CompletionProvider.NONE : value;
+            return this;
+        }
+
+        public KeywordLanguage build() {
+            return new KeywordLanguage(this);
+        }
+    }
+
+    /**
+     * Построчная подсветка. Состояние {@code 1}: строка продолжает блочный комментарий.
+     */
     private final class Tokenizer implements CodeLineTokenizer, CodeTokenizer {
         @Override
         public List<CodeToken> tokenize(CodeTokenizationContext context) {
@@ -161,7 +281,8 @@ public final class KeywordLanguage implements CodeLanguage {
                 } else if (annotationPrefix != 0 && c == annotationPrefix && i + 1 < length
                         && Character.isJavaIdentifierStart(line.charAt(i + 1))) {
                     int end = i + 2;
-                    while (end < length && (Character.isJavaIdentifierPart(line.charAt(end)) || line.charAt(end) == '.')) end++;
+                    while (end < length && (Character.isJavaIdentifierPart(line.charAt(end)) || line.charAt(end) == '.'))
+                        end++;
                     sink.token(i, end, ANNOTATION);
                     i = end;
                 } else if (Character.isDigit(c)) {
@@ -230,117 +351,6 @@ public final class KeywordLanguage implements CodeLanguage {
                 }
             }
             return line.length();
-        }
-    }
-
-    /** Построитель {@link KeywordLanguage}. */
-    public static final class Builder {
-        private final String id;
-        private String displayName;
-        private final List<String> fileExtensions = new ArrayList<>();
-        private final List<String> keywords = new ArrayList<>();
-        private final List<String> constants = new ArrayList<>();
-        private final List<String> types = new ArrayList<>();
-        private boolean caseSensitive = true;
-        private boolean highlightCalls = true;
-        private boolean capitalizedTypes;
-        private char annotationPrefix;
-        private String quotes = "\"'";
-        private String lineComment = "";
-        private String blockCommentStart = "";
-        private String blockCommentEnd = "";
-        private CodeValidator validator = CodeValidator.NONE;
-        private CompletionProvider completionProvider = CompletionProvider.NONE;
-
-        private Builder(String id) {
-            String normalized = Objects.requireNonNull(id, "id").trim().toLowerCase(Locale.ROOT);
-            if (normalized.isEmpty()) throw new IllegalArgumentException("language id must not be blank");
-            this.id = normalized;
-        }
-
-        public Builder displayName(String value) {
-            displayName = value;
-            return this;
-        }
-
-        public Builder fileExtensions(String... values) {
-            for (String value : values) {
-                if (value != null && !value.isBlank()) fileExtensions.add(value.trim().replaceFirst("^\\.", ""));
-            }
-            return this;
-        }
-
-        public Builder keywords(String... values) {
-            keywords.addAll(List.of(values));
-            return this;
-        }
-
-        public Builder constants(String... values) {
-            constants.addAll(List.of(values));
-            return this;
-        }
-
-        public Builder types(String... values) {
-            types.addAll(List.of(values));
-            return this;
-        }
-
-        /** Слова сравниваются без учёта регистра; по умолчанию с учётом. */
-        public Builder caseInsensitive() {
-            caseSensitive = false;
-            return this;
-        }
-
-        /** Не подсвечивать имя перед {@code (} как вызов функции. */
-        public Builder noCallHighlight() {
-            highlightCalls = false;
-            return this;
-        }
-
-        /** Слова с заглавной буквы считаются типами ({@code String}, {@code List}), как принято в Java. */
-        public Builder capitalizedTypes() {
-            capitalizedTypes = true;
-            return this;
-        }
-
-        /**
-         * @param prefix символ перед именем аннотации, например {@code '@'}; аннотация помечается видом
-         *               {@code type.annotation} и без своего цвета в теме окрашивается как тип
-         */
-        public Builder annotations(char prefix) {
-            annotationPrefix = prefix;
-            return this;
-        }
-
-        /** @param value символы кавычек строк, по умолчанию {@code "'} */
-        public Builder quotes(String value) {
-            quotes = value == null ? "" : value;
-            return this;
-        }
-
-        public Builder lineComment(String value) {
-            lineComment = value == null ? "" : value;
-            return this;
-        }
-
-        public Builder blockComment(String start, String end) {
-            blockCommentStart = start == null ? "" : start;
-            blockCommentEnd = end == null ? "" : end;
-            return this;
-        }
-
-        public Builder validator(CodeValidator value) {
-            validator = value == null ? CodeValidator.NONE : value;
-            return this;
-        }
-
-        public Builder completionProvider(CompletionProvider value) {
-            completionProvider = value == null ? CompletionProvider.NONE : value;
-            return this;
-        }
-
-        public KeywordLanguage build() {
-            return new KeywordLanguage(this);
         }
     }
 }

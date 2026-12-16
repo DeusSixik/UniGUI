@@ -133,6 +133,16 @@ class CodeEditorEditingTest {
     }
 
     @Test
+    void tab_hasTheWidthOfItsSpaces() {
+        CodeEditor editor = ready(new CodeEditor("\tx\n    x\n  x"));
+        float tab = editor.textIndexX(1);
+        assertTrue(tab > editor.textIndexX(0));
+        assertEquals(editor.textIndexX(7), tab, 0.01f);
+        editor.tabSize(2);
+        assertEquals(editor.textIndexX(11), editor.textIndexX(1), 0.01f);
+    }
+
+    @Test
     void shiftTab_withoutSelection_outdentsCurrentLine_keepingCaretColumn() {
         CodeEditor editor = editor("      x|y");
         key(editor, KeyCodes.TAB, SHIFT);

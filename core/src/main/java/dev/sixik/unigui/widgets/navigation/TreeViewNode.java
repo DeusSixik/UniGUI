@@ -1,24 +1,16 @@
 package dev.sixik.unigui.widgets.navigation;
 
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.TextureHandle;
 import dev.sixik.unigui.api.text.RichText;
-
+import dev.sixik.unigui.widgets.interaction.Button;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
-import dev.sixik.unigui.widgets.interaction.Button;
 
 @AiDoc(summary = "Hierarchical node item in a TreeView holding text, custom icon, expansion state, and child nodes.")
 @WikiPage(
@@ -78,6 +70,10 @@ public final class TreeViewNode {
         this.richText = text == null ? RichText.plain("") : text;
         this.text = this.richText.plainText();
         this.value = this.text;
+    }
+
+    private static String normalize(String value) {
+        return value == null ? "" : value;
     }
 
     @AiDoc(summary = "Returns the plain text representation of this node label.")
@@ -533,10 +529,6 @@ public final class TreeViewNode {
         }
     }
 
-    private static String normalize(String value) {
-        return value == null ? "" : value;
-    }
-
     /**
      * Рисует иконку узла в уже посчитанном слоте.
      *
@@ -548,11 +540,11 @@ public final class TreeViewNode {
         /**
          * Рисует иконку.
          *
-         * @param draw draw scope строки
-         * @param node узел, которому принадлежит слот
-         * @param x X слота в пикселях
-         * @param y Y слота в пикселях
-         * @param width ширина слота в пикселях
+         * @param draw   draw scope строки
+         * @param node   узел, которому принадлежит слот
+         * @param x      X слота в пикселях
+         * @param y      Y слота в пикселях
+         * @param width  ширина слота в пикселях
          * @param height высота слота в пикселях
          */
         void draw(DrawScope draw, TreeViewNode node, float x, float y, float width, float height);

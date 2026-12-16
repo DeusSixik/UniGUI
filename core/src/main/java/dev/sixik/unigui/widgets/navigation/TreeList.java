@@ -1,15 +1,7 @@
 package dev.sixik.unigui.widgets.navigation;
 
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.xaml.XamlWidget;
 
 
@@ -38,7 +30,19 @@ import dev.sixik.unigui.xaml.XamlWidget;
 public class TreeList extends TreeView {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.TREE_LIST;
 
-        @AiDoc(summary = "Adds a path of node labels to the tree hierarchy, creating intermediate folders if necessary.")
+    private static TreeViewNode findChild(TreeViewNode parent, String value) {
+        String normalized = normalize(value);
+        for (TreeViewNode child : parent.children()) {
+            if (child.value().equals(normalized)) return child;
+        }
+        return null;
+    }
+
+    private static String normalize(String value) {
+        return value == null ? "" : value;
+    }
+
+    @AiDoc(summary = "Adds a path of node labels to the tree hierarchy, creating intermediate folders if necessary.")
     @WikiMethod(summary = "<key:tree.list.method.addPath>")
     @WikiReturn("<key:tree.list.return.self>")
     public TreeList addPath(@WikiParameter(name = "labels", description = "<key:tree.list.param.labels>") String... labels) {
@@ -70,17 +74,5 @@ public class TreeList extends TreeView {
             if (node.value().equals(normalized)) return node;
         }
         return null;
-    }
-
-    private static TreeViewNode findChild(TreeViewNode parent, String value) {
-        String normalized = normalize(value);
-        for (TreeViewNode child : parent.children()) {
-            if (child.value().equals(normalized)) return child;
-        }
-        return null;
-    }
-
-    private static String normalize(String value) {
-        return value == null ? "" : value;
     }
 }

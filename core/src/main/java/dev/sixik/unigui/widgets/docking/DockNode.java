@@ -40,6 +40,7 @@ public final class DockNode {
     private float splitRatio = 0.5f;
     private DockNode first;
     private DockNode second;
+
     private DockNode(Kind kind) {
         this.kind = Objects.requireNonNull(kind, "kind");
     }

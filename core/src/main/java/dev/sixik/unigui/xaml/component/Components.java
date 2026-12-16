@@ -82,8 +82,16 @@ public final class Components {
      * @return определение или пусто
      */
     public static synchronized Optional<ComponentDefinition> find(String id) {
+        Library library = Library.current();
+        Optional<ComponentDefinition> own = library == null ? Optional.empty() : library.component(id);
+        if (own.isPresent()) return own;
         Entry entry = ENTRIES.get(id);
-        return entry == null ? Optional.empty() : Optional.of(entry.definition());
+        if (entry != null) return Optional.of(entry.definition());
+        // Граф ссылается на виджет и по тегу: у одного проекта он не зависит от имени установки.
+        for (Entry candidate : ENTRIES.values()) {
+            if (candidate.definition().tag().local().equals(id)) return Optional.of(candidate.definition());
+        }
+        return Optional.empty();
     }
 
     /**
@@ -128,6 +136,34 @@ public final class Components {
      */
     public static List<String> failures() {
         return new ArrayList<>(FAILURES);
+    }
+
+    /**
+     * Описывает компонент как тип схемы, не регистрируя его глобально: так редактор показывает компоненты открытого
+     * проекта, не меняя набор компонентов запущенной игры.
+     *
+     * @param definition определение
+     * @param schema     схема, в которой загружается тело
+     * @return тип с параметрами и событиями контракта
+     */
+    public static dev.sixik.unigui.xaml.schema.TypeInfo<?> typeOf(ComponentDefinition definition, Schema schema) {
+        return ComponentTypes.typeFor(definition, schema);
+    }
+
+    /**
+     * Виджеты, которые граф может создать: теги виджетов текущей библиотеки и идентификаторы зарегистрированных.
+     *
+     * @return имена для {@link #find}
+     */
+    public static synchronized List<String> available() {
+        List<String> names = new ArrayList<>();
+        Library library = Library.current();
+        if (library != null) names.addAll(library.components());
+        for (Entry entry : ENTRIES.values()) {
+            // Установленная копия того же проекта не показывается второй раз.
+            if (!names.contains(entry.definition().tag().local())) names.add(entry.definition().id());
+        }
+        return names;
     }
 
     private static void contribute(Schema schema, ComponentDefinition definition) {

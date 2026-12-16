@@ -22,6 +22,7 @@ import dev.sixik.unigui.xaml.XamlWidget;
 import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -583,26 +584,26 @@ public class Sparkline extends WidgetBase {
         PlotPalette p = palette;
         p.backgroundVisible = styleValue(StyleKeys.BACKGROUND_VISIBLE, false);
         p.borderVisible = styleValue(StyleKeys.BORDER_VISIBLE, false);
-        p.background = styleValue(StyleKeys.BACKGROUND_COLOR, (ColorView) null);
-        p.border = styleValue(StyleKeys.BORDER_COLOR, (ColorView) null);
+        p.background = styleValue(StyleKeys.BACKGROUND_COLOR, null);
+        p.border = styleValue(StyleKeys.BORDER_COLOR, null);
         p.borderWidth = Math.max(0.0f, styleValue(StyleKeys.BORDER_WIDTH, 1.0f));
         p.radius = Math.max(0.0f, styleValue(StyleKeys.RADIUS, 0.0f));
         p.textSize = Math.max(4.0f, styleValue(StyleKeys.TEXT_SIZE, 9.0f));
-        p.text = labelColor.resolve(styleValue(StyleKeys.TEXT_COLOR, (ColorView) null));
-        p.line = lineColor.resolve(styleValue(StyleKeys.PLOT_LINE_COLOR, (ColorView) null));
+        p.text = labelColor.resolve(styleValue(StyleKeys.TEXT_COLOR, null));
+        p.line = lineColor.resolve(styleValue(StyleKeys.PLOT_LINE_COLOR, null));
         p.lineWidth = Math.max(0.5f, styleValue(StyleKeys.PLOT_LINE_WIDTH, 1.5f));
-        p.fill = fillColor.resolve(styleValue(StyleKeys.PLOT_FILL_COLOR, (ColorView) null));
+        p.fill = fillColor.resolve(styleValue(StyleKeys.PLOT_FILL_COLOR, null));
         p.fillVisible = fillVisibleOverride != null
                 ? fillVisibleOverride
                 : styleValue(StyleKeys.PLOT_FILL_VISIBLE, true);
-        p.point = pointColor.resolve(styleValue(StyleKeys.PLOT_POINT_COLOR, (ColorView) null));
-        p.pointHover = hoveredPointColor.resolve(styleValue(StyleKeys.PLOT_POINT_HOVER_COLOR, (ColorView) null));
+        p.point = pointColor.resolve(styleValue(StyleKeys.PLOT_POINT_COLOR, null));
+        p.pointHover = hoveredPointColor.resolve(styleValue(StyleKeys.PLOT_POINT_HOVER_COLOR, null));
         p.pointRadius = Math.max(0.5f, styleValue(StyleKeys.PLOT_POINT_RADIUS, 3.0f));
         p.tooltipBackground = tooltipBackground.resolve(
-                styleValue(StyleKeys.PLOT_TOOLTIP_BACKGROUND_COLOR, (ColorView) null));
-        p.tooltipBorder = tooltipBorder.resolve(styleValue(StyleKeys.PLOT_TOOLTIP_BORDER_COLOR, (ColorView) null));
+                styleValue(StyleKeys.PLOT_TOOLTIP_BACKGROUND_COLOR, null));
+        p.tooltipBorder = tooltipBorder.resolve(styleValue(StyleKeys.PLOT_TOOLTIP_BORDER_COLOR, null));
         // Цвет подписей, заданный на экземпляре, распространяется и на текст подсказки (как и раньше).
-        p.tooltipText = labelColor.resolve(styleValue(StyleKeys.PLOT_TOOLTIP_TEXT_COLOR, (ColorView) null));
+        p.tooltipText = labelColor.resolve(styleValue(StyleKeys.PLOT_TOOLTIP_TEXT_COLOR, null));
     }
 
     /**
@@ -736,7 +737,7 @@ public class Sparkline extends WidgetBase {
         for (int r = 0; r < runCount; r++) {
             ObjectArrayList<DrawPoint> line = runLines.get(r);
             line.clear();
-            for (int i = runStart[r]; i <= runEnd[r]; i++) line.add(points[i]);
+            line.addAll(Arrays.asList(points).subList(runStart[r], runEnd[r] + 1));
         }
     }
 

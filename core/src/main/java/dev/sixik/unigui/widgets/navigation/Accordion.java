@@ -1,27 +1,19 @@
 package dev.sixik.unigui.widgets.navigation;
 
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.event.EventSubscription;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.widgets.containers.LinearBox;
+import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
-
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import dev.sixik.unigui.widgets.containers.LinearBox;
-import dev.sixik.unigui.widgets.core.Orientation;
 
 @AiDoc(summary = "Vertical accordion container managing a stack of collapsible ExpandablePanel sections with optional single-panel open constraint.")
 @WikiPage(
@@ -53,14 +45,14 @@ public class Accordion extends LinearBox {
     private boolean singleOpen = true;
     private boolean updating;
 
-        @AiDoc(summary = "Constructs an empty Accordion container.")
+    @AiDoc(summary = "Constructs an empty Accordion container.")
     @WikiMethod(summary = "<key:accordion.method.ctorDefault>")
     public Accordion() {
         super(Orientation.VERTICAL);
         spacing(4.0f);
     }
 
-        @AiDoc(summary = "Returns true if opening one panel automatically closes all other panels.")
+    @AiDoc(summary = "Returns true if opening one panel automatically closes all other panels.")
     @WikiMethod(summary = "<key:accordion.method.singleOpenGet>")
     @WikiReturn("<key:accordion.return.singleOpen>")
     public boolean singleOpen() {
@@ -68,7 +60,7 @@ public class Accordion extends LinearBox {
     }
 
     @XamlProperty(value = "singleOpen", category = "Behavior", defaultValue = "true", description = "Whether opening one panel automatically collapses the others.")
-        @AiDoc(summary = "Sets whether only a single panel may be expanded simultaneously.")
+    @AiDoc(summary = "Sets whether only a single panel may be expanded simultaneously.")
     @WikiMethod(summary = "<key:accordion.method.singleOpenSet>")
     @WikiReturn("<key:accordion.return.this>")
     public Accordion singleOpen(
@@ -83,14 +75,14 @@ public class Accordion extends LinearBox {
         return this;
     }
 
-        @AiDoc(summary = "Returns an unmodifiable list of expandable panels hosted in this accordion.")
+    @AiDoc(summary = "Returns an unmodifiable list of expandable panels hosted in this accordion.")
     @WikiMethod(summary = "<key:accordion.method.panels>")
     @WikiReturn("<key:accordion.return.panels>")
     public List<ExpandablePanel> panels() {
         return Collections.unmodifiableList(panels);
     }
 
-        @AiDoc(summary = "Appends an ExpandablePanel to this accordion.")
+    @AiDoc(summary = "Appends an ExpandablePanel to this accordion.")
     @WikiMethod(summary = "<key:accordion.method.addPanel>")
     @WikiReturn("<key:accordion.return.this>")
     public Accordion addPanel(
@@ -111,7 +103,7 @@ public class Accordion extends LinearBox {
         return this;
     }
 
-        @AiDoc(summary = "Removes an ExpandablePanel from this accordion.")
+    @AiDoc(summary = "Removes an ExpandablePanel from this accordion.")
     @WikiMethod(summary = "<key:accordion.method.removePanel>")
     @WikiReturn("<key:accordion.return.this>")
     public Accordion removePanel(
@@ -127,7 +119,7 @@ public class Accordion extends LinearBox {
         return this;
     }
 
-        @AiDoc(summary = "Removes all panels from this accordion.")
+    @AiDoc(summary = "Removes all panels from this accordion.")
     @WikiMethod(summary = "<key:accordion.method.clearPanels>")
     @WikiReturn("<key:accordion.return.this>")
     public Accordion clearPanels() {

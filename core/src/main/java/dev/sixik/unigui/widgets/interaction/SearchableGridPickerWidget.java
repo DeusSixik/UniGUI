@@ -2,16 +2,9 @@ package dev.sixik.unigui.widgets.interaction;
 
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.UIContext;
-import dev.sixik.unigui.api.event.Event;
+import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.event.EventListener;
-import dev.sixik.unigui.api.event.EventPhase;
-import dev.sixik.unigui.api.event.EventSubscription;
-import dev.sixik.unigui.api.event.PointerEnteredEvent;
-import dev.sixik.unigui.api.event.PointerEvent;
-import dev.sixik.unigui.api.event.PointerExitedEvent;
-import dev.sixik.unigui.api.event.PointerMovedEvent;
-import dev.sixik.unigui.api.event.PointerPressedEvent;
-import dev.sixik.unigui.api.event.SelectionChangedEvent;
 import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.layout.Alignment;
 import dev.sixik.unigui.api.layout.EdgeInsets;
@@ -24,31 +17,18 @@ import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.widget.WidgetBase;
-
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
 import dev.sixik.unigui.widgets.ControlMetrics;
 import dev.sixik.unigui.widgets.containers.LinearBox;
-import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.data.VirtualListView;
 import dev.sixik.unigui.widgets.display.Label;
+import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.feedback.Tooltip;
 import dev.sixik.unigui.widgets.feedback.WindowWidget;
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
+import java.util.*;
 
 /**
  * Generic searchable modal grid picker.
@@ -167,6 +147,32 @@ public abstract class SearchableGridPickerWidget<T> extends LinearBox {
         addChild(this.selectedPreview);
         addChild(openButton);
         buildDialog(sanitizePositive(dialogWidth, DEFAULT_DIALOG_WIDTH), sanitizePositive(dialogHeight, DEFAULT_DIALOG_HEIGHT));
+    }
+
+    private static String normalizeQuery(String query) {
+        return query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private static <T> boolean containsEntry(List<T> entries, T candidate) {
+        return indexOf(entries, candidate) >= 0;
+    }
+
+    private static <T> int indexOf(List<T> entries, T candidate) {
+        if (candidate == null) return -1;
+        for (int i = 0; i < entries.size(); i++) {
+            if (Objects.equals(entries.get(i), candidate)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static List<Integer> indexList(int index) {
+        return index < 0 ? List.of() : List.of(index);
+    }
+
+    private static float sanitizePositive(float value, float fallback) {
+        return Float.isFinite(value) && value > 0.0f ? value : fallback;
     }
 
     @WikiMethod(
@@ -556,32 +562,6 @@ public abstract class SearchableGridPickerWidget<T> extends LinearBox {
         });
     }
 
-    private static String normalizeQuery(String query) {
-        return query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
-    }
-
-    private static <T> boolean containsEntry(List<T> entries, T candidate) {
-        return indexOf(entries, candidate) >= 0;
-    }
-
-    private static <T> int indexOf(List<T> entries, T candidate) {
-        if (candidate == null) return -1;
-        for (int i = 0; i < entries.size(); i++) {
-            if (Objects.equals(entries.get(i), candidate)) {
-                return i;
-            }
-        }
-        return -1;
-    }
-
-    private static List<Integer> indexList(int index) {
-        return index < 0 ? List.of() : List.of(index);
-    }
-
-    private static float sanitizePositive(float value, float fallback) {
-        return Float.isFinite(value) && value > 0.0f ? value : fallback;
-    }
-
     private final class TileTooltipAnchor extends WidgetBase {
         private boolean active;
 
@@ -602,6 +582,7 @@ public abstract class SearchableGridPickerWidget<T> extends LinearBox {
             return active;
         }
     }
+
     private final class GridTile extends WidgetBase {
         private final int entryIndex;
         private boolean hot;

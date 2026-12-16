@@ -146,6 +146,10 @@ public class VirtualListView extends WidgetBase {
     private int activeIndex = -1;
     private int pendingActiveIndex = -1;
     private int itemCount;
+    /**
+     * Место из последнего замера: элементы, созданные при раскладке, замеряются с ним же.
+     */
+    private LayoutContext measuredWith;
 
     public VirtualListView() {
         focusable(true);
@@ -640,6 +644,7 @@ public class VirtualListView extends WidgetBase {
             return;
         }
         syncVirtualizerConfiguration();
+        measuredWith = context;
         float desiredWidth = 0.0f;
         for (Widget item : realizedWidgetSnapshot()) {
             item.measure(context);
@@ -803,7 +808,10 @@ public class VirtualListView extends WidgetBase {
 
         for (int index = first; index < last; index++) {
             if (!realized.containsKey(index)) {
-                realized.put(index, realizeItem(index));
+                Widget item = realizeItem(index);
+                // Замер списка уже прошёл: без своего замера элемент разложился бы с нулевым размером.
+                if (measuredWith != null) item.measure(measuredWith);
+                realized.put(index, item);
                 changed = true;
             }
         }

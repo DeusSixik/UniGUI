@@ -1,5 +1,6 @@
 package dev.sixik.unigui.api.backend;
 
+import dev.sixik.unigui.api.input.ClipboardService;
 import dev.sixik.unigui.api.screen.UniRenderLayer;
 import dev.sixik.unigui.api.screen.UniRenderTarget;
 import dev.sixik.unigui.api.screen.UniScreen;
@@ -15,6 +16,15 @@ public interface UniGuiBackend {
      */
     default UniGuiLogger logger(String name) {
         return UniGuiRuntime.fallbackLogger(name);
+    }
+
+    /**
+     * Returns the clipboard shared with other applications.
+     *
+     * @return system clipboard or {@code null} if this backend has none
+     */
+    default ClipboardService clipboard() {
+        return null;
     }
 
     /**

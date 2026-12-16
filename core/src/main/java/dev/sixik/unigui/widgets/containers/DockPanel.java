@@ -7,7 +7,7 @@ import dev.sixik.unigui.api.layout.LayoutSize;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.impl.layout.v3.LayoutV3DockAdapter;
+import dev.sixik.unigui.impl.layout.engine.DockLayoutAdapter;
 import dev.sixik.unigui.widgets.docking.DockArea;
 import dev.sixik.unigui.widgets.docking.DockingManager;
 import dev.sixik.unigui.widgets.docking.DockingRoot;
@@ -177,7 +177,7 @@ public final class DockPanel extends PanelWidget {
         }
         applyQueuedMutations();
 
-        LayoutSize measured = LayoutV3DockAdapter.measure(
+        LayoutSize measured = DockLayoutAdapter.measure(
                 children(), this::dockSide, lastChildFill, context, layoutStyle());
         setDesiredSize(resolveDesiredSize(context, measured.width(), measured.height()));
     }
@@ -187,6 +187,6 @@ public final class DockPanel extends PanelWidget {
         mutableLayoutBounds().set(bounds);
         if (visibility() == Visibility.COLLAPSED) return;
         applyQueuedMutations();
-        LayoutV3DockAdapter.arrange(children(), this::dockSide, lastChildFill, bounds, layoutStyle());
+        DockLayoutAdapter.arrange(children(), this::dockSide, lastChildFill, bounds, layoutStyle());
     }
 }

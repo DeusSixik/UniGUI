@@ -27,7 +27,7 @@ import java.util.zip.ZipOutputStream;
 import static org.junit.jupiter.api.Assertions.*;
 
 final class AssetPackTest {
-    private static final PackManifest MANIFEST = new PackManifest("mymod:shop", "1.2.0", "Shop UI", "Catalog");
+    private static final PackManifest MANIFEST = new PackManifest("shop", "1.2.0", "Shop UI", "Catalog");
 
     private final List<PackInstallation> installations = new ArrayList<>();
 
@@ -131,19 +131,19 @@ final class AssetPackTest {
         assertTrue(installation.clean(), installation.problems().toString());
         assertEquals(List.of("ShopProduct", "ShopLine"), installation.structs(),
                 "ShopLine mentions ShopProduct, so it is installed after it even though its file sorts first");
-        assertEquals(List.of("mymod:shop/card"), installation.components());
+        assertEquals(List.of("shop/card"), installation.components());
 
-        assertEquals("Sword", ((Label) Xaml.get(Xaml.component("mymod:shop/card")
+        assertEquals("Sword", ((Label) Xaml.get(Xaml.component("shop/card")
                 .create(Args.of("Title", "Sword")).widget(), "label")).text());
     }
 
     @Test
     void closingTheInstallationRemovesEverythingItAdded() {
         PackInstallation installation = install(pack());
-        assertTrue(Components.find("mymod:shop/card").isPresent());
+        assertTrue(Components.find("shop/card").isPresent());
         assertTrue(Structs.find("ShopProduct").isPresent());
         installation.close();
-        assertTrue(Components.find("mymod:shop/card").isEmpty());
+        assertTrue(Components.find("shop/card").isEmpty());
         assertTrue(Structs.find("ShopProduct").isEmpty());
         assertThrows(XamlLoadException.class, () -> Xaml.load("<PackCard/>"));
     }
@@ -159,7 +159,7 @@ final class AssetPackTest {
         assertEquals(2, installation.problems().size(), installation.problems().toString());
         assertTrue(installation.problems().stream().anyMatch(p -> p.startsWith("components/broken.xaml")));
         assertTrue(installation.problems().stream().anyMatch(p -> p.startsWith("structs/bad.xaml")));
-        assertEquals(List.of("mymod:shop/card"), installation.components(), "the healthy component was installed");
+        assertEquals(List.of("shop/card"), installation.components(), "the healthy component was installed");
     }
 
     // ------------------------------------------------------------------ экраны и текстуры
@@ -169,7 +169,7 @@ final class AssetPackTest {
         AssetPack pack = AssetPack.read(shop().add("components/broken.xaml", "<Nope/>").toBytes());
         IllegalStateException failure = assertThrows(IllegalStateException.class, () -> pack.install().requireClean());
         assertTrue(failure.getMessage().contains("components/broken.xaml"), failure.getMessage());
-        assertTrue(Components.find("mymod:shop/card").isEmpty(), "nothing is left behind");
+        assertTrue(Components.find("shop/card").isEmpty(), "nothing is left behind");
     }
 
     @Test
@@ -190,7 +190,7 @@ final class AssetPackTest {
         }, (id, w, h, o) -> new SimpleTextureHandle("fallback:" + id, w, h, null, o));
         resolver.resolve("icons/sword.png", 16, 16, null);
         var outside = resolver.resolve("minecraft:stone", 16, 16, null);
-        assertEquals(List.of("icons/sword.png:3"), decoded, "the pack texture was decoded from its bytes");
+        assertEquals(List.of("shop:icons/sword.png:3"), decoded, "the pack texture was decoded from its bytes");
         assertEquals("fallback:minecraft:stone", outside.id(), "other ids go to the fallback");
     }
 
@@ -200,7 +200,7 @@ final class AssetPackTest {
     void aMissingScreenListsTheAvailableOnes() {
         XamlLoadException failure = assertThrows(XamlLoadException.class,
                 () -> pack().screen("nope", LoadOptions.DEFAULT, null));
-        assertTrue(failure.getMessage().contains("screens/main.xaml"), failure.getMessage());
+        assertTrue(failure.getMessage().contains("[main]"), failure.getMessage());
     }
 
     @Test
@@ -228,13 +228,14 @@ final class AssetPackTest {
                 {"<Pack Id=\"a\"/>", "requires Version"},
                 {"<Pack Id=\"Bad Id\" Version=\"1\"/>", "lowercase letters"},
                 {"<Pack Id=\"a\" Version=\"\"/>", "version must not be blank"},
+                {"<Pack Id=\"mymod:shop\" Version=\"1\"/>", "is a namespace"},
                 {"<Pack Id=\"a\" Version=\"1\" Colour=\"red\"/>", "Unknown attribute 'Colour'"},
                 {"<Other/>", "must start with <Pack>"}}) {
             XamlLoadException failure = assertThrows(XamlLoadException.class, () -> PackManifest.parse(bad[0]), bad[0]);
             assertTrue(failure.getMessage().contains(bad[1]), bad[0] + " -> " + failure.getMessage());
         }
-        PackManifest parsed = PackManifest.parse("<Pack Id=\"a:b\" Version=\"2\"/>");
-        assertEquals("a:b", parsed.name(), "the name defaults to the id");
+        PackManifest parsed = PackManifest.parse("<Pack Id=\"a.b\" Version=\"2\"/>");
+        assertEquals("a.b", parsed.name(), "the name defaults to the id");
     }
 
     @Test

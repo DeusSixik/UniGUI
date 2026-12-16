@@ -2,16 +2,20 @@ package dev.sixik.unigui.xaml;
 
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.containers.ScrollView;
+import dev.sixik.unigui.xaml.component.Component;
+import dev.sixik.unigui.xaml.component.Components;
+import dev.sixik.unigui.xaml.format.Baml;
+import dev.sixik.unigui.xaml.format.XamlFormat;
 import dev.sixik.unigui.xaml.load.LoadOptions;
 import dev.sixik.unigui.xaml.load.LoadedScreen;
 import dev.sixik.unigui.xaml.load.XamlLoadException;
 import dev.sixik.unigui.xaml.load.XamlLoader;
 import dev.sixik.unigui.xaml.schema.Schema;
 import dev.sixik.unigui.xaml.schema.SchemaContributions;
+import dev.sixik.unigui.xaml.snapshot.Snapshotter;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 /**
@@ -60,17 +64,15 @@ public final class Xaml {
     }
 
     /**
-     * Возвращает зарегистрированный компонент (см. {@link dev.sixik.unigui.xaml.component.Components}).
+     * Возвращает зарегистрированный компонент (см. {@link Components}).
      *
      * @param id идентификатор регистрации, например {@code mymod:product_card}
      * @return компонент, из которого создаются экземпляры
      * @throws IllegalArgumentException если компонент не зарегистрирован
      */
-    public static dev.sixik.unigui.xaml.component.Component component(String id) {
-        return dev.sixik.unigui.xaml.component.Components.get(id);
+    public static Component component(String id) {
+        return Components.get(id);
     }
-
-    // ------------------------------------------------------------------ загрузка
 
     /**
      * Загружает корневой виджет.
@@ -216,7 +218,7 @@ public final class Xaml {
      * @return корень
      */
     public static Widget loadResource(String path) {
-        return load(readResource(path));
+        return load(readResourceBytes(path));
     }
 
     /**
@@ -238,6 +240,10 @@ public final class Xaml {
      * @return содержимое
      */
     public static String readResource(String path) {
+        return Baml.textOf(readResourceBytes(path));
+    }
+
+    private static byte[] readResourceBytes(String path) {
         if (path == null || path.isBlank()) {
             throw new XamlLoadException("XAML resource path must not be blank.");
         }
@@ -250,13 +256,88 @@ public final class Xaml {
         }
         if (stream == null) throw new XamlLoadException("XAML resource '" + path + "' was not found.");
         try (InputStream in = stream) {
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            return in.readAllBytes();
         } catch (IOException failure) {
             throw new XamlLoadException("Cannot read XAML resource '" + path + "'.", SourceLocation.UNKNOWN, failure);
         }
     }
 
-    // ------------------------------------------------------------------ поиск по id
+    /**
+     * Загружает корневой виджет из байтов: BAML или текст XAML в UTF-8.
+     *
+     * @param data байты документа
+     * @return корень
+     */
+    public static Widget load(byte[] data) {
+        return load(data, LoadOptions.DEFAULT);
+    }
+
+    /**
+     * Загружает корневой виджет из байтов: BAML или текст XAML в UTF-8.
+     *
+     * @param data    байты документа
+     * @param options настройки
+     * @return корень
+     */
+    public static Widget load(byte[] data, LoadOptions options) {
+        return loadScreen(data, options).root();
+    }
+
+    /**
+     * Загружает экран из байтов: BAML или текст XAML в UTF-8. Так открывается интерфейс, присланный по сети.
+     *
+     * @param data    байты документа
+     * @param options настройки
+     * @return экран; закройте его, когда он больше не нужен
+     */
+    public static LoadedScreen<Widget> loadScreen(byte[] data, LoadOptions options) {
+        return new XamlLoader(defaultSchema(), options).loadScreen(data);
+    }
+
+    /**
+     * Загружает экран из готового дерева разметки.
+     *
+     * @param document документ
+     * @param options  настройки
+     * @return экран
+     */
+    public static LoadedScreen<Widget> loadScreen(UiDocument document, LoadOptions options) {
+        return new XamlLoader(defaultSchema(), options).loadScreen(document);
+    }
+
+    /**
+     * Записывает живое дерево виджетов в документ (см. {@link Snapshotter}).
+     *
+     * @param root корень
+     * @return документ и замечания о том, что записать не удалось
+     * @throws IllegalArgumentException если для класса корня нет типа XAML
+     */
+    public static Snapshotter.Result snapshot(Widget root) {
+        return new Snapshotter(defaultSchema()).snapshot(root);
+    }
+
+    /**
+     * Записывает живое дерево виджетов в текст XAML. {@code Xaml.load(Xaml.save(w))} даёт такое же дерево.
+     *
+     * <p>Не записывается то, что задано только кодом: обработчики событий, содержимое без обратного чтения. Что
+     * именно потеряно, говорит {@link #snapshot(Widget)}.</p>
+     *
+     * @param root корень
+     * @return текст XAML
+     */
+    public static String save(Widget root) {
+        return XamlFormat.INSTANCE.write(snapshot(root).document());
+    }
+
+    /**
+     * Записывает живое дерево виджетов в BAML: короткий двоичный вид для сети и паков.
+     *
+     * @param root корень
+     * @return байты BAML; читаются {@link #load(byte[])}
+     */
+    public static byte[] saveBaml(Widget root) {
+        return Baml.write(snapshot(root).document());
+    }
 
     /**
      * Ищет виджет по {@code id} (или {@code x:Name}) в поддереве.

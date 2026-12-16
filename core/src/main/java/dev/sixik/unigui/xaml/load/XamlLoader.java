@@ -9,6 +9,7 @@ import dev.sixik.unigui.widgets.display.TextWidget;
 import dev.sixik.unigui.widgets.interaction.Button;
 import dev.sixik.unigui.xaml.*;
 import dev.sixik.unigui.xaml.bind.*;
+import dev.sixik.unigui.xaml.component.*;
 import dev.sixik.unigui.xaml.format.MarkupExtensions;
 import dev.sixik.unigui.xaml.format.UiFormat;
 import dev.sixik.unigui.xaml.format.XamlFormat;
@@ -63,8 +64,6 @@ public final class XamlLoader {
         return property.form() == UiProperty.Form.ELEMENT || property.value() instanceof UiValue.Elements;
     }
 
-    // ------------------------------------------------------------------ вспомогательное
-
     private static String valueText(UiValue value) {
         return value instanceof UiValue.Elements ? "<elements>" : MarkupExtensions.write(value);
     }
@@ -90,6 +89,24 @@ public final class XamlLoader {
     }
 
     /**
+     * Загружает экран из байтов: BAML ({@link dev.sixik.unigui.xaml.format.Baml}) или текст XAML в UTF-8.
+     *
+     * @param data байты документа
+     * @return корень, масштаб и сессия привязок
+     */
+    public LoadedScreen<Widget> loadScreen(byte[] data) {
+        if (data == null || data.length == 0) throw new XamlLoadException("XAML source must not be empty.");
+        if (!dev.sixik.unigui.xaml.format.Baml.isBaml(data)) {
+            return loadScreen(new String(data, java.nio.charset.StandardCharsets.UTF_8));
+        }
+        try {
+            return loadScreen(dev.sixik.unigui.xaml.format.Baml.read(data, new UiFormat.ReadOptions(options.maxDepth() + 1)));
+        } catch (UiParseException failure) {
+            throw new XamlLoadException("Cannot read BAML: " + failure.reason(), failure.location(), failure);
+        }
+    }
+
+    /**
      * Загружает экран из готового дерева разметки.
      *
      * @param document документ
@@ -97,6 +114,10 @@ public final class XamlLoader {
      */
     public LoadedScreen<Widget> loadScreen(UiDocument document) {
         if (document == null) throw new IllegalArgumentException("document must not be null");
+        if (schema.library() != null) {
+            Library own = document.root().library();
+            document.root().library(Library.providing(schema.library(), own == null ? null : own.provided()));
+        }
         return new Run().screen(document);
     }
 
@@ -127,7 +148,7 @@ public final class XamlLoader {
         /**
          * Не final: параметризованная команда подменяет реестр команд на слой с привязанными копиями.
          */
-        private LoadContext load = new LoadContext(options.textureResolver(), options.commands());
+        private LoadContext load = new LoadContext(options.textureResolver(), options.commands(), options.print());
         private XamlCommandRegistry commandLayer;
         private int boundCommands;
 
@@ -152,6 +173,19 @@ public final class XamlLoader {
             try {
                 UiNode root = document.root();
                 if (isScreen(root)) return readScreen(root);
+                UiContract contract = options.contract() != null ? options.contract()
+                        : root.library() == null ? null : root.library().provided();
+                if (WidgetRoot.isComponent(root) && !schema.contains(root.type())) {
+                    return ComponentHost.screen(ComponentDefinition.parse("screen", document, contract),
+                            schema, options);
+                }
+                if (contract != null && WidgetRoot.canHaveGraph(root)) {
+                    // Экрану мода нужен контракт: простое дерево виджетов становится телом виджета с контрактом.
+                    UiNode wrapped = root.copy();
+                    WidgetRoot.wrap(wrapped, "Screen").apply();
+                    return ComponentHost.screen(ComponentDefinition.parse("screen", UiDocument.of(wrapped),
+                            contract), schema, options);
+                }
                 Widget widget = readNode(root, ResourceScope.EMPTY, 0);
                 return new LoadedScreen<>(widget, UIScaleProvider.IDENTITY, true, session);
             } catch (RuntimeException failure) {
@@ -162,8 +196,6 @@ public final class XamlLoader {
                 inline.close();
             }
         }
-
-        // -------------------------------------------------------------- виджеты
 
         private Widget readNode(UiNode node, ResourceScope scope, int depth) {
             if (depth > options.maxDepth()) {
@@ -215,10 +247,10 @@ public final class XamlLoader {
             String id = null;
             for (UiProperty property : node.properties()) {
                 if (!isIdProperty(property)) continue;
-                if (!(property.value() instanceof UiValue.Literal literal)) {
+                if (!(property.value() instanceof UiValue.Literal matchedLiteral1)) {
                     throw fail(property.location(), "The id of " + node.type().qualified() + " must be plain text.");
                 }
-                String value = literal.text().trim();
+                String value = matchedLiteral1.text().trim();
                 if (id != null && !id.equals(value)) {
                     throw fail(property.location(), "Conflicting id attributes on " + node.type().qualified() + ".");
                 }
@@ -226,8 +258,6 @@ public final class XamlLoader {
             }
             return id == null ? "" : id;
         }
-
-        // -------------------------------------------------------------- атрибуты
 
         private <T extends Widget> void applyAttributes(UiNode node, TypeInfo<T> type, T widget, ResourceScope scope) {
             List<Pending<T>> pending = new ArrayList<>();
@@ -317,8 +347,8 @@ public final class XamlLoader {
                 if (XamlSources.worthKeeping(value, info.readable())) {
                     XamlSources.record(widget, info.name(), value);
                 }
-                if (value instanceof UiValue.Literal literal) {
-                    info.apply(widget, literal.text(), load);
+                if (value instanceof UiValue.Literal matchedLiteral2) {
+                    info.apply(widget, matchedLiteral2.text(), load);
                 } else if (value instanceof UiValue.Extension extension) {
                     MarkupExtension handler = extensions.find(extension.name()).orElseThrow(
                             () -> new IllegalArgumentException(
@@ -337,8 +367,6 @@ public final class XamlLoader {
                         + "' value '" + valueText(property.value()) + "': " + failure.getMessage(), failure);
             }
         }
-
-        // -------------------------------------------------------------- property-элементы
 
         private <T extends Widget> void applyElementProperties(UiNode node, TypeInfo<T> type, T widget,
                                                                ResourceScope scope, int depth) {
@@ -378,8 +406,8 @@ public final class XamlLoader {
                 return;
             }
             UiValue value = property.value();
-            if (value instanceof UiValue.Elements elements) {
-                for (UiContent item : elements.content()) {
+            if (value instanceof UiValue.Elements matchedElements3) {
+                for (UiContent item : matchedElements3.content()) {
                     if (item instanceof UiNode childNode) {
                         Widget child = readNode(childNode, scope, depth + 1);
                         try {
@@ -391,12 +419,10 @@ public final class XamlLoader {
                         throw fail(property.location(), "Property element '" + shown + "' cannot contain text content.");
                     }
                 }
-            } else if (!(value instanceof UiValue.Literal literal) || !literal.text().isBlank()) {
+            } else if (!(value instanceof UiValue.Literal matchedLiteral4) || !matchedLiteral4.text().isBlank()) {
                 throw fail(property.location(), "Property element '" + shown + "' cannot contain text content.");
             }
         }
-
-        // -------------------------------------------------------------- шаблоны
 
         /**
          * Передаёт слоту шаблон вместо готового виджета. Шаблон сразу пробно создаётся один раз с пустой подстановкой
@@ -405,8 +431,8 @@ public final class XamlLoader {
         private <T extends Widget> void feedTemplate(T widget, SlotInfo<T> slot, UiProperty property, String shown,
                                                      ResourceScope scope) {
             UiNode templateNode = null;
-            if (property.value() instanceof UiValue.Elements elements) {
-                for (UiContent item : elements.content()) {
+            if (property.value() instanceof UiValue.Elements matchedElements5) {
+                for (UiContent item : matchedElements5.content()) {
                     if (item instanceof UiNode node) {
                         if (templateNode != null) {
                             throw fail(node.location(), "Property element '" + shown + "' takes exactly one element.");
@@ -453,8 +479,6 @@ public final class XamlLoader {
             }
         }
 
-        // -------------------------------------------------------------- текст
-
         private <T extends Widget> void applyText(UiNode node, TypeInfo<T> type, T widget) {
             String text = node.text().trim();
             if (text.isEmpty()) return;
@@ -469,21 +493,19 @@ public final class XamlLoader {
             else if (widget instanceof Button button) button.text(text);
         }
 
-        // -------------------------------------------------------------- ресурсы
-
         private ResourceScope resourcesOf(UiNode node, ResourceScope parent) {
             for (UiProperty property : node.properties()) {
                 if (!isElementForm(property) || !property.name().local().equals("Resources")) continue;
                 Map<String, String> entries = new LinkedHashMap<>();
                 Map<String, StyleDef> styles = new LinkedHashMap<>();
-                if (property.value() instanceof UiValue.Elements elements) {
-                    for (UiContent item : elements.content()) {
+                if (property.value() instanceof UiValue.Elements matchedElements6) {
+                    for (UiContent item : matchedElements6.content()) {
                         if (item instanceof UiNode entry) readResource(entry, entries, styles);
                         else if (item instanceof UiContent.Text text && !text.blank()) {
                             throw fail(property.location(), "Property element 'Resources' cannot contain text content.");
                         }
                     }
-                } else if (!(property.value() instanceof UiValue.Literal literal) || !literal.text().isBlank()) {
+                } else if (!(property.value() instanceof UiValue.Literal matchedLiteral7) || !matchedLiteral7.text().isBlank()) {
                     throw fail(property.location(), "Property element 'Resources' cannot contain text content.");
                 }
                 return entries.isEmpty() && styles.isEmpty() ? parent : new ResourceScope(parent, entries, styles);
@@ -508,8 +530,8 @@ public final class XamlLoader {
             for (UiProperty property : entry.properties()) {
                 if (property.owner() == null && property.name().local().equals("Key")
                         && XamlNamespaces.isLanguage(property.name().namespace())
-                        && property.value() instanceof UiValue.Literal literal) {
-                    key = literal.text().trim();
+                        && property.value() instanceof UiValue.Literal matchedLiteral8) {
+                    key = matchedLiteral8.text().trim();
                 }
             }
             if (key == null || key.isEmpty()) {
@@ -519,8 +541,6 @@ public final class XamlLoader {
                 throw fail(entry.location(), "Duplicate resource key '" + key + "'.");
             }
         }
-
-        // -------------------------------------------------------------- экран
 
         private boolean isScreen(UiNode root) {
             UiName name = root.type();
@@ -561,8 +581,8 @@ public final class XamlLoader {
 
         private Widget readScreenContent(UiProperty property, Widget current, ResourceScope scope) {
             Widget root = current;
-            if (property.value() instanceof UiValue.Elements elements) {
-                for (UiContent item : elements.content()) {
+            if (property.value() instanceof UiValue.Elements matchedElements9) {
+                for (UiContent item : matchedElements9.content()) {
                     if (item instanceof UiNode child) {
                         if (root != null)
                             throw fail(child.location(), "Screen element must contain exactly one root widget.");
@@ -571,7 +591,7 @@ public final class XamlLoader {
                         throw fail(property.location(), "Property element 'Screen.Content' cannot contain text content.");
                     }
                 }
-            } else if (!(property.value() instanceof UiValue.Literal literal) || !literal.text().isBlank()) {
+            } else if (!(property.value() instanceof UiValue.Literal matchedLiteral10) || !matchedLiteral10.text().isBlank()) {
                 throw fail(property.location(), "Property element 'Screen.Content' cannot contain text content.");
             }
             return root;
@@ -582,8 +602,8 @@ public final class XamlLoader {
          */
         private ScreenConfig readScaleProvider(UiProperty property) {
             UiNode provider = null;
-            if (property.value() instanceof UiValue.Elements elements) {
-                for (UiContent item : elements.content()) {
+            if (property.value() instanceof UiValue.Elements matchedElements11) {
+                for (UiContent item : matchedElements11.content()) {
                     if (item instanceof UiNode node) {
                         if (provider != null) {
                             throw fail(node.location(), "Screen.ScaleProvider must contain exactly one provider element.");
@@ -620,15 +640,13 @@ public final class XamlLoader {
                     }
                     continue;
                 }
-                if (!(property.value() instanceof UiValue.Literal literal)) {
+                if (!(property.value() instanceof UiValue.Literal matchedLiteral12)) {
                     throw fail(property.location(), "Screen attribute '" + name + "' must be plain text.");
                 }
-                values.put(name, new ScreenConfig.Attr(property.displayName(), literal.text(), property.location()));
+                values.put(name, new ScreenConfig.Attr(property.displayName(), matchedLiteral12.text(), property.location()));
             }
             return values;
         }
-
-        // -------------------------------------------------------------- возможности для расширений
 
         /**
          * Цель, которая не пишет в виджет, а запоминает значение: так вычисляются вложенные расширения.
@@ -694,7 +712,7 @@ public final class XamlLoader {
 
             @Override
             public Object evaluate(UiValue value) {
-                if (value instanceof UiValue.Literal literal) return literal.text();
+                if (value instanceof UiValue.Literal matchedLiteral13) return matchedLiteral13.text();
                 if (!(value instanceof UiValue.Extension extension)) {
                     throw new IllegalArgumentException("The value cannot contain nested elements");
                 }
@@ -724,15 +742,13 @@ public final class XamlLoader {
                         layer.register(name, load.commands().command(name).orElseThrow());
                     }
                     commandLayer = layer;
-                    load = new LoadContext(options.textureResolver(), layer);
+                    load = new LoadContext(options.textureResolver(), layer, options.print());
                 }
                 String bound = command + "#" + (++boundCommands);
                 commandLayer.register(bound, (source, event) -> withParameter.execute(source, event, parameter));
                 return bound;
             }
         }
-
-        // -------------------------------------------------------------- цель для расширений
 
         private final class Target<T extends Widget> implements PropertyTarget {
             private final T widget;

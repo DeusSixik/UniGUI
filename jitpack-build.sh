@@ -68,7 +68,7 @@ case "$1" in
         fi
         # Memory limits: the cold JitPack build runs many tasks in parallel and
         # the Architectury Transformer needs more than the 2G heap from
-        # gradle.properties (:1.20.1:common:transformProductionForge died with
+        # gradle.properties (:minecraft:1.20.1:common:transformProductionForge died with
         # "Java heap space"). Cap workers and raise the heap for the Gradle
         # daemon (org.gradle.jvmargs) and every forked JVM (_JAVA_OPTIONS).
         echo "JitPack build memory tuning: heap=3G, max-workers=2"

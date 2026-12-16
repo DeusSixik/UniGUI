@@ -45,7 +45,7 @@ final class ComponentTypes {
                         () -> new IllegalArgumentException("Unknown XAML command '" + name + "'"));
                 host.instance().onEvent(event.name(),
                         args -> command.execute(host, new ComponentEvent(host, event.name(), args)));
-            }, Meta.category("Events").kind(ValueKind.BINDING_OR_ACTION)
+            }, Meta.category("Events").kind(ValueKind.BINDING_OR_ACTION).payload(payload(event))
                     .description("Command invoked when the component raises " + event.name() + "."));
         }
         return builder.build();
@@ -63,6 +63,18 @@ final class ComponentTypes {
         builder.property(param.name(), converter,
                 (host, value) -> host.instance().set(param.name(), value),
                 host -> host.instance().get(param.name()), meta);
+    }
+
+    /**
+     * Аргументы события в записи контракта: их получает событие, в которое его направили.
+     */
+    private static String payload(Contract.Event event) {
+        StringBuilder text = new StringBuilder();
+        for (Contract.Arg arg : event.args()) {
+            if (text.length() > 0) text.append(", ");
+            text.append(arg.name()).append(':').append(arg.type().name());
+        }
+        return text.toString();
     }
 
     private static String defaultText(Contract.Param param) {

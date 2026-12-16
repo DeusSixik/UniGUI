@@ -8,20 +8,23 @@ package dev.sixik.unigui.xaml.schema;
  * конвертера. Класс иммутабелен, каждый метод возвращает новый экземпляр.</p>
  */
 public final class Meta {
-    private static final Meta EMPTY = new Meta(null, null, null, null, null);
+    private static final Meta EMPTY = new Meta(null, null, null, null, null, null);
 
     private final String displayName;
     private final String category;
     private final String defaultValue;
     private final String description;
     private final ValueKind kind;
+    private final String payload;
 
-    private Meta(String displayName, String category, String defaultValue, String description, ValueKind kind) {
+    private Meta(String displayName, String category, String defaultValue, String description, ValueKind kind,
+                 String payload) {
         this.displayName = displayName;
         this.category = category;
         this.defaultValue = defaultValue;
         this.description = description;
         this.kind = kind;
+        this.payload = payload;
     }
 
     /**
@@ -44,19 +47,19 @@ public final class Meta {
     }
 
     public Meta displayName(String value) {
-        return new Meta(value, category, defaultValue, description, kind);
+        return new Meta(value, category, defaultValue, description, kind, payload);
     }
 
     public Meta withCategory(String value) {
-        return new Meta(displayName, value, defaultValue, description, kind);
+        return new Meta(displayName, value, defaultValue, description, kind, payload);
     }
 
     public Meta defaultValue(String value) {
-        return new Meta(displayName, category, value, description, kind);
+        return new Meta(displayName, category, value, description, kind, payload);
     }
 
     public Meta description(String value) {
-        return new Meta(displayName, category, defaultValue, value, kind);
+        return new Meta(displayName, category, defaultValue, value, kind, payload);
     }
 
     /**
@@ -67,7 +70,22 @@ public final class Meta {
      * @return метаданные
      */
     public Meta kind(ValueKind value) {
-        return new Meta(displayName, category, defaultValue, description, value);
+        return new Meta(displayName, category, defaultValue, description, value, payload);
+    }
+
+    /**
+     * Данные, которые действие передаёт событию компонента, в записи аргументов контракта: {@code value:float}. Имя
+     * аргумента совпадает с именем свойства виджета, откуда берётся значение.
+     *
+     * @param value список аргументов
+     * @return метаданные
+     */
+    public Meta payload(String value) {
+        return new Meta(displayName, category, defaultValue, description, kind, value);
+    }
+
+    String payload() {
+        return payload;
     }
 
     String displayName() {

@@ -15,29 +15,10 @@ import java.util.List;
  * построчный путь; документ целиком разбирает {@link #tokenizeDocument(CodeLineTokenizer, String)}.</p>
  */
 public interface CodeLineTokenizer {
-    /** Состояние в начале документа. */
-    int INITIAL_STATE = 0;
-
     /**
-     * Разбирает одну строку.
-     *
-     * @param line       текст строки без {@code '\n'}
-     * @param startState состояние в конце предыдущей строки или {@link #INITIAL_STATE} для первой
-     * @param sink       получатель токенов; смещения считаются от начала строки, токены идут по возрастанию
-     * @return состояние в конце строки
+     * Состояние в начале документа.
      */
-    int tokenizeLine(String line, int startState, TokenSink sink);
-
-    /** Получатель токенов одной строки. */
-    @FunctionalInterface
-    interface TokenSink {
-        /**
-         * @param start начало токена в строке (char)
-         * @param end   конец токена в строке, не включая
-         * @param style стиль токена
-         */
-        void token(int start, int end, TokenStyle style);
-    }
+    int INITIAL_STATE = 0;
 
     /**
      * Разбирает документ целиком построчно. Токены не переходят через перевод строки.
@@ -63,5 +44,28 @@ public interface CodeLineTokenizer {
             lineStart = lineEnd + 1;
         }
         return tokens;
+    }
+
+    /**
+     * Разбирает одну строку.
+     *
+     * @param line       текст строки без {@code '\n'}
+     * @param startState состояние в конце предыдущей строки или {@link #INITIAL_STATE} для первой
+     * @param sink       получатель токенов; смещения считаются от начала строки, токены идут по возрастанию
+     * @return состояние в конце строки
+     */
+    int tokenizeLine(String line, int startState, TokenSink sink);
+
+    /**
+     * Получатель токенов одной строки.
+     */
+    @FunctionalInterface
+    interface TokenSink {
+        /**
+         * @param start начало токена в строке (char)
+         * @param end   конец токена в строке, не включая
+         * @param style стиль токена
+         */
+        void token(int start, int end, TokenStyle style);
     }
 }

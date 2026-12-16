@@ -45,6 +45,7 @@ public class NodeGraphHistory {
     private int depth;
     private boolean replaying;
     private int limit = 200;
+
     NodeGraphHistory(NodeGraph graph) {
         this.graph = graph;
     }

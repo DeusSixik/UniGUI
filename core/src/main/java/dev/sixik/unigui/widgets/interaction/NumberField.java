@@ -7,10 +7,13 @@ import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.style.Style;
 import dev.sixik.unigui.api.style.StyleAnimationIds;
 import dev.sixik.unigui.api.style.StyleIds;
-import dev.sixik.unigui.api.utils.reactive.*;
+import dev.sixik.unigui.api.utils.reactive.BindingData;
+import dev.sixik.unigui.api.utils.reactive.BindingKeys;
+import dev.sixik.unigui.api.utils.reactive.DoubleSignal;
+import dev.sixik.unigui.api.utils.reactive.SignalSubscription;
+import dev.sixik.unigui.widgets.WidgetStyles;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
-import dev.sixik.unigui.widgets.WidgetStyles;
 
 import java.util.Locale;
 
@@ -42,24 +45,36 @@ import java.util.Locale;
 @XamlWidget("NumberField")
 public class NumberField extends TextInput {
     public static final String STYLE_TYPE = StyleIds.Widget.NUMBER_FIELD;
-
-    public static final class AnimationEvents {
-        public static final String ON_VALUE_CHANGED = StyleAnimationIds.Event.ON_VALUE_CHANGED;
-        public static final String ON_TEXT_CHANGED = StyleAnimationIds.Event.ON_TEXT_CHANGED;
-        public static final java.util.List<String> ALL = java.util.List.of(ON_VALUE_CHANGED, ON_TEXT_CHANGED);
-
-        private AnimationEvents() {
-        }
-    }
-
     private double min = -Double.MAX_VALUE;
     private double max = Double.MAX_VALUE;
     private double value;
     private double step = 1.0d;
-
     public NumberField() {
         applyComponentStyleDefaults(WidgetStyles.TextInput.DEFAULT_CHROME);
         text("0");
+    }
+
+    private static boolean sameNumber(String text, double value) {
+        try {
+            return Double.parseDouble(text) == value;
+        } catch (NumberFormatException notANumber) {
+            return false;
+        }
+    }
+
+    private static boolean isAllowed(int codePoint) {
+        return (codePoint >= '0' && codePoint <= '9') || codePoint == '-' || codePoint == '.';
+    }
+
+    private static String renderNumber(double value) {
+        if (value == Math.rint(value)) {
+            return Long.toString((long) value);
+        }
+        return String.format(Locale.ROOT, "%s", value);
+    }
+
+    private static double clamp(double value, double min, double max) {
+        return Math.max(min, Math.min(max, value));
     }
 
     /**
@@ -174,6 +189,11 @@ public class NumberField extends TextInput {
         }
 
         super.handle(event);
+        if (event instanceof dev.sixik.unigui.api.event.FocusLostEvent) {
+            String rendered = renderNumber(value); // «0.» и «-0» после правки становятся «0»
+            if (!text().equals(rendered)) super.text(rendered);
+            return;
+        }
         if (event.isCancelled()) {
             syncValueFromText();
             return;
@@ -193,11 +213,24 @@ public class NumberField extends TextInput {
     private void syncValueFromText() {
         String text = text();
         if (text.isEmpty() || text.equals("-") || text.equals(".") || text.equals("-.")) return;
+        double parsed;
         try {
-            setNumberValue(Double.parseDouble(text), true);
+            parsed = Double.parseDouble(text);
         } catch (NumberFormatException ignored) {
-            // Keep editing text until it becomes a parseable number.
+            return; // Keep editing text until it becomes a parseable number.
         }
+        double normalized = clamp(parsed, min, max);
+        if (Double.compare(normalized, parsed) != 0) {
+            setNumberValue(parsed, true); // вышло за границы: в поле встаёт граница
+            return;
+        }
+        if (normalized == 0.0d) normalized = 0.0d; // «-0» — тот же ноль
+        // Текст не переписывается, пока его печатают: «0.» уже 0, но после точки ещё будут цифры.
+        if (Double.compare(this.value, normalized) == 0) return;
+        double oldValue = this.value;
+        this.value = normalized;
+        invalidate(InvalidationFlags.VISUAL);
+        emit(new NumberValueChangedEvent(this, oldValue, normalized));
     }
 
     private void setNumberValue(double value, boolean emitChange) {
@@ -216,6 +249,8 @@ public class NumberField extends TextInput {
     }
 
     private void syncTextToValue(double value) {
+        // Пока поле печатают, текст с тем же числом («0.», «1.0», «-0») остаётся как есть.
+        if (focused() && sameNumber(text(), value)) return;
         String rendered = renderNumber(value);
         if (!text().equals(rendered)) {
             super.text(rendered);
@@ -227,18 +262,12 @@ public class NumberField extends TextInput {
         return step > 0.0d ? step : 1.0d;
     }
 
-    private static boolean isAllowed(int codePoint) {
-        return (codePoint >= '0' && codePoint <= '9') || codePoint == '-' || codePoint == '.';
-    }
+    public static final class AnimationEvents {
+        public static final String ON_VALUE_CHANGED = StyleAnimationIds.Event.ON_VALUE_CHANGED;
+        public static final String ON_TEXT_CHANGED = StyleAnimationIds.Event.ON_TEXT_CHANGED;
+        public static final java.util.List<String> ALL = java.util.List.of(ON_VALUE_CHANGED, ON_TEXT_CHANGED);
 
-    private static String renderNumber(double value) {
-        if (value == Math.rint(value)) {
-            return Long.toString((long) value);
+        private AnimationEvents() {
         }
-        return String.format(Locale.ROOT, "%s", value);
-    }
-
-    private static double clamp(double value, double min, double max) {
-        return Math.max(min, Math.min(max, value));
     }
 }

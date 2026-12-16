@@ -1,16 +1,8 @@
 package dev.sixik.unigui.widgets.navigation;
 
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
 import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.event.EventListener;
 import dev.sixik.unigui.api.event.EventSubscription;
 import dev.sixik.unigui.api.event.SelectionChangedEvent;
@@ -20,17 +12,17 @@ import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.widgets.ControlMetrics;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
-
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import java.util.Collections;
-import java.util.List;
+import dev.sixik.unigui.widgets.WidgetStyles;
 import dev.sixik.unigui.widgets.containers.PanelWidget;
 import dev.sixik.unigui.widgets.containers.WrapPanel;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.interaction.Button;
-import dev.sixik.unigui.widgets.WidgetStyles;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
+import java.util.Collections;
+import java.util.List;
 
 @AiDoc(summary = "Hierarchical navigation breadcrumb trail displaying sequenced items with separators and selection callbacks.")
 @WikiPage(
@@ -65,8 +57,9 @@ public class Breadcrumb extends PanelWidget {
     private final List<Button> itemButtons = new ObjectArrayList<>();
     private String separator = "\u203A";
     private int selectedIndex = -1;
+    private float layoutScale = 1.0f;
 
-        @AiDoc(summary = "Constructs an empty Breadcrumb navigation bar.")
+    @AiDoc(summary = "Constructs an empty Breadcrumb navigation bar.")
     @WikiMethod(summary = "<key:breadcrumb.method.ctorDefault>")
     public Breadcrumb() {
         host.spacing(2.0f);
@@ -74,7 +67,11 @@ public class Breadcrumb extends PanelWidget {
         super.addChild(host);
     }
 
-        @AiDoc(summary = "Returns the internal WrapPanel container hosting the breadcrumb buttons.")
+    private static List<Integer> indexList(int index) {
+        return index < 0 ? List.of() : List.of(index);
+    }
+
+    @AiDoc(summary = "Returns the internal WrapPanel container hosting the breadcrumb buttons.")
     @WikiMethod(summary = "<key:breadcrumb.method.host>")
     @WikiReturn("<key:breadcrumb.return.host>")
     public WrapPanel host() {
@@ -82,7 +79,7 @@ public class Breadcrumb extends PanelWidget {
     }
 
     @XamlProperty(value = "spacing", category = "Layout", defaultValue = "2", description = "Horizontal gap between breadcrumb items and separators.")
-        @AiDoc(summary = "Sets the horizontal spacing between items and separators.")
+    @AiDoc(summary = "Sets the horizontal spacing between items and separators.")
     @WikiMethod(summary = "<key:breadcrumb.method.spacing>")
     @WikiReturn("<key:breadcrumb.return.this>")
     public Breadcrumb spacing(
@@ -95,7 +92,7 @@ public class Breadcrumb extends PanelWidget {
     }
 
     @XamlProperty(value = "lineSpacing", category = "Layout", defaultValue = "2", description = "Vertical gap between wrapped breadcrumb lines.")
-        @AiDoc(summary = "Sets the vertical line spacing when items wrap to multiple lines.")
+    @AiDoc(summary = "Sets the vertical line spacing when items wrap to multiple lines.")
     @WikiMethod(summary = "<key:breadcrumb.method.lineSpacing>")
     @WikiReturn("<key:breadcrumb.return.this>")
     public Breadcrumb lineSpacing(
@@ -107,14 +104,14 @@ public class Breadcrumb extends PanelWidget {
         return this;
     }
 
-        @AiDoc(summary = "Returns an unmodifiable list of breadcrumb items.")
+    @AiDoc(summary = "Returns an unmodifiable list of breadcrumb items.")
     @WikiMethod(summary = "<key:breadcrumb.method.itemsGet>")
     @WikiReturn("<key:breadcrumb.return.items>")
     public List<BreadcrumbItem> items() {
         return Collections.unmodifiableList(items);
     }
 
-        @AiDoc(summary = "Replaces the trail with plain-text items.")
+    @AiDoc(summary = "Replaces the trail with plain-text items.")
     @WikiMethod(summary = "<key:breadcrumb.method.itemsSet>")
     @WikiReturn("<key:breadcrumb.return.this>")
     public Breadcrumb items(
@@ -137,7 +134,7 @@ public class Breadcrumb extends PanelWidget {
         return this;
     }
 
-        @AiDoc(summary = "Replaces the trail with RichText formatted items.")
+    @AiDoc(summary = "Replaces the trail with RichText formatted items.")
     @WikiMethod(summary = "<key:breadcrumb.method.richItems>")
     @WikiReturn("<key:breadcrumb.return.this>")
     public Breadcrumb richItems(
@@ -160,7 +157,7 @@ public class Breadcrumb extends PanelWidget {
         return this;
     }
 
-        @AiDoc(summary = "Replaces the trail with BreadcrumbItem instances.")
+    @AiDoc(summary = "Replaces the trail with BreadcrumbItem instances.")
     @WikiMethod(summary = "<key:breadcrumb.method.breadcrumbItems>")
     @WikiReturn("<key:breadcrumb.return.this>")
     public Breadcrumb breadcrumbItems(
@@ -181,7 +178,7 @@ public class Breadcrumb extends PanelWidget {
         return this;
     }
 
-        @AiDoc(summary = "Appends a plain text item to the trail.")
+    @AiDoc(summary = "Appends a plain text item to the trail.")
     @WikiMethod(summary = "<key:breadcrumb.method.addItemText>")
     @WikiReturn("<key:breadcrumb.return.this>")
     public Breadcrumb addItem(
@@ -191,7 +188,7 @@ public class Breadcrumb extends PanelWidget {
         return addItem(new BreadcrumbItem(text));
     }
 
-        @AiDoc(summary = "Appends a RichText formatted item to the trail.")
+    @AiDoc(summary = "Appends a RichText formatted item to the trail.")
     @WikiMethod(summary = "<key:breadcrumb.method.addItemRich>")
     @WikiReturn("<key:breadcrumb.return.this>")
     public Breadcrumb addItem(
@@ -201,7 +198,7 @@ public class Breadcrumb extends PanelWidget {
         return addItem(new BreadcrumbItem(text));
     }
 
-        @AiDoc(summary = "Appends a BreadcrumbItem instance to the trail.")
+    @AiDoc(summary = "Appends a BreadcrumbItem instance to the trail.")
     @WikiMethod(summary = "<key:breadcrumb.method.addItem>")
     @WikiReturn("<key:breadcrumb.return.this>")
     public Breadcrumb addItem(
@@ -217,7 +214,7 @@ public class Breadcrumb extends PanelWidget {
         return this;
     }
 
-        @AiDoc(summary = "Removes the breadcrumb item at the specified index.")
+    @AiDoc(summary = "Removes the breadcrumb item at the specified index.")
     @WikiMethod(summary = "<key:breadcrumb.method.removeItem>")
     @WikiReturn("<key:breadcrumb.return.this>")
     public Breadcrumb removeItem(
@@ -238,7 +235,7 @@ public class Breadcrumb extends PanelWidget {
         return this;
     }
 
-        @AiDoc(summary = "Clears all items from the breadcrumb trail.")
+    @AiDoc(summary = "Clears all items from the breadcrumb trail.")
     @WikiMethod(summary = "<key:breadcrumb.method.clearItems>")
     @WikiReturn("<key:breadcrumb.return.this>")
     public Breadcrumb clearItems() {
@@ -249,14 +246,14 @@ public class Breadcrumb extends PanelWidget {
         return this;
     }
 
-        @AiDoc(summary = "Returns the total number of items in the breadcrumb trail.")
+    @AiDoc(summary = "Returns the total number of items in the breadcrumb trail.")
     @WikiMethod(summary = "<key:breadcrumb.method.itemCount>")
     @WikiReturn("<key:breadcrumb.return.count>")
     public int itemCount() {
         return items.size();
     }
 
-        @AiDoc(summary = "Returns the separator string placed between items.")
+    @AiDoc(summary = "Returns the separator string placed between items.")
     @WikiMethod(summary = "<key:breadcrumb.method.separatorGet>")
     @WikiReturn("<key:breadcrumb.return.separator>")
     public String separator() {
@@ -264,7 +261,7 @@ public class Breadcrumb extends PanelWidget {
     }
 
     @XamlProperty(value = "separator", category = "Content", defaultValue = "\u203A", description = "Text shown between breadcrumb items.")
-        @AiDoc(summary = "Sets the separator string displayed between breadcrumb items.")
+    @AiDoc(summary = "Sets the separator string displayed between breadcrumb items.")
     @WikiMethod(summary = "<key:breadcrumb.method.separatorSet>")
     @WikiReturn("<key:breadcrumb.return.this>")
     public Breadcrumb separator(
@@ -278,28 +275,28 @@ public class Breadcrumb extends PanelWidget {
         return this;
     }
 
-        @AiDoc(summary = "Returns the zero-based index of the currently selected breadcrumb item.")
+    @AiDoc(summary = "Returns the zero-based index of the currently selected breadcrumb item.")
     @WikiMethod(summary = "<key:breadcrumb.method.selectedIndexGet>")
     @WikiReturn("<key:breadcrumb.return.index>")
     public int selectedIndex() {
         return selectedIndex;
     }
 
-        @AiDoc(summary = "Returns the currently selected BreadcrumbItem, or null if none.")
+    @AiDoc(summary = "Returns the currently selected BreadcrumbItem, or null if none.")
     @WikiMethod(summary = "<key:breadcrumb.method.selectedItem>")
     @WikiReturn("<key:breadcrumb.return.item>")
     public BreadcrumbItem selectedItem() {
         return selectedIndex >= 0 && selectedIndex < items.size() ? items.get(selectedIndex) : null;
     }
 
-        @AiDoc(summary = "Returns a sublist of items from index 0 up to the selected index inclusive.")
+    @AiDoc(summary = "Returns a sublist of items from index 0 up to the selected index inclusive.")
     @WikiMethod(summary = "<key:breadcrumb.method.selectedPath>")
     @WikiReturn("<key:breadcrumb.return.items>")
     public List<BreadcrumbItem> selectedPath() {
         return selectedIndex < 0 ? List.of() : List.copyOf(items.subList(0, selectedIndex + 1));
     }
 
-        @AiDoc(summary = "Returns the Button widget representing the item at the specified index.")
+    @AiDoc(summary = "Returns the Button widget representing the item at the specified index.")
     @WikiMethod(summary = "<key:breadcrumb.method.itemButton>")
     @WikiReturn("<key:breadcrumb.return.button>")
     public Button itemButton(
@@ -309,7 +306,7 @@ public class Breadcrumb extends PanelWidget {
         return itemButtons.get(index);
     }
 
-        @AiDoc(summary = "Selects the item at the specified index and dispatches a selection changed event.")
+    @AiDoc(summary = "Selects the item at the specified index and dispatches a selection changed event.")
     @WikiMethod(summary = "<key:breadcrumb.method.selectedIndexSet>")
     @WikiReturn("<key:breadcrumb.return.this>")
     public Breadcrumb selectedIndex(
@@ -321,7 +318,7 @@ public class Breadcrumb extends PanelWidget {
     }
 
     @XamlProperty(value = "selectedIndex", category = "Behavior", defaultValue = "-1", description = "Initial selected breadcrumb item index without emitting change events during XML load.")
-        @AiDoc(summary = "Selects the item at the specified index without firing event callbacks.")
+    @AiDoc(summary = "Selects the item at the specified index without firing event callbacks.")
     @WikiMethod(summary = "<key:breadcrumb.method.silentSelectedIndex>")
     @WikiReturn("<key:breadcrumb.return.this>")
     public Breadcrumb silentSelectedIndex(
@@ -332,7 +329,7 @@ public class Breadcrumb extends PanelWidget {
         return this;
     }
 
-        @AiDoc(summary = "Registers a listener invoked when the selected breadcrumb step changes.")
+    @AiDoc(summary = "Registers a listener invoked when the selected breadcrumb step changes.")
     @WikiMethod(summary = "<key:breadcrumb.method.onSelectionChanged>")
     @WikiReturn("<key:breadcrumb.return.subscription>")
     public EventSubscription onSelectionChanged(
@@ -340,6 +337,12 @@ public class Breadcrumb extends PanelWidget {
             EventListener<? super SelectionChangedEvent> listener
     ) {
         return on(SelectionChangedEvent.TYPE, listener);
+    }
+
+    @Override
+    public void measure(LayoutContext context) {
+        layoutScale = context == null ? 1.0f : context.scale();
+        super.measure(context);
     }
 
     private void rebuild() {
@@ -370,7 +373,7 @@ public class Breadcrumb extends PanelWidget {
 
     private void arrangeHostIfReady() {
         if (layoutBounds().width() <= 0.0f || layoutBounds().height() <= 0.0f) return;
-        host.measure(new LayoutContext(layoutBounds().width(), layoutBounds().height()));
+        host.measure(new LayoutContext(layoutBounds().width(), layoutBounds().height(), layoutScale));
         host.arrange(layoutBounds());
     }
 
@@ -412,9 +415,5 @@ public class Breadcrumb extends PanelWidget {
                 button.borderVisible(false);
             }
         }
-    }
-
-    private static List<Integer> indexList(int index) {
-        return index < 0 ? List.of() : List.of(index);
     }
 }

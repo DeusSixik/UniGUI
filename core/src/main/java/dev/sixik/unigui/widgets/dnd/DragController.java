@@ -101,6 +101,7 @@ public final class DragController {
     private float pressX;
     private float pressY;
     private DragSession session;
+
     private DragController(Widget handle) {
         this.handle = Objects.requireNonNull(handle, "handle");
         subscriptions.add(handle.on(PointerPressedEvent.TYPE, this::onPressed));

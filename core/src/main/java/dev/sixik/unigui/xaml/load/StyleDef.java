@@ -94,7 +94,7 @@ public record StyleDef(String key, UiName targetType, String basedOn, List<Sette
     }
 
     private static String literal(UiProperty property, BiFunction<SourceLocation, String, RuntimeException> fail) {
-        if (property.value() instanceof UiValue.Literal literal) return literal.text().trim();
+        if (property.value() instanceof UiValue.Literal matchedLiteral1) return matchedLiteral1.text().trim();
         throw fail.apply(property.location(), "'" + property.displayName() + "' must be plain text.");
     }
 
@@ -102,10 +102,10 @@ public record StyleDef(String key, UiName targetType, String basedOn, List<Sette
      * Ключ базового стиля: простой текст {@code Base} либо {@code {StaticResource Base}}.
      */
     private static String reference(UiProperty property, BiFunction<SourceLocation, String, RuntimeException> fail) {
-        if (property.value() instanceof UiValue.Literal literal) return literal.text().trim();
+        if (property.value() instanceof UiValue.Literal matchedLiteral2) return matchedLiteral2.text().trim();
         if (property.value() instanceof UiValue.Extension extension && extension.name().local().equals("StaticResource")
-                && extension.argument("ResourceKey", 0) instanceof UiValue.Literal key) {
-            return key.text().trim();
+                && extension.argument("ResourceKey", 0) instanceof UiValue.Literal matchedLiteral3) {
+            return matchedLiteral3.text().trim();
         }
         throw fail.apply(property.location(), "BasedOn must be a style key or {StaticResource key}.");
     }
@@ -117,10 +117,10 @@ public record StyleDef(String key, UiName targetType, String basedOn, List<Sette
      * @return ключ или {@code null}, если значение другого вида
      */
     public static String keyOf(UiValue value) {
-        if (value instanceof UiValue.Literal literal) return literal.text().trim();
+        if (value instanceof UiValue.Literal matchedLiteral4) return matchedLiteral4.text().trim();
         if (value instanceof UiValue.Extension extension && extension.name().local().equals("StaticResource")
-                && extension.argument("ResourceKey", 0) instanceof UiValue.Literal key) {
-            return key.text().trim();
+                && extension.argument("ResourceKey", 0) instanceof UiValue.Literal matchedLiteral5) {
+            return matchedLiteral5.text().trim();
         }
         return null;
     }

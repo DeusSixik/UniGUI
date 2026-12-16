@@ -121,11 +121,7 @@ public class GraphExecutor {
      *                                 или поведение ноды выбросило исключение
      */
     public GraphResult fire(GraphModel model, String startNodeId) {
-        GraphModel.Node start = model.node(startNodeId);
-        if (start == null) {
-            throw new GraphExecutionException("No such node: " + startNodeId);
-        }
-        Run run = new Run(new Execution(model), start);
+        Run run = begin(model, startNodeId);
         run.resume(node -> false, false);
         return run.result();
     }
@@ -194,16 +190,43 @@ public class GraphExecutor {
     }
 
     /**
+     * Нода в очереди запуска.
+     *
+     * @param state состояние, с которым нода вернула себе управление, или {@code null} при входе снаружи
+     */
+    private record Frame(GraphModel.Node node, Object state) {
+    }
+
+    /**
      * Запуск графа по нодам потока: можно исполнить одну ноду, продолжить до остановки или до конца.
      */
     public final class Run {
         private final Execution execution;
-        private final java.util.ArrayDeque<GraphModel.Node> stack = new java.util.ArrayDeque<>();
+        private final java.util.ArrayDeque<Frame> stack = new java.util.ArrayDeque<>();
         private boolean failed;
 
         private Run(Execution execution, GraphModel.Node start) {
             this.execution = execution;
-            stack.push(start);
+            stack.push(new Frame(start, null));
+        }
+
+        /**
+         * Отдаёт запуску значения, которые ноды потока выдали раньше: цепочка, продолженная после задержки, видит те
+         * же данные, что и до неё.
+         *
+         * @param outputs значения {@link GraphResult} или {@link #outputs()} прежнего запуска
+         * @return этот запуск
+         */
+        public Run restore(Map<String, Map<String, Object>> outputs) {
+            outputs.forEach((id, values) -> execution.execOutputs.put(id, new LinkedHashMap<>(values)));
+            return this;
+        }
+
+        /**
+         * @return копия значений, которые ноды потока выдали к этому моменту
+         */
+        public Map<String, Map<String, Object>> outputs() {
+            return execution.copyOutputs();
         }
 
         /**
@@ -217,7 +240,7 @@ public class GraphExecutor {
          * @return нода, которая исполнится следующей, или {@code null}, если запуск завершён
          */
         public GraphModel.Node next() {
-            return failed ? null : stack.peek();
+            return failed || stack.isEmpty() ? null : stack.peek().node();
         }
 
         /**
@@ -227,17 +250,8 @@ public class GraphExecutor {
          */
         public void step() {
             if (finished()) return;
-            GraphModel.Node node = stack.pop();
             try {
-                Execution.Context context = execution.step(node);
-                java.util.List<GraphModel.Node> targets = new ArrayList<>();
-                for (String port : context.continuations) {
-                    for (GraphModel.Wire wire : execution.model.outgoing(node.id(), port)) {
-                        targets.add(execution.requireNode(wire.toNode()));
-                    }
-                }
-                // Порядок прежний: цель за целью, каждая цепочка до конца, поэтому первая цель кладётся сверху.
-                for (int i = targets.size() - 1; i >= 0; i--) stack.push(targets.get(i));
+                execution.advance(stack);
             } catch (RuntimeException failure) {
                 failed = true;
                 stack.clear();
@@ -255,7 +269,8 @@ public class GraphExecutor {
         public void resume(java.util.function.Predicate<GraphModel.Node> pauseBefore, boolean checkFirst) {
             boolean first = true;
             while (!finished()) {
-                if ((checkFirst || !first) && pauseBefore.test(next())) return;
+                // На круги цикла остановка не действует: нода цикла останавливает запуск один раз, на входе.
+                if ((checkFirst || !first) && stack.peek().state() == null && pauseBefore.test(next())) return;
                 first = false;
                 step();
             }
@@ -278,6 +293,7 @@ public class GraphExecutor {
         private final Map<String, Map<String, Object>> pureCache = new HashMap<>();
         private final Set<String> evaluating = new HashSet<>();
         private int steps;
+        private boolean stopped;
 
         private Execution(GraphModel model) {
             this.model = model;
@@ -290,28 +306,39 @@ public class GraphExecutor {
         }
 
         /**
-         * Исполняет цепочку нод по потоку. Последнее продолжение обходится циклом, а не рекурсией, чтобы длинные
-         * цепочки не переполняли стек.
+         * Исполняет цепочку нод по потоку до конца. Очередь явная, поэтому длинные цепочки не переполняют стек.
          */
         void runChain(GraphModel.Node start) {
-            GraphModel.Node current = start;
-            while (current != null) {
-                Context context = step(current);
-                List<GraphModel.Node> targets = new ArrayList<>();
-                for (String port : context.continuations) {
-                    for (GraphModel.Wire wire : model.outgoing(current.id(), port)) {
-                        targets.add(requireNode(wire.toNode()));
-                    }
-                }
-                if (targets.isEmpty()) return;
-                for (int i = 0; i < targets.size() - 1; i++) {
-                    runChain(targets.get(i));
-                }
-                current = targets.get(targets.size() - 1);
-            }
+            java.util.ArrayDeque<Frame> stack = new java.util.ArrayDeque<>();
+            stack.push(new Frame(start, null));
+            while (!stack.isEmpty()) advance(stack);
         }
 
-        private Context step(GraphModel.Node node) {
+        /**
+         * Исполняет верхнюю ноду очереди и кладёт на её место те, в которые она направила поток.
+         */
+        void advance(java.util.ArrayDeque<Frame> stack) {
+            if (stopped) {
+                stack.clear();
+                return;
+            }
+            Frame frame = stack.pop();
+            GraphModel.Node node = frame.node();
+            Context context = step(node, frame.state());
+            if (stopped) {
+                stack.clear();
+                return;
+            }
+            List<GraphModel.Node> targets = new ArrayList<>();
+            for (String port : context.continuations) {
+                for (GraphModel.Wire wire : model.outgoing(node.id(), port)) targets.add(requireNode(wire.toNode()));
+            }
+            if (context.returnState != null) stack.push(new Frame(node, context.returnState));
+            // Цель за целью, каждая цепочка до конца, поэтому первая цель кладётся сверху.
+            for (int i = targets.size() - 1; i >= 0; i--) stack.push(new Frame(targets.get(i), null));
+        }
+
+        private Context step(GraphModel.Node node, Object state) {
             if (++steps > maxSteps) {
                 throw new GraphExecutionException("Step limit of " + maxSteps + " exceeded at node '" + node.id()
                         + "'; is there an infinite loop?");
@@ -320,6 +347,7 @@ public class GraphExecutor {
             pureCache.clear();
             Context context = new Context(node, behavior.pure()
                     ? new HashMap<>() : execOutputs.computeIfAbsent(node.id(), id -> new LinkedHashMap<>()));
+            context.returned = state;
             invoke(behavior, context, node);
             pureCache.clear();
             if (trace != null)
@@ -393,6 +421,8 @@ public class GraphExecutor {
             private final GraphModel.Node node;
             private final Map<String, Object> outputs;
             private final List<String> continuations = new ArrayList<>();
+            private Object returned;
+            private Object returnState;
 
             private Context(GraphModel.Node node, Map<String, Object> outputs) {
                 this.node = node;
@@ -434,6 +464,23 @@ public class GraphExecutor {
             public void continueWith(String flowOutputId) {
                 requireFlowOutput(flowOutputId);
                 continuations.add(flowOutputId);
+            }
+
+            @Override
+            public void runThenReturn(String flowOutputId, Object state) {
+                if (state == null) throw new IllegalArgumentException("state must not be null");
+                continueWith(flowOutputId);
+                returnState = state;
+            }
+
+            @Override
+            public Object returned() {
+                return returned;
+            }
+
+            @Override
+            public void stop() {
+                stopped = true;
             }
 
             @Override

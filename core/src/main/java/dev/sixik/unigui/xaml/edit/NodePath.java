@@ -77,8 +77,8 @@ public record NodePath(List<Step> steps) {
         if (slot == null) return parent.children();
         List<UiNode> nodes = new ArrayList<>();
         for (UiProperty property : parent.properties()) {
-            if (property.name().local().equals(slot) && property.value() instanceof UiValue.Elements elements) {
-                for (UiContent item : elements.content()) if (item instanceof UiNode node) nodes.add(node);
+            if (property.name().local().equals(slot) && property.value() instanceof UiValue.Elements matchedElements1) {
+                for (UiContent item : matchedElements1.content()) if (item instanceof UiNode node) nodes.add(node);
             }
         }
         return nodes;

@@ -66,6 +66,7 @@ public class RegionEditor extends Box implements OverlayHostAware, OverlayDismis
     private boolean focusPending;
     private float x;
     private float y;
+
     /**
      * @param mode        что редактировать
      * @param initialText исходный текст

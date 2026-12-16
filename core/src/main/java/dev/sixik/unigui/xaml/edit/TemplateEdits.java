@@ -105,11 +105,12 @@ public final class TemplateEdits {
     private static void collect(UiNode node, List<ItemBinding> found) {
         for (UiProperty property : node.properties()) {
             if (property.value() instanceof UiValue.Extension use && use.name().local().equals("Item")) {
-                String path = use.positional().isEmpty() || !(use.positional().get(0) instanceof UiValue.Literal literal)
-                        ? "" : literal.text().trim();
+                String path = use.positional().isEmpty() || !(use.positional().get(0) instanceof UiValue.Literal matchedLiteral1)
+                        ? "" : matchedLiteral1.text().trim();
                 found.add(new ItemBinding(node, property.name().local(), path));
-            } else if (property.value() instanceof UiValue.Elements elements) {
-                for (UiContent item : elements.content()) if (item instanceof UiNode nested) collect(nested, found);
+            } else if (property.value() instanceof UiValue.Elements matchedElements2) {
+                for (UiContent item : matchedElements2.content())
+                    if (item instanceof UiNode nested) collect(nested, found);
             }
         }
         for (UiNode child : node.children()) collect(child, found);

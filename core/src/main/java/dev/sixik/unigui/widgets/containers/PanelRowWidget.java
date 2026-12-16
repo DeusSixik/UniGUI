@@ -1,15 +1,7 @@
 package dev.sixik.unigui.widgets.containers;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiSection;
-
 import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.layout.EdgeInsets;
 import dev.sixik.unigui.api.layout.LayoutConstraints;
 import dev.sixik.unigui.api.layout.LayoutContext;
@@ -18,14 +10,13 @@ import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
-
 import dev.sixik.unigui.impl.layout.SlotLayout;
 import dev.sixik.unigui.impl.layout.flex.FlexSolver;
 import dev.sixik.unigui.impl.layout.flex.FlexStyleViews;
-
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
 import java.util.Collections;
 import java.util.List;
 
@@ -114,12 +105,118 @@ public class PanelRowWidget extends PanelWidget {
     /**
      * Создаёт строку с одним виджетом слева и одним справа.
      *
-     * @param left начальный левый виджет
+     * @param left  начальный левый виджет
      * @param right начальный правый виджет
      */
     public PanelRowWidget(Widget left, Widget right) {
         left(left);
         right(right);
+    }
+
+    private static GroupMeasure measureGroup(List<Widget> widgets,
+                                             float availableWidth,
+                                             float availableHeight,
+                                             float itemGap,
+                                             float preferredWidth,
+                                             float scale) {
+        float groupAvailableWidth = LayoutConstraints.isAuto(preferredWidth)
+                ? availableWidth
+                : Math.min(Math.max(0.0f, preferredWidth), Math.max(0.0f, availableWidth));
+        LayoutContext childContext = new LayoutContext(groupAvailableWidth, availableHeight, scale);
+        for (Widget widget : widgets) {
+            if (widget.visibility() != Visibility.COLLAPSED) {
+                widget.measure(childContext);
+            }
+        }
+        return groupFromDesired(widgets, itemGap, preferredWidth, availableWidth);
+    }
+
+    private static GroupMeasure groupFromDesired(List<Widget> widgets,
+                                                 float itemGap,
+                                                 float preferredWidth,
+                                                 float availableWidth) {
+        float width = 0.0f;
+        float height = 0.0f;
+        int count = 0;
+        for (Widget widget : widgets) {
+            if (widget.visibility() == Visibility.COLLAPSED) continue;
+            EdgeInsets margin = SlotLayout.marginOf(widget);
+            if (count > 0) width += itemGap;
+            width += widget.desiredSize().width() + margin.horizontal();
+            height = Math.max(height, widget.desiredSize().height() + margin.vertical());
+            count++;
+        }
+        if (count > 0 && !LayoutConstraints.isAuto(preferredWidth)) {
+            width = Math.max(width, preferredWidth);
+        }
+        width = Math.min(width, Math.max(0.0f, availableWidth));
+        return new GroupMeasure(width, height, count);
+    }
+
+    private static void arrangeGroup(List<Widget> widgets,
+                                     float slotX,
+                                     float slotY,
+                                     float slotWidth,
+                                     float slotHeight,
+                                     float itemGap,
+                                     float preferredWidth,
+                                     boolean alignEnd) {
+        if (slotWidth <= 0.0f) {
+            arrangeCollapsed(widgets, slotX, slotY);
+            return;
+        }
+        GroupMeasure measured = groupFromDesired(widgets, itemGap, LayoutConstraints.AUTO, Float.POSITIVE_INFINITY);
+        if (measured.count() == 0) return;
+
+        boolean singleExplicit = measured.count() == 1 && !LayoutConstraints.isAuto(preferredWidth);
+        float cursor = slotX;
+        if (alignEnd && !singleExplicit) {
+            cursor += Math.max(0.0f, slotWidth - measured.width());
+        }
+
+        for (Widget widget : widgets) {
+            if (widget.visibility() == Visibility.COLLAPSED) continue;
+            EdgeInsets margin = SlotLayout.marginOf(widget);
+            float availableForChild = Math.max(0.0f, slotWidth - margin.horizontal());
+            float childWidth = singleExplicit
+                    ? availableForChild
+                    : Math.min(availableForChild, widget.desiredSize().width());
+            float childHeight = Math.min(Math.max(0.0f, slotHeight - margin.vertical()), widget.desiredSize().height());
+            float childX = cursor + margin.left();
+            float childY = slotY + margin.top() + Math.max(0.0f, slotHeight - margin.vertical() - childHeight) * 0.5f;
+            dev.sixik.unigui.api.layout.LayoutStyle childStyle = SlotLayout.childStyleOf(widget);
+            childX += FlexSolver.relativeOffsetX(FlexStyleViews.of(childStyle), slotWidth);
+            childY += FlexSolver.relativeOffsetY(FlexStyleViews.of(childStyle), slotHeight);
+            widget.arrange(new MutableRect(childX, childY, childWidth, childHeight));
+            cursor += childWidth + margin.horizontal() + itemGap;
+        }
+    }
+
+    private static void arrangeCollapsed(List<Widget> widgets, float x, float y) {
+        for (Widget widget : widgets) {
+            if (widget.visibility() != Visibility.COLLAPSED) {
+                widget.arrange(new MutableRect(x, y, 0.0f, 0.0f));
+            }
+        }
+    }
+
+    private static float subtractAvailable(float available, float amount) {
+        if (!Float.isFinite(available)) return Float.POSITIVE_INFINITY;
+        return Math.max(0.0f, available - Math.max(0.0f, amount));
+    }
+
+    private static float normalizeGap(float value, float fallback) {
+        return Float.isFinite(value) ? Math.max(0.0f, value) : fallback;
+    }
+
+    private static float normalizeSizeOrAuto(float value, float fallback) {
+        if (LayoutConstraints.isAuto(value)) return LayoutConstraints.AUTO;
+        if (Float.isFinite(value)) return Math.max(0.0f, value);
+        return fallback;
+    }
+
+    private static boolean bothAuto(float a, float b) {
+        return LayoutConstraints.isAuto(a) && LayoutConstraints.isAuto(b);
     }
 
     /**
@@ -374,8 +471,9 @@ public class PanelRowWidget extends PanelWidget {
         float availableWidth = subtractAvailable(context == null ? Float.POSITIVE_INFINITY : context.availableWidth(), padding.horizontal());
         float availableHeight = subtractAvailable(context == null ? Float.POSITIVE_INFINITY : context.availableHeight(), padding.vertical());
 
-        GroupMeasure left = measureGroup(leftWidgets, availableWidth, availableHeight, leftGap, leftWidth);
-        GroupMeasure right = measureGroup(rightWidgets, availableWidth, availableHeight, rightGap, rightWidth);
+        float scale = context == null ? 1.0f : context.scale();
+        GroupMeasure left = measureGroup(leftWidgets, availableWidth, availableHeight, leftGap, leftWidth, scale);
+        GroupMeasure right = measureGroup(rightWidgets, availableWidth, availableHeight, rightGap, rightWidth, scale);
         float contentGap = left.width() > 0.0f && right.width() > 0.0f ? gap : 0.0f;
         float contentWidth = left.width() + contentGap + right.width();
         float contentHeight = Math.max(left.height(), right.height());
@@ -431,111 +529,6 @@ public class PanelRowWidget extends PanelWidget {
         widgets.clear();
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
-    }
-
-    private static GroupMeasure measureGroup(List<Widget> widgets,
-                                             float availableWidth,
-                                             float availableHeight,
-                                             float itemGap,
-                                             float preferredWidth) {
-        float groupAvailableWidth = LayoutConstraints.isAuto(preferredWidth)
-                ? availableWidth
-                : Math.min(Math.max(0.0f, preferredWidth), Math.max(0.0f, availableWidth));
-        LayoutContext childContext = new LayoutContext(groupAvailableWidth, availableHeight);
-        for (Widget widget : widgets) {
-            if (widget.visibility() != Visibility.COLLAPSED) {
-                widget.measure(childContext);
-            }
-        }
-        return groupFromDesired(widgets, itemGap, preferredWidth, availableWidth);
-    }
-
-    private static GroupMeasure groupFromDesired(List<Widget> widgets,
-                                                 float itemGap,
-                                                 float preferredWidth,
-                                                 float availableWidth) {
-        float width = 0.0f;
-        float height = 0.0f;
-        int count = 0;
-        for (Widget widget : widgets) {
-            if (widget.visibility() == Visibility.COLLAPSED) continue;
-            EdgeInsets margin = SlotLayout.marginOf(widget);
-            if (count > 0) width += itemGap;
-            width += widget.desiredSize().width() + margin.horizontal();
-            height = Math.max(height, widget.desiredSize().height() + margin.vertical());
-            count++;
-        }
-        if (count > 0 && !LayoutConstraints.isAuto(preferredWidth)) {
-            width = Math.max(width, preferredWidth);
-        }
-        width = Math.min(width, Math.max(0.0f, availableWidth));
-        return new GroupMeasure(width, height, count);
-    }
-
-    private static void arrangeGroup(List<Widget> widgets,
-                                     float slotX,
-                                     float slotY,
-                                     float slotWidth,
-                                     float slotHeight,
-                                     float itemGap,
-                                     float preferredWidth,
-                                     boolean alignEnd) {
-        if (slotWidth <= 0.0f) {
-            arrangeCollapsed(widgets, slotX, slotY);
-            return;
-        }
-        GroupMeasure measured = groupFromDesired(widgets, itemGap, LayoutConstraints.AUTO, Float.POSITIVE_INFINITY);
-        if (measured.count() == 0) return;
-
-        boolean singleExplicit = measured.count() == 1 && !LayoutConstraints.isAuto(preferredWidth);
-        float cursor = slotX;
-        if (alignEnd && !singleExplicit) {
-            cursor += Math.max(0.0f, slotWidth - measured.width());
-        }
-
-        for (Widget widget : widgets) {
-            if (widget.visibility() == Visibility.COLLAPSED) continue;
-            EdgeInsets margin = SlotLayout.marginOf(widget);
-            float availableForChild = Math.max(0.0f, slotWidth - margin.horizontal());
-            float childWidth = singleExplicit
-                    ? availableForChild
-                    : Math.min(availableForChild, widget.desiredSize().width());
-            float childHeight = Math.min(Math.max(0.0f, slotHeight - margin.vertical()), widget.desiredSize().height());
-            float childX = cursor + margin.left();
-            float childY = slotY + margin.top() + Math.max(0.0f, slotHeight - margin.vertical() - childHeight) * 0.5f;
-            dev.sixik.unigui.api.layout.LayoutStyle childStyle = SlotLayout.childStyleOf(widget);
-            childX += FlexSolver.relativeOffsetX(FlexStyleViews.of(childStyle), slotWidth);
-            childY += FlexSolver.relativeOffsetY(FlexStyleViews.of(childStyle), slotHeight);
-            widget.arrange(new MutableRect(childX, childY, childWidth, childHeight));
-            cursor += childWidth + margin.horizontal() + itemGap;
-        }
-    }
-
-    private static void arrangeCollapsed(List<Widget> widgets, float x, float y) {
-        for (Widget widget : widgets) {
-            if (widget.visibility() != Visibility.COLLAPSED) {
-                widget.arrange(new MutableRect(x, y, 0.0f, 0.0f));
-            }
-        }
-    }
-
-    private static float subtractAvailable(float available, float amount) {
-        if (!Float.isFinite(available)) return Float.POSITIVE_INFINITY;
-        return Math.max(0.0f, available - Math.max(0.0f, amount));
-    }
-
-    private static float normalizeGap(float value, float fallback) {
-        return Float.isFinite(value) ? Math.max(0.0f, value) : fallback;
-    }
-
-    private static float normalizeSizeOrAuto(float value, float fallback) {
-        if (LayoutConstraints.isAuto(value)) return LayoutConstraints.AUTO;
-        if (Float.isFinite(value)) return Math.max(0.0f, value);
-        return fallback;
-    }
-
-    private static boolean bothAuto(float a, float b) {
-        return LayoutConstraints.isAuto(a) && LayoutConstraints.isAuto(b);
     }
 
     private record GroupMeasure(float width, float height, int count) {

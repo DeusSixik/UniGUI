@@ -1,38 +1,20 @@
 package dev.sixik.unigui.widgets.interaction;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
 import dev.sixik.unigui.api.core.FrameContext;
-import dev.sixik.unigui.api.event.Event;
-import dev.sixik.unigui.api.event.EventListener;
-import dev.sixik.unigui.api.event.EventPhase;
-import dev.sixik.unigui.api.event.EventSubscription;
-import dev.sixik.unigui.api.event.KeyPressedEvent;
-import dev.sixik.unigui.api.event.PointerEvent;
-import dev.sixik.unigui.api.event.PointerEnteredEvent;
-import dev.sixik.unigui.api.event.PointerExitedEvent;
-import dev.sixik.unigui.api.event.PointerMovedEvent;
-import dev.sixik.unigui.api.event.PointerPressedEvent;
-import dev.sixik.unigui.api.event.SearchChangedEvent;
-import dev.sixik.unigui.api.event.SearchSubmittedEvent;
+import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.MouseCursor;
 import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
-import dev.sixik.unigui.impl.text.TextEngine;
+import dev.sixik.unigui.api.style.Style;
 import dev.sixik.unigui.api.style.StyleAnimationIds;
 import dev.sixik.unigui.api.style.StyleIds;
-import dev.sixik.unigui.api.style.Style;
+import dev.sixik.unigui.impl.text.TextEngine;
 import dev.sixik.unigui.widgets.WidgetStyles;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
 
 @AiDoc(
         summary = "Search input box with icon, clear button, and debounced query dispatch.",
@@ -61,18 +43,6 @@ import dev.sixik.unigui.widgets.WidgetStyles;
 @XamlWidget("SearchField")
 public class SearchField extends TextInput {
     public static final String STYLE_TYPE = StyleIds.Widget.SEARCH_FIELD;
-
-    public static final class AnimationEvents {
-        public static final String ON_SEARCH_CHANGED = StyleAnimationIds.Event.ON_SEARCH_CHANGED;
-        public static final String ON_SEARCH_SUBMITTED = StyleAnimationIds.Event.ON_SEARCH_SUBMITTED;
-        public static final String ON_TEXT_CHANGED = StyleAnimationIds.Event.ON_TEXT_CHANGED;
-        public static final String ON_SUBMIT = StyleAnimationIds.Event.ON_SUBMIT;
-        public static final java.util.List<String> ALL = StyleAnimationIds.Event.SEARCH_FIELD;
-
-        private AnimationEvents() {
-        }
-    }
-
     private static final float CLEAR_ZONE_WIDTH = 14.0f;
     private float searchChangeDebounceSeconds = 0.25f;
     private float searchChangeRemainingSeconds;
@@ -80,13 +50,17 @@ public class SearchField extends TextInput {
     private String pendingSearchQuery = "";
     private boolean searchChangePending;
     private boolean clearButtonHovered;
-
     public SearchField() {
         applyComponentStyleDefaults(WidgetStyles.TextInput.DEFAULT_CHROME);
         placeholder("Search...");
         lastEmittedSearchQuery = text();
         pendingSearchQuery = text();
         onTextChanged(event -> scheduleSearchChanged(event.newText()));
+    }
+
+    public SearchField(String query) {
+        this();
+        text(query);
     }
 
     /**
@@ -97,11 +71,6 @@ public class SearchField extends TextInput {
     @Override
     protected Style defaultStyle() {
         return WidgetStyles.TextInput.DEFAULT_CHROME;
-    }
-
-    public SearchField(String query) {
-        this();
-        text(query);
     }
 
     public EventSubscription onSearchSubmitted(EventListener<? super SearchSubmittedEvent> listener) {
@@ -267,10 +236,10 @@ public class SearchField extends TextInput {
      * <p>Глиф не зависит от шрифта и центрируется в зоне очистки; цвет —
      * текст (в hover) или плейсхолдер, как раньше у буквы.</p>
      *
-     * @param draw draw scope
-     * @param x X зоны глифа
-     * @param y Y зоны глифа
-     * @param width ширина зоны глифа
+     * @param draw   draw scope
+     * @param x      X зоны глифа
+     * @param y      Y зоны глифа
+     * @param width  ширина зоны глифа
      * @param height высота зоны глифа
      */
     private void renderClearGlyph(DrawScope draw, float x, float y, float width, float height) {
@@ -334,5 +303,16 @@ public class SearchField extends TextInput {
         searchChangePending = false;
         searchChangeRemainingSeconds = 0.0f;
         emit(new SearchChangedEvent(this, oldQuery, lastEmittedSearchQuery));
+    }
+
+    public static final class AnimationEvents {
+        public static final String ON_SEARCH_CHANGED = StyleAnimationIds.Event.ON_SEARCH_CHANGED;
+        public static final String ON_SEARCH_SUBMITTED = StyleAnimationIds.Event.ON_SEARCH_SUBMITTED;
+        public static final String ON_TEXT_CHANGED = StyleAnimationIds.Event.ON_TEXT_CHANGED;
+        public static final String ON_SUBMIT = StyleAnimationIds.Event.ON_SUBMIT;
+        public static final java.util.List<String> ALL = StyleAnimationIds.Event.SEARCH_FIELD;
+
+        private AnimationEvents() {
+        }
     }
 }

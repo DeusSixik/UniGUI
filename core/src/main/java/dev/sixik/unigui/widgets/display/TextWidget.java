@@ -697,12 +697,21 @@ public class TextWidget extends WidgetBase {
 
     @Override
     public LayoutSize minContentSize() {
+        return minContentSize(1.0f);
+    }
+
+    @Override
+    public LayoutSize minContentSize(LayoutContext context) {
+        return minContentSize(context == null ? 1.0f : context.scale());
+    }
+
+    private LayoutSize minContentSize(float scale) {
         if (visibility() == Visibility.COLLAPSED || text.isEmpty()) {
             return LayoutSize.ZERO;
         }
         EdgeInsets padding = layoutStyle().padding();
         float minWidth = TextEngine.minContentWidth(effectiveRichText()) + padding.horizontal();
-        float height = measuredTextHeight(new LayoutContext(minWidth, Float.POSITIVE_INFINITY))
+        float height = measuredTextHeight(new LayoutContext(minWidth, Float.POSITIVE_INFINITY, scale))
                 + padding.vertical();
         return LayoutSize.of(minWidth, height);
     }

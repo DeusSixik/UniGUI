@@ -1,15 +1,7 @@
 package dev.sixik.unigui.widgets.navigation;
 
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.text.RichText;
 
 import java.util.Objects;
@@ -43,13 +35,13 @@ public final class BreadcrumbItem {
     private String value;
     private boolean enabled = true;
 
-        @AiDoc(summary = "Constructs an empty BreadcrumbItem.")
+    @AiDoc(summary = "Constructs an empty BreadcrumbItem.")
     @WikiMethod(summary = "<key:breadcrumb.item.method.ctorDefault>")
     public BreadcrumbItem() {
         this("");
     }
 
-        @AiDoc(summary = "Constructs a BreadcrumbItem with a plain text label.")
+    @AiDoc(summary = "Constructs a BreadcrumbItem with a plain text label.")
     @WikiMethod(summary = "<key:breadcrumb.item.method.ctorText>")
     public BreadcrumbItem(
             @WikiParameter(description = "<key:breadcrumb.item.param.text>")
@@ -60,7 +52,7 @@ public final class BreadcrumbItem {
         this.value = this.text;
     }
 
-        @AiDoc(summary = "Constructs a BreadcrumbItem with a RichText formatted label.")
+    @AiDoc(summary = "Constructs a BreadcrumbItem with a RichText formatted label.")
     @WikiMethod(summary = "<key:breadcrumb.item.method.ctorRich>")
     public BreadcrumbItem(
             @WikiParameter(description = "<key:breadcrumb.item.param.text>")
@@ -71,14 +63,18 @@ public final class BreadcrumbItem {
         this.value = this.text;
     }
 
-        @AiDoc(summary = "Returns the plain text label.")
+    private static String normalize(String value) {
+        return value == null ? "" : value;
+    }
+
+    @AiDoc(summary = "Returns the plain text label.")
     @WikiMethod(summary = "<key:breadcrumb.item.method.textGet>")
     @WikiReturn("<key:breadcrumb.item.return.text>")
     public String text() {
         return text;
     }
 
-        @AiDoc(summary = "Sets the plain text label.")
+    @AiDoc(summary = "Sets the plain text label.")
     @WikiMethod(summary = "<key:breadcrumb.item.method.textSet>")
     @WikiReturn("<key:breadcrumb.item.return.this>")
     public BreadcrumbItem text(
@@ -93,14 +89,14 @@ public final class BreadcrumbItem {
         return this;
     }
 
-        @AiDoc(summary = "Returns the RichText formatted label.")
+    @AiDoc(summary = "Returns the RichText formatted label.")
     @WikiMethod(summary = "<key:breadcrumb.item.method.richTextGet>")
     @WikiReturn("<key:breadcrumb.item.return.richText>")
     public RichText richText() {
         return richText;
     }
 
-        @AiDoc(summary = "Sets the RichText formatted label.")
+    @AiDoc(summary = "Sets the RichText formatted label.")
     @WikiMethod(summary = "<key:breadcrumb.item.method.richTextSet>")
     @WikiReturn("<key:breadcrumb.item.return.this>")
     public BreadcrumbItem richText(
@@ -115,14 +111,14 @@ public final class BreadcrumbItem {
         return this;
     }
 
-        @AiDoc(summary = "Returns the associated data payload or route string.")
+    @AiDoc(summary = "Returns the associated data payload or route string.")
     @WikiMethod(summary = "<key:breadcrumb.item.method.valueGet>")
     @WikiReturn("<key:breadcrumb.item.return.value>")
     public String value() {
         return value;
     }
 
-        @AiDoc(summary = "Sets the associated data payload or route string.")
+    @AiDoc(summary = "Sets the associated data payload or route string.")
     @WikiMethod(summary = "<key:breadcrumb.item.method.valueSet>")
     @WikiReturn("<key:breadcrumb.item.return.this>")
     public BreadcrumbItem value(
@@ -133,14 +129,14 @@ public final class BreadcrumbItem {
         return this;
     }
 
-        @AiDoc(summary = "Returns true if this item is interactive.")
+    @AiDoc(summary = "Returns true if this item is interactive.")
     @WikiMethod(summary = "<key:breadcrumb.item.method.enabledGet>")
     @WikiReturn("<key:breadcrumb.item.return.enabled>")
     public boolean enabled() {
         return enabled;
     }
 
-        @AiDoc(summary = "Sets whether this item is interactive.")
+    @AiDoc(summary = "Sets whether this item is interactive.")
     @WikiMethod(summary = "<key:breadcrumb.item.method.enabledSet>")
     @WikiReturn("<key:breadcrumb.item.return.this>")
     public BreadcrumbItem enabled(
@@ -169,9 +165,5 @@ public final class BreadcrumbItem {
     @Override
     public int hashCode() {
         return Objects.hash(text, richText, value, enabled);
-    }
-
-    private static String normalize(String value) {
-        return value == null ? "" : value;
     }
 }

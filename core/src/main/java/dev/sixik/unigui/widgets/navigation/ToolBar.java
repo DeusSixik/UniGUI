@@ -1,23 +1,14 @@
 package dev.sixik.unigui.widgets.navigation;
 
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
 import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.editor.CommandManager;
 import dev.sixik.unigui.api.editor.EditorCommand;
 import dev.sixik.unigui.api.event.EventSubscription;
 import dev.sixik.unigui.api.layout.Overflow;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.ControlMetrics;
-import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.containers.LinearBox;
 import dev.sixik.unigui.widgets.core.Orientation;
@@ -25,12 +16,15 @@ import dev.sixik.unigui.widgets.display.Separator;
 import dev.sixik.unigui.widgets.interaction.IconButton;
 import dev.sixik.unigui.widgets.interaction.ToggleToolButton;
 import dev.sixik.unigui.widgets.interaction.ToolButton;
+import dev.sixik.unigui.xaml.XamlWidget;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 import java.util.List;
 import java.util.Optional;
 
-/** Compact command toolbar with grouped buttons, separators and right-aligned regions. */
+/**
+ * Compact command toolbar with grouped buttons, separators and right-aligned regions.
+ */
 @AiDoc(summary = "Compact command toolbar with grouped buttons, separators, and command manager integration.")
 @WikiPage(
         title = "ToolBar",
@@ -60,7 +54,7 @@ public final class ToolBar extends LinearBox {
     private CommandManager commandManager = new CommandManager();
     private EventSubscription commandSubscription;
 
-        @AiDoc(summary = "Constructs a horizontal ToolBar instance with default 22px height and spacing.")
+    @AiDoc(summary = "Constructs a horizontal ToolBar instance with default 22px height and spacing.")
     @WikiMethod(summary = "<key:tool.bar.method.ctorDefault>")
     public ToolBar() {
         super(Orientation.HORIZONTAL);
@@ -69,14 +63,14 @@ public final class ToolBar extends LinearBox {
         subscribeToCommandManager();
     }
 
-        @AiDoc(summary = "Returns the CommandManager associated with this toolbar.")
+    @AiDoc(summary = "Returns the CommandManager associated with this toolbar.")
     @WikiMethod(summary = "<key:tool.bar.method.commandManagerGet>")
     @WikiReturn("<key:tool.bar.return.commandManager>")
     public CommandManager commandManager() {
         return commandManager;
     }
 
-        @AiDoc(summary = "Sets the CommandManager used by toolbar command buttons.")
+    @AiDoc(summary = "Sets the CommandManager used by toolbar command buttons.")
     @WikiMethod(summary = "<key:tool.bar.method.commandManagerSet>")
     @WikiReturn("<key:tool.bar.return.self>")
     public ToolBar commandManager(@WikiParameter(name = "commandManager", description = "<key:tool.bar.param.commandManager>") CommandManager commandManager) {
@@ -89,14 +83,14 @@ public final class ToolBar extends LinearBox {
         return this;
     }
 
-        @AiDoc(summary = "Adds a command button by ID using text-only display mode.")
+    @AiDoc(summary = "Adds a command button by ID using text-only display mode.")
     @WikiMethod(summary = "<key:tool.bar.method.commandId>")
     @WikiReturn("<key:tool.bar.return.toolButton>")
     public ToolButton command(@WikiParameter(name = "commandId", description = "<key:tool.bar.param.commandId>") String commandId) {
         return command(commandId, "", ToolButton.DisplayMode.TEXT_ONLY);
     }
 
-        @AiDoc(summary = "Adds a command button with command ID, icon, and display mode.")
+    @AiDoc(summary = "Adds a command button with command ID, icon, and display mode.")
     @WikiMethod(summary = "<key:tool.bar.method.commandFull>")
     @WikiReturn("<key:tool.bar.return.toolButton>")
     public ToolButton command(@WikiParameter(name = "commandId", description = "<key:tool.bar.param.commandId>") String commandId, @WikiParameter(name = "icon", description = "<key:tool.bar.param.icon>") String icon, @WikiParameter(name = "displayMode", description = "<key:tool.bar.param.displayMode>") ToolButton.DisplayMode displayMode) {
@@ -106,7 +100,7 @@ public final class ToolBar extends LinearBox {
         return button;
     }
 
-        @AiDoc(summary = "Adds an icon-only command button bound to the command manager.")
+    @AiDoc(summary = "Adds an icon-only command button bound to the command manager.")
     @WikiMethod(summary = "<key:tool.bar.method.iconCommand>")
     @WikiReturn("<key:tool.bar.return.iconButton>")
     public IconButton iconCommand(@WikiParameter(name = "commandId", description = "<key:tool.bar.param.commandId>") String commandId, @WikiParameter(name = "icon", description = "<key:tool.bar.param.icon>") String icon) {
@@ -116,7 +110,7 @@ public final class ToolBar extends LinearBox {
         return button;
     }
 
-        @AiDoc(summary = "Adds a toggleable tool button bound to a command.")
+    @AiDoc(summary = "Adds a toggleable tool button bound to a command.")
     @WikiMethod(summary = "<key:tool.bar.method.toggleCommand>")
     @WikiReturn("<key:tool.bar.return.toggleToolButton>")
     public ToggleToolButton toggleCommand(@WikiParameter(name = "commandId", description = "<key:tool.bar.param.commandId>") String commandId, @WikiParameter(name = "icon", description = "<key:tool.bar.param.icon>") String icon, @WikiParameter(name = "displayMode", description = "<key:tool.bar.param.displayMode>") ToolButton.DisplayMode displayMode) {
@@ -126,7 +120,7 @@ public final class ToolBar extends LinearBox {
         return button;
     }
 
-        @AiDoc(summary = "Adds a ToolButton to the toolbar and binds it to the command manager if configured.")
+    @AiDoc(summary = "Adds a ToolButton to the toolbar and binds it to the command manager if configured.")
     @WikiMethod(summary = "<key:tool.bar.method.button>")
     @WikiReturn("<key:tool.bar.return.self>")
     public ToolBar button(@WikiParameter(name = "button", description = "<key:tool.bar.param.button>") ToolButton button) {
@@ -143,7 +137,7 @@ public final class ToolBar extends LinearBox {
         return this;
     }
 
-        @AiDoc(summary = "Appends a vertical separator dividing button groups.")
+    @AiDoc(summary = "Appends a vertical separator dividing button groups.")
     @WikiMethod(summary = "<key:tool.bar.method.separator>")
     @WikiReturn("<key:tool.bar.return.self>")
     public ToolBar separator() {
@@ -154,7 +148,7 @@ public final class ToolBar extends LinearBox {
         return this;
     }
 
-        @AiDoc(summary = "Appends a flexible expanding spacer pushing trailing buttons to the right.")
+    @AiDoc(summary = "Appends a flexible expanding spacer pushing trailing buttons to the right.")
     @WikiMethod(summary = "<key:tool.bar.method.spacer>")
     @WikiReturn("<key:tool.bar.return.self>")
     public ToolBar spacer() {
@@ -165,7 +159,7 @@ public final class ToolBar extends LinearBox {
         return this;
     }
 
-        @AiDoc(summary = "Appends an arbitrary custom widget to the toolbar.")
+    @AiDoc(summary = "Appends an arbitrary custom widget to the toolbar.")
     @WikiMethod(summary = "<key:tool.bar.method.widget>")
     @WikiReturn("<key:tool.bar.return.self>")
     public ToolBar widget(@WikiParameter(name = "widget", description = "<key:tool.bar.param.widget>") Widget widget) {
@@ -174,7 +168,7 @@ public final class ToolBar extends LinearBox {
         return this;
     }
 
-        @AiDoc(summary = "Refreshes labels, enabled state, and checked state for all command buttons.")
+    @AiDoc(summary = "Refreshes labels, enabled state, and checked state for all command buttons.")
     @WikiMethod(summary = "<key:tool.bar.method.refreshCommandButtons>")
     @WikiReturn("<key:tool.bar.return.self>")
     public ToolBar refreshCommandButtons() {

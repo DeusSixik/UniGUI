@@ -1,17 +1,9 @@
 package dev.sixik.unigui.widgets.containers;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiSection;
-
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.UIContext;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.event.Event;
 import dev.sixik.unigui.api.event.EventPhase;
 import dev.sixik.unigui.api.event.ScrollEvent;
@@ -24,13 +16,12 @@ import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
-import dev.sixik.unigui.impl.layout.v3.LayoutV3ScrollAdapter;
+import dev.sixik.unigui.impl.layout.engine.ScrollLayoutAdapter;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.interaction.ScrollBar;
-
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 import java.util.Collections;
@@ -112,6 +103,7 @@ public class ScrollView extends WidgetBase {
      * Ширина, с которой контент был измерен в последний раз; {@code NaN}, если ширина не ограничивалась.
      */
     private float measuredForWidth = Float.NaN;
+    private float measuredScale = 1.0f;
     private float scrollX;
     private float scrollY;
     private float scrollStep = 16.0f;
@@ -171,6 +163,10 @@ public class ScrollView extends WidgetBase {
     public ScrollView(Widget content) {
         this();
         content(content);
+    }
+
+    private static float clamp(float value, float min, float max) {
+        return Math.max(min, Math.min(max, value));
     }
 
     /**
@@ -658,7 +654,8 @@ public class ScrollView extends WidgetBase {
             return;
         }
         if (content != null) {
-            LayoutV3ScrollAdapter.Extent extent = LayoutV3ScrollAdapter.measureContent(
+            measuredScale = context == null ? 1.0f : context.scale();
+            ScrollLayoutAdapter.Extent extent = ScrollLayoutAdapter.measureContent(
                     content,
                     context,
                     horizontalScrollingEnabled(),
@@ -837,9 +834,9 @@ public class ScrollView extends WidgetBase {
         if (content == null || horizontalScrollingEnabled()) return;
         float width = viewportWidth();
         if (width <= 0.0f || Math.abs(width - measuredForWidth) < 0.5f) return;
-        LayoutV3ScrollAdapter.Extent extent = LayoutV3ScrollAdapter.measureContent(
+        ScrollLayoutAdapter.Extent extent = ScrollLayoutAdapter.measureContent(
                 content,
-                new LayoutContext(width, Math.max(0.0f, layoutBounds().height())),
+                new LayoutContext(width, Math.max(0.0f, layoutBounds().height()), measuredScale),
                 false,
                 verticalScrollingEnabled());
         measuredContentWidth = extent.contentWidth();
@@ -1064,9 +1061,5 @@ public class ScrollView extends WidgetBase {
 
     private void markChildrenViewDirty() {
         childrenViewDirty = true;
-    }
-
-    private static float clamp(float value, float min, float max) {
-        return Math.max(min, Math.min(max, value));
     }
 }

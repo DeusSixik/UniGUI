@@ -27,8 +27,23 @@ public final class ShaderSource {
     private final String vertexSource;
     private final String fragmentSource;
     private final int intId;
+    /**
+     * Значения юниформ, которые бэкенд ставит до значений из команды отрисовки.
+     */
+    private final ShaderUniforms defaults;
+    /**
+     * Что рисовать, если этот шейдер не собрался на видеокарте.
+     */
+    private final ShaderSource fallback;
 
     private ShaderSource(String id, String vertexSource, String fragmentSource) {
+        this(id, vertexSource, fragmentSource, null, null);
+    }
+
+    private ShaderSource(String id, String vertexSource, String fragmentSource, ShaderUniforms defaults,
+                         ShaderSource fallback) {
+        this.defaults = defaults == null ? ShaderUniforms.empty() : defaults.copy();
+        this.fallback = fallback;
         this.id = normalizeId(id);
         this.vertexSource = emptyToNull(vertexSource);
         this.fragmentSource = Objects.requireNonNull(fragmentSource, "fragmentSource");
@@ -140,9 +155,45 @@ public final class ShaderSource {
     }
 
     /**
+     * Значения юниформ по умолчанию: бэкенд ставит их до значений из команды отрисовки, поэтому виджет задаёт только
+     * то, что хочет изменить. Нужны шейдерам из графа: у параметра там есть значение по умолчанию, а GL сам ставит 0.
+     *
+     * @return значения; не изменяйте их
+     */
+    public ShaderUniforms defaults() {
+        return defaults;
+    }
+
+    /**
+     * @param values значения юниформ по умолчанию
+     * @return копия источника с этими значениями; ключ программы {@link #intId()} не меняется
+     */
+    public ShaderSource withDefaults(ShaderUniforms values) {
+        return new ShaderSource(id, vertexSource, fragmentSource, values, fallback);
+    }
+
+    /**
+     * Запасной шейдер: бэкенд рисует его, если этот не собрался на видеокарте (например, видеокарта не знает
+     * {@code #version 330}). Обычно это заливка одним цветом.
+     *
+     * @return запасной шейдер или {@code null}
+     */
+    public ShaderSource fallback() {
+        return fallback;
+    }
+
+    /**
+     * @param source запасной шейдер или {@code null}
+     * @return копия источника с этим запасным шейдером; ключ программы {@link #intId()} не меняется
+     */
+    public ShaderSource withFallback(ShaderSource source) {
+        return new ShaderSource(id, vertexSource, fragmentSource, defaults, source == this ? null : source);
+    }
+
+    /**
      * @return independent copy of the source
      */
     public ShaderSource copy() {
-        return new ShaderSource(id, vertexSource, fragmentSource);
+        return new ShaderSource(id, vertexSource, fragmentSource, defaults, fallback);
     }
 }

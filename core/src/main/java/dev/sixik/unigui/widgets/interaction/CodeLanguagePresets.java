@@ -1,17 +1,15 @@
 package dev.sixik.unigui.widgets.interaction;
 
-import dev.sixik.unigui.api.math.MutableColor;
-
-import java.util.List;
 import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
 import dev.sixik.unigui.api.docs.WikiMethod;
 import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
 import dev.sixik.unigui.api.docs.WikiSection;
 
-/** Built-in tokenizer presets for {@link CodeEditor}. */
+import java.util.List;
+
+/**
+ * Built-in tokenizer presets for {@link CodeEditor}.
+ */
 @AiDoc(
         summary = "Factory registry supplying tokenizers and validators for language presets.",
         purpose = "Provides static helper methods to apply preconfigured language presets to CodeEditor.",
@@ -34,8 +32,6 @@ import dev.sixik.unigui.api.docs.WikiSection;
         markdown = "<key:code.language.presets.section.overview.body>",
         order = 10)
 public final class CodeLanguagePresets {
-    private static final XamlTokenizer XAML_TOKENIZER = new XamlTokenizer();
-
     /*
      * Виды токенов XAML. Цвета берёт тема редактора (CodeTheme), поэтому здесь только виды.
      */
@@ -46,6 +42,7 @@ public final class CodeLanguagePresets {
     static final TokenStyle XAML_COMMENT = TokenStyle.COMMENT;
     static final TokenStyle XAML_ENTITY = TokenStyle.ENTITY;
     static final TokenStyle XAML_EQUALS = TokenStyle.OPERATOR;
+    private static final XamlTokenizer XAML_TOKENIZER = new XamlTokenizer();
 
     private CodeLanguagePresets() {
     }
@@ -70,6 +67,39 @@ public final class CodeLanguagePresets {
         return XAML_TOKENIZER;
     }
 
+    private static int entityEnd(String text, int start) {
+        int i = start + 1;
+        while (i < text.length()) {
+            char c = text.charAt(i);
+            if (c == ';') return i + 1;
+            if (Character.isWhitespace(c) || c == '<' || c == '>' || c == '&' || c == '"' || c == '\'') return -1;
+            i++;
+        }
+        return -1;
+    }
+
+    private static int readName(String text, int start) {
+        int i = start;
+        while (i < text.length()) {
+            int codePoint = text.codePointAt(i);
+            if (!isNameCodePoint(codePoint)) break;
+            i += Character.charCount(codePoint);
+        }
+        return i;
+    }
+
+    private static boolean isNameCodePoint(int codePoint) {
+        return Character.isLetterOrDigit(codePoint)
+                || codePoint == '_'
+                || codePoint == '-'
+                || codePoint == '.'
+                || codePoint == ':';
+    }
+
+    private static boolean startsWith(String text, int index, String needle) {
+        return index >= 0 && index + needle.length() <= text.length() && text.startsWith(needle, index);
+    }
+
     /**
      * Построчный токенизатор XAML. Состояние между строками: режим (обычный текст, комментарий, CDATA, тег,
      * значение атрибута в двойных или одинарных кавычках) и для тега — признаки processing instruction и
@@ -86,6 +116,79 @@ public final class CodeLanguagePresets {
         private static final int MODE_MASK = 0xFF;
         private static final int PROCESSING_INSTRUCTION = 1 << 8;
         private static final int EXPECT_ELEMENT_NAME = 1 << 9;
+
+        /**
+         * Разбирает тег от {@code index}. Возвращает индекс после закрывающей скобки или, если строка кончилась
+         * внутри тега, {@code -(state + 1)}.
+         */
+        private static int tokenizeTag(String line, int index, TokenSink sink,
+                                       boolean processingInstruction, boolean expectElementName) {
+            int i = index;
+            int length = line.length();
+            while (i < length) {
+                char c = line.charAt(i);
+                if (processingInstruction && startsWith(line, i, "?>")) {
+                    emit(sink, i, i + 2, XAML_TAG_PUNCTUATION);
+                    return i + 2;
+                }
+                if (!processingInstruction && startsWith(line, i, "/>")) {
+                    emit(sink, i, i + 2, XAML_TAG_PUNCTUATION);
+                    return i + 2;
+                }
+                if (c == '>') {
+                    emit(sink, i, i + 1, XAML_TAG_PUNCTUATION);
+                    return i + 1;
+                }
+                if (Character.isWhitespace(c)) {
+                    i++;
+                    continue;
+                }
+                if (c == '=') {
+                    emit(sink, i, i + 1, XAML_EQUALS);
+                    i++;
+                    continue;
+                }
+                if (c == '\'' || c == '"') {
+                    int close = line.indexOf(c, i + 1);
+                    if (close < 0) {
+                        emit(sink, i, length, XAML_ATTRIBUTE_VALUE);
+                        int mode = c == '"' ? TAG_DOUBLE_QUOTE : TAG_SINGLE_QUOTE;
+                        return -(tagState(mode, processingInstruction, expectElementName) + 1);
+                    }
+                    emit(sink, i, close + 1, XAML_ATTRIBUTE_VALUE);
+                    i = close + 1;
+                    continue;
+                }
+                if (c == '&') {
+                    int entityEnd = entityEnd(line, i);
+                    if (entityEnd > i) {
+                        emit(sink, i, entityEnd, XAML_ENTITY);
+                        i = entityEnd;
+                        continue;
+                    }
+                }
+                if (isNameCodePoint(c)) {
+                    int start = i;
+                    i = readName(line, i);
+                    emit(sink, start, i, expectElementName ? XAML_ELEMENT_NAME : XAML_ATTRIBUTE_NAME);
+                    expectElementName = false;
+                    continue;
+                }
+                emit(sink, i, i + 1, XAML_TAG_PUNCTUATION);
+                i++;
+            }
+            return -(tagState(TAG, processingInstruction, expectElementName) + 1);
+        }
+
+        private static int tagState(int mode, boolean processingInstruction, boolean expectElementName) {
+            return mode
+                    | (processingInstruction ? PROCESSING_INSTRUCTION : 0)
+                    | (expectElementName ? EXPECT_ELEMENT_NAME : 0);
+        }
+
+        private static void emit(TokenSink sink, int start, int end, TokenStyle style) {
+            if (end > start) sink.token(start, end, style);
+        }
 
         @Override
         public List<CodeToken> tokenize(CodeTokenizationContext context) {
@@ -188,111 +291,5 @@ public final class CodeLanguagePresets {
                 }
             }
         }
-
-        /**
-         * Разбирает тег от {@code index}. Возвращает индекс после закрывающей скобки или, если строка кончилась
-         * внутри тега, {@code -(state + 1)}.
-         */
-        private static int tokenizeTag(String line, int index, TokenSink sink,
-                                       boolean processingInstruction, boolean expectElementName) {
-            int i = index;
-            int length = line.length();
-            while (i < length) {
-                char c = line.charAt(i);
-                if (processingInstruction && startsWith(line, i, "?>")) {
-                    emit(sink, i, i + 2, XAML_TAG_PUNCTUATION);
-                    return i + 2;
-                }
-                if (!processingInstruction && startsWith(line, i, "/>")) {
-                    emit(sink, i, i + 2, XAML_TAG_PUNCTUATION);
-                    return i + 2;
-                }
-                if (c == '>') {
-                    emit(sink, i, i + 1, XAML_TAG_PUNCTUATION);
-                    return i + 1;
-                }
-                if (Character.isWhitespace(c)) {
-                    i++;
-                    continue;
-                }
-                if (c == '=') {
-                    emit(sink, i, i + 1, XAML_EQUALS);
-                    i++;
-                    continue;
-                }
-                if (c == '\'' || c == '"') {
-                    int close = line.indexOf(c, i + 1);
-                    if (close < 0) {
-                        emit(sink, i, length, XAML_ATTRIBUTE_VALUE);
-                        int mode = c == '"' ? TAG_DOUBLE_QUOTE : TAG_SINGLE_QUOTE;
-                        return -(tagState(mode, processingInstruction, expectElementName) + 1);
-                    }
-                    emit(sink, i, close + 1, XAML_ATTRIBUTE_VALUE);
-                    i = close + 1;
-                    continue;
-                }
-                if (c == '&') {
-                    int entityEnd = entityEnd(line, i);
-                    if (entityEnd > i) {
-                        emit(sink, i, entityEnd, XAML_ENTITY);
-                        i = entityEnd;
-                        continue;
-                    }
-                }
-                if (isNameCodePoint(c)) {
-                    int start = i;
-                    i = readName(line, i);
-                    emit(sink, start, i, expectElementName ? XAML_ELEMENT_NAME : XAML_ATTRIBUTE_NAME);
-                    expectElementName = false;
-                    continue;
-                }
-                emit(sink, i, i + 1, XAML_TAG_PUNCTUATION);
-                i++;
-            }
-            return -(tagState(TAG, processingInstruction, expectElementName) + 1);
-        }
-
-        private static int tagState(int mode, boolean processingInstruction, boolean expectElementName) {
-            return mode
-                    | (processingInstruction ? PROCESSING_INSTRUCTION : 0)
-                    | (expectElementName ? EXPECT_ELEMENT_NAME : 0);
-        }
-
-        private static void emit(TokenSink sink, int start, int end, TokenStyle style) {
-            if (end > start) sink.token(start, end, style);
-        }
-    }
-
-    private static int entityEnd(String text, int start) {
-        int i = start + 1;
-        while (i < text.length()) {
-            char c = text.charAt(i);
-            if (c == ';') return i + 1;
-            if (Character.isWhitespace(c) || c == '<' || c == '>' || c == '&' || c == '"' || c == '\'') return -1;
-            i++;
-        }
-        return -1;
-    }
-
-    private static int readName(String text, int start) {
-        int i = start;
-        while (i < text.length()) {
-            int codePoint = text.codePointAt(i);
-            if (!isNameCodePoint(codePoint)) break;
-            i += Character.charCount(codePoint);
-        }
-        return i;
-    }
-
-    private static boolean isNameCodePoint(int codePoint) {
-        return Character.isLetterOrDigit(codePoint)
-                || codePoint == '_'
-                || codePoint == '-'
-                || codePoint == '.'
-                || codePoint == ':';
-    }
-
-    private static boolean startsWith(String text, int index, String needle) {
-        return index >= 0 && index + needle.length() <= text.length() && text.startsWith(needle, index);
     }
 }

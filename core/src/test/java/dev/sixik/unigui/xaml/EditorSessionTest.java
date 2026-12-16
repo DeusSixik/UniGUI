@@ -1,5 +1,8 @@
 package dev.sixik.unigui.xaml;
 
+import dev.sixik.unigui.xaml.edit.DocumentSource;
+import dev.sixik.unigui.xaml.UiDiagnostic;
+import dev.sixik.unigui.xaml.text.XamlText;
 import dev.sixik.unigui.xaml.edit.*;
 import dev.sixik.unigui.xaml.format.XamlFormat;
 import dev.sixik.unigui.xaml.load.XamlLoadException;
@@ -42,6 +45,32 @@ final class EditorSessionTest {
 
         assertTrue(session.replaceText("<VBox><Button id=\"fixed\"/></VBox>"), "fixing the text recovers the document");
         assertTrue(session.diagnostics(EditorSession.Channel.PARSE).isEmpty());
+    }
+
+    @Test
+    void deferredTextIsSavedAtOnceAndParsedOnFlush() {
+        DocumentSource source = DocumentSource.memory("doc", "Doc", "<VBox/>");
+        EditorSession session = EditorSession.open(source);
+        session.deferText("<HBox/>");
+        assertEquals("VBox", session.document().root().type().local());
+        assertTrue(session.dirty());
+        assertTrue(session.save());
+        assertEquals("<HBox/>", source.readText());
+        assertTrue(session.flushText());
+        assertEquals("HBox", session.document().root().type().local());
+        session.deferText("<HBox>");
+        assertFalse(session.flushText());
+        assertFalse(session.flushText(), "the broken text stays broken");
+        assertEquals("HBox", session.document().root().type().local());
+    }
+
+    @Test
+    void problemsPointAtTheTextAfterVisualEdits() {
+        EditorSession session = EditorSession.create("<VBox><Label txet=\"a\"/></VBox>");
+        assertTrue(session.apply(Edits.addChild(session.document().root(), 0, UiNode.of("TextWidget").set("id", "first"))));
+        UiDiagnostic problem = session.diagnostics(EditorSession.Channel.VALIDATION).get(0);
+        int offset = XamlText.scan(session.text()).offset(problem.line(), problem.column());
+        assertTrue(session.text().startsWith("txet", offset), session.text());
     }
 
     @Test

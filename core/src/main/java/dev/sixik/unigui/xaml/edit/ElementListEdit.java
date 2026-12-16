@@ -29,7 +29,8 @@ public final class ElementListEdit {
      */
     public static List<UiContent> items(UiNode root, String owner, String member) {
         UiProperty property = find(root, owner, member).orElse(null);
-        if (property != null && property.value() instanceof UiValue.Elements elements) return elements.content();
+        if (property != null && property.value() instanceof UiValue.Elements matchedElements1)
+            return matchedElements1.content();
         return List.of();
     }
 
@@ -55,9 +56,16 @@ public final class ElementListEdit {
             return new Rejected(label, failure.getMessage());
         }
         UiProperty after = new UiProperty(before == null ? UiName.of(member) : before.name(),
-                before == null ? root.type() : before.owner(), new UiValue.Elements(items),
+                before == null ? ownerOf(root, owner) : before.owner(), new UiValue.Elements(items),
                 UiProperty.Form.ELEMENT, before == null ? null : before.location());
         return new Swap(root, label, before, after, check, mergeKey);
+    }
+
+    /**
+     * Имя владельца берётся из запроса: правку могут собрать до того, как корень получит нужный тип.
+     */
+    private static UiName ownerOf(UiNode root, String owner) {
+        return root.type().local().equals(owner) ? root.type() : UiName.of(root.type().namespace(), owner);
     }
 
     private static Optional<UiProperty> find(UiNode root, String owner, String member) {
@@ -111,27 +119,8 @@ public final class ElementListEdit {
         }
     }
 
-    private static final class Swap implements Edit {
-        private final UiNode root;
-        private final String label;
-        private final UiProperty before;
-        private final UiProperty after;
-        private final Check check;
-        private final String mergeKey;
-
-        private Swap(UiNode root, String label, UiProperty before, UiProperty after, Check check, String mergeKey) {
-            this.root = root;
-            this.label = label;
-            this.before = before;
-            this.after = after;
-            this.check = check;
-            this.mergeKey = mergeKey;
-        }
-
-        @Override
-        public String label() {
-            return label;
-        }
+    private record Swap(UiNode root, String label, UiProperty before, UiProperty after, Check check,
+                        String mergeKey) implements Edit {
 
         @Override
         public Optional<String> check(Schema schema) {

@@ -50,7 +50,7 @@ dependencies {
 
     // The published binary targets Java 21. Build the same release for the Java 17 core.
     tracySources "${rootProject.property('tracy_java_dependency')}:sources@jar"
-
+    
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
     testImplementation 'it.unimi.dsi:fastutil:7.1.0'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
@@ -65,7 +65,7 @@ tasks.withType(Test).configureEach {
 // never reach core's test classpath and core can declare its own test services.
 def demoDocuments = layout.buildDirectory.dir('generated/test-resources')
 def copyDemoDocuments = tasks.register('copyDemoDocuments', Copy) {
-    from rootProject.file('common/src/main/resources/assets/unigui/xml')
+    from rootProject.file('Minecraft/common/src/main/resources/assets/unigui/xml')
     into demoDocuments.map { it.dir('assets/unigui/xml') }
 }
 def relocateTracySources = tasks.register('relocateTracySources', Sync) {

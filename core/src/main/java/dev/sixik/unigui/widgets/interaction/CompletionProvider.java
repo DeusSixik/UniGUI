@@ -1,13 +1,11 @@
 package dev.sixik.unigui.widgets.interaction;
 
-import java.util.List;
 import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
 import dev.sixik.unigui.api.docs.WikiMethod;
 import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
 import dev.sixik.unigui.api.docs.WikiSection;
+
+import java.util.List;
 
 @FunctionalInterface
 @AiDoc(
@@ -37,4 +35,16 @@ public interface CompletionProvider {
             title = "<key:completion.provider.method.complete.title>",
             summary = "<key:completion.provider.method.complete.summary>")
     List<CompletionItem> complete(CompletionContext context);
+
+    /**
+     * Tells whether the list opens by itself after a character was typed. The default never does, so the list only
+     * opens with Ctrl+Space.
+     *
+     * @param context text with the character already inserted
+     * @param typed   typed character
+     * @return whether to open the list
+     */
+    default boolean triggers(CompletionContext context, char typed) {
+        return false;
+    }
 }

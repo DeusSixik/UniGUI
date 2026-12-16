@@ -23,8 +23,10 @@ import dev.sixik.unigui.impl.event.FastEventEmitter;
 import dev.sixik.unigui.impl.render.DefaultRenderContext;
 import dev.sixik.unigui.xaml.UiDiagnostic;
 import dev.sixik.unigui.xaml.XamlProperty;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
+import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 
 import java.util.*;
 import java.util.function.Consumer;
@@ -116,7 +118,7 @@ public abstract class WidgetBase implements Widget {
      * Хранит подписки и отправку событий, связанных с жизненным циклом и вводом виджета.
      */
     private final FastEventEmitter events = new FastEventEmitter();
-    private final Map<BindingData<?>, SignalSubscription> bindings = new HashMap<>();
+    private final Map<BindingData<?>, SignalSubscription> bindings = new Object2ObjectOpenHashMap<>();
     /**
      * Единый реестр всех активных анимаций виджета.
      */
@@ -132,8 +134,8 @@ public abstract class WidgetBase implements Widget {
     /**
      * Хранит локальные стили, переопределяющие оформление для конкретных типов виджетов.
      */
-    private final Map<String, Style> localStyles = new HashMap<>();
-    private final LinkedHashSet<String> styleClasses = new LinkedHashSet<>();
+    private final Map<String, Style> localStyles = new Object2ObjectOpenHashMap<>();
+    private final ObjectLinkedOpenHashSet<String> styleClasses = new ObjectLinkedOpenHashSet<>();
     /**
      * Единственный custom renderer виджета. {@code null} означает стандартный визуал.
      * Custom renderer полностью заменяет стандартный визуал (фон плюс контент).
@@ -215,6 +217,10 @@ public abstract class WidgetBase implements Widget {
      */
     private float measureCacheHeight = Float.NaN;
     /**
+     * Ключ measure-кэша: scale последнего измерения.
+     */
+    private float measureCacheScale = Float.NaN;
+    /**
      * Счётчики используются тестами и профилированием конкретного виджета.
      */
     private long measureCacheHits;
@@ -280,14 +286,15 @@ public abstract class WidgetBase implements Widget {
     /**
      * Флаг защищает синхронизацию layout-настроек от рекурсивных обновлений.
      */
-    private boolean syncingLayoutStyle;    /**
-     * Хранит изменяемые layout-настройки виджета и сообщает об их изменениях.
-     */
-    private final LayoutStyle layoutStyle = new LayoutStyle(this::onLayoutStyleChanged);
+    private boolean syncingLayoutStyle;
     /**
      * Хранит режим видимости, определяющий участие виджета в layout, вводе и render-проходе.
      */
     private Visibility visibility = Visibility.VISIBLE;
+    /**
+     * Хранит изменяемые layout-настройки виджета и сообщает об их изменениях.
+     */
+    private final LayoutStyle layoutStyle = new LayoutStyle(this::onLayoutStyleChanged);
     /**
      * Флаг показывает, доступен ли виджет для взаимодействия пользователя.
      */
@@ -323,6 +330,7 @@ public abstract class WidgetBase implements Widget {
     private String styleId = "";
     private MutableStyle inlineStyle;
     private List<UiDiagnostic> styleDiagnostics = List.of();
+
     /**
      * Создаёт экземпляр {@code WidgetBase} и подготавливает начальное состояние виджета.
      */
@@ -380,7 +388,7 @@ public abstract class WidgetBase implements Widget {
     }
 
     private static String normalizeStyleClass(String value) {
-        return value == null ? "" : value.trim().toLowerCase(java.util.Locale.ROOT);
+        return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
     }
 
     /**
@@ -632,7 +640,7 @@ public abstract class WidgetBase implements Widget {
         StyleTextParseResult result = StyleTextParser.parseEditor(normalized);
         mutableInlineStyle().putAll(result.style());
         if (!result.diagnostics().isEmpty()) {
-            java.util.ArrayList<UiDiagnostic> next = new java.util.ArrayList<>(styleDiagnostics);
+            ArrayList<UiDiagnostic> next = new ArrayList<>(styleDiagnostics);
             next.addAll(result.diagnostics());
             styleDiagnostics = List.copyOf(next);
         }
@@ -1301,7 +1309,7 @@ public abstract class WidgetBase implements Widget {
         }
 
         FloatInterpolator interpolator = property == AnimatedProperty.ROTATION_DEGREES
-                ? dev.sixik.unigui.api.animation.AngleInterpolator.SHORTEST_PATH
+                ? AngleInterpolator.SHORTEST_PATH
                 : FloatInterpolator.LINEAR;
         FloatAnimation current = animations.getScoped(SCOPE_PROPERTY, property, false) instanceof FloatAnimation floatAnimation
                 ? floatAnimation : null;
@@ -1687,10 +1695,6 @@ public abstract class WidgetBase implements Widget {
     }
 
     /**
-     * Помечает часть состояния виджета как требующую пересчёта или перерисовки.
-     */
-
-    /**
      * Возвращает или задаёт режим отдельной области фокусировки для виджета.
      */
     @AiDoc(section = "State & Interaction", sectionOrder = 30, order = 60,
@@ -1704,6 +1708,10 @@ public abstract class WidgetBase implements Widget {
         invalidate(InvalidationFlags.VISUAL);
         return this;
     }
+
+    /**
+     * Помечает часть состояния виджета как требующую пересчёта или перерисовки.
+     */
 
     /**
      * Возвращает или задаёт порядок обхода фокуса для виджета.
@@ -2136,10 +2144,12 @@ public abstract class WidgetBase implements Widget {
     public void measureCached(@WikiParameter(name = "context", description = "<key:widget.base.method.measure.context>") LayoutContext context) {
         float availableWidth = context == null ? Float.POSITIVE_INFINITY : context.availableWidth();
         float availableHeight = context == null ? Float.POSITIVE_INFINITY : context.availableHeight();
+        float scale = context == null ? 1.0f : context.scale();
         if (measureCacheValid
                 && !InvalidationFlags.has(subtreeInvalidationFlags, InvalidationFlags.LAYOUT)
                 && Float.compare(measureCacheWidth, availableWidth) == 0
-                && Float.compare(measureCacheHeight, availableHeight) == 0) {
+                && Float.compare(measureCacheHeight, availableHeight) == 0
+                && Float.compare(measureCacheScale, scale) == 0) {
             measureCacheHits++;
             return;
         }
@@ -2148,6 +2158,7 @@ public abstract class WidgetBase implements Widget {
         measureCacheValid = true;
         measureCacheWidth = availableWidth;
         measureCacheHeight = availableHeight;
+        measureCacheScale = scale;
     }
 
     /**
@@ -2190,8 +2201,22 @@ public abstract class WidgetBase implements Widget {
     }
 
     @Override
+    public LayoutSize minContentSize(LayoutContext context) {
+        LayoutSize size = Widget.super.minContentSize(context);
+        measureCacheValid = false;
+        return size;
+    }
+
+    @Override
     public LayoutSize maxContentSize() {
         LayoutSize size = Widget.super.maxContentSize();
+        measureCacheValid = false;
+        return size;
+    }
+
+    @Override
+    public LayoutSize maxContentSize(LayoutContext context) {
+        LayoutSize size = Widget.super.maxContentSize(context);
         measureCacheValid = false;
         return size;
     }
@@ -2402,7 +2427,7 @@ public abstract class WidgetBase implements Widget {
             @WikiParameter(description = "<key:widget.base.method.bind.param.key>") BindingData<T> key,
             @WikiParameter(description = "<key:widget.base.method.bind.param.signal>") T signal) {
         Objects.requireNonNull(key, "key");
-        if (signal == null || !key.type().isInstance(signal)) {
+        if (!key.type().isInstance(signal)) {
             throw new IllegalArgumentException("Signal must be an instance of " + key.type().getName());
         }
 
@@ -2668,7 +2693,7 @@ public abstract class WidgetBase implements Widget {
             offsetY += layoutAnimation.offsetY();
         }
 
-        ObjectIterator<dev.sixik.unigui.api.animation.PlayableAnimation> iterator = animations.values().iterator();
+        ObjectIterator<PlayableAnimation> iterator = animations.values().iterator();
         while (iterator.hasNext()) {
             if (!(iterator.next() instanceof ShakeAnimation effect) || effect.isFinished()) continue;
             offsetX += effect.offsetX();
@@ -2720,7 +2745,7 @@ public abstract class WidgetBase implements Widget {
         }
     }
 
-    private static final class FloatAnimation implements dev.sixik.unigui.api.animation.PlayableAnimation {
+    private static final class FloatAnimation implements PlayableAnimation {
         private final FloatTransition transition;
         private FloatValueWriter writer;
 
@@ -2752,7 +2777,7 @@ public abstract class WidgetBase implements Widget {
         }
     }
 
-    private static final class ColorAnimation implements dev.sixik.unigui.api.animation.PlayableAnimation {
+    private static final class ColorAnimation implements PlayableAnimation {
         private final ColorTransition transition;
         private final MutableColor output;
         private final float targetR;

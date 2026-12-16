@@ -6,10 +6,13 @@ public final class KeyCodes {
     public static final int ESCAPE = 256;
     public static final int SPACE = 32;
     public static final int A = 65;
+    public static final int B = 66;
     public static final int C = 67;
     public static final int D = 68;
     public static final int E = 69;
     public static final int F = 70;
+    public static final int G = 71;
+    public static final int H = 72;
     public static final int P = 80;
     public static final int Q = 81;
     public static final int R = 82;
@@ -33,6 +36,8 @@ public final class KeyCodes {
     public static final int MINUS = 45;
     public static final int SLASH = 47;
     public static final int EQUAL = 61;
+    public static final int LEFT_BRACKET = 91;
+    public static final int RIGHT_BRACKET = 93;
     public static final int F1 = 290;
     public static final int F2 = 291;
     public static final int F3 = 292;

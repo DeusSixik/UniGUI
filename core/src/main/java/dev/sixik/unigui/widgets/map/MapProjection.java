@@ -57,13 +57,8 @@ import dev.sixik.unigui.api.viewport.ViewportPoint;
         target = "page:world-canvas",
         description = "<key:world.canvas.summary>"
 )
-public final class MapProjection {
+public record MapProjection(float scaleX, float offsetX, float scaleY, float offsetY) {
     private static final MapProjection IDENTITY = new MapProjection(1.0f, 0.0f, 1.0f, 0.0f);
-
-    private final float scaleX;
-    private final float offsetX;
-    private final float scaleY;
-    private final float offsetY;
 
     /**
      * Создает проекцию напрямую через scale/offset.
@@ -238,6 +233,7 @@ public final class MapProjection {
     /**
      * Масштаб по X.
      */
+    @Override
     @AiDoc(summary = "Returns the horizontal X scale factor.")
     @WikiMethod(summary = "<key:map.projection.method.scaleX>")
     @WikiReturn("<key:map.projection.return.scale>")
@@ -248,6 +244,7 @@ public final class MapProjection {
     /**
      * Масштаб по Y.
      */
+    @Override
     @AiDoc(summary = "Returns the vertical Y scale factor.")
     @WikiMethod(summary = "<key:map.projection.method.scaleY>")
     @WikiReturn("<key:map.projection.return.scale>")
@@ -258,6 +255,7 @@ public final class MapProjection {
     /**
      * Смещение по X.
      */
+    @Override
     @AiDoc(summary = "Returns the horizontal X translation offset.")
     @WikiMethod(summary = "<key:map.projection.method.offsetX>")
     @WikiReturn("<key:map.projection.return.offset>")
@@ -268,6 +266,7 @@ public final class MapProjection {
     /**
      * Смещение по Y.
      */
+    @Override
     @AiDoc(summary = "Returns the vertical Y translation offset.")
     @WikiMethod(summary = "<key:map.projection.method.offsetY>")
     @WikiReturn("<key:map.projection.return.offset>")

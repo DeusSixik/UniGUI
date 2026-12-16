@@ -35,10 +35,10 @@ class TextAreaLineCacheTest {
         for (int line = 0; line < area.displayLineCount(); line++) {
             String text = area.lineText(line);
             for (int i = 0; i <= text.length(); i++) {
-                // Прежняя схема: ширина префикса — измерение подстроки до границы code point включительно.
+                // Прежняя схема: ширина префикса — измерение подстроки до границы code point включительно; табуляция — 4 пробела.
                 int boundary = i;
                 if (i > 0 && i < text.length() && Character.isLowSurrogate(text.charAt(i))) boundary = i + 1;
-                float legacy = TextEngine.measureLineWidth(context, RichText.of(text.substring(0, boundary), area.fontFace(), area.fontSize()));
+                float legacy = TextEngine.measureLineWidth(context, RichText.of(text.substring(0, boundary).replace("\t", "    "), area.fontFace(), area.fontSize()));
                 assertEquals(legacy, area.prefixWidth(line, i), EPSILON, "line " + line + " index " + i);
             }
         }

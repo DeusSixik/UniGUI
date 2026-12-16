@@ -34,6 +34,7 @@ public class GraphModel {
     private final List<Wire> wires;
     private final Map<String, Wire> firstIncoming = new HashMap<>();
     private final Map<String, List<Wire>> outgoing = new HashMap<>();
+
     protected GraphModel(Collection<Node> nodes, Collection<Wire> wires) {
         for (Node node : nodes) {
             this.nodes.put(node.id(), node);

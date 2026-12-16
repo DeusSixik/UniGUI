@@ -1,17 +1,10 @@
 package dev.sixik.unigui.widgets.interaction;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
 import dev.sixik.unigui.api.animation.AnimationEasing;
 import dev.sixik.unigui.api.animation.TransitionSpec;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.UIContext;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.MouseCursor;
@@ -24,22 +17,18 @@ import dev.sixik.unigui.api.render.*;
 import dev.sixik.unigui.api.render.shaders.ShaderDrawOptions;
 import dev.sixik.unigui.api.render.shaders.ShaderHandle;
 import dev.sixik.unigui.api.render.shaders.ShaderUniforms;
-import dev.sixik.unigui.api.style.StyleAnimationIds;
-import dev.sixik.unigui.api.style.StyleIds;
-import dev.sixik.unigui.api.style.StyleKeys;
-import dev.sixik.unigui.api.style.Style;
-import dev.sixik.unigui.api.style.WidgetState;
+import dev.sixik.unigui.api.style.*;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.text.TextTransform;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.render.WidgetRole;
 import dev.sixik.unigui.api.widget.visual.BackgroundKind;
+import dev.sixik.unigui.impl.text.TextEngine;
 import dev.sixik.unigui.widgets.ControlMetrics;
+import dev.sixik.unigui.widgets.WidgetStyles;
+import dev.sixik.unigui.widgets.containers.SurfaceWidget;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
-import dev.sixik.unigui.impl.text.TextEngine;
-import dev.sixik.unigui.widgets.containers.SurfaceWidget;
-import dev.sixik.unigui.widgets.WidgetStyles;
 
 import java.util.Objects;
 
@@ -88,53 +77,15 @@ import java.util.Objects;
 @XamlWidget("Button")
 public class Button extends SurfaceWidget<Button> {
     public static final String STYLE_TYPE = StyleIds.Widget.BUTTON;
-
-    public static final class StyleProperties {
-        public static final String BACKGROUND_COLOR = StyleIds.Key.BACKGROUND_COLOR;
-        public static final String BORDER_COLOR = StyleIds.Key.BORDER_COLOR;
-        public static final String BORDER_WIDTH = StyleIds.Key.BORDER_WIDTH;
-        public static final String RADIUS = StyleIds.Key.RADIUS;
-        public static final String TEXT_COLOR = StyleIds.Key.TEXT_COLOR;
-        public static final String TEXT_SIZE = StyleIds.Key.TEXT_SIZE;
-        public static final String TEXT_TRACKING = StyleIds.Key.TEXT_TRACKING;
-        public static final String TEXT_TRANSFORM = StyleIds.Key.TEXT_TRANSFORM;
-        public static final String TRANSITION_DURATION = StyleIds.Key.TRANSITION_DURATION;
-        public static final String TRANSITION_EASING = StyleIds.Key.TRANSITION_EASING;
-
-        private StyleProperties() {
-        }
-    }
-
-    public static final class AnimationProperties {
-        public static final String TEXT_COLOR = StyleAnimationIds.Property.TEXT_COLOR;
-        public static final String BACKGROUND_COLOR = StyleAnimationIds.Property.BACKGROUND_COLOR;
-        public static final String BORDER_COLOR = StyleAnimationIds.Property.BORDER_COLOR;
-        public static final String BORDER_WIDTH = StyleAnimationIds.Property.BORDER_WIDTH;
-        public static final String RADIUS = StyleAnimationIds.Property.RADIUS;
-        public static final String OPACITY = StyleAnimationIds.Property.OPACITY;
-        public static final String SCALE = StyleAnimationIds.Property.SCALE;
-        public static final String ROTATION_DEGREES = StyleAnimationIds.Property.ROTATION_DEGREES;
-        public static final java.util.List<String> ALL = StyleAnimationIds.Property.BUTTON;
-
-        private AnimationProperties() {
-        }
-    }
-
-    public static final class AnimationEvents {
-        public static final String ON_CLICK = StyleAnimationIds.Event.ON_CLICK;
-        public static final String ON_FOCUS = StyleAnimationIds.Event.ON_FOCUS;
-        public static final String ON_BLUR = StyleAnimationIds.Event.ON_BLUR;
-        public static final String ON_HOVER = StyleAnimationIds.Event.ON_HOVER;
-        public static final String ON_HOVER_ENTER = StyleAnimationIds.Event.ON_HOVER_ENTER;
-        public static final String ON_HOVER_EXIT = StyleAnimationIds.Event.ON_HOVER_EXIT;
-        public static final String ON_PRESS = StyleAnimationIds.Event.ON_PRESS;
-        public static final String ON_RELEASE = StyleAnimationIds.Event.ON_RELEASE;
-        public static final java.util.List<String> ALL = StyleAnimationIds.Event.BUTTON;
-
-        private AnimationEvents() {
-        }
-    }
-
+    /**
+     * Ширина слота trailing-шеврона: глиф 12px + отступ 12px от правого края.
+     * Текст при видимом шевроне ужимается левее слота и выравнивается влево.
+     */
+    public static final float CHEVRON_SLOT_WIDTH = 24.0f;
+    /**
+     * Размер глифа шеврона в UI-пикселях.
+     */
+    public static final float CHEVRON_GLYPH_SIZE = 9.0f;
     protected static final float DEFAULT_TEXT_PADDING_X = ControlMetrics.CONTROL_PADDING_X;
     protected static final float TEXT_PADDING_X = DEFAULT_TEXT_PADDING_X;
     protected static final float DEFAULT_HEIGHT = ControlMetrics.CONTROL_HEIGHT;
@@ -148,7 +99,8 @@ public class Button extends SurfaceWidget<Button> {
      * Толщина фокус-кольца.
      */
     protected static final float FOCUS_RING_WIDTH = 2.0f;
-
+    private final MutableColor textColor = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
+    private final MutableColor focusRingColor = new MutableColor(0.29f, 0.62f, 1.0f, 0.30f);
     private String text = "";
     private RichText richText = RichText.plain("");
     private RichText styledRichText = richText;
@@ -161,14 +113,12 @@ public class Button extends SurfaceWidget<Button> {
     private float fittedTextWidth = Float.NaN;
     private float fittedTextMinimumSize = Float.NaN;
     private float fittedTextSizeStep = Float.NaN;
-    private final MutableColor textColor = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
     private int pressedPointerId = -1;
     private float textPaddingX = DEFAULT_TEXT_PADDING_X;
     private float textPaddingY = DEFAULT_TEXT_PADDING_Y;
     private boolean pressed;
     private boolean focused;
     private boolean focusRingVisible;
-    private final MutableColor focusRingColor = new MutableColor(0.29f, 0.62f, 1.0f, 0.30f);
     private boolean chevronVisible;
     private boolean chevronUp;
     private Alignment textAlignment =
@@ -203,7 +153,6 @@ public class Button extends SurfaceWidget<Button> {
     private ShaderDrawOptions hoverShaderOptions = ShaderDrawOptions.defaults();
     private MutableColor pressedBackground;
     private TextureLayer pressedTexture;
-
     @WikiMethod(order = 10, title = "<key:button.method.ctor.title>", summary = "<key:button.method.ctor.summary>")
     public Button() {
         mouseCursor(MouseCursor.POINTER);
@@ -217,16 +166,6 @@ public class Button extends SurfaceWidget<Button> {
         applyComponentStyleDefaults(WidgetStyles.Button.DEFAULT);
     }
 
-    /**
-     * Возвращает стандартный стиль кнопки, уступающий стилям темы и экземпляра.
-     *
-     * @return стандартные значения оформления кнопки
-     */
-    @Override
-    protected Style defaultStyle() {
-        return WidgetStyles.Button.DEFAULT;
-    }
-
     @WikiMethod(order = 20, title = "<key:button.method.ctor.text.title>", summary = "<key:button.method.ctor.text.summary>")
     public Button(@WikiParameter(description = "<key:button.param.text>") String text) {
         this();
@@ -237,6 +176,117 @@ public class Button extends SurfaceWidget<Button> {
     public Button(@WikiParameter(description = "<key:button.param.rich_text>") RichText text) {
         this();
         richText(text);
+    }
+
+    /**
+     * Рисует текст с обрезкой по области контента.
+     *
+     * @param draw       draw scope
+     * @param text       текст
+     * @param clipX      X области обрезки
+     * @param clipY      Y области обрезки
+     * @param clipWidth  ширина области обрезки
+     * @param clipHeight высота области обрезки
+     * @param drawX      X отрисовки текста
+     * @param drawY      Y отрисовки текста
+     * @param drawWidth  ширина отрисовки текста
+     * @param drawHeight высота отрисовки текста
+     * @param color      цвет текста
+     */
+    protected static void renderLabel(DrawScope draw, RichText text,
+                                      float clipX, float clipY, float clipWidth, float clipHeight,
+                                      float drawX, float drawY, float drawWidth, float drawHeight,
+                                      ColorView color) {
+        if (draw == null || text == null || text.isEmpty() || color == null
+                || clipWidth <= 0.0f || clipHeight <= 0.0f
+                || drawWidth <= 0.0f || drawHeight <= 0.0f) {
+            return;
+        }
+        draw.pushTextClip(clipX, clipY, clipWidth, clipHeight);
+        try {
+            TextEngine.drawInline(draw, text, drawX, drawY, drawWidth, drawHeight, Paint.fill(color));
+        } finally {
+            draw.popClip();
+        }
+    }
+
+    /**
+     * Рисует квадратный indicator checkbox.
+     *
+     * @param draw           draw scope
+     * @param x              X индикатора
+     * @param y              Y индикатора
+     * @param size           размер индикатора
+     * @param innerSize      размер внутренней метки
+     * @param checked        отмечен ли
+     * @param indeterminate  неопределённое ли состояние
+     * @param borderColor    цвет рамки
+     * @param indicatorColor цвет метки
+     */
+    protected static void renderCheckIndicator(DrawScope draw, float x, float y, float size, float innerSize,
+                                               boolean checked, boolean indeterminate,
+                                               ColorView borderColor, ColorView indicatorColor) {
+        if (draw == null || size <= 0.0f) return;
+        draw.roundedRectStroke(x, y, size, size, 2.0f, borderColor, 1.0f);
+        if (indeterminate) {
+            float dashWidth = Math.max(1.0f, innerSize);
+            float dashHeight = Math.max(1.0f, innerSize * 0.28f);
+            float offsetX = Math.max(0.0f, (size - dashWidth) * 0.5f);
+            float offsetY = Math.max(0.0f, (size - dashHeight) * 0.5f);
+            draw.rectFilled(x + offsetX, y + offsetY, dashWidth, dashHeight, indicatorColor);
+        } else if (checked) {
+            float inner = Math.max(0.0f, innerSize);
+            float offset = Math.max(0.0f, (size - inner) * 0.5f);
+            if (inner > 0.0f) {
+                draw.rectFilled(x + offset, y + offset, inner, inner, indicatorColor);
+            }
+        }
+    }
+
+    /**
+     * Рисует круглый indicator radio button.
+     *
+     * @param draw           draw scope
+     * @param x              X индикатора
+     * @param y              Y индикатора
+     * @param size           размер индикатора
+     * @param innerSize      размер внутренней точки
+     * @param progress       прогресс выбора от 0 до 1
+     * @param borderColor    цвет кольца
+     * @param indicatorColor цвет точки
+     */
+    protected static void renderRadioIndicator(DrawScope draw, float x, float y, float size, float innerSize,
+                                               float progress, ColorView borderColor, ColorView indicatorColor) {
+        if (draw == null || size <= 0.0f) return;
+        draw.circleStroke(x, y, size, size, borderColor, 1.0f);
+        float normalizedProgress = Math.max(0.0f, Math.min(1.0f, progress));
+        if (normalizedProgress <= 0.0f || innerSize <= 0.0f) return;
+        float inner = innerSize * normalizedProgress;
+        float offset = Math.max(0.0f, (size - inner) * 0.5f);
+        draw.circleFilled(x + offset, y + offset, inner, inner, indicatorColor);
+    }
+
+    private static String normalize(String text) {
+        return text == null ? "" : text;
+    }
+
+    private static float sanitizeScale(float value) {
+        return Float.isFinite(value) ? Math.max(0.01f, value) : 1.0f;
+    }
+
+    private static float clamp01(float value) {
+        if (!Float.isFinite(value)) return 1.0f;
+        return Math.max(0.0f, Math.min(1.0f, value));
+    }
+
+    /**
+     * Возвращает стандартный стиль кнопки, уступающий стилям темы и экземпляра.
+     *
+     * @return стандартные значения оформления кнопки
+     */
+    @Override
+    protected Style defaultStyle() {
+        return WidgetStyles.Button.DEFAULT;
     }
 
     public String text() {
@@ -273,9 +323,9 @@ public class Button extends SurfaceWidget<Button> {
      * Возвращает текст, уменьшенный до заданной ширины, с кэшированием результата.
      * Повторный вызов с тем же текстом, шириной и параметрами не создаёт новый rich-text.
      *
-     * @param maxWidth доступная ширина текста
+     * @param maxWidth         доступная ширина текста
      * @param minimumPixelSize минимальный размер текста
-     * @param pixelSizeStep шаг уменьшения размера
+     * @param pixelSizeStep    шаг уменьшения размера
      * @return текст, помещающийся в ширину настолько, насколько позволяют параметры
      */
     public RichText fittedRichText(float maxWidth, float minimumPixelSize, float pixelSizeStep) {
@@ -731,16 +781,6 @@ public class Button extends SurfaceWidget<Button> {
     }
 
     /**
-     * Ширина слота trailing-шеврона: глиф 12px + отступ 12px от правого края.
-     * Текст при видимом шевроне ужимается левее слота и выравнивается влево.
-     */
-    public static final float CHEVRON_SLOT_WIDTH = 24.0f;
-    /**
-     * Размер глифа шеврона в UI-пикселях.
-     */
-    public static final float CHEVRON_GLYPH_SIZE = 9.0f;
-
-    /**
      * Возвращает, рисуется ли trailing-шеврон в правом слоте кнопки.
      *
      * @return {@code true}, если шеврон виден (default {@code false})
@@ -1119,101 +1159,9 @@ public class Button extends SurfaceWidget<Button> {
                 focusRingColor, FOCUS_RING_WIDTH);
     }
 
-    /**
-     * Рисует текст с обрезкой по области контента.
-     *
-     * @param draw       draw scope
-     * @param text       текст
-     * @param clipX      X области обрезки
-     * @param clipY      Y области обрезки
-     * @param clipWidth  ширина области обрезки
-     * @param clipHeight высота области обрезки
-     * @param drawX      X отрисовки текста
-     * @param drawY      Y отрисовки текста
-     * @param drawWidth  ширина отрисовки текста
-     * @param drawHeight высота отрисовки текста
-     * @param color      цвет текста
-     */
-    protected static void renderLabel(DrawScope draw, RichText text,
-                                      float clipX, float clipY, float clipWidth, float clipHeight,
-                                      float drawX, float drawY, float drawWidth, float drawHeight,
-                                      ColorView color) {
-        if (draw == null || text == null || text.isEmpty() || color == null
-                || clipWidth <= 0.0f || clipHeight <= 0.0f
-                || drawWidth <= 0.0f || drawHeight <= 0.0f) {
-            return;
-        }
-        draw.pushTextClip(clipX, clipY, clipWidth, clipHeight);
-        try {
-            TextEngine.drawInline(draw, text, drawX, drawY, drawWidth, drawHeight, Paint.fill(color));
-        } finally {
-            draw.popClip();
-        }
-    }
-
-    /**
-     * Рисует квадратный indicator checkbox.
-     *
-     * @param draw           draw scope
-     * @param x              X индикатора
-     * @param y              Y индикатора
-     * @param size           размер индикатора
-     * @param innerSize      размер внутренней метки
-     * @param checked        отмечен ли
-     * @param indeterminate  неопределённое ли состояние
-     * @param borderColor    цвет рамки
-     * @param indicatorColor цвет метки
-     */
-    protected static void renderCheckIndicator(DrawScope draw, float x, float y, float size, float innerSize,
-                                               boolean checked, boolean indeterminate,
-                                               ColorView borderColor, ColorView indicatorColor) {
-        if (draw == null || size <= 0.0f) return;
-        draw.roundedRectStroke(x, y, size, size, 2.0f, borderColor, 1.0f);
-        if (indeterminate) {
-            float dashWidth = Math.max(1.0f, innerSize);
-            float dashHeight = Math.max(1.0f, innerSize * 0.28f);
-            float offsetX = Math.max(0.0f, (size - dashWidth) * 0.5f);
-            float offsetY = Math.max(0.0f, (size - dashHeight) * 0.5f);
-            draw.rectFilled(x + offsetX, y + offsetY, dashWidth, dashHeight, indicatorColor);
-        } else if (checked) {
-            float inner = Math.max(0.0f, innerSize);
-            float offset = Math.max(0.0f, (size - inner) * 0.5f);
-            if (inner > 0.0f) {
-                draw.rectFilled(x + offset, y + offset, inner, inner, indicatorColor);
-            }
-        }
-    }
-
-    /**
-     * Рисует круглый indicator radio button.
-     *
-     * @param draw           draw scope
-     * @param x              X индикатора
-     * @param y              Y индикатора
-     * @param size           размер индикатора
-     * @param innerSize      размер внутренней точки
-     * @param progress       прогресс выбора от 0 до 1
-     * @param borderColor    цвет кольца
-     * @param indicatorColor цвет точки
-     */
-    protected static void renderRadioIndicator(DrawScope draw, float x, float y, float size, float innerSize,
-                                               float progress, ColorView borderColor, ColorView indicatorColor) {
-        if (draw == null || size <= 0.0f) return;
-        draw.circleStroke(x, y, size, size, borderColor, 1.0f);
-        float normalizedProgress = Math.max(0.0f, Math.min(1.0f, progress));
-        if (normalizedProgress <= 0.0f || innerSize <= 0.0f) return;
-        float inner = innerSize * normalizedProgress;
-        float offset = Math.max(0.0f, (size - inner) * 0.5f);
-        draw.circleFilled(x + offset, y + offset, inner, inner, indicatorColor);
-    }
-
     @Override
     protected WidgetRole renderRole() {
         return WidgetRole.BUTTON;
-    }
-
-    private static String normalize(String text) {
-        return text == null ? "" : text;
     }
 
     protected float intrinsicTextHeight() {
@@ -1319,18 +1267,55 @@ public class Button extends SurfaceWidget<Button> {
 
     private void applyInteractionTransition() {
         if (!interactionTransitions) return;
-        float targetScale = pressed ? pressedScale : hovered() ? hoveredScale : normalScale;
-        float targetOpacity = !enabled() ? disabledOpacity : pressed ? pressedOpacity : normalOpacity;
+        float targetScale = pressed ? pressedScale : (hovered() ? hoveredScale : normalScale);
+        float targetOpacity = !enabled() ? disabledOpacity : (pressed ? pressedOpacity : normalOpacity);
         animateScale(targetScale, targetScale, interactionTransition);
         animateOpacity(targetOpacity, interactionTransition);
     }
 
-    private static float sanitizeScale(float value) {
-        return Float.isFinite(value) ? Math.max(0.01f, value) : 1.0f;
+    public static final class StyleProperties {
+        public static final String BACKGROUND_COLOR = StyleIds.Key.BACKGROUND_COLOR;
+        public static final String BORDER_COLOR = StyleIds.Key.BORDER_COLOR;
+        public static final String BORDER_WIDTH = StyleIds.Key.BORDER_WIDTH;
+        public static final String RADIUS = StyleIds.Key.RADIUS;
+        public static final String TEXT_COLOR = StyleIds.Key.TEXT_COLOR;
+        public static final String TEXT_SIZE = StyleIds.Key.TEXT_SIZE;
+        public static final String TEXT_TRACKING = StyleIds.Key.TEXT_TRACKING;
+        public static final String TEXT_TRANSFORM = StyleIds.Key.TEXT_TRANSFORM;
+        public static final String TRANSITION_DURATION = StyleIds.Key.TRANSITION_DURATION;
+        public static final String TRANSITION_EASING = StyleIds.Key.TRANSITION_EASING;
+
+        private StyleProperties() {
+        }
     }
 
-    private static float clamp01(float value) {
-        if (!Float.isFinite(value)) return 1.0f;
-        return Math.max(0.0f, Math.min(1.0f, value));
+    public static final class AnimationProperties {
+        public static final String TEXT_COLOR = StyleAnimationIds.Property.TEXT_COLOR;
+        public static final String BACKGROUND_COLOR = StyleAnimationIds.Property.BACKGROUND_COLOR;
+        public static final String BORDER_COLOR = StyleAnimationIds.Property.BORDER_COLOR;
+        public static final String BORDER_WIDTH = StyleAnimationIds.Property.BORDER_WIDTH;
+        public static final String RADIUS = StyleAnimationIds.Property.RADIUS;
+        public static final String OPACITY = StyleAnimationIds.Property.OPACITY;
+        public static final String SCALE = StyleAnimationIds.Property.SCALE;
+        public static final String ROTATION_DEGREES = StyleAnimationIds.Property.ROTATION_DEGREES;
+        public static final java.util.List<String> ALL = StyleAnimationIds.Property.BUTTON;
+
+        private AnimationProperties() {
+        }
+    }
+
+    public static final class AnimationEvents {
+        public static final String ON_CLICK = StyleAnimationIds.Event.ON_CLICK;
+        public static final String ON_FOCUS = StyleAnimationIds.Event.ON_FOCUS;
+        public static final String ON_BLUR = StyleAnimationIds.Event.ON_BLUR;
+        public static final String ON_HOVER = StyleAnimationIds.Event.ON_HOVER;
+        public static final String ON_HOVER_ENTER = StyleAnimationIds.Event.ON_HOVER_ENTER;
+        public static final String ON_HOVER_EXIT = StyleAnimationIds.Event.ON_HOVER_EXIT;
+        public static final String ON_PRESS = StyleAnimationIds.Event.ON_PRESS;
+        public static final String ON_RELEASE = StyleAnimationIds.Event.ON_RELEASE;
+        public static final java.util.List<String> ALL = StyleAnimationIds.Event.BUTTON;
+
+        private AnimationEvents() {
+        }
     }
 }

@@ -6,8 +6,7 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Map;
-import java.util.TreeMap;
+import java.util.*;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -25,6 +24,7 @@ public final class AssetPackWriter {
 
     private final PackManifest manifest;
     private final Map<String, byte[]> files = new TreeMap<>();
+    private final Set<String> folders = new TreeSet<>();
 
     /**
      * Начинает пак.
@@ -32,7 +32,7 @@ public final class AssetPackWriter {
      * @param manifest паспорт; записывается как {@code pack.xaml}
      */
     public AssetPackWriter(PackManifest manifest) {
-        this.manifest = java.util.Objects.requireNonNull(manifest, "manifest");
+        this.manifest = Objects.requireNonNull(manifest, "manifest");
     }
 
     private static void put(ZipOutputStream zip, String name, byte[] data) throws IOException {
@@ -59,6 +59,17 @@ public final class AssetPackWriter {
     }
 
     /**
+     * Добавляет папку: в архиве она останется и пустой.
+     *
+     * @param path путь папки, например {@code screens/menus/}
+     * @return этот писатель
+     */
+    public AssetPackWriter addFolder(String path) {
+        folders.add(AssetPack.normalize(path) + "/");
+        return this;
+    }
+
+    /**
      * Добавляет текстовый файл в UTF-8.
      *
      * @param path путь внутри пака
@@ -78,6 +89,7 @@ public final class AssetPackWriter {
     public void write(OutputStream out) throws IOException {
         ZipOutputStream zip = new ZipOutputStream(out, StandardCharsets.UTF_8);
         put(zip, PackManifest.FILE, manifest.toXaml().getBytes(StandardCharsets.UTF_8));
+        for (String folder : folders) put(zip, folder, new byte[0]);
         for (Map.Entry<String, byte[]> entry : files.entrySet()) put(zip, entry.getKey(), entry.getValue());
         zip.finish();
     }

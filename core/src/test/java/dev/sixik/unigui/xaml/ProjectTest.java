@@ -1,9 +1,11 @@
 package dev.sixik.unigui.xaml;
 
 import dev.sixik.unigui.xaml.component.Components;
+import dev.sixik.unigui.xaml.component.UiContract;
 import dev.sixik.unigui.xaml.edit.EditorSession;
 import dev.sixik.unigui.xaml.edit.Edits;
 import dev.sixik.unigui.xaml.pack.PackManifest;
+import dev.sixik.unigui.xaml.pack.UiMods;
 import dev.sixik.unigui.xaml.project.Project;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -45,6 +47,47 @@ final class ProjectTest {
         assertThrows(IllegalArgumentException.class, () -> project.createScreen("main"));
         assertThrows(IllegalArgumentException.class, () -> project.createComponent("1bad"));
         assertThrows(IllegalArgumentException.class, () -> project.addResource("../escape.png", new byte[1]));
+    }
+
+    @Test
+    void modContractCanProtectScreensFromFileAndFolderDeletion() throws Exception {
+        project.createScreen("shop");
+        project.createFolder("screens/", "menus");
+        project.createScreenIn("screens/menus/", "window");
+        try (AutoCloseable shopSupport = UiMods.register(UiContract.screen("shop:shop")
+                .protectFromDeletion().build());
+             AutoCloseable windowSupport = UiMods.register(UiContract.screen("shop:menus/window")
+                     .protectFromDeletion().build())) {
+            assertTrue(project.protectedFromDeletion("screens/shop.xaml"));
+            assertTrue(project.deleteIfUnused("screens/shop.xaml").contains("cannot be deleted"));
+            assertFalse(project.delete("screens/shop.xaml"));
+            assertTrue(project.has("screens/shop.xaml"));
+
+            assertTrue(project.protectedFromDeletion("screens/menus/"));
+            assertFalse(project.deleteFolder("screens/menus/"));
+            assertTrue(project.deleteIfUnused(List.of("screens/menus/")).contains("cannot be deleted"));
+            assertTrue(project.has("screens/menus/window.xaml"));
+        }
+    }
+
+    @Test
+    void modContractStructsCannotBeDeletedFromFilesOrFolders() throws Exception {
+        project.createFolder("structs/", "shop");
+        project.createStructIn("structs/shop/", "Product");
+        try (AutoCloseable support = UiMods.register(UiContract.screen("shop:main")
+                .struct("Product", fields -> fields.field("id", "string"))
+                .build())) {
+            String path = "structs/shop/product.xaml";
+            assertTrue(project.protectedFromDeletion(path));
+            assertTrue(project.deleteIfUnused(path).contains("cannot be deleted"));
+            assertFalse(project.delete(path));
+            assertTrue(project.has(path));
+
+            assertTrue(project.protectedFromDeletion("structs/shop/"));
+            assertFalse(project.deleteFolder("structs/shop/"));
+            assertTrue(project.deleteIfUnused(List.of("structs/shop/")).contains("cannot be deleted"));
+            assertTrue(project.has(path));
+        }
     }
 
     @Test
@@ -390,5 +433,40 @@ final class ProjectTest {
         int undone = 0;
         while (project.undo()) undone++;
         assertEquals(Project.HISTORY_LIMIT, undone);
+    }
+
+    @Test
+    void screensSeeTheComponentsOfTheirOwnProjectWithoutInstallingThem() {
+        Project project = Project.create(new PackManifest("live", "1", "Live", ""));
+        project.createComponent("LiveCard");
+        project.createScreen("main");
+        EditorSession screen = project.session("screens/main.xaml");
+        assertTrue(screen.schema().contains(UiName.of("LiveCard")));
+        assertFalse(Xaml.defaultSchema().contains(UiName.of("LiveCard")), "the running game is not affected");
+
+        EditorSession card = project.session("components/liveCard.xaml");
+        assertTrue(card.apply(dev.sixik.unigui.xaml.component.ContractEdits.addParam(card.document().root(), "Title", "string", "Hi")));
+        assertTrue(screen.schema().type("LiveCard").orElseThrow().property("Title").isPresent(), "unsaved edits are visible");
+        card.replaceText("<Component");
+        assertTrue(screen.schema().contains(UiName.of("LiveCard")), "a half-typed component keeps its last working form");
+        project.delete("components/liveCard.xaml");
+        assertFalse(screen.schema().contains(UiName.of("LiveCard")));
+    }
+
+    @Test
+    void savingRemovesRenamedAndDeletedFilesButNotForeignOnes(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder)
+            throws java.io.IOException {
+        Project project = Project.create(new PackManifest("disk", "1", "Disk", ""));
+        project.createScreen("menu");
+        project.createScreen("old");
+        project.save(folder);
+        java.nio.file.Files.writeString(folder.resolve("notes.txt"), "mine");
+
+        assertEquals("", project.rename("screens/menu.xaml", "Menu"));
+        project.delete("screens/old.xaml");
+        project.save(folder);
+        assertEquals(List.of("screens/Menu.xaml"), Project.open(folder).entries(Project.Kind.SCREEN).stream()
+                .map(Project.Entry::path).toList());
+        assertTrue(java.nio.file.Files.exists(folder.resolve("notes.txt")));
     }
 }

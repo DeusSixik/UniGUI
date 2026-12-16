@@ -17,6 +17,15 @@ public final class WidgetStyles {
     }
 
     /**
+     * Создаёт новый прозрачный цвет для объявления стиля.
+     *
+     * @return отдельный полностью прозрачный цвет
+     */
+    private static MutableColor transparent() {
+        return MutableColor.rgba(0.0f, 0.0f, 0.0f, 0.0f);
+    }
+
+    /**
      * Стили однострочных и многострочных текстовых полей.
      */
     public static final class TextInput {
@@ -252,10 +261,6 @@ public final class WidgetStyles {
      * через {@code lineColor()}, {@code barColor()} и аналогичные методы, остаются приоритетнее стиля.</p>
      */
     public static final class Plot {
-        private static MutableColor c(float r, float g, float b, float a) {
-            return MutableColor.rgba(r, g, b, a);
-        }
-
         /**
          * Компактный график тренда без фона и рамки; тонкая линия с лёгкой заливкой под ней.
          */
@@ -278,7 +283,6 @@ public final class WidgetStyles {
                 .put(StyleKeys.PLOT_TOOLTIP_BACKGROUND_COLOR, c(0.025f, 0.030f, 0.040f, 0.96f))
                 .put(StyleKeys.PLOT_TOOLTIP_BORDER_COLOR, c(0.25f, 0.78f, 1.0f, 0.92f))
                 .put(StyleKeys.PLOT_TOOLTIP_TEXT_COLOR, c(0.92f, 0.96f, 1.0f, 1.0f));
-
         /**
          * Полноразмерный график с осями, сеткой, столбцами и поверхностью-подложкой.
          */
@@ -294,7 +298,6 @@ public final class WidgetStyles {
                 .put(StyleKeys.PLOT_BAR_HOVER_COLOR, c(1.0f, 0.78f, 0.28f, 0.88f))
                 .put(StyleKeys.PLOT_BAR_GAP, 4.0f)
                 .put(StyleKeys.PLOT_BAR_RADIUS, 2.0f);
-
         /**
          * Диаграмма связей: круглые узлы, направленные рёбра со стрелками и подсветка связей наведённого узла.
          */
@@ -323,6 +326,10 @@ public final class WidgetStyles {
          * Запрещает создавать экземпляр пространства имён стилей.
          */
         private Plot() {
+        }
+
+        private static MutableColor c(float r, float g, float b, float a) {
+            return MutableColor.rgba(r, g, b, a);
         }
     }
 
@@ -560,14 +567,5 @@ public final class WidgetStyles {
          */
         private ContextMenu() {
         }
-    }
-
-    /**
-     * Создаёт новый прозрачный цвет для объявления стиля.
-     *
-     * @return отдельный полностью прозрачный цвет
-     */
-    private static MutableColor transparent() {
-        return MutableColor.rgba(0.0f, 0.0f, 0.0f, 0.0f);
     }
 }

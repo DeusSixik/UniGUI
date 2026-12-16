@@ -117,6 +117,7 @@ public class WorldCanvas extends WidgetBase {
      * Screen-space виджеты, привязанные к world-space точкам.
      */
     private final AnchorLayer anchorLayer = new AnchorLayer(this);
+    private float layoutScale = 1.0f;
     /**
      * Render-only слои. Они рисуются до {@link #anchorLayer}, то есть под
      * интерактивными якорями.
@@ -975,7 +976,8 @@ public class WorldCanvas extends WidgetBase {
             setDesiredSize(LayoutSize.ZERO);
             return;
         }
-        LayoutContext childContext = new LayoutContext(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY);
+        layoutScale = context == null ? 1.0f : context.scale();
+        LayoutContext childContext = new LayoutContext(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY, layoutScale);
         AnchorWidget[] anchors = anchorLayer.snapshot();
         for (AnchorWidget anchor : anchors) {
             Widget child = anchor.widget();
@@ -1206,7 +1208,7 @@ public class WorldCanvas extends WidgetBase {
         AnchorWidget[] anchors = anchorLayer.snapshot();
         if (anchors.length == 0) return;
 
-        LayoutContext childContext = new LayoutContext(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY);
+        LayoutContext childContext = new LayoutContext(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY, layoutScale);
         for (AnchorWidget anchor : anchors) {
             Widget child = anchor.widget();
             if (child.visibility() == Visibility.COLLAPSED) {

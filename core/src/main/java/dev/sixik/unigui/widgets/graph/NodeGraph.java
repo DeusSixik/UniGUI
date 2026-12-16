@@ -22,6 +22,7 @@ import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.api.widget.render.WidgetRender;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.containers.StackPanel;
+import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.feedback.ContextMenu;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.graph.node.*;
@@ -85,6 +86,24 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     private static final float COMMENT_MAX_WIDTH = 320.0f;
     private static final float COMMENT_PADDING = 6.0f;
     private static final float DOUBLE_CLICK_DISTANCE = 6.0f;
+    /**
+     * Насколько мышь может сдвинуться с зажатой правой кнопкой, чтобы это всё ещё был клик.
+     */
+    private static final float CLICK_SLOP = 4.0f;
+    private static final float EDGE_GRIP = 4.0f;
+    private static final int EDGE_LEFT = 1;
+    private static final int EDGE_TOP = 2;
+    private static final int EDGE_RIGHT = 4;
+    private static final int EDGE_BOTTOM = 8;
+    /**
+     * Зона у края холста, в которой жест сам прокручивает вид, и скорость прокрутки.
+     */
+    private static final float AUTO_PAN_MARGIN = 18.0f;
+    private static final float AUTO_PAN_SPEED = 420.0f;
+    private static final float HINT_DELAY = 0.45f;
+    private static final float HINT_PADDING = 6.0f;
+    private static final float[] ZOOM_LEVELS = {0.1f, 0.125f, 0.15f, 0.175f, 0.2f, 0.225f, 0.25f, 0.375f, 0.5f, 0.675f,
+            0.75f, 0.875f, 1.0f, 1.25f, 1.375f, 1.5f, 1.675f, 1.75f, 1.875f, 2.0f};
     private final ObjectArrayList<NodeGraphItem> items = new ObjectArrayList<>();
     private final ObjectArrayList<NodeGraphItem> logicalItems = new ObjectArrayList<>();
     private final ObjectArrayList<NodeGraphConnection> connections = new ObjectArrayList<>();
@@ -120,6 +139,8 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     private final ItemPaint itemPaint = new ItemPaint();
     private final float[] wirePoints = new float[NodeGraphWires.BUFFER_SIZE];
     private final Viewport2D viewport = new Viewport2D();
+    private final Label hintLabel = new Label("");
+    private NodeGraphRegion edgeRegion;
     private NodeGraphItem[] itemSnapshot = new NodeGraphItem[0];
     private NodeGraphItem[] logicalItemSnapshot = new NodeGraphItem[0];
     private NodeGraphConnection[] connectionSnapshot = new NodeGraphConnection[0];
@@ -131,7 +152,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     private boolean minimapEnabled;
     private float minimapWidth = 160.0f;
     private float minimapHeight = 100.0f;
-    private float minimapMargin = 12.0f;
+    private final float minimapMargin = 12.0f;
     private int nextItemId = 1;
     private int nextRegionId = 1;
     private int doubleClickMillis = 350;
@@ -150,6 +171,13 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     private int wireCount;
     private NodeGraphConnectionPolicy connectionPolicy = NodeGraphConnectionPolicy.DEFAULT;
     private NodeGraphSelectionMode selectionMode = NodeGraphSelectionMode.SINGLE;
+    private NodeGraphControls controls = NodeGraphControls.CLASSIC;
+    private int majorGridEvery = 4;
+    /**
+     * Кнопка, которой начат текущий жест: в схеме {@link NodeGraphControls#UNREAL} чужая кнопка его не прерывает.
+     */
+    private PointerButton gestureButton = PointerButton.PRIMARY;
+    private float hoverSeconds;
     private float gridSize = 24.0f;
     private boolean clippingEnabled = true;
     private boolean itemDraggingEnabled = true;
@@ -302,6 +330,64 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
 
     private static float positiveOr(float value, float fallback) {
         return Float.isFinite(value) && value > 0.0f ? value : fallback;
+    }
+
+    private static boolean knot(NodeGraphItem item) {
+        return item != null && item.moduleCount() == 1 && item.moduleAt(0) instanceof RerouteModule reroute
+                && reroute.knot();
+    }
+
+    private static float edgePull(float at, float from, float to) {
+        if (at < from + AUTO_PAN_MARGIN) return Math.min(1.0f, (from + AUTO_PAN_MARGIN - at) / AUTO_PAN_MARGIN);
+        if (at > to - AUTO_PAN_MARGIN) return -Math.min(1.0f, (at - to + AUTO_PAN_MARGIN) / AUTO_PAN_MARGIN);
+        return 0.0f;
+    }
+
+    private static void carry(DragState state, java.util.Collection<NodeGraphItem> members,
+                              java.util.Collection<NodeGraphRegion> nested) {
+        state.members = members.toArray(new NodeGraphItem[0]);
+        state.memberStart = new float[state.members.length * 2];
+        for (int i = 0; i < state.members.length; i++) {
+            state.memberStart[i * 2] = state.members[i].x();
+            state.memberStart[i * 2 + 1] = state.members[i].y();
+        }
+        state.regionMembers = nested.toArray(new NodeGraphRegion[0]);
+        state.regionStart = new float[state.regionMembers.length * 2];
+        for (int i = 0; i < state.regionMembers.length; i++) {
+            state.regionStart[i * 2] = state.regionMembers[i].x();
+            state.regionStart[i * 2 + 1] = state.regionMembers[i].y();
+        }
+    }
+
+    /**
+     * Ступени зума Blueprint. Дальше 1:1 колесо приближает только с зажатым Ctrl, чтобы не проскочить удобный размер.
+     */
+    static float nextZoomLevel(float zoom, boolean closer, boolean beyondActualSize) {
+        if (closer) {
+            for (float level : ZOOM_LEVELS) {
+                if (level <= zoom + 1.0e-3f) continue;
+                return level > 1.0f && !beyondActualSize ? Math.max(zoom, 1.0f) : level;
+            }
+            return zoom;
+        }
+        for (int i = ZOOM_LEVELS.length - 1; i >= 0; i--) {
+            if (ZOOM_LEVELS[i] < zoom - 1.0e-3f) return ZOOM_LEVELS[i];
+        }
+        return zoom;
+    }
+
+    /**
+     * Сочетания выравнивания Blueprint: Shift+W, A, S, D — верх, лево, низ, право; W и S с Alt — по центрам.
+     *
+     * @param code клавиша
+     * @param alt  зажат ли Alt
+     * @return режим выравнивания или {@code null}
+     */
+    public static NodeGraphAlign alignKey(int code, boolean alt) {
+        if (code == KeyCodes.W) return alt ? NodeGraphAlign.CENTER_Y : NodeGraphAlign.TOP;
+        if (code == KeyCodes.S) return alt ? NodeGraphAlign.CENTER_X : NodeGraphAlign.BOTTOM;
+        if (alt) return null;
+        return code == KeyCodes.A ? NodeGraphAlign.LEFT : code == KeyCodes.D ? NodeGraphAlign.RIGHT : null;
     }
 
     @AiDoc(summary = "Creates and places a new node item with the given ID, content widget, and canvas coordinates.")
@@ -673,6 +759,41 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     }
 
     /**
+     * Открывает палитру с типами, у которых есть выход, подходящий ко входу {@code to}. Выбранная нода создаётся в
+     * точке и подключается к этому входу.
+     *
+     * @param to    вход, из которого тянули провод
+     * @param rootX X в root-координатах
+     * @param rootY Y в root-координатах
+     * @return {@code true}, если палитра открыта
+     */
+    public boolean openNodePaletteToPort(NodeGraphPortRef to, float rootX, float rootY) {
+        NodeGraphPort target = port(to);
+        OverlayLayer layer = nodePaletteHost();
+        if (target == null || layer == null) return false;
+        float worldX = viewport.screenToWorldX(rootX - layoutBounds().x());
+        float worldY = viewport.screenToWorldY(rootY - layoutBounds().y());
+        String targetType = target.type();
+        NodePalette opened = nodePalette();
+        opened.expandAll(true).filter(type -> type.firstCompatibleOutput(targetType, portTypes) != null).onPick(type ->
+                history.transact("Add node", () -> {
+                    NodeGraphItem created = spawn(type.id(), worldX, worldY);
+                    if (created == null) return;
+                    String outputId = type.firstCompatibleOutput(targetType, portTypes);
+                    if (outputId != null) {
+                        try {
+                            addConnection("", new NodeGraphPortRef(created.id(), outputId), to);
+                        } catch (IllegalArgumentException rejected) {
+                            // Политика соединений может отклонить пару; нода всё равно остаётся созданной.
+                        }
+                    }
+                    selectOnly(created);
+                }));
+        showPalette(layer, opened, rootX, rootY);
+        return true;
+    }
+
+    /**
      * Открывает палитру там, где последний раз был курсор над графом, а если его не было — в центре графа.
      */
     protected boolean openNodePaletteAtPointer() {
@@ -902,6 +1023,16 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
      */
     public boolean distributeSelected(boolean horizontal) {
         return NodeGraphEditing.distribute(this, horizontal);
+    }
+
+    /**
+     * Выпрямляет провода между выделенными нодами: ноды сдвигаются по вертикали так, чтобы их пины встали на одну
+     * высоту с пинами левых соседей. Поток важнее данных. Один шаг истории.
+     *
+     * @return {@code true}, если что-то сдвинулось
+     */
+    public boolean straightenSelected() {
+        return NodeGraphEditing.straighten(this);
     }
 
     /**
@@ -1166,6 +1297,72 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         for (int i = 0, size = regions.size(); i < size; i++) {
             regions.get(i).selectedInternal(regions.get(i) == region);
         }
+        invalidate(InvalidationFlags.VISUAL);
+        return this;
+    }
+
+    /**
+     * @return все выделенные регионы
+     */
+    public List<NodeGraphRegion> selectedRegions() {
+        List<NodeGraphRegion> selected = new ArrayList<>();
+        for (int i = 0, size = regions.size(); i < size; i++) {
+            if (regions.get(i).selected()) selected.add(regions.get(i));
+        }
+        return selected;
+    }
+
+    /**
+     * Выделяет регион, не трогая остальные выделенные регионы, если {@code additive}.
+     *
+     * @param region   регион графа
+     * @param additive {@code true}, чтобы добавить к уже выделенным
+     * @return этот граф
+     */
+    public NodeGraph selectRegion(NodeGraphRegion region, boolean additive) {
+        if (!additive) return selectRegion(region);
+        if (region != null && regions.contains(region)) region.selectedInternal(true);
+        invalidate(InvalidationFlags.VISUAL);
+        return this;
+    }
+
+    /**
+     * @return схема управления мышью
+     */
+    public NodeGraphControls controls() {
+        return controls;
+    }
+
+    /**
+     * Выбирает схему управления. {@link NodeGraphControls#UNREAL} повторяет редактор Blueprint и заодно включает
+     * выделение нескольких нод: рамка левой кнопкой, панорама правой, зум колесом, Alt и Ctrl по пинам.
+     *
+     * @param controls схема; {@code null} равен {@link NodeGraphControls#CLASSIC}
+     * @return этот граф
+     */
+    public NodeGraph controls(NodeGraphControls controls) {
+        this.controls = controls == null ? NodeGraphControls.CLASSIC : controls;
+        if (unreal()) selectionMode(NodeGraphSelectionMode.MULTIPLE);
+        return this;
+    }
+
+    protected final boolean unreal() {
+        return controls == NodeGraphControls.UNREAL;
+    }
+
+    /**
+     * @return через сколько клеток сетки идёт толстая линия
+     */
+    public int majorGridEvery() {
+        return majorGridEvery;
+    }
+
+    /**
+     * @param cells через сколько клеток рисовать толстую линию, не меньше 1
+     * @return этот граф
+     */
+    public NodeGraph majorGridEvery(int cells) {
+        majorGridEvery = Math.max(1, cells);
         invalidate(InvalidationFlags.VISUAL);
         return this;
     }
@@ -2301,7 +2498,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         // Measure children in world-space (unscaled) so their preferred sizes
         // are stable across zoom levels.
         LayoutContext childContext = new LayoutContext(
-                Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY);
+                Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY, context == null ? 1.0f : context.scale());
         for (NodeGraphItem item : itemSnapshot()) {
             if (!item.visible()) continue;
             if (item.modular()) {
@@ -2338,6 +2535,13 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     public void tick(FrameContext frame) {
         if (visibility() != Visibility.VISIBLE) return;
         super.tick(frame);
+        if (unreal()) {
+            autoPan(frame.deltaSeconds());
+            if (!hoveredPort.empty() && !gestureActive() && hoverSeconds < HINT_DELAY) {
+                hoverSeconds += frame.deltaSeconds();
+                if (hoverSeconds >= HINT_DELAY) invalidate(InvalidationFlags.VISUAL);
+            }
+        }
         for (NodeGraphItem item : itemSnapshot()) {
             if (!item.visible()) continue;
             for (Widget widget : item.hostedWidgets()) {
@@ -2395,6 +2599,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
             } else {
                 renderForeground(draw);
                 renderRegionComment(context, draw);
+                renderHint(context, draw);
             }
         } finally {
             if (pushedClip) {
@@ -2614,12 +2819,32 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     }
 
     protected void handlePointerPressed(PointerPressedEvent pointer, Event sourceEvent) {
+        if (unreal()) {
+            if (gestureActive() && gestureButton != pointer.button()) {
+                sourceEvent.cancel();
+                return;
+            }
+            // Повторное нажатие той же кнопки значит, что отпускание потерялось: прежний жест брошен.
+            dragState = null;
+            lassoState = null;
+            connectionDragState = null;
+        }
+        gestureButton = pointer.button();
+        lastPointerRootX = pointer.rootX();
+        lastPointerRootY = pointer.rootY();
         if (pointer.button() == PointerButton.MIDDLE && panningEnabled) {
             startPan(pointer);
             sourceEvent.cancel();
             return;
         }
         if (pointer.button() == PointerButton.SECONDARY) {
+            if (unreal() && panningEnabled) {
+                // Что это — меню или панорама, решает движение: меню откроется при отпускании на месте.
+                startPan(pointer);
+                dragState.click = true;
+                sourceEvent.cancel();
+                return;
+            }
             handleSecondaryPress(pointer, sourceEvent);
             return;
         }
@@ -2633,8 +2858,17 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         }
 
         PortHit portHit = hitPort(pointer.rootX(), pointer.rootY());
+        if (portHit != null && unreal() && !altHeld() && !ctrlHeld() && portHit.port().kind() == NodeGraphPortKind.INPUT
+                && knot(item(portHit.ref().itemId()))) {
+            portHit = null; // левая половина точки на проводе двигает её, правая тянет новый провод
+        }
         if (portHit != null) {
-            if (canStartConnection(portHit.port())) {
+            if (unreal() && altHeld()) {
+                breakLinks(portHit.ref());
+            } else if (unreal() && ctrlHeld() && portHit.port().connected()) {
+                startConnectionDrag(portHit, pointer);
+                connectionDragState.moving = true;
+            } else if (canStartConnection(portHit.port()) || unreal() && canEndConnection(portHit.port())) {
                 startConnectionDrag(portHit, pointer);
             }
             sourceEvent.cancel();
@@ -2648,6 +2882,21 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
             return;
         }
 
+        if (unreal() && hitItem(pointer.rootX(), pointer.rootY()) == null) {
+            int edges = hoveredRegionEdges(pointer.rootX(), pointer.rootY());
+            if (edges != 0) {
+                NodeGraphRegion region = edgeRegion;
+                if (!region.selected()) {
+                    clearSelection();
+                    clearConnectionSelection();
+                    selectRegion(region);
+                }
+                startRegionDrag(DragKind.REGION_RESIZE, region, pointer);
+                dragState.edges = edges;
+                sourceEvent.cancel();
+                return;
+            }
+        }
         NodeGraphRegion resizeRegion = hitRegionResizeHandle(pointer.rootX(), pointer.rootY());
         if (resizeRegion != null) {
             startRegionDrag(DragKind.REGION_RESIZE, resizeRegion, pointer);
@@ -2660,9 +2909,14 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         if (item == null) {
             NodeGraphConnection connection = hitConnection(pointer.rootX(), pointer.rootY());
             if (connection != null) {
+                if (unreal() && altHeld()) {
+                    breakLink(connection);
+                    sourceEvent.cancel();
+                    return;
+                }
                 if (registerWireClick(connection, pointer)) {
                     // Двойной клик по проводу вставляет reroute прямо под курсором.
-                    NodeGraphItem reroute = NodeGraphEditing.insertReroute(this, connection,
+                    NodeGraphItem reroute = insertReroute(connection.id(),
                             viewport.screenToWorldX(pointer.rootX() - layoutBounds().x()),
                             viewport.screenToWorldY(pointer.rootY() - layoutBounds().y()));
                     if (reroute != null) selectOnly(reroute);
@@ -2681,11 +2935,34 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         if (item == null) {
             NodeGraphRegion region = hitRegionHeader(pointer.rootX(), pointer.rootY());
             if (region != null) {
+                if (unreal()) {
+                    pressRegion(region, pointer);
+                    sourceEvent.cancel();
+                    return;
+                }
                 clearSelection();
                 clearConnectionSelection();
                 selectRegion(region);
                 if (region.movable()) startRegionDrag(DragKind.REGION, region, pointer);
                 sourceEvent.cancel();
+                return;
+            }
+            if (unreal()) {
+                if (emptySpacePressed(pointer.rootX(), pointer.rootY())) {
+                    sourceEvent.cancel();
+                    return;
+                }
+                boolean keep = shiftHeld() || ctrlHeld();
+                if (!keep) {
+                    clearSelection();
+                    selectRegion(null);
+                }
+                clearConnectionSelection();
+                if (lassoSelectionEnabled && selectionMode == NodeGraphSelectionMode.MULTIPLE) {
+                    startLasso(pointer, keep);
+                    lassoState.toggle = ctrlHeld();
+                    sourceEvent.cancel();
+                }
                 return;
             }
             // Shift оставляет текущее выделение и рамка добавляет к нему новые ноды.
@@ -2699,23 +2976,31 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
             }
             return;
         }
-        selectRegion(null);
+        boolean several = selectionMode == NodeGraphSelectionMode.MULTIPLE;
+        boolean toggling = several && (shiftHeld() || unreal() && ctrlHeld());
+        boolean inGroup = unreal() && item.selected() && selectedItemIds().size() + selectedRegions().size() > 1;
+        if (!unreal() || !toggling && !inGroup) selectRegion(null);
         if (item.modular() && pressItemModule(item, pointer)) {
+            sourceEvent.cancel();
+            return;
+        }
+        if (unreal() && !toggling && registerClick("item:" + item.id(), pointer) && openItem(item)) {
             sourceEvent.cancel();
             return;
         }
         NodeGraphItem collapseTo = null;
         if (item.selectable()) {
             clearConnectionSelection();
-            if (shiftHeld() && selectionMode == NodeGraphSelectionMode.MULTIPLE) {
-                // Shift+клик добавляет ноду в выделение или убирает её оттуда; убранную нода не тащится.
-                if (item.selected()) {
+            if (toggling) {
+                // Shift+клик добавляет ноду в выделение или убирает её оттуда; убранная нода не тащится.
+                // В схеме Unreal Shift только добавляет, а переключает Ctrl.
+                if (item.selected() && (!unreal() || ctrlHeld())) {
                     deselectItem(item);
                     sourceEvent.cancel();
                     return;
                 }
                 selectItem(item, true);
-            } else if (item.selected() && selectedItemIds().size() > 1) {
+            } else if (item.selected() && (selectedItemIds().size() > 1 || inGroup)) {
                 // Нажатие на ноду из выделенной группы не сбрасывает группу, чтобы её можно было тащить целиком;
                 // если мышь не сдвинется, выделение схлопнется до этой ноды при отпускании.
                 collapseTo = item;
@@ -2733,13 +3018,173 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     }
 
     /**
-     * ПКМ: по ноде открывает меню действий, по пустому месту — палитру нод; по порту, проводу и заголовку региона
-     * пока ничего не делает.
+     * Двойной клик по ноде в схеме {@link NodeGraphControls#UNREAL}: Blueprint так открывает граф вызванной функции.
+     *
+     * @param item нода
+     * @return {@code true}, если двойной клик обработан; иначе он работает как обычное нажатие
      */
-    private void handleSecondaryPress(PointerPressedEvent pointer, Event sourceEvent) {
+    protected boolean openItem(NodeGraphItem item) {
+        return false;
+    }
+
+    private boolean gestureActive() {
+        return dragState != null || lassoState != null || connectionDragState != null;
+    }
+
+    /**
+     * Нажатие на заголовок региона в схеме Unreal: регион ведёт себя как нода, то есть входит в группу.
+     */
+    private void pressRegion(NodeGraphRegion region, PointerPressedEvent pointer) {
+        if (registerClick("region:" + region.id(), pointer)) {
+            openRegionEditor(region, RegionEditor.Mode.TITLE);
+            return;
+        }
+        clearConnectionSelection();
+        if (ctrlHeld() && region.selected()) {
+            region.selectedInternal(false);
+            invalidate(InvalidationFlags.VISUAL);
+            return;
+        }
+        NodeGraphRegion collapseTo = null;
+        if (ctrlHeld() || shiftHeld()) {
+            selectRegion(region, true);
+        } else if (!region.selected()) {
+            clearSelection();
+            selectRegion(region);
+        } else {
+            collapseTo = region;
+        }
+        if (region.movable()) {
+            startRegionDrag(DragKind.REGION, region, pointer);
+            dragState.collapseToRegion = collapseTo;
+        }
+    }
+
+    /**
+     * Нажатие левой кнопкой по пустому месту холста в схеме {@link NodeGraphControls#UNREAL}. Здесь граф может создать
+     * ноду по зажатой клавише, как Blueprint создаёт Branch по {@code B} и клику.
+     *
+     * @param rootX X в root-координатах
+     * @param rootY Y в root-координатах
+     * @return {@code true}, если нажатие обработано и рамку начинать не нужно
+     */
+    protected boolean emptySpacePressed(float rootX, float rootY) {
+        return false;
+    }
+
+    /**
+     * Убирает все провода порта одним шагом истории.
+     *
+     * @param ref порт
+     * @return {@code true}, если было что убирать
+     */
+    public boolean breakLinks(NodeGraphPortRef ref) {
+        NodeGraphPort port = port(ref);
+        if (port == null || !port.connected()) return false;
+        history.transact("Break links", () -> removeConnectionsForPort(ref));
+        return true;
+    }
+
+    /**
+     * Убирает провод одним шагом истории.
+     *
+     * @param connection провод графа
+     */
+    public void breakLink(NodeGraphConnection connection) {
+        if (connection == null) return;
+        history.transact("Break link", () -> removeConnection(connection));
+    }
+
+    /**
+     * Переносит все провода с одного порта на другой порт того же направления одним шагом истории.
+     *
+     * @param from порт, с которого снимают провода
+     * @param to   порт, на который их вешают
+     * @return {@code true}, если провода перенесены
+     */
+    public boolean moveLinks(NodeGraphPortRef from, NodeGraphPortRef to) {
+        if (!validateMove(from, to).valid()) return false;
+        List<NodeGraphPortRef> others = linkedTo(from);
+        boolean output = port(from).kind() == NodeGraphPortKind.OUTPUT;
+        history.transact("Move links", () -> {
+            removeConnectionsForPort(from);
+            for (NodeGraphPortRef other : others) {
+                if (output) addConnection("", to, other);
+                else addConnection("", other, to);
+            }
+        });
+        return true;
+    }
+
+    /**
+     * @param ref порт
+     * @return порты на других концах его проводов
+     */
+    public List<NodeGraphPortRef> linkedTo(NodeGraphPortRef ref) {
+        List<NodeGraphPortRef> others = new ArrayList<>();
+        for (NodeGraphConnection connection : connectionSnapshot()) {
+            if (connection.from().equals(ref)) others.add(connection.to());
+            else if (connection.to().equals(ref)) others.add(connection.from());
+        }
+        return others;
+    }
+
+    private NodeGraphConnectionValidation validateMove(NodeGraphPortRef from, NodeGraphPortRef to) {
+        NodeGraphPort source = port(from);
+        NodeGraphPort target = port(to);
+        if (source == null || target == null) return NodeGraphConnectionValidation.invalid("Missing target");
+        if (from.equals(to)) return NodeGraphConnectionValidation.invalid("The wires are already here");
+        if (source.kind() != target.kind()) {
+            return NodeGraphConnectionValidation.invalid("Wires move only between pins of one direction");
+        }
+        List<NodeGraphPortRef> others = linkedTo(from);
+        if (target.capacity() > 0 && others.size() > target.capacity()) {
+            return NodeGraphConnectionValidation.invalid("This pin accepts one wire");
+        }
+        for (NodeGraphPortRef other : others) {
+            NodeGraphConnectionValidation each = source.kind() == NodeGraphPortKind.OUTPUT
+                    ? validateConnection(to, other) : validateConnection(other, to);
+            if (!each.valid()) return each;
+        }
+        return NodeGraphConnectionValidation.accepted();
+    }
+
+    /**
+     * Открывает меню порта по правой кнопке. Сам граф меню порта не имеет; переопределите, чтобы добавить.
+     *
+     * @param ref   порт
+     * @param rootX X в root-координатах
+     * @param rootY Y в root-координатах
+     * @return {@code true}, если меню открыто
+     */
+    protected boolean openPortMenu(NodeGraphPortRef ref, float rootX, float rootY) {
+        return false;
+    }
+
+    /**
+     * Открывает меню провода по правой кнопке. Сам граф меню провода не имеет; переопределите, чтобы добавить.
+     *
+     * @param connection провод
+     * @param rootX      X в root-координатах
+     * @param rootY      Y в root-координатах
+     * @return {@code true}, если меню открыто
+     */
+    protected boolean openWireMenu(NodeGraphConnection connection, float rootX, float rootY) {
+        return false;
+    }
+
+    /**
+     * ПКМ: по ноде открывает меню действий, по порту и проводу — их меню, если граф его предоставляет, по пустому
+     * месту — палитру нод.
+     */
+    private void handleSecondaryPress(PointerEvent pointer, Event sourceEvent) {
         float rootX = pointer.rootX();
         float rootY = pointer.rootY();
-        if (hitPort(rootX, rootY) != null) return;
+        PortHit port = hitPort(rootX, rootY);
+        if (port != null) {
+            if (openPortMenu(port.ref(), rootX, rootY)) sourceEvent.cancel();
+            return;
+        }
         NodeGraphItem node = hitItem(rootX, rootY);
         if (node != null) {
             // Как в проводниках: ПКМ по невыделенной ноде выделяет её, а по выделенной сохраняет всю группу.
@@ -2757,8 +3202,12 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
             if (openRegionMenu(rootX, rootY)) sourceEvent.cancel();
             return;
         }
-        boolean empty = hitConnection(rootX, rootY) == null;
-        if (empty && openNodePalette(rootX, rootY)) {
+        NodeGraphConnection wire = hitConnection(rootX, rootY);
+        if (wire != null) {
+            if (openWireMenu(wire, rootX, rootY)) sourceEvent.cancel();
+            return;
+        }
+        if (openNodePalette(rootX, rootY)) {
             sourceEvent.cancel();
         }
     }
@@ -2954,12 +3403,16 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
      * @return {@code true}, если это двойной клик по тому же проводу рядом с первым нажатием
      */
     private boolean registerWireClick(NodeGraphConnection connection, PointerPressedEvent pointer) {
+        return registerClick(connection.id(), pointer);
+    }
+
+    private boolean registerClick(String id, PointerPressedEvent pointer) {
         long now = clock.getAsLong();
         boolean doubleClick = doubleClickMillis > 0
-                && connection.id().equals(lastWireClickId)
+                && id.equals(lastWireClickId)
                 && now - lastWireClickMillis <= doubleClickMillis
                 && Math.hypot(pointer.rootX() - lastWireClickX, pointer.rootY() - lastWireClickY) <= DOUBLE_CLICK_DISTANCE;
-        lastWireClickId = doubleClick ? "" : connection.id();
+        lastWireClickId = doubleClick ? "" : id;
         lastWireClickMillis = now;
         lastWireClickX = pointer.rootX();
         lastWireClickY = pointer.rootY();
@@ -2973,7 +3426,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         invalidate(InvalidationFlags.VISUAL);
     }
 
-    private boolean keyHeld(int keyCode) {
+    protected final boolean keyHeld(int keyCode) {
         UIContext context = uiContext();
         return context != null && context.keyboard().isDown(keyCode);
     }
@@ -2986,10 +3439,129 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     }
 
     /**
+     * @return {@code true}, пока зажат любой из Alt
+     */
+    private boolean altHeld() {
+        return keyHeld(KeyCodes.LEFT_ALT) || keyHeld(KeyCodes.RIGHT_ALT);
+    }
+
+    /**
      * @return {@code true}, пока зажат любой из Shift
      */
     private boolean shiftHeld() {
         return keyHeld(KeyCodes.LEFT_SHIFT) || keyHeld(KeyCodes.RIGHT_SHIFT);
+    }
+
+    /**
+     * Прокручивает вид, пока перетаскивание держат у края холста.
+     */
+    private void autoPan(float seconds) {
+        boolean carrying = lassoState != null || connectionDragState != null
+                || dragState != null && (dragState.kind == DragKind.ITEM || dragState.kind == DragKind.REGION);
+        if (!carrying || !panningEnabled || Float.isNaN(lastPointerRootX)) return;
+        RectView bounds = layoutBounds();
+        float dx = edgePull(lastPointerRootX, bounds.x(), bounds.x() + bounds.width());
+        float dy = edgePull(lastPointerRootY, bounds.y(), bounds.y() + bounds.height());
+        if (dx == 0.0f && dy == 0.0f) return;
+        float step = AUTO_PAN_SPEED * Math.min(0.05f, Math.max(0.0f, seconds));
+        float oldX = viewportX();
+        float oldY = viewportY();
+        if (!viewport.panBy(dx * step, dy * step)) return;
+        float panX = viewportX() - oldX;
+        float panY = viewportY() - oldY;
+        int pointerId;
+        // Начало жеста привязано к миру, поэтому едет вместе с видом.
+        if (lassoState != null) {
+            lassoState.startRootX += panX;
+            lassoState.startRootY += panY;
+            pointerId = lassoState.pointerId;
+        } else if (connectionDragState != null) {
+            connectionDragState.startRootX += panX;
+            connectionDragState.startRootY += panY;
+            pointerId = connectionDragState.pointerId;
+        } else {
+            dragState.startRootX += panX;
+            dragState.startRootY += panY;
+            pointerId = dragState.pointerId;
+        }
+        arrangeItems();
+        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
+        dispatch(new NodeGraphViewportChangedEvent(this, oldX, oldY, zoom(), viewportX(), viewportY(), zoom()));
+        handlePointerMoved(new PointerMovedEvent(this, lastPointerRootX, lastPointerRootY,
+                lastPointerRootX - bounds.x(), lastPointerRootY - bounds.y(), pointerId));
+    }
+
+    private ColorView previewColor(NodeGraphPort port) {
+        return portTypes.get(NodeGraphEditing.effectiveType(this, port)).color();
+    }
+
+    /**
+     * Подсказка у курсора, пока тянут провод.
+     *
+     * @param moving         {@code true}, если переносят уже существующие провода
+     * @param overEmptySpace {@code true}, если курсор над пустым местом
+     * @param valid          {@code true}, если провод встанет на пин под курсором
+     * @param reason         почему не встанет
+     * @return текст; {@code null} или пустой текст ничего не показывает
+     */
+    protected String wireHint(boolean moving, boolean overEmptySpace, boolean valid, String reason) {
+        if (overEmptySpace) return moving ? "Drop on a pin to move the wires" : "Place a new node";
+        if (valid) return moving ? "Move the wires here" : "Connect";
+        return reason;
+    }
+
+    /**
+     * Подсказка пина, на котором задержался курсор.
+     *
+     * @param ref  ссылка на порт
+     * @param port порт
+     * @return текст; {@code null} или пустой текст ничего не показывает
+     */
+    protected String portHint(NodeGraphPortRef ref, NodeGraphPort port) {
+        return port.type().isEmpty() ? port.id() : port.id() + ": " + port.type();
+    }
+
+    private void renderHint(RenderContext context, DrawScope draw) {
+        if (!unreal() || Float.isNaN(lastPointerRootX)) return;
+        String text = null;
+        int mark = 0;
+        if (connectionDragState != null) {
+            boolean target = !connectionDragState.target.empty();
+            if (!target && connectionDragState.overNode
+                    || connectionDragState.target.equals(connectionDragState.from())) return;
+            text = wireHint(connectionDragState.moving, !target, connectionDragState.valid, connectionDragState.reason);
+            mark = !target ? 0 : connectionDragState.valid ? 1 : -1;
+        } else if (!hoveredPort.empty() && hoverSeconds >= HINT_DELAY && !gestureActive()) {
+            NodeGraphPort port = port(hoveredPort);
+            if (port != null) text = portHint(hoveredPort, port);
+        }
+        if (text == null || text.isEmpty()) return;
+        adoptModuleWidget(hintLabel);
+        hintLabel.text(text);
+        hintLabel.color(new MutableColor(0.88f, 0.88f, 0.88f, 1.0f));
+        hintLabel.measure(new LayoutContext(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY));
+        float room = mark == 0 ? 0.0f : 12.0f;
+        float width = hintLabel.desiredSize().width() + HINT_PADDING * 2.0f + room;
+        float height = hintLabel.desiredSize().height() + HINT_PADDING * 2.0f;
+        RectView bounds = layoutBounds();
+        float x = Math.max(bounds.x(), Math.min(lastPointerRootX + 14.0f, bounds.x() + bounds.width() - width));
+        float y = Math.max(bounds.y(), Math.min(lastPointerRootY + 14.0f, bounds.y() + bounds.height() - height));
+        draw.roundedRect(x, y, width, height, 3.0f, Paint.fill(new MutableColor(0.10f, 0.10f, 0.10f, 0.97f)));
+        draw.roundedRect(x, y, width, height, 3.0f, Paint.stroke(new MutableColor(0.28f, 0.28f, 0.28f, 1.0f), 1.0f));
+        float cx = x + HINT_PADDING + 3.5f;
+        float cy = y + height * 0.5f;
+        if (mark > 0) {
+            Paint tint = Paint.stroke(new MutableColor(0.24f, 0.78f, 0.35f, 1.0f), 1.6f);
+            draw.line(cx - 3.5f, cy, cx - 1.0f, cy + 3.0f, tint);
+            draw.line(cx - 1.0f, cy + 3.0f, cx + 3.5f, cy - 3.0f, tint);
+        } else if (mark < 0) {
+            Paint tint = Paint.stroke(new MutableColor(0.92f, 0.28f, 0.25f, 1.0f), 1.6f);
+            draw.line(cx - 3.0f, cy - 3.0f, cx + 3.0f, cy + 3.0f, tint);
+            draw.line(cx - 3.0f, cy + 3.0f, cx + 3.0f, cy - 3.0f, tint);
+        }
+        StackPanel.arrangeChild(hintLabel, x + HINT_PADDING + room, y + HINT_PADDING,
+                hintLabel.desiredSize().width(), hintLabel.desiredSize().height());
+        renderChildWithInheritedTransform(context, hintLabel);
     }
 
     protected void handlePointerMoved(PointerMovedEvent pointer) {
@@ -3007,6 +3579,11 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
             if (dragState.kind == DragKind.ITEM) {
                 moveDraggedItem(pointer);
             } else if (dragState.kind == DragKind.PAN) {
+                if (dragState.click) {
+                    if (Math.hypot(pointer.rootX() - dragState.startRootX, pointer.rootY() - dragState.startRootY)
+                            <= CLICK_SLOP) return;
+                    dragState.click = false;
+                }
                 moveViewport(pointer);
             } else if (dragState.kind == DragKind.RESIZE) {
                 resizeDraggedItem(pointer);
@@ -3042,7 +3619,20 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         invalidate(InvalidationFlags.VISUAL);
     }
 
+    /**
+     * Вызывается, когда регион перестали тащить или растягивать; вместе с ним уже сдвинуты его ноды. Графы, которые
+     * хранят содержимое в своём документе, записывают здесь итог одним изменением.
+     *
+     * @param region регион
+     */
+    protected void regionDragEnded(NodeGraphRegion region) {
+    }
+
     protected void handlePointerReleased(PointerReleasedEvent pointer, Event sourceEvent) {
+        if (unreal() && gestureActive() && pointer.button() != gestureButton) {
+            sourceEvent.cancel();
+            return;
+        }
         if (lassoState != null && lassoState.pointerId == pointer.pointerId()) {
             finishLasso(pointer, sourceEvent);
             return;
@@ -3058,6 +3648,12 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         if (context != null) {
             context.releasePointer(pointer.pointerId(), this);
         }
+        if (ended.kind == DragKind.PAN && ended.click) {
+            handleSecondaryPress(pointer, sourceEvent);
+            sourceEvent.cancel();
+            return;
+        }
+        if (ended.kind == DragKind.REGION || ended.kind == DragKind.REGION_RESIZE) regionDragEnded(ended.region);
         if (ended.kind == DragKind.ITEM) {
             dispatch(new NodeGraphItemMoveEndedEvent(this, ended.item.id(), ended.startX, ended.startY,
                     ended.item.x(), ended.item.y(), pointer.pointerId()));
@@ -3069,7 +3665,12 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         if (ended.kind == DragKind.ITEM && ended.collapseTo != null
                 && ended.item.x() == ended.startX && ended.item.y() == ended.startY) {
             // Клик без движения по ноде из выделенной группы оставляет выделенной только её.
+            if (unreal()) selectRegion(null);
             selectItem(ended.collapseTo);
+        }
+        if (ended.collapseToRegion != null && ended.region.x() == ended.startX && ended.region.y() == ended.startY) {
+            clearSelection();
+            selectRegion(ended.collapseToRegion);
         }
         setHoveredItem(hitItem(pointer.rootX(), pointer.rootY()));
         invalidate(InvalidationFlags.VISUAL);
@@ -3093,7 +3694,18 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
                     moved |= to[i * 2] != from[i * 2] || to[i * 2 + 1] != from[i * 2 + 1];
                 }
                 if (!moved) return;
+                NodeGraphRegion[] carried = ended.regionMembers;
+                float[] carriedFrom = ended.regionStart;
                 history.transact(members.length > 1 ? "Move nodes" : "Move node", () -> {
+                    for (int i = 0; i < carried.length; i++) {
+                        NodeGraphRegion region = carried[i];
+                        float fromX = carriedFrom[i * 2];
+                        float fromY = carriedFrom[i * 2 + 1];
+                        float toX = region.x();
+                        float toY = region.y();
+                        history.record(NodeGraphHistory.Operation.of(
+                                () -> moveRegionTo(region, fromX, fromY), () -> moveRegionTo(region, toX, toY)));
+                    }
                     for (int i = 0; i < members.length; i++) {
                         NodeGraphItem member = members[i];
                         float fromX = from[i * 2];
@@ -3146,9 +3758,14 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
                 float fromH = ended.startHeight;
                 float toW = region.width();
                 float toH = region.height();
+                float fromX = ended.startX;
+                float fromY = ended.startY;
+                float toX = region.x();
+                float toY = region.y();
                 if (fromW == toW && fromH == toH) return;
                 history.transact("Resize region", () -> history.record(NodeGraphHistory.Operation.of(
-                        () -> resizeRegionTo(region, fromW, fromH), () -> resizeRegionTo(region, toW, toH))));
+                        () -> resizeRegionTo(region.position(fromX, fromY), fromW, fromH),
+                        () -> resizeRegionTo(region.position(toX, toY), toW, toH))));
             }
             default -> {
                 // Панорамирование и миникарта в историю не попадают.
@@ -3167,6 +3784,13 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         if (oldX != item.x() || oldY != item.y()) {
             dispatch(new NodeGraphItemMovedEvent(this, item.id(), oldX, oldY, item.x(), item.y(), -1));
         }
+    }
+
+    private void moveRegionTo(NodeGraphRegion region, float x, float y) {
+        region.position(x, y);
+        arrangeItems();
+        dispatch(new NodeGraphRegionChangedEvent(this, region.id(), NodeGraphRegionChangedEvent.Kind.MOVED,
+                region.x(), region.y(), region.width(), region.height()));
     }
 
     private void resizeItemTo(NodeGraphItem item, float width, float height) {
@@ -3251,23 +3875,39 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
                 region.x(), region.y(), region.width(), region.height(), viewportX(), viewportY());
         dragState.region = region;
         if (kind == DragKind.REGION) {
-            List<NodeGraphItem> members = region.containedItems(this);
-            dragState.members = members.toArray(new NodeGraphItem[0]);
-            dragState.memberStart = new float[members.size() * 2];
-            for (int i = 0; i < dragState.members.length; i++) {
-                dragState.memberStart[i * 2] = dragState.members[i].x();
-                dragState.memberStart[i * 2 + 1] = dragState.members[i].y();
-            }
-            List<NodeGraphRegion> nested = region.containedRegions(this);
-            dragState.regionMembers = nested.toArray(new NodeGraphRegion[0]);
-            dragState.regionStart = new float[nested.size() * 2];
-            for (int i = 0; i < dragState.regionMembers.length; i++) {
-                dragState.regionStart[i * 2] = dragState.regionMembers[i].x();
-                dragState.regionStart[i * 2 + 1] = dragState.regionMembers[i].y();
-            }
+            java.util.Set<NodeGraphItem> members = new java.util.LinkedHashSet<>(region.containedItems(this));
+            java.util.Set<NodeGraphRegion> nested = new java.util.LinkedHashSet<>(region.containedRegions(this));
+            if (unreal() && region.selected()) collectSelection(members, nested);
+            nested.remove(region);
+            carry(dragState, members, nested);
         }
         captureDragPointer(pointer.pointerId());
         invalidate(InvalidationFlags.VISUAL);
+    }
+
+    /**
+     * Всё выделенное, что едет вместе: ноды и регионы со всем, что лежит внутри регионов.
+     */
+    private void collectSelection(java.util.Set<NodeGraphItem> members, java.util.Set<NodeGraphRegion> nested) {
+        for (NodeGraphItem item : itemSnapshot()) {
+            if (item.selected() && item.movable()) members.add(item);
+        }
+        if (!unreal()) return;
+        for (NodeGraphRegion selected : selectedRegions()) {
+            if (!selected.movable()) continue;
+            nested.add(selected);
+            members.addAll(selected.containedItems(this));
+            nested.addAll(selected.containedRegions(this));
+        }
+    }
+
+    private void moveCarriedRegions(float dx, float dy) {
+        for (int i = 0; i < dragState.regionMembers.length; i++) {
+            NodeGraphRegion nested = dragState.regionMembers[i];
+            nested.position(dragState.regionStart[i * 2] + dx, dragState.regionStart[i * 2 + 1] + dy);
+            dispatch(new NodeGraphRegionChangedEvent(this, nested.id(), NodeGraphRegionChangedEvent.Kind.MOVED,
+                    nested.x(), nested.y(), nested.width(), nested.height()));
+        }
     }
 
     private void moveDraggedRegion(PointerMovedEvent pointer) {
@@ -3286,12 +3926,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
                 dispatch(new NodeGraphItemMovedEvent(this, member.id(), oldX, oldY, member.x(), member.y(), pointer.pointerId()));
             }
         }
-        for (int i = 0; i < dragState.regionMembers.length; i++) {
-            NodeGraphRegion nested = dragState.regionMembers[i];
-            nested.position(dragState.regionStart[i * 2] + dx, dragState.regionStart[i * 2 + 1] + dy);
-            dispatch(new NodeGraphRegionChangedEvent(this, nested.id(), NodeGraphRegionChangedEvent.Kind.MOVED,
-                    nested.x(), nested.y(), nested.width(), nested.height()));
-        }
+        moveCarriedRegions(dx, dy);
         arrangeItems();
         dispatch(new NodeGraphRegionChangedEvent(this, region.id(), NodeGraphRegionChangedEvent.Kind.MOVED,
                 region.x(), region.y(), region.width(), region.height()));
@@ -3299,8 +3934,25 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
 
     private void resizeDraggedRegion(PointerMovedEvent pointer) {
         NodeGraphRegion region = dragState.region;
-        region.size(snap(dragState.startWidth + (pointer.rootX() - dragState.startRootX) / zoom()),
-                snap(dragState.startHeight + (pointer.rootY() - dragState.startRootY) / zoom()));
+        if (dragState.edges != 0) {
+            float dx = (pointer.rootX() - dragState.startRootX) / zoom();
+            float dy = (pointer.rootY() - dragState.startRootY) / zoom();
+            float left = dragState.startX;
+            float top = dragState.startY;
+            float right = left + dragState.startWidth;
+            float bottom = top + dragState.startHeight;
+            if ((dragState.edges & EDGE_LEFT) != 0) left = Math.min(snap(left + dx), right - NodeGraphRegion.MIN_WIDTH);
+            if ((dragState.edges & EDGE_TOP) != 0) top = Math.min(snap(top + dy), bottom - NodeGraphRegion.MIN_HEIGHT);
+            if ((dragState.edges & EDGE_RIGHT) != 0)
+                right = Math.max(snap(right + dx), left + NodeGraphRegion.MIN_WIDTH);
+            if ((dragState.edges & EDGE_BOTTOM) != 0)
+                bottom = Math.max(snap(bottom + dy), top + NodeGraphRegion.MIN_HEIGHT);
+            region.position(left, top);
+            region.size(right - left, bottom - top);
+        } else {
+            region.size(snap(dragState.startWidth + (pointer.rootX() - dragState.startRootX) / zoom()),
+                    snap(dragState.startHeight + (pointer.rootY() - dragState.startRootY) / zoom()));
+        }
         arrangeItems();
         dispatch(new NodeGraphRegionChangedEvent(this, region.id(), NodeGraphRegionChangedEvent.Kind.RESIZED,
                 region.x(), region.y(), region.width(), region.height()));
@@ -3321,6 +3973,37 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
             }
         }
         return null;
+    }
+
+    /**
+     * Ищет край региона под курсором; сам регион остаётся в {@link #edgeRegion}.
+     *
+     * @return сочетание {@code EDGE_*} или 0
+     */
+    private int hoveredRegionEdges(float rootX, float rootY) {
+        edgeRegion = null;
+        if (!resizeEnabled) return 0;
+        List<NodeGraphRegion> ordered = regionsByArea();
+        for (int i = ordered.size() - 1; i >= 0; i--) {
+            NodeGraphRegion region = ordered.get(i);
+            if (!region.resizable()) continue;
+            float left = worldToRootX(region.x());
+            float top = worldToRootY(region.y());
+            float right = left + region.width() * zoom();
+            float bottom = top + region.height() * zoom();
+            if (rootX < left - EDGE_GRIP || rootX > right + EDGE_GRIP
+                    || rootY < top - EDGE_GRIP || rootY > bottom + EDGE_GRIP) continue;
+            int edges = 0;
+            if (Math.abs(rootX - left) <= EDGE_GRIP) edges |= EDGE_LEFT;
+            else if (Math.abs(rootX - right) <= EDGE_GRIP) edges |= EDGE_RIGHT;
+            // Верхний край занят заголовком, за который регион таскают: ему достаётся только полоска снаружи.
+            if (rootY <= top + 1.0f) edges |= EDGE_TOP;
+            else if (Math.abs(rootY - bottom) <= EDGE_GRIP) edges |= EDGE_BOTTOM;
+            if (edges == 0) continue;
+            edgeRegion = region;
+            return edges;
+        }
+        return 0;
     }
 
     /**
@@ -3346,22 +4029,15 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         dragState = new DragState(DragKind.ITEM, item, pointer.pointerId(), pointer.rootX(), pointer.rootY(),
                 item.x(), item.y(), item.arrangedWidth(), item.arrangedHeight(), viewportX(), viewportY());
         // Выделенная нода тащит за собой всю выделенную группу; невыделенная едет одна.
-        List<NodeGraphItem> group = new ArrayList<>();
-        if (item.selected()) {
-            for (NodeGraphItem other : itemSnapshot()) {
-                if (other.selected() && other.movable()) group.add(other);
-            }
-        }
+        java.util.Set<NodeGraphItem> group = new java.util.LinkedHashSet<>();
+        java.util.Set<NodeGraphRegion> carried = new java.util.LinkedHashSet<>();
+        if (item.selected()) collectSelection(group, carried);
         if (!group.contains(item)) {
             group.clear();
+            carried.clear();
             group.add(item);
         }
-        dragState.members = group.toArray(new NodeGraphItem[0]);
-        dragState.memberStart = new float[group.size() * 2];
-        for (int i = 0; i < dragState.members.length; i++) {
-            dragState.memberStart[i * 2] = dragState.members[i].x();
-            dragState.memberStart[i * 2 + 1] = dragState.members[i].y();
-        }
+        carry(dragState, group, carried);
         UIContext context = uiContext();
         if (context != null) {
             context.capturePointer(pointer.pointerId(), this);
@@ -3395,6 +4071,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         lassoState = new LassoState(pointer.pointerId(), pointer.rootX(), pointer.rootY(), pointer.rootX(), pointer.rootY());
         if (additive) {
             lassoState.base.addAll(selectedItemIds());
+            lassoState.baseRegions.addAll(selectedRegions());
         }
         UIContext context = uiContext();
         if (context != null) {
@@ -3415,11 +4092,12 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     }
 
     private void moveConnectionDrag(PointerMovedEvent pointer) {
-        PortHit target = hitPort(pointer.rootX(), pointer.rootY());
+        PortHit target = hitDropPort(pointer.rootX(), pointer.rootY());
         ConnectionTargetValidation validation = validateConnectionDragTarget(target);
         connectionDragState.endRootX = pointer.rootX();
         connectionDragState.endRootY = pointer.rootY();
         connectionDragState.target = target == null ? new NodeGraphPortRef("", "") : target.ref();
+        connectionDragState.overNode = target == null && hitItem(pointer.rootX(), pointer.rootY()) != null;
         connectionDragState.valid = validation.validation.valid();
         connectionDragState.reason = validation.validation.reason();
         setHoveredPort(target);
@@ -3428,14 +4106,14 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
 
     private void finishConnectionDrag(PointerReleasedEvent pointer, Event sourceEvent) {
         ConnectionDragState ended = connectionDragState;
-        PortHit target = hitPort(pointer.rootX(), pointer.rootY());
+        PortHit target = hitDropPort(pointer.rootX(), pointer.rootY());
         ConnectionTargetValidation validation = validateConnectionDragTarget(target);
         NodeGraphConnection created = null;
         if (validation.validation.valid() && target != null) {
-            NodeGraphConnection[] holder = new NodeGraphConnection[1];
             NodeGraphPortRef targetRef = target.ref();
-            history.transact("Connect", () -> holder[0] = addConnection(normalizeConnectionId(""), ended.from(), targetRef));
-            created = holder[0];
+            if (ended.moving) moveLinks(ended.from(), targetRef);
+            else if (fromInput(ended)) created = connectDragged(targetRef, ended.from());
+            else created = connectDragged(ended.from(), targetRef);
         }
         connectionDragState = null;
         UIContext context = uiContext();
@@ -3453,9 +4131,32 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         invalidate(InvalidationFlags.VISUAL);
         sourceEvent.cancel();
         // Провод отпустили в пустом месте: предлагаем создать ноду с совместимым входом и сразу подключить её.
-        if (target == null && hitItem(pointer.rootX(), pointer.rootY()) == null) {
-            openNodePaletteFromPort(ended.from(), pointer.rootX(), pointer.rootY());
+        if (target == null && !ended.moving && hitItem(pointer.rootX(), pointer.rootY()) == null) {
+            if (fromInput(ended)) openNodePaletteToPort(ended.from(), pointer.rootX(), pointer.rootY());
+            else openNodePaletteFromPort(ended.from(), pointer.rootX(), pointer.rootY());
         }
+    }
+
+    /**
+     * Провод тянут от входа к выходу: так можно в схеме Unreal.
+     */
+    private boolean fromInput(ConnectionDragState drag) {
+        NodeGraphPort port = port(drag.from());
+        return port != null && !canStartConnection(port) && canEndConnection(port);
+    }
+
+    /**
+     * Создаёт провод, который протянули мышью. Графы, хранящие содержимое в своём документе, могут заменить создание
+     * одной своей правкой.
+     *
+     * @param from выход
+     * @param to   вход; пара уже проверена
+     * @return созданный провод или {@code null}
+     */
+    protected NodeGraphConnection connectDragged(NodeGraphPortRef from, NodeGraphPortRef to) {
+        NodeGraphConnection[] holder = new NodeGraphConnection[1];
+        history.transact("Connect", () -> holder[0] = addConnection(normalizeConnectionId(""), from, to));
+        return holder[0];
     }
 
     private void moveDraggedItem(PointerMovedEvent pointer) {
@@ -3473,6 +4174,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
                 dispatch(new NodeGraphItemMovedEvent(this, member.id(), oldX, oldY, member.x(), member.y(), pointer.pointerId()));
             }
         }
+        moveCarriedRegions(shiftX, shiftY);
         arrangeItems();
     }
 
@@ -3481,7 +4183,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
      * действует всегда, а Ctrl временно её отключает.
      */
     protected boolean snapActive() {
-        return snapToGrid != ctrlHeld();
+        return unreal() ? snapToGrid : snapToGrid != ctrlHeld();
     }
 
     /**
@@ -3545,6 +4247,16 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
             NodeGraphItem kept = item(id);
             if (kept != null) kept.selectedInternal(true);
         }
+        if (unreal()) {
+            for (NodeGraphRegion region : regions) {
+                // Регион попадает в рамку заголовком: рамка, начатая внутри региона, выделяет только ноды в нём.
+                boolean hit = rectsIntersect(lasso.x(), lasso.y(), lasso.width(), lasso.height(),
+                        worldToRootX(region.x()), worldToRootY(region.y()),
+                        region.width() * zoom(), NodeGraphRegion.HEADER_HEIGHT * zoom());
+                boolean kept = lassoState.baseRegions.contains(region);
+                region.selectedInternal(lassoState.toggle ? kept != hit : kept || hit);
+            }
+        }
         Object[] rawItems = items.elements();
         for (int itemIndex = 0, itemSize = items.size(); itemIndex < itemSize; itemIndex++) {
             NodeGraphItem item = (NodeGraphItem) rawItems[itemIndex];
@@ -3553,7 +4265,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
             float y = worldToRootY(item.y());
             if (rectsIntersect(lasso.x(), lasso.y(), lasso.width(), lasso.height(),
                     x, y, itemScreenWidth(item), itemScreenHeight(item))) {
-                item.selectedInternal(true);
+                item.selectedInternal(!lassoState.toggle || !lassoState.base.contains(item.id()));
                 if (selectionMode == NodeGraphSelectionMode.SINGLE) break;
             }
         }
@@ -3565,7 +4277,13 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
 
         boolean handled = false;
         boolean ctrlWheel = KeyModifiers.has(scroll.modifiers(), KeyModifiers.CONTROL);
-        if (ctrlWheel) {
+        if (unreal() && zoomEnabled) {
+            if (scroll.deltaY() != 0.0f) {
+                float next = nextZoomLevel(zoom(), scroll.deltaY() > 0.0f, ctrlWheel);
+                if (next != zoom()) zoomAt(scroll.rootX(), scroll.rootY(), next / zoom());
+            }
+            handled = true;
+        } else if (ctrlWheel) {
             if (zoomEnabled && scroll.deltaY() != 0.0f) {
                 float factor = (float) Math.pow(1.1f, scroll.deltaY());
                 zoomAt(scroll.rootX(), scroll.rootY(), factor);
@@ -3618,7 +4336,11 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         boolean control = KeyModifiers.has(key.modifiers(), KeyModifiers.CONTROL);
         boolean shift = KeyModifiers.has(key.modifiers(), KeyModifiers.SHIFT);
         int code = key.keyCode();
-        if (control && code == KeyCodes.A) {
+        if (unreal() && !control && code == KeyCodes.Q) {
+            handled = straightenSelected();
+        } else if (unreal() && !control && shift && alignKey(code, altHeld()) != null) {
+            handled = alignSelected(alignKey(code, altHeld()));
+        } else if (control && code == KeyCodes.A) {
             selectAllItems();
             handled = true;
         } else if (control && code == KeyCodes.Z) {
@@ -3650,8 +4372,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
             history.transact("Delete", () -> {
                 removeSelectedConnections();
                 removeSelectedItems();
-                NodeGraphRegion selectedRegion = selectedRegion();
-                if (selectedRegion != null) removeRegion(selectedRegion);
+                for (NodeGraphRegion selected : selectedRegions()) removeRegion(selected);
             });
             handled = true;
         } else if (key.keyCode() == KeyCodes.LEFT || key.keyCode() == KeyCodes.RIGHT
@@ -3668,10 +4389,14 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         }
     }
 
-    private void selectAllItems() {
+    /**
+     * Выделяет все ноды; в схеме {@link NodeGraphControls#UNREAL} и все регионы.
+     */
+    public void selectAllItems() {
         List<String> oldSelection = selectedItemIds();
         clearConnectionSelection();
         selectRegion(null);
+        if (unreal()) for (NodeGraphRegion region : regions) region.selectedInternal(true);
         clearSelectionInternal(false);
         if (selectionMode == NodeGraphSelectionMode.NONE) {
             emitSelectionChanged(oldSelection);
@@ -3753,18 +4478,40 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
             if (!item.visible()) continue;
             ObjectArrayList<NodeGraphPort> ports = item.rawPorts();
             Object[] rawPorts = ports.elements();
+            // Пины стоят тесно, поэтому из попавших выбирается ближайший к курсору.
+            PortHit nearest = null;
+            float best = radiusSquared;
             for (int portIndex = 0, portSize = ports.size(); portIndex < portSize; portIndex++) {
                 NodeGraphPort port = (NodeGraphPort) rawPorts[portIndex];
                 if (!item.portShown(port)) continue;
                 PortPoint point = portPoint(item, port);
                 float dx = rootX - point.x();
                 float dy = rootY - point.y();
-                if (dx * dx + dy * dy <= radiusSquared) {
-                    return new PortHit(item, port, point.x(), point.y());
+                float distance = dx * dx + dy * dy;
+                if (distance < best || nearest == null && distance == best) {
+                    best = distance;
+                    nearest = new PortHit(item, port, point.x(), point.y());
                 }
             }
+            if (nearest != null) return nearest;
         }
         return null;
+    }
+
+    /**
+     * Пин, на который отпускают провод: у точки на проводе подходит та сторона, которая провод примет.
+     */
+    private PortHit hitDropPort(float rootX, float rootY) {
+        PortHit hit = hitPort(rootX, rootY);
+        NodeGraphPort from = connectionDragState == null ? null : port(connectionDragState.from());
+        if (hit == null || from == null || !knot(item(hit.ref().itemId()))) return hit;
+        boolean same = hit.port().kind() == from.kind();
+        if (same == connectionDragState.moving) return hit;
+        NodeGraphItem item = item(hit.ref().itemId());
+        NodeGraphPort other = item.port(hit.port().kind() == NodeGraphPortKind.INPUT
+                ? RerouteModule.OUTPUT : RerouteModule.INPUT);
+        PortPoint point = portPoint(item, other);
+        return new PortHit(item, other, point.x(), point.y());
     }
 
     protected NodeGraphConnection hitConnection(float rootX, float rootY) {
@@ -3806,6 +4553,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         NodeGraphPortRef next = portHit == null ? new NodeGraphPortRef("", "") : portHit.ref();
         if (Objects.equals(hoveredPort, next)) return;
         hoveredPort = next;
+        hoverSeconds = 0.0f;
         invalidate(InvalidationFlags.VISUAL);
     }
 
@@ -3974,7 +4722,14 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
             NodeGraphConnection connection = (NodeGraphConnection) raw[i];
             NodeGraphPort fromPort = port(connection.from());
             if (fromPort == null || !wireCurve(connection)) continue;
-            boolean highlighted = connection.selected() || Objects.equals(hoveredConnectionId, connection.id());
+            boolean highlighted = connection.selected() || Objects.equals(hoveredConnectionId, connection.id())
+                    || unreal() && !hoveredPort.empty()
+                    && (connection.from().equals(hoveredPort) || connection.to().equals(hoveredPort));
+            if (connectionDragState != null && connectionDragState.moving
+                    && (connection.from().equals(connectionDragState.from())
+                    || connection.to().equals(connectionDragState.from()))) {
+                continue; // эти провода сейчас висят на курсоре
+            }
             String effectiveType = NodeGraphEditing.effectiveType(this, fromPort);
             PortType type = portTypes.get(effectiveType);
             ColorView color;
@@ -3989,7 +4744,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
             } else {
                 color = type.color();
             }
-            float thickness = (type.flow() ? 2.5f : 2.0f) * Math.max(0.7f, Math.min(1.6f, zoom()));
+            float thickness = (type.flow() ? unreal() ? 3.0f : 2.5f : unreal() ? 1.75f : 2.0f) * Math.max(unreal() ? 0.4f : 0.7f, Math.min(1.6f, zoom()));
             if (highlighted) thickness += 1.0f;
             NodeGraphWires.stroke(draw, wirePoints, wireCount, color, thickness);
         }
@@ -4029,7 +4784,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         float radius = style.cornerRadius() * z;
         boolean hovered = Objects.equals(hoveredItemId, item.id());
         boolean dragging = dragState != null && dragState.kind == DragKind.ITEM && dragState.item == item;
-        draw.roundedRect(x + 2.0f * z, y + 3.0f * z, width, height, radius, Paint.fill(shadowColor));
+        if (!knot(item)) draw.roundedRect(x + 2.0f * z, y + 3.0f * z, width, height, radius, Paint.fill(shadowColor));
         draw.roundedRect(x, y, width, height, radius, Paint.fill(style.body()));
 
         itemPaint.bind(draw, item, x, y, hovered || dragging);
@@ -4046,12 +4801,19 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         }
         if (z != 1.0f) applyContentZoom(drawList.commands(), sizeBefore, x, y, z);
 
+        ColorView issue = issueColor(item);
         ColorView border = item.selected() ? selectedItemBorderColor
                 : hovered || dragging ? hoveredItemBorderColor
-                : item.issueLevel() == 2 ? errorBorderColor
-                : item.issueLevel() == 1 ? warningBorderColor : style.border();
-        boolean emphasized = item.selected() || dragging || item.issueLevel() > 0;
-        draw.roundedRect(x, y, width, height, radius, Paint.stroke(border, emphasized ? 2.0f : 1.0f));
+                : issue != null ? issue : style.border();
+        boolean emphasized = item.selected() || dragging || issue != null;
+        if (unreal() && item.selected()) {
+            // Рамка выделения лежит снаружи ноды и светится, поэтому группу видно и при сильном отдалении.
+            draw.roundedRect(x - 3.0f, y - 3.0f, width + 6.0f, height + 6.0f, radius + 3.0f,
+                    Paint.stroke(new MutableColor(border.r(), border.g(), border.b(), 0.35f), 2.0f));
+            draw.roundedRect(x - 1.0f, y - 1.0f, width + 2.0f, height + 2.0f, radius + 1.0f, Paint.stroke(border, 2.0f));
+        } else {
+            draw.roundedRect(x, y, width, height, radius, Paint.stroke(border, emphasized ? 2.0f : 1.0f));
+        }
 
         NodeGraphPortRef hoveredRef = hoveredPort;
         for (NodeGraphPort port : item.ports()) {
@@ -4063,6 +4825,78 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     }
 
     /**
+     * Цвет рамки ноды с замечанием.
+     *
+     * @param item нода
+     * @return цвет или {@code null}, если рамка обычная
+     */
+    protected ColorView issueColor(NodeGraphItem item) {
+        return item.issueLevel() == 2 ? errorBorderColor : item.issueLevel() == 1 ? warningBorderColor : null;
+    }
+
+    /**
+     * Рисует подпись поверх холста: наследники так подписывают ноды и сам холст, не добавляя виджеты в ноду.
+     *
+     * @param context контекст отрисовки
+     * @param label   подпись; граф сам передаёт ей контекст
+     * @param x       левый край
+     * @param y       верхний край
+     * @param width   ширина места; текст ставится по выравниванию подписи
+     * @param height  высота места
+     */
+    protected final void paintLabel(RenderContext context, Label label, float x, float y, float width, float height) {
+        adoptModuleWidget(label);
+        label.measure(new LayoutContext(width, height));
+        StackPanel.arrangeChild(label, x, y, width, height);
+        renderChildWithInheritedTransform(context, label);
+    }
+
+    /**
+     * @return X последнего положения курсора в координатах холста; без курсора — середина видимой части
+     */
+    public float pointerWorldX() {
+        float local = Float.isNaN(lastPointerRootX) ? layoutBounds().width() * 0.5f : lastPointerRootX - layoutBounds().x();
+        return viewport.screenToWorldX(local);
+    }
+
+    /**
+     * @return Y последнего положения курсора в координатах холста; без курсора — середина видимой части
+     */
+    public float pointerWorldY() {
+        float local = Float.isNaN(lastPointerRootY) ? layoutBounds().height() * 0.5f : lastPointerRootY - layoutBounds().y();
+        return viewport.screenToWorldY(local);
+    }
+
+    /**
+     * @return масштаб словами, как в углу редактора Blueprint: «Zoom 1:1», «Zoom -3», «Zoom +2»
+     */
+    public String zoomText() {
+        int steps = 0;
+        for (float level : ZOOM_LEVELS) {
+            if (level > 1.0f && level <= zoom() + 1.0e-3f) steps++;
+            else if (level < 1.0f && level >= zoom() - 1.0e-3f) steps--;
+        }
+        if (steps == 0 && zoom() < 0.999f) steps = -1;
+        return steps == 0 ? "Zoom 1:1" : "Zoom " + (steps > 0 ? "+" : "") + steps;
+    }
+
+    /**
+     * Рисует содержимое в масштабе холста: команды, добавленные {@code paint}, увеличиваются вокруг точки. Нужно
+     * наследникам, которые дорисовывают ноды текстом.
+     *
+     * @param context контекст отрисовки
+     * @param pivotX  неподвижная точка в root-координатах
+     * @param pivotY  неподвижная точка в root-координатах
+     * @param paint   отрисовка при масштабе 1:1
+     */
+    protected void paintZoomed(RenderContext context, float pivotX, float pivotY, Runnable paint) {
+        DrawList drawList = context.drawList();
+        int before = drawList.size();
+        paint.run();
+        applyContentZoom(drawList.commands(), before, pivotX, pivotY, zoom());
+    }
+
+    /**
      * Рисует маркер порта: форма и цвет по {@link PortType}, заливка у подключённого, контур у свободного.
      */
     protected void drawPort(DrawScope draw, NodeGraphItem item, NodeGraphPort port, float x, float y, boolean hovered) {
@@ -4071,6 +4905,14 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         ColorView color = hovered ? brighter(type.color()) : type.color();
         ColorView hole = item.modular() ? item.style().body() : backgroundColor;
         boolean filled = port.connected();
+        if (knot(item)) {
+            // Точка на проводе: один кружок посередине закрывает стык входа и выхода.
+            if (port.kind() == NodeGraphPortKind.OUTPUT) {
+                float center = x - RerouteModule.KNOT_GAP * zoom();
+                draw.addCircleFilled(center, y, radius * 1.15f, color, 18);
+            }
+            return;
+        }
         switch (type.shape()) {
             case SQUARE -> {
                 if (filled) {
@@ -4078,6 +4920,71 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
                 } else {
                     draw.rect(x - radius, y - radius, radius * 2.0f, radius * 2.0f, Paint.fill(hole));
                     draw.rect(x - radius, y - radius, radius * 2.0f, radius * 2.0f, Paint.stroke(color, 1.5f));
+                }
+            }
+            case EXEC -> {
+                float r = radius * 1.1f;
+                for (int pass = filled ? 1 : 0; pass < 2; pass++) {
+                    draw.pathClear();
+                    draw.pathLineTo(x - r * 0.9f, y - r);
+                    draw.pathLineTo(x + r * 0.15f, y - r);
+                    draw.pathLineTo(x + r * 1.05f, y);
+                    draw.pathLineTo(x + r * 0.15f, y + r);
+                    draw.pathLineTo(x - r * 0.9f, y + r);
+                    if (pass == 0) draw.pathFillConvex(hole);
+                    else if (filled) draw.pathFillConvex(color);
+                    else draw.pathStroke(color, true, Math.max(1.0f, 1.3f * nodeContentScale()));
+                }
+            }
+            case PIN -> {
+                float r = radius * 0.92f;
+                float left = x - radius * 0.2f;
+                if (filled) {
+                    draw.addCircleFilled(left, y, r, color, 16);
+                } else {
+                    draw.addCircleFilled(left, y, r, hole, 16);
+                    draw.addCircle(left, y, r * 0.85f, color, 16, Math.max(1.0f, 1.8f * nodeContentScale()));
+                }
+                draw.pathClear();
+                draw.pathLineTo(left + r * 1.2f, y - r * 0.5f);
+                draw.pathLineTo(left + r * 1.75f, y);
+                draw.pathLineTo(left + r * 1.2f, y + r * 0.5f);
+                draw.pathFillConvex(color);
+            }
+            case GRID -> {
+                float cell = radius * 0.5f;
+                float pitch = radius * 0.72f;
+                MutableColor empty = new MutableColor(color.r(), color.g(), color.b(), color.a() * 0.45f);
+                for (int i = 0; i < 9; i++) {
+                    float cx = x + (i % 3 - 1) * pitch;
+                    float cy = y + (i / 3 - 1) * pitch;
+                    draw.rect(cx - cell * 0.5f, cy - cell * 0.5f, cell, cell,
+                            Paint.fill(filled || i == 4 ? color : empty));
+                }
+            }
+            case BRACES -> {
+                float thickness = Math.max(1.0f, 1.4f * nodeContentScale());
+                for (int side = -1; side <= 1; side += 2) {
+                    draw.pathClear();
+                    draw.pathLineTo(x + side * radius * 0.45f, y - radius);
+                    draw.pathLineTo(x + side * radius * 0.85f, y - radius * 0.7f);
+                    draw.pathLineTo(x + side * radius * 0.85f, y - radius * 0.25f);
+                    draw.pathLineTo(x + side * radius * 1.2f, y);
+                    draw.pathLineTo(x + side * radius * 0.85f, y + radius * 0.25f);
+                    draw.pathLineTo(x + side * radius * 0.85f, y + radius * 0.7f);
+                    draw.pathLineTo(x + side * radius * 0.45f, y + radius);
+                    draw.pathStroke(color, false, thickness);
+                }
+                if (filled) draw.addCircleFilled(x, y, radius * 0.35f, color, 12);
+            }
+            case TABLE -> {
+                ColorView value = hovered ? brighter(type.accent()) : type.accent();
+                float row = radius * 0.5f;
+                for (int i = -1; i <= 1; i++) {
+                    float top = y + i * radius * 0.75f - row * 0.5f;
+                    draw.rect(x - radius * 1.1f, top, radius * 0.6f, row, Paint.fill(color));
+                    draw.rect(x - radius * 0.3f, top, radius * 1.4f, row, filled ? Paint.fill(value)
+                            : Paint.fill(new MutableColor(value.r(), value.g(), value.b(), value.a() * 0.6f)));
                 }
             }
             case DIAMOND -> polygonPort(draw, x, y, radius * 1.25f, color, hole, filled, 4);
@@ -4183,14 +5090,25 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
                         handle, handle, Paint.fill(resizeHandleColor));
             }
         }
-        if (connectionDragState != null) {
+        if (connectionDragState != null && connectionDragState.moving) {
+            for (NodeGraphPortRef other : linkedTo(connectionDragState.from())) {
+                NodeGraphPort port = port(other);
+                NodeGraphItem owner = item(other.itemId());
+                if (port == null || owner == null) continue;
+                PortPoint at = portPoint(owner, port);
+                wireCount = NodeGraphWires.build(at.x(), at.y(), port.side(), connectionDragState.endRootX,
+                        connectionDragState.endRootY, NodeGraphWires.opposite(port.side()), zoom(), wirePoints);
+                NodeGraphWires.stroke(draw, wirePoints, wireCount, previewColor(port), 2.5f);
+            }
+        } else if (connectionDragState != null) {
             NodeGraphPort dragPort = port(connectionDragState.from());
             NodeGraphPortSide startSide = dragPort == null ? NodeGraphPortSide.RIGHT : dragPort.side();
             wireCount = NodeGraphWires.build(connectionDragState.startRootX, connectionDragState.startRootY, startSide,
                     connectionDragState.endRootX, connectionDragState.endRootY, NodeGraphWires.opposite(startSide),
                     zoom(), wirePoints);
             NodeGraphWires.stroke(draw, wirePoints, wireCount,
-                    connectionDragState.valid ? connectionPreviewColor : invalidConnectionPreviewColor,
+                    unreal() && dragPort != null ? previewColor(dragPort)
+                            : connectionDragState.valid ? connectionPreviewColor : invalidConnectionPreviewColor,
                     connectionDragState.valid ? 2.5f : 2.0f);
         }
         float portRadius = screenPortRadius();
@@ -4224,7 +5142,9 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
 
     protected void drawGraphGrid(DrawScope draw, float x, float y, float width, float height) {
         float step = Math.max(2.0f, gridSize * zoom());
-        float majorStep = step * 4.0f;
+        // При сильном отдалении клетки сливаются: в схеме Unreal сетка прореживается вдвое, пока не станет видна.
+        while (unreal() && step < 8.0f) step *= 2.0f;
+        float majorStep = step * majorGridEvery;
         float startX = x + positiveModulo(viewportX(), step);
         float startY = y + positiveModulo(viewportY(), step);
 
@@ -4290,7 +5210,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     }
 
     private float screenPortHitRadius() {
-        return PORT_HIT_RADIUS * nodeContentScale();
+        return (unreal() ? PORT_HIT_RADIUS + 3.0f : PORT_HIT_RADIUS) * nodeContentScale();
     }
 
     private float nodeContentScale() {
@@ -4313,6 +5233,12 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         }
         if (target == null) {
             return new ConnectionTargetValidation(NodeGraphConnectionValidation.invalid("Missing target"));
+        }
+        if (connectionDragState.moving) {
+            return new ConnectionTargetValidation(validateMove(connectionDragState.from(), target.ref()));
+        }
+        if (fromInput(connectionDragState)) {
+            return new ConnectionTargetValidation(validateConnection(target.ref(), connectionDragState.from()));
         }
         return new ConnectionTargetValidation(validateConnection(connectionDragState.from(), target.ref()));
     }
@@ -4348,19 +5274,28 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         private final DragKind kind;
         private final NodeGraphItem item;
         private final int pointerId;
-        private final float startRootX;
-        private final float startRootY;
         private final float startX;
         private final float startY;
         private final float startWidth;
         private final float startHeight;
         private final float startViewportX;
         private final float startViewportY;
+        private float startRootX;
+        private float startRootY;
         /**
          * Нода, к которой схлопнется выделение группы, если мышь отпустили без движения.
          */
         private NodeGraphItem collapseTo;
+        private NodeGraphRegion collapseToRegion;
         private NodeGraphRegion region;
+        /**
+         * Какие края региона тянут; 0 — правый нижний угол.
+         */
+        private int edges;
+        /**
+         * Правая кнопка нажата, но мышь ещё не сдвинулась: отпускание откроет меню.
+         */
+        private boolean click;
         private NodeGraphItem[] members = new NodeGraphItem[0];
         private float[] memberStart = new float[0];
         private NodeGraphRegion[] regionMembers = new NodeGraphRegion[0];
@@ -4389,9 +5324,14 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
          * Ноды, выделенные до рамки при добавлении через Shift: они остаются выделенными.
          */
         private final java.util.Set<String> base = new java.util.LinkedHashSet<>();
+        private final java.util.Set<NodeGraphRegion> baseRegions = new java.util.HashSet<>();
         private final int pointerId;
-        private final float startRootX;
-        private final float startRootY;
+        /**
+         * Рамка с Ctrl: попавшее в неё меняет выделение на обратное.
+         */
+        private boolean toggle;
+        private float startRootX;
+        private float startRootY;
         private float endRootX;
         private float endRootY;
 
@@ -4408,8 +5348,13 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         private final String fromItemId;
         private final String fromPortId;
         private final int pointerId;
-        private final float startRootX;
-        private final float startRootY;
+        /**
+         * Тянут не новый провод, а все провода порта (Ctrl).
+         */
+        private boolean moving;
+        private boolean overNode;
+        private float startRootX;
+        private float startRootY;
         private float endRootX;
         private float endRootY;
         private NodeGraphPortRef target;

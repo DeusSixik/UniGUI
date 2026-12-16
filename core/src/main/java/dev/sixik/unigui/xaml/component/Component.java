@@ -58,14 +58,14 @@ public final class Component {
      * Создаёт экземпляр с настройками загрузки тела (текстуры, команды).
      *
      * @param args    значения параметров
-     * @param options настройки; берутся только резолвер текстур и команды
+     * @param options настройки; берутся только резолвер текстур, команды и получатель строк
      * @return экземпляр
      */
     public ComponentInstance create(Args args, LoadOptions options) {
         LoadOptions effective = options == null ? LoadOptions.DEFAULT : options;
         ComponentHost host = new ComponentHost(definition, Xaml.defaultSchema());
         host.instance().set(args == null ? Args.empty() : args);
-        host.build(new LoadContext(effective.textureResolver(), effective.commands()));
+        host.build(new LoadContext(effective.textureResolver(), effective.commands(), effective.print()));
         return host.instance();
     }
 }

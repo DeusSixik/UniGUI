@@ -1,23 +1,10 @@
 package dev.sixik.unigui.widgets.navigation;
 
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
-
 import dev.sixik.unigui.api.core.InvalidationFlags;
-import dev.sixik.unigui.api.event.Event;
-import dev.sixik.unigui.api.event.EventPhase;
-import dev.sixik.unigui.api.event.EventListener;
-import dev.sixik.unigui.api.event.EventSubscription;
-import dev.sixik.unigui.api.event.KeyPressedEvent;
+import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.input.KeyCodes;
-import dev.sixik.unigui.api.event.SelectionChangedEvent;
 import dev.sixik.unigui.api.layout.LayoutConstraints;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.layout.Overflow;
@@ -25,22 +12,18 @@ import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.impl.text.TextEngine;
 import dev.sixik.unigui.widgets.ControlMetrics;
+import dev.sixik.unigui.widgets.containers.*;
+import dev.sixik.unigui.widgets.core.Orientation;
+import dev.sixik.unigui.widgets.interaction.ToggleButton;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
-import dev.sixik.unigui.impl.text.TextEngine;
-
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
-import dev.sixik.unigui.widgets.containers.HBox;
-import dev.sixik.unigui.widgets.containers.LinearBox;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
-import dev.sixik.unigui.widgets.containers.ScrollView;
-import dev.sixik.unigui.widgets.containers.StackPanel;
-import dev.sixik.unigui.widgets.core.Orientation;
-import dev.sixik.unigui.widgets.interaction.ToggleButton;
 
 @AiDoc(summary = "Tabbed navigation container with a scrollable header bar and switched content area.")
 @WikiPage(
@@ -80,8 +63,9 @@ public class TabControl extends LinearBox {
     private final StackPanel contentHost = new StackPanel();
     private final List<Tab> tabs = new ObjectArrayList<>();
     private int selectedIndex = -1;
+    private float layoutScale = 1.0f;
 
-        @AiDoc(summary = "Constructs a new TabControl instance.")
+    @AiDoc(summary = "Constructs a new TabControl instance.")
     @WikiMethod(summary = "<key:tab.control.method.ctorDefault>")
     public TabControl() {
         super(Orientation.VERTICAL);
@@ -102,35 +86,49 @@ public class TabControl extends LinearBox {
         super.addChild(contentHost);
     }
 
-        @AiDoc(summary = "Returns an unmodifiable list of tab descriptors.")
+    @Override
+    public void measure(LayoutContext context) {
+        layoutScale = context == null ? 1.0f : context.scale();
+        super.measure(context);
+    }
+
+    private static List<Integer> selectionList(int index) {
+        return index < 0 ? List.of() : List.of(index);
+    }
+
+    private static String normalize(String title) {
+        return title == null ? "" : title;
+    }
+
+    @AiDoc(summary = "Returns an unmodifiable list of tab descriptors.")
     @WikiMethod(summary = "<key:tab.control.method.tabs>")
     @WikiReturn("<key:tab.control.return.tabs>")
     public List<Tab> tabs() {
         return Collections.unmodifiableList(tabs);
     }
 
-        @AiDoc(summary = "Returns the total number of tabs.")
+    @AiDoc(summary = "Returns the total number of tabs.")
     @WikiMethod(summary = "<key:tab.control.method.tabCount>")
     @WikiReturn("<key:tab.control.return.tabCount>")
     public int tabCount() {
         return tabs.size();
     }
 
-        @AiDoc(summary = "Returns the 0-based index of the currently selected tab, or -1 if none.")
+    @AiDoc(summary = "Returns the 0-based index of the currently selected tab, or -1 if none.")
     @WikiMethod(summary = "<key:tab.control.method.selectedIndexGet>")
     @WikiReturn("<key:tab.control.return.selectedIndex>")
     public int selectedIndex() {
         return selectedIndex;
     }
 
-        @AiDoc(summary = "Returns the currently selected Tab descriptor, or null if none.")
+    @AiDoc(summary = "Returns the currently selected Tab descriptor, or null if none.")
     @WikiMethod(summary = "<key:tab.control.method.selectedTab>")
     @WikiReturn("<key:tab.control.return.selectedTab>")
     public Tab selectedTab() {
         return selectedIndex >= 0 && selectedIndex < tabs.size() ? tabs.get(selectedIndex) : null;
     }
 
-        @AiDoc(summary = "Returns the content widget of the selected tab, or null if none.")
+    @AiDoc(summary = "Returns the content widget of the selected tab, or null if none.")
     @WikiMethod(summary = "<key:tab.control.method.selectedContent>")
     @WikiReturn("<key:tab.control.return.selectedContent>")
     public Widget selectedContent() {
@@ -138,56 +136,56 @@ public class TabControl extends LinearBox {
         return tab == null ? null : tab.content();
     }
 
-        @AiDoc(summary = "Returns the header container holding tab toggle buttons.")
+    @AiDoc(summary = "Returns the header container holding tab toggle buttons.")
     @WikiMethod(summary = "<key:tab.control.method.tabHeader>")
     @WikiReturn("<key:tab.control.return.tabHeader>")
     public HBox tabHeader() {
         return tabHeader;
     }
 
-        @AiDoc(summary = "Returns the scroll view wrapping the tab header.")
+    @AiDoc(summary = "Returns the scroll view wrapping the tab header.")
     @WikiMethod(summary = "<key:tab.control.method.tabHeaderScroll>")
     @WikiReturn("<key:tab.control.return.tabHeaderScroll>")
     public ScrollView tabHeaderScroll() {
         return tabHeaderScroll;
     }
 
-        @AiDoc(summary = "Returns the stack container holding tab page contents.")
+    @AiDoc(summary = "Returns the stack container holding tab page contents.")
     @WikiMethod(summary = "<key:tab.control.method.contentHost>")
     @WikiReturn("<key:tab.control.return.contentHost>")
     public StackPanel contentHost() {
         return contentHost;
     }
 
-        @AiDoc(summary = "Returns the toggle button corresponding to the tab at the given index.")
+    @AiDoc(summary = "Returns the toggle button corresponding to the tab at the given index.")
     @WikiMethod(summary = "<key:tab.control.method.tabButton>")
     @WikiReturn("<key:tab.control.return.tabButton>")
     public ToggleButton tabButton(@WikiParameter(name = "index", description = "<key:tab.control.param.index>") int index) {
         return tabs.get(index).button();
     }
 
-        @AiDoc(summary = "Appends a new tab with plain text title and content widget.")
+    @AiDoc(summary = "Appends a new tab with plain text title and content widget.")
     @WikiMethod(summary = "<key:tab.control.method.addTabString>")
     @WikiReturn("<key:tab.control.return.self>")
     public TabControl addTab(@WikiParameter(name = "title", description = "<key:tab.control.param.title>") String title, @WikiParameter(name = "content", description = "<key:tab.control.param.content>") Widget content) {
         return insertTab(tabs.size(), title, content);
     }
 
-        @AiDoc(summary = "Appends a new tab with RichText title and content widget.")
+    @AiDoc(summary = "Appends a new tab with RichText title and content widget.")
     @WikiMethod(summary = "<key:tab.control.method.addTabRich>")
     @WikiReturn("<key:tab.control.return.self>")
     public TabControl addTab(@WikiParameter(name = "title", description = "<key:tab.control.param.title>") RichText title, @WikiParameter(name = "content", description = "<key:tab.control.param.content>") Widget content) {
         return insertTab(tabs.size(), title, content);
     }
 
-        @AiDoc(summary = "Inserts a new tab with plain text title at the specified index.")
+    @AiDoc(summary = "Inserts a new tab with plain text title at the specified index.")
     @WikiMethod(summary = "<key:tab.control.method.insertTabString>")
     @WikiReturn("<key:tab.control.return.self>")
     public TabControl insertTab(@WikiParameter(name = "index", description = "<key:tab.control.param.index>") int index, @WikiParameter(name = "title", description = "<key:tab.control.param.title>") String title, @WikiParameter(name = "content", description = "<key:tab.control.param.content>") Widget content) {
         return insertTab(index, RichText.resolve(title), content);
     }
 
-        @AiDoc(summary = "Inserts a new tab with RichText title at the specified index.")
+    @AiDoc(summary = "Inserts a new tab with RichText title at the specified index.")
     @WikiMethod(summary = "<key:tab.control.method.insertTabRich>")
     @WikiReturn("<key:tab.control.return.self>")
     public TabControl insertTab(@WikiParameter(name = "index", description = "<key:tab.control.param.index>") int index, @WikiParameter(name = "title", description = "<key:tab.control.param.title>") RichText title, @WikiParameter(name = "content", description = "<key:tab.control.param.content>") Widget content) {
@@ -219,7 +217,7 @@ public class TabControl extends LinearBox {
         return this;
     }
 
-        @AiDoc(summary = "Removes the tab at the specified index.")
+    @AiDoc(summary = "Removes the tab at the specified index.")
     @WikiMethod(summary = "<key:tab.control.method.removeTab>")
     @WikiReturn("<key:tab.control.return.self>")
     public TabControl removeTab(@WikiParameter(name = "index", description = "<key:tab.control.param.index>") int index) {
@@ -243,7 +241,7 @@ public class TabControl extends LinearBox {
         return this;
     }
 
-        @AiDoc(summary = "Removes all tabs and their content.")
+    @AiDoc(summary = "Removes all tabs and their content.")
     @WikiMethod(summary = "<key:tab.control.method.clearTabs>")
     @WikiReturn("<key:tab.control.return.self>")
     public TabControl clearTabs() {
@@ -256,7 +254,7 @@ public class TabControl extends LinearBox {
         return this;
     }
 
-        @AiDoc(summary = "Selects the tab at the specified index, firing a selection change event.")
+    @AiDoc(summary = "Selects the tab at the specified index, firing a selection change event.")
     @WikiMethod(summary = "<key:tab.control.method.selectTab>")
     @WikiReturn("<key:tab.control.return.self>")
     public TabControl selectTab(@WikiParameter(name = "index", description = "<key:tab.control.param.index>") int index) {
@@ -264,7 +262,7 @@ public class TabControl extends LinearBox {
         return this;
     }
 
-        @AiDoc(summary = "Shifts tab selection by the relative delta offset.")
+    @AiDoc(summary = "Shifts tab selection by the relative delta offset.")
     @WikiMethod(summary = "<key:tab.control.method.selectRelative>")
     @WikiReturn("<key:tab.control.return.self>")
     public TabControl selectRelative(@WikiParameter(name = "delta", description = "<key:tab.control.param.delta>") int delta) {
@@ -284,7 +282,7 @@ public class TabControl extends LinearBox {
         return this;
     }
 
-        @AiDoc(summary = "Registers a listener invoked when the selected tab index changes.")
+    @AiDoc(summary = "Registers a listener invoked when the selected tab index changes.")
     @WikiMethod(summary = "<key:tab.control.method.onSelectionChanged>")
     @WikiReturn("<key:tab.control.return.subscription>")
     public EventSubscription onSelectionChanged(@WikiParameter(name = "listener", description = "<key:tab.control.param.listener>") EventListener<? super SelectionChangedEvent> listener) {
@@ -363,25 +361,17 @@ public class TabControl extends LinearBox {
         if (selectedTab == null) return;
         RectView bounds = contentHost.layoutBounds();
         if (bounds.width() <= 0.0f || bounds.height() <= 0.0f) return;
-        selectedTab.slot().measure(new LayoutContext(bounds.width(), bounds.height()));
+        selectedTab.slot().measure(new LayoutContext(bounds.width(), bounds.height(), layoutScale));
         selectedTab.slot().arrange(bounds);
-    }
-
-    private static List<Integer> selectionList(int index) {
-        return index < 0 ? List.of() : List.of(index);
-    }
-
-    private static String normalize(String title) {
-        return title == null ? "" : title;
     }
 
     @AiDoc(summary = "Descriptor for an individual tab within a TabControl, managing its title, content, and button.")
     public static final class Tab {
-        private String title;
-        private RichText richTitle;
         private final Widget content;
         private final StackPanel slot = new StackPanel();
         private final ToggleButton button;
+        private String title;
+        private RichText richTitle;
 
         private Tab(RichText title, Widget content, ToggleButton button) {
             this.richTitle = title == null ? RichText.plain("") : title;

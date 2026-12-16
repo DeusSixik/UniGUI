@@ -91,8 +91,6 @@ public final class StructEdits {
         return run(session, "Move field " + name, () -> session.apply(Edits.move(session.document(), field, root, target)));
     }
 
-    // ------------------------------------------------------------------ внутреннее
-
     private static UiNode find(EditorSession session, String name) {
         List<UiNode> fields = session.document().root().children();
         for (UiNode field : fields) {
@@ -113,7 +111,8 @@ public final class StructEdits {
                 return false;
             }
             try {
-                StructType.parse(session.text());
+                // Поле может быть другой структурой проекта: её знает библиотека документа, а не реестр игры.
+                StructType.parse(session.document());
                 return true;
             } catch (XamlLoadException failure) {
                 why[0] = failure.getMessage();

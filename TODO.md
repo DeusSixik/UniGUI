@@ -16,6 +16,7 @@
 # Serialization
 - [ ] Rework and extend widget serialization. Design it so that any serialization language can be plugged in: XAML (priority), Java, JS (KubeJS), ZS (CraftTweaker)
   - Done: language-neutral markup tree (`UiDocument`), `UiFormat` SPI, XAML format, snapshotter (live widgets back to a document)
+  - Done: BAML, the binary form of a document (`Baml`), loading from bytes, `Xaml.save` / `Xaml.saveBaml` for live widgets
   - Todo: Java, JS (KubeJS) and ZS (CraftTweaker) formats
 
 # Asset Packs
@@ -23,7 +24,9 @@
   - Done in core: archive format (`pack.xaml` manifest, structs, components, screens, textures), safe reading with limits, deterministic writer, installation that can be undone, pack texture resolver
   - Done: the editor-side project model (`Project`): files by kind, create/rename/delete with tag updates, shared edit sessions, whole-project check, folder and pack round trip, live install
   - Done: config folder `config/unigui/` (settings, `packs/`, `projects/`), pack library with bundled default packs, version rules and live reinstall (`PackLibrary`, `PackLibrary.Live`, `UiSettings`), export from the editor into `packs/`
-  - Todo: wire the library into the backends (config path, `Live.poll()` from the tick) and ship a default pack in the mod jars
+  - Done: namespaces (the pack id), nested folders, `UiPacks` (installed packs by namespace, `UiPacks.open("shop:main")`), the library wired into every backend (`config/unigui`, re-checked before a screen loads), binary packs (`AssetPack.toBinary`)
+  - Done: packs inside mods (`uipacks/` next to `assets/`, unpacked or `.zip`), found in every backend; `config/unigui/packs` overrides them
+  - Todo: ship a default pack in the mod jars
 
 # Tooling
 - [ ] In-game UI editor, in the spirit of the Unity / Unreal Engine editors (UMG Designer, UI Toolkit Builder), running directly inside Minecraft ***(Required (Assets Pack & XAML API))***
@@ -43,7 +46,7 @@
   - Format and API reference: `FEATURES/XAML_EDITOR.md`
   - Done: typed pin values and contract defaults (checkbox, integer, number, color), anchors in grid cells, undo of project steps
   - Done: graph breakpoints with continue and step (resumable run in `GraphExecutor.Run`, `GraphDebugger`)
-  - Done (third UI pass): new editor look: panel "islands" on a near-black base, one blue accent, vector icons (`EditorIcons`), tab icons, toolbar with document actions and Design/Code switch, status bar, compact inspector (paired X/Y and W/H, search, collapsed Grid group), viewport stage with dot grid and selection handles, type-colored pins and wires, graph minimap, offscreen snapshots of the editors (`EditorSnapshotsTest`, PNG in `demo/build/snapshots`)
+  - Done (third UI pass): new editor look: panel "islands" on a near-black base, one blue accent, vector icons (`EditorIcons`), tab icons, toolbar with document actions and Design/Code switch, status bar, compact inspector (paired X/Y and W/H, search, collapsed Grid group), viewport stage with dot grid and selection handles, type-colored pins and wires, graph minimap, offscreen snapshots of the editors (`EditorSnapshotsTest`, PNG in `unigui-app/demo/build/snapshots`)
   - Done: contract editing like Blueprint: types and node attributes picked from lists, names edited in place with reference updates, events grouped as incoming, outgoing and custom with argument lists, `On` and `Raise` nodes for every event, Send and the event log run only against the Play copy, inspector rows promote a property to a parameter or a variable (`{Param}`, `{Var}`)
   - Done: Contract panel in the shape of My Blueprint (groups, one-line entries, search, Add menu), entry details in the inspector, drag and drop of entries onto the graph and onto properties, Run panel
   - Todo: rename dialogs in the project panel instead of the shared name field, visual polish after in-game review

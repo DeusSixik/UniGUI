@@ -1,12 +1,7 @@
 package dev.sixik.unigui.widgets.interaction;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiSection;
 import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.math.MutableColor;
@@ -15,11 +10,11 @@ import dev.sixik.unigui.api.style.StyleIds;
 import dev.sixik.unigui.api.style.StyleKeys;
 import dev.sixik.unigui.api.style.WidgetState;
 import dev.sixik.unigui.api.text.RichText;
-import dev.sixik.unigui.api.widget.render.WidgetRole;
 import dev.sixik.unigui.api.utils.reactive.BindingData;
 import dev.sixik.unigui.api.utils.reactive.BindingKeys;
 import dev.sixik.unigui.api.utils.reactive.BooleanSignal;
 import dev.sixik.unigui.api.utils.reactive.SignalSubscription;
+import dev.sixik.unigui.api.widget.render.WidgetRole;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
 
@@ -50,25 +45,10 @@ import dev.sixik.unigui.xaml.XamlWidget;
 @WikiLink(label = "ToggleSwitch", target = "page:toggle-switch")
 @XamlWidget("ToggleButton")
 public class ToggleButton extends Button {
-    /** Style type id для StylePack selector/binding. */
+    /**
+     * Style type id для StylePack selector/binding.
+     */
     public static final String STYLE_TYPE = StyleIds.Widget.TOGGLE_BUTTON;
-
-    /** Event id, которые имеет смысл показывать для checked-контролов. */
-    public static final class AnimationEvents {
-        public static final String ON_CLICK = StyleAnimationIds.Event.ON_CLICK;
-        public static final String ON_CHECKED_CHANGED = StyleAnimationIds.Event.ON_CHECKED_CHANGED;
-        public static final String ON_STATE_CHANGED = StyleAnimationIds.Event.ON_STATE_CHANGED;
-        public static final String ON_FOCUS = StyleAnimationIds.Event.ON_FOCUS;
-        public static final String ON_BLUR = StyleAnimationIds.Event.ON_BLUR;
-        public static final String ON_HOVER = StyleAnimationIds.Event.ON_HOVER;
-        public static final String ON_PRESS = StyleAnimationIds.Event.ON_PRESS;
-        public static final String ON_RELEASE = StyleAnimationIds.Event.ON_RELEASE;
-        public static final java.util.List<String> ALL = StyleAnimationIds.Event.CHECKED_CONTROL;
-
-        private AnimationEvents() {
-        }
-    }
-
     /**
      * Цвета индикатора checked-контролов (Checkbox, ToggleSwitch, опции ComboBox).
      * Сама кнопка их в фон не пишет: checked-фон кнопки отдаёт тема через
@@ -77,7 +57,6 @@ public class ToggleButton extends Button {
     private final MutableColor checkedBackground = new MutableColor(0.18f, 0.45f, 0.75f, 1.0f);
     private final MutableColor uncheckedBackground = new MutableColor(0.12f, 0.12f, 0.12f, 1.0f);
     private boolean checked;
-
     public ToggleButton() {
         this("");
     }
@@ -192,6 +171,24 @@ public class ToggleButton extends Button {
         invalidate(InvalidationFlags.VISUAL);
         if (emitChange) {
             emit(new CheckedChangedEvent(this, oldValue, checked));
+        }
+    }
+
+    /**
+     * Event id, которые имеет смысл показывать для checked-контролов.
+     */
+    public static final class AnimationEvents {
+        public static final String ON_CLICK = StyleAnimationIds.Event.ON_CLICK;
+        public static final String ON_CHECKED_CHANGED = StyleAnimationIds.Event.ON_CHECKED_CHANGED;
+        public static final String ON_STATE_CHANGED = StyleAnimationIds.Event.ON_STATE_CHANGED;
+        public static final String ON_FOCUS = StyleAnimationIds.Event.ON_FOCUS;
+        public static final String ON_BLUR = StyleAnimationIds.Event.ON_BLUR;
+        public static final String ON_HOVER = StyleAnimationIds.Event.ON_HOVER;
+        public static final String ON_PRESS = StyleAnimationIds.Event.ON_PRESS;
+        public static final String ON_RELEASE = StyleAnimationIds.Event.ON_RELEASE;
+        public static final java.util.List<String> ALL = StyleAnimationIds.Event.CHECKED_CONTROL;
+
+        private AnimationEvents() {
         }
     }
 }

@@ -47,6 +47,7 @@ public final class Path extends WidgetBase {
     private final MutableColor color = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
     private boolean stroke = true;
     private float strokeWidth = 1.0f;
+
     public Path() {
         path.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         color.onChanged(() -> invalidate(InvalidationFlags.VISUAL));

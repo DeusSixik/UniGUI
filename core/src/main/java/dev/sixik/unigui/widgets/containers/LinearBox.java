@@ -6,7 +6,7 @@ import dev.sixik.unigui.api.layout.*;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Visibility;
-import dev.sixik.unigui.impl.layout.v3.LayoutV3FlexAdapter;
+import dev.sixik.unigui.impl.layout.engine.FlexLayoutAdapter;
 import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
@@ -73,6 +73,7 @@ public class LinearBox extends SurfaceWidget<LinearBox> {
 
     private Orientation orientation;
     private float spacing;
+    private float measuredScale = 1.0f;
 
     /**
      * Создаёт линейный контейнер с заданной ориентацией.
@@ -211,8 +212,9 @@ public class LinearBox extends SurfaceWidget<LinearBox> {
             return;
         }
         applyQueuedMutations();
+        measuredScale = context == null ? 1.0f : context.scale();
         LayoutStyle style = layoutStyle();
-        LayoutSize measured = LayoutV3FlexAdapter.measure(
+        LayoutSize measured = FlexLayoutAdapter.measure(
                 children(), context, style.flexDirection(), style.flexWrap(),
                 style.rowGap(), style.columnGap(), style);
         setDesiredSize(resolveDesiredSize(context, measured.width(), measured.height()));
@@ -224,9 +226,9 @@ public class LinearBox extends SurfaceWidget<LinearBox> {
         if (visibility() == Visibility.COLLAPSED) return;
         applyQueuedMutations();
         LayoutStyle style = layoutStyle();
-        LayoutV3FlexAdapter.arrange(
+        FlexLayoutAdapter.arrange(
                 children(), bounds, style.flexDirection(), style.flexWrap(),
-                style.rowGap(), style.columnGap(), style);
+                style.rowGap(), style.columnGap(), style, measuredScale);
     }
 
     private void syncLayoutStyle() {

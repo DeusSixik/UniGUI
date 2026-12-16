@@ -3,19 +3,9 @@ package dev.sixik.unigui.widgets.interaction;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.UIContext;
-import dev.sixik.unigui.api.event.AdminConsoleCloseRequestedEvent;
-import dev.sixik.unigui.api.event.AdminConsoleCommandSubmittedEvent;
-import dev.sixik.unigui.api.event.AdminConsoleCompletionSelectedEvent;
-import dev.sixik.unigui.api.event.Event;
+import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.event.EventListener;
-import dev.sixik.unigui.api.event.EventPhase;
-import dev.sixik.unigui.api.event.EventSubscription;
-import dev.sixik.unigui.api.event.KeyPressedEvent;
-import dev.sixik.unigui.api.event.PointerEnteredEvent;
-import dev.sixik.unigui.api.event.PointerExitedEvent;
-import dev.sixik.unigui.api.event.PointerEvent;
-import dev.sixik.unigui.api.event.PointerPressedEvent;
-import dev.sixik.unigui.api.event.PointerReleasedEvent;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.MouseCursor;
 import dev.sixik.unigui.api.input.PointerButton;
@@ -26,38 +16,27 @@ import dev.sixik.unigui.api.layout.LayoutConstraints;
 import dev.sixik.unigui.api.layout.Overflow;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.RectView;
+import dev.sixik.unigui.api.style.Style;
 import dev.sixik.unigui.api.text.FontFace;
 import dev.sixik.unigui.api.text.Fonts;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.text.TextOverflowMode;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.xaml.XamlWidget;
+import dev.sixik.unigui.widgets.WidgetStyles;
 import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.ScrollView;
 import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.feedback.Popup;
-import dev.sixik.unigui.widgets.WidgetStyles;
-import dev.sixik.unigui.api.style.Style;
+import dev.sixik.unigui.xaml.XamlWidget;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import java.util.*;
 
 /**
  * Виджет административной консоли с историей вывода, строкой ввода команд и popup-меню автодополнения.
@@ -140,9 +119,6 @@ public class AdminConsole extends Box {
     protected final ObjectList<CompletionItem> completions = new ObjectArrayList<>();
     protected final ObjectList<CompletionRow> completionRows = new ObjectArrayList<>();
     protected final VBox body = new VBox();
-    protected HBox header;
-    protected HBox inputRow;
-    protected Button closeButton;
     protected final Label titleLabel = new Label();
     protected final Label promptLabel = new Label();
     protected final ConsoleInputField inputField = createInputField();
@@ -152,7 +128,9 @@ public class AdminConsole extends Box {
     protected final VBox completionList = new VBox();
     protected final ScrollView completionScroll = new ScrollView(completionList);
     protected final Popup completionPopup = new Popup();
-
+    protected HBox header;
+    protected HBox inputRow;
+    protected Button closeButton;
     protected CompletionProvider completionProvider = this::defaultCompletions;
     protected CommandExecutor fallbackExecutor;
     protected FontFace font = Fonts.defaultFace();
@@ -185,6 +163,70 @@ public class AdminConsole extends Box {
         if (initialLine != null && !initialLine.isBlank()) {
             appendOutput(initialLine, LineKind.INFO);
         }
+    }
+
+    protected static boolean isWidgetOrDescendant(Widget root, Widget candidate) {
+        if (root == null || candidate == null) return false;
+        Widget current = candidate;
+        while (current != null) {
+            if (current == root) return true;
+            current = current.parent();
+        }
+        return false;
+    }
+
+    protected static String completionRowText(CompletionItem item) {
+        String display = normalize(item.displayPlainText(), item.insertText());
+        String description = normalize(item.descriptionPlainText(), "").trim();
+        return description.isEmpty() ? display : display + "  -  " + description;
+    }
+
+    protected static String normalizeCommandName(String value) {
+        String normalized = normalize(value, "").trim();
+        if (normalized.startsWith("/")) normalized = normalized.substring(1);
+        return normalized.toLowerCase(Locale.ROOT);
+    }
+
+    protected static String normalize(String value, String fallback) {
+        return value == null ? fallback : value;
+    }
+
+    protected static RichText normalizeRichText(RichText value) {
+        return value == null ? RichText.plain("") : value;
+    }
+
+    protected static List<String> splitArguments(String input) {
+        if (input == null || input.isBlank()) return List.of();
+        List<String> result = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        boolean quoted = false;
+        boolean escaped = false;
+        for (int i = 0; i < input.length(); i++) {
+            char ch = input.charAt(i);
+            if (escaped) {
+                current.append(ch);
+                escaped = false;
+                continue;
+            }
+            if (ch == '\\') {
+                escaped = true;
+                continue;
+            }
+            if (ch == '"') {
+                quoted = !quoted;
+                continue;
+            }
+            if (Character.isWhitespace(ch) && !quoted) {
+                if (current.length() > 0) {
+                    result.add(current.toString());
+                    current.setLength(0);
+                }
+                continue;
+            }
+            current.append(ch);
+        }
+        if (current.length() > 0) result.add(current.toString());
+        return result;
     }
 
     /**
@@ -378,7 +420,7 @@ public class AdminConsole extends Box {
     /**
      * Задаёт шрифт и размер текста консоли.
      *
-     * @param font шрифт, {@code null} заменяется на {@link Fonts#defaultFace()}
+     * @param font     шрифт, {@code null} заменяется на {@link Fonts#defaultFace()}
      * @param fontSize размер шрифта в пикселях, минимально 8
      * @return эта консоль для fluent-настройки
      */
@@ -410,9 +452,9 @@ public class AdminConsole extends Box {
     /**
      * Регистрирует простую команду без описания аргументов.
      *
-     * @param name имя команды, начальный {@code /} будет отброшен
+     * @param name        имя команды, начальный {@code /} будет отброшен
      * @param description описание для help и подсказок
-     * @param executor обработчик выполнения команды
+     * @param executor    обработчик выполнения команды
      * @return эта консоль для fluent-настройки
      */
     public AdminConsole registerCommand(String name, String description, CommandExecutor executor) {
@@ -690,7 +732,7 @@ public class AdminConsole extends Box {
     /**
      * Настраивает верхнюю панель и добавляет в неё заголовок с кнопкой закрытия.
      *
-     * @param header контейнер header'а
+     * @param header      контейнер header'а
      * @param closeButton кнопка закрытия
      */
     protected void configureHeader(HBox header, Button closeButton) {
@@ -863,7 +905,7 @@ public class AdminConsole extends Box {
     /**
      * Собирает уже настроенные части консоли в дерево виджетов.
      *
-     * @param header верхняя панель
+     * @param header   верхняя панель
      * @param inputRow строка ввода
      */
     protected void composeUi(HBox header, HBox inputRow) {
@@ -984,7 +1026,7 @@ public class AdminConsole extends Box {
     /**
      * Возвращает подсказки по умолчанию из {@link AdminCommandRegistry}.
      *
-     * @param console текущая консоль
+     * @param console   текущая консоль
      * @param inputText текущий текст input-поля
      * @return список подсказок
      */
@@ -1018,7 +1060,7 @@ public class AdminConsole extends Box {
      * Создаёт визуальную строку для одного элемента автодополнения.
      *
      * @param index индекс подсказки в текущем списке
-     * @param item данные подсказки
+     * @param item  данные подсказки
      * @return виджет строки подсказки
      */
     protected CompletionRow completionRow(int index, CompletionItem item) {
@@ -1096,16 +1138,6 @@ public class AdminConsole extends Box {
         return Math.max(1, Math.min(MAX_COMPLETIONS, completions.size()));
     }
 
-    protected static boolean isWidgetOrDescendant(Widget root, Widget candidate) {
-        if (root == null || candidate == null) return false;
-        Widget current = candidate;
-        while (current != null) {
-            if (current == root) return true;
-            current = current.parent();
-        }
-        return false;
-    }
-
     protected void setInputText(String text, boolean resetHistory) {
         boolean previous = suppressHistoryReset;
         suppressHistoryReset = suppressHistoryReset || !resetHistory;
@@ -1171,7 +1203,7 @@ public class AdminConsole extends Box {
      * Настраивает внешний вид label'а вывода.
      *
      * @param label label строки вывода
-     * @param line данные строки вывода
+     * @param line  данные строки вывода
      */
     protected void configureOutputLabel(Label label, ConsoleLine line) {
         label.font(font, fontSize);
@@ -1197,7 +1229,7 @@ public class AdminConsole extends Box {
     /**
      * Отправляет событие отправки команды.
      *
-     * @param rawInput исходный текст команды
+     * @param rawInput   исходный текст команды
      * @param invocation разобранная команда
      * @return созданное событие команды
      */
@@ -1227,26 +1259,6 @@ public class AdminConsole extends Box {
         return Math.max(ROW_HEIGHT, font.metrics(fontSize).lineHeight());
     }
 
-    protected static String completionRowText(CompletionItem item) {
-        String display = normalize(item.displayPlainText(), item.insertText());
-        String description = normalize(item.descriptionPlainText(), "").trim();
-        return description.isEmpty() ? display : display + "  -  " + description;
-    }
-
-    protected static String normalizeCommandName(String value) {
-        String normalized = normalize(value, "").trim();
-        if (normalized.startsWith("/")) normalized = normalized.substring(1);
-        return normalized.toLowerCase(Locale.ROOT);
-    }
-
-    protected static String normalize(String value, String fallback) {
-        return value == null ? fallback : value;
-    }
-
-    protected static RichText normalizeRichText(RichText value) {
-        return value == null ? RichText.plain("") : value;
-    }
-
     /**
      * Тип строки вывода консоли.
      *
@@ -1270,21 +1282,50 @@ public class AdminConsole extends Box {
         }
     }
 
+    @FunctionalInterface
+    /**
+     * Обработчик выполнения команды.
+     */
+    public interface CommandExecutor {
+        /**
+         * Выполняет команду.
+         *
+         * @param console    консоль, из которой вызвана команда
+         * @param invocation разобранный пользовательский ввод
+         */
+        void execute(AdminConsole console, CommandInvocation invocation);
+    }
+
+    @FunctionalInterface
+    /**
+     * Provider подсказок для input-поля консоли.
+     */
+    public interface CompletionProvider {
+        /**
+         * Возвращает подсказки для текущего текста.
+         *
+         * @param console   консоль, которая запросила подсказки
+         * @param inputText текущий текст input-поля
+         * @return список подсказок или пустой список
+         */
+        List<CompletionItem> complete(AdminConsole console, String inputText);
+    }
+
     /**
      * Один элемент автодополнения.
      *
-     * @param insertText текст, который будет вставлен в input-поле
-     * @param displayText rich text, который отображается пользователю в списке подсказок
-     * @param description rich text с дополнительным описанием подсказки
+     * @param insertText       текст, который будет вставлен в input-поле
+     * @param displayText      rich text, который отображается пользователю в списке подсказок
+     * @param description      rich text с дополнительным описанием подсказки
      * @param replacementStart начало заменяемого диапазона в input-тексте
-     * @param replacementEnd конец заменяемого диапазона в input-тексте или {@link Integer#MAX_VALUE} для конца строки
+     * @param replacementEnd   конец заменяемого диапазона в input-тексте или {@link Integer#MAX_VALUE} для конца строки
      */
     public record CompletionItem(String insertText, RichText displayText, RichText description, int replacementStart,
                                  int replacementEnd) {
         /**
          * Создаёт plain-подсказку, которая заменяет всю строку ввода.
          *
-         * @param insertText текст вставки
+         * @param insertText  текст вставки
          * @param displayText видимый текст подсказки
          * @param description описание подсказки
          */
@@ -1304,22 +1345,14 @@ public class AdminConsole extends Box {
             replacementEnd = replacementEnd == Integer.MAX_VALUE ? Integer.MAX_VALUE : Math.max(replacementStart, replacementEnd);
         }
 
-        public String displayPlainText() {
-            return displayText.plainText();
-        }
-
-        public String descriptionPlainText() {
-            return description.plainText();
-        }
-
         /**
          * Создаёт plain-подсказку, которая заменяет конкретный диапазон input-текста.
          *
-         * @param insertText текст вставки
-         * @param displayText видимый текст подсказки
-         * @param description описание подсказки
+         * @param insertText       текст вставки
+         * @param displayText      видимый текст подсказки
+         * @param description      описание подсказки
          * @param replacementStart начало заменяемого диапазона
-         * @param replacementEnd конец заменяемого диапазона
+         * @param replacementEnd   конец заменяемого диапазона
          * @return новый элемент автодополнения
          */
         public static CompletionItem replace(String insertText, String displayText, String description, int replacementStart, int replacementEnd) {
@@ -1329,14 +1362,22 @@ public class AdminConsole extends Box {
         public static CompletionItem replace(String insertText, RichText displayText, RichText description, int replacementStart, int replacementEnd) {
             return new CompletionItem(insertText, displayText, description, replacementStart, replacementEnd);
         }
+
+        public String displayPlainText() {
+            return displayText.plainText();
+        }
+
+        public String descriptionPlainText() {
+            return description.plainText();
+        }
     }
 
     /**
      * Разобранный пользовательский ввод.
      *
-     * @param rawInput исходная строка команды
+     * @param rawInput    исходная строка команды
      * @param commandName нормализованное имя команды без начального {@code /}
-     * @param arguments аргументы команды в порядке ввода
+     * @param arguments   аргументы команды в порядке ввода
      */
     public record CommandInvocation(String rawInput, String commandName, List<String> arguments) {
         public CommandInvocation {
@@ -1361,35 +1402,6 @@ public class AdminConsole extends Box {
             List<String> args = tokens.size() <= 1 ? List.of() : tokens.subList(1, tokens.size());
             return new CommandInvocation(raw, name, args);
         }
-    }
-
-    @FunctionalInterface
-    /**
-     * Обработчик выполнения команды.
-     */
-    public interface CommandExecutor {
-        /**
-         * Выполняет команду.
-         *
-         * @param console консоль, из которой вызвана команда
-         * @param invocation разобранный пользовательский ввод
-         */
-        void execute(AdminConsole console, CommandInvocation invocation);
-    }
-
-    @FunctionalInterface
-    /**
-     * Provider подсказок для input-поля консоли.
-     */
-    public interface CompletionProvider {
-        /**
-         * Возвращает подсказки для текущего текста.
-         *
-         * @param console консоль, которая запросила подсказки
-         * @param inputText текущий текст input-поля
-         * @return список подсказок или пустой список
-         */
-        List<CompletionItem> complete(AdminConsole console, String inputText);
     }
 
     /**
@@ -1425,7 +1437,7 @@ public class AdminConsole extends Box {
          *
          * @param owner консоль-владелец
          * @param index индекс подсказки
-         * @param item данные подсказки
+         * @param item  данные подсказки
          */
         protected CompletionRow(AdminConsole owner, int index, CompletionItem item) {
             this.owner = owner;
@@ -1547,39 +1559,5 @@ public class AdminConsole extends Box {
             super.handle(event);
             if (!Objects.equals(beforeText, text()) || beforeCursor != cursorIndex()) owner.refreshCompletions(false);
         }
-    }
-
-    protected static List<String> splitArguments(String input) {
-        if (input == null || input.isBlank()) return List.of();
-        List<String> result = new ArrayList<>();
-        StringBuilder current = new StringBuilder();
-        boolean quoted = false;
-        boolean escaped = false;
-        for (int i = 0; i < input.length(); i++) {
-            char ch = input.charAt(i);
-            if (escaped) {
-                current.append(ch);
-                escaped = false;
-                continue;
-            }
-            if (ch == '\\') {
-                escaped = true;
-                continue;
-            }
-            if (ch == '"') {
-                quoted = !quoted;
-                continue;
-            }
-            if (Character.isWhitespace(ch) && !quoted) {
-                if (current.length() > 0) {
-                    result.add(current.toString());
-                    current.setLength(0);
-                }
-                continue;
-            }
-            current.append(ch);
-        }
-        if (current.length() > 0) result.add(current.toString());
-        return result;
     }
 }

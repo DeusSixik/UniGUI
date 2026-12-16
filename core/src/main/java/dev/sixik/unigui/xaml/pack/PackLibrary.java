@@ -141,8 +141,6 @@ public final class PackLibrary {
         return root.resolve(PROJECTS);
     }
 
-    // ------------------------------------------------------------------ состав
-
     /**
      * @return файл настроек UI
      */
@@ -157,7 +155,117 @@ public final class PackLibrary {
         return UiSettings.load(settingsFile());
     }
 
-    // ------------------------------------------------------------------ установка
+    /**
+     * @return имена папок проектов в {@code projects/}, где есть {@code pack.xaml}, по алфавиту
+     */
+    public List<String> projectNames() {
+        List<String> names = new ArrayList<>();
+        if (!Files.isDirectory(projects())) return names;
+        try (Stream<Path> folders = Files.list(projects())) {
+            folders.filter(folder -> Files.isRegularFile(folder.resolve(PackManifest.FILE)))
+                    .map(folder -> folder.getFileName().toString()).sorted().forEach(names::add);
+        } catch (IOException failure) {
+            // Нечитаемая папка проектов — проектов нет.
+        }
+        return names;
+    }
+
+    /**
+     * Открывает проект из {@code projects/<name>}.
+     *
+     * @param name имя папки проекта
+     * @return проект
+     * @throws IOException если проекта нет или он не читается
+     */
+    public Project openProject(String name) throws IOException {
+        return Project.open(projects().resolve(name));
+    }
+
+    /**
+     * Создаёт проект в {@code projects/<пространство имён>} с пустым экраном {@code main} и записывает его.
+     *
+     * @param manifest паспорт нового пака
+     * @return проект
+     * @throws IOException если папка уже есть или запись не удалась
+     */
+    public Project createProject(PackManifest manifest) throws IOException {
+        Path folder = projects().resolve(manifest.id());
+        if (Files.exists(folder)) throw new IOException("The project '" + manifest.id() + "' already exists.");
+        Project project = Project.create(manifest);
+        project.createScreen("main");
+        project.save(folder);
+        return project;
+    }
+
+    /**
+     * Записывает готовый проект (например, пример) в {@code projects/<пространство имён>}.
+     *
+     * @param project проект
+     * @return тот же проект
+     * @throws IOException если проект с таким пространством имён уже есть или запись не удалась
+     */
+    public Project addProject(Project project) throws IOException {
+        Path folder = projects().resolve(project.manifest().id());
+        if (Files.exists(folder))
+            throw new IOException("The project '" + project.manifest().id() + "' already exists.");
+        project.save(folder);
+        return project;
+    }
+
+    /**
+     * Убирает проект из библиотеки: папка не стирается, а переносится в {@code trash/<имя>-<время>}, откуда её можно
+     * вернуть руками.
+     *
+     * @param name имя папки проекта
+     * @return куда перенесена папка
+     * @throws IOException если проекта нет или перенос не удался
+     */
+    public Path removeProject(String name) throws IOException {
+        Path folder = projects().resolve(name);
+        if (!Files.isRegularFile(folder.resolve(PackManifest.FILE)))
+            throw new IOException("No project '" + name + "'.");
+        Path trash = root.resolve("trash");
+        Files.createDirectories(trash);
+        String stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
+        Path target = trash.resolve(name + "-" + stamp);
+        for (int i = 2; Files.exists(target); i++) target = trash.resolve(name + "-" + stamp + "-" + i);
+        Files.move(folder, target);
+        return target;
+    }
+
+    /**
+     * Проект для настройки UI мода: {@code projects/<пространство имён>} с копией всех файлов пака мода. Проект лежит
+     * поверх этого пака: файлы помечаются как не изменённые, экспорт кладёт в пак только правки.
+     *
+     * @param modPack пак мода
+     * @return проект
+     * @throws IOException если проект с таким пространством имён уже есть или запись не удалась
+     */
+    public Project customize(AssetPack modPack) throws IOException {
+        Path folder = projects().resolve(modPack.namespace());
+        if (Files.exists(folder)) throw new IOException("The project '" + modPack.namespace() + "' already exists.");
+        Project project = Project.of(modPack);
+        project.defaults(modPack);
+        project.save(folder);
+        return project;
+    }
+
+    /**
+     * Превращает готовый пак обратно в проект: {@code packs/x.zip} становится {@code projects/<пространство имён>}.
+     * Так в редактор попадает пак, который прислали или собрали без него.
+     *
+     * @param pack файл пака
+     * @return проект
+     * @throws IOException если пак не читается или проект с таким пространством имён уже есть
+     */
+    public Project importPack(Path pack) throws IOException {
+        AssetPack opened = AssetPack.open(pack);
+        Path folder = projects().resolve(opened.namespace());
+        if (Files.exists(folder)) throw new IOException("The project '" + opened.namespace() + "' already exists.");
+        Project project = Project.of(opened);
+        project.save(folder);
+        return project;
+    }
 
     /**
      * Просматривает папку паков, не устанавливая их.
@@ -227,7 +335,8 @@ public final class PackLibrary {
     }
 
     /**
-     * Экспортирует проект в папку паков под именем {@code <id>.zip}. Запись идёт через временный файл, поэтому
+     * Экспортирует проект в папку паков под именем {@code <id>.zip}. Проект поверх пака мода экспортирует только свои
+     * и изменённые файлы ({@link Project#toOverlayArchive()}). Запись идёт через временный файл, поэтому
      * читающая сторона не увидит наполовину записанный пак.
      *
      * @param project проект
@@ -239,7 +348,7 @@ public final class PackLibrary {
         Path target = packs().resolve(project.manifest().id() + ".zip");
         Path temp = Files.createTempFile(packs(), project.manifest().id(), ".tmp");
         try {
-            Files.write(temp, project.toArchive());
+            Files.write(temp, project.toOverlayArchive());
             Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
         } finally {
             Files.deleteIfExists(temp);
@@ -268,8 +377,6 @@ public final class PackLibrary {
         for (Found found : scan()) if (found.ok() && found.manifest().id().equals(id)) return Optional.of(found.file());
         return Optional.empty();
     }
-
-    // ------------------------------------------------------------------ запись
 
     private record Bundled(ClassLoader loader, String resource) {
     }
@@ -326,8 +433,6 @@ public final class PackLibrary {
             packs.clear();
         }
     }
-
-    // ------------------------------------------------------------------ слежение
 
     private record Candidate(AssetPack pack, String source) {
     }

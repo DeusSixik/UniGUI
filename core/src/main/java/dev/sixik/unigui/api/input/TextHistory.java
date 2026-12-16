@@ -32,12 +32,14 @@ public final class TextHistory {
     private int limit = DEFAULT_LIMIT;
     private Group open;
     private boolean openIsNew;
+
     /**
      * Создаёт историю с системными часами.
      */
     public TextHistory() {
         this(System::nanoTime);
     }
+
     /**
      * @param clock источник времени в наносекундах (для тестов)
      */

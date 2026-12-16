@@ -641,114 +641,47 @@ public final class DebugOverlayRenderer {
         float get(FrameTiming timing);
     }
 
-    private static final class Position {
-        private final float x;
-        private final float y;
-
-        private Position(float x, float y) {
-            this.x = x;
-            this.y = y;
-        }
+    private record Position(float x, float y) {
     }
 
-    private static final class FrameTiming {
-        private final long frameIndex;
-        private final float totalMillis;
-        private final float cpuMillis;
-        private final float gpuMillis;
-        private final int drawCommandCount;
-        private final int batchCount;
-        private final long textureCacheMisses;
-        private final String lastTextureCacheMissReason;
-        private final ObjectArrayList<ScopeTiming> scopes;
-        /**
-         * CPU duration covered by scopes, in milliseconds, counting each interval once.
-         */
-        private final float scopedMillis;
-
-        private FrameTiming(long frameIndex, float totalMillis, float cpuMillis, float gpuMillis,
-                            int drawCommandCount, int batchCount, long textureCacheMisses,
-                            String lastTextureCacheMissReason, ObjectArrayList<ScopeTiming> scopes, float scopedMillis) {
-            this.frameIndex = frameIndex;
-            this.totalMillis = totalMillis;
-            this.cpuMillis = cpuMillis;
-            this.gpuMillis = gpuMillis;
-            this.drawCommandCount = Math.max(0, drawCommandCount);
-            this.batchCount = Math.max(0, batchCount);
-            this.textureCacheMisses = Math.max(0L, textureCacheMisses);
-            this.lastTextureCacheMissReason = lastTextureCacheMissReason == null
-                    ? "NONE"
-                    : lastTextureCacheMissReason;
-            this.scopes = scopes == null ? new ObjectArrayList<>() : scopes;
-            this.scopedMillis = scopedMillis;
+    /**
+     * @param scopedMillis CPU duration covered by scopes, in milliseconds, counting each interval once.
+     */
+    private record FrameTiming(long frameIndex, float totalMillis, float cpuMillis, float gpuMillis,
+                               int drawCommandCount, int batchCount, long textureCacheMisses,
+                               String lastTextureCacheMissReason, ObjectArrayList<ScopeTiming> scopes,
+                               float scopedMillis) {
+            private FrameTiming(long frameIndex, float totalMillis, float cpuMillis, float gpuMillis,
+                                int drawCommandCount, int batchCount, long textureCacheMisses,
+                                String lastTextureCacheMissReason, ObjectArrayList<ScopeTiming> scopes, float scopedMillis) {
+                this.frameIndex = frameIndex;
+                this.totalMillis = totalMillis;
+                this.cpuMillis = cpuMillis;
+                this.gpuMillis = gpuMillis;
+                this.drawCommandCount = Math.max(0, drawCommandCount);
+                this.batchCount = Math.max(0, batchCount);
+                this.textureCacheMisses = Math.max(0L, textureCacheMisses);
+                this.lastTextureCacheMissReason = lastTextureCacheMissReason == null
+                        ? "NONE"
+                        : lastTextureCacheMissReason;
+                this.scopes = scopes == null ? new ObjectArrayList<>() : scopes;
+                this.scopedMillis = scopedMillis;
+            }
         }
 
-        private long frameIndex() {
-            return frameIndex;
+    private record ScopeTiming(String name, int calls, float totalMillis) {
+            private static final ScopeTiming EMPTY = new ScopeTiming("", 0, 0.0f);
+
+            private ScopeTiming(String name, int calls, float totalMillis) {
+                this.name = name == null || name.isBlank() ? "scope" : name;
+                this.calls = Math.max(0, calls);
+                this.totalMillis = Float.isFinite(totalMillis) ? Math.max(0.0f, totalMillis) : 0.0f;
+            }
+
+            private float perCallMillis() {
+                return calls <= 0 ? Float.NaN : totalMillis / calls;
+            }
         }
-
-        private float totalMillis() {
-            return totalMillis;
-        }
-
-        private float cpuMillis() {
-            return cpuMillis;
-        }
-
-        private float gpuMillis() {
-            return gpuMillis;
-        }
-
-        private int drawCommandCount() {
-            return drawCommandCount;
-        }
-
-        private int batchCount() {
-            return batchCount;
-        }
-
-        private long textureCacheMisses() {
-            return textureCacheMisses;
-        }
-
-        private String lastTextureCacheMissReason() {
-            return lastTextureCacheMissReason;
-        }
-
-        private ObjectArrayList<ScopeTiming> scopes() {
-            return scopes;
-        }
-    }
-
-    private static final class ScopeTiming {
-        private static final ScopeTiming EMPTY = new ScopeTiming("", 0, 0.0f);
-
-        private final String name;
-        private final int calls;
-        private final float totalMillis;
-
-        private ScopeTiming(String name, int calls, float totalMillis) {
-            this.name = name == null || name.isBlank() ? "scope" : name;
-            this.calls = Math.max(0, calls);
-            this.totalMillis = Float.isFinite(totalMillis) ? Math.max(0.0f, totalMillis) : 0.0f;
-        }
-
-        private String name() {
-            return name;
-        }
-
-        private int calls() {
-            return calls;
-        }
-
-        private float totalMillis() {
-            return totalMillis;
-        }
-
-        private float perCallMillis() {
-            return calls <= 0 ? Float.NaN : totalMillis / calls;
-        }
-    }
 
     private static final class ScopeAggregate {
         private final String name;
@@ -908,19 +841,8 @@ public final class DebugOverlayRenderer {
         }
     }
 
-    private static final class TimingStats {
-        private static final TimingStats EMPTY = new TimingStats(Float.NaN, Float.NaN, Float.NaN, -1L);
+    private record TimingStats(float average, float minimum, float maximum, long maximumFrameIndex) {
+            private static final TimingStats EMPTY = new TimingStats(Float.NaN, Float.NaN, Float.NaN, -1L);
 
-        private final float average;
-        private final float minimum;
-        private final float maximum;
-        private final long maximumFrameIndex;
-
-        private TimingStats(float average, float minimum, float maximum, long maximumFrameIndex) {
-            this.average = average;
-            this.minimum = minimum;
-            this.maximum = maximum;
-            this.maximumFrameIndex = maximumFrameIndex;
-        }
     }
 }

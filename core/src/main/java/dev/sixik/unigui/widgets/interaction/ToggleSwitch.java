@@ -13,10 +13,10 @@ import dev.sixik.unigui.api.style.*;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.render.WidgetRole;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.impl.text.TextEngine;
 import dev.sixik.unigui.widgets.WidgetStyles;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
 
 @AiDoc(
         summary = "Pill-style sliding switch with animated thumb for on/off configuration.",
@@ -49,45 +49,23 @@ public class ToggleSwitch extends ToggleButton {
      * Style type id для StylePack selector/binding.
      */
     public static final String STYLE_TYPE = StyleIds.Widget.TOGGLE_SWITCH;
-
-    /**
-     * Event id, которые имеет смысл показывать для checked-контролов.
-     */
-    public static final class AnimationEvents {
-        public static final String ON_CLICK = StyleAnimationIds.Event.ON_CLICK;
-        public static final String ON_CHECKED_CHANGED = StyleAnimationIds.Event.ON_CHECKED_CHANGED;
-        public static final String ON_STATE_CHANGED = StyleAnimationIds.Event.ON_STATE_CHANGED;
-        public static final String ON_FOCUS = StyleAnimationIds.Event.ON_FOCUS;
-        public static final String ON_BLUR = StyleAnimationIds.Event.ON_BLUR;
-        public static final String ON_HOVER = StyleAnimationIds.Event.ON_HOVER;
-        public static final String ON_PRESS = StyleAnimationIds.Event.ON_PRESS;
-        public static final String ON_RELEASE = StyleAnimationIds.Event.ON_RELEASE;
-        public static final java.util.List<String> ALL = StyleAnimationIds.Event.CHECKED_CONTROL;
-
-        private AnimationEvents() {
-        }
-    }
-
     public static final float DEFAULT_TRACK_WIDTH = 34.0f;
     public static final float DEFAULT_TRACK_HEIGHT = 18.0f;
     public static final float DEFAULT_THUMB_SIZE = 14.0f;
     public static final float DEFAULT_LABEL_GAP = 6.0f;
     public static final float DEFAULT_SWITCH_ANIMATION_SECONDS = 0.16f;
-
     private static final Object SWITCH_PROGRESS_ANIMATION_KEY = new Object();
-
     private final MutableColor thumbColor = new MutableColor(0.95f, 0.95f, 0.95f, 1.0f);
+    private final MutableColor trackBlend = new MutableColor();
+    private final MutableColor thumbBlend = new MutableColor();
+    private final MutableColor borderBlend = new MutableColor();
     private float trackWidth = DEFAULT_TRACK_WIDTH;
     private float trackHeight = DEFAULT_TRACK_HEIGHT;
     private float thumbSize = DEFAULT_THUMB_SIZE;
     private float labelGap = DEFAULT_LABEL_GAP;
     private boolean labelLeft;
     private float switchProgress;
-    private final MutableColor trackBlend = new MutableColor();
-    private final MutableColor thumbBlend = new MutableColor();
-    private final MutableColor borderBlend = new MutableColor();
     private TransitionSpec switchAnimation = TransitionSpec.of(DEFAULT_SWITCH_ANIMATION_SECONDS);
-
     public ToggleSwitch() {
         this("");
     }
@@ -100,6 +78,34 @@ public class ToggleSwitch extends ToggleButton {
         thumbColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
     }
 
+    public ToggleSwitch(RichText text) {
+        this("");
+        richText(text);
+    }
+
+    private static ColorView interpolate(MutableColor target, ColorView from, ColorView to, float amount) {
+        if (from == null) return to;
+        if (to == null) return from;
+        float progress = clamp01(amount);
+        if (progress <= 0.0f) return from;
+        if (progress >= 1.0f) return to;
+        target.set(
+                from.r() + (to.r() - from.r()) * progress,
+                from.g() + (to.g() - from.g()) * progress,
+                from.b() + (to.b() - from.b()) * progress,
+                from.a() + (to.a() - from.a()) * progress);
+        return target;
+    }
+
+    private static float positiveOr(float value, float fallback) {
+        return Float.isFinite(value) && value > 0.0f ? value : fallback;
+    }
+
+    private static float clamp01(float value) {
+        if (!Float.isFinite(value)) return 0.0f;
+        return Math.max(0.0f, Math.min(1.0f, value));
+    }
+
     /**
      * Возвращает стандартный стиль переключателя, дорожка которого рисуется самим элементом.
      *
@@ -108,11 +114,6 @@ public class ToggleSwitch extends ToggleButton {
     @Override
     protected Style defaultStyle() {
         return WidgetStyles.Surface.UNSURFACED;
-    }
-
-    public ToggleSwitch(RichText text) {
-        this("");
-        richText(text);
     }
 
     @Override
@@ -357,20 +358,6 @@ public class ToggleSwitch extends ToggleButton {
                 switchProgress);
     }
 
-    private static ColorView interpolate(MutableColor target, ColorView from, ColorView to, float amount) {
-        if (from == null) return to;
-        if (to == null) return from;
-        float progress = clamp01(amount);
-        if (progress <= 0.0f) return from;
-        if (progress >= 1.0f) return to;
-        target.set(
-                from.r() + (to.r() - from.r()) * progress,
-                from.g() + (to.g() - from.g()) * progress,
-                from.b() + (to.b() - from.b()) * progress,
-                from.a() + (to.a() - from.a()) * progress);
-        return target;
-    }
-
     private void animateSwitchProgress(boolean checked) {
         animateParameter(
                 SWITCH_PROGRESS_ANIMATION_KEY,
@@ -391,12 +378,21 @@ public class ToggleSwitch extends ToggleButton {
         return richText() != null && !richText().isEmpty();
     }
 
-    private static float positiveOr(float value, float fallback) {
-        return Float.isFinite(value) && value > 0.0f ? value : fallback;
-    }
+    /**
+     * Event id, которые имеет смысл показывать для checked-контролов.
+     */
+    public static final class AnimationEvents {
+        public static final String ON_CLICK = StyleAnimationIds.Event.ON_CLICK;
+        public static final String ON_CHECKED_CHANGED = StyleAnimationIds.Event.ON_CHECKED_CHANGED;
+        public static final String ON_STATE_CHANGED = StyleAnimationIds.Event.ON_STATE_CHANGED;
+        public static final String ON_FOCUS = StyleAnimationIds.Event.ON_FOCUS;
+        public static final String ON_BLUR = StyleAnimationIds.Event.ON_BLUR;
+        public static final String ON_HOVER = StyleAnimationIds.Event.ON_HOVER;
+        public static final String ON_PRESS = StyleAnimationIds.Event.ON_PRESS;
+        public static final String ON_RELEASE = StyleAnimationIds.Event.ON_RELEASE;
+        public static final java.util.List<String> ALL = StyleAnimationIds.Event.CHECKED_CONTROL;
 
-    private static float clamp01(float value) {
-        if (!Float.isFinite(value)) return 0.0f;
-        return Math.max(0.0f, Math.min(1.0f, value));
+        private AnimationEvents() {
+        }
     }
 }

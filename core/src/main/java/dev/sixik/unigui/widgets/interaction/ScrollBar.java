@@ -4,40 +4,24 @@ import dev.sixik.unigui.api.animation.AnimationEasing;
 import dev.sixik.unigui.api.animation.TransitionSpec;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.UIContext;
-import dev.sixik.unigui.api.event.Event;
-import dev.sixik.unigui.api.event.EventListener;
-import dev.sixik.unigui.api.event.EventPhase;
-import dev.sixik.unigui.api.event.EventSubscription;
-import dev.sixik.unigui.api.event.KeyPressedEvent;
-import dev.sixik.unigui.api.event.PointerEvent;
-import dev.sixik.unigui.api.event.PointerMovedEvent;
-import dev.sixik.unigui.api.event.PointerPressedEvent;
-import dev.sixik.unigui.api.event.PointerReleasedEvent;
-import dev.sixik.unigui.api.event.ScrollBarValueChangedEvent;
+import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.RenderContext;
-import dev.sixik.unigui.api.style.StyleKeys;
 import dev.sixik.unigui.api.style.Style;
-import dev.sixik.unigui.api.widget.Visibility;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
-import dev.sixik.unigui.widgets.containers.Box;
-import dev.sixik.unigui.widgets.core.Orientation;
-import dev.sixik.unigui.widgets.WidgetStyles;
 import dev.sixik.unigui.api.style.StyleAnimationIds;
 import dev.sixik.unigui.api.style.StyleIds;
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.style.StyleKeys;
+import dev.sixik.unigui.api.widget.Visibility;
+import dev.sixik.unigui.widgets.WidgetStyles;
+import dev.sixik.unigui.widgets.containers.Box;
+import dev.sixik.unigui.widgets.core.Orientation;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
 
 @AiDoc(
         summary = "Draggable scrollbar control for scrolling content along horizontal or vertical axes.",
@@ -68,56 +52,23 @@ import dev.sixik.unigui.api.docs.WikiSection;
 @XamlWidget("ScrollBar")
 public class ScrollBar extends Box {
     public static final String STYLE_TYPE = StyleIds.Widget.SCROLL_BAR;
-
-    public static final class StyleProperties {
-        public static final String TRACK_COLOR = StyleIds.Key.TRACK_COLOR;
-        public static final String ACCENT_COLOR = StyleIds.Key.ACCENT_COLOR;
-        public static final String THUMB_COLOR = StyleIds.Key.THUMB_COLOR;
-
-        private StyleProperties() {
-        }
-    }
-
-    public static final class AnimationProperties {
-        public static final String VALUE = StyleAnimationIds.Property.VALUE;
-        public static final String PROGRESS = StyleAnimationIds.Property.PROGRESS;
-        public static final String TRACK_COLOR = StyleAnimationIds.Property.TRACK_COLOR;
-        public static final String ACCENT_COLOR = StyleAnimationIds.Property.ACCENT_COLOR;
-        public static final String THUMB_COLOR = StyleAnimationIds.Property.THUMB_COLOR;
-        public static final String OPACITY = StyleAnimationIds.Property.OPACITY;
-        public static final String SCALE = StyleAnimationIds.Property.SCALE;
-        public static final java.util.List<String> ALL = StyleAnimationIds.Property.VALUE_CONTROL;
-
-        private AnimationProperties() {
-        }
-    }
-
-    public static final class AnimationEvents {
-        public static final String ON_VALUE_CHANGED = StyleAnimationIds.Event.ON_VALUE_CHANGED;
-        public static final String ON_FOCUS = StyleAnimationIds.Event.ON_FOCUS;
-        public static final String ON_BLUR = StyleAnimationIds.Event.ON_BLUR;
-        public static final String ON_HOVER = StyleAnimationIds.Event.ON_HOVER;
-        public static final String ON_PRESS = StyleAnimationIds.Event.ON_PRESS;
-        public static final String ON_RELEASE = StyleAnimationIds.Event.ON_RELEASE;
-        public static final java.util.List<String> ALL = StyleAnimationIds.Event.VALUE_CONTROL;
-
-        private AnimationEvents() {
-        }
-    }
-
     public static final float DEFAULT_SIZE = 6.0f;
     public static final float DEFAULT_GAP = 8.0f;
     public static final float DEFAULT_PREFERRED_LENGTH = 120.0f;
     public static final float DEFAULT_PREFERRED_THICKNESS = DEFAULT_SIZE;
-    /** Толщина тамба в покое: тонкая полоска, не отвлекает от контента. */
+    /**
+     * Толщина тамба в покое: тонкая полоска, не отвлекает от контента.
+     */
     public static final float DEFAULT_IDLE_THICKNESS = 3.0f;
-    /** Толщина тамба под курсором/в драге: удобная зона хвата. */
+    /**
+     * Толщина тамба под курсором/в драге: удобная зона хвата.
+     */
     public static final float DEFAULT_HOVER_THICKNESS = 6.0f;
-    /** Длительность expand/collapse анимации, секунды. */
+    /**
+     * Длительность expand/collapse анимации, секунды.
+     */
     public static final float DEFAULT_HOVER_ANIMATION_SECONDS = 0.15f;
-
     private static final Object THICKNESS_ANIMATION_KEY = new Object();
-
     private final MutableColor trackColor = new MutableColor(0.0f, 0.0f, 0.0f, 0.28f);
     private final MutableColor thumbColor = new MutableColor(0.55f, 0.58f, 0.62f, 0.60f);
     private final MutableColor thumbHoverColor = new MutableColor(0.80f, 0.82f, 0.86f, 0.90f);
@@ -135,13 +86,20 @@ public class ScrollBar extends Box {
     private float pageSize = 1.0f;
     private float step = 16.0f;
     private boolean dragging;
-
     public ScrollBar() {
         boxVisualEnabled(false);
         applyComponentStyleDefaults(WidgetStyles.RangeControls.SCROLL_BAR);
         focusable(true);
         trackColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         thumbColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
+    }
+
+    private static float clamp(float value, float min, float max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    private static float positiveOr(float value, float fallback) {
+        return Float.isFinite(value) && value > 0.0f ? value : fallback;
     }
 
     /**
@@ -541,7 +499,7 @@ public class ScrollBar extends Box {
         float y = layoutBounds().y();
         float width = layoutBounds().width();
         float height = layoutBounds().height();
-        Float styledRadius = styleValue(StyleKeys.THUMB_RADIUS, (Float) null);
+        Float styledRadius = styleValue(StyleKeys.THUMB_RADIUS, null);
         // Тамб якорится к внешнему краю полосы (справа/снизу): при expand
         // растёт внутрь вьюпорта, хит-зона layout-полосы при этом стабильна.
         float effectiveVisualThickness = dragging || hovered()
@@ -614,11 +572,39 @@ public class ScrollBar extends Box {
         }
     }
 
-    private static float clamp(float value, float min, float max) {
-        return Math.max(min, Math.min(max, value));
+    public static final class StyleProperties {
+        public static final String TRACK_COLOR = StyleIds.Key.TRACK_COLOR;
+        public static final String ACCENT_COLOR = StyleIds.Key.ACCENT_COLOR;
+        public static final String THUMB_COLOR = StyleIds.Key.THUMB_COLOR;
+
+        private StyleProperties() {
+        }
     }
 
-    private static float positiveOr(float value, float fallback) {
-        return Float.isFinite(value) && value > 0.0f ? value : fallback;
+    public static final class AnimationProperties {
+        public static final String VALUE = StyleAnimationIds.Property.VALUE;
+        public static final String PROGRESS = StyleAnimationIds.Property.PROGRESS;
+        public static final String TRACK_COLOR = StyleAnimationIds.Property.TRACK_COLOR;
+        public static final String ACCENT_COLOR = StyleAnimationIds.Property.ACCENT_COLOR;
+        public static final String THUMB_COLOR = StyleAnimationIds.Property.THUMB_COLOR;
+        public static final String OPACITY = StyleAnimationIds.Property.OPACITY;
+        public static final String SCALE = StyleAnimationIds.Property.SCALE;
+        public static final java.util.List<String> ALL = StyleAnimationIds.Property.VALUE_CONTROL;
+
+        private AnimationProperties() {
+        }
+    }
+
+    public static final class AnimationEvents {
+        public static final String ON_VALUE_CHANGED = StyleAnimationIds.Event.ON_VALUE_CHANGED;
+        public static final String ON_FOCUS = StyleAnimationIds.Event.ON_FOCUS;
+        public static final String ON_BLUR = StyleAnimationIds.Event.ON_BLUR;
+        public static final String ON_HOVER = StyleAnimationIds.Event.ON_HOVER;
+        public static final String ON_PRESS = StyleAnimationIds.Event.ON_PRESS;
+        public static final String ON_RELEASE = StyleAnimationIds.Event.ON_RELEASE;
+        public static final java.util.List<String> ALL = StyleAnimationIds.Event.VALUE_CONTROL;
+
+        private AnimationEvents() {
+        }
     }
 }

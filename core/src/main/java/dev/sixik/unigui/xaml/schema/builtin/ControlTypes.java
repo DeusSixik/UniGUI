@@ -1,8 +1,6 @@
 package dev.sixik.unigui.xaml.schema.builtin;
 
-import dev.sixik.unigui.api.event.CheckedChangedEvent;
-import dev.sixik.unigui.api.event.SliderValueChangedEvent;
-import dev.sixik.unigui.api.event.TextChangedEvent;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.widget.CheckboxState;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.display.Separator;
@@ -10,6 +8,7 @@ import dev.sixik.unigui.widgets.feedback.*;
 import dev.sixik.unigui.widgets.interaction.*;
 import dev.sixik.unigui.widgets.navigation.MenuBar;
 import dev.sixik.unigui.widgets.navigation.ToolBar;
+import dev.sixik.unigui.xaml.bind.XamlCommand;
 import dev.sixik.unigui.xaml.schema.*;
 
 import static dev.sixik.unigui.xaml.schema.builtin.Types.singleContent;
@@ -34,7 +33,11 @@ final class ControlTypes {
         schema.define("ComboBox", () -> type("ComboBox", ComboBox.class, ComboBox::new)
                 .describe("Combo Box", "Controls",
                         "Selectable dropdown list. Use the items attribute for simple string options.")
-                .reads("items", combo -> String.join("|", combo.items())).build());
+                .reads("items", combo -> String.join("|", combo.items()))
+                .propertyWithContext("onSelectionChanged", Converters.STRING, (widget, name, context) -> {
+                    var command = command("onSelectionChanged", name, context);
+                    widget.onSelectionChanged(event -> command.execute(widget, event));
+                }, change("selectedIndex:int", "another option is selected")).build());
         schema.define("DropDownBox", ControlTypes::dropDownBox);
         schema.define("TreeListPicker", () -> type("TreeListPicker", TreeListPicker.class, TreeListPicker::new)
                 .describe("Tree List Picker", "Controls",
@@ -97,8 +100,6 @@ final class ControlTypes {
                 .describe("Toggle Tool Button", "Controls", "Toolbar button with checked active state.")).build());
     }
 
-    // ------------------------------------------------------------------ кнопки
-
     private static <T extends Button> TypeInfo.Builder<T> button(TypeInfo.Builder<T> builder) {
         return builder
                 .property("text", Converters.STRING, Button::text)
@@ -114,6 +115,16 @@ final class ControlTypes {
                 .propertyWithContext("onClick", Converters.STRING, ControlTypes::bindClickCommand,
                         Meta.category("Behavior").kind(ValueKind.BINDING_OR_ACTION)
                                 .description("Named command/action id invoked when the button is clicked."))
+                .propertyWithContext("onHovered", Converters.STRING, (widget, name, context) -> {
+                    var command = command("onHovered", name, context);
+                    widget.on(PointerEnteredEvent.TYPE, event -> command.execute(widget, event));
+                }, Meta.category("Behavior").kind(ValueKind.BINDING_OR_ACTION)
+                        .description("Named command/action id invoked when the pointer comes over the button."))
+                .propertyWithContext("onUnhovered", Converters.STRING, (widget, name, context) -> {
+                    var command = command("onUnhovered", name, context);
+                    widget.on(PointerExitedEvent.TYPE, event -> command.execute(widget, event));
+                }, Meta.category("Behavior").kind(ValueKind.BINDING_OR_ACTION)
+                        .description("Named command/action id invoked when the pointer leaves the button."))
                 .bindable("text")
                 .reads("textPaddingX", Button::textPaddingX)
                 .reads("textPaddingY", Button::textPaddingY)
@@ -123,14 +134,30 @@ final class ControlTypes {
     }
 
     private static void bindClickCommand(Button button, String commandName, LoadContext context) {
+        var command = command("onClick", commandName, context);
+        button.onClick(event -> command.execute(button, event));
+    }
+
+    /**
+     * Команда, которую называет свойство-действие.
+     */
+    private static XamlCommand command(String property, String commandName, LoadContext context) {
         String normalized = commandName == null ? "" : commandName.trim();
         if (normalized.isEmpty()) {
-            throw new IllegalArgumentException("Button onClick command name must not be blank");
+            throw new IllegalArgumentException(property + " command name must not be blank");
         }
-        var command = context.commands()
+        return context.commands()
                 .command(normalized)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown XML command '" + normalized + "'"));
-        button.onClick(event -> command.execute(button, event));
+    }
+
+    /**
+     * Метаданные действия «значение изменилось». Такие свойства объявляются после самого значения: загрузчик применяет
+     * их в порядке схемы, и начальное значение из документа команду не вызывает.
+     */
+    private static Meta change(String payload, String when) {
+        return Meta.category("Behavior").kind(ValueKind.BINDING_OR_ACTION).payload(payload)
+                .description("Named command/action id invoked when " + when + ".");
     }
 
     private static <T extends ToggleButton> TypeInfo.Builder<T> toggleButton(TypeInfo.Builder<T> builder) {
@@ -141,6 +168,10 @@ final class ControlTypes {
                 .bindable("checked")
                 .notifies("checked", (widget, onChange) ->
                         widget.on(CheckedChangedEvent.TYPE, event -> onChange.accept(widget.checked())))
+                .propertyWithContext("onCheckedChanged", Converters.STRING, (widget, name, context) -> {
+                    var command = command("onCheckedChanged", name, context);
+                    widget.on(CheckedChangedEvent.TYPE, event -> command.execute(widget, event));
+                }, change("checked:bool", "the user checks or unchecks it"))
                 .reads("checked", ToggleButton::checked)
                 .reads("checkedBackground", ToggleButton::checkedBackground)
                 .reads("uncheckedBackground", ToggleButton::uncheckedBackground);
@@ -171,8 +202,6 @@ final class ControlTypes {
                 .reads("checked", ToolButton::checked);
     }
 
-    // ------------------------------------------------------------------ ввод
-
     private static <T extends TextInput> TypeInfo.Builder<T> textInput(TypeInfo.Builder<T> builder) {
         return builder
                 .property("text", Converters.STRING, TextInput::text,
@@ -190,7 +219,11 @@ final class ControlTypes {
                                 .description("Initial cursor position in the editable text."))
                 .bindable("text")
                 .notifies("text", (widget, onChange) ->
-                        widget.on(TextChangedEvent.TYPE, event -> onChange.accept(widget.text())));
+                        widget.on(TextChangedEvent.TYPE, event -> onChange.accept(widget.text())))
+                .propertyWithContext("onTextChanged", Converters.STRING, (widget, name, context) -> {
+                    var command = command("onTextChanged", name, context);
+                    widget.on(TextChangedEvent.TYPE, event -> command.execute(widget, event));
+                }, change("text:string", "the text changes"));
     }
 
     private static TypeInfo<DropDownBox> dropDownBox() {
@@ -200,8 +233,6 @@ final class ControlTypes {
                         .exportsChildren(widget -> Types.optional(widget.content())),
                 content, "Single widget shown inside the dropdown content area.").build();
     }
-
-    // ------------------------------------------------------------------ значения
 
     private static TypeInfo<Slider> slider() {
         return type("Slider", Slider.class, Slider::new)
@@ -220,6 +251,10 @@ final class ControlTypes {
                 .reads("trackColor", Slider::trackColor)
                 .reads("fillColor", Slider::fillColor)
                 .reads("knobColor", Slider::knobColor)
+                .propertyWithContext("onValueChanged", Converters.STRING, (widget, name, context) -> {
+                    var command = command("onValueChanged", name, context);
+                    widget.on(SliderValueChangedEvent.TYPE, event -> command.execute(widget, event));
+                }, change("value:float", "the value changes"))
                 .build();
     }
 
@@ -239,8 +274,6 @@ final class ControlTypes {
                 .reads("fillColor", ProgressBar::fillColor)
                 .build();
     }
-
-    // ------------------------------------------------------------------ оверлеи
 
     private static TypeInfo<Toast> toast() {
         return type("Toast", Toast.class, Toast::new)

@@ -1,20 +1,12 @@
 package dev.sixik.unigui.widgets.interaction;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
 import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.style.Style;
+import dev.sixik.unigui.api.style.StyleIds;
+import dev.sixik.unigui.widgets.WidgetStyles;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
-import dev.sixik.unigui.api.style.StyleAnimationIds;
-import dev.sixik.unigui.api.style.StyleIds;
-import dev.sixik.unigui.api.style.Style;
-import dev.sixik.unigui.widgets.WidgetStyles;
 
 @AiDoc(
         summary = "Masked text field obscuring input with bullet or asterisk characters.",
@@ -50,6 +42,12 @@ public class PasswordField extends TextInput {
         applyComponentStyleDefaults(WidgetStyles.TextInput.DEFAULT_CHROME);
     }
 
+    public PasswordField(String text) {
+        this();
+        editorModel().silentText(text);
+        editorModel().cursorIndex(text().length());
+    }
+
     /**
      * Возвращает defaults chrome для семейства стандартных текстовых полей.
      *
@@ -58,12 +56,6 @@ public class PasswordField extends TextInput {
     @Override
     protected Style defaultStyle() {
         return WidgetStyles.TextInput.DEFAULT_CHROME;
-    }
-
-    public PasswordField(String text) {
-        this();
-        editorModel().silentText(text);
-        editorModel().cursorIndex(text().length());
     }
 
     public char mask() {

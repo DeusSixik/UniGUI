@@ -400,8 +400,8 @@ public final class SceneTimeline {
         if (explicitDuration >= 0) return explicitDuration;
         double end = lastKey;
         for (Sampler sampler : samplers) {
-            if (sampler instanceof Stage stage) {
-                end = Math.max(end, (double) stage.start() + stage.timeline().duration());
+            if (sampler instanceof Stage matchedStage1) {
+                end = Math.max(end, (double) matchedStage1.start() + matchedStage1.timeline().duration());
             }
         }
         return (float) Math.min(end, Float.MAX_VALUE);

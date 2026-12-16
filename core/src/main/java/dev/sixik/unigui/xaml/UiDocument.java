@@ -1,5 +1,7 @@
 package dev.sixik.unigui.xaml;
 
+import dev.sixik.unigui.xaml.format.UiFormat;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -7,12 +9,9 @@ import java.util.List;
  * Документ разметки: корневой узел и комментарии перед ним.
  *
  * <p>Документ не зависит от формата, из которого был прочитан: XAML, Java DSL и скриптовые языки дают одно и то
- * же дерево, а {@link dev.sixik.unigui.xaml.format.UiFormat} превращает его обратно в текст.</p>
+ * же дерево, а {@link UiFormat} превращает его обратно в текст.</p>
  */
-public final class UiDocument {
-    private final UiNode root;
-    private final List<String> prologComments;
-
+public record UiDocument(UiNode root, List<String> prologComments) {
     /**
      * Создаёт документ.
      *
@@ -40,6 +39,7 @@ public final class UiDocument {
      *
      * @return корень
      */
+    @Override
     public UiNode root() {
         return root;
     }
@@ -49,6 +49,7 @@ public final class UiDocument {
      *
      * @return копия списка
      */
+    @Override
     public List<String> prologComments() {
         return List.copyOf(prologComments);
     }

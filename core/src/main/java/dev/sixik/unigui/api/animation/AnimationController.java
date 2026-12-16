@@ -279,9 +279,9 @@ public final class AnimationController {
 
         @Override
         public boolean equals(Object object) {
-            if (!(object instanceof ScopedKey other) || scope != other.scope || identity != other.identity)
+            if (!(object instanceof ScopedKey matchedScopedKey1) || scope != matchedScopedKey1.scope() || identity != matchedScopedKey1.identity())
                 return false;
-            return identity ? key == other.key : key.equals(other.key);
+            return identity ? key == matchedScopedKey1.key() : key.equals(matchedScopedKey1.key());
         }
     }
 }

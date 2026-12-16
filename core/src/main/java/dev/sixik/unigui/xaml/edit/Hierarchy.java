@@ -36,12 +36,13 @@ public final class Hierarchy {
     }
 
     /**
-     * Контракт и граф компонента — данные, а не виджеты: у них свои панели, в дереве им делать нечего.
+     * Контракт, граф, функции и анимации компонента — данные, а не виджеты: у них свои панели, в дереве им делать нечего.
      */
     private static boolean shown(UiNode node, UiProperty property) {
         if (!(property.value() instanceof UiValue.Elements)) return false;
         String slot = property.name().local();
-        return !(node.type().local().equals("Component") && (slot.equals("Contract") || slot.equals("Graph")));
+        return !(node.type().local().equals("Component") && (slot.equals("Contract")
+                || slot.equals("Graph") || slot.equals("Functions") || slot.equals("Animations")));
     }
 
     private static void collect(UiNode node, NodePath path, int depth, boolean editable, Schema schema, List<Row> rows) {
@@ -112,8 +113,8 @@ public final class Hierarchy {
         for (UiProperty property : node.properties()) {
             String local = property.name().local();
             if (property.owner() == null && (local.equals("id") || local.equals("name") || local.equals("Name"))
-                    && property.value() instanceof UiValue.Literal literal) {
-                return literal.text().trim();
+                    && property.value() instanceof UiValue.Literal matchedLiteral1) {
+                return matchedLiteral1.text().trim();
             }
         }
         return "";

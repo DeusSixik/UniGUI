@@ -1,14 +1,9 @@
 package dev.sixik.unigui.widgets.interaction;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiSection;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.UIContext;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.input.*;
 import dev.sixik.unigui.api.layout.LayoutContext;
@@ -30,11 +25,11 @@ import dev.sixik.unigui.api.utils.reactive.SignalSubscription;
 import dev.sixik.unigui.api.utils.reactive.StringSignal;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.render.WidgetRole;
+import dev.sixik.unigui.impl.text.TextEngine;
 import dev.sixik.unigui.widgets.ControlMetrics;
+import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
-import dev.sixik.unigui.impl.text.TextEngine;
-import dev.sixik.unigui.widgets.containers.Box;
 
 import java.util.Objects;
 
@@ -78,66 +73,32 @@ import java.util.Objects;
 @XamlWidget("TextInput")
 public class TextInput extends Box {
     public static final String STYLE_TYPE = StyleIds.Widget.TEXT_INPUT;
-
-    public static final class StyleProperties {
-        public static final String BACKGROUND_COLOR = StyleIds.Key.BACKGROUND_COLOR;
-        public static final String BORDER_COLOR = StyleIds.Key.BORDER_COLOR;
-        public static final String BORDER_WIDTH = StyleIds.Key.BORDER_WIDTH;
-        public static final String RADIUS = StyleIds.Key.RADIUS;
-        public static final String TEXT_COLOR = StyleIds.Key.TEXT_COLOR;
-        public static final String PLACEHOLDER_COLOR = StyleIds.Key.PLACEHOLDER_COLOR;
-        public static final String CARET_COLOR = StyleIds.Key.CARET_COLOR;
-        public static final String FOCUS_RING_COLOR = StyleIds.Key.FOCUS_RING_COLOR;
-        public static final String ACCENT_COLOR = StyleIds.Key.ACCENT_COLOR;
-
-        private StyleProperties() {
-        }
-    }
-
-    public static final class AnimationProperties {
-        public static final String TEXT_COLOR = StyleAnimationIds.Property.TEXT_COLOR;
-        public static final String PLACEHOLDER_COLOR = StyleAnimationIds.Property.PLACEHOLDER_COLOR;
-        public static final String CARET_COLOR = StyleAnimationIds.Property.CARET_COLOR;
-        public static final String BACKGROUND_COLOR = StyleAnimationIds.Property.BACKGROUND_COLOR;
-        public static final String BORDER_COLOR = StyleAnimationIds.Property.BORDER_COLOR;
-        public static final String BORDER_WIDTH = StyleAnimationIds.Property.BORDER_WIDTH;
-        public static final String RADIUS = StyleAnimationIds.Property.RADIUS;
-        public static final String OPACITY = StyleAnimationIds.Property.OPACITY;
-        public static final String SCALE = StyleAnimationIds.Property.SCALE;
-        public static final java.util.List<String> ALL = StyleAnimationIds.Property.TEXT_INPUT;
-
-        private AnimationProperties() {
-        }
-    }
-
-    public static final class AnimationEvents {
-        public static final String ON_TEXT_CHANGED = StyleAnimationIds.Event.ON_TEXT_CHANGED;
-        public static final String ON_FOCUS = StyleAnimationIds.Event.ON_FOCUS;
-        public static final String ON_BLUR = StyleAnimationIds.Event.ON_BLUR;
-        public static final String ON_HOVER = StyleAnimationIds.Event.ON_HOVER;
-        public static final String ON_HOVER_ENTER = StyleAnimationIds.Event.ON_HOVER_ENTER;
-        public static final String ON_HOVER_EXIT = StyleAnimationIds.Event.ON_HOVER_EXIT;
-        public static final java.util.List<String> ALL = StyleAnimationIds.Event.TEXT_INPUT;
-
-        private AnimationEvents() {
-        }
-    }
-
     protected static final float TEXT_PADDING = ControlMetrics.CONTROL_PADDING_X;
-    /** Дефолтный горизонтальный отступ текста от краёв (синхронно с Button.textPaddingX). */
+    /**
+     * Дефолтный горизонтальный отступ текста от краёв (синхронно с Button.textPaddingX).
+     */
     protected static final float DEFAULT_TEXT_PADDING_X = TEXT_PADDING;
     protected static final float APPROX_CHAR_WIDTH = TextEngine.APPROX_CHAR_WIDTH;
-    /** Дефолтная высота однострочного поля, общая с кнопкой. */
+    /**
+     * Дефолтная высота однострочного поля, общая с кнопкой.
+     */
     protected static final float DEFAULT_FIELD_HEIGHT = ControlMetrics.CONTROL_HEIGHT;
-    /** Ширина каретки в пикселях UI-пространства. */
+    /**
+     * Ширина каретки в пикселях UI-пространства.
+     */
     protected static final float CARET_WIDTH = 2.0f;
-    /** Период мигания каретки в секундах (50% duty). */
+    /**
+     * Период мигания каретки в секундах (50% duty).
+     */
     protected static final float CARET_BLINK_PERIOD_SECONDS = 1.0f;
-    /** Вынос фокус-кольца за границы поля. */
+    /**
+     * Вынос фокус-кольца за границы поля.
+     */
     protected static final float FOCUS_RING_OUTSET = 2.0f;
-    /** Толщина фокус-кольца. */
+    /**
+     * Толщина фокус-кольца.
+     */
     protected static final float FOCUS_RING_WIDTH = 2.0f;
-
     private final TextEditorModel editor = new TextEditorModel();
     private final MutableColor textColor = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
     private final MutableColor placeholderColor = new MutableColor(0.65f, 0.65f, 0.65f, 0.9f);
@@ -162,7 +123,6 @@ public class TextInput extends Box {
     private float textPaddingLeft = DEFAULT_TEXT_PADDING_X;
     private float textPaddingRight = DEFAULT_TEXT_PADDING_X;
     private boolean explicitTextPadding;
-
     @WikiMethod(order = 10, title = "<key:text.input.method.ctor.title>", summary = "<key:text.input.method.ctor.summary>")
     public TextInput() {
         mouseCursor(MouseCursor.TEXT);
@@ -178,11 +138,18 @@ public class TextInput extends Box {
         placeholderColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         caretColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
     }
-
     public TextInput(String text) {
         this();
         editor.silentText(normalize(text));
         editor.cursorIndex(editor.text().length());
+    }
+
+    private static String normalize(String text) {
+        return TextEditorModel.sanitizePrintable(text);
+    }
+
+    private static float clamp(float value, float min, float max) {
+        return Math.max(min, Math.min(max, value));
     }
 
     public TextEditorModel editorModel() {
@@ -414,7 +381,8 @@ public class TextInput extends Box {
     @XamlProperty(value = "textPaddingX", category = "Layout", defaultValue = "8", description = "Symmetric inset between both edges and editable text.")
     public TextInput textPaddingX(float textPaddingX) {
         float normalized = Float.isFinite(textPaddingX) ? Math.max(0.0f, textPaddingX) : DEFAULT_TEXT_PADDING_X;
-        if (this.textPaddingLeft == normalized && this.textPaddingRight == normalized && explicitTextPadding) return this;
+        if (this.textPaddingLeft == normalized && this.textPaddingRight == normalized && explicitTextPadding)
+            return this;
         this.textPaddingLeft = normalized;
         this.textPaddingRight = normalized;
         explicitTextPadding = true;
@@ -624,9 +592,9 @@ public class TextInput extends Box {
         dev.sixik.unigui.api.widget.visual.BackgroundKind explicit = backgroundKind();
         if (explicit != null) {
             return (explicit == dev.sixik.unigui.api.widget.visual.BackgroundKind.TEXTURE
-                            && backgroundTexture() != null)
+                    && backgroundTexture() != null)
                     || (explicit == dev.sixik.unigui.api.widget.visual.BackgroundKind.SHADER
-                            && backgroundShader() != null);
+                    && backgroundShader() != null);
         }
         return backgroundShader() != null || backgroundTexture() != null;
     }
@@ -710,7 +678,9 @@ public class TextInput extends Box {
         return false;
     }
 
-    /** Возвращает, находится ли указатель над дополнительной clear-зоной. */
+    /**
+     * Возвращает, находится ли указатель над дополнительной clear-зоной.
+     */
     protected boolean clearButtonHovered() {
         return false;
     }
@@ -774,7 +744,9 @@ public class TextInput extends Box {
         return measured > 0.0f ? Math.max(TextEngine.LINE_HEIGHT, measured) : TextEngine.LINE_HEIGHT;
     }
 
-    /** Возвращает высоту строки по метрикам шрифта текущего render backend. */
+    /**
+     * Возвращает высоту строки по метрикам шрифта текущего render backend.
+     */
     protected float textLineHeight(RenderContext context, String visibleText) {
         RichText line = richText(visibleText);
         float measured = TextEngine.measureTextHeight(context, line);
@@ -1047,11 +1019,47 @@ public class TextInput extends Box {
         invalidate(InvalidationFlags.VISUAL);
     }
 
-    private static String normalize(String text) {
-        return TextEditorModel.sanitizePrintable(text);
+    public static final class StyleProperties {
+        public static final String BACKGROUND_COLOR = StyleIds.Key.BACKGROUND_COLOR;
+        public static final String BORDER_COLOR = StyleIds.Key.BORDER_COLOR;
+        public static final String BORDER_WIDTH = StyleIds.Key.BORDER_WIDTH;
+        public static final String RADIUS = StyleIds.Key.RADIUS;
+        public static final String TEXT_COLOR = StyleIds.Key.TEXT_COLOR;
+        public static final String PLACEHOLDER_COLOR = StyleIds.Key.PLACEHOLDER_COLOR;
+        public static final String CARET_COLOR = StyleIds.Key.CARET_COLOR;
+        public static final String FOCUS_RING_COLOR = StyleIds.Key.FOCUS_RING_COLOR;
+        public static final String ACCENT_COLOR = StyleIds.Key.ACCENT_COLOR;
+
+        private StyleProperties() {
+        }
     }
 
-    private static float clamp(float value, float min, float max) {
-        return Math.max(min, Math.min(max, value));
+    public static final class AnimationProperties {
+        public static final String TEXT_COLOR = StyleAnimationIds.Property.TEXT_COLOR;
+        public static final String PLACEHOLDER_COLOR = StyleAnimationIds.Property.PLACEHOLDER_COLOR;
+        public static final String CARET_COLOR = StyleAnimationIds.Property.CARET_COLOR;
+        public static final String BACKGROUND_COLOR = StyleAnimationIds.Property.BACKGROUND_COLOR;
+        public static final String BORDER_COLOR = StyleAnimationIds.Property.BORDER_COLOR;
+        public static final String BORDER_WIDTH = StyleAnimationIds.Property.BORDER_WIDTH;
+        public static final String RADIUS = StyleAnimationIds.Property.RADIUS;
+        public static final String OPACITY = StyleAnimationIds.Property.OPACITY;
+        public static final String SCALE = StyleAnimationIds.Property.SCALE;
+        public static final java.util.List<String> ALL = StyleAnimationIds.Property.TEXT_INPUT;
+
+        private AnimationProperties() {
+        }
+    }
+
+    public static final class AnimationEvents {
+        public static final String ON_TEXT_CHANGED = StyleAnimationIds.Event.ON_TEXT_CHANGED;
+        public static final String ON_FOCUS = StyleAnimationIds.Event.ON_FOCUS;
+        public static final String ON_BLUR = StyleAnimationIds.Event.ON_BLUR;
+        public static final String ON_HOVER = StyleAnimationIds.Event.ON_HOVER;
+        public static final String ON_HOVER_ENTER = StyleAnimationIds.Event.ON_HOVER_ENTER;
+        public static final String ON_HOVER_EXIT = StyleAnimationIds.Event.ON_HOVER_EXIT;
+        public static final java.util.List<String> ALL = StyleAnimationIds.Event.TEXT_INPUT;
+
+        private AnimationEvents() {
+        }
     }
 }

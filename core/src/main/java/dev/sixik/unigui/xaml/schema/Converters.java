@@ -31,6 +31,9 @@ public final class Converters {
     public static final ValueConverter<Integer> INT =
             ValueConverter.of(Integer.class, ValueKind.NUMBER, value -> Integer.parseInt(required(value).trim()),
                     Object::toString);
+    public static final ValueConverter<Long> LONG =
+            ValueConverter.of(Long.class, ValueKind.NUMBER, value -> Long.parseLong(required(value).trim()),
+                    Object::toString);
     public static final ValueConverter<Float> FLOAT =
             ValueConverter.of(Float.class, ValueKind.NUMBER, value -> Float.parseFloat(required(value).trim()),
                     value -> number(((Number) value).floatValue()));
@@ -130,10 +133,6 @@ public final class Converters {
         return null;
     }
 
-    // ------------------------------------------------------------------ parsing
-
-    // ------------------------------------------------------------------ запись значений
-
     /**
      * Самое короткое представление, которое {@code Float.parseFloat} разберёт в то же число.
      */
@@ -186,11 +185,11 @@ public final class Converters {
     }
 
     private static String formatTrack(GridTrack track) {
-        if (track instanceof GridTrack.Fixed fixed) return number(fixed.pixels());
-        if (track instanceof GridTrack.Percent percent) return number(percent.percent()) + "%";
-        if (track instanceof GridTrack.Flex flex) return number(flex.weight()) + "fr";
-        if (track instanceof GridTrack.MinMax minmax) {
-            return "minmax(" + formatTrack(minmax.min()) + ", " + formatTrack(minmax.max()) + ")";
+        if (track instanceof GridTrack.Fixed matchedFixed1) return number(matchedFixed1.pixels());
+        if (track instanceof GridTrack.Percent matchedPercent2) return number(matchedPercent2.percent()) + "%";
+        if (track instanceof GridTrack.Flex matchedFlex3) return number(matchedFlex3.weight()) + "fr";
+        if (track instanceof GridTrack.MinMax matchedMinMax4) {
+            return "minmax(" + formatTrack(matchedMinMax4.min()) + ", " + formatTrack(matchedMinMax4.max()) + ")";
         }
         return "auto";
     }

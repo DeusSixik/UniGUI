@@ -136,7 +136,7 @@ public final class AnchorLayer {
             String id
     ) {
         AnchorWidget anchor = anchor(id);
-        return anchor != null && remove(anchor);
+        return remove(anchor);
     }
 
     /**

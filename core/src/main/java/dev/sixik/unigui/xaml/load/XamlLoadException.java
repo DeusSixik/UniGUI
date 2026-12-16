@@ -53,9 +53,7 @@ public final class XamlLoadException extends RuntimeException {
             throw new IllegalArgumentException("an exception needs at least one diagnostic");
         }
         if (diagnostics.size() == 1) return diagnostics.get(0).toString();
-        StringBuilder builder = new StringBuilder(diagnostics.get(0).toString());
-        builder.append(" (+").append(diagnostics.size() - 1).append(" more)");
-        return builder.toString();
+        return diagnostics.get(0).toString() + " (+" + (diagnostics.size() - 1) + " more)";
     }
 
     /**

@@ -180,6 +180,20 @@ public final class PropertyInfo<T extends Widget, V> {
     }
 
     /**
+     * @return аргументы, которые действие передаёт событию, например {@code value:float}; пусто, если их нет
+     */
+    public String payload() {
+        return declared.payload() == null ? "" : declared.payload();
+    }
+
+    /**
+     * @return {@code true}, если свойство — действие: ему дают имя команды или событие, а не значение
+     */
+    public boolean action() {
+        return kind == ValueKind.BINDING_OR_ACTION && valueType() == String.class;
+    }
+
+    /**
      * @return тип источника для {@code {Binding}} или {@code null}, если привязка не поддерживается
      */
     public Class<?> bindingType() {
@@ -281,8 +295,6 @@ public final class PropertyInfo<T extends Widget, V> {
         return new PropertyInfo<>(name, converter, setter, getter, bindingType, declared, newNotifier);
     }
 
-    // ------------------------------------------------------------------ вывод метаданных из имени
-
     /**
      * @return {@code true}, если виджет сообщает о правках пользователя и свойство можно привязать в обе стороны
      */
@@ -322,7 +334,8 @@ public final class PropertyInfo<T extends Widget, V> {
                 .withCategory(declared.category() != null ? declared.category() : before.category())
                 .defaultValue(declared.defaultValue() != null ? declared.defaultValue() : before.defaultValue())
                 .description(declared.description() != null ? declared.description() : before.description())
-                .kind(declared.kind() != null ? declared.kind() : before.kind());
+                .kind(declared.kind() != null ? declared.kind() : before.kind())
+                .payload(declared.payload() != null ? declared.payload() : before.payload());
         Function<? super T, ?> mergedGetter = getter != null ? getter : (Function<? super T, ?>) previous.getter;
         Class<?> mergedBinding = bindingType != null ? bindingType
                 : previous.bindingType == converter.type() ? previous.bindingType : null;

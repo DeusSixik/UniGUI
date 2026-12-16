@@ -1,5 +1,6 @@
 package dev.sixik.unigui.xaml.pack;
 
+import dev.sixik.unigui.api.render.shaders.ShaderProviders;
 import dev.sixik.unigui.xaml.component.Components;
 import dev.sixik.unigui.xaml.struct.StructType;
 import dev.sixik.unigui.xaml.struct.Structs;
@@ -19,6 +20,7 @@ public final class PackInstallation implements AutoCloseable {
     private final List<String> structs = new ArrayList<>();
     private final List<String> components = new ArrayList<>();
     private final List<String> problems = new ArrayList<>();
+    private PackShaders shaders;
     private boolean closed;
 
     private PackInstallation(AssetPack pack) {
@@ -29,6 +31,8 @@ public final class PackInstallation implements AutoCloseable {
         PackInstallation installation = new PackInstallation(pack);
         installation.installStructs();
         installation.installComponents();
+        installation.installShaders();
+        UiPacks.added(installation);
         return installation;
     }
 
@@ -37,7 +41,7 @@ public final class PackInstallation implements AutoCloseable {
      */
     private void installStructs() {
         List<String> pending = new ArrayList<>(pack.names("structs/"));
-        pending.removeIf(name -> !name.endsWith(".xaml"));
+        pending.removeIf(name -> !AssetPack.isDocument(name));
         List<String> failures = new ArrayList<>();
         boolean progress = true;
         while (progress && !pending.isEmpty()) {
@@ -46,7 +50,7 @@ public final class PackInstallation implements AutoCloseable {
             for (java.util.Iterator<String> it = pending.iterator(); it.hasNext(); ) {
                 String path = it.next();
                 try {
-                    StructType type = StructType.parse(pack.text(path).orElseThrow());
+                    StructType type = StructType.parse(pack.documentText(path).orElseThrow());
                     Structs.register(type);
                     structs.add(type.name());
                     it.remove();
@@ -59,13 +63,24 @@ public final class PackInstallation implements AutoCloseable {
         problems.addAll(failures);
     }
 
+    /**
+     * Шейдеры пака отдаются рендеру, пока пак стоит.
+     */
+    private void installShaders() {
+        if (pack.names(PackShaders.FOLDER).isEmpty()) return;
+        // Файлы шейдеров читаются через слои: шейдер из пака игрока закрывает шейдер мода с тем же именем.
+        shaders = new PackShaders(pack.namespace(), path -> UiPacks.pack(pack.namespace())
+                .map(visible -> visible.files().get(path)).orElseGet(() -> pack.files().get(path)));
+        ShaderProviders.register(shaders);
+    }
+
     private void installComponents() {
         for (String path : pack.names("components/")) {
-            if (!path.endsWith(".xaml")) continue;
-            String file = path.substring(path.lastIndexOf('/') + 1, path.length() - ".xaml".length());
+            if (!AssetPack.isDocument(path)) continue;
+            String file = path.substring("components/".length(), path.length() - AssetPack.XAML.length());
             String id = pack.manifest().id() + "/" + file;
             try {
-                Components.register(id, pack.text(path).orElseThrow());
+                Components.register(id, pack.documentText(path).orElseThrow());
                 components.add(id);
             } catch (RuntimeException failure) {
                 problems.add(path + ": " + failure.getMessage());
@@ -78,6 +93,13 @@ public final class PackInstallation implements AutoCloseable {
      */
     public AssetPack pack() {
         return pack;
+    }
+
+    /**
+     * @return {@code true}, если установка уже снята
+     */
+    public boolean closed() {
+        return closed;
     }
 
     /**
@@ -130,9 +152,43 @@ public final class PackInstallation implements AutoCloseable {
     public void close() {
         if (closed) return;
         closed = true;
+        if (shaders != null) ShaderProviders.unregister(shaders);
+        List<String> removedComponents = List.copyOf(components);
+        List<String> removedStructs = List.copyOf(structs);
         for (String id : components) Components.unregister(id);
         for (String name : structs) Structs.unregister(name);
         components.clear();
         structs.clear();
+        UiPacks.removed(this, removedComponents, removedStructs);
+    }
+
+    /**
+     * Снова ставит свои виджеты и структуры из списков: их сняла установка другого слоя того же пространства имён.
+     */
+    void reinstate(List<String> componentIds, List<String> structNames) {
+        if (closed) return;
+        for (String path : pack.names("structs/")) {
+            if (!AssetPack.isDocument(path)) continue;
+            try {
+                StructType type = StructType.parse(pack.documentText(path).orElseThrow());
+                if (!structNames.contains(type.name())) continue;
+                Structs.register(type);
+                if (!structs.contains(type.name())) structs.add(type.name());
+            } catch (RuntimeException ignored) {
+                // при установке этот файл уже попал в problems
+            }
+        }
+        for (String path : pack.names("components/")) {
+            if (!AssetPack.isDocument(path)) continue;
+            String file = path.substring("components/".length(), path.lastIndexOf('.'));
+            String id = pack.manifest().id() + "/" + file;
+            if (!componentIds.contains(id)) continue;
+            try {
+                Components.register(id, pack.documentText(path).orElseThrow());
+                if (!components.contains(id)) components.add(id);
+            } catch (RuntimeException ignored) {
+                // при установке этот файл уже попал в problems
+            }
+        }
     }
 }

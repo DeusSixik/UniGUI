@@ -15,10 +15,10 @@ import dev.sixik.unigui.api.style.*;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.CheckboxState;
 import dev.sixik.unigui.api.widget.render.WidgetRole;
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.impl.text.TextEngine;
 import dev.sixik.unigui.widgets.WidgetStyles;
+import dev.sixik.unigui.xaml.XamlProperty;
+import dev.sixik.unigui.xaml.XamlWidget;
 
 @AiDoc(
         summary = "Square checkbox widget with two-state and tri-state (indeterminate) support.",
@@ -47,32 +47,17 @@ import dev.sixik.unigui.widgets.WidgetStyles;
 @WikiLink(label = "RadioButton", target = "page:radio-button")
 @XamlWidget("Checkbox")
 public class Checkbox extends ToggleButton {
-    /** Style type id для StylePack selector/binding. */
+    /**
+     * Style type id для StylePack selector/binding.
+     */
     public static final String STYLE_TYPE = StyleIds.Widget.CHECKBOX;
-
-    /** Event id, которые имеет смысл показывать для checked-контролов. */
-    public static final class AnimationEvents {
-        public static final String ON_CLICK = StyleAnimationIds.Event.ON_CLICK;
-        public static final String ON_CHECKED_CHANGED = StyleAnimationIds.Event.ON_CHECKED_CHANGED;
-        public static final String ON_STATE_CHANGED = StyleAnimationIds.Event.ON_STATE_CHANGED;
-        public static final String ON_FOCUS = StyleAnimationIds.Event.ON_FOCUS;
-        public static final String ON_BLUR = StyleAnimationIds.Event.ON_BLUR;
-        public static final String ON_HOVER = StyleAnimationIds.Event.ON_HOVER;
-        public static final String ON_PRESS = StyleAnimationIds.Event.ON_PRESS;
-        public static final String ON_RELEASE = StyleAnimationIds.Event.ON_RELEASE;
-        public static final java.util.List<String> ALL = StyleAnimationIds.Event.CHECKED_CONTROL;
-
-        private AnimationEvents() {
-        }
-    }
-
+    public static final float DEFAULT_CHECK_ANIMATION_SECONDS = 0.12f;
     private static final float BOX_SIZE = 12.0f;
     private static final float CHECK_SIZE = 6.0f;
     private static final float TEXT_GAP = 4.0f;
-    public static final float DEFAULT_CHECK_ANIMATION_SECONDS = 0.12f;
-
     private static final Object CHECK_PROGRESS_ANIMATION_KEY = new Object();
-
+    private final MutableColor interpolatedBoxColor = new MutableColor();
+    private final MutableColor interpolatedBorderColor = new MutableColor();
     private CheckboxState state = CheckboxState.UNCHECKED;
     private boolean triState;
     private boolean cyclingFromClick;
@@ -81,10 +66,7 @@ public class Checkbox extends ToggleButton {
     private float textGap = TEXT_GAP;
     private boolean labelLeft;
     private float checkProgress;
-    private final MutableColor interpolatedBoxColor = new MutableColor();
-    private final MutableColor interpolatedBorderColor = new MutableColor();
     private TransitionSpec checkAnimation = TransitionSpec.of(DEFAULT_CHECK_ANIMATION_SECONDS);
-
     public Checkbox() {
         this("");
     }
@@ -97,6 +79,37 @@ public class Checkbox extends ToggleButton {
     public Checkbox(RichText text) {
         super(text);
         applyComponentStyleDefaults(WidgetStyles.Surface.UNSURFACED);
+    }
+
+    private static ColorView interpolate(MutableColor target, ColorView from, ColorView to, float amount) {
+        float progress = clamp01(amount);
+        target.set(
+                from.r() + (to.r() - from.r()) * progress,
+                from.g() + (to.g() - from.g()) * progress,
+                from.b() + (to.b() - from.b()) * progress,
+                from.a() + (to.a() - from.a()) * progress);
+        return target;
+    }
+
+    private static CheckboxState nextState(CheckboxState state) {
+        return switch (normalize(state)) {
+            case UNCHECKED -> CheckboxState.CHECKED;
+            case CHECKED -> CheckboxState.INDETERMINATE;
+            case INDETERMINATE -> CheckboxState.UNCHECKED;
+        };
+    }
+
+    private static CheckboxState normalize(CheckboxState state) {
+        return state == null ? CheckboxState.UNCHECKED : state;
+    }
+
+    private static float positiveOr(float value, float fallback) {
+        return Float.isFinite(value) && value > 0.0f ? value : fallback;
+    }
+
+    private static float clamp01(float value) {
+        if (!Float.isFinite(value)) return 0.0f;
+        return Math.max(0.0f, Math.min(1.0f, value));
     }
 
     /**
@@ -402,16 +415,6 @@ public class Checkbox extends ToggleButton {
         return WidgetRole.CHECKBOX;
     }
 
-    private static ColorView interpolate(MutableColor target, ColorView from, ColorView to, float amount) {
-        float progress = clamp01(amount);
-        target.set(
-                from.r() + (to.r() - from.r()) * progress,
-                from.g() + (to.g() - from.g()) * progress,
-                from.b() + (to.b() - from.b()) * progress,
-                from.a() + (to.a() - from.a()) * progress);
-        return target;
-    }
-
     private void setState(CheckboxState state, boolean emitChange) {
         CheckboxState next = normalize(state);
         if (cyclingFromClick && triState) {
@@ -452,24 +455,21 @@ public class Checkbox extends ToggleButton {
         invalidate(InvalidationFlags.VISUAL);
     }
 
-    private static CheckboxState nextState(CheckboxState state) {
-        return switch (normalize(state)) {
-            case UNCHECKED -> CheckboxState.CHECKED;
-            case CHECKED -> CheckboxState.INDETERMINATE;
-            case INDETERMINATE -> CheckboxState.UNCHECKED;
-        };
-    }
+    /**
+     * Event id, которые имеет смысл показывать для checked-контролов.
+     */
+    public static final class AnimationEvents {
+        public static final String ON_CLICK = StyleAnimationIds.Event.ON_CLICK;
+        public static final String ON_CHECKED_CHANGED = StyleAnimationIds.Event.ON_CHECKED_CHANGED;
+        public static final String ON_STATE_CHANGED = StyleAnimationIds.Event.ON_STATE_CHANGED;
+        public static final String ON_FOCUS = StyleAnimationIds.Event.ON_FOCUS;
+        public static final String ON_BLUR = StyleAnimationIds.Event.ON_BLUR;
+        public static final String ON_HOVER = StyleAnimationIds.Event.ON_HOVER;
+        public static final String ON_PRESS = StyleAnimationIds.Event.ON_PRESS;
+        public static final String ON_RELEASE = StyleAnimationIds.Event.ON_RELEASE;
+        public static final java.util.List<String> ALL = StyleAnimationIds.Event.CHECKED_CONTROL;
 
-    private static CheckboxState normalize(CheckboxState state) {
-        return state == null ? CheckboxState.UNCHECKED : state;
-    }
-
-    private static float positiveOr(float value, float fallback) {
-        return Float.isFinite(value) && value > 0.0f ? value : fallback;
-    }
-
-    private static float clamp01(float value) {
-        if (!Float.isFinite(value)) return 0.0f;
-        return Math.max(0.0f, Math.min(1.0f, value));
+        private AnimationEvents() {
+        }
     }
 }

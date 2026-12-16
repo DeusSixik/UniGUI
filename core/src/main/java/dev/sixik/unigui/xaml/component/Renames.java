@@ -1,12 +1,14 @@
 package dev.sixik.unigui.xaml.component;
 
 import dev.sixik.unigui.xaml.*;
+import dev.sixik.unigui.xaml.animation.AnimationEdits;
 import dev.sixik.unigui.xaml.edit.Edit;
 import dev.sixik.unigui.xaml.edit.EditorSession;
 import dev.sixik.unigui.xaml.edit.Edits;
 import dev.sixik.unigui.xaml.edit.ElementListEdit;
 import dev.sixik.unigui.xaml.load.XamlLoadException;
 import dev.sixik.unigui.xaml.logic.GraphCompiler;
+import dev.sixik.unigui.xaml.logic.GraphSource;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,6 +26,12 @@ import java.util.regex.Pattern;
  */
 public final class Renames {
     private static final Pattern IDENTIFIER = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
+    /**
+     * Имя виджета — это его {@code id}: в готовых документах встречаются дефисы и точки.
+     */
+    private static final Pattern WIDGET = Pattern.compile("[A-Za-z_][A-Za-z0-9_.-]*");
+    private static final String OUTPUT = "From";
+    private static final String INPUT = "To";
 
     private Renames() {
     }
@@ -49,7 +57,8 @@ public final class Renames {
      * @return {@code true}, если переименовано
      */
     public static boolean variable(EditorSession session, String oldName, String newName) {
-        return rename(session, "Var", oldName, newName, "Var", List.of("Var.Get", "Var.Set"), List.of());
+        return rename(session, "Var", oldName, newName, "Var", List.of("Var.Get", "Var.Set", "Var.AddItem", "Var.RemoveItem",
+                "Var.Clear"), List.of());
     }
 
     /**
@@ -82,7 +91,7 @@ public final class Renames {
         }
         String[] why = {""};
         boolean done = session.transaction("Rename " + oldName + " to " + newName, () -> {
-            Edit edit = ElementListEdit.of(root, "Component", "Graph", "Rename custom event", items -> {
+            for (Edit edit : GraphSource.editAll(root, "Rename custom event", (graph, items) -> {
                 for (int i = 0; i < items.size(); i++) {
                     if (!(items.get(i) instanceof UiNode node) || !node.type().local().equals("Node")) continue;
                     String type = node.attributeText("Type", "");
@@ -94,8 +103,9 @@ public final class Renames {
                     copy.set(named ? "Name" : "Handler", newName);
                     items.set(i, copy);
                 }
-            }, null, null);
-            if (!step(session, edit, why)) return false;
+            })) {
+                if (!step(session, edit, why)) return false;
+            }
             String problem = verify(session);
             if (problem != null) why[0] = problem;
             return problem == null;
@@ -141,15 +151,23 @@ public final class Renames {
         String customId = contractEvent ? null : customNode(root, event);
         if (!contractEvent && customId == null) return fail(session, "No event '" + event + "'.");
         List<String> kept = argumentNames(args);
+        List<String> before = argumentNames(contractEvent
+                ? ElementListEdit.items(root, "Component", "Contract").stream()
+                .filter(item -> item instanceof UiNode node && event.equals(node.attributeText("Name", "")))
+                .map(item -> ((UiNode) item).attributeText("Args", "")).findFirst().orElse("")
+                : GraphSource.items(root, GraphSource.EVENTS).stream()
+                .filter(item -> item instanceof UiNode node && customId.equals(node.attributeText("Id", "")))
+                .map(item -> ((UiNode) item).attributeText("Args", "")).findFirst().orElse(""));
         String[] why = {""};
         boolean done = session.transaction("Change arguments of " + event, () -> {
             Edit declaration = contractEvent
                     ? ContractEdits.setAttribute(root, "Event", event, "Args", args)
                     : dev.sixik.unigui.xaml.logic.GraphEdits.setAttribute(root, customId, "Args", args.isEmpty() ? null : args);
             if (!step(session, declaration, why)) return false;
-            Edit wires = ElementListEdit.of(root, "Component", "Graph", "Update event pins",
-                    items -> rewritePins(items, event, kept, oldName, newName), null, null);
-            if (!step(session, wires, why)) return false;
+            for (Edit wires : GraphSource.editAll(root, "Update event pins",
+                    (graph, items) -> rewritePins(items, node -> sides(node, event), dropped(before, kept), oldName, newName))) {
+                if (!step(session, wires, why)) return false;
+            }
             String problem = verify(session);
             if (problem != null) why[0] = problem;
             return problem == null;
@@ -176,34 +194,57 @@ public final class Renames {
     }
 
     /**
-     * Ноды, у которых аргументы события видны как пины.
+     * С какой стороны ноды видны аргументы события: выходы у обработчика, входы у вызова и подписки.
+     *
+     * @return {@link #OUTPUT}, {@link #INPUT} или {@code null}, если аргументов у ноды нет
      */
-    private static boolean ownsPins(UiNode node, String event) {
+    private static String sides(UiNode node, String event) {
         String type = node.attributeText("Type", "");
-        if (type.equals("Event." + event) || type.equals("Raise." + event)) return true;
-        return (type.equals("Event.Custom") || type.equals("Event.Call")) && event.equals(node.attributeText("Name", ""));
+        if (type.equals("Event." + event)) return OUTPUT;
+        if (type.equals("Raise." + event)) return INPUT;
+        if (type.equals("Event.Custom") && event.equals(node.attributeText("Name", ""))) return OUTPUT;
+        if (type.equals("Event.Call") && event.equals(node.attributeText("Name", ""))) return INPUT;
+        return type.equals("Dispatcher.Bind") && event.equals(node.attributeText("Handler", "")) ? INPUT : null;
     }
 
-    private static void rewritePins(List<UiContent> items, String event, List<String> kept, String oldName,
-                                    String newName) {
-        java.util.Set<String> owners = new java.util.HashSet<>();
+    private static java.util.Set<String> dropped(List<String> before, List<String> kept) {
+        java.util.Set<String> dropped = new java.util.HashSet<>(before);
+        kept.forEach(dropped::remove);
+        return dropped;
+    }
+
+    /**
+     * Приводит провода и значения пинов к новому списку аргументов.
+     *
+     * @param side    сторона ноды, на которой видны аргументы, или {@code null}
+     * @param dropped имена, которых больше нет
+     * @param oldName прежнее имя переименованного аргумента или {@code null}
+     * @param newName его новое имя
+     */
+    private static void rewritePins(List<UiContent> items, java.util.function.Function<UiNode, String> side,
+                                    java.util.Set<String> dropped, String oldName, String newName) {
+        Map<String, String> owners = new java.util.HashMap<>();
         for (UiContent item : items) {
-            if (item instanceof UiNode node && node.type().local().equals("Node") && ownsPins(node, event)) {
-                owners.add(node.attributeText("Id", ""));
-            }
+            if (!(item instanceof UiNode node) || !node.type().local().equals("Node")) continue;
+            String found = side.apply(node);
+            if (found != null) owners.put(node.attributeText("Id", ""), found);
         }
         for (int i = items.size() - 1; i >= 0; i--) {
             if (!(items.get(i) instanceof UiNode node)) continue;
-            if (node.type().local().equals("Node") && oldName != null && owners.contains(node.attributeText("Id", ""))
-                    && node.attributeText(oldName).isPresent()) {
-                // Значение пина ноды Raise хранится атрибутом с именем аргумента.
-                UiNode copy = node.copy();
-                copy.set(newName, node.attributeText(oldName, ""));
-                copy.remove(null, dev.sixik.unigui.xaml.UiName.of(oldName));
-                items.set(i, copy);
+            if (node.type().local().equals("Node") && INPUT.equals(owners.get(node.attributeText("Id", "")))) {
+                // Значение входного пина хранится атрибутом с именем аргумента.
+                for (String name : dropped) {
+                    String value = node.attributeText(name).orElse(null);
+                    if (value == null) continue;
+                    UiNode copy = node.copy();
+                    copy.remove(null, dev.sixik.unigui.xaml.UiName.of(name));
+                    if (name.equals(oldName)) copy.set(newName, value);
+                    items.set(i, copy);
+                    node = copy;
+                }
             } else if (node.type().local().equals("Wire")) {
-                String from = pin(node.attributeText("From", ""), owners, kept, oldName, newName);
-                String to = pin(node.attributeText("To", ""), owners, kept, oldName, newName);
+                String from = pin(node.attributeText(OUTPUT, ""), OUTPUT, owners, dropped, oldName, newName);
+                String to = pin(node.attributeText(INPUT, ""), INPUT, owners, dropped, oldName, newName);
                 if (from == null || to == null) {
                     items.remove(i);
                 } else if (!from.equals(node.attributeText("From", "")) || !to.equals(node.attributeText("To", ""))) {
@@ -219,23 +260,241 @@ public final class Renames {
     /**
      * @return новый конец провода или {@code null}, если пина больше нет
      */
-    private static String pin(String end, java.util.Set<String> owners, List<String> kept, String oldName, String newName) {
+    private static String pin(String end, String side, Map<String, String> owners, java.util.Set<String> dropped,
+                              String oldName, String newName) {
         int dot = end.indexOf('.');
-        if (dot < 0 || !owners.contains(end.substring(0, dot))) return end;
-        String node = end.substring(0, dot);
+        if (dot < 0 || !side.equals(owners.get(end.substring(0, dot)))) return end;
         String port = end.substring(dot + 1);
-        if (port.equals("exec") || port.equals("then") || port.equals("sender")) return end;
-        if (port.equals(oldName)) return node + "." + newName;
-        return kept.contains(port) ? end : null;
+        if (!dropped.contains(port)) return end;
+        return port.equals(oldName) ? end.substring(0, dot) + "." + newName : null;
     }
 
-    // ------------------------------------------------------------------ общее
+    /**
+     * Переименовывает функцию вместе с нодами, которые её вызывают, и привязками {@code {Function Имя}}.
+     *
+     * @param session сессия документа
+     * @param oldName прежнее имя
+     * @param newName новое имя
+     * @return {@code true}, если переименовано
+     */
+    public static boolean function(EditorSession session, String oldName, String newName) {
+        UiNode root = session.document().root();
+        if (oldName.equals(newName)) return true;
+        if (provided(root, oldName)) return fail(session, providedReason(root, oldName));
+        if (!IDENTIFIER.matcher(newName).matches()) {
+            return fail(session, "'" + newName + "' is not a valid name. Use letters, digits and underscores.");
+        }
+        return run(session, "Rename " + oldName + " to " + newName, why -> {
+            if (!step(session, FunctionEdits.rename(root, oldName, newName), why)) return false;
+            for (Edit edit : bodyReferences(root, "Function", oldName, newName)) {
+                if (!step(session, edit, why)) return false;
+            }
+            for (Edit edit : rewriteGraph(root, oldName, newName, List.of("Function.Call"), List.of())) {
+                if (!step(session, edit, why)) return false;
+            }
+            return true;
+        });
+    }
+
+    /**
+     * Переименовывает локальную переменную функции.
+     *
+     * @param session  сессия документа
+     * @param function имя функции
+     * @param oldName  прежнее имя переменной
+     * @param newName  новое имя
+     * @return {@code true}, если переименовано
+     */
+    public static boolean local(EditorSession session, String function, String oldName, String newName) {
+        UiNode root = session.document().root();
+        if (oldName.equals(newName)) return true;
+        if (!IDENTIFIER.matcher(newName).matches()) {
+            return fail(session, "'" + newName + "' is not a valid name. Use letters, digits and underscores.");
+        }
+        return run(session, "Rename " + oldName + " to " + newName, why -> step(session, GraphSource.edit(root, function,
+                "Rename variable", items -> {
+                    for (int i = 0; i < items.size(); i++) {
+                        if (!(items.get(i) instanceof UiNode node) || !oldName.equals(node.attributeText("Name", "")))
+                            continue;
+                        boolean declaration = node.type().local().equals("Var");
+                        if (!declaration && !node.attributeText("Type", "").startsWith("Var.")) continue;
+                        UiNode copy = node.copy();
+                        copy.set("Name", newName);
+                        items.set(i, copy);
+                    }
+                }, null, null), why));
+    }
+
+    /**
+     * Заменяет список входов или выходов функции. Провода и значения у исчезнувших пинов убираются, переименованный
+     * пин сохраняет свои провода.
+     *
+     * @param session  сессия документа
+     * @param function имя функции
+     * @param inputs   {@code true} для входов, {@code false} для выходов
+     * @param args     новый список в записи {@code имя:тип, имя:тип}
+     * @param oldName  прежнее имя переименованного пина или {@code null}
+     * @param newName  его новое имя или {@code null}
+     * @return {@code true}, если список изменён
+     */
+    public static boolean functionPins(EditorSession session, String function, boolean inputs, String args,
+                                       String oldName, String newName) {
+        UiNode root = session.document().root();
+        if (newName != null && !IDENTIFIER.matcher(newName).matches()) {
+            return fail(session, "'" + newName + "' is not a valid name. Use letters, digits and underscores.");
+        }
+        String attribute = inputs ? "Inputs" : "Outputs";
+        java.util.Set<String> dropped = dropped(argumentNames(FunctionEdits.find(root, function)
+                .map(node -> node.attributeText(attribute, "")).orElse("")), argumentNames(args));
+        return run(session, "Change " + attribute.toLowerCase() + " of " + function, why -> {
+            if (!step(session, FunctionEdits.setAttribute(root, function, attribute, args), why)) return false;
+            for (Edit edit : GraphSource.editAll(root, "Update pins", (graph, items) -> rewritePins(items, node -> {
+                String type = node.attributeText("Type", "");
+                if (type.equals("Function.Call") && function.equals(node.attributeText("Name", ""))) {
+                    return inputs ? INPUT : OUTPUT;
+                }
+                if (!graph.equals(function)) return null;
+                if (inputs) return type.equals(dev.sixik.unigui.xaml.logic.FunctionDefinition.ENTRY) ? OUTPUT : null;
+                return type.equals(dev.sixik.unigui.xaml.logic.FunctionDefinition.RETURN) ? INPUT : null;
+            }, dropped, oldName, newName))) {
+                if (!step(session, edit, why)) return false;
+            }
+            return true;
+        });
+    }
+
+    /**
+     * Делает функцию чистой или обычной. У чистого вызова нет пинов потока, поэтому поток идёт мимо него: нода перед
+     * вызовом соединяется с нодой после него.
+     *
+     * @param session  сессия
+     * @param function имя функции
+     * @param pure     {@code true}, если функция только вычисляет значение
+     * @return {@code true}, если изменено
+     */
+    public static boolean pure(EditorSession session, String function, boolean pure) {
+        UiNode root = session.document().root();
+        return run(session, (pure ? "Make " : "Unmake ") + function + " pure", why -> {
+            if (!step(session, FunctionEdits.setAttribute(root, function, "Pure", pure ? "true" : null), why))
+                return false;
+            if (!pure) return true;
+            for (Edit edit : GraphSource.editAll(root, "Bypass calls", (graph, items) -> bypass(items, function))) {
+                if (!step(session, edit, why)) return false;
+            }
+            return true;
+        });
+    }
+
+    private static void bypass(List<UiContent> items, String function) {
+        List<String> calls = new ArrayList<>();
+        for (UiContent item : items) {
+            if (item instanceof UiNode node && node.attributeText("Type", "").equals("Function.Call")
+                    && function.equals(node.attributeText("Name", ""))) calls.add(node.attributeText("Id", ""));
+        }
+        for (String call : calls) {
+            String next = null;
+            List<String> before = new ArrayList<>();
+            for (UiContent item : List.copyOf(items)) {
+                if (!(item instanceof UiNode wire) || !wire.type().local().equals("Wire")) continue;
+                if (wire.attributeText("From", "").equals(call + ".then")) next = wire.attributeText("To", "");
+                else if (wire.attributeText("To", "").equals(call + ".exec"))
+                    before.add(wire.attributeText("From", ""));
+                else continue;
+                items.remove(wire);
+            }
+            if (next == null) continue;
+            for (String source : before) items.add(UiNode.of("Wire").set("From", source).set("To", next));
+        }
+    }
+
+    /**
+     * Шаги одной транзакции с проверкой итога. Причина отказа остаётся в диагностике правок.
+     */
+    private static boolean run(EditorSession session, String label, java.util.function.Predicate<String[]> steps) {
+        String[] why = {""};
+        boolean done = session.transaction(label, () -> {
+            if (!steps.test(why)) return false;
+            String problem = verify(session);
+            if (problem != null) why[0] = problem;
+            return problem == null;
+        });
+        if (!done) fail(session, why[0].isEmpty() ? "The change was rejected." : why[0]);
+        return done;
+    }
+
+    /**
+     * Переименовывает анимацию вместе с нодами, которые её запускают и ждут.
+     *
+     * @param session сеанс
+     * @param oldName прежнее имя
+     * @param newName новое имя
+     * @return {@code true}, если переименование прошло
+     */
+    public static boolean animation(EditorSession session, String oldName, String newName) {
+        UiNode root = session.document().root();
+        if (oldName.equals(newName)) return true;
+        if (!IDENTIFIER.matcher(newName).matches()) {
+            return fail(session, "'" + newName + "' is not a valid name. Use letters, digits and underscores.");
+        }
+        return run(session, "Rename " + oldName + " to " + newName, why -> {
+            if (!step(session, AnimationEdits.renameDeclaration(root, oldName, newName), why)) return false;
+            for (Edit edit : rewriteGraph(root, oldName, newName, List.of("Animation.Play", "Animation.Reverse",
+                    "Animation.Stop", "Animation.IsPlaying", "Animation.Finished"), List.of())) {
+                if (!step(session, edit, why)) return false;
+            }
+            return true;
+        });
+    }
+
+    /**
+     * Даёт виджету имя, под которым он виден графу, или меняет его вместе с нодами, которые к виджету обращаются.
+     * Дерево без графа при этом остаётся обычным: имя — это просто {@code id}.
+     *
+     * @param session сессия
+     * @param widget  узел виджета
+     * @param newName новое имя: начинается с буквы или подчёркивания, дальше буквы, цифры и {@code _ - .}
+     * @return {@code true}, если переименовано
+     */
+    public static boolean widget(EditorSession session, UiNode widget, String newName) {
+        UiNode root = session.document().root();
+        String oldName = WidgetVariables.name(widget).orElse("");
+        if (oldName.equals(newName)) return true;
+        if (!WIDGET.matcher(newName).matches()) {
+            return fail(session, "'" + newName + "' is not a valid widget name. Use letters, digits, '_', '-' and '.'.");
+        }
+        if (WidgetVariables.find(root, newName).isPresent()) {
+            return fail(session, "A widget named '" + newName + "' already exists.");
+        }
+        String[] why = {""};
+        boolean done = session.transaction(oldName.isEmpty() ? "Name " + newName : "Rename " + oldName + " to " + newName, () -> {
+            if (!step(session, Edits.setProperty(widget, "id", newName), why)) return false;
+            if (!oldName.isEmpty() && !AnimationEdits.using(root, List.of(oldName)).isEmpty()
+                    && !step(session, AnimationEdits.retarget(root, oldName, newName), why)) return false;
+            if (oldName.isEmpty() || WidgetVariables.usages(root, List.of(oldName)).isEmpty()) return true;
+            for (Edit edit : GraphSource.editAll(root, "Rename in graph", (graph, items) -> {
+                for (int i = 0; i < items.size(); i++) {
+                    if (!(items.get(i) instanceof UiNode node) || !node.type().local().equals("Node")
+                            || !WidgetVariables.references(node.attributeText("Type", ""))
+                            || !oldName.equals(node.attributeText("Target", ""))) continue;
+                    UiNode copy = node.copy();
+                    copy.set("Target", newName);
+                    items.set(i, copy);
+                }
+            })) {
+                if (!step(session, edit, why)) return false;
+            }
+            return true;
+        });
+        if (!done) fail(session, why[0].isEmpty() ? "The rename was rejected." : why[0]);
+        return done;
+    }
 
     private static boolean rename(EditorSession session, String kind, String oldName, String newName,
                                   String extension, List<String> namedTypes, List<String> typePrefixes) {
         UiNode root = session.document().root();
         if (!root.type().local().equals("Component")) return fail(session, "Only a component has a contract.");
         if (oldName.equals(newName)) return true;
+        if (provided(root, oldName)) return fail(session, providedReason(root, oldName));
         if (!IDENTIFIER.matcher(newName).matches()) {
             return fail(session, "'" + newName + "' is not a valid name. Use letters, digits and underscores.");
         }
@@ -252,7 +511,9 @@ public final class Renames {
                 }
             }
             // 3. Ноды графа.
-            if (!step(session, rewriteGraph(root, oldName, newName, namedTypes, typePrefixes), why)) return false;
+            for (Edit edit : rewriteGraph(root, oldName, newName, namedTypes, typePrefixes)) {
+                if (!step(session, edit, why)) return false;
+            }
             String problem = verify(session);
             if (problem != null) why[0] = problem;
             return problem == null;
@@ -267,6 +528,26 @@ public final class Renames {
         var found = session.diagnostics(EditorSession.Channel.EDIT);
         why[0] = found.isEmpty() ? "The rename was rejected." : found.get(0).message();
         return false;
+    }
+
+    /**
+     * @param root корень документа
+     * @param name имя члена контракта
+     * @return {@code true}, если член объявлен модом: его имя и тип менять нельзя
+     */
+    public static boolean provided(UiNode root, String name) {
+        UiContract mod = root.library() == null ? null : root.library().provided();
+        return mod != null && mod.declares(name);
+    }
+
+    /**
+     * @param root корень документа
+     * @param name имя члена мода
+     * @return причина отказа для автора
+     */
+    public static String providedReason(UiNode root, String name) {
+        return "'" + name + "' is provided by " + root.library().provided().namespace()
+                + ": it cannot be renamed, removed or change its type.";
     }
 
     private static boolean fail(EditorSession session, String reason) {
@@ -308,14 +589,14 @@ public final class Renames {
 
     private static void collect(UiNode node, String extension, String oldName, String newName, List<Edit> edits) {
         for (UiProperty property : node.properties()) {
-            if (property.value() instanceof UiValue.Extension use && use.name().local().equals(extension)
-                    && use.positional().size() == 1 && use.named().isEmpty()
-                    && use.positional().get(0) instanceof UiValue.Literal literal
-                    && literal.text().trim().equals(oldName)) {
+            if (property.value() instanceof UiValue.Extension matchedExtension1 && matchedExtension1.name().local().equals(extension)
+                    && matchedExtension1.positional().size() == 1 && matchedExtension1.named().isEmpty()
+                    && matchedExtension1.positional().get(0) instanceof UiValue.Literal matchedLiteral2
+                    && matchedLiteral2.text().trim().equals(oldName)) {
                 edits.add(Edits.setProperty(node, property.owner(), property.name(),
-                        new UiValue.Extension(use.name(), List.of(new UiValue.Literal(newName)), Map.of())));
-            } else if (property.value() instanceof UiValue.Elements elements) {
-                for (UiContent item : elements.content()) {
+                        new UiValue.Extension(matchedExtension1.name(), List.of(new UiValue.Literal(newName)), Map.of())));
+            } else if (property.value() instanceof UiValue.Elements matchedElements3) {
+                for (UiContent item : matchedElements3.content()) {
                     if (item instanceof UiNode nested) collect(nested, extension, oldName, newName, edits);
                 }
             }
@@ -324,11 +605,11 @@ public final class Renames {
     }
 
     /**
-     * Одна правка графа: всё переименованное внутри заменяется разом.
+     * Правки графа событий и функций: всё переименованное внутри заменяется разом.
      */
-    private static Edit rewriteGraph(UiNode root, String oldName, String newName, List<String> namedTypes,
-                                     List<String> typePrefixes) {
-        return ElementListEdit.of(root, "Component", "Graph", "Rename in graph", items -> {
+    private static List<Edit> rewriteGraph(UiNode root, String oldName, String newName, List<String> namedTypes,
+                                           List<String> typePrefixes) {
+        return GraphSource.editAll(root, "Rename in graph", (graph, items) -> {
             for (int i = 0; i < items.size(); i++) {
                 if (!(items.get(i) instanceof UiNode node) || !node.type().local().equals("Node")) continue;
                 String type = node.attributeText("Type", "");
@@ -347,7 +628,7 @@ public final class Renames {
                     }
                 }
             }
-        }, null, null);
+        });
     }
 
     /**

@@ -1,13 +1,6 @@
 package dev.sixik.unigui.widgets.interaction;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.event.Event;
 import dev.sixik.unigui.api.event.FocusLostEvent;
 import dev.sixik.unigui.api.event.TextInputEvent;
@@ -50,6 +43,32 @@ public final class TimeSpanField extends TextField {
     public TimeSpanField() {
         placeholder("HH:MM:SS");
         text("00:00:00");
+    }
+
+    private static Duration parse(String text) {
+        if (text == null || text.isBlank()) return Duration.ZERO;
+        String[] parts = text.trim().split(":");
+        try {
+            long seconds = 0L;
+            for (String part : parts) {
+                seconds = seconds * 60L + Long.parseLong(part.trim());
+            }
+            return Duration.ofSeconds(Math.max(0L, seconds));
+        } catch (NumberFormatException ignored) {
+            return Duration.ZERO;
+        }
+    }
+
+    private static String format(Duration duration) {
+        long seconds = Math.max(0L, duration == null ? 0L : duration.getSeconds());
+        long hours = seconds / 3600L;
+        long minutes = (seconds % 3600L) / 60L;
+        long secs = seconds % 60L;
+        return String.format(Locale.ROOT, "%02d:%02d:%02d", hours, minutes, secs);
+    }
+
+    private static boolean isAllowed(int codePoint) {
+        return (codePoint >= '0' && codePoint <= '9') || codePoint == ':';
     }
 
     public Duration value() {
@@ -95,32 +114,6 @@ public final class TimeSpanField extends TextField {
     private void syncFromText() {
         value = parse(text());
         super.text(format(value));
-    }
-
-    private static Duration parse(String text) {
-        if (text == null || text.isBlank()) return Duration.ZERO;
-        String[] parts = text.trim().split(":");
-        try {
-            long seconds = 0L;
-            for (String part : parts) {
-                seconds = seconds * 60L + Long.parseLong(part.trim());
-            }
-            return Duration.ofSeconds(Math.max(0L, seconds));
-        } catch (NumberFormatException ignored) {
-            return Duration.ZERO;
-        }
-    }
-
-    private static String format(Duration duration) {
-        long seconds = Math.max(0L, duration == null ? 0L : duration.getSeconds());
-        long hours = seconds / 3600L;
-        long minutes = (seconds % 3600L) / 60L;
-        long secs = seconds % 60L;
-        return String.format(Locale.ROOT, "%02d:%02d:%02d", hours, minutes, secs);
-    }
-
-    private static boolean isAllowed(int codePoint) {
-        return (codePoint >= '0' && codePoint <= '9') || codePoint == ':';
     }
 
     @Override

@@ -42,11 +42,14 @@ public class NodePaletteModel {
     private final Set<String> expanded = new HashSet<>();
     private Predicate<NodeType> filter = type -> true;
     private boolean expandAll;
+    private boolean treeSearch;
+    private boolean catalogOrder;
     private String query = "";
     private List<NodeType> results = List.of();
     private List<Entry> entries = List.of();
     private int selected;
     private int windowStart;
+
     /**
      * @param registry   каталог типов нод
      * @param maxVisible сколько строк показывает окно, не меньше 1
@@ -112,6 +115,39 @@ public class NodePaletteModel {
         this.expandAll = expandAll;
         refresh(false);
         return this;
+    }
+
+    /**
+     * Показывает найденное тем же деревом с развёрнутыми группами, как Blueprint, а не плоским списком. Выбранной
+     * становится самая подходящая нода.
+     *
+     * @param treeSearch {@code true}, чтобы искать в дереве
+     * @return эта модель
+     */
+    public NodePaletteModel treeSearch(boolean treeSearch) {
+        this.treeSearch = treeSearch;
+        refresh(true);
+        return this;
+    }
+
+    /**
+     * Порядок строк: обычно группы стоят первыми, а всё остальное — по алфавиту. В порядке каталога типы идут так, как
+     * зарегистрированы, и типы без группы стоят выше групп.
+     *
+     * @param catalogOrder {@code true} — порядок каталога
+     * @return эта модель
+     */
+    public NodePaletteModel catalogOrder(boolean catalogOrder) {
+        this.catalogOrder = catalogOrder;
+        refresh(false);
+        return this;
+    }
+
+    /**
+     * @return {@code true}, если найденное показывается деревом
+     */
+    public boolean treeSearch() {
+        return treeSearch;
     }
 
     /**
@@ -296,10 +332,14 @@ public class NodePaletteModel {
             if (filter.test(type)) found.add(type);
         }
         results = found;
-        entries = query.isBlank() ? buildTree(found) : buildFlat(found);
+        entries = query.isBlank() || treeSearch ? buildTree(found) : buildFlat(found);
         if (resetSelection) {
             selected = 0;
             windowStart = 0;
+            if (treeSearch && !query.isBlank() && !found.isEmpty()) {
+                selected = Math.max(0, indexOfKey("node:" + found.get(0).id()));
+                keepSelectedVisible();
+            }
             return;
         }
         int index = keptKey == null ? -1 : indexOfKey(keptKey);
@@ -342,17 +382,19 @@ public class NodePaletteModel {
             branch.count++;
         }
         List<Entry> tree = new ArrayList<>();
+        if (catalogOrder) root.nodes.forEach(type -> tree.add(new NodeEntry(type, 0)));
         for (Branch child : root.children.values()) emit(child, 0, tree);
-        root.nodes.stream().sorted(BY_TITLE).forEach(type -> tree.add(new NodeEntry(type, 0)));
+        if (!catalogOrder) root.nodes.stream().sorted(BY_TITLE).forEach(type -> tree.add(new NodeEntry(type, 0)));
         return tree;
     }
 
     private void emit(Branch branch, int depth, List<Entry> out) {
-        boolean open = expandAll || expanded.contains(branch.path);
+        boolean open = expandAll || treeSearch && !query.isBlank() || expanded.contains(branch.path);
         out.add(new CategoryEntry(branch.path, branch.title, depth, open, branch.count));
         if (!open) return;
         for (Branch child : branch.children.values()) emit(child, depth + 1, out);
-        branch.nodes.stream().sorted(BY_TITLE).forEach(type -> out.add(new NodeEntry(type, depth + 1)));
+        (catalogOrder ? branch.nodes.stream() : branch.nodes.stream().sorted(BY_TITLE))
+                .forEach(type -> out.add(new NodeEntry(type, depth + 1)));
     }
 
     private void keepSelectedVisible() {

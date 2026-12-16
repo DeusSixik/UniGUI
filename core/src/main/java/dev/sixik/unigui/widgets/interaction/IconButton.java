@@ -1,17 +1,12 @@
 package dev.sixik.unigui.widgets.interaction;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.widgets.ControlMetrics;
 import dev.sixik.unigui.xaml.XamlWidget;
 
-/** Icon-only toolbar button convenience wrapper. */
+/**
+ * Icon-only toolbar button convenience wrapper.
+ */
 @AiDoc(
         summary = "Graphic icon button without text or borders, ideal for close buttons and media icons.",
         purpose = "Provides a minimalist clickable icon with hover/pressed tint feedback.",

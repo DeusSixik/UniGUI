@@ -108,6 +108,9 @@ public final class ContractEdits {
      */
     public static Edit remove(UiNode componentRoot, String kind, String name) {
         return edit(componentRoot, "Remove " + kind.toLowerCase() + " " + name, items -> {
+            if (Renames.provided(componentRoot, name)) {
+                throw new IllegalArgumentException(Renames.providedReason(componentRoot, name));
+            }
             int index = indexOf(items, kind, name);
             if (index < 0) throw new IllegalArgumentException("No " + kind + " '" + name + "' in the contract.");
             items.remove(index);
@@ -137,7 +140,7 @@ public final class ContractEdits {
             if (value == null || value.isEmpty()) copy.remove(null, UiName.of(attribute));
             else copy.set(attribute, value);
             items.set(index, copy);
-        });
+        }, attribute.equals("Default") ? "default:" + kind + ":" + name : null); // набор и палитра — один шаг отмены
     }
 
     /**
@@ -171,8 +174,6 @@ public final class ContractEdits {
         }
     }
 
-    // ------------------------------------------------------------------ внутреннее
-
     private static Edit add(UiNode root, String kind, String name, String type, String defaultText) {
         return edit(root, "Add " + kind.toLowerCase() + " " + name, items -> {
             requireFree(items, name);
@@ -183,7 +184,11 @@ public final class ContractEdits {
     }
 
     private static Edit edit(UiNode root, String label, ElementListEdit.Change change) {
-        return ElementListEdit.of(root, OWNER, MEMBER, label, change, ContractEdits::verify, null);
+        return edit(root, label, change, null);
+    }
+
+    private static Edit edit(UiNode root, String label, ElementListEdit.Change change, String mergeKey) {
+        return ElementListEdit.of(root, OWNER, MEMBER, label, change, ContractEdits::verify, mergeKey);
     }
 
     /**

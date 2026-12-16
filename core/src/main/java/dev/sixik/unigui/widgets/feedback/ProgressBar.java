@@ -65,6 +65,7 @@ public class ProgressBar extends Box {
     private boolean indeterminate;
     private float indeterminateOffset;
     private float indeterminateSpeed = 0.85f;
+
     @AiDoc(summary = "Constructs a ProgressBar with default [0, 100] range and styling.")
     @WikiMethod(summary = "<key:progress.bar.method.ctorDefault>")
     public ProgressBar() {

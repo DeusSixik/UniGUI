@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 public final class DefaultTheme implements Theme {
-    private static final ColorView BG_0= color(0x13, 0x14, 0x18, 255);
+    private static final ColorView BG_0 = color(0x13, 0x14, 0x18, 255);
     private static final ColorView BG_0_SOFT = color(0x13, 0x14, 0x18, 225);
     private static final ColorView BG_1 = color(0x1C, 0x1E, 0x23, 240);
     private static final ColorView BG_2 = color(0x2A, 0x2D, 0x34, 255);
@@ -26,15 +26,13 @@ public final class DefaultTheme implements Theme {
     private static final ColorView ACCENT_HI = color(0x74, 0xA8, 0xFF, 255);
     private static final ColorView ACCENT_DIM = color(0x2B, 0x4F, 0x8A, 255);
     private static final float RADIUS = 4.0f;
-
     /**
      * Стандартная тема без пользовательских token override.
      *
-     * <p>Объявлена после цветов: статические поля инициализируются по порядку, и тема, созданная раньше
+     * <p>Создаётся после цветов: статические поля инициализируются по порядку, и тема, созданная раньше
      * палитры, получила бы {@code null} вместо цветов.</p>
      */
     public static final DefaultTheme INSTANCE = new DefaultTheme(ThemeTokens.EMPTY);
-
     private final Style fallback;
     private final Map<String, Style> styles = new HashMap<>();
     /**
@@ -293,37 +291,6 @@ public final class DefaultTheme implements Theme {
         styles.put(widgetType, style == null ? fallback : style);
     }
 
-    private static final class StaticColor implements ColorView {
-        private final float r;
-        private final float g;
-        private final float b;
-        private final float a;
-
-        private StaticColor(float r, float g, float b, float a) {
-            this.r = r;
-            this.g = g;
-            this.b = b;
-            this.a = a;
-        }
-
-        @Override
-        public float r() {
-            return r;
-        }
-
-        @Override
-        public float g() {
-            return g;
-        }
-
-        @Override
-        public float b() {
-            return b;
-        }
-
-        @Override
-        public float a() {
-            return a;
-        }
+    private record StaticColor(float r, float g, float b, float a) implements ColorView {
     }
 }

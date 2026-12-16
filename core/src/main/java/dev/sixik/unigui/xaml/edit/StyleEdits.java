@@ -93,7 +93,7 @@ public final class StyleEdits {
                 style.add(UiNode.of("Setter").set("Property", property).set("Value", value));
             }
             items.set(index, style);
-        });
+        }, "setter:" + key + ":" + property); // набор и палитра — один шаг отмены
     }
 
     /**
@@ -135,17 +135,20 @@ public final class StyleEdits {
                 .map(StyleEdits::keyOf).toList();
     }
 
-    // ------------------------------------------------------------------ внутреннее
-
     private static Edit edit(UiDocument document, UiNode host, String label, Schema schema,
                              ElementListEdit.Change change) {
+        return edit(document, host, label, schema, change, null);
+    }
+
+    private static Edit edit(UiDocument document, UiNode host, String label, Schema schema,
+                             ElementListEdit.Change change, String mergeKey) {
         Set<String> before = problems(document, schema);
         return ElementListEdit.of(host, host.type().local(), MEMBER, label, change, root -> {
             for (String problem : problems(document, schema)) {
                 if (!before.contains(problem)) return Optional.of(problem);
             }
             return Optional.empty();
-        }, null);
+        }, mergeKey);
     }
 
     private static Set<String> problems(UiDocument document, Schema schema) {
@@ -166,8 +169,8 @@ public final class StyleEdits {
 
     private static String keyOf(UiNode style) {
         for (UiProperty property : style.properties()) {
-            if (property.name().local().equals("Key") && property.value() instanceof UiValue.Literal literal) {
-                return literal.text().trim();
+            if (property.name().local().equals("Key") && property.value() instanceof UiValue.Literal matchedLiteral1) {
+                return matchedLiteral1.text().trim();
             }
         }
         return "";

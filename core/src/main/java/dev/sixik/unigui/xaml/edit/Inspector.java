@@ -73,7 +73,11 @@ public final class Inspector {
                     && (described.contains(property.name().local())
                     || described.contains(Character.toLowerCase(property.name().local().charAt(0))
                     + property.name().local().substring(1)));
-            if (!known && !slot && !elementForm) unknown.add(property);
+            // Параметры шейдера фона (Shader.Tint) схема создаёт по имени, а инспектор показывает их в группе фона.
+            boolean shader = property.owner() != null
+                    && property.owner().local().equals(dev.sixik.unigui.xaml.schema.ShaderParameterProperties.OWNER)
+                    && type.property(property.displayName()).isPresent();
+            if (!known && !slot && !elementForm && !shader) unknown.add(property);
         }
         return new Inspection(node, true, type.name().local(), type.displayName(), type.category(),
                 type.description(), properties, slots, unknown);
@@ -112,9 +116,9 @@ public final class Inspector {
      * Некорректное значение находится тем же конвертером, что и при загрузке, но без создания виджета.
      */
     private static String problem(PropertyInfo<?, ?> info, UiProperty current) {
-        if (!(current.value() instanceof UiValue.Literal literal) || info.name().equals("id")) return null;
+        if (!(current.value() instanceof UiValue.Literal matchedLiteral1) || info.name().equals("id")) return null;
         try {
-            info.convert(literal.text(), LoadContext.DEFAULT);
+            info.convert(matchedLiteral1.text(), LoadContext.DEFAULT);
             return null;
         } catch (RuntimeException failure) {
             return failure.getMessage();

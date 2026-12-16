@@ -1,20 +1,15 @@
 package dev.sixik.unigui.widgets.interaction;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.event.ButtonClickEvent;
 import dev.sixik.unigui.api.event.CheckedChangedEvent;
 import dev.sixik.unigui.api.event.EventListener;
 import dev.sixik.unigui.api.event.EventSubscription;
 import dev.sixik.unigui.xaml.XamlWidget;
 
-/** Toolbar button that toggles its checked state when clicked. */
+/**
+ * Toolbar button that toggles its checked state when clicked.
+ */
 @AiDoc(
         summary = "Toolbar button that toggles and stays highlighted while checked.",
         purpose = "Provides two-state button behavior formatted specifically for toolbars (e.g. Bold, Italic, Pin).",

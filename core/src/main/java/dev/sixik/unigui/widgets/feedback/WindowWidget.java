@@ -1426,16 +1426,17 @@ public class WindowWidget extends Box implements OverlayHostAware {
         applyQueuedMutations();
         EdgeInsets padding = contentPadding();
         float headerHeight = captionHeight();
+        float scale = context == null ? 1.0f : context.scale();
         boolean captionless = captionless();
         boolean closeShown = closeButtonVisible && !captionless;
         boolean collapseShown = collapseButtonVisible && !captionless;
         closeButton.visible(closeShown);
         if (closeShown) {
-            closeButton.measure(new LayoutContext(18.0f, headerHeight));
+            closeButton.measure(new LayoutContext(18.0f, headerHeight, scale));
         }
         collapseButton.visible(collapseShown);
         if (collapseShown) {
-            collapseButton.measure(new LayoutContext(18.0f, headerHeight));
+            collapseButton.measure(new LayoutContext(18.0f, headerHeight, scale));
         }
 
         float availableContentWidth = context == null ? DEFAULT_WIDTH : Math.max(0.0f, context.availableWidth() - padding.horizontal());
@@ -1443,7 +1444,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
         float contentWidth = 0.0f;
         float contentHeight = 0.0f;
         if (!collapsed && !compactDrag && content != null && content.visibility() != Visibility.COLLAPSED) {
-            content.measure(new LayoutContext(availableContentWidth, availableContentHeight));
+            content.measure(new LayoutContext(availableContentWidth, availableContentHeight, scale));
             contentWidth = content.desiredSize().width();
             contentHeight = content.desiredSize().height();
         }

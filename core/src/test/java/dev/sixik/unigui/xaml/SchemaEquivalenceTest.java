@@ -25,6 +25,7 @@ final class SchemaEquivalenceTest {
             "Checkbox.focusRingVisible", "Checkbox.hoverShader",
             "ToggleButton.focusRingVisible", "ToggleButton.hoverShader",
             "ProgressBar.orientation", "Slider.orientation",
+            "CodeEditor.overlayScrollBars", "TextArea.overlayScrollBars", "XmlCodeEditor.overlayScrollBars",
             "ScrollView.overlayInset", "ScrollView.overlayScrollBars", "ScrollView.scrollbarSize",
             "ScrollView.tickCulling",
             // Список с шаблоном строки (этап шаблонов): данные приходят привязкой, строка описывается ItemTemplate.
@@ -156,6 +157,12 @@ final class SchemaEquivalenceTest {
                 String bare = name.replaceFirst("^@", "");
                 // Якоря в слоте (редактор UI): общие свойства всех виджетов, добавленные осознанно и целиком.
                 if (bare.equals("horizontalAlignment") || bare.equals("verticalAlignment")) continue;
+                // Точка поворота и масштаба: без неё анимация размера растёт из угла.
+                if (bare.equals("transformOrigin")) continue;
+                // Наведение на кнопку: на него отвечают анимацией.
+                if (bare.equals("onHovered") || bare.equals("onUnhovered")) continue;
+                // События «значение изменилось»: ими граф узнаёт о правках пользователя.
+                if (Set.of("onValueChanged", "onTextChanged", "onCheckedChanged", "onSelectionChanged").contains(bare)) continue;
                 if (!before.contains(name)) added.add(type.getKey() + "." + bare);
             }
         }

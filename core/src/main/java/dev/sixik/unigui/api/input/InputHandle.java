@@ -8,8 +8,10 @@ import dev.sixik.unigui.api.docs.WikiSection;
 import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.widget.Widget;
 
+import java.util.EnumSet;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 /**
  * Routes normalized pointer and keyboard input into one UniGUI widget tree.
@@ -38,6 +40,12 @@ import java.util.Optional;
 public final class InputHandle {
     private final Widget root;
     private final UIContext context;
+    /**
+     * Кнопки, нажатые и ещё не отпущенные (указатель 0), и последнее место указателя.
+     */
+    private final EnumSet<PointerButton> held = EnumSet.noneOf(PointerButton.class);
+    private float lastX;
+    private float lastY;
 
     public InputHandle(Widget root, UIContext context) {
         this.root = Objects.requireNonNull(root, "root");
@@ -57,6 +65,10 @@ public final class InputHandle {
     @AiDoc(section = "Pointer Input", sectionOrder = 10, order = 10,
             summary = "Updates hover and dispatches a PointerMovedEvent to the captured or hit widget.")
     public boolean pointerMoved(float x, float y, int pointerId) {
+        if (pointerId == 0) {
+            lastX = x;
+            lastY = y;
+        }
         Widget captured = context.capturedPointer(pointerId);
         if (captured != null) {
             HitTestResult local = context.hitTester().localPoint(root, captured, x, y)
@@ -81,6 +93,7 @@ public final class InputHandle {
             summary = "Hit-tests the root, updates focus to the nearest focusable ancestor, and dispatches PointerPressedEvent.")
     public boolean pointerPressed(float x, float y, int pointerId, PointerButton button) {
         pointerMoved(x, y, pointerId);
+        if (pointerId == 0) held.add(button);
         Optional<HitTestResult> hit = context.hitTester().hitTest(root, x, y);
         if (hit.isEmpty()) {
             context.focusManager().clearFocus();
@@ -98,6 +111,7 @@ public final class InputHandle {
             summary = "Dispatches PointerReleasedEvent and clears pointer capture on primary button release.")
     public boolean pointerReleased(float x, float y, int pointerId, PointerButton button) {
         pointerMoved(x, y, pointerId);
+        if (pointerId == 0) held.remove(button);
         Widget captured = context.capturedPointer(pointerId);
         Optional<HitTestResult> hit = captured == null
                 ? context.hitTester().hitTest(root, x, y)
@@ -194,12 +208,47 @@ public final class InputHandle {
     }
 
     @AiDoc(section = "Lifecycle", sectionOrder = 30, order = 10,
-            summary = "Clears hover, focus, keyboard state, and primary pointer capture.")
+            summary = "Releases held buttons, then clears hover, focus, keyboard state, and primary pointer capture.")
     public void clear() {
+        releaseHeldButtons();
         context.hoverManager().clearHover();
         context.focusManager().clearFocus();
         context.keyboard().clear();
         context.clearPointerCapture(0);
+    }
+
+    /**
+     * @return есть ли нажатая и ещё не отпущенная кнопка
+     */
+    public boolean anyButtonHeld() {
+        return !held.isEmpty();
+    }
+
+    /**
+     * Отпускает все нажатые кнопки в последнем месте указателя: виджет, который тянули, заканчивает перетаскивание.
+     * Вызывается, когда экран закрывается или окно теряет фокус и настоящее отпускание уже не придёт.
+     *
+     * @return обработал ли кто-нибудь отпускание
+     */
+    @AiDoc(section = "Lifecycle", sectionOrder = 30, order = 20,
+            summary = "Releases every held button at the last pointer position, for focus loss or screen close.")
+    public boolean releaseHeldButtons() {
+        return releaseHeldButtons(button -> false);
+    }
+
+    /**
+     * Отпускает нажатые кнопки, которые на самом деле уже не нажаты. Бэкенд зовёт каждый кадр с опросом мыши,
+     * если событие отпускания может потеряться.
+     *
+     * @param stillDown нажата ли кнопка сейчас
+     * @return обработал ли кто-нибудь отпускание
+     */
+    public boolean releaseHeldButtons(Predicate<PointerButton> stillDown) {
+        boolean consumed = false;
+        for (PointerButton button : EnumSet.copyOf(held.isEmpty() ? EnumSet.noneOf(PointerButton.class) : held)) {
+            if (!stillDown.test(button)) consumed |= pointerReleased(lastX, lastY, 0, button);
+        }
+        return consumed;
     }
 
     private Widget nearestFocusable(Widget widget) {

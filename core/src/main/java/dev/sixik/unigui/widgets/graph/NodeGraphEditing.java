@@ -164,6 +164,47 @@ final class NodeGraphEditing {
         return applyPositions(graph, "Distribute nodes", items, xs, ys);
     }
 
+    /**
+     * Ставит выделенные ноды так, чтобы провода между ними шли по прямой: слева направо каждая нода равняется по
+     * проводу от уже поставленного соседа, сначала по потоку, потом по данным.
+     */
+    static boolean straighten(NodeGraph graph) {
+        List<NodeGraphItem> items = movable(selectedItems(graph));
+        if (items.size() < 2) return false;
+        items.sort(Comparator.comparingDouble(NodeGraphItem::x));
+        Map<String, Integer> index = new HashMap<>();
+        for (int i = 0; i < items.size(); i++) index.put(items.get(i).id(), i);
+        float[] xs = new float[items.size()];
+        float[] ys = new float[items.size()];
+        for (int i = 0; i < items.size(); i++) {
+            NodeGraphItem item = items.get(i);
+            xs[i] = item.x();
+            ys[i] = item.y();
+            float best = Float.NaN;
+            boolean byFlow = false;
+            for (NodeGraphConnection connection : graph.connections()) {
+                boolean incoming = connection.toItemId().equals(item.id());
+                boolean outgoing = connection.fromItemId().equals(item.id());
+                if (!incoming && !outgoing) continue;
+                Integer other = index.get(incoming ? connection.fromItemId() : connection.toItemId());
+                if (other == null || other >= i) continue;
+                NodeGraphPort own = graph.port(incoming ? connection.to() : connection.from());
+                NodeGraphPort far = graph.port(incoming ? connection.from() : connection.to());
+                if (own == null || far == null) continue;
+                boolean flow = graph.portTypes().get(own.type()).flow();
+                if (!Float.isNaN(best) && (byFlow || !flow)) continue;
+                best = ys[other] + pinY(items.get(other), far) - pinY(item, own);
+                byFlow = flow;
+            }
+            if (!Float.isNaN(best)) ys[i] = best;
+        }
+        return applyPositions(graph, "Straighten connections", items, xs, ys);
+    }
+
+    private static float pinY(NodeGraphItem item, NodeGraphPort port) {
+        return port.anchored() ? port.anchorY() : item.arrangedHeight() * port.offset();
+    }
+
     private static List<NodeGraphItem> movable(List<NodeGraphItem> items) {
         items.removeIf(item -> !item.movable());
         return items;

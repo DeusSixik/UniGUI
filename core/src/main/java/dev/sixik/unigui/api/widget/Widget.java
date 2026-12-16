@@ -13,9 +13,12 @@ import dev.sixik.unigui.api.layout.LayoutSize;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.math.Transform;
 import dev.sixik.unigui.api.render.RenderContext;
+import dev.sixik.unigui.api.schema.WidgetSchema;
 import dev.sixik.unigui.api.style.MutableStyle;
 import dev.sixik.unigui.api.style.Style;
+import dev.sixik.unigui.widgets.rendering.RenderToTexture;
 import dev.sixik.unigui.xaml.UiDiagnostic;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -331,6 +334,18 @@ public interface Widget extends EventEmitter {
     }
 
     /**
+     * Measures minimum content size with the platform scale from the current layout pass.
+     *
+     * @param context layout constraints and platform scale
+     * @return minimum content size
+     */
+    default LayoutSize minContentSize(LayoutContext context) {
+        float scale = context == null ? 1.0f : context.scale();
+        measure(new LayoutContext(0.0f, Float.POSITIVE_INFINITY, scale));
+        return desiredSize();
+    }
+
+    /**
      * Measures the maximum content size (without line wrapping or shrinking).
      *
      * <p>Calling this overwrites {@link #desiredSize()}, so a regular {@code measure} pass is
@@ -340,6 +355,18 @@ public interface Widget extends EventEmitter {
      */
     default LayoutSize maxContentSize() {
         measure(new LayoutContext(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY));
+        return desiredSize();
+    }
+
+    /**
+     * Measures maximum content size with the platform scale from the current layout pass.
+     *
+     * @param context layout constraints and platform scale
+     * @return maximum content size
+     */
+    default LayoutSize maxContentSize(LayoutContext context) {
+        float scale = context == null ? 1.0f : context.scale();
+        measure(new LayoutContext(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY, scale));
         return desiredSize();
     }
 
@@ -647,5 +674,23 @@ public interface Widget extends EventEmitter {
             title = "<key:widget.method.dispose.title>", summary = "<key:widget.method.dispose.summary>")
     @AiDoc(section = "Lifecycle", sectionOrder = 50, order = 70, summary = "Releases widget-owned resources prior to removal.")
     default void dispose() {
+    }
+
+    /**
+     * {@link dev.sixik.unigui.api.schema.WidgetSchemaTypes}
+     */
+    default @NotNull WidgetSchema.ResultData saveWidget(@NotNull WidgetSchema schema) {
+        return schema.save(this);
+    }
+
+    /**
+     * {@link dev.sixik.unigui.api.schema.WidgetSchemaTypes}
+     */
+    static @NotNull Widget loadWidget(@NotNull Object input, @NotNull WidgetSchema schema) {
+        return schema.load(input);
+    }
+
+    default RenderToTexture renderToTexture() {
+        return new RenderToTexture(this);
     }
 }

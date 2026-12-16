@@ -618,12 +618,22 @@ public interface RenderContext {
 
     default void shader(ShaderHandle shader, float x, float y, float width, float height,
                         ShaderUniforms uniforms, ShaderDrawOptions options, Transform transform) {
+        shader(shader, x, y, width, height, uniforms, options, transform, null);
+    }
+
+    /**
+     * Рисует шейдер с текстурами: каждая привязывается к sampler-юниформе с тем же именем.
+     */
+    default void shader(ShaderHandle shader, float x, float y, float width, float height,
+                        ShaderUniforms uniforms, ShaderDrawOptions options, Transform transform,
+                        java.util.Map<String, TextureHandle> textures) {
         if (shader == null || width == 0.0f || height == 0.0f) return;
         DrawCommand command = drawList().obtain(DrawCommandType.SHADER)
                 .shader(shader)
                 .bounds(x, y, width, height)
                 .shaderUniforms(uniforms)
-                .shaderOptions(options);
+                .shaderOptions(options)
+                .shaderTextures(textures);
         if (transform != null) {
             command.transform(transform);
         }

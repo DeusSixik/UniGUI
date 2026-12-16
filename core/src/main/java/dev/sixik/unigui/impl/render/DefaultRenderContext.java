@@ -95,9 +95,7 @@ public final class DefaultRenderContext implements RenderContext {
 
     @Override
     public void popTextPixelSnap() {
-        textPixelSnapEnabled = textPixelSnapStackSize == 0
-                ? true
-                : textPixelSnapStack[--textPixelSnapStackSize];
+        textPixelSnapEnabled = textPixelSnapStackSize == 0 || textPixelSnapStack[--textPixelSnapStackSize];
     }
 
     @Override

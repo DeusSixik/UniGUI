@@ -1,14 +1,12 @@
 package dev.sixik.unigui.widgets.interaction;
 
 import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
 import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
 import dev.sixik.unigui.api.docs.WikiSection;
 
-/** Diagnostic reported by a pluggable {@link CodeValidator}. */
+/**
+ * Diagnostic reported by a pluggable {@link CodeValidator}.
+ */
 @AiDoc(
         summary = "Diagnostic report entry representing an error, warning, or hint at a specific code range.",
         purpose = "Represents a single static analysis finding reported to the code editor user.",

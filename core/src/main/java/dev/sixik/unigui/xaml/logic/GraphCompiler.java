@@ -6,14 +6,14 @@ import dev.sixik.unigui.widgets.graph.runtime.GraphIssue;
 import dev.sixik.unigui.widgets.graph.runtime.GraphModel;
 import dev.sixik.unigui.widgets.graph.runtime.NodeBehavior;
 import dev.sixik.unigui.xaml.SourceLocation;
-import dev.sixik.unigui.xaml.component.Args;
-import dev.sixik.unigui.xaml.component.Components;
 import dev.sixik.unigui.xaml.component.Contract;
+import dev.sixik.unigui.xaml.component.Library;
 import dev.sixik.unigui.xaml.component.ParamType;
+import dev.sixik.unigui.xaml.component.WidgetMembers;
 import dev.sixik.unigui.xaml.load.XamlLoadException;
+import dev.sixik.unigui.xaml.logic.node.*;
 import dev.sixik.unigui.xaml.schema.LoadContext;
 import dev.sixik.unigui.xaml.schema.SchemaContributions;
-import dev.sixik.unigui.xaml.struct.StructType;
 import dev.sixik.unigui.xaml.struct.Structs;
 
 import java.util.*;
@@ -26,17 +26,9 @@ import java.util.*;
  * ошибка указывает позицию в документе.</p>
  *
  * <h2>Типы нод</h2>
- * <ul>
- *   <li>{@code Event.Construct}, {@code Event.Destruct}, {@code Event.<Имя>} — точки входа: входящее событие
- *       компонента; выходы — поток {@code then} и по одному выходу на аргумент события.</li>
- *   <li>{@code Flow.Branch} ({@code condition}), {@code Flow.Sequence} (атрибут {@code Count}).</li>
- *   <li>{@code Math.Add|Subtract|Multiply|Divide}, {@code Math.Compare} ({@code Op}), {@code Logic.And|Or|Not},
- *       {@code Text.Concat}, {@code Value.Literal} ({@code ValueType}, {@code Value}) — чистые ноды.</li>
- *   <li>{@code Param.Get} / {@code Param.Set} ({@code Name}) — параметры компонента.</li>
- *   <li>{@code Raise.<Имя>} — исходящее событие компонента, входы — его аргументы.</li>
- *   <li>{@code Call.<функция>} — функция из {@link GraphFunctions}.</li>
- *   <li>{@code Widget.Set} ({@code Target}, {@code Property}) — свойство виджета внутри компонента.</li>
- * </ul>
+ * <p>Компилятор не знает ни одного типа ноды сам: каждый описан классом с
+ * {@link dev.sixik.unigui.xaml.logic.node.GraphNode} и зарегистрирован в {@link NodeRegistry}. Встроенные —
+ * {@link dev.sixik.unigui.xaml.logic.node.builtin.BuiltinNodes} и {@link DocumentNodes}.</p>
  */
 public final class GraphCompiler {
     static final String EXEC = "exec";
@@ -45,7 +37,10 @@ public final class GraphCompiler {
      * Ссылка на экземпляр компонента: результат {@code Component.Create}, цель {@code Dispatcher.Bind}.
      */
     private static final String COMPONENT = "component";
-    private static final Set<String> COMPARE_OPS = new java.util.LinkedHashSet<>(List.of("==", "!=", "<", "<=", ">", ">="));
+    /**
+     * Ссылка на любой виджет; {@code widget:Label} уточняет, на какой.
+     */
+    private static final String WIDGET = "widget";
     private final String component;
     private final Contract contract;
     /**
@@ -54,17 +49,29 @@ public final class GraphCompiler {
     private final boolean complete;
     private final Map<String, GraphProgram.CustomEvent> customEvents = new LinkedHashMap<>();
     private final Map<String, GraphDefinition.Node> allNodes = new LinkedHashMap<>();
-    private GraphCompiler(String component, Contract contract, boolean complete) {
+    /**
+     * Функция, граф которой компилируется; {@code null} у графа событий.
+     */
+    private final FunctionDefinition function;
+    /**
+     * Провода по приёмнику: по ним выводятся типы нод, которые принимают что угодно.
+     */
+    private final Map<String, GraphDefinition.Wire> incoming = new HashMap<>();
+    private final Map<String, Spec> known = new HashMap<>();
+    private final Set<String> resolving = new HashSet<>();
+
+    private GraphCompiler(String component, Contract contract, boolean complete, FunctionDefinition function) {
         this.component = component;
         this.contract = contract;
         this.complete = complete;
+        this.function = function;
     }
 
     /**
      * @return операции ноды {@code Math.Compare} в порядке показа
      */
     public static List<String> compareOperators() {
-        return List.copyOf(COMPARE_OPS);
+        return dev.sixik.unigui.xaml.logic.node.builtin.MathNodes.COMPARE_OPERATORS;
     }
 
     /**
@@ -77,7 +84,7 @@ public final class GraphCompiler {
      * @throws XamlLoadException при первой же ошибке, с позицией в документе
      */
     public static GraphProgram compile(String componentId, GraphDefinition graph, Contract contract) {
-        return new GraphCompiler(componentId, contract, true).run(graph);
+        return run(componentId, graph, contract, true);
     }
 
     /**
@@ -92,7 +99,29 @@ public final class GraphCompiler {
      * @throws XamlLoadException при первой же ошибке, с позицией в документе
      */
     public static GraphProgram check(String componentId, GraphDefinition graph, Contract contract) {
-        return new GraphCompiler(componentId, contract, false).run(graph);
+        return run(componentId, graph, contract, false);
+    }
+
+    private static GraphProgram run(String componentId, GraphDefinition graph, Contract contract, boolean complete) {
+        return Library.in(contract.library(), () -> {
+            Map<String, GraphProgram> functions = new LinkedHashMap<>();
+            for (FunctionDefinition function : contract.functions()) {
+                functions.put(function.name(), new GraphCompiler(componentId, contract, complete, function)
+                        .run(function.graph(), Map.of()));
+            }
+            return new GraphCompiler(componentId, contract, complete, null).run(graph, functions);
+        });
+    }
+
+    /**
+     * Можно ли соединить пины с такими типами. Так редактор отбирает ноды, подходящие к протянутому проводу.
+     *
+     * @param from тип выхода
+     * @param to   тип входа
+     * @return {@code true}, если провод допустим; числа и строки при этом преобразуются сами
+     */
+    public static boolean connects(String from, String to) {
+        return EXEC.equals(from) == EXEC.equals(to) && compatible(from, to);
     }
 
     /**
@@ -107,8 +136,65 @@ public final class GraphCompiler {
      * @throws XamlLoadException если нода неверна: неизвестный тип, ссылка на несуществующий параметр, плохой атрибут
      */
     public static Shape shape(Contract contract, GraphDefinition graph, GraphDefinition.Node node) {
-        GraphCompiler compiler = new GraphCompiler("shape", contract, false);
-        for (GraphDefinition.Node other : graph.nodes()) compiler.allNodes.put(other.id(), other);
+        return shape(contract, "", graph, node);
+    }
+
+    /**
+     * То же, что {@link #shape(Contract, GraphDefinition, GraphDefinition.Node)}, для графа функции.
+     *
+     * @param contract контракт компонента
+     * @param function имя функции или пустая строка для графа событий
+     * @param graph    граф, в котором стоит нода
+     * @param node     нода
+     * @return форма
+     * @throws XamlLoadException если нода неверна
+     */
+    public static Shape shape(Contract contract, String function, GraphDefinition graph, GraphDefinition.Node node) {
+        return Library.in(contract.library(), () -> describe(contract, function, graph, node));
+    }
+
+    /**
+     * Контракт виджета, на который ведёт ссылка, подключённая к входу ноды: по нему редактор предлагает параметры и
+     * события.
+     *
+     * @param contract контракт документа
+     * @param function имя функции или пустая строка для графа событий
+     * @param graph    граф
+     * @param node     нода
+     * @param pin      вход со ссылкой
+     * @return контракт; пусто, если ссылки нет или она без уточнения
+     */
+    public static Optional<Contract> referenced(Contract contract, String function, GraphDefinition graph,
+                                                GraphDefinition.Node node, String pin) {
+        return Library.in(contract.library(), () -> {
+            GraphCompiler compiler = new GraphCompiler("shape", contract, false, contract.function(function).orElse(null));
+            compiler.remember(graph);
+            return DocumentNodes.referencedContract(compiler.wired(node, pin));
+        });
+    }
+
+    /**
+     * Тип, который приходит на вход ноды по проводу.
+     *
+     * @param contract контракт документа
+     * @param function имя функции или пустая строка для графа событий
+     * @param graph    граф
+     * @param node     нода
+     * @param pin      вход
+     * @return тип или {@code any}, если провода нет
+     */
+    public static String incoming(Contract contract, String function, GraphDefinition graph, GraphDefinition.Node node,
+                                  String pin) {
+        return Library.in(contract.library(), () -> {
+            GraphCompiler compiler = new GraphCompiler("shape", contract, false, contract.function(function).orElse(null));
+            compiler.remember(graph);
+            return compiler.wired(node, pin);
+        });
+    }
+
+    private static Shape describe(Contract contract, String function, GraphDefinition graph, GraphDefinition.Node node) {
+        GraphCompiler compiler = new GraphCompiler("shape", contract, false, contract.function(function).orElse(null));
+        compiler.remember(graph);
         compiler.allNodes.put(node.id(), node);
         compiler.collectCustomEvents(graph);
         Spec spec = compiler.specOf(node);
@@ -124,7 +210,9 @@ public final class GraphCompiler {
      * @return число, меняющееся при изменении любого из реестров
      */
     public static long stamp() {
-        return (GraphFunctions.version() * 1_000_003L + SchemaContributions.version()) * 1_000_033L + Structs.version();
+        Library library = Library.current();
+        return (((GraphFunctions.version() * 1_000_003L + SchemaContributions.version()) * 1_000_033L + Structs.version())
+                * 1_000_037L + (library == null ? 0L : library.version() + 1L)) * 1_000_039L + NodeRegistry.version();
     }
 
     /**
@@ -139,79 +227,101 @@ public final class GraphCompiler {
      */
     private static boolean compatible(String from, String to) {
         if (from.equals(to) || ANY.equals(from) || ANY.equals(to)) return true;
-        if (COMPONENT.equals(from) || COMPONENT.equals(to)) {
+        if (isReference(from) || isReference(to)) {
             // Ссылку можно хранить в object-параметре и передавать как object, но не печатать или складывать.
+            // Ссылка без уточнения совместима с любой.
+            if (isReference(from) && isReference(to)) {
+                // Виджет автора — тоже виджет, но не наоборот: у надписи нет параметров и событий.
+                if (WIDGET.equals(to)) return true;
+                if (WIDGET.equals(from)) return to.startsWith(WIDGET + ":");
+                return COMPONENT.equals(from) && to.startsWith(COMPONENT + ":")
+                        || COMPONENT.equals(to) && from.startsWith(COMPONENT + ":");
+            }
             return "object".equals(from) || "object".equals(to);
+        }
+        String collection = CollectionNodes.kindOf(from);
+        if (!collection.isEmpty() || !CollectionNodes.kindOf(to).isEmpty()) {
+            if (!collection.equals(CollectionNodes.kindOf(to))) {
+                return "object".equals(from) || "object".equals(to);
+            }
+            return elementsFit(CollectionNodes.keyOf(from), CollectionNodes.keyOf(to))
+                    && elementsFit(CollectionNodes.elementOf(from), CollectionNodes.elementOf(to));
         }
         if ("string".equals(to) || "object".equals(to) || "object".equals(from)) return true;
         return numeric(from) && numeric(to);
     }
 
+    /**
+     * Элементы коллекции сами не преобразуются, поэтому их типы должны совпасть.
+     */
+    private static boolean elementsFit(String given, String wanted) {
+        return given.equals(wanted) || ANY.equals(given) || ANY.equals(wanted) || "object".equals(wanted)
+                || isReference(given) && isReference(wanted) && compatible(given, wanted);
+    }
+
+    private static boolean isReference(String type) {
+        return WidgetMembers.isReference(type);
+    }
+
     private static boolean numeric(String type) {
-        return type.equals("int") || type.equals("float") || type.equals("double");
+        return type.equals("int") || type.equals("long") || type.equals("float") || type.equals("double");
     }
 
     /**
-     * Число из значения: само число либо строка, которую можно прочитать как число (значение по умолчанию пина).
+     * Множество с порядком объявления: редактор показывает поля ноды в нём, а у {@code Set.of} он случаен.
      */
-    private static Double asNumber(Object value) {
-        if (value instanceof Number number) return number.doubleValue();
-        if (value instanceof String text) {
-            try {
-                return Double.parseDouble(text.trim());
-            } catch (NumberFormatException ignored) {
-                return null;
-            }
-        }
-        return null;
+    static Set<String> ordered(String... names) {
+        return new LinkedHashSet<>(List.of(names));
     }
 
-    private static boolean compareValues(Object a, Object b, String operator) {
-        Double leftNumber = asNumber(a);
-        Double rightNumber = asNumber(b);
-        // Сравнение числовое, если хотя бы одна сторона действительно число, а вторая читается как число.
-        boolean numeric = leftNumber != null && rightNumber != null && (a instanceof Number || b instanceof Number);
-        if (numeric) {
-            int order = Double.compare(leftNumber, rightNumber);
-            return switch (operator) {
-                case "==" -> order == 0;
-                case "!=" -> order != 0;
-                case "<" -> order < 0;
-                case "<=" -> order <= 0;
-                case ">" -> order > 0;
-                default -> order >= 0;
-            };
-        }
-        String left = a == null ? "" : String.valueOf(a);
-        String right = b == null ? "" : String.valueOf(b);
-        int order = left.compareTo(right);
-        return switch (operator) {
-            case "==" -> order == 0;
-            case "!=" -> order != 0;
-            case "<" -> order < 0;
-            case "<=" -> order <= 0;
-            case ">" -> order > 0;
-            default -> order >= 0;
+    /**
+     * @param type тип входа
+     * @return значение, которое поле ввода на ноде показывает без записанного атрибута; {@code null}, если поля нет
+     */
+    static String inlineDefault(String type) {
+        return switch (type) {
+            case "int", "long", "float", "double" -> "0";
+            case "bool" -> "false";
+            case "string" -> "";
+            case "color" -> "#FFFFFFFF";
+            default -> null;
         };
     }
 
-    private static Object invoke(GraphFunction function, dev.sixik.unigui.widgets.graph.runtime.GraphModel.Node node,
-                                 java.util.function.Function<String, Object> input) {
-        Map<String, Object> values = new LinkedHashMap<>();
-        for (GraphFunction.Param param : function.params()) {
-            Object value = input.apply(param.name());
-            try {
-                values.put(param.name(), param.type().coerce(value));
-            } catch (IllegalArgumentException failure) {
-                throw new IllegalStateException("Argument '" + param.name() + "' of " + function.name() + ": "
-                        + failure.getMessage());
-            }
-        }
-        return function.call(Args.of(values));
+    private void remember(GraphDefinition graph) {
+        for (GraphDefinition.Node node : graph.nodes()) allNodes.put(node.id(), node);
+        for (GraphDefinition.Wire wire : graph.wires()) incoming.put(wire.toNode() + "." + wire.toPort(), wire);
     }
 
-    private GraphProgram run(GraphDefinition graph) {
-        for (GraphDefinition.Node node : graph.nodes()) allNodes.put(node.id(), node);
+    /**
+     * Тип данных, который приходит на вход по проводу. Нужен нодам без своего типа: списку, циклу, точке изгиба.
+     *
+     * @return тип или {@code any}, если провода нет или его источник ещё не собран
+     */
+    private String wired(GraphDefinition.Node node, String pin) {
+        GraphDefinition.Wire wire = incoming.get(node.id() + "." + pin);
+        GraphDefinition.Node source = wire == null ? null : allNodes.get(wire.fromNode());
+        if (source == null || !resolving.add(source.id())) return ANY;
+        try {
+            Spec spec = known.get(source.id());
+            if (spec == null) {
+                spec = specOf(source);
+                known.put(source.id(), spec);
+            }
+            for (Port port : spec.ports()) {
+                if (!port.input() && port.id().equals(wire.fromPort())) return port.type();
+            }
+            return ANY;
+        } catch (XamlLoadException broken) {
+            return ANY; // об ошибке источника сообщит он сам
+        } finally {
+            resolving.remove(source.id());
+        }
+    }
+
+    private GraphProgram run(GraphDefinition graph, Map<String, GraphProgram> functions) {
+        remember(graph);
+        if (function != null) requireEntry(graph);
         collectCustomEvents(graph);
         Map<String, Spec> specs = new LinkedHashMap<>();
         Map<String, GraphProgram.BehaviorFactory> factories = new LinkedHashMap<>();
@@ -234,7 +344,9 @@ public final class GraphCompiler {
         Set<String> argumentPins = new LinkedHashSet<>();
         for (Map.Entry<String, Spec> entry : specs.entrySet()) {
             Spec spec = entry.getValue();
-            boolean entryNode = spec.entryEvent() != null || definitions.get(entry.getKey()).type().equals("Event.Custom");
+            String entryType = definitions.get(entry.getKey()).type();
+            boolean entryNode = spec.entryEvent() != null || entryType.equals("Event.Custom")
+                    || entryType.equals(FunctionDefinition.ENTRY);
             if (!entryNode) continue;
             for (Port port : spec.ports()) {
                 if (port.input() || EXEC.equals(port.type())) continue;
@@ -284,7 +396,7 @@ public final class GraphCompiler {
             }
             warnings.add(issue);
         }
-        return new GraphProgram(model, entries, factories, warnings, stamp(), customEvents);
+        return new GraphProgram(model, entries, factories, warnings, stamp(), customEvents, functions);
     }
 
     private String describeProblem(GraphDefinition.Wire wire, Map<String, GraphDefinition.Node> nodes,
@@ -324,16 +436,28 @@ public final class GraphCompiler {
             for (Port port : spec.ports()) if (port.input() && port.id().equals(attribute.getKey())) input = port;
             if (input != null) values.put(input.id(), parseValue(node, input.type(), attribute.getValue()));
         }
+        // Обязательный вход с полем на ноде считается заданным: поле показывает значение, которое и будет взято,
+        // даже если автор его не трогал. Без провода остаётся ошибкой только вход без поля (виджет, список, any).
+        for (Port port : spec.ports()) {
+            if (!port.input() || !port.required() || values.containsKey(port.id())) continue;
+            String shown = inlineDefault(port.type());
+            if (shown != null) values.put(port.id(), parseValue(node, port.type(), shown));
+        }
         return new GraphModel.Node(node.id(), behaviorKey(node), values, ports);
     }
 
     private Object parseValue(GraphDefinition.Node node, String type, String text) {
-        if (COMPONENT.equals(type)) {
-            throw fail(node.location(), "Node '" + node.id() + "': a component reference cannot be written as text.");
+        String collection = CollectionNodes.kindOf(type);
+        if (!collection.isEmpty()) {
+            throw fail(node.location(), "Node '" + node.id() + "': a " + collection + " cannot be written as text; use "
+                    + Character.toUpperCase(collection.charAt(0)) + collection.substring(1) + ".Make.");
+        }
+        if (isReference(type)) {
+            throw fail(node.location(), "Node '" + node.id() + "': a widget reference cannot be written as text.");
         }
         if (ANY.equals(type) || EXEC.equals(type)) return text;
         try {
-            return ParamType.parse(type).parse(text, LoadContext.DEFAULT);
+            return ParamType.parse(type).parse(type.equals("string") ? text : text.trim(), LoadContext.DEFAULT);
         } catch (RuntimeException failure) {
             throw fail(node.location(), "Node '" + node.id() + "': '" + text + "' is not a valid " + type
                     + ": " + failure.getMessage());
@@ -342,47 +466,24 @@ public final class GraphCompiler {
 
     private Spec specOf(GraphDefinition.Node node) {
         String type = node.type();
-        Spec spec = switch (type) {
-            case "Event.Construct", "Event.Destruct" -> entry(type.substring("Event.".length()), List.of());
-            case "Flow.Branch" -> branch();
-            case "Flow.Sequence" -> sequence(node);
-            case "Math.Add" -> math("+");
-            case "Math.Subtract" -> math("-");
-            case "Math.Multiply" -> math("*");
-            case "Math.Divide" -> math("/");
-            case "Math.Compare" -> compare(node);
-            case "Logic.And" -> logic("and");
-            case "Logic.Or" -> logic("or");
-            case "Logic.Not" -> not();
-            case "Text.Concat" -> concat();
-            case "Value.Literal" -> literal(node);
-            case "Param.Get" -> paramGet(node);
-            case "Param.Set" -> paramSet(node);
-            case "Widget.Set" -> widgetSet(node);
-            case "Event.Custom" -> customEntry(node);
-            case "Event.Call" -> customCall(node);
-            case "Var.Get" -> varGet(node);
-            case "Var.Set" -> varSet(node);
-            case "Flow.Delay" -> delay();
-            case "Flow.CancelDelay" -> cancelDelay(node);
-            case "Component.Create" -> componentCreate(node);
-            case "Widget.AddChild" -> widgetAddChild(node);
-            case "Widget.Clear" -> widgetClear(node);
-            case "Dispatcher.Bind" -> dispatcherBind(node);
-            case "Dispatcher.Unbind" -> dispatcherUnbind(node);
-            case "Struct.Make" -> structMake(node);
-            case "Struct.Break" -> structBreak(node);
-            case "Struct.With" -> structWith(node);
-            default -> null;
-        };
-        if (spec == null) {
-            if (type.startsWith("Event.")) spec = declaredEvent(node, type.substring("Event.".length()));
-            else if (type.startsWith("Raise.")) spec = raise(node, type.substring("Raise.".length()));
-            else if (type.startsWith("Call.")) spec = call(node, type.substring("Call.".length()));
+        NodeType found = NodeRegistry.find(BlueprintNodes.class, type).orElse(null);
+        if (found == null) throw fail(node.location(), "Unknown node type '" + type + "' on node '" + node.id() + "'.");
+        if (function != null && found.eventGraphOnly()) {
+            throw fail(node.location(), "Node '" + node.id() + "' (" + type + ") belongs to the event graph: a function "
+                    + "runs at once and has no events or delays.");
         }
-        if (spec == null) {
-            throw fail(node.location(), "Unknown node type '" + type + "' on node '" + node.id() + "'.");
+        NodeType.Resolved resolved;
+        try {
+            resolved = found.resolve(scope(node, found));
+        } catch (NodeDescriptionException failure) {
+            throw fail(node.location(), failure.getMessage());
+        } catch (IllegalArgumentException failure) {
+            throw fail(node.location(), "Node '" + node.id() + "': " + failure.getMessage());
         }
+        List<Port> ports = new ArrayList<>();
+        for (NodeType.Pin pin : resolved.pins()) ports.add(new Port(pin.id(), pin.input(), pin.type(), pin.required()));
+        Spec spec = new Spec(ports, new LinkedHashSet<>(resolved.attributes()), resolved::behavior, Map.of(),
+                resolved.entryEvent());
         for (String attribute : node.attributes().keySet()) {
             boolean pin = spec.ports().stream().anyMatch(port -> port.input() && port.id().equals(attribute));
             if (!pin && !spec.attributes().contains(attribute)) {
@@ -393,207 +494,62 @@ public final class GraphCompiler {
         return spec;
     }
 
-    // ------------------------------------------------------------------ описание типов нод
-
-    private Spec entry(String event, List<Contract.Arg> args) {
-        List<Port> ports = new ArrayList<>();
-        ports.add(new Port("then", false, EXEC, false));
-        for (Contract.Arg arg : args) ports.add(new Port(arg.name(), false, arg.type().name(), false));
-        GraphProgram.BehaviorFactory factory = runtime -> NodeBehavior.exec(context -> context.continueWith("then"));
-        return new Spec(ports, Set.of(), factory, Map.of(), event);
-    }
-
-    private Spec declaredEvent(GraphDefinition.Node node, String name) {
-        Contract.Event event = contract.event(name).orElseThrow(() -> fail(node.location(),
-                "Node '" + node.id() + "' refers to event '" + name + "' which the contract does not declare. "
-                        + "Declared: " + contract.events().stream().map(Contract.Event::name).toList() + "."));
-        return entry(name, event.args());
-    }
-
-    private Spec branch() {
-        List<Port> ports = List.of(new Port("exec", true, EXEC, false), new Port("condition", true, "bool", false),
-                new Port("true", false, EXEC, false), new Port("false", false, EXEC, false));
-        return new Spec(ports, Set.of(), runtime -> NodeBehavior.exec(
-                context -> context.continueWith(context.bool("condition") ? "true" : "false")), Map.of(), null);
-    }
-
-    private Spec sequence(GraphDefinition.Node node) {
-        int count = 2;
-        String text = node.attributes().get("Count");
-        if (text != null) {
-            try {
-                count = Integer.parseInt(text);
-            } catch (NumberFormatException failure) {
-                throw fail(node.location(), "Node '" + node.id() + "': Count must be a whole number.");
+    /**
+     * Документ, который видит нода, пока описывает себя.
+     */
+    private NodeScope scope(GraphDefinition.Node node, NodeType type) {
+        String suffix = type.family() ? node.type().substring(node.type().indexOf('.') + 1) : "";
+        return new NodeScope() {
+            @Override
+            public String nodeId() {
+                return node.id();
             }
-            if (count < 1 || count > 16)
-                throw fail(node.location(), "Node '" + node.id() + "': Count must be 1 to 16.");
-        }
-        List<Port> ports = new ArrayList<>();
-        ports.add(new Port("exec", true, EXEC, false));
-        for (int i = 0; i < count; i++) ports.add(new Port("then" + i, false, EXEC, false));
-        int outputs = count;
-        return new Spec(ports, Set.of("Count"), runtime -> NodeBehavior.exec(context -> {
-            for (int i = 0; i < outputs; i++) context.continueWith("then" + i);
-        }), Map.of(), null);
-    }
 
-    private Spec math(String operator) {
-        List<Port> ports = List.of(new Port("a", true, "float", false), new Port("b", true, "float", false),
-                new Port("result", false, "float", false));
-        return new Spec(ports, Set.of(), runtime -> NodeBehavior.pure(context -> {
-            double a = context.number("a");
-            double b = context.number("b");
-            context.output("result", switch (operator) {
-                case "+" -> a + b;
-                case "-" -> a - b;
-                case "*" -> a * b;
-                default -> b == 0.0 ? 0.0 : a / b;
-            });
-        }), Map.of(), null);
-    }
-
-    private Spec compare(GraphDefinition.Node node) {
-        String operator = node.attributes().getOrDefault("Op", "==");
-        if (!COMPARE_OPS.contains(operator)) {
-            throw fail(node.location(), "Node '" + node.id() + "': Op must be one of " + COMPARE_OPS + ".");
-        }
-        List<Port> ports = List.of(new Port("a", true, ANY, false), new Port("b", true, ANY, false),
-                new Port("result", false, "bool", false));
-        return new Spec(ports, Set.of("Op"), runtime -> NodeBehavior.pure(context -> {
-            Object a = context.input("a");
-            Object b = context.input("b");
-            context.output("result", compareValues(a, b, operator));
-        }), Map.of(), null);
-    }
-
-    private Spec logic(String operator) {
-        List<Port> ports = List.of(new Port("a", true, "bool", false), new Port("b", true, "bool", false),
-                new Port("result", false, "bool", false));
-        return new Spec(ports, Set.of(), runtime -> NodeBehavior.pure(context -> context.output("result",
-                operator.equals("and") ? context.bool("a") && context.bool("b") : context.bool("a") || context.bool("b"))),
-                Map.of(), null);
-    }
-
-    private Spec not() {
-        List<Port> ports = List.of(new Port("value", true, "bool", false), new Port("result", false, "bool", false));
-        return new Spec(ports, Set.of(), runtime -> NodeBehavior.pure(
-                context -> context.output("result", !context.bool("value"))), Map.of(), null);
-    }
-
-    private Spec concat() {
-        List<Port> ports = List.of(new Port("a", true, "string", false), new Port("b", true, "string", false),
-                new Port("result", false, "string", false));
-        return new Spec(ports, Set.of(), runtime -> NodeBehavior.pure(
-                context -> context.output("result", context.text("a") + context.text("b"))), Map.of(), null);
-    }
-
-    private Spec literal(GraphDefinition.Node node) {
-        String typeName = node.attributes().getOrDefault("ValueType", "string");
-        ParamType type;
-        try {
-            type = ParamType.parse(typeName);
-        } catch (IllegalArgumentException failure) {
-            throw fail(node.location(), "Node '" + node.id() + "': " + failure.getMessage());
-        }
-        if (!type.textual()) throw fail(node.location(), "Node '" + node.id() + "': a literal cannot be an object.");
-        String text = node.attributes().get("Value");
-        Object value;
-        try {
-            // Литерал без значения равен значению типа по умолчанию: автор ещё не задал его или только что сменил тип.
-            value = text == null ? type.defaultValue() : type.parse(text, LoadContext.DEFAULT);
-        } catch (RuntimeException failure) {
-            throw fail(node.location(), "Node '" + node.id() + "': '" + text + "' is not a valid " + type.name()
-                    + ": " + failure.getMessage());
-        }
-        List<Port> ports = List.of(new Port("value", false, type.name(), false));
-        return new Spec(ports, Set.of("ValueType", "Value"), runtime -> NodeBehavior.pure(
-                context -> context.output("value", context.node().values().get("@value"))),
-                Map.of("@value", value == null ? "" : value), null);
-    }
-
-    private Contract.Param declaredParam(GraphDefinition.Node node) {
-        String name = node.attributes().get("Name");
-        if (name == null) throw fail(node.location(), "Node '" + node.id() + "' (" + node.type() + ") requires Name.");
-        return contract.param(name).orElseThrow(() -> fail(node.location(), "Node '" + node.id()
-                + "' refers to parameter '" + name + "' which the contract does not declare. Declared: "
-                + contract.params().stream().map(Contract.Param::name).toList() + "."));
-    }
-
-    private Spec paramGet(GraphDefinition.Node node) {
-        Contract.Param param = declaredParam(node);
-        List<Port> ports = List.of(new Port("value", false, param.type().name(), false));
-        return new Spec(ports, Set.of("Name"), runtime -> NodeBehavior.pure(
-                context -> context.output("value", runtime.instance().get(param.name()))), Map.of(), null);
-    }
-
-    private Spec paramSet(GraphDefinition.Node node) {
-        Contract.Param param = declaredParam(node);
-        List<Port> ports = List.of(new Port("exec", true, EXEC, false),
-                new Port("value", true, param.type().name(), true), new Port("then", false, EXEC, false));
-        return new Spec(ports, Set.of("Name"), runtime -> NodeBehavior.exec(context -> {
-            Object value = context.input("value");
-            if (value instanceof String text && param.type().textual() && param.type() != ParamType.STRING) {
-                value = param.type().parse(text, LoadContext.DEFAULT);
+            @Override
+            public String type() {
+                return node.type();
             }
-            runtime.instance().set(param.name(), value);
-            context.continueWith("then");
-        }), Map.of(), null);
-    }
 
-    private Spec raise(GraphDefinition.Node node, String name) {
-        Contract.Event event = contract.event(name).orElseThrow(() -> fail(node.location(),
-                "Node '" + node.id() + "' raises event '" + name + "' which the contract does not declare."));
-        List<Port> ports = new ArrayList<>();
-        ports.add(new Port("exec", true, EXEC, false));
-        for (Contract.Arg arg : event.args()) ports.add(new Port(arg.name(), true, arg.type().name(), false));
-        ports.add(new Port("then", false, EXEC, false));
-        boolean outgoing = event.direction() == Contract.Direction.OUT;
-        return new Spec(ports, Set.of(), runtime -> NodeBehavior.exec(context -> {
-            Map<String, Object> values = new LinkedHashMap<>();
-            for (Contract.Arg arg : event.args()) values.put(arg.name(), context.input(arg.name()));
-            // Входящее событие граф ставит в очередь самому себе: сработает его нода On, как при вызове снаружи.
-            if (outgoing) runtime.instance().emit(name, Args.of(values));
-            else runtime.instance().send(name, Args.of(values));
-            context.continueWith("then");
-        }), Map.of(), null);
-    }
-
-    private Spec call(GraphDefinition.Node node, String functionName) {
-        GraphFunction function = GraphFunctions.find(functionName).orElseThrow(() -> fail(node.location(),
-                "Node '" + node.id() + "' calls function '" + functionName + "' which is not registered. Registered: "
-                        + GraphFunctions.all().stream().map(GraphFunction::name).toList() + "."));
-        List<Port> ports = new ArrayList<>();
-        if (!function.pure()) ports.add(new Port("exec", true, EXEC, false));
-        for (GraphFunction.Param param : function.params())
-            ports.add(new Port(param.name(), true, param.type().name(), true));
-        if (function.returns() != null) ports.add(new Port("result", false, function.returns().name(), false));
-        if (!function.pure()) ports.add(new Port("then", false, EXEC, false));
-        return new Spec(ports, Set.of(), runtime -> {
-            if (function.pure()) {
-                return NodeBehavior.pure(context -> context.output("result", invoke(function, context.node(), context::input)));
+            @Override
+            public String suffix() {
+                return suffix;
             }
-            return NodeBehavior.exec(context -> {
-                Object result = invoke(function, context.node(), context::input);
-                if (function.returns() != null) context.output("result", result);
-                context.continueWith("then");
-            });
-        }, Map.of(), null);
-    }
 
-    private Spec widgetSet(GraphDefinition.Node node) {
-        String target = node.attributes().get("Target");
-        String property = node.attributes().get("Property");
-        if (target == null || target.isEmpty())
-            throw fail(node.location(), "Node '" + node.id() + "' requires Target.");
-        if (property == null || property.isEmpty())
-            throw fail(node.location(), "Node '" + node.id() + "' requires Property.");
-        List<Port> ports = List.of(new Port("exec", true, EXEC, false), new Port("value", true, ANY, true),
-                new Port("then", false, EXEC, false));
-        return new Spec(ports, Set.of("Target", "Property"), runtime -> NodeBehavior.exec(context -> {
-            runtime.setWidgetProperty(target, property, context.input("value"));
-            context.continueWith("then");
-        }), Map.of(), null);
+            @Override
+            public Map<String, String> attributes() {
+                return node.attributes();
+            }
+
+            @Override
+            public Contract contract() {
+                return contract;
+            }
+
+            @Override
+            public FunctionDefinition function() {
+                return function;
+            }
+
+            @Override
+            public boolean complete() {
+                return complete;
+            }
+
+            @Override
+            public String wired(String pin) {
+                return GraphCompiler.this.wired(node, pin);
+            }
+
+            @Override
+            public Map<String, GraphProgram.CustomEvent> customEvents() {
+                return Collections.unmodifiableMap(customEvents);
+            }
+
+            @Override
+            public Optional<GraphDefinition.Node> node(String id) {
+                return Optional.ofNullable(allNodes.get(id));
+            }
+        };
     }
 
     private void collectCustomEvents(GraphDefinition graph) {
@@ -604,258 +560,37 @@ public final class GraphCompiler {
             if (contract.event(name).isPresent()) {
                 throw fail(node.location(), "Custom event '" + name + "' clashes with an event of the contract.");
             }
-            GraphProgram.CustomEvent event = new GraphProgram.CustomEvent(node.id(), name, parseArgs(node));
+            List<Contract.Arg> args;
+            try {
+                args = DocumentNodes.parseArgs(node.id(), node.attributes().get("Args"));
+            } catch (NodeDescriptionException failure) {
+                throw fail(node.location(), failure.getMessage());
+            }
+            GraphProgram.CustomEvent event = new GraphProgram.CustomEvent(node.id(), name, args);
             if (customEvents.putIfAbsent(name, event) != null) {
                 throw fail(node.location(), "Custom event '" + name + "' is declared twice.");
             }
         }
     }
 
-    private List<Contract.Arg> parseArgs(GraphDefinition.Node node) {
-        String text = node.attributes().get("Args");
-        if (text == null || text.isBlank()) return List.of();
-        List<Contract.Arg> args = new ArrayList<>();
-        Set<String> seen = new LinkedHashSet<>();
-        for (String part : text.split(",")) {
-            String trimmed = part.trim();
-            int colon = trimmed.indexOf(':');
-            String[] pieces = colon < 0 ? new String[]{trimmed}
-                    : new String[]{trimmed.substring(0, colon), trimmed.substring(colon + 1)};
-            if (pieces.length != 2 || pieces[0].trim().isEmpty() || pieces[1].trim().isEmpty()) {
-                throw fail(node.location(), "Node '" + node.id() + "': argument '" + part.trim()
-                        + "' must look like name:type.");
-            }
-            String name = pieces[0].trim();
-            if (name.equals("sender") || name.equals("then") || !seen.add(name)) {
-                throw fail(node.location(), "Node '" + node.id() + "': argument name '" + name
-                        + "' is reserved or repeated.");
-            }
-            try {
-                args.add(new Contract.Arg(name, ParamType.parse(pieces[1])));
-            } catch (IllegalArgumentException failure) {
-                throw fail(node.location(), "Node '" + node.id() + "': " + failure.getMessage());
-            }
+    private void requireEntry(GraphDefinition graph) {
+        long entries = graph.nodes().stream().filter(node -> node.type().equals(FunctionDefinition.ENTRY)).count();
+        if (entries != 1) {
+            throw fail(function.location(), "Function '" + function.name() + "' must have exactly one "
+                    + FunctionDefinition.ENTRY + " node, found " + entries + ".");
         }
-        return args;
-    }
-
-    private Spec customEntry(GraphDefinition.Node node) {
-        GraphProgram.CustomEvent event = customEvents.get(node.attributes().get("Name"));
-        List<Port> ports = new ArrayList<>();
-        ports.add(new Port("then", false, EXEC, false));
-        for (Contract.Arg arg : event.args()) ports.add(new Port(arg.name(), false, arg.type().name(), false));
-        ports.add(new Port("sender", false, COMPONENT, false));
-        return new Spec(ports, Set.of("Name", "Args"),
-                runtime -> NodeBehavior.exec(context -> context.continueWith("then")), Map.of(), null);
-    }
-
-    private Spec customCall(GraphDefinition.Node node) {
-        String name = node.attributes().get("Name");
-        if (name == null || name.isEmpty()) throw fail(node.location(), "Node '" + node.id() + "' requires Name.");
-        GraphProgram.CustomEvent event = customEvents.get(name);
-        if (event == null) {
-            throw fail(node.location(), "Node '" + node.id() + "' calls custom event '" + name
-                    + "' which the graph does not declare. Declared: " + customEvents.keySet() + ".");
-        }
-        List<Port> ports = new ArrayList<>();
-        ports.add(new Port("exec", true, EXEC, false));
-        for (Contract.Arg arg : event.args()) ports.add(new Port(arg.name(), true, arg.type().name(), false));
-        ports.add(new Port("then", false, EXEC, false));
-        return new Spec(ports, Set.of("Name"), runtime -> NodeBehavior.exec(context -> {
-            Map<String, Object> values = new LinkedHashMap<>();
-            for (Contract.Arg arg : event.args()) values.put(arg.name(), context.input(arg.name()));
-            runtime.callCustom(name, Args.of(values), null);
-            context.continueWith("then");
-        }), Map.of(), null);
-    }
-
-    // ------------------------------------------------------------------ пользовательские события
-
-    private Contract.Param declaredVar(GraphDefinition.Node node) {
-        String name = node.attributes().get("Name");
-        if (name == null) throw fail(node.location(), "Node '" + node.id() + "' (" + node.type() + ") requires Name.");
-        return contract.var(name).orElseThrow(() -> fail(node.location(), "Node '" + node.id()
-                + "' refers to variable '" + name + "' which the contract does not declare. Declared: "
-                + contract.vars().stream().map(Contract.Param::name).toList() + "."));
-    }
-
-    private Spec varGet(GraphDefinition.Node node) {
-        Contract.Param variable = declaredVar(node);
-        List<Port> ports = List.of(new Port("value", false, variable.type().name(), false));
-        return new Spec(ports, Set.of("Name"), runtime -> NodeBehavior.pure(
-                context -> context.output("value", runtime.variable(variable.name()))), Map.of(), null);
-    }
-
-    private Spec varSet(GraphDefinition.Node node) {
-        Contract.Param variable = declaredVar(node);
-        List<Port> ports = List.of(new Port("exec", true, EXEC, false),
-                new Port("value", true, variable.type().name(), true), new Port("then", false, EXEC, false));
-        return new Spec(ports, Set.of("Name"), runtime -> NodeBehavior.exec(context -> {
-            runtime.setVariable(variable.name(), context.input("value"));
-            context.continueWith("then");
-        }), Map.of(), null);
-    }
-
-    private Spec delay() {
-        List<Port> ports = List.of(new Port("exec", true, EXEC, false), new Port("seconds", true, "float", false),
-                new Port("then", false, EXEC, false));
-        return new Spec(ports, Set.of(), runtime -> NodeBehavior.exec(
-                context -> runtime.schedule(context.node().id(), context.number("seconds"))), Map.of(), null);
-    }
-
-    // ------------------------------------------------------------------ переменные
-
-    private Spec cancelDelay(GraphDefinition.Node node) {
-        String target = node.attributes().get("Target");
-        GraphDefinition.Node delay = target == null ? null : allNodes.get(target);
-        if (delay == null || !delay.type().equals("Flow.Delay")) {
-            throw fail(node.location(), "Node '" + node.id() + "': Target must be the id of a Flow.Delay node.");
-        }
-        List<Port> ports = List.of(new Port("exec", true, EXEC, false), new Port("then", false, EXEC, false));
-        return new Spec(ports, Set.of("Target"), runtime -> NodeBehavior.exec(context -> {
-            runtime.cancel(target);
-            context.continueWith("then");
-        }), Map.of(), null);
-    }
-
-    private Spec componentCreate(GraphDefinition.Node node) {
-        String id = node.attributes().get("Component");
-        if (id == null || id.isEmpty()) throw fail(node.location(), "Node '" + node.id() + "' requires Component.");
-        Contract created = Components.find(id).orElseThrow(() -> fail(node.location(), "Node '" + node.id()
-                        + "' creates component '" + id + "' which is not registered. Registered: " + Components.ids() + "."))
-                .contract();
-        List<Port> ports = new ArrayList<>();
-        ports.add(new Port("exec", true, EXEC, false));
-        for (Contract.Param param : created.params())
-            ports.add(new Port(param.name(), true, param.type().name(), false));
-        ports.add(new Port("instance", false, COMPONENT, false));
-        ports.add(new Port("then", false, EXEC, false));
-        return new Spec(ports, Set.of("Component"), runtime -> NodeBehavior.exec(context -> {
-            Map<String, Object> values = new LinkedHashMap<>();
-            for (Contract.Param param : created.params()) {
-                Object value = context.input(param.name());
-                if (value != null) values.put(param.name(), value);
-            }
-            context.output("instance", runtime.create(id, Args.of(values)));
-            context.continueWith("then");
-        }), Map.of(), null);
-    }
-
-    private Spec widgetAddChild(GraphDefinition.Node node) {
-        String target = requiredAttribute(node, "Target");
-        List<Port> ports = List.of(new Port("exec", true, EXEC, false), new Port("child", true, COMPONENT, true),
-                new Port("then", false, EXEC, false));
-        return new Spec(ports, Set.of("Target"), runtime -> NodeBehavior.exec(context -> {
-            runtime.addChild(target, context.input("child"));
-            context.continueWith("then");
-        }), Map.of(), null);
-    }
-
-    // ------------------------------------------------------------------ время
-
-    private Spec widgetClear(GraphDefinition.Node node) {
-        String target = requiredAttribute(node, "Target");
-        List<Port> ports = List.of(new Port("exec", true, EXEC, false), new Port("then", false, EXEC, false));
-        return new Spec(ports, Set.of("Target"), runtime -> NodeBehavior.exec(context -> {
-            runtime.clearChildren(target);
-            context.continueWith("then");
-        }), Map.of(), null);
-    }
-
-    private Spec dispatcherBind(GraphDefinition.Node node) {
-        String event = requiredAttribute(node, "Event");
-        String handler = requiredAttribute(node, "Handler");
-        if (!customEvents.containsKey(handler)) {
-            throw fail(node.location(), "Node '" + node.id() + "': Handler '" + handler
-                    + "' is not a custom event of this graph. Declared: " + customEvents.keySet() + ".");
-        }
-        List<Port> ports = List.of(new Port("exec", true, EXEC, false), new Port("target", true, COMPONENT, true),
-                new Port("then", false, EXEC, false));
-        return new Spec(ports, Set.of("Event", "Handler"), runtime -> NodeBehavior.exec(context -> {
-            runtime.bind(context.input("target"), event, handler);
-            context.continueWith("then");
-        }), Map.of(), null);
-    }
-
-    // ------------------------------------------------------------------ компоненты и диспетчеры
-
-    private Spec dispatcherUnbind(GraphDefinition.Node node) {
-        String event = requiredAttribute(node, "Event");
-        List<Port> ports = List.of(new Port("exec", true, EXEC, false), new Port("target", true, COMPONENT, true),
-                new Port("then", false, EXEC, false));
-        return new Spec(ports, Set.of("Event"), runtime -> NodeBehavior.exec(context -> {
-            runtime.unbind(context.input("target"), event);
-            context.continueWith("then");
-        }), Map.of(), null);
-    }
-
-    private StructType declaredStruct(GraphDefinition.Node node) {
-        String name = requiredAttribute(node, "Struct");
-        return Structs.find(name).orElseThrow(() -> fail(node.location(), "Node '" + node.id()
-                + "' uses struct '" + name + "' which is not registered. Registered: " + Structs.names() + "."));
-    }
-
-    private Spec structMake(GraphDefinition.Node node) {
-        StructType struct = declaredStruct(node);
-        List<Port> ports = new ArrayList<>();
-        for (StructType.Field field : struct.fields())
-            ports.add(new Port(field.name(), true, field.type().name(), false));
-        ports.add(new Port("value", false, struct.paramType().name(), false));
-        return new Spec(ports, Set.of("Struct"), runtime -> NodeBehavior.pure(context -> {
-            Map<String, Object> values = new LinkedHashMap<>();
-            for (StructType.Field field : struct.fields()) {
-                Object value = context.input(field.name());
-                if (value != null) values.put(field.name(), value);
-            }
-            context.output("value", struct.create(Args.of(values)));
-        }), Map.of(), null);
-    }
-
-    private Spec structBreak(GraphDefinition.Node node) {
-        StructType struct = declaredStruct(node);
-        List<Port> ports = new ArrayList<>();
-        ports.add(new Port("value", true, struct.paramType().name(), true));
-        for (StructType.Field field : struct.fields())
-            ports.add(new Port(field.name(), false, field.type().name(), false));
-        return new Spec(ports, Set.of("Struct"), runtime -> NodeBehavior.pure(context -> {
-            Object value = context.input("value");
-            for (StructType.Field field : struct.fields())
-                context.output(field.name(), struct.read(value, field.name()));
-        }), Map.of(), null);
-    }
-
-    private Spec structWith(GraphDefinition.Node node) {
-        StructType struct = declaredStruct(node);
-        String fieldName = requiredAttribute(node, "Field");
-        StructType.Field field = struct.field(fieldName).orElseThrow(() -> fail(node.location(), "Node '" + node.id()
-                + "': struct " + struct.name() + " has no field '" + fieldName + "'. Fields: "
-                + struct.fields().stream().map(StructType.Field::name).toList() + "."));
-        List<Port> ports = List.of(new Port("value", true, struct.paramType().name(), true),
-                new Port("newValue", true, field.type().name(), false),
-                new Port("result", false, struct.paramType().name(), false));
-        return new Spec(ports, Set.of("Struct", "Field"), runtime -> NodeBehavior.pure(context -> context.output("result",
-                struct.with(context.input("value"), fieldName, context.input("newValue")))), Map.of(), null);
-    }
-
-    // ------------------------------------------------------------------ структуры
-
-    private String requiredAttribute(GraphDefinition.Node node, String name) {
-        String value = node.attributes().get(name);
-        if (value == null || value.isEmpty()) {
-            throw fail(node.location(), "Node '" + node.id() + "' (" + node.type() + ") requires " + name + ".");
-        }
-        return value;
     }
 
     private XamlLoadException fail(SourceLocation at, String message) {
-        return new XamlLoadException("Component '" + component + "' graph: " + message, at, null);
+        return new XamlLoadException("Component '" + component + "' " + (function == null ? "graph: "
+                : "function '" + function.name() + "': ") + message, at, null);
     }
 
-    private record Port(String id, boolean input, String type, boolean required) {
+    record Port(String id, boolean input, String type, boolean required) {
     }
 
-    private record Spec(List<Port> ports, Set<String> attributes, GraphProgram.BehaviorFactory factory,
-                        Map<String, Object> constants, String entryEvent) {
+    record Spec(List<Port> ports, Set<String> attributes, GraphProgram.BehaviorFactory factory,
+                Map<String, Object> constants, String entryEvent) {
     }
 
     /**
@@ -884,7 +619,7 @@ public final class GraphCompiler {
     public record Shape(List<Pin> pins, Set<String> attributes) {
         public Shape {
             pins = List.copyOf(pins);
-            attributes = Set.copyOf(attributes);
+            attributes = Collections.unmodifiableSet(new LinkedHashSet<>(attributes)); // порядок полей ноды
         }
     }
 }

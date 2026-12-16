@@ -6,6 +6,8 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
 
 import java.util.Arrays;
+import java.util.function.BiFunction;
+import java.util.function.Function;
 
 /**
  * Compiled runtime player for a {@link Storyboard}.
@@ -49,18 +51,41 @@ public final class StoryboardPlayer implements PlayableAnimation {
     public StoryboardPlayer(Storyboard storyboard,
                             NamedWidgetRegistry widgets,
                             PropertyPathResolver paths) {
+        this(storyboard, targets(widgets), accessors(paths));
+    }
+
+    /**
+     * Creates a player whose tracks find their widgets and accessors through the caller. Use it when widgets are not
+     * looked up by id in one tree, or when the meaning of a property path depends on the widget.
+     *
+     * @param storyboard the tracks to play
+     * @param targets    finds the widget of a track by its target name
+     * @param accessors  finds the accessor of a track for the found widget
+     */
+    public StoryboardPlayer(Storyboard storyboard,
+                            Function<String, ? extends Widget> targets,
+                            BiFunction<PropertyTrack<?>, Widget, PropertyAccessor<?>> accessors) {
         if (storyboard == null) throw new IllegalArgumentException("Storyboard не должен быть null.");
-        if (widgets == null) throw new IllegalArgumentException("NamedWidgetRegistry не должен быть null.");
-        PropertyPathResolver resolver = paths == null ? PropertyPathResolver.builtIns() : paths;
         this.storyboard = storyboard;
         this.durationSeconds = storyboard.durationSeconds();
         for (PropertyTrack<?> track : storyboard.tracks()) {
-            Widget target = widgets.require(track.targetName());
-            tracks.add(compile(track, target, resolver));
+            Widget target = targets.apply(track.targetName());
+            tracks.add(compile(track, target, accessors.apply(track, target)));
         }
         applyAt(0.0f);
         finished = durationSeconds <= 0.0f;
         playing = !finished;
+    }
+
+    private static Function<String, Widget> targets(NamedWidgetRegistry widgets) {
+        if (widgets == null) throw new IllegalArgumentException("NamedWidgetRegistry не должен быть null.");
+        return widgets::require;
+    }
+
+    private static BiFunction<PropertyTrack<?>, Widget, PropertyAccessor<?>> accessors(PropertyPathResolver paths) {
+        PropertyPathResolver resolver = paths == null ? PropertyPathResolver.builtIns() : paths;
+        return (track, widget) -> track.primitiveFloat() ? resolver.requireFloat(track.propertyPath())
+                : resolver.resolve(track.propertyPath());
     }
 
     /**
@@ -72,13 +97,12 @@ public final class StoryboardPlayer implements PlayableAnimation {
 
     private static CompiledTrack compile(PropertyTrack<?> track,
                                          Widget target,
-                                         PropertyPathResolver resolver) {
-        if (track.primitiveFloat()) {
-            return compileFloat(track, target, resolver.requireFloat(track.propertyPath()));
-        }
-        PropertyAccessor<?> accessor = resolver.resolve(track.propertyPath());
+                                         PropertyAccessor<?> accessor) {
         if (accessor == null) {
             throw new IllegalArgumentException("Неизвестный storyboard property path: " + track.propertyPath());
+        }
+        if (track.primitiveFloat() && accessor instanceof FloatPropertyAccessor floats) {
+            return compileFloat(track, target, floats);
         }
         return compileGeneric(track, target, accessor);
     }

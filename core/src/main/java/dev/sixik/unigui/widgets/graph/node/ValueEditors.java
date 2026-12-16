@@ -420,7 +420,7 @@ public final class ValueEditors {
             StringBuilder text = new StringBuilder();
             for (int i = 0; i < fields.length; i++) {
                 if (i > 0) text.append(' ');
-                text.append(Double.toString(fields[i].value()));
+                text.append(fields[i].value());
             }
             return text.toString();
         }

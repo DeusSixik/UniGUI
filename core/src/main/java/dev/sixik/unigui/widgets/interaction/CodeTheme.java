@@ -16,7 +16,9 @@ import java.util.Objects;
  * стилей ({@code code.token.*}) поверх {@link #DARK}.</p>
  */
 public final class CodeTheme {
-    /** Тёмная тема по умолчанию; цвета разметки совпадают с прежней подсветкой XAML. */
+    /**
+     * Тёмная тема по умолчанию; цвета разметки совпадают с прежней подсветкой XAML.
+     */
     public static final CodeTheme DARK = new CodeTheme(Map.of())
             .with(TokenKind.KEYWORD, rgb(0.78f, 0.56f, 1.0f))
             .with(TokenKind.STRING, rgb(0.56f, 0.86f, 0.52f))
@@ -38,9 +40,15 @@ public final class CodeTheme {
         this.colors = colors;
     }
 
-    /** @return тема без цветов: всё рисуется цветом текста */
+    /**
+     * @return тема без цветов: всё рисуется цветом текста
+     */
     public static CodeTheme empty() {
         return new CodeTheme(Map.of());
+    }
+
+    private static ColorView rgb(float r, float g, float b) {
+        return new Snapshot(r, g, b, 1.0f);
     }
 
     /**
@@ -74,16 +82,11 @@ public final class CodeTheme {
         return null;
     }
 
-    /** @return заданные цвета по видам */
+    /**
+     * @return заданные цвета по видам
+     */
     public Map<String, ColorView> colors() {
         return colors;
-    }
-
-    private static ColorView rgb(float r, float g, float b) {
-        return new Snapshot(r, g, b, 1.0f);
-    }
-
-    private record Snapshot(float r, float g, float b, float a) implements ColorView {
     }
 
     @Override
@@ -104,5 +107,8 @@ public final class CodeTheme {
     @Override
     public int hashCode() {
         return colors.keySet().hashCode();
+    }
+
+    private record Snapshot(float r, float g, float b, float a) implements ColorView {
     }
 }

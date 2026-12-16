@@ -277,7 +277,7 @@ class NodePaletteTest {
 
         palette.handle(new ScrollEvent(palette, 20.0f, 20.0f, 5.0f, 5.0f, 0.0f, -1.0f, 0));
 
-        assertEquals(1, palette.model().windowStart());
+        assertEquals(3, palette.model().windowStart());
         assertEquals(0, palette.model().selectedIndex());
         palette.handle(new ScrollEvent(palette, 20.0f, 20.0f, 5.0f, 5.0f, 0.0f, 1.0f, 0));
         assertEquals(0, palette.model().windowStart());
@@ -611,5 +611,33 @@ class NodePaletteTest {
         List<String> idsOfNodes = new ArrayList<>();
         graph.items().forEach(item -> idsOfNodes.add(item.id()));
         assertEquals(2, idsOfNodes.stream().distinct().count());
+    }
+
+    @Test
+    void theScrollBarFollowsTheListAndMovesIt() {
+        for (int i = 0; i < 20; i++) {
+            graph.nodeTypes().register(NodeType.of("extra" + i, "Extra " + i, "Extra", NodeGraphItem::new));
+        }
+        palette.expandAll(true);
+        var bar = palette.scrollBar();
+        int hidden = palette.model().entries().size() - palette.model().maxVisible();
+        assertTrue(hidden > 0);
+        assertEquals(dev.sixik.unigui.api.widget.Visibility.VISIBLE, bar.visibility());
+        assertEquals(hidden, bar.max());
+        bar.value(hidden);
+        assertEquals(hidden, palette.model().windowStart());
+    }
+
+    @Test
+    void theContextToggleShowsTheWholeCatalogAndTheSearchKeepsTheTree() {
+        palette.blueprintLook().contextSensitive(type -> false).expandAll(true);
+        assertEquals(0, palette.model().entries().size());
+        palette.contextToggle().checked(false);
+        assertTrue(palette.model().entries().size() > 0);
+        NodeType any = palette.model().results().get(0);
+        palette.model().query(any.title());
+        assertTrue(palette.model().entries().get(0) instanceof NodePaletteModel.CategoryEntry, "results stay in their groups");
+        assertTrue(palette.model().entries().get(palette.model().selectedIndex()) instanceof NodePaletteModel.NodeEntry,
+                "the best match is ready for Enter");
     }
 }

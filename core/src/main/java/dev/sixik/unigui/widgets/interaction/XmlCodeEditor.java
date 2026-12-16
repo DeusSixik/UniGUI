@@ -1,24 +1,20 @@
 package dev.sixik.unigui.widgets.interaction;
 
-import dev.sixik.unigui.xaml.XamlProperty;
-import dev.sixik.unigui.xaml.XamlWidget;
-import dev.sixik.unigui.xaml.UiDiagnostic;
-import dev.sixik.unigui.xaml.Xaml;
+import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.xaml.*;
+import dev.sixik.unigui.xaml.edit.ResourceCatalog;
 import dev.sixik.unigui.xaml.format.UiFormat;
 import dev.sixik.unigui.xaml.format.XamlFormat;
 import dev.sixik.unigui.xaml.load.DocumentValidator;
 import dev.sixik.unigui.xaml.schema.Schema;
+import dev.sixik.unigui.xaml.text.XamlAssist;
+import dev.sixik.unigui.xaml.text.XamlText;
 
 import java.util.List;
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiSection;
 
-/** XML-aware code editor shell for the widget editor code view. */
+/**
+ * XML-aware code editor shell for the widget editor code view.
+ */
 @AiDoc(
         summary = "Specialized XML and UI layout code editor with schema validation, formatting, and tag autocompletion.",
         purpose = "Provides specialized tooling for authoring UniGUI XML layout files with instant error checking and formatting.",
@@ -51,14 +47,19 @@ public class XmlCodeEditor extends CodeEditor {
 
     private Schema schema = Xaml.defaultSchema();
     private DocumentValidator.Result lastResult;
-    /** Проверка по текущей схеме; ставится вместе с языком XAML и запускается автоматически после паузы. */
+    /**
+     * Последний разобранный документ: по нему подсказываются пины нод, пока текст не закончен.
+     */
+    private volatile UiDocument parsed;
+    /**
+     * Проверка по текущей схеме; ставится вместе с языком XAML и запускается автоматически после паузы.
+     */
     private final CodeValidator schemaValidator = context -> {
-        List<UiDiagnostic> found = new DocumentValidator(schema).validate(context.text()).diagnostics();
-        return found.stream()
-                .map(diagnostic -> new CodeDiagnostic(Severity.ERROR, diagnostic.line(), diagnostic.column(),
-                        diagnostic.message()))
-                .toList();
+        DocumentValidator.Result result = new DocumentValidator(schema()).validate(context.text());
+        if (result.document() != null) parsed = result.document();
+        return XamlAssist.locate(context.text(), result.diagnostics());
     };
+    private final XamlAssist assist = new XamlAssist(this::schema, () -> parsed, () -> ResourceCatalog.NONE);
 
     public XmlCodeEditor() {
         languagePreset(CodeLanguagePreset.XAML);
@@ -71,15 +72,49 @@ public class XmlCodeEditor extends CodeEditor {
         placeholder("<VBox>...</VBox>");
     }
 
-    /** Язык XAML здесь ещё и проверяет документ по {@link #schema()}. */
+    /**
+     * Язык XAML здесь ещё и проверяет документ по {@link #schema()}.
+     */
     @Override
     CodeEditor applyLanguage(CodeLanguage language, String id, CodeTokenizer tokenizer) {
         super.applyLanguage(language, id, tokenizer);
-        if (language == CodeLanguages.XAML && schemaValidator != null) validator(schemaValidator);
+        if (language == CodeLanguages.XAML && schemaValidator != null) {
+            validator(schemaValidator);
+            assist(assist);
+        }
         return this;
     }
 
-    /** @return проверка по схеме, которую редактор ставит для языка XAML */
+    /**
+     * Меняет источник подсказок, описаний и исправлений, например на знающий ресурсы проекта.
+     *
+     * @param next помощь при наборе
+     * @return этот редактор
+     */
+    public XmlCodeEditor assist(XamlAssist next) {
+        completionProvider(next).hoverProvider(next).actionProvider(next);
+        return this;
+    }
+
+    /**
+     * Дописывает закрывающий тег: после {@code >} — за кареткой, после {@code </} — перед ней.
+     *
+     * @param typed набранный символ
+     */
+    @Override
+    protected void typeText(String typed) {
+        super.typeText(typed);
+        if (!autoClosePairs() || !typed.equals(">") && !typed.equals("/")) return;
+        int cursor = cursorIndex();
+        String closing = XamlText.scan(text()).closingAt(cursor);
+        if (closing.isEmpty()) return;
+        replaceRange(cursor, cursor, closing);
+        if (typed.equals(">")) editorModel().cursorIndex(cursor);
+    }
+
+    /**
+     * @return проверка по схеме, которую редактор ставит для языка XAML
+     */
     public CodeValidator schemaValidator() {
         return schemaValidator;
     }
@@ -103,7 +138,9 @@ public class XmlCodeEditor extends CodeEditor {
         return this;
     }
 
-    /** @return реестр типов, по которому проверяется документ */
+    /**
+     * @return реестр типов, по которому проверяется документ
+     */
     public Schema schema() {
         return schema;
     }
@@ -119,7 +156,9 @@ public class XmlCodeEditor extends CodeEditor {
         return this;
     }
 
-    /** @return результат последней проверки или {@code null}, если она ещё не выполнялась */
+    /**
+     * @return результат последней проверки или {@code null}, если она ещё не выполнялась
+     */
     public DocumentValidator.Result lastResult() {
         return lastResult;
     }
@@ -149,13 +188,7 @@ public class XmlCodeEditor extends CodeEditor {
             clearDiagnostics();
             return this;
         }
-        this.diagnostics(diagnostics.stream()
-                .map(diagnostic -> new Diagnostic(
-                        Severity.ERROR,
-                        diagnostic.line(),
-                        diagnostic.column(),
-                        diagnostic.message()))
-                .toList());
+        codeDiagnostics(XamlAssist.locate(text(), diagnostics));
         return this;
     }
 }

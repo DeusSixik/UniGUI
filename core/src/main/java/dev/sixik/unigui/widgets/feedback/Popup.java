@@ -4,7 +4,7 @@ package dev.sixik.unigui.widgets.feedback;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.layout.*;
-import dev.sixik.unigui.api.layout.v3.LayoutNodeId;
+import dev.sixik.unigui.api.layout.LayoutNodeId;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.RenderContext;
@@ -12,7 +12,7 @@ import dev.sixik.unigui.api.style.Style;
 import dev.sixik.unigui.api.widget.RenderedBoundsMapper;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.impl.layout.v3.OverlayLayoutResolver;
+import dev.sixik.unigui.impl.layout.engine.OverlayLayoutResolver;
 import dev.sixik.unigui.widgets.WidgetStyles;
 import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.containers.StackPanel;
@@ -359,7 +359,7 @@ public final class Popup extends Box implements OverlayHostAware {
         applyQueuedMutations();
         float width = desiredSize().width();
         float height = desiredSize().height();
-        MutableRect placed = resolveV3Placement(bounds, width, height);
+        MutableRect placed = resolveLayoutPlacement(bounds, width, height);
         float x = placed.x();
         float y = placed.y();
         width = placed.width();
@@ -375,7 +375,7 @@ public final class Popup extends Box implements OverlayHostAware {
         }
     }
 
-    private MutableRect resolveV3Placement(RectView hostBounds, float width, float height) {
+    private MutableRect resolveLayoutPlacement(RectView hostBounds, float width, float height) {
         RectView anchorBounds = renderedAnchorBounds();
         if (placement == Placement.ABOVE) {
             return placeAbove(hostBounds, anchorBounds, width, height);

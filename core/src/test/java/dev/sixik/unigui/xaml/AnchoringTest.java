@@ -40,8 +40,10 @@ final class AnchoringTest {
         assertEquals(1, session.undoCount(), "setting an anchor is one step");
 
         assertTrue(Anchoring.move(session, child(session), 10.0f, 6.0f));
-        assertEquals("10 -6 -2 4", child(session).attributeText("margin", ""),
-                "end moves the right margin, center shifts top and bottom against each other");
+        assertEquals("16 0 4 4", child(session).attributeText("margin", ""),
+                "end moves the right margin up to the edge, center gives the whole shift to one side");
+        assertTrue(Anchoring.move(session, child(session), 0.0f, -8.0f));
+        assertEquals("4 0 8 4", child(session).attributeText("margin", ""));
     }
 
     @Test

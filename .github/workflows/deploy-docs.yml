@@ -40,7 +40,7 @@ jobs:
         shell: bash
         run: |
           chmod +x gradlew
-          ./gradlew :1.20.1:common:generateWiki --no-daemon
+          ./gradlew :minecraft:1.20.1:common:generateWiki --no-daemon
 
       - name: Set up Python
         uses: actions/setup-python@v5

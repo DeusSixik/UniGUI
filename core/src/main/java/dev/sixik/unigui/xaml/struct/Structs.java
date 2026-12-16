@@ -1,5 +1,7 @@
 package dev.sixik.unigui.xaml.struct;
 
+import dev.sixik.unigui.xaml.component.Library;
+
 import java.util.*;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -75,6 +77,9 @@ public final class Structs {
      * @return структура или пусто
      */
     public static synchronized Optional<StructType> find(String name) {
+        Library library = Library.current();
+        Optional<StructType> own = library == null ? Optional.empty() : library.struct(name);
+        if (own.isPresent()) return own;
         return Optional.ofNullable(BY_NAME.get(name));
     }
 
@@ -100,7 +105,10 @@ public final class Structs {
      * @return имена зарегистрированных структур
      */
     public static synchronized List<String> names() {
-        return new ArrayList<>(BY_NAME.keySet());
+        java.util.Set<String> names = new java.util.LinkedHashSet<>(BY_NAME.keySet());
+        Library library = Library.current();
+        if (library != null) names.addAll(library.structs());
+        return new ArrayList<>(names);
     }
 
     /**

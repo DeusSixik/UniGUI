@@ -1,5 +1,7 @@
 package dev.sixik.unigui.api.backend;
 
+import dev.sixik.unigui.api.input.ClipboardService;
+
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -29,6 +31,16 @@ public final class UniGuiRuntime {
             throw new IllegalStateException("UniGUI backend has not been installed by the client runtime");
         }
         return current;
+    }
+
+    /**
+     * Returns the clipboard of the installed backend.
+     *
+     * @return system clipboard or {@code null} without a backend or if it has no clipboard
+     */
+    public static ClipboardService clipboard() {
+        UniGuiBackend current = backend;
+        return current == null ? null : current.clipboard();
     }
 
     /**

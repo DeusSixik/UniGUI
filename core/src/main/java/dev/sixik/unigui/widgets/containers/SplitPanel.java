@@ -1,15 +1,7 @@
 package dev.sixik.unigui.widgets.containers;
 
-import dev.sixik.unigui.api.docs.AiDoc;
-import dev.sixik.unigui.api.docs.WikiMethod;
-import dev.sixik.unigui.api.docs.WikiParameter;
-import dev.sixik.unigui.api.docs.WikiReturn;
-import dev.sixik.unigui.api.docs.WikiExample;
-import dev.sixik.unigui.api.docs.WikiLink;
-import dev.sixik.unigui.api.docs.WikiPage;
-import dev.sixik.unigui.api.docs.WikiSection;
-
 import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.layout.LayoutSize;
 import dev.sixik.unigui.api.math.MutableRect;
@@ -17,10 +9,10 @@ import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.impl.layout.engine.SplitLayoutAdapter;
+import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
-import dev.sixik.unigui.impl.layout.v3.LayoutV3SplitAdapter;
-import dev.sixik.unigui.widgets.core.Orientation;
 
 /**
  * Контейнер из двух областей с перетаскиваемым разделителем.
@@ -83,6 +75,7 @@ public class SplitPanel extends PanelWidget {
     private Widget second;
     private Orientation orientation = Orientation.HORIZONTAL;
     private float splitRatio = 0.5f;
+    private float layoutScale = 1.0f;
     private float splitterThickness = 5.0f;
     private float minFirstSize = 32.0f;
     private float minSecondSize = 32.0f;
@@ -99,13 +92,31 @@ public class SplitPanel extends PanelWidget {
     /**
      * Создаёт split-панель с двумя начальными областями.
      *
-     * @param first виджет первой области
+     * @param first  виджет первой области
      * @param second виджет второй области
      */
     public SplitPanel(Widget first, Widget second) {
         this();
         first(first);
         second(second);
+    }
+
+    private static float sanitizeMin(float value) {
+        return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
+    }
+
+    private static float finiteOr(float value, float fallback) {
+        return Float.isFinite(value) && value > 0.0f ? value : fallback;
+    }
+
+    private static float clamp01(float value) {
+        if (!Float.isFinite(value)) return 0.5f;
+        return Math.max(0.0f, Math.min(1.0f, value));
+    }
+
+    private static float clamp(float value, float min, float max) {
+        if (max < min) return min;
+        return Math.max(min, Math.min(max, value));
     }
 
     /**
@@ -391,9 +402,11 @@ public class SplitPanel extends PanelWidget {
         float fallbackHeight = orientation == Orientation.HORIZONTAL ? 120.0f : 160.0f;
         float width = finiteOr(context == null ? Float.NaN : context.availableWidth(), fallbackWidth);
         float height = finiteOr(context == null ? Float.NaN : context.availableHeight(), fallbackHeight);
+        layoutScale = context == null ? 1.0f : context.scale();
         LayoutSize desired = resolveDesiredSize(context, width, height);
-        LayoutV3SplitAdapter.measure(first, second, splitter,
+        SplitLayoutAdapter.measure(first, second, splitter,
                 desired.width(), desired.height(),
+                layoutScale,
                 orientation, splitRatio, splitterThickness, minFirstSize, minSecondSize);
         setDesiredSize(desired);
     }
@@ -403,7 +416,7 @@ public class SplitPanel extends PanelWidget {
         mutableLayoutBounds().set(bounds);
         if (visibility() == Visibility.COLLAPSED) return;
         applyQueuedMutations();
-        LayoutV3SplitAdapter.arrange(first, second, splitter, bounds,
+        SplitLayoutAdapter.arrange(first, second, splitter, bounds, layoutScale,
                 orientation, splitRatio, splitterThickness, minFirstSize, minSecondSize);
     }
 
@@ -454,24 +467,6 @@ public class SplitPanel extends PanelWidget {
                 new MutableRect(x, y, width, firstSize),
                 new MutableRect(x, y + firstSize, width, splitterThickness),
                 new MutableRect(x, y + firstSize + splitterThickness, width, secondSize));
-    }
-
-    private static float sanitizeMin(float value) {
-        return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
-    }
-
-    private static float finiteOr(float value, float fallback) {
-        return Float.isFinite(value) && value > 0.0f ? value : fallback;
-    }
-
-    private static float clamp01(float value) {
-        if (!Float.isFinite(value)) return 0.5f;
-        return Math.max(0.0f, Math.min(1.0f, value));
-    }
-
-    private static float clamp(float value, float min, float max) {
-        if (max < min) return min;
-        return Math.max(min, Math.min(max, value));
     }
 
     private record LayoutRects(MutableRect first, MutableRect splitter, MutableRect second) {

@@ -36,6 +36,8 @@ public class NodeStyle {
     private float rowHeight = 22.0f;
     private float padding = 8.0f;
     private float minWidth = 140.0f;
+    private float pinInset;
+    private boolean headerFade;
 
     /**
      * Создаёт стиль со значениями по умолчанию.
@@ -62,6 +64,8 @@ public class NodeStyle {
         copy.rowHeight = rowHeight;
         copy.padding = padding;
         copy.minWidth = minWidth;
+        copy.pinInset = pinInset;
+        copy.headerFade = headerFade;
         return copy;
     }
 
@@ -195,5 +199,44 @@ public class NodeStyle {
     public NodeStyle minWidth(float minWidth) {
         this.minWidth = positive(minWidth, this.minWidth);
         return this;
+    }
+
+    /**
+     * @return на сколько пины утоплены внутрь ноды от её края; 0 — лежат на крае
+     */
+    public float pinInset() {
+        return pinInset;
+    }
+
+    /**
+     * @param pinInset отступ центра пина от края ноды, как в Blueprint; 0 ставит пины на край
+     * @return этот стиль
+     */
+    public NodeStyle pinInset(float pinInset) {
+        this.pinInset = Float.isFinite(pinInset) ? Math.max(0.0f, pinInset) : 0.0f;
+        return this;
+    }
+
+    /**
+     * @return {@code true}, если цвет шапки растворяется вправо в цвете тела
+     */
+    public boolean headerFade() {
+        return headerFade;
+    }
+
+    /**
+     * @param headerFade {@code true}, чтобы шапка плавно переходила вправо в цвет тела, как в Blueprint
+     * @return этот стиль
+     */
+    public NodeStyle headerFade(boolean headerFade) {
+        this.headerFade = headerFade;
+        return this;
+    }
+
+    /**
+     * Место от края ноды до подписи или поля рядом с пином.
+     */
+    float pinSide(float labelInset) {
+        return pinInset > 0.0f ? pinInset + labelInset + 3.0f : padding + labelInset;
     }
 }

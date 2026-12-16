@@ -1,0 +1,13 @@
+<Component xmlns:x="https://unigui.dev/xaml" x:Name="ShopProductRow">
+    <Component.Contract>
+        <Param Name="Title" Type="string" Default="Item"/>
+        <Param Name="Price" Type="string" Default="10 coins"/>
+        <Param Name="Affordable" Type="bool" Default="true"/>
+        <Event Name="Buy" Direction="Out"/>
+    </Component.Contract>
+    <HBox id="row" spacing="8" alignItems="center" padding="4">
+        <Label id="title" flexGrow="1" text="{Param Title}"/>
+        <Label id="price" text="{Param Price}"/>
+        <Button id="buy" text="Buy" enabled="{Param Affordable}" onClick="{Raise Buy}"/>
+    </HBox>
+</Component>

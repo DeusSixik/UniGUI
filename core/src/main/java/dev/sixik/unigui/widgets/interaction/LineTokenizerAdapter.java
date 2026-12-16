@@ -2,7 +2,9 @@ package dev.sixik.unigui.widgets.interaction;
 
 import java.util.List;
 
-/** Даёт построчному токенизатору интерфейс {@link CodeTokenizer} для разбора документа целиком. */
+/**
+ * Даёт построчному токенизатору интерфейс {@link CodeTokenizer} для разбора документа целиком.
+ */
 record LineTokenizerAdapter(CodeLineTokenizer lineTokenizer) implements CodeTokenizer, CodeLineTokenizer {
     @Override
     public List<CodeToken> tokenize(CodeTokenizationContext context) {

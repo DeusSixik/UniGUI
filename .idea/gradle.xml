@@ -9,41 +9,42 @@
         <option name="modules">
           <set>
             <option value="$PROJECT_DIR$" />
-            <option value="$PROJECT_DIR$/ISF" />
-            <option value="$PROJECT_DIR$/TestMod" />
-            <option value="$PROJECT_DIR$/common" />
+            <option value="$PROJECT_DIR$/Minecraft" />
+            <option value="$PROJECT_DIR$/Minecraft-app/ISF" />
+            <option value="$PROJECT_DIR$/Minecraft-app/TestMod" />
+            <option value="$PROJECT_DIR$/Minecraft/common" />
+            <option value="$PROJECT_DIR$/Minecraft/fabric" />
+            <option value="$PROJECT_DIR$/Minecraft/forge" />
+            <option value="$PROJECT_DIR$/Minecraft/neoforge" />
+            <option value="$PROJECT_DIR$/Minecraft/versions/1.20.1" />
+            <option value="$PROJECT_DIR$/Minecraft/versions/1.21.1" />
+            <option value="$PROJECT_DIR$/Minecraft/versions/26.1.2" />
+            <option value="$PROJECT_DIR$/Minecraft/versions/26.2" />
+            <option value="$PROJECT_DIR$/Minecraft/versions/26.3" />
             <option value="$PROJECT_DIR$/core" />
-            <option value="$PROJECT_DIR$/demo" />
-            <option value="$PROJECT_DIR$/editor" />
-            <option value="$PROJECT_DIR$/editor-kit" />
-            <option value="$PROJECT_DIR$/fabric" />
-            <option value="$PROJECT_DIR$/forge" />
-            <option value="$PROJECT_DIR$/neoforge" />
-            <option value="$PROJECT_DIR$/versions/1.20.1" />
-            <option value="$PROJECT_DIR$/versions/1.21.1" />
-            <option value="$PROJECT_DIR$/versions/26.1.2" />
-            <option value="$PROJECT_DIR$/versions/26.2" />
-            <option value="$PROJECT_DIR$/versions/26.3" />
+            <option value="$PROJECT_DIR$/unigui-app/demo" />
+            <option value="$PROJECT_DIR$/unigui-extensions/editor" />
+            <option value="$PROJECT_DIR$/unigui-extensions/editor-kit" />
           </set>
         </option>
         <option name="resolveExternalAnnotations" value="true" />
       </GradleProjectSettings>
       <GradleProjectSettings>
-        <option name="externalProjectPath" value="$PROJECT_DIR$/1.12.2-cleanroom" />
+        <option name="externalProjectPath" value="$PROJECT_DIR$/Minecraft/1.12.2" />
         <option name="gradleJvm" value="#GRADLE_LOCAL_JAVA_HOME" />
         <option name="modules">
           <set>
-            <option value="$PROJECT_DIR$/1.12.2-cleanroom" />
+            <option value="$PROJECT_DIR$/Minecraft/1.12.2" />
           </set>
         </option>
         <option name="resolveExternalAnnotations" value="true" />
       </GradleProjectSettings>
       <GradleProjectSettings>
-        <option name="externalProjectPath" value="$PROJECT_DIR$/1.7.10-gtnh" />
+        <option name="externalProjectPath" value="$PROJECT_DIR$/Minecraft/1.7.10" />
         <option name="gradleJvm" value="#GRADLE_LOCAL_JAVA_HOME" />
         <option name="modules">
           <set>
-            <option value="$PROJECT_DIR$/1.7.10-gtnh" />
+            <option value="$PROJECT_DIR$/Minecraft/1.7.10" />
           </set>
         </option>
         <option name="resolveExternalAnnotations" value="true" />

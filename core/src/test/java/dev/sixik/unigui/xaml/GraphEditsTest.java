@@ -216,7 +216,11 @@ final class GraphEditsTest {
 
     @Test
     void anIncompleteGraphIsAllowedWhileEditingButNotWhenRunning() {
-        build(); // Param.Set без значения: обязательный вход не подключён
+        build(); // у Param.Set строковое поле: пустое значение уже задано
+        assertDoesNotThrow(() -> ComponentDefinition.parse("ge:x", session.text()).program());
+        // Widget.Clear без виджета: у входа target нет поля на ноде, его нужно подключить.
+        assertTrue(apply(GraphEdits.addNode(root(), "clear", "Widget.Clear", Map.of(), 400, 0)));
+        assertTrue(apply(GraphEdits.connect(root(), "set.then", "clear.exec")));
         ComponentDefinition definition = ComponentDefinition.parse("ge:x", session.text());
         XamlLoadException failure = assertThrows(XamlLoadException.class, definition::program);
         assertTrue(failure.getMessage().contains("Required input"), failure.getMessage());

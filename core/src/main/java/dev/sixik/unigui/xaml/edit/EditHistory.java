@@ -2,6 +2,7 @@ package dev.sixik.unigui.xaml.edit;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -48,9 +49,28 @@ public final class EditHistory {
      * @param edit правка
      */
     public void execute(Edit edit) {
+        execute(edit, null);
+    }
+
+    /**
+     * Применяет правку как часть жеста: подряд идущие правки с той же меткой отменяются одним шагом.
+     *
+     * @param edit    правка
+     * @param gesture метка жеста или {@code null}; внутри группы не действует, группа и так один шаг
+     */
+    void execute(Edit edit, Object gesture) {
         edit.apply();
         redo.clear();
         Edit last = undo.peekLast();
+        if (gesture != null && groupFloor < 0) {
+            if (last instanceof Gesture same && same.key == gesture) {
+                same.add(edit);
+                return;
+            }
+            undo.addLast(new Gesture(gesture, edit));
+            while (undo.size() > limit) undo.pollFirst();
+            return;
+        }
         boolean mergeable = groupFloor < 0 || undo.size() > groupFloor;
         Edit merged = last == null || !mergeable ? null : last.mergeWith(edit);
         if (merged != null) {
@@ -117,6 +137,13 @@ public final class EditHistory {
     }
 
     /**
+     * @return {@code true}, если группа начата и ещё не закрыта
+     */
+    public boolean grouping() {
+        return groupFloor >= 0;
+    }
+
+    /**
      * Начинает группу: правки, применённые до {@link #endGroup}, станут одним шагом отмены.
      *
      * @throws IllegalStateException если группа уже начата
@@ -162,20 +189,56 @@ public final class EditHistory {
     }
 
     /**
-     * Несколько правок как одна: применяются по порядку, откатываются в обратном.
+     * Правки одного жеста. Повторная правка того же свойства заменяет прежнюю, поэтому долгое перетаскивание хранит
+     * столько правок, сколько свойств оно меняет.
      */
-    private static final class Group implements Edit {
+    private static final class Gesture implements Edit {
+        private final Object key;
         private final String label;
-        private final java.util.List<Edit> members;
+        private final java.util.List<Edit> members = new java.util.ArrayList<>();
 
-        private Group(String label, java.util.List<Edit> members) {
-            this.label = label;
-            this.members = java.util.List.copyOf(members);
+        private Gesture(Object key, Edit first) {
+            this.key = key;
+            this.label = first.label();
+            add(first);
+        }
+
+        private void add(Edit edit) {
+            for (Edit part : Edits.parts(edit)) {
+                boolean merged = false;
+                for (int i = members.size() - 1; i >= 0 && !merged; i--) {
+                    Edit joined = members.get(i).mergeWith(part);
+                    if (joined == null) continue;
+                    members.set(i, joined);
+                    merged = true;
+                }
+                if (!merged) members.add(part);
+            }
         }
 
         @Override
         public String label() {
             return label;
+        }
+
+        @Override
+        public void apply() {
+            for (Edit member : members) member.apply();
+        }
+
+        @Override
+        public void undo() {
+            for (int i = members.size() - 1; i >= 0; i--) members.get(i).undo();
+        }
+    }
+
+    /**
+     * Несколько правок как одна: применяются по порядку, откатываются в обратном.
+     */
+    private record Group(String label, List<Edit> members) implements Edit {
+        private Group(String label, List<Edit> members) {
+            this.label = label;
+            this.members = List.copyOf(members);
         }
 
         @Override

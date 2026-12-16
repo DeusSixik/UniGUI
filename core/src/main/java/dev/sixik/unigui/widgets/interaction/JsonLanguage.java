@@ -46,14 +46,70 @@ final class JsonLanguage implements CodeLanguage {
     }
 
     @Override
+    public FoldingProvider foldingProvider() {
+        return FoldingProvider.BRACKETS;
+    }
+
+    @Override
     public CodeValidator validator() {
         return context -> new Parser(context.text()).validate();
     }
 
-    /** Построчная подсветка. Состояние: {@code 1} — строка продолжает блочный комментарий. */
+    /**
+     * Построчная подсветка. Состояние: {@code 1} — строка продолжает блочный комментарий.
+     */
     static final class Tokenizer implements CodeLineTokenizer, CodeTokenizer {
         private static final int NORMAL = 0;
         private static final int BLOCK_COMMENT = 1;
+
+        /**
+         * @return индекс после закрывающей кавычки или конец строки, если строка не закрыта
+         */
+        static int stringEnd(String line, int open) {
+            int i = open + 1;
+            while (i < line.length()) {
+                char c = line.charAt(i);
+                if (c == '\\') {
+                    i += 2;
+                } else if (c == '"') {
+                    return i + 1;
+                } else {
+                    i++;
+                }
+            }
+            return line.length();
+        }
+
+        private static boolean isKey(String line, int after) {
+            int i = after;
+            while (i < line.length() && Character.isWhitespace(line.charAt(i))) i++;
+            return i < line.length() && line.charAt(i) == ':';
+        }
+
+        /**
+         * @return конец числа или {@code start}, если числа здесь нет
+         */
+        static int numberEnd(String line, int start) {
+            int i = start;
+            int length = line.length();
+            if (i < length && line.charAt(i) == '-') i++;
+            int digits = i;
+            while (i < length && Character.isDigit(line.charAt(i))) i++;
+            if (i == digits) return start;
+            if (i < length && line.charAt(i) == '.') {
+                int fraction = ++i;
+                while (i < length && Character.isDigit(line.charAt(i))) i++;
+                if (i == fraction) return fraction - 1;
+            }
+            if (i < length && (line.charAt(i) == 'e' || line.charAt(i) == 'E')) {
+                int mark = i++;
+                if (i < length && (line.charAt(i) == '+' || line.charAt(i) == '-')) i++;
+                int exponent = i;
+                while (i < length && Character.isDigit(line.charAt(i))) i++;
+                if (i == exponent) return mark;
+            }
+            return i;
+        }
 
         @Override
         public List<CodeToken> tokenize(CodeTokenizationContext context) {
@@ -116,54 +172,11 @@ final class JsonLanguage implements CodeLanguage {
             }
             return NORMAL;
         }
-
-        /** @return индекс после закрывающей кавычки или конец строки, если строка не закрыта */
-        static int stringEnd(String line, int open) {
-            int i = open + 1;
-            while (i < line.length()) {
-                char c = line.charAt(i);
-                if (c == '\\') {
-                    i += 2;
-                } else if (c == '"') {
-                    return i + 1;
-                } else {
-                    i++;
-                }
-            }
-            return line.length();
-        }
-
-        private static boolean isKey(String line, int after) {
-            int i = after;
-            while (i < line.length() && Character.isWhitespace(line.charAt(i))) i++;
-            return i < line.length() && line.charAt(i) == ':';
-        }
-
-        /** @return конец числа или {@code start}, если числа здесь нет */
-        static int numberEnd(String line, int start) {
-            int i = start;
-            int length = line.length();
-            if (i < length && line.charAt(i) == '-') i++;
-            int digits = i;
-            while (i < length && Character.isDigit(line.charAt(i))) i++;
-            if (i == digits) return start;
-            if (i < length && line.charAt(i) == '.') {
-                int fraction = ++i;
-                while (i < length && Character.isDigit(line.charAt(i))) i++;
-                if (i == fraction) return fraction - 1;
-            }
-            if (i < length && (line.charAt(i) == 'e' || line.charAt(i) == 'E')) {
-                int mark = i++;
-                if (i < length && (line.charAt(i) == '+' || line.charAt(i) == '-')) i++;
-                int exponent = i;
-                while (i < length && Character.isDigit(line.charAt(i))) i++;
-                if (i == exponent) return mark;
-            }
-            return i;
-        }
     }
 
-    /** Рекурсивный разбор JSON до первой ошибки. Позиции в диагностике — строка и столбец с единицы. */
+    /**
+     * Рекурсивный разбор JSON до первой ошибки. Позиции в диагностике — строка и столбец с единицы.
+     */
     static final class Parser {
         private static final int MAX_DEPTH = 512;
 

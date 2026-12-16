@@ -1,13 +1,11 @@
 package dev.sixik.unigui.xaml.component;
 
 import dev.sixik.unigui.xaml.*;
+import dev.sixik.unigui.xaml.animation.AnimationDefinition;
 import dev.sixik.unigui.xaml.format.UiFormat;
 import dev.sixik.unigui.xaml.format.XamlFormat;
 import dev.sixik.unigui.xaml.load.XamlLoadException;
-import dev.sixik.unigui.xaml.logic.GraphCompiler;
-import dev.sixik.unigui.xaml.logic.GraphDefinition;
-import dev.sixik.unigui.xaml.logic.GraphFunctions;
-import dev.sixik.unigui.xaml.logic.GraphProgram;
+import dev.sixik.unigui.xaml.logic.*;
 import dev.sixik.unigui.xaml.schema.LoadContext;
 import dev.sixik.unigui.xaml.schema.Schema;
 
@@ -40,6 +38,7 @@ public final class ComponentDefinition {
     private static final Pattern IDENTIFIER = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
     private static final Set<String> ROOT_ATTRIBUTES = Set.of("Name", "Description");
     private static final Set<String> PARAM_ATTRIBUTES = Set.of("Name", "Type", "Default", "Description");
+    private static final Set<String> FUNCTION_ATTRIBUTES = Set.of("Name", "Inputs", "Outputs", "Pure", "Description");
     private static final Set<String> EVENT_ATTRIBUTES = Set.of("Name", "Direction", "Args", "Coalesce", "Description");
 
     private final String id;
@@ -93,8 +92,23 @@ public final class ComponentDefinition {
      * @throws XamlLoadException если документ нарушает правила
      */
     public static ComponentDefinition parse(String id, UiDocument document) {
+        return parse(id, document, null);
+    }
+
+    /**
+     * Проверяет документ экрана мода: члены контракта мода подмешиваются в контракт документа.
+     *
+     * @param id       идентификатор регистрации
+     * @param document документ
+     * @param provided контракт мода или {@code null}
+     * @return определение
+     * @throws XamlLoadException если документ нарушает правила или не подходит контракту мода
+     */
+    public static ComponentDefinition parse(String id, UiDocument document, UiContract provided) {
         if (id == null || id.isBlank()) throw new XamlLoadException("Component id must not be blank.");
-        return new Reader(id).read(document.root());
+        Library library = document.root().library();
+        UiContract effective = provided != null ? provided : library == null ? null : library.provided();
+        return Library.in(library, () -> new Reader(id, effective).read(document.root()));
     }
 
     /**
@@ -165,10 +179,12 @@ public final class ComponentDefinition {
      * @throws XamlLoadException если граф некорректен (сообщение содержит позицию в документе)
      */
     public synchronized GraphProgram program() {
-        if (program == null || program.stamp() != GraphCompiler.stamp()) {
-            program = GraphCompiler.compile(id, graph, contract);
-        }
-        return program;
+        return Library.in(contract.library(), () -> {
+            if (program == null || program.stamp() != GraphCompiler.stamp()) {
+                program = GraphCompiler.compile(id, graph, contract);
+            }
+            return program;
+        });
     }
 
     /**
@@ -186,18 +202,11 @@ public final class ComponentDefinition {
     /**
      * Читатель одного документа: хранит идентификатор для сообщений.
      */
-    private static final class Reader {
-        private final String id;
-
-        Reader(String id) {
-            this.id = id;
-        }
+    private record Reader(String id, UiContract provided) {
 
         private static boolean isPlainOrLanguage(UiName name) {
             return name.namespace().isEmpty() || XamlNamespaces.isLanguage(name.namespace());
         }
-
-        // -------------------------------------------------------------- контракт
 
         ComponentDefinition read(UiNode root) {
             UiName type = root.type();
@@ -212,6 +221,8 @@ public final class ComponentDefinition {
             UiProperty contractProperty = null;
             UiProperty contentProperty = null;
             UiProperty graphProperty = null;
+            UiProperty functionsProperty = null;
+            UiProperty animationsProperty = null;
             for (UiProperty property : root.properties()) {
                 if (property.owner() == null && property.form() != UiProperty.Form.ELEMENT
                         && !(property.value() instanceof UiValue.Elements)) {
@@ -245,9 +256,19 @@ public final class ComponentDefinition {
                             throw fail(property.location(), "Component.Graph is set more than once.");
                         graphProperty = property;
                     }
+                    case "Functions" -> {
+                        if (functionsProperty != null)
+                            throw fail(property.location(), "Component.Functions is set more than once.");
+                        functionsProperty = property;
+                    }
+                    case "Animations" -> {
+                        if (animationsProperty != null)
+                            throw fail(property.location(), "Component.Animations is set more than once.");
+                        animationsProperty = property;
+                    }
                     default -> throw fail(property.location(), "Unknown property element 'Component."
                             + property.name().local() + "'. Allowed: Component.Contract, Component.Content, "
-                            + "Component.Graph.");
+                            + "Component.Graph, Component.Functions, Component.Animations.");
                 }
             }
 
@@ -259,7 +280,32 @@ public final class ComponentDefinition {
             }
 
             Contract contract = contractProperty == null ? Contract.empty() : readContract(contractProperty);
+            if (provided != null) {
+                SourceLocation at = contractProperty == null ? root.location() : contractProperty.location();
+                try {
+                    contract.provide(provided).ifPresent(problem -> {
+                        throw fail(at, "Screen " + provided.id() + ": " + problem);
+                    });
+                } catch (IllegalArgumentException failure) {
+                    throw fail(at, "Screen " + provided.id() + ": " + failure.getMessage());
+                }
+            }
+            if (functionsProperty != null) contract.functions(readFunctions(functionsProperty, contract));
+            if (provided != null) {
+                SourceLocation at = functionsProperty == null ? root.location() : functionsProperty.location();
+                contract.checkOverrides().ifPresent(problem -> {
+                    throw fail(at, "Screen " + provided.id() + ": " + problem);
+                });
+            }
+            if (animationsProperty != null) {
+                contract.animations(AnimationDefinition.read(animationsProperty, this::fail));
+            }
             UiNode body = readBody(root, contentProperty);
+            Map<String, String> widgets = new LinkedHashMap<>();
+            for (UiNode widget : WidgetVariables.inside(body)) {
+                widgets.putIfAbsent(WidgetVariables.name(widget).orElseThrow(), WidgetMembers.tagOf(widget.type()));
+            }
+            contract.widgets(widgets);
             GraphDefinition graph = graphProperty == null
                     ? GraphDefinition.empty() : GraphDefinition.read(graphProperty, this::fail);
             return new ComponentDefinition(id, UiName.of(Schema.UI_NAMESPACE, name), description, contract, body,
@@ -267,8 +313,9 @@ public final class ComponentDefinition {
         }
 
         private Contract readContract(UiProperty property) {
-            if (property.value() instanceof UiValue.Literal blank && blank.text().isBlank()) return Contract.empty();
-            if (!(property.value() instanceof UiValue.Elements elements)) {
+            if (property.value() instanceof UiValue.Literal matchedLiteral1 && matchedLiteral1.text().isBlank())
+                return Contract.empty();
+            if (!(property.value() instanceof UiValue.Elements matchedElements2)) {
                 throw fail(property.location(), "Component.Contract must contain <Param> and <Event> elements.");
             }
             List<Contract.Param> params = new ArrayList<>();
@@ -277,7 +324,7 @@ public final class ComponentDefinition {
             Set<String> names = new HashSet<>();
             Set<String> reserved = reservedNames();
 
-            for (UiContent item : elements.content()) {
+            for (UiContent item : matchedElements2.content()) {
                 if (item instanceof UiContent.Text text) {
                     if (!text.blank()) throw fail(property.location(), "Component.Contract cannot contain text.");
                     continue;
@@ -303,6 +350,71 @@ public final class ComponentDefinition {
                 }
             }
             return new Contract(params, vars, events);
+        }
+
+        private List<FunctionDefinition> readFunctions(UiProperty property, Contract contract) {
+            if (property.value() instanceof UiValue.Literal matchedLiteral3 && matchedLiteral3.text().isBlank())
+                return List.of();
+            if (!(property.value() instanceof UiValue.Elements matchedElements4)) {
+                throw fail(property.location(), "Component.Functions must contain <Function> elements.");
+            }
+            List<FunctionDefinition> functions = new ArrayList<>();
+            Set<String> names = new HashSet<>();
+            for (UiContent item : matchedElements4.content()) {
+                if (item instanceof UiContent.Text text) {
+                    if (!text.blank()) throw fail(property.location(), "Component.Functions cannot contain text.");
+                    continue;
+                }
+                if (!(item instanceof UiNode node)) continue;
+                if (!node.type().local().equals("Function")) {
+                    throw fail(node.location(), "Component.Functions can hold <Function>, got <"
+                            + node.type().qualified() + ">.");
+                }
+                FunctionDefinition function = readFunction(node, contract);
+                if (!names.add(function.name())) {
+                    throw fail(node.location(), "Function '" + function.name() + "' is declared twice.");
+                }
+                functions.add(function);
+            }
+            return functions;
+        }
+
+        private FunctionDefinition readFunction(UiNode node, Contract contract) {
+            Attributes attributes = readAttributes(node, FUNCTION_ATTRIBUTES);
+            String name = attributes.required("Name");
+            if (!IDENTIFIER.matcher(name).matches()) {
+                throw fail(node.location(), "'" + name + "' is not a valid function name. Use letters, digits and "
+                        + "underscores, starting with a letter.");
+            }
+            List<Contract.Param> locals = new ArrayList<>();
+            Set<String> names = new HashSet<>();
+            for (UiNode child : node.children()) {
+                if (!child.type().local().equals("Var")) continue;
+                Contract.Param local = readParam(child);
+                if (contract.var(local.name()).isPresent()) {
+                    throw fail(child.location(), "Function '" + name + "': variable '" + local.name()
+                            + "' has the same name as a variable of the widget.");
+                }
+                checkName(local.name(), child, names, Set.of(), true);
+                locals.add(local);
+            }
+            GraphDefinition body = GraphDefinition.read(node.content(), node.location(), "Function '" + name + "'",
+                    Set.of("Var"), this::fail);
+            String pure = attributes.optional("Pure");
+            return new FunctionDefinition(name, pins(name, "Inputs", attributes), pins(name, "Outputs", attributes),
+                    pure != null && pure.trim().equalsIgnoreCase("true"), locals, body,
+                    attributes.optional("Description"), node.location());
+        }
+
+        private List<Contract.Arg> pins(String function, String attribute, Attributes attributes) {
+            List<Contract.Arg> pins = readEventArgs("Function '" + function + "'", attributes, attribute);
+            for (Contract.Arg pin : pins) {
+                if (pin.name().equals("exec") || pin.name().equals("then") || pin.name().equals("Name")) {
+                    throw fail(attributes.locationOf(attribute), "Function '" + function + "': the name '" + pin.name()
+                            + "' is reserved.");
+                }
+            }
+            return pins;
         }
 
         private void checkName(String name, UiNode node, Set<String> names, Set<String> reserved, boolean param) {
@@ -377,13 +489,12 @@ public final class ComponentDefinition {
                             + "': Coalesce only applies to incoming events.");
                 }
             }
-            return new Contract.Event(name, direction, readEventArgs(name, attributes), coalesce, node.location());
+            return new Contract.Event(name, direction, readEventArgs("Event '" + name + "'", attributes, "Args"),
+                    coalesce, node.location());
         }
 
-        // -------------------------------------------------------------- тело
-
-        private List<Contract.Arg> readEventArgs(String event, Attributes attributes) {
-            String text = attributes.optional("Args");
+        private List<Contract.Arg> readEventArgs(String owner, Attributes attributes, String attribute) {
+            String text = attributes.optional(attribute);
             if (text == null || text.isBlank()) return List.of();
             List<Contract.Arg> args = new ArrayList<>();
             Set<String> seen = new HashSet<>();
@@ -393,38 +504,36 @@ public final class ComponentDefinition {
                 String[] pieces = colon < 0 ? new String[]{trimmed}
                         : new String[]{trimmed.substring(0, colon), trimmed.substring(colon + 1)};
                 if (pieces.length != 2 || pieces[0].trim().isEmpty() || pieces[1].trim().isEmpty()) {
-                    throw fail(attributes.locationOf("Args"), "Event '" + event + "' argument '" + part.trim()
+                    throw fail(attributes.locationOf(attribute), owner + " argument '" + part.trim()
                             + "' must look like name:type.");
                 }
                 String argName = pieces[0].trim();
                 if (!IDENTIFIER.matcher(argName).matches()) {
-                    throw fail(attributes.locationOf("Args"), "Event '" + event + "' argument name '" + argName
+                    throw fail(attributes.locationOf(attribute), owner + " argument name '" + argName
                             + "' is not valid.");
                 }
                 if (!seen.add(argName)) {
-                    throw fail(attributes.locationOf("Args"), "Event '" + event + "' declares argument '"
+                    throw fail(attributes.locationOf(attribute), owner + " declares argument '"
                             + argName + "' twice.");
                 }
                 try {
                     args.add(new Contract.Arg(argName, ParamType.parse(pieces[1])));
                 } catch (IllegalArgumentException failure) {
-                    throw fail(attributes.locationOf("Args"), "Event '" + event + "' argument '" + argName
+                    throw fail(attributes.locationOf(attribute), owner + " argument '" + argName
                             + "': " + failure.getMessage());
                 }
             }
             return args;
         }
 
-        // -------------------------------------------------------------- вспомогательное
-
         private UiNode readBody(UiNode root, UiProperty content) {
             List<UiNode> direct = root.children();
             UiNode explicit = null;
             if (content != null) {
-                if (!(content.value() instanceof UiValue.Elements elements)) {
+                if (!(content.value() instanceof UiValue.Elements matchedElements5)) {
                     throw fail(content.location(), "Component.Content must contain exactly one widget.");
                 }
-                for (UiContent item : elements.content()) {
+                for (UiContent item : matchedElements5.content()) {
                     if (item instanceof UiContent.Text text && !text.blank()) {
                         throw fail(content.location(), "Component.Content cannot contain text.");
                     }
@@ -459,6 +568,14 @@ public final class ComponentDefinition {
         }
 
         private Attributes attributes(UiNode node, Set<String> allowed) {
+            Attributes attributes = readAttributes(node, allowed);
+            if (!node.children().isEmpty()) {
+                throw fail(node.children().get(0).location(), "<" + node.type().local() + "> cannot contain elements.");
+            }
+            return attributes;
+        }
+
+        private Attributes readAttributes(UiNode node, Set<String> allowed) {
             Attributes attributes = new Attributes(node);
             for (UiProperty property : node.properties()) {
                 if (property.owner() != null || property.value() instanceof UiValue.Elements
@@ -468,18 +585,15 @@ public final class ComponentDefinition {
                 }
                 if (!isPlainOrLanguage(property.name()) || !allowed.contains(property.name().local())) {
                     throw fail(property.location(), "Unknown attribute '" + property.displayName() + "' on <"
-                            + node.type().local() + ">. Allowed: " + String.join(", ", new java.util.TreeSet<>(allowed)) + ".");
+                            + node.type().local() + ">. Allowed: " + String.join(", ", new TreeSet<>(allowed)) + ".");
                 }
                 attributes.put(property.name().local(), literal(property), property.location());
-            }
-            if (!node.children().isEmpty()) {
-                throw fail(node.children().get(0).location(), "<" + node.type().local() + "> cannot contain elements.");
             }
             return attributes;
         }
 
         private String literal(UiProperty property) {
-            if (property.value() instanceof UiValue.Literal literal) return literal.text();
+            if (property.value() instanceof UiValue.Literal matchedLiteral6) return matchedLiteral6.text();
             throw fail(property.location(), "'" + property.displayName() + "' must be plain text.");
         }
 
@@ -492,8 +606,8 @@ public final class ComponentDefinition {
          */
         private final class Attributes {
             private final UiNode node;
-            private final java.util.Map<String, String> values = new java.util.LinkedHashMap<>();
-            private final java.util.Map<String, SourceLocation> locations = new java.util.HashMap<>();
+            private final Map<String, String> values = new LinkedHashMap<>();
+            private final Map<String, SourceLocation> locations = new HashMap<>();
 
             Attributes(UiNode node) {
                 this.node = node;
