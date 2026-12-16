@@ -103,6 +103,20 @@ gradle.projectsEvaluated {
     }
 }
 
+// Architectury Transformer writes one shared debug.log when Stonecutter builds versioned common projects in parallel.
+gradle.projectsEvaluated {
+    def commonTransformTasks = allprojects.findAll { candidate ->
+        candidate.path.startsWith(':minecraft:') && candidate.name == 'common'
+    }.collectMany { candidate ->
+        candidate.tasks.matching { it.name.startsWith('transformProduction') }.toList()
+    }
+    commonTransformTasks.eachWithIndex { task, index ->
+        if (index > 0) {
+            task.mustRunAfter(commonTransformTasks[index - 1])
+        }
+    }
+}
+
 subprojects {
     def minecraftIndependent = project.name in ['core', 'demo', 'editor-kit']
     // Forge 26.1+ собирает ForgeGradle 7 (forge/build-fg7.gradle): Loom и общие для Loom настройки к нему не применяются.
