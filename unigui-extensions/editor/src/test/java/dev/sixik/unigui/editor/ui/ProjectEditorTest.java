@@ -6,7 +6,7 @@ import dev.sixik.unigui.editor.DocumentEditor;
 import dev.sixik.unigui.editor.EditorDocument;
 import dev.sixik.unigui.editor.XamlEditorDocument;
 import dev.sixik.unigui.editor.style.FlatField;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.interaction.Button;
 import dev.sixik.unigui.widgets.interaction.TextField;
 import dev.sixik.unigui.xaml.UiName;
@@ -60,7 +60,7 @@ final class ProjectEditorTest {
     }
 
     private static Widget find(Widget widget, String id) {
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         if (id.equals(widget.id())) return widget;
         for (Widget child : widget.children()) {
             Widget found = find(child, id);
@@ -452,7 +452,7 @@ final class ProjectEditorTest {
     }
 
     private static Button problem(Widget widget) {
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         if (widget instanceof Button button && button.text().contains("NoSuchWidget")) return button;
         for (Widget child : widget.children()) {
             Button found = problem(child);

@@ -72,7 +72,7 @@ public final class FlexBox extends PanelWidget {
 
     @Override
     public void arrange(RectView bounds) {
-        mutableLayoutBounds().set(bounds);
+        commitLayoutBounds(bounds);
         if (visibility() == Visibility.COLLAPSED) return;
         applyQueuedMutations();
         var style = layoutStyle();

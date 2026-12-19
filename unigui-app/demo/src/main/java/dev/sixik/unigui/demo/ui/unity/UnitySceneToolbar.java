@@ -103,7 +103,7 @@ final class UnitySceneToolbar {
             this.scroll = scroll;
             this.direction = direction;
             themeEnabled(false);
-            boxVisualEnabled(false);
+            backgroundVisible(false).borderVisible(false);
             focusRingVisible(false);
             focusable(false);
             visibility(Visibility.HIDDEN);
@@ -306,7 +306,7 @@ final class UnitySceneToolbar {
     private static Button flatButton(float width, float height) {
         Button button = new Button();
         button.themeEnabled(false);
-        button.boxVisualEnabled(false);
+        button.backgroundVisible(false).borderVisible(false);
         button.focusRingVisible(false);
         button.focusable(false);
         button.layout(style -> style.size(width, height).flexGrow(0.0f).flexShrink(0.0f));

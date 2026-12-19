@@ -183,6 +183,7 @@ public class NumberField extends TextInput {
 
     @Override
     public void handle(Event event) {
+        if (!acceptsInput(event)) return;
         if (event instanceof TextInputEvent input && !isAllowed(input.codePoint())) {
             event.cancel();
             return;
@@ -194,20 +195,15 @@ public class NumberField extends TextInput {
             if (!text().equals(rendered)) super.text(rendered);
             return;
         }
-        if (event.isCancelled()) {
-            syncValueFromText();
-            return;
-        }
+        if (event.isCancelled()) syncValueFromText();
+    }
 
-        if (event instanceof KeyPressedEvent key && focused()) {
-            if (key.keyCode() == KeyCodes.UP) {
-                setNumberValue(value + stepOrDefault(), true);
-                event.cancel();
-            } else if (key.keyCode() == KeyCodes.DOWN) {
-                setNumberValue(value - stepOrDefault(), true);
-                event.cancel();
-            }
-        }
+    @Override
+    protected boolean handleKey(int keyCode, int modifiers) {
+        if (keyCode != KeyCodes.UP && keyCode != KeyCodes.DOWN) return super.handleKey(keyCode, modifiers);
+        double delta = keyCode == KeyCodes.UP ? stepOrDefault() : -stepOrDefault();
+        setNumberValue(value + delta, true);
+        return true;
     }
 
     private void syncValueFromText() {

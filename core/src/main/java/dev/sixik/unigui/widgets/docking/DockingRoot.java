@@ -6,6 +6,7 @@ import dev.sixik.unigui.api.core.UIContext;
 import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.event.EventListener;
+import dev.sixik.unigui.api.input.HitTestChildren;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.KeyModifiers;
 import dev.sixik.unigui.api.input.MouseCursor;
@@ -24,12 +25,13 @@ import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.api.widget.render.WidgetRender;
 import dev.sixik.unigui.impl.text.TextEngine;
 import dev.sixik.unigui.widgets.WidgetStyles;
-import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.containers.DockPanel;
+import dev.sixik.unigui.widgets.containers.SurfacePanel;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.feedback.WindowWidget;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
+
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 import java.util.*;
@@ -80,7 +82,7 @@ import java.util.*;
         description = "<key:dock.theme.summary>"
 )
 @XamlWidget("DockingRoot")
-public final class DockingRoot extends Box {
+public final class DockingRoot extends SurfacePanel<DockingRoot> implements HitTestChildren {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.DOCKING_ROOT;
 
     private static final float DEFAULT_WIDTH = 320.0f;
@@ -112,7 +114,7 @@ public final class DockingRoot extends Box {
     private WidgetRender paneRenderer;
     private WidgetRender splitHandleRenderer;
     private WidgetRender dropPreviewRenderer;
-    private SplitHandleStyle splitHandleStyle = SplitHandleStyle.BLOCK;
+    private SplitHandleStyle splitHandleStyle;
     private WindowWidget lastFloatingWindow;
     private DockTheme theme;
     private String hoveredPaneId = "";
@@ -123,8 +125,8 @@ public final class DockingRoot extends Box {
     private String openOverflowNodeId = "";
     private int hoveredOverflowMenuIndex = -1;
     private DockDropIntent floatingDropPreviewIntent = DockDropIntent.none();
-    private float tabHeight = 22.0f;
-    private float splitHandleThickness = 5.0f;
+    private float tabHeight = Float.NaN;
+    private float splitHandleThickness = Float.NaN;
     private boolean hasArrangedBounds;
     private boolean allowFloatingOutsideHost;
     private boolean tearOffOnDragOut = true;
@@ -146,10 +148,6 @@ public final class DockingRoot extends Box {
     public DockingRoot() {
         applyComponentStyleDefaults(WidgetStyles.Tools.DOCKING_ROOT);
         focusable(true);
-        DockTheme initial = DockTheme.defaultTheme();
-        this.tabHeight = initial.tabHeight();
-        this.splitHandleThickness = initial.splitThickness();
-        this.splitHandleStyle = initial.splitStyle();
     }
 
     private static float toolPaneSplitRatio(DockArea area) {
@@ -794,7 +792,7 @@ public final class DockingRoot extends Box {
     @WikiMethod(summary = "<key:docking.root.method.tabHeightGet>")
     @WikiReturn("<key:docking.root.return.tabHeight>")
     public float tabHeight() {
-        return tabHeight;
+        return Float.isFinite(tabHeight) ? tabHeight : theme().tabHeight();
     }
 
     @AiDoc(summary = "Sets the height of tab strips in pixels.")
@@ -805,7 +803,7 @@ public final class DockingRoot extends Box {
             @WikiParameter(description = "<key:docking.root.param.tabHeight>")
             float tabHeight
     ) {
-        float normalized = Float.isFinite(tabHeight) ? Math.max(14.0f, tabHeight) : 22.0f;
+        float normalized = Float.isFinite(tabHeight) ? Math.max(14.0f, tabHeight) : Float.NaN;
         if (this.tabHeight == normalized) return this;
         this.tabHeight = normalized;
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
@@ -816,7 +814,7 @@ public final class DockingRoot extends Box {
     @WikiMethod(summary = "<key:docking.root.method.splitHandleThicknessGet>")
     @WikiReturn("<key:docking.root.return.splitThickness>")
     public float splitHandleThickness() {
-        return splitHandleThickness;
+        return Float.isFinite(splitHandleThickness) ? splitHandleThickness : theme().splitThickness();
     }
 
     @AiDoc(summary = "Sets the split handle thickness in pixels.")
@@ -827,7 +825,7 @@ public final class DockingRoot extends Box {
             @WikiParameter(description = "<key:docking.root.param.splitThickness>")
             float splitHandleThickness
     ) {
-        float normalized = Float.isFinite(splitHandleThickness) ? Math.max(1.0f, splitHandleThickness) : 5.0f;
+        float normalized = Float.isFinite(splitHandleThickness) ? Math.max(1.0f, splitHandleThickness) : Float.NaN;
         if (this.splitHandleThickness == normalized) return this;
         this.splitHandleThickness = normalized;
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
@@ -838,7 +836,7 @@ public final class DockingRoot extends Box {
     @WikiMethod(summary = "<key:docking.root.method.splitHandleStyleGet>")
     @WikiReturn("<key:docking.root.return.splitHandleStyle>")
     public SplitHandleStyle splitHandleStyle() {
-        return splitHandleStyle;
+        return splitHandleStyle != null ? splitHandleStyle : theme().splitStyle();
     }
 
     @AiDoc(summary = "Sets the visual rendering style of split handles (BLOCK or SEAM).")
@@ -849,9 +847,8 @@ public final class DockingRoot extends Box {
             @WikiParameter(description = "<key:docking.root.param.splitHandleStyle>")
             SplitHandleStyle splitHandleStyle
     ) {
-        SplitHandleStyle normalized = splitHandleStyle == null ? SplitHandleStyle.BLOCK : splitHandleStyle;
-        if (this.splitHandleStyle == normalized) return this;
-        this.splitHandleStyle = normalized;
+        if (this.splitHandleStyle == splitHandleStyle) return this;
+        this.splitHandleStyle = splitHandleStyle;
         invalidate(InvalidationFlags.VISUAL);
         return this;
     }
@@ -870,7 +867,9 @@ public final class DockingRoot extends Box {
     }
 
     /**
-     * Назначает root собственную тему и подтягивает из неё высоту вкладок и разделителей.
+     * Задаёт тему вкладок и разделителей. Локальные размеры и стиль сохраняются.
+     * Передайте {@code Float.NaN} в метод размера или {@code null} в
+     * {@link #splitHandleStyle(SplitHandleStyle)}, чтобы вернуть значение темы.
      *
      * @param theme тема; {@code null} возвращает root на глобальную тему по умолчанию
      * @return этот root для fluent-настройки
@@ -883,10 +882,6 @@ public final class DockingRoot extends Box {
             DockTheme theme
     ) {
         this.theme = theme;
-        DockTheme effective = theme();
-        this.tabHeight = effective.tabHeight();
-        this.splitHandleThickness = effective.splitThickness();
-        this.splitHandleStyle = effective.splitStyle();
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
     }
@@ -1029,22 +1024,18 @@ public final class DockingRoot extends Box {
             setDesiredSize(LayoutSize.ZERO);
             return;
         }
-        syncPaneChildren();
-        applyQueuedMutations();
         float width = finiteOr(context == null ? Float.NaN : context.availableWidth(), DEFAULT_WIDTH);
         float height = finiteOr(context == null ? Float.NaN : context.availableHeight(), DEFAULT_HEIGHT);
         measureSelectedContents(rootNode(), new LayoutContext(width,
-                Math.max(0.0f, height - tabHeight), context == null ? 1.0f : context.scale()));
+                Math.max(0.0f, height - tabHeight()), context == null ? 1.0f : context.scale()));
         setDesiredSize(resolveDesiredSize(context, width, height));
     }
 
     @Override
     public void arrange(RectView bounds) {
-        mutableLayoutBounds().set(bounds);
+        commitLayoutBounds(bounds);
         hasArrangedBounds = bounds != null && bounds.width() > 0.0f && bounds.height() > 0.0f;
         if (visibility() == Visibility.COLLAPSED) return;
-        syncPaneChildren();
-        applyQueuedMutations();
         Set<Widget> arranged = Collections.newSetFromMap(new IdentityHashMap<>());
         arrangeNode(rootNode(), bounds, arranged);
         for (DockPane pane : manager.panes()) {
@@ -1056,22 +1047,29 @@ public final class DockingRoot extends Box {
     }
 
     @Override
-    public void render(RenderContext context) {
-        if (visibility() != Visibility.VISIBLE) return;
-        syncPaneChildren();
-        applyQueuedMutations();
-        pushOpacity(context);
+    public List<Widget> hitTestChildren(float x, float y) {
+        if (overflowMenuItemAt(x, y) != null) return List.of();
+        LeafHit hit = leafAt(rootNode(), layoutBounds(), x, y);
+        if (hit == null || !contains(contentBounds(hit.bounds()), x, y)) return List.of();
+        DockPane pane = hit.node().selectedPane();
+        return pane == null ? List.of() : List.of(pane.content());
+    }
+
+    @Override
+    protected void paintChildren(DrawScope draw, boolean custom) {
+        RenderContext context = draw.context();
+        context.pushTransform(layoutBounds(), transform());
         try {
-            DrawScope draw = new DrawScope(context, transform(), layoutBounds());
-            if (!renderCustomVisual(draw)) {
-                renderDefaultRoot(draw);
-            }
             renderSelectedContents(context, rootNode(), layoutBounds());
-            renderChrome(context);
-            renderOverflowMenu(context);
         } finally {
-            popOpacity(context);
+            context.popTransform();
         }
+    }
+
+    @Override
+    protected void paintForeground(DrawScope draw, boolean custom) {
+        renderChrome(draw);
+        renderOverflowMenu(draw);
     }
 
     @Override
@@ -1099,12 +1097,60 @@ public final class DockingRoot extends Box {
         return super.mouseCursorAt(localX, localY);
     }
 
+    private int gesturePointer() {
+        if (dragController.active()) return dragController.pointerId();
+        return splitDragPointerId >= 0 ? splitDragPointerId : pressedClosePointerId;
+    }
+
+    private void cancelGesture() {
+        int id = gesturePointer();
+        if (id < 0) return;
+        if (uiContext() != null) uiContext().releasePointer(id, this);
+        splitDragPointerId = pressedClosePointerId = -1;
+        pressedSplitNodeId = pressedCloseId = "";
+        dragController.cancel();
+        setPressedPane("");
+        invalidate(InvalidationFlags.VISUAL);
+    }
+
+    @Override
+    public DockingRoot enabled(boolean enabled) {
+        if (!enabled) cancelGesture();
+        super.enabled(enabled);
+        return this;
+    }
+
+    @Override
+    public DockingRoot visibility(Visibility visibility) {
+        if (visibility != null && visibility != Visibility.VISIBLE) cancelGesture();
+        super.visibility(visibility);
+        return this;
+    }
+
+    @Override
+    public void setUiContextInternal(UIContext context) {
+        if (context != uiContext()) cancelGesture();
+        super.setUiContextInternal(context);
+    }
+
+    @Override
+    public void dispose() {
+        cancelGesture();
+        super.dispose();
+    }
+
     @Override
     public void handle(Event event) {
         if (visibility() != Visibility.VISIBLE || !enabled()) return;
-        if (handleOverflowMenuEventBeforeChildren(event)) return;
+        int owner = gesturePointer();
+        if (owner >= 0 && event instanceof PointerEvent pointer
+                && (pointer.pointerId() != owner || event instanceof PointerPressedEvent)) return;
+        if (owner < 0 && !event.isCancelled() && handleOverflowMenuEventBeforeChildren(event)) return;
         super.handle(event);
-        if (event.isCancelled()) return;
+        if (event.isCancelled()) {
+            if (event instanceof PointerReleasedEvent release && release.button() == PointerButton.PRIMARY) cancelGesture();
+            return;
+        }
 
         if (event instanceof KeyPressedEvent key && key.phase() == EventPhase.TARGET) {
             if (handleDockShortcut(key)) {
@@ -1246,7 +1292,7 @@ public final class DockingRoot extends Box {
                 splitDragOrientation = splitHit.orientation();
                 // Compute total track length for ratio math
                 RectView nb = splitHit.nodeBounds();
-                float thickness = Math.min(splitHandleThickness,
+                float thickness = Math.min(splitHandleThickness(),
                         Math.max(0.0f, splitDragOrientation == DockSplitOrientation.HORIZONTAL
                                 ? nb.width() : nb.height()));
                 splitDragAvailable = Math.max(1.0f,
@@ -1599,8 +1645,7 @@ public final class DockingRoot extends Box {
         if (pane == null) return;
         Widget content = pane.content();
         if (registeredContents.remove(content)) {
-            super.removeChild(content);
-            applyQueuedMutations();
+            removePart(content);
         }
     }
 
@@ -2013,8 +2058,9 @@ public final class DockingRoot extends Box {
         Set<Widget> desired = Collections.newSetFromMap(new IdentityHashMap<>());
         for (DockPane pane : manager.panes()) {
             desired.add(pane.content());
-            if (registeredContents.add(pane.content())) {
-                super.addChild(pane.content());
+            if (!registeredContents.contains(pane.content())) {
+                addPart(pane.content());
+                registeredContents.add(pane.content());
             }
         }
         List<Widget> stale = new ObjectArrayList<>();
@@ -2025,7 +2071,7 @@ public final class DockingRoot extends Box {
         }
         for (Widget content : stale) {
             registeredContents.remove(content);
-            super.removeChild(content);
+            removePart(content);
         }
     }
 
@@ -2068,16 +2114,16 @@ public final class DockingRoot extends Box {
         if (node == null) return;
         if (node.isLeaf()) {
             DockPane selected = node.selectedPane();
+            if (selected == null) return;
+            MutableRect area = contentBounds(bounds);
             ColorView contentBackground = theme().color(DockColor.CONTENT_BACKGROUND);
-            if (selected != null && contentBackground.a() > 0.0f) {
-                MutableRect area = contentBounds(bounds);
+            if (contentBackground.a() > 0.0f) {
                 context.rectFilled(area.x(), area.y(), area.width(), area.height(), contentBackground);
             }
-            if (selected != null && selected.content().visibility() == Visibility.VISIBLE) {
-                MutableRect clip = contentBounds(bounds);
-                context.pushClip(clip.x(), clip.y(), clip.width(), clip.height());
+            if (selected.content().visibility() == Visibility.VISIBLE) {
+                context.pushClip(area.x(), area.y(), area.width(), area.height());
                 try {
-                    renderChildWithInheritedTransform(context, selected.content());
+                    selected.content().renderCached(context);
                 } finally {
                     context.popClip();
                 }
@@ -2090,7 +2136,7 @@ public final class DockingRoot extends Box {
     }
 
     private MutableRect contentBounds(RectView bounds) {
-        float tab = Math.min(tabHeight, bounds.height());
+        float tab = Math.min(tabHeight(), bounds.height());
         float contentY = bounds.y() + tab;
         float contentHeight = Math.max(0.0f, bounds.height() - tab);
         return new MutableRect(
@@ -2100,15 +2146,14 @@ public final class DockingRoot extends Box {
                 Math.max(0.0f, contentHeight - 1.0f));
     }
 
-    private void renderChrome(RenderContext context) {
-        DrawScope draw = new DrawScope(context, transform(), layoutBounds());
-        WidgetRender pane = effectivePaneRenderer();
+    private void renderChrome(DrawScope draw) {
+        WidgetRender pane = paneRenderer;
         if (pane != null) {
             pane.render(draw, this);
         } else {
             renderDefaultPanes(draw, rootNode(), layoutBounds());
         }
-        WidgetRender split = effectiveSplitHandleRenderer();
+        WidgetRender split = splitHandleRenderer;
         if (split != null) {
             split.render(draw, this);
         } else {
@@ -2118,7 +2163,7 @@ public final class DockingRoot extends Box {
         // matching the old conditional call contract.
         DockDropIntent preview = dropPreviewIntent();
         if (preview.valid()) {
-            WidgetRender drop = effectiveDropPreviewRenderer();
+            WidgetRender drop = dropPreviewRenderer;
             if (drop != null) {
                 drop.render(draw, this);
             } else {
@@ -2128,20 +2173,13 @@ public final class DockingRoot extends Box {
         renderDefaultDropZones(draw);
     }
 
-    private void renderDefaultRoot(DrawScope draw) {
+    @Override
+    protected void paintContent(DrawScope draw) {
         float x = layoutBounds().x();
         float y = layoutBounds().y();
         float width = layoutBounds().width();
         float height = layoutBounds().height();
         if (width <= 0.0f || height <= 0.0f) return;
-        if (backgroundVisible()) {
-            draw.roundedRect(x, y, width, height, radius(),
-                    Paint.fill(background()));
-        }
-        if (borderVisible() && borderWidth() > 0.0f) {
-            draw.roundedRect(x, y, width, height, radius(),
-                    Paint.stroke(borderColor(), borderWidth()));
-        }
         if (dragController.dragging() || dropPreviewIntent().valid()) {
             draw.roundedRect(x + 1.0f, y + 1.0f,
                     Math.max(0.0f, width - 2.0f), Math.max(0.0f, height - 2.0f),
@@ -2169,7 +2207,7 @@ public final class DockingRoot extends Box {
         float height = bounds.height();
         if (width <= 0.0f || height <= 0.0f) return;
         DockTheme theme = theme();
-        float stripHeight = Math.min(tabHeight, height);
+        float stripHeight = Math.min(tabHeight(), height);
         boolean overflow = tabsOverflow(node, bounds);
         DockChrome.StripState state = new DockChrome.StripState(
                 manager.selectedLeaf() == node,
@@ -2203,7 +2241,7 @@ public final class DockingRoot extends Box {
         if (hovered || pressed) {
             draw.rect(x, y, width, height,
                     Paint.fill(theme.color(pressed ? DockColor.SPLIT_PRESSED : DockColor.SPLIT_HOVER)));
-        } else if (splitHandleStyle == SplitHandleStyle.BLOCK) {
+        } else if (splitHandleStyle() == SplitHandleStyle.BLOCK) {
             ColorView line = theme.color(DockColor.TAB_SEPARATOR);
             if (orientation == DockSplitOrientation.HORIZONTAL) {
                 float cx = x + width * 0.5f;
@@ -2322,14 +2360,13 @@ public final class DockingRoot extends Box {
         invalidate(InvalidationFlags.VISUAL);
     }
 
-    private void renderOverflowMenu(RenderContext context) {
+    private void renderOverflowMenu(DrawScope draw) {
         if (openOverflowNodeId.isEmpty()) return;
         LeafHit hit = leafById(rootNode(), layoutBounds(), openOverflowNodeId);
         if (hit == null || hit.node().panes().isEmpty() || !tabsOverflow(hit.node(), hit.bounds())) {
             openOverflowNodeId = "";
             return;
         }
-        DrawScope draw = new DrawScope(context, transform(), layoutBounds());
         MutableRect menu = overflowMenuBounds(hit);
         float x = menu.x();
         float y = menu.y();
@@ -2392,7 +2429,7 @@ public final class DockingRoot extends Box {
     private TabHit tabHitAt(DockNode node, RectView bounds, float rootX, float rootY) {
         if (node == null) return null;
         if (node.isLeaf()) {
-            if (rootY < bounds.y() || rootY > bounds.y() + Math.min(tabHeight, bounds.height())) return null;
+            if (rootY < bounds.y() || rootY > bounds.y() + Math.min(tabHeight(), bounds.height())) return null;
             DockTheme theme = theme();
             for (DockTabLayout tab : tabLayouts(node, bounds)) {
                 if (tab.contains(rootX, rootY)) {
@@ -2418,7 +2455,7 @@ public final class DockingRoot extends Box {
         if (node == null || !node.isLeaf() || node.panes().isEmpty()) return tabs;
         DockTheme theme = theme();
         float y = bounds.y();
-        float height = Math.min(tabHeight, bounds.height());
+        float height = Math.min(tabHeight(), bounds.height());
         boolean overflow = tabsOverflow(node, bounds);
         float availableWidth = Math.max(0.0f, bounds.width() - (overflow ? OVERFLOW_BUTTON_WIDTH : 0.0f));
         int count = node.panes().size();
@@ -2491,7 +2528,7 @@ public final class DockingRoot extends Box {
     }
 
     private MutableRect overflowButtonBounds(RectView bounds) {
-        float height = Math.min(tabHeight, bounds == null ? 0.0f : bounds.height());
+        float height = Math.min(tabHeight(), bounds == null ? 0.0f : bounds.height());
         float width = Math.min(OVERFLOW_BUTTON_WIDTH, bounds == null ? 0.0f : bounds.width());
         return new MutableRect(
                 bounds == null ? 0.0f : bounds.x() + Math.max(0.0f, bounds.width() - width),
@@ -2578,7 +2615,7 @@ public final class DockingRoot extends Box {
     private LeafHit tabStripAt(DockNode node, RectView bounds, float rootX, float rootY) {
         if (node == null || !contains(bounds, rootX, rootY)) return null;
         if (node.isLeaf()) {
-            float tabStripHeight = Math.min(tabHeight, bounds.height());
+            float tabStripHeight = Math.min(tabHeight(), bounds.height());
             if (rootY < bounds.y() || rootY > bounds.y() + tabStripHeight) return null;
             return new LeafHit(node, new MutableRect(bounds.x(), bounds.y(), bounds.width(), tabStripHeight));
         }
@@ -2668,7 +2705,7 @@ public final class DockingRoot extends Box {
     }
 
     private SplitRects splitRects(RectView bounds, DockSplitOrientation orientation, float ratio) {
-        float thickness = Math.min(splitHandleThickness,
+        float thickness = Math.min(splitHandleThickness(),
                 Math.max(0.0f, orientation == DockSplitOrientation.HORIZONTAL ? bounds.width() : bounds.height()));
         float available = Math.max(0.0f,
                 (orientation == DockSplitOrientation.HORIZONTAL ? bounds.width() : bounds.height()) - thickness);
@@ -2684,18 +2721,6 @@ public final class DockingRoot extends Box {
                 new MutableRect(bounds.x(), bounds.y(), bounds.width(), firstSize),
                 new MutableRect(bounds.x(), bounds.y() + firstSize, bounds.width(), thickness),
                 new MutableRect(bounds.x(), bounds.y() + firstSize + thickness, bounds.width(), secondSize));
-    }
-
-    private WidgetRender effectivePaneRenderer() {
-        return paneRenderer;
-    }
-
-    private WidgetRender effectiveSplitHandleRenderer() {
-        return splitHandleRenderer;
-    }
-
-    private WidgetRender effectiveDropPreviewRenderer() {
-        return dropPreviewRenderer;
     }
 
     private String activePaneId() {

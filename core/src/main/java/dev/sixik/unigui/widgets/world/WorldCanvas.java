@@ -1,11 +1,11 @@
 package dev.sixik.unigui.widgets.world;
 
-
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.UIContext;
 import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.event.*;
+import dev.sixik.unigui.api.input.HitTestChildren;
 import dev.sixik.unigui.api.input.KeyModifiers;
 import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.layout.LayoutContext;
@@ -17,9 +17,12 @@ import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.viewport.Viewport2D;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.impl.layout.ZOrder;
+import dev.sixik.unigui.impl.widget.ChildSlot;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
+
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 import java.util.Collections;
@@ -108,7 +111,7 @@ import java.util.List;
         description = "<key:world.layer.summary>"
 )
 @XamlWidget("WorldCanvas")
-public class WorldCanvas extends WidgetBase {
+public class WorldCanvas extends WidgetBase implements HitTestChildren {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.WORLD_CANVAS;
 
     public static final float DEFAULT_PREFERRED_WIDTH = 320.0f;
@@ -126,6 +129,7 @@ public class WorldCanvas extends WidgetBase {
     private final List<WorldLayer> worldLayersView = Collections.unmodifiableList(worldLayers);
     private final ObjectArrayList<Widget> children = new ObjectArrayList<>();
     private final List<Widget> childrenView = Collections.unmodifiableList(children);
+    private List<Widget> visibleAnchors;
     private Viewport2D viewport = new Viewport2D();
     /*
      * Снапшот слоёв нужен для горячего цикла render: структура меняется редко,
@@ -524,6 +528,7 @@ public class WorldCanvas extends WidgetBase {
             @WikiParameter(description = "<key:world.canvas.param.panningEnabled>")
             boolean panningEnabled
     ) {
+        if (!panningEnabled) cancelPan();
         this.panningEnabled = panningEnabled;
         return this;
     }
@@ -711,7 +716,9 @@ public class WorldCanvas extends WidgetBase {
             @WikiParameter(description = "<key:world.canvas.param.panButton>")
             PointerButton panButton
     ) {
-        this.panButton = panButton == null ? PointerButton.PRIMARY : panButton;
+        PointerButton next = panButton == null ? PointerButton.PRIMARY : panButton;
+        if (this.panButton != next) cancelPan();
+        this.panButton = next;
         return this;
     }
 
@@ -960,6 +967,7 @@ public class WorldCanvas extends WidgetBase {
 
     @Override
     public void setUiContextInternal(UIContext uiContext) {
+        if (uiContext() != uiContext) cancelPan();
         super.setUiContextInternal(uiContext);
         Object[] raw = children.elements();
         for (int i = 0, size = children.size(); i < size; i++) {
@@ -1016,44 +1024,53 @@ public class WorldCanvas extends WidgetBase {
     }
 
     @Override
-    public void render(RenderContext context) {
-        if (visibility() != Visibility.VISIBLE || context == null) return;
-        if (layoutBounds().width() <= 0.0f || layoutBounds().height() <= 0.0f) return;
+    protected boolean preparePaint(RenderContext context) {
+        return layoutBounds().width() > 0 && layoutBounds().height() > 0;
+    }
 
-        pushOpacity(context);
-        boolean pushedClip = false;
-        try {
-            DrawScope draw = new DrawScope(context, transform(), layoutBounds());
-            if (clippingEnabled) {
-                draw.pushClip(layoutBounds().x(), layoutBounds().y(), layoutBounds().width(), layoutBounds().height());
-                pushedClip = true;
-            }
+    @Override
+    protected boolean clipsPaint() {
+        return clippingEnabled;
+    }
 
-            // Сначала рисуем дешёвые render-only слои: фон, сетку, связи, декоративную геометрию.
-            WorldLayer[] layers = worldLayerSnapshot();
-            for (WorldLayer layer : layers) {
-                layer.render(this, draw);
-            }
+    @Override
+    protected void paintContent(DrawScope draw) {
+        for (WorldLayer layer : worldLayerSnapshot()) layer.render(this, draw);
+    }
 
-            // Потом рендерим обычные виджеты-якоря поверх world layers.
-            AnchorWidget[] anchors = anchorLayer.snapshot();
-            for (AnchorWidget anchor : anchors) {
-                if (!anchor.arrangedVisible()) continue;
-                renderChildWithInheritedTransform(context, anchor.widget());
-            }
-        } finally {
-            if (pushedClip) {
-                context.popClip();
-            }
-            popOpacity(context);
+    @Override
+    protected void paintChildren(DrawScope draw, boolean custom) {
+        List<Widget> ordered = anchorPaintOrder();
+        for (int i = 0; i < ordered.size(); i++) {
+            renderChildWithInheritedTransform(draw.context(), ordered.get(i));
         }
+    }
+
+    @Override
+    public List<Widget> hitTestChildren(float x, float y) {
+        return anchorPaintOrder();
+    }
+
+    private List<Widget> anchorPaintOrder() {
+        if (visibleAnchors == null) {
+            var visible = new ObjectArrayList<Widget>(children.size());
+            for (AnchorWidget anchor : anchorLayer.snapshot()) {
+                if (anchor.arrangedVisible()) visible.add(anchor.widget());
+            }
+            visibleAnchors = Collections.unmodifiableList(visible);
+        }
+        return ZOrder.paintOrder(visibleAnchors);
     }
 
     @Override
     public void handle(Event event) {
         if (visibility() != Visibility.VISIBLE || !enabled()) return;
         super.handle(event);
-        if (event.isCancelled()) return;
+        if (event.isCancelled()) {
+            if (event instanceof PointerReleasedEvent pointer && panDrag != null
+                    && panDrag.pointerId == pointer.pointerId() && pointer.button() == panButton) cancelPan();
+            return;
+        }
         if (event instanceof PointerEvent pointer && pointer.phase() == EventPhase.CAPTURE) return;
 
         if (event instanceof PointerPressedEvent pointer) {
@@ -1069,6 +1086,7 @@ public class WorldCanvas extends WidgetBase {
 
     @Override
     public void dispose() {
+        cancelPan();
         anchorLayer.clear();
         clearWorldLayers();
         super.dispose();
@@ -1085,11 +1103,10 @@ public class WorldCanvas extends WidgetBase {
         if (children.contains(child)) {
             throw new IllegalArgumentException("Anchor widget is already attached to this WorldCanvas");
         }
+        ChildSlot.prepare(this, child);
         children.add(child);
-        if (child instanceof WidgetBase base) {
-            base.setParentInternal(this);
-            base.setUiContextInternal(uiContext());
-        }
+        visibleAnchors = null;
+        ChildSlot.attach(this, child);
     }
 
     /**
@@ -1098,14 +1115,17 @@ public class WorldCanvas extends WidgetBase {
     void detachAnchor(AnchorWidget anchor) {
         Widget child = anchor.widget();
         if (!children.remove(child)) return;
-        if (child instanceof WidgetBase base) {
-            base.setParentInternal(null);
-            base.setUiContextInternal(null);
-        }
+        visibleAnchors = null;
+        onAnchorRemoved(anchor);
+        ChildSlot.detach(child);
+    }
+
+    /** Releases subclass registrations when an anchor leaves the layer, including clear and disposal. */
+    protected void onAnchorRemoved(AnchorWidget anchor) {
     }
 
     private void handlePointerPressed(PointerPressedEvent pointer, Event sourceEvent) {
-        if (!panningEnabled || pointer.button() != panButton) return;
+        if (!panningEnabled || panDrag != null || pointer.button() != panButton) return;
         if (pointer.target() != this) return;
 
         panDrag = new PanDragState(pointer.pointerId(), pointer.rootX(), pointer.rootY(), viewport.x(), viewport.y());
@@ -1129,13 +1149,29 @@ public class WorldCanvas extends WidgetBase {
     }
 
     private void handlePointerReleased(PointerReleasedEvent pointer, Event sourceEvent) {
-        if (panDrag == null || panDrag.pointerId != pointer.pointerId()) return;
-        UIContext context = uiContext();
-        if (context != null) {
-            context.releasePointer(pointer.pointerId(), this);
-        }
-        panDrag = null;
+        if (panDrag == null || panDrag.pointerId != pointer.pointerId() || pointer.button() != panButton) return;
+        cancelPan();
         sourceEvent.cancel();
+    }
+
+    private void cancelPan() {
+        if (panDrag == null) return;
+        if (uiContext() != null) uiContext().releasePointer(panDrag.pointerId, this);
+        panDrag = null;
+    }
+
+    @Override
+    public WorldCanvas enabled(boolean enabled) {
+        if (!enabled) cancelPan();
+        super.enabled(enabled);
+        return this;
+    }
+
+    @Override
+    public WorldCanvas visibility(Visibility visibility) {
+        if (visibility != null && visibility != Visibility.VISIBLE) cancelPan();
+        super.visibility(visibility);
+        return this;
     }
 
     private void handleScroll(ScrollEvent scroll, Event sourceEvent) {
@@ -1212,6 +1248,7 @@ public class WorldCanvas extends WidgetBase {
         for (AnchorWidget anchor : anchors) {
             Widget child = anchor.widget();
             if (child.visibility() == Visibility.COLLAPSED) {
+                if (anchor.arrangedVisible()) visibleAnchors = null;
                 anchor.arrangedVisible(false);
                 continue;
             }
@@ -1238,6 +1275,7 @@ public class WorldCanvas extends WidgetBase {
                     && (!anchor.cullOutsideViewport()
                     || rectsIntersect(x, y, width, height,
                     layoutBounds().x(), layoutBounds().y(), layoutBounds().width(), layoutBounds().height()));
+            if (anchor.arrangedVisible() != visible) visibleAnchors = null;
             anchor.arrangedVisible(visible);
             anchor.projectedRoot(rootX, rootY);
 

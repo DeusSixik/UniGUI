@@ -1,30 +1,21 @@
 package dev.sixik.unigui.widgets.containers;
 
 import dev.sixik.unigui.api.core.FrameContext;
-import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.UIContext;
 import dev.sixik.unigui.api.docs.*;
-import dev.sixik.unigui.api.layout.EdgeInsets;
 import dev.sixik.unigui.api.layout.LayoutContext;
-import dev.sixik.unigui.api.layout.LayoutSize;
-import dev.sixik.unigui.api.layout.Overflow;
-import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
+import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.layout.AbsoluteLayoutEngine;
-import dev.sixik.unigui.impl.layout.SlotLayout;
-import dev.sixik.unigui.impl.layout.ZOrder;
+import dev.sixik.unigui.impl.widget.PanelChildren;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.xaml.XamlWidget;
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Queue;
-import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
  * Базовый контейнер для виджетов с несколькими дочерними элементами.
@@ -55,7 +46,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
         },
         criticalRules = {
                 "Mutations (addChild, removeChild, clearChildren) are deferred and applied via applyQueuedMutations().",
-                "Subclasses overriding measure/arrange/renderChildren should call applyQueuedMutations() first.",
+                "Subclasses overriding measure/arrange/paintChildren should call applyQueuedMutations() first.",
                 "childSnapshot() provides an allocation-free array view of children for hot tick/render loops."
         },
         related = {"StackPanel", "Box", "SurfaceWidget", "WidgetBase"},
@@ -77,77 +68,10 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 @WikiLink(label = "SurfaceWidget", target = "page:surface-widget")
 @WikiLink(label = "StackPanel", target = "page:stack-panel")
 @XamlWidget("Panel")
-public class PanelWidget extends WidgetBase {
+public class PanelWidget extends WidgetBase implements ChildContainer {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.PANEL_WIDGET;
 
-    private static final ThreadLocal<RectView> RENDER_CULL_BOUNDS = new ThreadLocal<>();
-    private static final ThreadLocal<RectView> TICK_CULL_BOUNDS = new ThreadLocal<>();
-
-    private final List<Widget> children = new ObjectArrayList<>();
-    private final List<Widget> childrenView = Collections.unmodifiableList(children);
-    /**
-     * Очередь отложенных изменений, чтобы не менять список детей во время обхода.
-     */
-    private final Queue<ChildMutation> mutations = new ConcurrentLinkedQueue<>();
-    /**
-     * Кэшированный массив для горячих циклов tick/render/layout.
-     */
-    private Widget[] childSnapshot = new Widget[0];
-    private boolean childSnapshotDirty = true;
-
-    static RectView pushRenderCullBounds(RectView bounds) {
-        RectView previous = RENDER_CULL_BOUNDS.get();
-        RectView next = previous == null ? copyRect(bounds) : intersection(previous, bounds);
-        RENDER_CULL_BOUNDS.set(next);
-        return previous;
-    }
-
-    static void restoreRenderCullBounds(RectView previous) {
-        if (previous == null) {
-            RENDER_CULL_BOUNDS.remove();
-        } else {
-            RENDER_CULL_BOUNDS.set(previous);
-        }
-    }
-
-    static RectView pushTickCullBounds(RectView bounds) {
-        RectView previous = TICK_CULL_BOUNDS.get();
-        RectView next = previous == null ? copyRect(bounds) : intersection(previous, bounds);
-        TICK_CULL_BOUNDS.set(next);
-        return previous;
-    }
-
-    static void restoreTickCullBounds(RectView previous) {
-        if (previous == null) {
-            TICK_CULL_BOUNDS.remove();
-        } else {
-            TICK_CULL_BOUNDS.set(previous);
-        }
-    }
-
-    private static RectView copyRect(RectView bounds) {
-        if (bounds == null) return new MutableRect();
-        return new MutableRect(bounds.x(), bounds.y(), bounds.width(), bounds.height());
-    }
-
-    private static RectView intersection(RectView first, RectView second) {
-        if (first == null) return copyRect(second);
-        if (second == null) return copyRect(first);
-
-        float left = Math.max(first.x(), second.x());
-        float top = Math.max(first.y(), second.y());
-        float right = Math.min(first.x() + first.width(), second.x() + second.width());
-        float bottom = Math.min(first.y() + first.height(), second.y() + second.height());
-        return new MutableRect(left, top, Math.max(0.0f, right - left), Math.max(0.0f, bottom - top));
-    }
-
-    private static boolean intersects(RectView bounds, RectView cullBounds) {
-        if (bounds == null || cullBounds == null) return true;
-        return bounds.x() < cullBounds.x() + cullBounds.width()
-                && bounds.x() + bounds.width() > cullBounds.x()
-                && bounds.y() < cullBounds.y() + cullBounds.height()
-                && bounds.y() + bounds.height() > cullBounds.y();
-    }
+    private final PanelChildren content = new PanelChildren(this);
 
     /**
      * Добавляет дочерний виджет в конец списка.
@@ -160,10 +84,9 @@ public class PanelWidget extends WidgetBase {
      */
     @WikiMethod(order = 10, title = "<key:panel.widget.method.add_child.title>", summary = "<key:panel.widget.method.add_child.summary>")
     @AiDoc(section = "Children", sectionOrder = 10, order = 10, summary = "Enqueues child widget addition to hierarchy.")
+    @Override
     public void addChild(@WikiParameter(description = "<key:panel.widget.method.add_child.param.child>") Widget child) {
-        if (child == null) return;
-        mutations.add(new ChildMutation(ChildMutationType.ADD, child));
-        invalidate(InvalidationFlags.LAYOUT);
+        content.add(child);
     }
 
     /**
@@ -176,11 +99,10 @@ public class PanelWidget extends WidgetBase {
      */
     @WikiMethod(order = 20, title = "<key:panel.widget.method.insert_child.title>", summary = "<key:panel.widget.method.insert_child.summary>")
     @AiDoc(section = "Children", sectionOrder = 10, order = 20, summary = "Enqueues child widget insertion at specific index.")
+    @Override
     public void insertChild(@WikiParameter(description = "<key:panel.widget.method.insert_child.param.index>") int index,
                             @WikiParameter(description = "<key:panel.widget.method.add_child.param.child>") Widget child) {
-        if (child == null) return;
-        mutations.add(new ChildMutation(ChildMutationType.INSERT, child, index));
-        invalidate(InvalidationFlags.LAYOUT);
+        content.insert(index, child);
     }
 
     /**
@@ -194,10 +116,9 @@ public class PanelWidget extends WidgetBase {
      */
     @WikiMethod(order = 30, title = "<key:panel.widget.method.remove_child.title>", summary = "<key:panel.widget.method.remove_child.summary>")
     @AiDoc(section = "Children", sectionOrder = 10, order = 30, summary = "Enqueues child removal and detachment.")
+    @Override
     public void removeChild(@WikiParameter(description = "<key:panel.widget.method.remove_child.param.child>") Widget child) {
-        if (child == null) return;
-        mutations.add(new ChildMutation(ChildMutationType.REMOVE, child));
-        invalidate(InvalidationFlags.LAYOUT);
+        content.remove(child);
     }
 
     /**
@@ -205,9 +126,9 @@ public class PanelWidget extends WidgetBase {
      */
     @WikiMethod(order = 40, title = "<key:panel.widget.method.clear_children.title>", summary = "<key:panel.widget.method.clear_children.summary>")
     @AiDoc(section = "Children", sectionOrder = 10, order = 40, summary = "Enqueues removal and disposal of all child widgets.")
+    @Override
     public void clearChildren() {
-        mutations.add(new ChildMutation(ChildMutationType.CLEAR, null));
-        invalidate(InvalidationFlags.LAYOUT);
+        content.clear();
     }
 
     /**
@@ -218,26 +139,15 @@ public class PanelWidget extends WidgetBase {
      * вызвать этот метод перед чтением {@link #children()} или
      * {@link #childSnapshot()}.</p>
      */
+    @Override
     public void applyQueuedMutations() {
-        ChildMutation mutation;
-        while ((mutation = mutations.poll()) != null) {
-            switch (mutation.type) {
-                case ADD -> applyAdd(mutation.child);
-                case INSERT -> applyInsert(mutation.index, mutation.child);
-                case REMOVE -> applyRemove(mutation.child);
-                case CLEAR -> applyClear();
-            }
-        }
+        content.applyQueuedMutations();
     }
 
     @Override
     public void setUiContextInternal(UIContext uiContext) {
         super.setUiContextInternal(uiContext);
-        for (Widget child : children) {
-            if (child instanceof WidgetBase base) {
-                base.setUiContextInternal(uiContext);
-            }
-        }
+        content.updateContext(uiContext);
     }
 
     /**
@@ -250,90 +160,31 @@ public class PanelWidget extends WidgetBase {
     @WikiReturn("<key:widget.method.children.return>")
     @AiDoc(section = "Children", sectionOrder = 10, order = 50, summary = "Returns unmodifiable view of active child widgets.")
     public List<Widget> children() {
-        return childrenView;
+        return content.children();
     }
 
     @Override
     public void measure(LayoutContext context) {
-        if (visibility() == Visibility.COLLAPSED) {
-            setDesiredSize(LayoutSize.ZERO);
-            return;
-        }
         applyQueuedMutations();
-        LayoutContext childContext = AbsoluteLayoutEngine.contentContext(this, context);
-        float desiredWidth = 0.0f;
-        float desiredHeight = 0.0f;
-        for (Widget child : childSnapshot()) {
-            if (child.visibility() != Visibility.COLLAPSED) {
-                child.measure(childContext);
-                if (AbsoluteLayoutEngine.isAbsolute(child)) continue;
-                EdgeInsets margin = SlotLayout.marginOf(child);
-                desiredWidth = Math.max(desiredWidth, child.desiredSize().width() + margin.horizontal());
-                desiredHeight = Math.max(desiredHeight, child.desiredSize().height() + margin.vertical());
-            }
-        }
-        EdgeInsets padding = layoutStyle().padding();
-        setDesiredSize(resolveDesiredSize(context,
-                desiredWidth + padding.horizontal(),
-                desiredHeight + padding.vertical()));
+        content.measure(context);
     }
 
     @Override
     public void arrange(RectView bounds) {
         super.arrange(bounds);
-        if (visibility() == Visibility.COLLAPSED) return;
-        MutableRect contentBounds = AbsoluteLayoutEngine.contentBounds(this, bounds);
-        for (Widget child : childSnapshot()) {
-            if (child.visibility() != Visibility.COLLAPSED) {
-                if (AbsoluteLayoutEngine.isAbsolute(child)) {
-                    AbsoluteLayoutEngine.arrange(child, contentBounds);
-                } else {
-                    StackPanel.arrangeChild(child,
-                            contentBounds.x(), contentBounds.y(),
-                            contentBounds.width(), contentBounds.height());
-                }
-            }
-        }
+        applyQueuedMutations();
+        content.arrange(bounds);
     }
 
     @Override
-    public void render(RenderContext context) {
-        if (visibility() != Visibility.VISIBLE) return;
-        pushOpacity(context);
-        try {
-            renderChildren(context);
-        } finally {
-            popOpacity(context);
-        }
+    protected void paintChildren(DrawScope draw, boolean custom) {
+        renderChildren(draw.context());
     }
 
-    /**
-     * Рендерит всех видимых детей с учётом overflow clipping.
-     *
-     * @param context текущий render context
-     */
-    protected void renderChildren(RenderContext context) {
+    /** Draws the managed panel children into a supplied context, including offscreen passes. */
+    protected final void renderChildren(RenderContext context) {
         applyQueuedMutations();
-        boolean clipsChildren = layoutStyle().overflowX() != Overflow.VISIBLE
-                || layoutStyle().overflowY() != Overflow.VISIBLE;
-        if (clipsChildren) {
-            context.pushClip(
-                    layoutBounds().x(),
-                    layoutBounds().y(),
-                    layoutBounds().width(),
-                    layoutBounds().height());
-        }
-        try {
-            RectView cullBounds = RENDER_CULL_BOUNDS.get();
-            for (Widget child : ZOrder.paintOrder(childSnapshot())) {
-                if (cullBounds != null && !intersects(child.layoutBounds(), cullBounds)) continue;
-                renderChildWithInheritedTransform(context, child);
-            }
-        } finally {
-            if (clipsChildren) {
-                context.popClip();
-            }
-        }
+        content.renderChildren(context);
     }
 
     @Override
@@ -341,18 +192,12 @@ public class PanelWidget extends WidgetBase {
         if (visibility() != Visibility.VISIBLE) return;
         super.tick(frame);
         applyQueuedMutations();
-        RectView cullBounds = TICK_CULL_BOUNDS.get();
-        for (Widget child : childSnapshot()) {
-            if (child.visibility() == Visibility.VISIBLE) {
-                if (cullBounds != null && !intersects(child.layoutBounds(), cullBounds)) continue;
-                child.tick(frame);
-            }
-        }
+        content.tick(frame);
     }
 
     @Override
     public void dispose() {
-        applyClear();
+        content.dispose();
         super.dispose();
     }
 
@@ -365,11 +210,7 @@ public class PanelWidget extends WidgetBase {
      * @return массив детей в текущем порядке обхода
      */
     protected final Widget[] childSnapshot() {
-        if (childSnapshotDirty) {
-            childSnapshot = children.toArray(new Widget[children.size()]);
-            childSnapshotDirty = false;
-        }
-        return childSnapshot;
+        return content.childSnapshot();
     }
 
     /**
@@ -381,64 +222,6 @@ public class PanelWidget extends WidgetBase {
      * @param comparator comparator нового порядка; {@code null} игнорируется
      */
     protected final void reorderChildren(Comparator<? super Widget> comparator) {
-        if (comparator != null && children.size() > 1) {
-            children.sort(comparator);
-            childSnapshotDirty = true;
-        }
-    }
-
-    private void applyAdd(Widget child) {
-        if (children.contains(child)) return;
-        children.add(child);
-        childSnapshotDirty = true;
-        if (child instanceof WidgetBase base) {
-            base.setParentInternal(this);
-            base.setUiContextInternal(uiContext());
-        }
-    }
-
-    private void applyInsert(int index, Widget child) {
-        if (children.contains(child)) return;
-        children.add(Math.max(0, Math.min(index, children.size())), child);
-        childSnapshotDirty = true;
-        if (child instanceof WidgetBase base) {
-            base.setParentInternal(this);
-            base.setUiContextInternal(uiContext());
-        }
-    }
-
-    private void applyRemove(Widget child) {
-        if (!children.remove(child)) return;
-        childSnapshotDirty = true;
-        if (child instanceof WidgetBase base) {
-            base.setParentInternal(null);
-            base.setUiContextInternal(null);
-        }
-    }
-
-    private void applyClear() {
-        for (Widget child : children) {
-            if (child instanceof WidgetBase base) {
-                base.setParentInternal(null);
-                base.setUiContextInternal(null);
-            }
-            child.dispose();
-        }
-        children.clear();
-        childSnapshotDirty = true;
-    }
-
-    private enum ChildMutationType {
-        ADD,
-        INSERT,
-        REMOVE,
-        CLEAR
-    }
-
-    private record ChildMutation(ChildMutationType type, Widget child, int index) {
-            private ChildMutation(ChildMutationType type, Widget child) {
-                this(type, child, -1);
-            }
-
+        content.reorderChildren(comparator);
     }
 }

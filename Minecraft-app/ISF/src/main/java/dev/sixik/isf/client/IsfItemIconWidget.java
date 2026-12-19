@@ -3,6 +3,7 @@ package dev.sixik.isf.client;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.math.MutableColor;
+import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.render.TextureHandle;
@@ -30,7 +31,8 @@ final class IsfItemIconWidget extends WidgetBase {
     }
 
     @Override
-    public void render(RenderContext context) {
+    protected void paintContent(DrawScope draw) {
+        RenderContext context = draw.context();
         if (stack.isEmpty()) return;
         float x = layoutBounds().x();
         float y = layoutBounds().y();
@@ -46,8 +48,8 @@ final class IsfItemIconWidget extends WidgetBase {
                 && context.backend() instanceof MinecraftGuiRenderBackend minecraftBackend) {
             TextureHandle cached = minecraftBackend.cachedItemPreviewTexture(stack, size);
             if (cached != null) {
-                context.texture(cached, x, y, size, size, Paint.fill(
-                        MutableColor.rgba(1.0f, 1.0f, 1.0f, opacity)));
+                draw.texture(cached, x, y, size, size, Paint.fill(
+                        MutableColor.rgba(1.0f, 1.0f, 1.0f, 1.0f)));
                 return;
             }
         }

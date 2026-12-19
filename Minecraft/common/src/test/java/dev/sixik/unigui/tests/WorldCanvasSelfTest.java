@@ -372,7 +372,7 @@ public final class WorldCanvasSelfTest {
         }
 
         @Override
-        public void render(dev.sixik.unigui.api.render.RenderContext context) {
+        protected void paintContent(DrawScope draw) {
             renders++;
         }
     }

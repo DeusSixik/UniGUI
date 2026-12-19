@@ -14,7 +14,7 @@ import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.layout.engine.OverlayLayoutResolver;
 import dev.sixik.unigui.widgets.WidgetStyles;
-import dev.sixik.unigui.widgets.containers.Box;
+import dev.sixik.unigui.widgets.containers.SurfacePanel;
 import dev.sixik.unigui.widgets.containers.StackPanel;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
@@ -46,7 +46,7 @@ import dev.sixik.unigui.xaml.XamlWidget;
         target = "page:overlay-layer",
         description = "<key:overlay.layer.summary>"
 )
-public final class Popup extends Box implements OverlayHostAware {
+public final class Popup extends SurfacePanel<Popup> implements OverlayHostAware {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.POPUP;
 
     private Widget anchor;
@@ -57,11 +57,18 @@ public final class Popup extends Box implements OverlayHostAware {
     private float offsetX;
     private float offsetY = 4.0f;
     private EdgeInsets padding = EdgeInsets.all(6.0f);
+    private final Runnable onDismiss;
     private Runnable onOpenChanged;
 
     @AiDoc(summary = "Constructs an empty Popup.")
     @WikiMethod(summary = "<key:popup.method.ctorDefault>")
     public Popup() {
+        this(null);
+    }
+
+    /** Owner cleanup runs independently of the application listener. */
+    public Popup(Runnable onDismiss) {
+        this.onDismiss = onDismiss;
         applyComponentStyleDefaults(WidgetStyles.Popup.DEFAULT);
         layout(style -> style
                 .position(PositionType.ABSOLUTE)
@@ -159,14 +166,8 @@ public final class Popup extends Box implements OverlayHostAware {
             Widget content
     ) {
         if (this.content == content) return this;
-        if (this.content != null) {
-            removeChild(this.content);
-        }
+        parts.replacePart(this.content, content);
         this.content = content;
-        if (content != null) {
-            addChild(content);
-        }
-        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
     }
 
@@ -209,6 +210,7 @@ public final class Popup extends Box implements OverlayHostAware {
         if (this.open == open) return this;
         this.open = open;
         visible(open);
+        if (!open && onDismiss != null) onDismiss.run();
         if (open && parent() instanceof OverlayLayer layer) {
             layer.bringOverlayToFront(this);
         }
@@ -337,11 +339,10 @@ public final class Popup extends Box implements OverlayHostAware {
      * @param context текущий render context
      */
     @Override
-    public void render(RenderContext context) {
-        if (open && anchor != null && parent() != null) {
-            arrangeInHost(parent().layoutBounds());
-        }
-        super.render(context);
+    protected boolean preparePaint(RenderContext context) {
+        if (!open || anchor == null) return false;
+        if (parent() != null) arrangeInHost(parent().layoutBounds());
+        return open && super.preparePaint(context);
     }
 
     @Override
@@ -352,7 +353,7 @@ public final class Popup extends Box implements OverlayHostAware {
             RectView bounds
     ) {
         if (!open || visibility() == Visibility.COLLAPSED || anchor == null) {
-            mutableLayoutBounds().set(bounds.x(), bounds.y(), 0.0f, 0.0f);
+            commitLayoutBounds(bounds.x(), bounds.y(), 0.0f, 0.0f);
             return;
         }
 
@@ -364,7 +365,7 @@ public final class Popup extends Box implements OverlayHostAware {
         float y = placed.y();
         width = placed.width();
         height = placed.height();
-        mutableLayoutBounds().set(placed);
+        commitLayoutBounds(placed);
 
         if (content != null && content.visibility() != Visibility.COLLAPSED) {
             StackPanel.arrangeChild(content,

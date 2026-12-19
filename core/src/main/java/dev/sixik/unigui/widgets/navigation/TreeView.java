@@ -1,39 +1,41 @@
 package dev.sixik.unigui.widgets.navigation;
 
-
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.core.UIContext;
 import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.layout.Alignment;
 import dev.sixik.unigui.api.layout.LayoutConstraints;
 import dev.sixik.unigui.api.layout.LayoutContext;
-import dev.sixik.unigui.api.layout.PositionType;
 import dev.sixik.unigui.api.math.ColorView;
+import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.render.TextureHandle;
 import dev.sixik.unigui.api.style.*;
 import dev.sixik.unigui.api.text.RichText;
-import dev.sixik.unigui.api.widget.render.WidgetRender;
+import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.text.TextEngine;
+import dev.sixik.unigui.impl.widget.ChildSlot;
 import dev.sixik.unigui.widgets.ControlMetrics;
 import dev.sixik.unigui.widgets.WidgetStyles;
-import dev.sixik.unigui.widgets.containers.LinearBox;
+import dev.sixik.unigui.widgets.containers.LinearLayout;
 import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.core.Orientation;
-import dev.sixik.unigui.widgets.interaction.Button;
+import dev.sixik.unigui.widgets.interaction.ButtonBase;
 import dev.sixik.unigui.widgets.interaction.TextInput;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
+
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 @AiDoc(summary = "Hierarchical tree container rendering collapsable nodes with custom icons, inline editing, and selection.")
@@ -58,7 +60,7 @@ import java.util.function.Consumer;
         description = "<key:tree.list.summary>"
 )
 @XamlWidget("TreeView")
-public class TreeView extends LinearBox {
+public class TreeView extends LinearLayout<TreeView> {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.TREE_VIEW;
 
     private static final float ROW_HEIGHT = ControlMetrics.ROW_HEIGHT;
@@ -86,6 +88,7 @@ public class TreeView extends LinearBox {
     private final List<TreeViewNode> roots = new ObjectArrayList<>();
     private final List<TreeViewNode> visibleNodes = new ObjectArrayList<>();
     private Consumer<TreeRowButton> onRowCreated;
+    private BiConsumer<DrawScope, TreeRowButton> rowRenderer;
     private TreeViewNode selectedNode;
     private java.util.Set<TreeViewNode> alsoSelected = java.util.Set.of();
     private TreeIconMode iconMode = TreeIconMode.FOLDERS;
@@ -99,12 +102,13 @@ public class TreeView extends LinearBox {
     @WikiMethod(summary = "<key:tree.view.method.ctorDefault>")
     public TreeView() {
         super(Orientation.VERTICAL);
+        themeEnabled(true);
         spacing(1.0f);
         focusable(true);
 
         rowsHost.spacing(1.0f);
         rowsHost.layout(style -> style.flexGrow(0).flexShrink(0.0f));
-        super.addChild(rowsHost);
+        addPart(rowsHost);
     }
 
     private static boolean isDescendantOrSelf(TreeViewNode node, TreeViewNode ancestor) {
@@ -137,22 +141,13 @@ public class TreeView extends LinearBox {
         cancelEditing();
 
         editingNode = node;
-        TreeRowButton row = (TreeRowButton) node.rowButton();
+        TreeRowButton row = node.rowButton();
 
         TextInput input = new TextInput(node.text());
         if (config != null) {
             config.accept(input);
         }
         editingInput = input;
-
-        float indent = row.leadingWidth();
-        float availWidth = Math.max(60.0f, row.layoutBounds().width() - indent - 4.0f);
-        float rowHeight = styledRowHeight();
-        input.layout(style -> style
-                .position(PositionType.ABSOLUTE)
-                .left(indent)
-                .top(1.0f)
-                .size(availWidth, Math.max(16.0f, rowHeight - 2.0f)));
 
         input.on(KeyPressedEvent.TYPE, e -> {
             if (e.keyCode() == KeyCodes.ENTER || e.keyCode() == KeyCodes.KEYPAD_ENTER) {
@@ -169,7 +164,7 @@ public class TreeView extends LinearBox {
         });
 
         input.on(FocusLostEvent.TYPE, e -> {
-            if (editingNode == node) {
+            if (editingInput == input) {
                 String newText = input.text();
                 stopEditing();
                 if (onCommit != null) {
@@ -178,9 +173,8 @@ public class TreeView extends LinearBox {
             }
         });
 
-        row.addChild(input);
-        row.invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
-        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
+        row.editor.set(input);
+        row.arrangeEditor(row.layoutBounds());
 
         if (uiContext() != null) {
             uiContext().focusManager().requestFocus(input);
@@ -198,11 +192,14 @@ public class TreeView extends LinearBox {
     @WikiMethod(summary = "<key:tree.view.method.stopEditing>")
     public void stopEditing() {
         if (editingNode != null && editingInput != null) {
-            if (editingNode.rowButton() instanceof TreeRowButton row) {
-                row.removeChild(editingInput);
-            }
+            TextInput previous = editingInput;
             editingNode = null;
             editingInput = null;
+            if (uiContext() != null && uiContext().focusManager().isFocused(previous)) {
+                uiContext().focusManager().clearFocus();
+            }
+            if (previous.parent() instanceof TreeRowButton row) row.editor.set(null);
+            previous.dispose();
             invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         }
     }
@@ -243,7 +240,8 @@ public class TreeView extends LinearBox {
         if (this.iconMode == normalized) return this;
         this.iconMode = normalized;
         for (int i = 0, size = visibleNodes.size(); i < size; i++) {
-            if (visibleNodes.get(i).rowButton() instanceof TreeRowButton row) {
+            TreeRowButton row = visibleNodes.get(i).rowButton();
+            if (row != null) {
                 row.invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
             }
         }
@@ -292,18 +290,19 @@ public class TreeView extends LinearBox {
      * @return цвет текста по состоянию узла
      */
     protected ColorView styledTextColor(TreeViewNode node) {
+        WidgetState state = node.rowButton() != null ? node.rowButton().activeState() : styleState();
         if (!node.selectable()) {
-            return styleValue(StyleKeys.TREE_DISABLED_TEXT_COLOR, null);
+            return styleValue(StyleKeys.TREE_DISABLED_TEXT_COLOR, state.and(WidgetState.DISABLED), null);
         }
         return shownSelected(node)
-                ? styleValue(StyleKeys.TREE_SELECTED_TEXT_COLOR, null)
-                : styleValue(StyleKeys.TREE_TEXT_COLOR, null);
+                ? styleValue(StyleKeys.TREE_SELECTED_TEXT_COLOR, state.and(WidgetState.SELECTED), null)
+                : styleValue(StyleKeys.TREE_TEXT_COLOR, state, null);
     }
 
-    private ColorView styledRowColor(boolean selected) {
+    private ColorView styledRowColor(boolean selected, WidgetState state) {
         return selected
-                ? styleValue(StyleKeys.TREE_SELECTED_COLOR, null)
-                : styleValue(StyleKeys.TREE_HOVER_COLOR, null);
+                ? styleValue(StyleKeys.TREE_SELECTED_COLOR, state, null)
+                : styleValue(StyleKeys.TREE_HOVER_COLOR, state, null);
     }
 
     private ColorView styledIconColor() {
@@ -573,11 +572,6 @@ public class TreeView extends LinearBox {
     }
 
     @Override
-    public void clearChildren() {
-        clearRoots();
-    }
-
-    @Override
     public void handle(Event event) {
         super.handle(event);
         if (event.isCancelled()) return;
@@ -627,13 +621,15 @@ public class TreeView extends LinearBox {
     }
 
     void onNodeRemoved(TreeViewNode node) {
+        if (isDescendantOrSelf(editingNode, node)) cancelEditing();
         if (isDescendantOrSelf(selectedNode, node)) {
             setSelectedNode(null, true);
         }
     }
 
     void onNodeVisualChanged(TreeViewNode node) {
-        if (node != null && node.rowButton() instanceof TreeRowButton row) {
+        TreeRowButton row = node == null ? null : node.rowButton();
+        if (row != null) {
             row.syncVisualState();
             row.invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         }
@@ -736,9 +732,10 @@ public class TreeView extends LinearBox {
             return;
         }
 
-        if (node.rowButton() instanceof TreeRowButton row) {
-            row.syncVisualState();
-            row.invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
+        TreeRowButton parentRow = node.rowButton();
+        if (parentRow != null) {
+            parentRow.syncVisualState();
+            parentRow.invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         }
 
         if (node.expanded()) {
@@ -765,6 +762,7 @@ public class TreeView extends LinearBox {
             }
             for (int i = removeFrom; i < removeTo; i++) {
                 TreeViewNode removed = visibleNodes.get(i);
+                if (removed == editingNode) cancelEditing();
                 if (removed.rowButton() != null) {
                     rowsHost.removeChild(removed.rowButton());
                 }
@@ -805,7 +803,8 @@ public class TreeView extends LinearBox {
 
     private void syncRowStates() {
         for (TreeViewNode node : visibleNodes) {
-            if (node.rowButton() instanceof TreeRowButton row) {
+            TreeRowButton row = node.rowButton();
+            if (row != null) {
                 row.syncVisualState();
             }
         }
@@ -886,20 +885,20 @@ public class TreeView extends LinearBox {
         return List.copyOf(path);
     }
 
-    /**
-     * Рисует одну строку дерева: custom renderer дерева или skin-default.
-     *
-     * <p>Метод объявлен в {@code TreeView}, а не в строке, потому что protected
-     * {@code customRender()} недоступен строке напрямую: строка является другим
-     * наследником {@code WidgetBase}.</p>
-     */
-    protected void renderRow(DrawScope draw, TreeRowButton row) {
-        WidgetRender custom = customRender();
-        if (custom != null) {
-            custom.render(draw, row);
-        } else {
-            row.renderRowVisual(draw);
+    /** Overrides row content only. Pass null to restore the built-in renderer. */
+    public TreeView rowRenderer(BiConsumer<DrawScope, TreeRowButton> renderer) {
+        if (rowRenderer == renderer) return this;
+        rowRenderer = renderer;
+        for (TreeViewNode node : visibleNodes) {
+            if (node.rowButton() != null) node.rowButton().invalidate(InvalidationFlags.VISUAL);
         }
+        invalidate(InvalidationFlags.VISUAL);
+        return this;
+    }
+
+    protected void renderRow(DrawScope draw, TreeRowButton row) {
+        if (rowRenderer != null) rowRenderer.accept(draw, row);
+        else row.renderRowVisual(draw);
     }
 
     /**
@@ -930,7 +929,8 @@ public class TreeView extends LinearBox {
     }
 
     @AiDoc(summary = "Row button component rendering an individual tree node line.")
-    public static final class TreeRowButton extends Button {
+    public static final class TreeRowButton extends ButtonBase<TreeRowButton> {
+        private final ChildSlot editor = new ChildSlot(this);
         private final TreeView tree;
         private final TreeViewNode node;
         private final int depth;
@@ -941,8 +941,8 @@ public class TreeView extends LinearBox {
             this.tree = tree;
             this.node = node;
             this.depth = depth;
+            textPaddingY(0);
             focusable(false);
-            boxVisualEnabled(false);
             applyComponentStyleDefaults(WidgetStyles.Surface.UNSURFACED);
             layout(style -> style.size(LayoutConstraints.AUTO, LayoutConstraints.AUTO).flexGrow(0).flexShrink(0.0f));
             onClick(event -> {
@@ -955,9 +955,22 @@ public class TreeView extends LinearBox {
             syncVisualState();
         }
 
+        @Override
+        protected WidgetState styleState() {
+            WidgetState state = super.styleState();
+            if (tree == null) return state;
+            if (!tree.enabled()) state = state.and(WidgetState.DISABLED);
+            if (tree.shownSelected(node)) state = state.and(WidgetState.SELECTED);
+            if (tree.selectedNode == node && tree.activeState().contains(WidgetState.FOCUSED)) {
+                state = state.and(WidgetState.FOCUSED);
+            }
+            return state;
+        }
+
         private void syncVisualState() {
+            invalidateStyleState();
             textColor(tree.styledTextColor(node));
-            richText(rowText());
+            richText(node.richText());
         }
 
         @AiDoc(summary = "Returns the owning TreeView container.")
@@ -977,20 +990,61 @@ public class TreeView extends LinearBox {
 
         @Override
         public void measure(LayoutContext context) {
-            float textWidth = TextEngine.measureLineWidth(rowText());
-            float minWidth = leadingWidth() + textWidth + TEXT_PADDING_X;
+            RichText label = rowText();
+            float textWidth = TextEngine.measureLineWidth(label);
+            float minWidth = leadingWidth() + textWidth + textPaddingX();
             float availWidth = context == null ? minWidth : context.availableWidth();
             float targetWidth = (tree.styleValue(StyleKeys.TREE_ROW_STYLE, TreeRowStyle.PILL)
                     == TreeRowStyle.FULL_WIDTH
                     && Float.isFinite(availWidth))
                     ? Math.max(minWidth, availWidth)
                     : minWidth;
-            setDesiredSize(resolveDesiredSize(context, targetWidth, tree.styledRowHeight()));
+            float height = Math.max(tree.styledRowHeight(), TextEngine.measureTextHeight(label) + 2 * textPaddingY());
+            setDesiredSize(resolveDesiredSize(context, targetWidth, height));
+        }
+
+        @Override
+        public List<Widget> children() {
+            return editor.children();
+        }
+
+        @Override
+        public void setUiContextInternal(UIContext context) {
+            super.setUiContextInternal(context);
+            editor.updateContext(context);
+        }
+
+        @Override
+        public void arrange(RectView bounds) {
+            super.arrange(bounds);
+            arrangeEditor(bounds);
+        }
+
+        private void arrangeEditor(RectView bounds) {
+            Widget input = editor.get();
+            if (input == null) return;
+            float indent = leadingWidth();
+            float width = Math.max(0, bounds.width() - indent - 4);
+            float height = Math.max(0, bounds.height() - 2);
+            input.measure(new LayoutContext(width, height));
+            input.arrange(new MutableRect(bounds.x() + indent, bounds.y() + 1, width, height));
+        }
+
+        @Override
+        protected void paintChildren(DrawScope draw, boolean custom) {
+            editor.render(draw.context());
+        }
+
+        @Override
+        public void dispose() {
+            if (editor.get() != null) tree.cancelEditing();
+            super.dispose();
         }
 
         @Override
         public void tick(FrameContext frame) {
             super.tick(frame);
+            editor.tick(frame);
             float overflow = textOverflowAmount();
             if (hovered() && overflow > 0.0f) {
                 float delta = frame == null || frame.deltaSeconds() <= 0.0f ? 1.0f / 60.0f : frame.deltaSeconds();
@@ -1003,9 +1057,8 @@ public class TreeView extends LinearBox {
         }
 
         @Override
-        protected void renderContent(RenderContext context) {
-            tree.renderRow(new DrawScope(context, transform(), layoutBounds()), this);
-            renderChildren(context);
+        protected void paintContent(DrawScope draw) {
+            tree.renderRow(draw, this);
         }
 
         public void renderRowVisual(DrawScope draw) {
@@ -1014,11 +1067,11 @@ public class TreeView extends LinearBox {
             float width = layoutBounds().width();
             float height = layoutBounds().height();
             renderRowPill(draw, x, y, width, height);
-            float cursor = x + TEXT_PADDING_X + depth * tree.styledIndentWidth();
+            float cursor = x + textPaddingX() + depth * tree.styledIndentWidth();
             cursor = renderDisclosure(draw, cursor, y, height);
             cursor = renderRowIcon(draw, cursor, y, height);
             if (node != tree.editingNode()) {
-                renderRowText(draw, rowText(), cursor, y, width, height);
+                renderRowText(draw, preparedLabel(), cursor, y, width, height);
             }
         }
 
@@ -1038,7 +1091,7 @@ public class TreeView extends LinearBox {
             boolean selected = tree.shownSelected(node);
             if (!selected && !hovered()) return;
             if (tree.styleValue(StyleKeys.TREE_ROW_STYLE, TreeRowStyle.PILL) == TreeRowStyle.FULL_WIDTH) {
-                draw.rectFilled(x, y, width, height, tree.styledRowColor(selected));
+                draw.rectFilled(x, y, width, height, tree.styledRowColor(selected, styleState()));
                 return;
             }
             float insetX = Math.max(0.0f, tree.styleValue(StyleKeys.TREE_ROW_INSET_X, ROW_INSET_X));
@@ -1049,7 +1102,7 @@ public class TreeView extends LinearBox {
             float pillHeight = Math.max(0.0f, height - insetY * 2.0f);
             if (pillWidth <= 0.0f || pillHeight <= 0.0f) return;
             float radius = Math.max(0.0f, tree.styleValue(StyleKeys.TREE_ROW_RADIUS, ROW_RADIUS));
-            draw.roundedRectFilled(pillX, pillY, pillWidth, pillHeight, radius, tree.styledRowColor(selected));
+            draw.roundedRectFilled(pillX, pillY, pillWidth, pillHeight, radius, tree.styledRowColor(selected, styleState()));
         }
 
         /**
@@ -1243,7 +1296,7 @@ public class TreeView extends LinearBox {
         private void renderRowText(DrawScope draw, RichText text, float textStart, float y, float width, float height) {
             if (text == null || text.isEmpty()) return;
             float x = layoutBounds().x();
-            float clipRight = x + width - TEXT_PADDING_X;
+            float clipRight = x + width - textPaddingX();
             float availableWidth = Math.max(0.0f, clipRight - textStart);
             float textWidth = TextEngine.measureLineWidth(draw.context(), text);
             float textHeight = Math.min(height, TextEngine.measureTextHeight(draw.context(), text));
@@ -1259,7 +1312,7 @@ public class TreeView extends LinearBox {
         }
 
         private RichText rowText() {
-            return node.richText();
+            return renderedRichText();
         }
 
         /**
@@ -1276,7 +1329,7 @@ public class TreeView extends LinearBox {
          */
         private float leadingWidth() {
             float icon = hasRowIcon() ? ICON_SLOT + SLOT_GAP : 0.0f;
-            return TEXT_PADDING_X + depth * tree.styledIndentWidth() + DISCLOSURE_SLOT + SLOT_GAP + icon;
+            return textPaddingX() + depth * tree.styledIndentWidth() + DISCLOSURE_SLOT + SLOT_GAP + icon;
         }
 
         private float textOverflowAmount() {
@@ -1284,7 +1337,7 @@ public class TreeView extends LinearBox {
         }
 
         private float availableTextWidth() {
-            return Math.max(0.0f, layoutBounds().width() - leadingWidth() - TEXT_PADDING_X);
+            return Math.max(0.0f, layoutBounds().width() - leadingWidth() - textPaddingX());
         }
 
         private float hoverTextScrollOffset(float textWidth, float availableWidth) {

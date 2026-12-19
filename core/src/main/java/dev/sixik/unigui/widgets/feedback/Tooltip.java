@@ -23,7 +23,7 @@ import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.layout.AbsoluteLayoutEngine;
 import dev.sixik.unigui.impl.text.TextEngine;
 import dev.sixik.unigui.widgets.WidgetStyles;
-import dev.sixik.unigui.widgets.containers.Box;
+import dev.sixik.unigui.widgets.containers.SurfaceWidget;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
 
@@ -57,7 +57,7 @@ import java.util.Objects;
         target = "page:overlay-layer",
         description = "<key:overlay.layer.summary>"
 )
-public class Tooltip extends Box implements OverlayHostAware {
+public class Tooltip extends SurfaceWidget<Tooltip> implements OverlayHostAware {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.TOOLTIP;
 
     private static final float HORIZONTAL_PADDING = 6.0f;
@@ -379,7 +379,7 @@ public class Tooltip extends Box implements OverlayHostAware {
             RectView bounds
     ) {
         if (visibility() == Visibility.COLLAPSED || anchor == null) {
-            mutableLayoutBounds().set(bounds.x(), bounds.y(), 0.0f, 0.0f);
+            commitLayoutBounds(bounds.x(), bounds.y(), 0.0f, 0.0f);
             return;
         }
 
@@ -411,7 +411,7 @@ public class Tooltip extends Box implements OverlayHostAware {
     }
 
     private void placeInHost(RectView hostBounds, RectView anchorBounds) {
-        mutableLayoutBounds().set(AbsoluteLayoutEngine.placeBelow(
+        commitLayoutBounds(AbsoluteLayoutEngine.placeBelow(
                 hostBounds, anchorBounds, desiredSize().width(), desiredSize().height(),
                 offsetX, offsetY, true, true));
         rememberAnchorBounds();
@@ -447,10 +447,10 @@ public class Tooltip extends Box implements OverlayHostAware {
     }
 
     @Override
-    public void render(RenderContext context) {
-        if (!showing()) return;
+    protected boolean preparePaint(RenderContext context) {
+        if (!showing()) return false;
         syncLayoutFace(context);
-        super.render(context);
+        return super.preparePaint(context);
     }
 
     /**
@@ -473,10 +473,7 @@ public class Tooltip extends Box implements OverlayHostAware {
     }
 
     @Override
-    protected void renderContent(RenderContext context) {
-        applyTheme();
-        DrawScope draw = new DrawScope(context, transform(), layoutBounds());
-        if (renderCustomVisual(draw)) return;
+    protected void paintContent(DrawScope draw) {
         float textX = layoutBounds().x() + HORIZONTAL_PADDING;
         float textY = layoutBounds().y() + VERTICAL_PADDING;
         float textWidth = Math.max(0.0f, layoutBounds().width() - HORIZONTAL_PADDING * 2.0f);

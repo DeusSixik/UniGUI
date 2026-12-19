@@ -6,10 +6,11 @@ import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.render.VectorPath;
 import dev.sixik.unigui.api.style.StyleIds;
+import dev.sixik.unigui.api.style.StyleKey;
 import dev.sixik.unigui.api.style.StyleKeys;
+import dev.sixik.unigui.api.style.WidgetState;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
@@ -44,13 +45,13 @@ import dev.sixik.unigui.xaml.XamlWidget;
 public final class Path extends WidgetBase {
     public static final String STYLE_TYPE = StyleIds.Widget.PATH;
     private final VectorPath path = new VectorPath();
-    private final MutableColor color = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
-    private boolean stroke = true;
-    private float strokeWidth = 1.0f;
+    private final OverridableColor color = new OverridableColor(
+            new MutableColor(1, 1, 1, 1), () -> invalidate(InvalidationFlags.VISUAL));
+    private Boolean stroke;
+    private Float strokeWidth;
 
     public Path() {
         path.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
-        color.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
     }
 
     public VectorPath path() {
@@ -58,11 +59,11 @@ public final class Path extends WidgetBase {
     }
 
     public MutableColor color() {
-        return color;
+        return color.value();
     }
 
     public boolean stroke() {
-        return stroke;
+        return stroke == null || stroke;
     }
 
     @XamlProperty(value = "stroke", category = "Appearance", defaultValue = "true", description = "Whether the vector path is stroked instead of filled.")
@@ -70,14 +71,14 @@ public final class Path extends WidgetBase {
             title = "<key:path.widget.method.stroke.title>",
             summary = "<key:path.widget.method.stroke.summary>")
     public Path stroke(boolean stroke) {
-        if (this.stroke == stroke) return this;
+        if (this.stroke != null && this.stroke == stroke) return this;
         this.stroke = stroke;
         invalidate(InvalidationFlags.VISUAL);
         return this;
     }
 
     public float strokeWidth() {
-        return strokeWidth;
+        return strokeWidth == null ? 1 : strokeWidth;
     }
 
     @XamlProperty(value = "strokeWidth", category = "Appearance", defaultValue = "1", description = "Path stroke width in UI pixels.")
@@ -86,34 +87,32 @@ public final class Path extends WidgetBase {
             summary = "<key:path.widget.method.stroke_width.summary>")
     public Path strokeWidth(float strokeWidth) {
         float normalized = Float.isFinite(strokeWidth) ? Math.max(0.0f, strokeWidth) : 0.0f;
-        if (this.strokeWidth == normalized) return this;
+        if (this.strokeWidth != null && this.strokeWidth == normalized) return this;
         this.strokeWidth = normalized;
         invalidate(InvalidationFlags.VISUAL);
         return this;
     }
 
     @Override
-    public void render(RenderContext context) {
+    protected <S> S instanceStyleValue(StyleKey<S> key, WidgetState state) {
+        if (StyleKeys.PATH_COLOR.equals(key) && color.overridden()) return key.type().cast(color());
+        if (StyleKeys.PATH_STROKE_WIDTH.equals(key)) return key.type().cast(strokeWidth);
+        if (StyleKeys.PATH_STROKE.equals(key)) return key.type().cast(stroke);
+        return super.instanceStyleValue(key, state);
+    }
+
+    @Override
+    protected void paintContent(DrawScope draw) {
         if (path.isEmpty()) return;
-        pushOpacity(context);
-        try {
-            DrawScope draw = new DrawScope(context, transform(), layoutBounds());
-            if (renderCustomVisual(draw)) {
-                return;
-            }
-            boolean effectiveStroke = styleValue(StyleKeys.PATH_STROKE, styleState(), stroke);
-            ColorView effectiveColor = styleValue(StyleKeys.PATH_COLOR, styleState(), color);
-            Float styledWidth = styleValue(StyleKeys.PATH_STROKE_WIDTH, styleState(), strokeWidth);
-            float effectiveWidth = styledWidth != null && Float.isFinite(styledWidth)
-                    ? Math.max(0.0f, styledWidth) : strokeWidth;
-            Paint paint = effectiveStroke
-                    ? Paint.stroke(effectiveColor, effectiveWidth)
-                    : Paint.fill(effectiveColor);
-            draw.path(path, layoutBounds().x(), layoutBounds().y(),
-                    layoutBounds().width(), layoutBounds().height(), paint);
-        } finally {
-            popOpacity(context);
-        }
+        boolean effectiveStroke = styleValue(StyleKeys.PATH_STROKE, true);
+        ColorView effectiveColor = styleValue(StyleKeys.PATH_COLOR, color());
+        float effectiveWidth = styleValue(StyleKeys.PATH_STROKE_WIDTH, 1f);
+        if (effectiveStroke && (!Float.isFinite(effectiveWidth) || effectiveWidth <= 0)) return;
+        Paint paint = effectiveStroke
+                ? Paint.stroke(effectiveColor, effectiveWidth)
+                : Paint.fill(effectiveColor);
+        draw.path(path, layoutBounds().x(), layoutBounds().y(),
+                layoutBounds().width(), layoutBounds().height(), paint);
     }
 
     public static final class StyleProperties {

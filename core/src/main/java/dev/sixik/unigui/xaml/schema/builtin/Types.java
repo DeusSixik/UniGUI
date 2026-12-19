@@ -1,7 +1,7 @@
 package dev.sixik.unigui.xaml.schema.builtin;
 
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.xaml.schema.ChildSink;
 import dev.sixik.unigui.xaml.schema.Schema;
 import dev.sixik.unigui.xaml.schema.SlotInfo;
@@ -33,7 +33,7 @@ final class Types {
      * Делает тип контейнером: прямые дети и слот {@code Children} добавляются через {@code addChild}, после чего
      * применяются отложенные мутации, чтобы дети были видны сразу после загрузки.
      */
-    static <T extends PanelWidget> TypeInfo.Builder<T> panel(TypeInfo.Builder<T> builder) {
+    static <T extends ChildContainer> TypeInfo.Builder<T> panel(TypeInfo.Builder<T> builder) {
         ChildSink<T> children = (parent, child) -> {
             parent.addChild(child);
             parent.applyQueuedMutations();

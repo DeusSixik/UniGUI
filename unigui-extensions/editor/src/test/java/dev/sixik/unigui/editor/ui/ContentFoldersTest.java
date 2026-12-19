@@ -6,7 +6,7 @@ import dev.sixik.unigui.editor.DocumentEditor;
 import dev.sixik.unigui.editor.EditorDocument;
 import dev.sixik.unigui.editor.style.FlatField;
 import dev.sixik.unigui.editor.style.ToolButton;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.xaml.pack.AssetPack;
 import dev.sixik.unigui.xaml.pack.PackLibrary;
@@ -45,7 +45,7 @@ final class ContentFoldersTest {
     }
 
     private static Widget find(Widget widget, String id) {
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         if (id.equals(widget.id())) return widget;
         for (Widget child : widget.children()) {
             Widget found = find(child, id);

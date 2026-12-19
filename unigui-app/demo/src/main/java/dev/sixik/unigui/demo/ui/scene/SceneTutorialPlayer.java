@@ -10,7 +10,7 @@ import dev.sixik.unigui.api.layout.Overflow;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
-import dev.sixik.unigui.api.render.RenderContext;
+import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.scene.ScenePlaybackController;
 import dev.sixik.unigui.api.style.StyleKeys;
 import dev.sixik.unigui.api.text.FontFace;
@@ -577,7 +577,7 @@ public final class SceneTutorialPlayer extends LinearBox {
          */
         @Override
         public void arrange(RectView bounds) {
-            mutableLayoutBounds().set(bounds);
+            commitLayoutBounds(bounds);
             applyQueuedMutations();
             float available = bounds.width();
             float markerWidth = Math.min(Math.min(59, available / 8), available * minimumGap / (1 + minimumGap) * 0.96f);
@@ -602,15 +602,13 @@ public final class SceneTutorialPlayer extends LinearBox {
          * {@inheritDoc}
          */
         @Override
-        public void render(RenderContext context) {
-            if (!visible()) return;
+        protected void paintContent(DrawScope draw) {
             float trackCenter = timeSlider.layoutBounds().y() + timeSlider.layoutBounds().height() / 2;
             for (int i = 0; i < markers.length; i++) {
                 RectView button = markers[i].layoutBounds();
                 float x = button.x() + button.width() / 2;
-                context.addLine(x, button.bottom(), x, trackCenter, i == checkpoint ? ACCENT : BORDER, 1);
+                draw.addLine(x, button.bottom(), x, trackCenter, i == checkpoint ? ACCENT : BORDER, 1);
             }
-            super.render(context);
         }
     }
 }

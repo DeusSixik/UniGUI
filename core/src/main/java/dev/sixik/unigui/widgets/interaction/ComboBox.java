@@ -28,7 +28,7 @@ import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.ControlMetrics;
 import dev.sixik.unigui.widgets.WidgetStyles;
 import dev.sixik.unigui.widgets.containers.Box;
-import dev.sixik.unigui.widgets.containers.LinearBox;
+import dev.sixik.unigui.widgets.containers.LinearLayout;
 import dev.sixik.unigui.widgets.containers.ScrollView;
 import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.core.Orientation;
@@ -69,7 +69,7 @@ import java.util.Objects;
         code = "<key:combo.box.example.basic.code>",
         order = 10)
 @XamlWidget("ComboBox")
-public class ComboBox extends LinearBox {
+public class ComboBox extends LinearLayout<ComboBox> {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.COMBO_BOX;
 
     private static final float HEADER_HEIGHT = ControlMetrics.CONTROL_HEIGHT;
@@ -93,8 +93,6 @@ public class ComboBox extends LinearBox {
      * Цвет подсветки строки при наведении.
      */
     private final MutableColor optionHoverBackground = new MutableColor(0.24f, 0.28f, 0.35f, 0.92f);
-    private final RichText defaultHeaderIndicatorClosed = DropDownBox.createHeaderArrow(false);
-    private final RichText defaultHeaderIndicatorOpened = DropDownBox.createHeaderArrow(true);
     private boolean customOptionHoverBackground;
     /**
      * Текстура подсветки строки при наведении.
@@ -116,8 +114,7 @@ public class ComboBox extends LinearBox {
     private boolean opened;
     private String placeholder = "Select...";
     private RichText richPlaceholder = RichText.plain(placeholder);
-    private RichText headerIndicator = defaultHeaderIndicatorClosed;
-    private boolean customHeaderIndicator;
+    private RichText headerIndicator;
     private DropDownMode dropDownMode = DropDownMode.OVERLAY;
     private OverlayLayer explicitOverlayLayer;
     private OverlayLayer attachedOverlayLayer;
@@ -179,7 +176,7 @@ public class ComboBox extends LinearBox {
             }
         });
 
-        super.addChild(headerButton);
+        addPart(headerButton);
         updateHeaderText();
     }
 
@@ -588,19 +585,19 @@ public class ComboBox extends LinearBox {
         return headerButton;
     }
 
+    /** Returns the inline indicator, or null for the built-in chevron. */
     public RichText headerIndicator() {
         return headerIndicator;
     }
 
     public ComboBox headerIndicator(String indicator) {
-        return headerIndicator(RichText.resolve(normalize(indicator)));
+        return headerIndicator(indicator == null ? null : RichText.resolve(indicator));
     }
 
+    /** An empty indicator hides the chevron. Pass null to restore the built-in indicator. */
     public ComboBox headerIndicator(RichText indicator) {
-        RichText normalized = indicator == null ? RichText.plain("") : indicator;
-        if (Objects.equals(this.headerIndicator, normalized)) return this;
-        this.headerIndicator = normalized;
-        this.customHeaderIndicator = true;
+        if (Objects.equals(headerIndicator, indicator)) return this;
+        headerIndicator = indicator;
         updateHeaderText();
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
@@ -695,7 +692,7 @@ public class ComboBox extends LinearBox {
         int oldSelection = selectedIndex;
         selectedIndex = normalized;
         syncSelectionState();
-        updateHeaderText();
+
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         if (emitChange) {
             emit(new SelectionChangedEvent(this, selectionList(oldSelection), selectionList(selectedIndex)));
@@ -769,22 +766,19 @@ public class ComboBox extends LinearBox {
     }
 
     private void syncSelectionState() {
+        updateHeaderText();
         for (int i = 0; i < optionButtons.size(); i++) {
-            ToggleButton option = optionButtons.get(i);
-            option.silentChecked(i == selectedIndex);
+            optionButtons.get(i).silentChecked(i == selectedIndex);
         }
     }
 
     private void updateHeaderText() {
         RichText value = selectedItem().isEmpty() ? richPlaceholder : selectedRichItem();
-        if (customHeaderIndicator) {
-            // Legacy inline-индикатор: как раньше текстом, слот-шеврон прячем,
-            // чтобы глиф не дублировался.
+        if (headerIndicator != null) {
             headerButton.chevronVisible(false);
-            headerButton.richText(headerIndicator.plainText().isEmpty() ? value : value.append(headerIndicator));
+            headerButton.richText(headerIndicator.isEmpty() ? value : value.append(headerIndicator));
             return;
         }
-        headerIndicator = opened ? defaultHeaderIndicatorOpened : defaultHeaderIndicatorClosed;
         headerButton.chevronVisible(true);
         headerButton.richText(value);
         headerButton.chevronUp(opened);
@@ -802,7 +796,7 @@ public class ComboBox extends LinearBox {
             detachFromOverlay();
             clearPopupContent();
             if (optionsHost.parent() != this) {
-                super.addChild(optionsHost);
+                addPart(optionsHost);
             }
             return;
         }
@@ -817,7 +811,7 @@ public class ComboBox extends LinearBox {
             if (attachedOverlayLayer != targetOverlay) {
                 detachFromOverlay();
                 attachedOverlayLayer = targetOverlay;
-                attachedOverlayLayer.addOverlay(dropDownPopup);
+                attachedOverlayLayer.addTransientOverlay(dropDownPopup);
             }
         } else {
             detachFromOverlay();
@@ -848,7 +842,7 @@ public class ComboBox extends LinearBox {
 
     private void detachOptionsFromInlineLayout() {
         if (optionsHost.parent() == this) {
-            super.removeChild(optionsHost);
+            removePart(optionsHost);
             applyQueuedMutations();
         }
     }

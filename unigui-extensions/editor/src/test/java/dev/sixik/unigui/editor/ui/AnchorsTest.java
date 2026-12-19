@@ -3,7 +3,7 @@ package dev.sixik.unigui.editor.ui;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.DocumentEditor;
 import dev.sixik.unigui.editor.XamlEditorDocument;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.interaction.Button;
 import dev.sixik.unigui.xaml.UiNode;
 import dev.sixik.unigui.xaml.edit.DocumentSource;
@@ -38,7 +38,7 @@ final class AnchorsTest {
     }
 
     private static Button find(Widget widget, String id) {
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         if (id.equals(widget.id()) && widget instanceof Button found) return found;
         for (Widget child : widget.children()) {
             Button found = find(child, id);

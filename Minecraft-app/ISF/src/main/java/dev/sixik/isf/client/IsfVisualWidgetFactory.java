@@ -27,7 +27,7 @@ import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.containers.GridBox;
 import dev.sixik.unigui.widgets.containers.HBox;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.display.TextureWidget;
@@ -118,7 +118,7 @@ final class IsfVisualWidgetFactory {
 
         applyProperties(widget, node);
         if (!(widget instanceof IsfItemIconWidget) && !isIngredientGrid(node)) {
-            if (widget instanceof PanelWidget panel) {
+            if (widget instanceof ChildContainer panel) {
                 for (IsfVisualNode child : node.children()) {
                     Widget childWidget = createNode(child);
                     if (childWidget != null) {
@@ -868,7 +868,7 @@ final class IsfVisualWidgetFactory {
     }
 
     public static void flushWidgetTree(Widget widget) {
-        if (widget instanceof PanelWidget panel) {
+        if (widget instanceof ChildContainer panel) {
             panel.applyQueuedMutations();
             for (Widget child : panel.children()) {
                 flushWidgetTree(child);
@@ -879,7 +879,7 @@ final class IsfVisualWidgetFactory {
     private static float computeAndApplyAdaptedHeight(Widget widget) {
         if (widget == null || widget.visibility() == Visibility.COLLAPSED) return 0.0f;
 
-        if (!(widget instanceof PanelWidget panel)) {
+        if (!(widget instanceof ChildContainer) || !(widget instanceof WidgetBase panel)) {
             float h = widget.desiredSize().height();
             if (h <= 0.0f && widget instanceof WidgetBase base && !base.layoutStyle().height().isAuto()) {
                 h = base.layoutStyle().height().value();
@@ -920,7 +920,7 @@ final class IsfVisualWidgetFactory {
                     child.measure(childContext);
                 } catch (RuntimeException ignored) {
                 }
-                float h = child.desiredSize().height() + child.layoutConstraints().margin().vertical();
+                float h = child.desiredSize().height() + child.layoutStyle().margin().vertical();
                 sum += h;
                 max = Math.max(max, h);
                 visibleCount++;
@@ -941,7 +941,7 @@ final class IsfVisualWidgetFactory {
                     child.measure(childContext);
                 } catch (RuntimeException ignored) {
                 }
-                float h = child.desiredSize().height() + child.layoutConstraints().margin().vertical();
+                float h = child.desiredSize().height() + child.layoutStyle().margin().vertical();
                 int row = visibleIndex / cols;
                 rowHeights.put(row, Math.max(rowHeights.getOrDefault(row, 0.0f), h));
                 visibleIndex++;
@@ -961,7 +961,7 @@ final class IsfVisualWidgetFactory {
                     child.measure(childContext);
                 } catch (RuntimeException ignored) {
                 }
-                float h = child.desiredSize().height() + child.layoutConstraints().margin().vertical();
+                float h = child.desiredSize().height() + child.layoutStyle().margin().vertical();
                 float top = 0.0f;
                 if (child instanceof WidgetBase base && !base.layoutStyle().top().isAuto()) {
                     top = base.layoutStyle().top().value();

@@ -295,8 +295,8 @@ public class ExpandablePanel extends LinearBox {
 
         @Override
         protected WidgetState styleState() {
-            if (!enabled() || pressed()) return super.styleState();
-            return hovered() ? WidgetState.HOVERED : WidgetState.NORMAL;
+            // Expansion uses the chevron, not the checked background of a toggle.
+            return super.styleState().without(WidgetState.CHECKED);
         }
     }
 }

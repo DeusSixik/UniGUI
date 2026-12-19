@@ -10,7 +10,7 @@ import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.MutableVec3;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.math.Vec3View;
-import dev.sixik.unigui.api.render.RenderContext;
+import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.scene.SceneNode;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
@@ -317,8 +317,8 @@ public final class SceneAnchor3D extends WidgetBase implements HitTestChildrenOn
      * {@inheritDoc}
      */
     @Override
-    public void render(RenderContext context) {
-        renderChildWithInheritedTransform(context, widget);
+    protected void paintChildren(DrawScope draw, boolean custom) {
+        renderChildWithInheritedTransform(draw.context(), widget);
     }
 
     /**

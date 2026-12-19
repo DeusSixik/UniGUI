@@ -9,16 +9,15 @@ import dev.sixik.unigui.api.event.PointerPressedEvent;
 import dev.sixik.unigui.api.event.PointerReleasedEvent;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawPoint;
-import dev.sixik.unigui.api.render.RenderContext;
+import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.SimpleTextureHandle;
 import dev.sixik.unigui.api.style.StyleKeys;
 import dev.sixik.unigui.widgets.display.TextureWidget;
-import dev.sixik.unigui.widgets.interaction.Button;
+import dev.sixik.unigui.widgets.interaction.CompositeButton;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -32,7 +31,7 @@ import java.util.List;
  * Поэтому кнопка не захватывает указатель: она рисует курсор-руку и
  * визуал предмета, а press/release прозрачно проходят мимо.</p>
  */
-final class IsfItemButton extends Button {
+final class IsfItemButton extends CompositeButton {
     private static final long CYCLE_MILLIS = 1000L;
 
     private final List<ResourceLocation> itemIds;
@@ -65,6 +64,7 @@ final class IsfItemButton extends Button {
 
     IsfItemButton(List<ResourceLocation> itemIds, List<ItemStack> stacks,
                   String backgroundTexture, float backgroundSize) {
+        super("");
         this.itemIds = List.copyOf(itemIds);
         this.stacks = List.copyOf(stacks);
         this.icon = new IsfItemIconWidget(this.stacks.get(0));
@@ -91,11 +91,11 @@ final class IsfItemButton extends Button {
             background.enabled(false);
             background.style(s -> s.put(StyleKeys.BACKGROUND_TEXTURE, texture));
             background.layout(style -> style.size(backgroundSize, backgroundSize).flexNone());
-            addChild(background);
+            replacePart(null, background);
         }
         icon.enabled(false);
         icon.layout(style -> style.size(16.0f, 16.0f).centerSelf().flexNone());
-        addChild(icon);
+        replacePart(null, icon);
     }
 
     private static long phaseOffset(ResourceLocation id) {
@@ -188,14 +188,14 @@ final class IsfItemButton extends Button {
     }
 
     @Override
-    protected void renderContent(RenderContext context) {
-        super.renderContent(context);
+    protected void paintContent(DrawScope draw) {
+        super.paintContent(draw);
         if (!transferMissing) return;
         float x = layoutBounds().x();
         float y = layoutBounds().y();
         float width = layoutBounds().width();
         float height = layoutBounds().height();
-        context.addQuadFilled(
+        draw.context().addQuadFilled(
                 new DrawPoint(x, y),
                 new DrawPoint(x + width, y),
                 new DrawPoint(x + width, y + height),

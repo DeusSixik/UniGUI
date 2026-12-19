@@ -1,11 +1,14 @@
 package dev.sixik.unigui.widgets.feedback;
 
-
+import dev.sixik.unigui.api.core.FrameContext;
+import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.core.UIContext;
 import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.event.Event;
 import dev.sixik.unigui.api.event.EventPhase;
 import dev.sixik.unigui.api.event.PointerPressedEvent;
 import dev.sixik.unigui.api.event.WidgetEvent;
+import dev.sixik.unigui.api.input.HitTestChildren;
 import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.layout.LayoutSize;
@@ -20,14 +23,16 @@ import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.api.widget.render.WidgetRender;
 import dev.sixik.unigui.impl.layout.AbsoluteLayoutEngine;
+import dev.sixik.unigui.impl.widget.PanelChildren;
 import dev.sixik.unigui.impl.widget.WidgetBase;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
 import dev.sixik.unigui.widgets.containers.StackPanel;
 import dev.sixik.unigui.xaml.XamlWidget;
 
+import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Root-level overlay host that renders overlay children above a normal content widget.
@@ -59,9 +64,11 @@ import java.util.Map;
         target = "page:window-widget",
         description = "<key:window.widget.summary>"
 )
-public final class OverlayLayer extends PanelWidget {
+public final class OverlayLayer extends WidgetBase implements HitTestChildren {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.OVERLAY_LAYER;
 
+    private final PanelChildren layers = new PanelChildren(this);
+    private final Set<Widget> transientOverlays = Collections.newSetFromMap(new IdentityHashMap<>());
     private final WindowManager windowManager = new WindowManager(this);
     private final Map<Widget, Integer> overlayZ = new IdentityHashMap<>();
     private final MutableColor modalScrimColor = new MutableColor(0.0f, 0.0f, 0.0f, 0.48f);
@@ -72,6 +79,7 @@ public final class OverlayLayer extends PanelWidget {
     @AiDoc(summary = "Constructs an empty OverlayLayer.")
     @WikiMethod(summary = "<key:overlay.layer.method.ctorDefault>")
     public OverlayLayer() {
+        modalScrimColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
     }
 
     @AiDoc(summary = "Constructs an OverlayLayer hosting the specified base content widget.")
@@ -80,6 +88,7 @@ public final class OverlayLayer extends PanelWidget {
             @WikiParameter(description = "<key:overlay.layer.param.content>")
             Widget content
     ) {
+        this();
         content(content);
         applyQueuedMutations();
     }
@@ -151,7 +160,7 @@ public final class OverlayLayer extends PanelWidget {
     ) {
         if (this.modalScrimRenderer == modalScrimRenderer) return this;
         this.modalScrimRenderer = modalScrimRenderer;
-        invalidate(dev.sixik.unigui.api.core.InvalidationFlags.VISUAL);
+        invalidate(InvalidationFlags.VISUAL);
         return this;
     }
 
@@ -163,13 +172,9 @@ public final class OverlayLayer extends PanelWidget {
             Widget content
     ) {
         if (this.content == content) return this;
-        if (this.content != null) {
-            removeChild(this.content);
-        }
+        layers.replacePart(this.content, content);
         this.content = content;
-        if (content != null) {
-            addChild(content);
-        }
+        enforceOverlayOrder();
         return this;
     }
 
@@ -180,7 +185,8 @@ public final class OverlayLayer extends PanelWidget {
             @WikiParameter(description = "<key:overlay.layer.param.overlay>")
             Widget overlay
     ) {
-        if (overlay != null && overlay != content) {
+        if (overlay != null && overlay != content && !overlayZ.containsKey(overlay)) {
+            layers.replacePart(null, overlay);
             if (overlay instanceof WidgetBase base) {
                 base.layout(style -> style.position(PositionType.ABSOLUTE));
             }
@@ -188,9 +194,22 @@ public final class OverlayLayer extends PanelWidget {
             if (overlay instanceof WindowWidget window) {
                 windowManager.register(window);
             }
-            addChild(overlay);
+            enforceOverlayOrder();
         }
         return this;
+    }
+
+    /** Attaches an overlay owned and recreated by another control. */
+    public OverlayLayer addTransientOverlay(Widget overlay) {
+        addOverlay(overlay);
+        if (overlayZ.containsKey(overlay)) transientOverlays.add(overlay);
+        return this;
+    }
+
+    /** Returns the content and explicitly added overlays in display order. */
+    public List<Widget> persistentChildren() {
+        if (transientOverlays.isEmpty()) return children();
+        return children().stream().filter(child -> !transientOverlays.contains(child)).toList();
     }
 
     @AiDoc(summary = "Removes a floating widget from the overlay layer.")
@@ -200,12 +219,13 @@ public final class OverlayLayer extends PanelWidget {
             @WikiParameter(description = "<key:overlay.layer.param.overlay>")
             Widget overlay
     ) {
-        if (overlay != null && overlay != content) {
+        if (overlay != null && overlayZ.containsKey(overlay)) {
             if (overlay instanceof WindowWidget window) {
                 windowManager.unregister(window);
             }
+            transientOverlays.remove(overlay);
             overlayZ.remove(overlay);
-            removeChild(overlay);
+            layers.replacePart(overlay, null);
         }
         return this;
     }
@@ -215,7 +235,7 @@ public final class OverlayLayer extends PanelWidget {
     @WikiReturn("<key:overlay.layer.return.this>")
     public OverlayLayer clearOverlays() {
         java.util.List<Widget> overlays = new java.util.ArrayList<>();
-        for (Widget child : children()) {
+        for (Widget child : layers.childSnapshot()) {
             if (child != content) {
                 overlays.add(child);
             }
@@ -227,11 +247,35 @@ public final class OverlayLayer extends PanelWidget {
     }
 
     @Override
-    @AiDoc(summary = "Flushes pending overlay additions and removals immediately.")
-    @WikiMethod(summary = "<key:overlay.layer.method.applyQueuedMutations>")
+    public List<Widget> children() {
+        return layers.children();
+    }
+
+    @Override
+    public void setUiContextInternal(UIContext context) {
+        super.setUiContextInternal(context);
+        layers.updateContext(context);
+    }
+
+    @Override
+    public void tick(FrameContext frame) {
+        if (visibility() != Visibility.VISIBLE) return;
+        super.tick(frame);
+        layers.tick(frame);
+    }
+
+    @Override
+    public void dispose() {
+        for (var window : List.copyOf(windowManager.windows())) windowManager.unregister(window);
+        transientOverlays.clear();
+        overlayZ.clear();
+        content = null;
+        layers.dispose();
+        super.dispose();
+    }
+
     public void applyQueuedMutations() {
-        super.applyQueuedMutations();
-        enforceOverlayOrder();
+        layers.applyQueuedMutations();
     }
 
     @Override
@@ -271,14 +315,23 @@ public final class OverlayLayer extends PanelWidget {
     }
 
     @Override
-    protected void renderChildren(RenderContext context) {
+    public List<Widget> hitTestChildren(float x, float y) {
+        WindowWidget modal = windowManager.topModalWindow();
+        List<Widget> ordered = children();
+        int start = modal == null ? -1 : ordered.indexOf(modal);
+        return start <= 0 ? ordered : ordered.subList(start, ordered.size());
+    }
+
+    @Override
+    protected void paintChildren(DrawScope draw, boolean custom) {
+        RenderContext context = draw.context();
         applyQueuedMutations();
         WindowWidget topModal = windowManager.topModalWindow();
         boolean scrimRendered = false;
-        for (Widget child : children()) {
+        for (Widget child : layers.childSnapshot()) {
             if (child.visibility() != Visibility.VISIBLE) continue;
             if (topModal != null && child == topModal && !scrimRendered) {
-                renderModalScrim(context);
+                renderModalScrim(draw);
                 scrimRendered = true;
             }
             renderChildWithInheritedTransform(context, child);
@@ -301,7 +354,7 @@ public final class OverlayLayer extends PanelWidget {
             desiredWidth = content.desiredSize().width();
             desiredHeight = content.desiredSize().height();
         }
-        for (Widget child : children()) {
+        for (Widget child : layers.childSnapshot()) {
             if (child != content && child.visibility() != Visibility.COLLAPSED) {
                 child.measure(childContext);
             }
@@ -314,7 +367,7 @@ public final class OverlayLayer extends PanelWidget {
 
     @Override
     public void arrange(RectView bounds) {
-        mutableLayoutBounds().set(bounds);
+        commitLayoutBounds(bounds);
         if (visibility() == Visibility.COLLAPSED) return;
         applyQueuedMutations();
         MutableRect hostBounds = AbsoluteLayoutEngine.contentBounds(this, bounds);
@@ -322,7 +375,7 @@ public final class OverlayLayer extends PanelWidget {
             StackPanel.arrangeChild(content,
                     hostBounds.x(), hostBounds.y(), hostBounds.width(), hostBounds.height());
         }
-        for (Widget child : children()) {
+        for (Widget child : layers.childSnapshot()) {
             if (child == content || child.visibility() == Visibility.COLLAPSED) continue;
             if (child instanceof OverlayHostAware hostAware) {
                 hostAware.arrangeInHost(hostBounds);
@@ -333,7 +386,7 @@ public final class OverlayLayer extends PanelWidget {
     }
 
     private void closeOverlaysOutside(Widget target) {
-        for (Widget child : children()) {
+        for (Widget child : layers.childSnapshot()) {
             if (child instanceof Popup popup
                     && popup.opened()
                     && popup.closeOnOutsideClick()
@@ -359,7 +412,7 @@ public final class OverlayLayer extends PanelWidget {
     }
 
     private void enforceOverlayOrder() {
-        reorderChildren((left, right) -> {
+        layers.reorderChildren((left, right) -> {
             int rankCompare = Integer.compare(overlayRank(left), overlayRank(right));
             if (rankCompare != 0) return rankCompare;
             return Integer.compare(overlayZ(left), overlayZ(right));
@@ -370,15 +423,9 @@ public final class OverlayLayer extends PanelWidget {
         return widget == content ? 0 : 1;
     }
 
-    private void renderModalScrim(RenderContext context) {
-        DrawScope draw = new DrawScope(context, transform(), layoutBounds());
+    private void renderModalScrim(DrawScope draw) {
         if (modalScrimRenderer != null) {
             modalScrimRenderer.render(draw, this);
-            return;
-        }
-        WidgetRender styled = styleRenderOverride();
-        if (styled != null) {
-            styled.render(draw, this);
             return;
         }
         if (windowManager.topModalWindow() == null) return;
@@ -393,6 +440,7 @@ public final class OverlayLayer extends PanelWidget {
         overlayZ.put(overlay, nextOverlayZ++);
         enforceOverlayOrder();
         windowManager.invalidateOrder();
+        invalidate(InvalidationFlags.VISUAL);
     }
 
     int overlayZ(Widget overlay) {

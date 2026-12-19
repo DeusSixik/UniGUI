@@ -3,7 +3,7 @@ package dev.sixik.unigui.editor.ui;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.ContextMenus;
 import dev.sixik.unigui.editor.DocumentEditor;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.interaction.Button;
 import dev.sixik.unigui.widgets.interaction.TextField;
@@ -72,7 +72,7 @@ final class ModContractEditorTest {
     }
 
     private static void applyAll(Widget widget) {
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         for (Widget child : widget.children()) applyAll(child);
     }
 

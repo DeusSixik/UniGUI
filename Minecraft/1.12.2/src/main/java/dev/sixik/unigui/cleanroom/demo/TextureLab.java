@@ -8,7 +8,6 @@ import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.*;
 import dev.sixik.unigui.api.screen.UniScreen;
-import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.cleanroom.backend.CleanroomDynamicTextures;
 import dev.sixik.unigui.cleanroom.backend.CleanroomTextureHandle;
@@ -171,8 +170,9 @@ public final class TextureLab {
         }
 
         @Override
-        public void render(RenderContext context) {
-            if (visibility() != Visibility.VISIBLE || context == null || context.backend() == null) return;
+        protected void paintContent(DrawScope draw) {
+            RenderContext context = draw.context();
+            if (context.backend() == null) return;
             if (renderer == null) renderer = new WidgetTextureRenderer(context.backend());
 
             sceneList.clear();
@@ -188,7 +188,7 @@ public final class TextureLab {
 
             var texture = renderer.renderDrawListToTexture(sceneList, SIZE, SIZE, RenderTargetOptions.COLOR);
             var bounds = layoutBounds();
-            context.texture(texture, bounds.x(), bounds.y(), bounds.width(), bounds.height(),
+            draw.texture(texture, bounds.x(), bounds.y(), bounds.width(), bounds.height(),
                     Paint.fill(MutableColor.rgba(1.0f, 1.0f, 1.0f, 1.0f)));
         }
     }
@@ -238,11 +238,16 @@ public final class TextureLab {
         }
 
         @Override
-        public void render(RenderContext context) {
-            if (visibility() != Visibility.VISIBLE || context == null) return;
-            var bounds = layoutBounds();
-            context.shader(SHADER, bounds.x(), bounds.y(), bounds.width(), bounds.height(),
-                    dev.sixik.unigui.api.render.shaders.ShaderUniforms.create());
+        protected void paintContent(DrawScope draw) {
+            RenderContext context = draw.context();
+            context.pushTransform(layoutBounds(), transform());
+            try {
+                var bounds = layoutBounds();
+                context.shader(SHADER, bounds.x(), bounds.y(), bounds.width(), bounds.height(),
+                        dev.sixik.unigui.api.render.shaders.ShaderUniforms.create());
+            } finally {
+                context.popTransform();
+            }
         }
     }
 }

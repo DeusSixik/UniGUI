@@ -1,7 +1,7 @@
 package dev.sixik.unigui.xaml.schema.builtin;
 
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.navigation.*;
 import dev.sixik.unigui.xaml.schema.*;
 
@@ -129,7 +129,7 @@ final class NavigationTypes {
         tabControl.tabHeader().applyQueuedMutations();
         tabControl.contentHost().applyQueuedMutations();
         for (Widget child : tabControl.contentHost().children()) {
-            if (child instanceof PanelWidget panel) panel.applyQueuedMutations();
+            if (child instanceof ChildContainer panel) panel.applyQueuedMutations();
         }
         applyDeferredTabSelection(tabControl);
     }

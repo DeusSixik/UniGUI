@@ -4,7 +4,7 @@ import dev.sixik.unigui.api.docs.*;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 
 import java.util.Collections;
-import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 
@@ -28,7 +28,7 @@ import java.util.Objects;
         },
         criticalRules = {
                 "Use `put(key, value)` for `NORMAL`; use the state overload only for an override.",
-                "The value must be null or an instance of `key.type()`, otherwise `put` throws `IllegalArgumentException`.",
+                "Values must be non-null and match the key type. Use remove to clear a property.",
                 "Every write increments `version`; use `putAll` instead of mutating maps returned by `values`.",
                 "A renderer set directly on a widget still has priority over a renderer stored in its style."
         },
@@ -52,16 +52,35 @@ import java.util.Objects;
 @WikiExample(title = "<key:mutable.style.example.states.title>",
         code = "<key:mutable.style.example.states.code>", order = 10)
 public final class MutableStyle implements Style {
-    private final EnumMap<WidgetState, Map<StyleKey<?>, Object>> values = new EnumMap<>(WidgetState.class);
+    private final Map<WidgetState, Map<StyleKey<?>, Object>> values = new HashMap<>();
     private long version;
+    private long layoutVersion;
+    private int statefulLayoutKeys;
+
+    @Override
+    public boolean hasStatefulLayout() {
+        return statefulLayoutKeys != 0;
+    }
+
+    /** Версия метрик для проверки кэша измерений без сброса при смене цвета. */
+    public long layoutVersion() {
+        return layoutVersion;
+    }
+
+    private void changed(StyleKey<?> key) {
+        version++;
+        if (StyleKeys.affectsLayout(key)) layoutVersion++;
+    }
 
     /**
      * Stores a property value for the {@link WidgetState#NORMAL} state.
      *
      * @param key   typed property key
-     * @param value property value or {@code null}
+     * @param value non-null property value
      * @param <T>   Java type of the property
      * @return this style for fluent configuration
+     * @throws NullPointerException if the key or value is null
+     * @throws IllegalArgumentException if the value has the wrong type
      */
     @AiDoc(section = "Properties", sectionOrder = 10, order = 10,
             summary = "Stores a typed property for the `NORMAL` widget state.")
@@ -80,9 +99,11 @@ public final class MutableStyle implements Style {
      *
      * @param key   typed property key
      * @param state widget state for which the value applies
-     * @param value property value or {@code null}
+     * @param value non-null property value
      * @param <T>   Java type of the property
      * @return this style for fluent configuration
+     * @throws NullPointerException if a parameter is null
+     * @throws IllegalArgumentException for a type mismatch or a state-specific renderer
      */
     @AiDoc(section = "Properties", sectionOrder = 10, order = 20,
             summary = "Stores a typed property override for one widget state.")
@@ -96,11 +117,16 @@ public final class MutableStyle implements Style {
             @WikiParameter(name = "value", description = "<key:mutable.style.method.put.value>") T value) {
         Objects.requireNonNull(key, "key");
         Objects.requireNonNull(state, "state");
-        if (value != null && !key.type().isInstance(value)) {
+        Objects.requireNonNull(value, "Use remove(key, state) to clear a declaration");
+        if (StyleKeys.RENDERER.equals(key) && state != WidgetState.NORMAL) {
+            throw new IllegalArgumentException("A renderer applies to the entire widget, not a state");
+        }
+        if (!key.type().isInstance(value)) {
             throw new IllegalArgumentException("Style value for " + key.id() + " must be " + key.type().getName());
         }
-        values.computeIfAbsent(state, ignored -> new Object2ObjectOpenHashMap<>()).put(key, value);
-        version++;
+        Object previous = values.computeIfAbsent(state, ignored -> new Object2ObjectOpenHashMap<>()).put(key, value);
+        if (previous == null && state != WidgetState.NORMAL && StyleKeys.affectsLayout(key)) statefulLayoutKeys++;
+        changed(key);
         return this;
     }
 
@@ -127,10 +153,11 @@ public final class MutableStyle implements Style {
         Map<StyleKey<?>, Object> stateValues = values.get(state);
         if (stateValues == null || !stateValues.containsKey(key)) return this;
         stateValues.remove(key);
+        if (state != WidgetState.NORMAL && StyleKeys.affectsLayout(key)) statefulLayoutKeys--;
         if (stateValues.isEmpty()) {
             values.remove(state);
         }
-        version++;
+        changed(key);
         return this;
     }
 
@@ -162,11 +189,11 @@ public final class MutableStyle implements Style {
      * <p>Each widget casts the value to its expected renderer interface. A local renderer
      * assigned directly on a widget instance still takes priority over this style value.</p>
      *
-     * @param renderer renderer object compatible with the target widget type
+     * @param renderer compatible renderer object, or null to remove the override
      * @return this style for fluent configuration
      */
     public MutableStyle renderer(Object renderer) {
-        return put(StyleKeys.RENDERER, renderer);
+        return renderer == null ? remove(StyleKeys.RENDERER) : put(StyleKeys.RENDERER, renderer);
     }
 
     /**
@@ -197,32 +224,20 @@ public final class MutableStyle implements Style {
     public <T> T get(StyleKey<T> key, WidgetState state, T fallback) {
         Objects.requireNonNull(key, "key");
         WidgetState normalizedState = state == null ? WidgetState.NORMAL : state;
-        T value = lookup(key, normalizedState);
-        if (value != null || normalizedState == WidgetState.NORMAL) {
-            return value == null ? fallback : value;
-        }
-        value = lookup(key, WidgetState.NORMAL);
-        return value == null ? fallback : value;
+        Object value = normalizedState.lookup(values, key);
+        return value == null ? fallback : key.type().cast(value);
     }
 
     @Override
     public Map<WidgetState, Map<StyleKey<?>, Object>> values() {
         if (values.isEmpty()) return Map.of();
-        EnumMap<WidgetState, Map<StyleKey<?>, Object>> snapshot = new EnumMap<>(WidgetState.class);
+        Map<WidgetState, Map<StyleKey<?>, Object>> snapshot = new HashMap<>();
         for (Map.Entry<WidgetState, Map<StyleKey<?>, Object>> entry : values.entrySet()) {
             if (!entry.getValue().isEmpty()) {
                 snapshot.put(entry.getKey(), Map.copyOf(entry.getValue()));
             }
         }
         return Collections.unmodifiableMap(snapshot);
-    }
-
-    private <T> T lookup(StyleKey<T> key, WidgetState state) {
-        Map<StyleKey<?>, Object> stateValues = values.get(state);
-        if (stateValues == null) return null;
-        Object value = stateValues.get(key);
-        if (value == null) return null;
-        return key.type().cast(value);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})

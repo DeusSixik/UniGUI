@@ -2,7 +2,9 @@ package dev.sixik.unigui.widgets.interaction;
 
 import dev.sixik.unigui.api.event.FocusGainedEvent;
 import dev.sixik.unigui.api.event.FocusLostEvent;
+import dev.sixik.unigui.api.event.KeyPressedEvent;
 import dev.sixik.unigui.api.event.TextInputEvent;
+import dev.sixik.unigui.api.input.KeyCodes;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -21,6 +23,33 @@ class NumberFieldTypingTest {
 
     private static void type(NumberField field, String text) {
         text.codePoints().forEach(codePoint -> field.handle(new TextInputEvent(field, codePoint, 0)));
+    }
+
+    @Test
+    void arrowsApplyOneStepAndConsumeTheKeyEvenAtTheLimit() {
+        NumberField field = focused().range(0, 5).step(2);
+        type(field, "3");
+        List<Double> values = new ArrayList<>();
+        field.onValueChanged(event -> values.add(event.newValue()));
+        for (int code : new int[]{KeyCodes.UP, KeyCodes.UP, KeyCodes.DOWN}) {
+            var event = new KeyPressedEvent(field, code, 0, 0);
+            field.handle(event);
+            assertTrue(event.isCancelled());
+        }
+        assertEquals(List.of(5.0, 3.0), values);
+        assertEquals("3", field.text());
+        assertEquals(3, field.value());
+    }
+
+    @Test
+    void arrowsRespectFocusAndListenerCancellation() {
+        NumberField field = new NumberField().step(2);
+        field.handle(new KeyPressedEvent(field, KeyCodes.UP, 0, 0));
+        assertEquals(0, field.value());
+        field.handle(new FocusGainedEvent(field, null));
+        field.on(KeyPressedEvent.TYPE, event -> event.cancel());
+        field.handle(new KeyPressedEvent(field, KeyCodes.DOWN, 0, 0));
+        assertEquals(0, field.value());
     }
 
     @Test

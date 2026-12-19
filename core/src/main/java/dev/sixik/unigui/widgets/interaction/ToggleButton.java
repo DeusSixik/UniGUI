@@ -3,16 +3,15 @@ package dev.sixik.unigui.widgets.interaction;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.event.*;
-import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.style.StyleAnimationIds;
 import dev.sixik.unigui.api.style.StyleIds;
+import dev.sixik.unigui.api.style.StyleKey;
 import dev.sixik.unigui.api.style.StyleKeys;
 import dev.sixik.unigui.api.style.WidgetState;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.utils.reactive.BindingData;
 import dev.sixik.unigui.api.utils.reactive.BindingKeys;
-import dev.sixik.unigui.api.utils.reactive.BooleanSignal;
 import dev.sixik.unigui.api.utils.reactive.SignalSubscription;
 import dev.sixik.unigui.api.widget.render.WidgetRole;
 import dev.sixik.unigui.xaml.XamlProperty;
@@ -44,28 +43,23 @@ import dev.sixik.unigui.xaml.XamlWidget;
 @WikiLink(label = "Button", target = "page:button")
 @WikiLink(label = "ToggleSwitch", target = "page:toggle-switch")
 @XamlWidget("ToggleButton")
-public class ToggleButton extends Button {
+public class ToggleButton extends Button implements ToggleControl {
     /**
      * Style type id для StylePack selector/binding.
      */
     public static final String STYLE_TYPE = StyleIds.Widget.TOGGLE_BUTTON;
-    /**
-     * Цвета индикатора checked-контролов (Checkbox, ToggleSwitch, опции ComboBox).
-     * Сама кнопка их в фон не пишет: checked-фон кнопки отдаёт тема через
-     * {@link WidgetState#CHECKED}, иначе hover/pressed затирались бы цианом.
-     */
-    private final MutableColor checkedBackground = new MutableColor(0.18f, 0.45f, 0.75f, 1.0f);
-    private final MutableColor uncheckedBackground = new MutableColor(0.12f, 0.12f, 0.12f, 1.0f);
+    private final ToggleColors colors = new ToggleColors(
+            new MutableColor(0.18f, 0.45f, 0.75f, 1.0f),
+            new MutableColor(0.12f, 0.12f, 0.12f, 1.0f), this::invalidateSurfaceStyle);
     private boolean checked;
+
     public ToggleButton() {
         this("");
     }
 
     public ToggleButton(String text) {
         super(text);
-        checkedBackground.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
-        uncheckedBackground.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
-        onClick(this::toggleOnClick);
+        onClick(event -> checked(!checked()));
     }
 
     public ToggleButton(RichText text) {
@@ -88,57 +82,38 @@ public class ToggleButton extends Button {
         return this;
     }
 
-    /**
-     * Возвращает цвет индикатора в состоянии checked.
-     *
-     * <p>Не является фоном самой кнопки. Его читают индикаторы наследников.</p>
-     *
-     * @return live-цвет отмеченного индикатора
-     */
+    @Override
     public MutableColor checkedBackground() {
-        return checkedBackground;
+        return colors.on;
     }
 
-    /**
-     * Возвращает цвет индикатора в состоянии unchecked.
-     *
-     * @return live-цвет неотмеченного индикатора
-     */
+    @Override
     public MutableColor uncheckedBackground() {
-        return uncheckedBackground;
-    }
-
-    @WikiMethod(order = 20, title = "<key:toggle.button.method.on_checked_changed.title>", summary = "<key:toggle.button.method.on_checked_changed.summary>")
-    public EventSubscription onCheckedChanged(EventListener<? super CheckedChangedEvent> listener) {
-        return on(CheckedChangedEvent.TYPE, listener);
+        return colors.off;
     }
 
     @Override
     protected <T> SignalSubscription createBinding(BindingData<T> key, T source) {
         if (key == BindingKeys.TOGGLE_BUTTON_CHECKED) {
-            BooleanSignal checked = BindingKeys.TOGGLE_BUTTON_CHECKED.cast(source);
-            SignalSubscription signalSubscription = checked.subscribe(this::checked);
-            EventSubscription widgetSubscription = onCheckedChanged(event -> checked.set(event.newValue()));
-            return () -> {
-                widgetSubscription.close();
-                signalSubscription.close();
-            };
+            return bindChecked(BindingKeys.TOGGLE_BUTTON_CHECKED.cast(source));
         }
         return super.createBinding(key, source);
     }
 
     @Override
-    protected void applyTheme() {
-        checkedBackground.set(styleValue(StyleKeys.BACKGROUND_COLOR, WidgetState.CHECKED, checkedBackground));
-        uncheckedBackground.set(styleValue(StyleKeys.BACKGROUND_COLOR, WidgetState.NORMAL, uncheckedBackground));
-        super.applyTheme();
+    protected <S> S instanceStyleValue(StyleKey<S> key, WidgetState state) {
+        if (StyleKeys.BACKGROUND_COLOR.equals(key)) {
+            S value = colors.override(key, state);
+            if (value != null) return value;
+        }
+        return super.instanceStyleValue(key, state);
     }
 
     @Override
     protected WidgetState styleState() {
-        if (!enabled()) return super.styleState();
-        if (pressed()) return WidgetState.PRESSED;
-        return checked ? WidgetState.CHECKED : super.styleState();
+        WidgetState state = super.styleState();
+        if (checked) state = state.and(WidgetState.CHECKED);
+        return state;
     }
 
     @Override
@@ -146,29 +121,12 @@ public class ToggleButton extends Button {
         return WidgetRole.TOGGLE_BUTTON;
     }
 
-    @Override
-    public void handle(dev.sixik.unigui.api.event.Event event) {
-        super.handle(event);
-        if (event.isCancelled()) return;
-        if (event instanceof KeyPressedEvent key && key.phase() == dev.sixik.unigui.api.event.EventPhase.TARGET
-                && uiContext() != null && uiContext().focusManager().isFocused(this)) {
-            if (key.keyCode() == KeyCodes.SPACE || key.keyCode() == KeyCodes.ENTER || key.keyCode() == KeyCodes.KEYPAD_ENTER) {
-                checked(!checked);
-                event.cancel();
-            }
-        }
-    }
-
-    private void toggleOnClick(ButtonClickEvent ignored) {
-        checked(!checked);
-    }
-
     private void setChecked(boolean checked, boolean emitChange) {
         if (this.checked == checked) return;
         boolean oldValue = this.checked;
         this.checked = checked;
         applyTheme();
-        invalidate(InvalidationFlags.VISUAL);
+        invalidateStyleState();
         if (emitChange) {
             emit(new CheckedChangedEvent(this, oldValue, checked));
         }

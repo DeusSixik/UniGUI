@@ -4,6 +4,7 @@ import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.math.Transform;
 import dev.sixik.unigui.api.render.DrawList;
+import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.RenderBackend;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.render.TransformLayer;
@@ -15,6 +16,7 @@ import java.util.List;
 public final class DefaultRenderContext implements RenderContext {
     private static final int INITIAL_STACK_CAPACITY = 8;
     private final DrawList drawList;
+    private DrawScope.Stack scopes;
     private final List<TransformLayer> transformStack = new ObjectArrayList<>();
     private final ObjectArrayList<TransformLayer> recycledTransformLayers = new ObjectArrayList<>();
     private final List<TransformLayer> transformStackView = Collections.unmodifiableList(transformStack);
@@ -31,6 +33,24 @@ public final class DefaultRenderContext implements RenderContext {
 
     public DefaultRenderContext(DrawList drawList) {
         this.drawList = drawList;
+    }
+
+    /**
+     * Starts an independent command list in the current coordinate space.
+     * The returned context owns its stacks and can be discarded after recording.
+     */
+    public static DefaultRenderContext nested(DrawList commands, RenderContext parent) {
+        DefaultRenderContext nested = new DefaultRenderContext(commands)
+                .backend(parent.backend()).pixelScale(parent.pixelScale());
+        nested.opacityMultiplier = clamp01(parent.opacityMultiplier());
+        nested.textPixelSnapEnabled = parent.textPixelSnapEnabled();
+        List<TransformLayer> layers = parent.transformStack();
+        if (layers != null) {
+            for (TransformLayer layer : layers) {
+                if (layer != null) nested.pushTransform(layer.bounds(), layer.transform());
+            }
+        }
+        return nested;
     }
 
     private static float clamp01(float value) {
@@ -57,6 +77,12 @@ public final class DefaultRenderContext implements RenderContext {
     @Override
     public float pixelScale() {
         return pixelScale;
+    }
+
+    @Override
+    public DrawScope.Stack drawScopes() {
+        if (scopes == null) scopes = new DrawScope.Stack(this);
+        return scopes;
     }
 
     @Override

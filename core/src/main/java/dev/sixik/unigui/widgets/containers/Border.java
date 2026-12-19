@@ -5,11 +5,12 @@ import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderContext;
+import dev.sixik.unigui.widgets.display.OverridableColor;
 import dev.sixik.unigui.api.style.StyleAnimationIds;
 import dev.sixik.unigui.api.style.StyleIds;
+import dev.sixik.unigui.api.style.StyleKey;
 import dev.sixik.unigui.api.style.StyleKeys;
+import dev.sixik.unigui.api.style.WidgetState;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 
 /**
@@ -53,9 +54,10 @@ import dev.sixik.unigui.impl.widget.WidgetBase;
 @WikiLink(label = "Box", target = "page:box")
 public final class Border extends WidgetBase {
     public static final String STYLE_TYPE = StyleIds.Widget.BORDER;
-    private final MutableColor color = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
-    private float thickness = 1.0f;
-    private float radius;
+    private final OverridableColor color = new OverridableColor(
+            new MutableColor(1, 1, 1, 1), () -> invalidate(InvalidationFlags.VISUAL));
+    private Float thickness;
+    private Float radius;
 
     /**
      * Создаёт белую рамку толщиной {@code 1px} без скругления.
@@ -63,7 +65,6 @@ public final class Border extends WidgetBase {
     @WikiMethod(order = 10, title = "<key:border.method.ctor.title>", summary = "<key:border.method.ctor.summary>")
     @AiDoc(section = "Lifecycle", sectionOrder = 10, order = 10, summary = "Creates a border decorator with default 1px white border.")
     public Border() {
-        color.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
     }
 
     /**
@@ -75,7 +76,7 @@ public final class Border extends WidgetBase {
     @WikiReturn("<key:border.method.color.return>")
     @AiDoc(section = "Appearance", sectionOrder = 20, order = 20, summary = "Returns live mutable border color.")
     public MutableColor color() {
-        return color;
+        return color.value();
     }
 
     /**
@@ -84,7 +85,7 @@ public final class Border extends WidgetBase {
      * @return текущая толщина рамки
      */
     public float thickness() {
-        return thickness;
+        return thickness == null ? 1 : thickness;
     }
 
     /**
@@ -98,7 +99,7 @@ public final class Border extends WidgetBase {
     @AiDoc(section = "Appearance", sectionOrder = 20, order = 30, summary = "Sets border stroke thickness in UI pixels.")
     public Border thickness(@WikiParameter(description = "<key:border.method.thickness.param.thickness>") float thickness) {
         float normalized = Float.isFinite(thickness) ? Math.max(0.0f, thickness) : 0.0f;
-        if (this.thickness == normalized) return this;
+        if (this.thickness != null && this.thickness == normalized) return this;
         this.thickness = normalized;
         invalidate(InvalidationFlags.VISUAL);
         return this;
@@ -110,7 +111,7 @@ public final class Border extends WidgetBase {
      * @return радиус скругления в пикселях UI-пространства
      */
     public float radius() {
-        return radius;
+        return radius == null ? 0 : radius;
     }
 
     /**
@@ -124,39 +125,34 @@ public final class Border extends WidgetBase {
     @AiDoc(section = "Appearance", sectionOrder = 20, order = 40, summary = "Sets border corner rounding radius.")
     public Border radius(@WikiParameter(description = "<key:border.method.radius.param.radius>") float radius) {
         float normalized = Float.isFinite(radius) ? Math.max(0.0f, radius) : 0.0f;
-        if (this.radius == normalized) return this;
+        if (this.radius != null && this.radius == normalized) return this;
         this.radius = normalized;
         invalidate(InvalidationFlags.VISUAL);
         return this;
     }
 
     @Override
-    public void render(RenderContext context) {
-        pushOpacity(context);
-        try {
-            DrawScope draw = new DrawScope(context, transform(), layoutBounds());
-            if (renderCustomVisual(draw)) {
-                return;
-            }
-            if (!styleValue(StyleKeys.BORDER_VISIBLE, styleState(), true)) {
-                return;
-            }
-            ColorView effectiveColor = styleValue(StyleKeys.BORDER_COLOR, styleState(), color);
-            Float styledWidth = styleValue(StyleKeys.BORDER_WIDTH, styleState(), thickness);
-            Float styledRadius = styleValue(StyleKeys.RADIUS, styleState(), radius);
-            float effectiveWidth = styledWidth != null && Float.isFinite(styledWidth)
-                    ? Math.max(0.0f, styledWidth) : thickness;
-            float effectiveRadius = styledRadius != null && Float.isFinite(styledRadius)
-                    ? Math.max(0.0f, styledRadius) : radius;
-            draw.roundedRect(layoutBounds().x(), layoutBounds().y(),
-                    layoutBounds().width(), layoutBounds().height(), effectiveRadius,
-                    Paint.stroke(effectiveColor, effectiveWidth));
-        } finally {
-            popOpacity(context);
-        }
+    protected <S> S instanceStyleValue(StyleKey<S> key, WidgetState state) {
+        if (StyleKeys.BORDER_COLOR.equals(key) && color.overridden()) return key.type().cast(color());
+        if (StyleKeys.BORDER_WIDTH.equals(key)) return key.type().cast(thickness);
+        if (StyleKeys.RADIUS.equals(key)) return key.type().cast(radius);
+        return super.instanceStyleValue(key, state);
+    }
+
+    @Override
+    protected void paintContent(DrawScope draw) {
+        if (!styleValue(StyleKeys.BORDER_VISIBLE, true)) return;
+        float width = styleValue(StyleKeys.BORDER_WIDTH, 1f);
+        if (!Float.isFinite(width) || width <= 0) return;
+        float rounding = styleValue(StyleKeys.RADIUS, 0f);
+        ColorView effectiveColor = styleValue(StyleKeys.BORDER_COLOR, color());
+        draw.roundedRectStroke(layoutBounds().x(), layoutBounds().y(),
+                layoutBounds().width(), layoutBounds().height(),
+                Float.isFinite(rounding) ? Math.max(0, rounding) : 0, effectiveColor, width);
     }
 
     public static final class StyleProperties {
+        public static final String BORDER_VISIBLE = StyleIds.Key.BORDER_VISIBLE;
         public static final String BORDER_COLOR = StyleIds.Key.BORDER_COLOR;
         public static final String BORDER_WIDTH = StyleIds.Key.BORDER_WIDTH;
         public static final String RADIUS = StyleIds.Key.RADIUS;

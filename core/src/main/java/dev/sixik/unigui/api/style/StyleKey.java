@@ -73,7 +73,7 @@ public final class StyleKey<T> {
 
     @Override
     public int hashCode() {
-        return Objects.hash(id, type);
+        return 31 * id.hashCode() + type.hashCode();
     }
 
     @Override

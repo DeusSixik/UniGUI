@@ -26,6 +26,10 @@ public final class StyleIds {
         public static final String BACKGROUND_COLOR = "background.color";
         public static final String BACKGROUND_TEXTURE = "background.texture";
         public static final String BACKGROUND_TEXTURE_GROUP = "background.texture.group";
+        public static final String BACKGROUND_TEXTURE_SOURCE = "background.texture.source";
+        public static final String OVERLAY_TEXTURES = "background.overlays";
+        public static final String SHADER_INPUTS = "background.shader.inputs";
+        public static final String SHADER_OPTIONS = "background.shader.options";
         public static final String BACKGROUND_TEXTURE_TINT = "background.texture.tint";
         public static final String BACKGROUND_TEXTURE_FIT = "background.texture.fit";
         public static final String SLICE_BORDERS = "background.texture.slice-borders";

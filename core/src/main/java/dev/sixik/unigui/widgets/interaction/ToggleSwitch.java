@@ -3,15 +3,19 @@ package dev.sixik.unigui.widgets.interaction;
 import dev.sixik.unigui.api.animation.TransitionSpec;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.event.CheckedChangedEvent;
+import dev.sixik.unigui.api.layout.EdgeInsets;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.style.*;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.Visibility;
+import dev.sixik.unigui.api.utils.reactive.BindingData;
+import dev.sixik.unigui.api.utils.reactive.BindingKeys;
+import dev.sixik.unigui.api.utils.reactive.SignalSubscription;
 import dev.sixik.unigui.api.widget.render.WidgetRole;
 import dev.sixik.unigui.impl.text.TextEngine;
 import dev.sixik.unigui.widgets.WidgetStyles;
@@ -44,7 +48,7 @@ import dev.sixik.unigui.xaml.XamlWidget;
 @WikiLink(label = "Checkbox", target = "page:checkbox")
 @WikiLink(label = "ToggleButton", target = "page:toggle-button")
 @XamlWidget("ToggleSwitch")
-public class ToggleSwitch extends ToggleButton {
+public class ToggleSwitch extends ButtonBase<ToggleSwitch> implements ToggleControl {
     /**
      * Style type id для StylePack selector/binding.
      */
@@ -64,6 +68,10 @@ public class ToggleSwitch extends ToggleButton {
     private float thumbSize = DEFAULT_THUMB_SIZE;
     private float labelGap = DEFAULT_LABEL_GAP;
     private boolean labelLeft;
+    private final ToggleColors colors = new ToggleColors(
+            new MutableColor(0.25f, 0.78f, 1.0f, 1.0f),
+            new MutableColor(0.22f, 0.22f, 0.22f, 1.0f), this::invalidateSurfaceStyle);
+    private boolean checked;
     private float switchProgress;
     private TransitionSpec switchAnimation = TransitionSpec.of(DEFAULT_SWITCH_ANIMATION_SECONDS);
     public ToggleSwitch() {
@@ -72,9 +80,9 @@ public class ToggleSwitch extends ToggleButton {
 
     public ToggleSwitch(String text) {
         super(text);
+        onClick(event -> checked(!checked()));
+        textPadding(0, 0);
         applyComponentStyleDefaults(WidgetStyles.Surface.UNSURFACED);
-        checkedBackground().set(0.25f, 0.78f, 1.0f, 1.0f);
-        uncheckedBackground().set(0.22f, 0.22f, 0.22f, 1.0f);
         thumbColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
     }
 
@@ -117,21 +125,31 @@ public class ToggleSwitch extends ToggleButton {
     }
 
     @Override
+    public boolean checked() {
+        return checked;
+    }
+
+    @Override
     public ToggleSwitch checked(boolean checked) {
-        boolean changed = checked() != checked;
-        super.checked(checked);
-        if (changed) animateSwitchProgress(checked);
+        if (this.checked == checked) return this;
+        this.checked = checked;
+        applyTheme();
+        animateSwitchProgress(checked);
+        invalidateStyleState();
+        emit(new CheckedChangedEvent(this, !checked, checked));
         return this;
     }
 
     @Override
     @XamlProperty(value = "checked", category = "Behavior", defaultValue = "false", description = "Initial checked state without emitting change events during XML load.")
     public ToggleSwitch silentChecked(boolean checked) {
-        boolean changed = checked() != checked;
-        super.silentChecked(checked);
+        if (this.checked == checked) return this;
+        this.checked = checked;
+        applyTheme();
+        invalidateStyleState();
         // Начальное состояние (XML, конструктор) не проигрывает анимацию:
         // иначе уже включённый свитч при открытии UI ехал бы из выключенного.
-        if (changed) setSwitchProgress(checked ? 1.0f : 0.0f);
+        setSwitchProgress(checked ? 1.0f : 0.0f);
         return this;
     }
 
@@ -237,23 +255,21 @@ public class ToggleSwitch extends ToggleButton {
             setDesiredSize(0.0f, 0.0f);
             return;
         }
-        applyTheme();
         RichText label = renderedRichText();
         float textWidth = label == null ? 0.0f : TextEngine.measureLineWidth(label);
         float labelWidth = hasLabel() ? labelGap + textWidth : 0.0f;
         float textHeight = TextEngine.measureTextHeight(label);
-        setDesiredSize(resolveDesiredSize(context, trackWidth + labelWidth, Math.max(trackHeight, textHeight)));
+        measurePaddedContent(context, trackWidth + labelWidth, Math.max(trackHeight, textHeight));
     }
 
     @Override
-    protected void renderContent(RenderContext context) {
-        applyTheme();
-        DrawScope draw = new DrawScope(context, transform(), layoutBounds());
-        float x = layoutBounds().x();
-        float y = layoutBounds().y();
-        float width = layoutBounds().width();
-        float height = layoutBounds().height();
-        RichText label = renderedRichText();
+    protected void paintContent(DrawScope draw) {
+        EdgeInsets padding = layoutStyle().padding();
+        float x = layoutBounds().x() + padding.left() + textPaddingX();
+        float y = layoutBounds().y() + padding.top() + textPaddingY();
+        float width = Math.max(0, layoutBounds().width() - padding.horizontal() - 2 * textPaddingX());
+        float height = Math.max(0, layoutBounds().height() - padding.vertical() - 2 * textPaddingY());
+        RichText label = preparedLabel();
         boolean hasText = label != null && !label.isEmpty();
         if (trackWidth > 0.0f && trackHeight > 0.0f && thumbSize > 0.0f) {
             float gap = hasText ? Math.max(0.0f, labelGap) : 0.0f;
@@ -266,16 +282,15 @@ public class ToggleSwitch extends ToggleButton {
             float trackY = y + Math.max(0.0f, height - trackHeight) * 0.5f;
             Float styledRadius = styleValue(StyleKeys.RADIUS, trackHeight * 0.5f);
             float radius = styledRadius == null ? trackHeight * 0.5f : Math.max(0.0f, styledRadius);
+            WidgetState off = styleState().without(WidgetState.CHECKED);
+            WidgetState on = off.and(WidgetState.CHECKED);
             draw.roundedRect(trackX, trackY, trackWidth, trackHeight, radius,
-                    Paint.fill(switchTrackColor()));
-            ColorView borderOff = styleValue(StyleKeys.BORDER_COLOR, WidgetState.NORMAL, null);
-            ColorView borderOn = styleValue(StyleKeys.BORDER_COLOR, WidgetState.CHECKED, borderOff);
-            ColorView borderHover = styleValue(StyleKeys.BORDER_COLOR, WidgetState.HOVERED, borderOff);
+                    Paint.fill(switchTrackColor(off, on)));
+            ColorView borderOff = styleValue(StyleKeys.BORDER_COLOR, off, null);
+            ColorView borderOn = styleValue(StyleKeys.BORDER_COLOR, on, borderOff);
             Float borderWidthValue = styleValue(StyleKeys.BORDER_WIDTH, 0.0f);
             float borderWidth = borderWidthValue == null ? 0.0f : Math.max(0.0f, borderWidthValue);
-            ColorView borderColor = hovered() && enabled() && borderHover != null
-                    ? borderHover
-                    : interpolate(borderBlend, borderOff, borderOn, switchProgress);
+            ColorView borderColor = interpolate(borderBlend, borderOff, borderOn, switchProgress);
             if (borderWidth > 0.0f && borderColor != null) {
                 draw.roundedRectStroke(trackX, trackY, trackWidth, trackHeight, radius,
                         borderColor, borderWidth);
@@ -289,12 +304,12 @@ public class ToggleSwitch extends ToggleButton {
             float thumbRadius = Math.max(0.0f, Math.min(thumbSize * 0.5f,
                     thumbRadiusValue == null ? thumbSize * 0.5f : thumbRadiusValue));
             if (thumbRadius >= thumbSize * 0.5f) {
-                draw.circle(thumbX, thumbY, thumbSize, thumbSize, Paint.fill(switchThumbColor()));
+                draw.circle(thumbX, thumbY, thumbSize, thumbSize, Paint.fill(switchThumbColor(off, on)));
             } else if (thumbRadius <= 0.0f) {
-                draw.rect(thumbX, thumbY, thumbSize, thumbSize, Paint.fill(switchThumbColor()));
+                draw.rect(thumbX, thumbY, thumbSize, thumbSize, Paint.fill(switchThumbColor(off, on)));
             } else {
                 draw.roundedRect(thumbX, thumbY, thumbSize, thumbSize, thumbRadius,
-                        Paint.fill(switchThumbColor()));
+                        Paint.fill(switchThumbColor(off, on)));
             }
 
             if (hasText) {
@@ -311,11 +326,44 @@ public class ToggleSwitch extends ToggleButton {
                 if (contentWidth > 0.0f && drawHeight > 0.0f) {
                     float drawY = y + Math.max(0.0f, height - drawHeight) * 0.5f;
                     renderLabel(draw, label, contentX, y, contentWidth, height,
-                            contentX, drawY, contentWidth, drawHeight, textColor());
+                            contentX, drawY, contentWidth, drawHeight);
                 }
             }
         }
-        renderChildren(context);
+    }
+
+    @Override
+    public MutableColor checkedBackground() {
+        return colors.on;
+    }
+
+    @Override
+    public MutableColor uncheckedBackground() {
+        return colors.off;
+    }
+
+    @Override
+    protected <T> SignalSubscription createBinding(BindingData<T> key, T source) {
+        if (key == BindingKeys.TOGGLE_BUTTON_CHECKED) {
+            return bindChecked(BindingKeys.TOGGLE_BUTTON_CHECKED.cast(source));
+        }
+        return super.createBinding(key, source);
+    }
+
+    @Override
+    protected <S> S instanceStyleValue(StyleKey<S> key, WidgetState state) {
+        if (StyleKeys.TRACK_COLOR.equals(key)) {
+            S value = colors.override(key, state);
+            if (value != null) return value;
+        }
+        return super.instanceStyleValue(key, state);
+    }
+
+    @Override
+    protected WidgetState styleState() {
+        WidgetState state = super.styleState();
+        if (checked()) state = state.and(WidgetState.CHECKED);
+        return state;
     }
 
     @Override
@@ -341,19 +389,19 @@ public class ToggleSwitch extends ToggleButton {
      *
      * @return цвет дорожки на текущем кадре
      */
-    private ColorView switchTrackColor() {
-        ColorView off = styleValue(StyleKeys.TRACK_COLOR, WidgetState.NORMAL,
-                styleValue(StyleKeys.BACKGROUND_COLOR, WidgetState.NORMAL, uncheckedBackground()));
-        ColorView on = styleValue(StyleKeys.TRACK_COLOR, WidgetState.CHECKED,
-                styleValue(StyleKeys.BACKGROUND_COLOR, WidgetState.CHECKED, checkedBackground()));
+    private ColorView switchTrackColor(WidgetState offState, WidgetState onState) {
+        ColorView off = styleValue(StyleKeys.TRACK_COLOR, offState,
+                styleValue(StyleKeys.BACKGROUND_COLOR, offState, uncheckedBackground()));
+        ColorView on = styleValue(StyleKeys.TRACK_COLOR, onState,
+                styleValue(StyleKeys.BACKGROUND_COLOR, onState, checkedBackground()));
         if (off == null) off = uncheckedBackground();
         if (on == null) on = checkedBackground();
         return interpolate(trackBlend, off, on, switchProgress);
     }
 
-    private ColorView switchThumbColor() {
-        ColorView off = styleValue(StyleKeys.THUMB_COLOR, WidgetState.NORMAL, thumbColor);
-        ColorView on = styleValue(StyleKeys.THUMB_COLOR, WidgetState.CHECKED, off);
+    private ColorView switchThumbColor(WidgetState offState, WidgetState onState) {
+        ColorView off = styleValue(StyleKeys.THUMB_COLOR, offState, thumbColor);
+        ColorView on = styleValue(StyleKeys.THUMB_COLOR, onState, off);
         return interpolate(thumbBlend, off == null ? thumbColor : off, on == null ? thumbColor : on,
                 switchProgress);
     }

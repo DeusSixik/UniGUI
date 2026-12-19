@@ -3,7 +3,7 @@ package dev.sixik.unigui.xaml;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.xaml.component.Args;
 import dev.sixik.unigui.xaml.format.XamlFormat;
@@ -43,7 +43,7 @@ final class ComponentPreviewTest {
     }
 
     private static void apply(Widget widget) {
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         for (Widget child : widget.children()) apply(child);
     }
 

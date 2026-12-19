@@ -13,13 +13,14 @@ import dev.sixik.unigui.editor.style.EditorIcons;
 import dev.sixik.unigui.editor.style.EditorStyles;
 import dev.sixik.unigui.impl.text.TextEngine;
 import dev.sixik.unigui.widgets.interaction.Button;
+import dev.sixik.unigui.widgets.interaction.CompositeButton;
 
 import java.util.function.BooleanSupplier;
 
 /**
  * Строка дерева папок: отступ по вложенности, стрелка, залитая папка и имя; выбранная залита на всю ширину.
  */
-final class FolderRow extends Button {
+final class FolderRow extends CompositeButton {
     private static final float HEIGHT = 16.0f;
     private static final float INDENT = 11.0f;
     private static final float ARROW = 9.0f;
@@ -63,8 +64,7 @@ final class FolderRow extends Button {
             arrow.draw(draw, b.x() + (b.width() - ARROW) * 0.5f, b.y() + (b.height() - ARROW) * 0.5f, ARROW,
                     button.hovered() ? EditorStyles.TEXT_BOLD : EditorStyles.TEXT_LABEL);
         }));
-        addChild(toggle);
-        applyQueuedMutations();
+        replacePart(null, toggle);
     }
 
     private static void flat(Button button) {
@@ -83,7 +83,6 @@ final class FolderRow extends Button {
     @Override
     public void measure(LayoutContext context) {
         super.measure(context);
-        if (toggle != null) toggle.measure(context);
         setDesiredSize(new dev.sixik.unigui.api.layout.LayoutSize(width(), HEIGHT));
     }
 
@@ -96,8 +95,7 @@ final class FolderRow extends Button {
     }
 
     @Override
-    public void arrange(RectView bounds) {
-        super.arrange(bounds);
+    protected void arrangeParts(RectView bounds) {
         if (toggle != null)
             toggle.arrange(new MutableRect(bounds.x() + 2.0f + depth * INDENT, bounds.y(), ARROW + 3.0f, bounds.height()));
     }

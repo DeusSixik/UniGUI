@@ -17,9 +17,7 @@ import dev.sixik.unigui.widgets.interaction.IconButton;
 import dev.sixik.unigui.widgets.interaction.ToggleToolButton;
 import dev.sixik.unigui.widgets.interaction.ToolButton;
 import dev.sixik.unigui.xaml.XamlWidget;
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
-import java.util.List;
 import java.util.Optional;
 
 /**
@@ -50,7 +48,6 @@ import java.util.Optional;
 public final class ToolBar extends LinearBox {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.TOOL_BAR;
 
-    private final List<ToolButton> commandButtons = new ObjectArrayList<>();
     private CommandManager commandManager = new CommandManager();
     private EventSubscription commandSubscription;
 
@@ -126,13 +123,7 @@ public final class ToolBar extends LinearBox {
     public ToolBar button(@WikiParameter(name = "button", description = "<key:tool.bar.param.button>") ToolButton button) {
         if (button == null) return this;
         addChild(button);
-        if (!button.commandId().isEmpty()) {
-            commandButtons.add(button);
-            button.onClick(event -> {
-                if (button.enabled()) commandManager.execute(button.commandId());
-            });
-            syncButton(button);
-        }
+        applyQueuedMutations();
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
     }
@@ -172,14 +163,16 @@ public final class ToolBar extends LinearBox {
     @WikiMethod(summary = "<key:tool.bar.method.refreshCommandButtons>")
     @WikiReturn("<key:tool.bar.return.self>")
     public ToolBar refreshCommandButtons() {
-        for (ToolButton button : List.copyOf(commandButtons)) {
-            syncButton(button);
+        for (Widget child : parts.childSnapshot()) {
+            if (child instanceof ToolButton button) refreshCommandButton(button);
         }
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
     }
 
-    private void syncButton(ToolButton button) {
+    /** Обновляет команду при подключении кнопки и смене её идентификатора. */
+    public void refreshCommandButton(ToolButton button) {
+        if (button.parent() != this || button.commandId().isEmpty()) return;
         Optional<EditorCommand> command = commandManager.command(button.commandId());
         if (command.isEmpty()) {
             button.enabled(false);
@@ -193,6 +186,15 @@ public final class ToolBar extends LinearBox {
             String shortcut = editorCommand.shortcutText();
             button.tooltip(shortcut.isEmpty() ? editorCommand.label() : editorCommand.label() + " (" + shortcut + ")");
         }
+    }
+
+    @Override
+    public void dispose() {
+        if (commandSubscription != null) {
+            commandSubscription.unsubscribe();
+            commandSubscription = null;
+        }
+        super.dispose();
     }
 
     private void subscribeToCommandManager() {

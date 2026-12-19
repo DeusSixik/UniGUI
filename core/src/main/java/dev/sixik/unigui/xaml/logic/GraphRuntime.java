@@ -2,7 +2,7 @@ package dev.sixik.unigui.xaml.logic;
 
 import dev.sixik.unigui.api.event.EventSubscription;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.graph.runtime.GraphExecutor;
 import dev.sixik.unigui.widgets.graph.runtime.GraphModel;
 import dev.sixik.unigui.xaml.Xaml;
@@ -169,8 +169,8 @@ public final class GraphRuntime {
                 + (reference == null ? "nothing" : reference.getClass().getSimpleName()));
     }
 
-    private static PanelWidget container(Widget found) {
-        if (found instanceof PanelWidget panel) return panel;
+    private static ChildContainer container(Widget found) {
+        if (found instanceof ChildContainer panel) return panel;
         String name = found.id() == null ? "" : "'" + found.id() + "' ";
         throw new IllegalStateException("Widget " + name + "(" + found.getClass().getSimpleName()
                 + ") cannot hold child widgets");
@@ -548,13 +548,13 @@ public final class GraphRuntime {
 
     void addChild(Widget target, Object child) {
         Widget made = asWidget(child, "Widget.AddChild");
-        PanelWidget panel = container(target);
+        ChildContainer panel = container(target);
         panel.addChild(made);
         panel.applyQueuedMutations();
     }
 
     void clearChildren(Widget target) {
-        PanelWidget panel = container(target);
+        ChildContainer panel = container(target);
         created.removeIf(made -> {
             boolean inside = made.widget().parent() == panel;
             if (inside) made.widget().dispose();

@@ -5,7 +5,6 @@ import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.layout.flex.FlexSolver;
 import dev.sixik.unigui.impl.layout.flex.FlexStyleViews;
-import dev.sixik.unigui.impl.widget.WidgetBase;
 
 /**
  * Общее размещение по слотам для не-flex контейнеров (stack, dock, grid, split, панели).
@@ -20,17 +19,9 @@ public final class SlotLayout {
     private SlotLayout() {
     }
 
-    /**
-     * Возвращает живой стиль раскладки ребёнка.
-     *
-     * @param child дочерний виджет
-     * @return живой стиль для {@code WidgetBase}, иначе адаптированные устаревшие ограничения
-     */
+    /** Returns the child's live layout style or the default slot settings for an empty slot. */
     public static LayoutStyle childStyleOf(Widget child) {
-        if (child instanceof WidgetBase base) {
-            return base.layoutStyle();
-        }
-        return LayoutStyleLegacyAdapter.fromConstraints(child == null ? null : child.layoutConstraints());
+        return child == null ? new LayoutStyle() : child.layoutStyle();
     }
 
     /**
@@ -113,26 +104,20 @@ public final class SlotLayout {
         float innerHeight = Math.max(0.0f, slotHeight - marginTop - marginBottom);
         float measuredWidth = child == null ? 0.0f : child.desiredSize().width();
         float measuredHeight = child == null ? 0.0f : child.desiredSize().height();
-        float childWidth = resolveSize(innerWidth, style.width(),
-                measuredWidth, style.minWidth(), style.maxWidth(), style.horizontalAlignment());
-        float childHeight = resolveSize(innerHeight, style.height(),
-                measuredHeight, style.minHeight(), style.maxHeight(), style.verticalAlignment());
+        float childWidth = slotSize(child, style, true, innerWidth, measuredWidth);
+        float childHeight = slotSize(child, style, false, innerHeight, measuredHeight);
         float ratio = style.aspectRatio();
         if (Float.isFinite(ratio) && ratio > 0.0f) {
-            boolean widthAuto = style.width() == null || style.width().isAuto() || style.width().isContent();
-            boolean heightAuto = style.height() == null || style.height().isAuto() || style.height().isContent();
+            boolean widthAuto = style.width().isAuto() || style.width().isContent();
+            boolean heightAuto = style.height().isAuto() || style.height().isContent();
             if (widthAuto && !heightAuto) {
-                childWidth = FlexSolver.clamp(childHeight * ratio,
-                        FlexSolver.resolveSize(style.minWidth(), innerWidth, 0.0f),
-                        FlexSolver.resolveMaximum(style.maxWidth(), innerWidth));
+                childWidth = resolveAxis(child, style, true, innerWidth, childHeight * ratio);
             } else if (heightAuto && !widthAuto) {
-                childHeight = FlexSolver.clamp(childWidth / ratio,
-                        FlexSolver.resolveSize(style.minHeight(), innerHeight, 0.0f),
-                        FlexSolver.resolveMaximum(style.maxHeight(), innerHeight));
+                childHeight = resolveAxis(child, style, false, innerHeight, childWidth / ratio);
             }
         }
-        float freeWidth = Math.max(0.0f, innerWidth - childWidth);
-        float freeHeight = Math.max(0.0f, innerHeight - childHeight);
+        float freeWidth = Float.isFinite(innerWidth) ? Math.max(0, innerWidth - childWidth) : 0;
+        float freeHeight = Float.isFinite(innerHeight) ? Math.max(0, innerHeight - childHeight) : 0;
         float childX;
         if (auto.left() && auto.right()) {
             childX = innerX + freeWidth * 0.5f;
@@ -167,24 +152,7 @@ public final class SlotLayout {
         if (child == null) {
             return 0.0f;
         }
-        LayoutStyle style = childStyleOf(child);
-        float minWidth = FlexSolver.resolveSize(style.minWidth(), fallback, 0.0f);
-        float maxWidth = FlexSolver.resolveMaximum(style.maxWidth(), fallback);
-        float fixedHorizontal = fixedMargins(style).horizontal();
-        float ratio = style.aspectRatio();
-        boolean widthAuto = style.width().isAuto() || style.width().isContent();
-        if (widthAuto && Float.isFinite(ratio) && ratio > 0.0f
-                && FlexSolver.isDefiniteSize(style.height(), fallback)) {
-            float counterpart = FlexSolver.clamp(
-                    FlexSolver.resolveSize(style.height(), fallback, fallback),
-                    FlexSolver.resolveSize(style.minHeight(), fallback, 0.0f),
-                    FlexSolver.resolveMaximum(style.maxHeight(), fallback));
-            return fixedHorizontal + FlexSolver.clamp(counterpart * ratio, minWidth, maxWidth);
-        }
-        float content = style.width().isAuto()
-                ? measuredOrFallback(child.desiredSize().width(), fallback)
-                : FlexSolver.resolveSize(style.width(), fallback, measuredOrFallback(child.desiredSize().width(), fallback));
-        return fixedHorizontal + FlexSolver.clamp(content, minWidth, maxWidth);
+        return preferred(child, childStyleOf(child), true, fallback);
     }
 
     /**
@@ -198,24 +166,7 @@ public final class SlotLayout {
         if (child == null) {
             return 0.0f;
         }
-        LayoutStyle style = childStyleOf(child);
-        float minHeight = FlexSolver.resolveSize(style.minHeight(), fallback, 0.0f);
-        float maxHeight = FlexSolver.resolveMaximum(style.maxHeight(), fallback);
-        float fixedVertical = fixedMargins(style).vertical();
-        float ratio = style.aspectRatio();
-        boolean heightAuto = style.height().isAuto() || style.height().isContent();
-        if (heightAuto && Float.isFinite(ratio) && ratio > 0.0f
-                && FlexSolver.isDefiniteSize(style.width(), fallback)) {
-            float counterpart = FlexSolver.clamp(
-                    FlexSolver.resolveSize(style.width(), fallback, fallback),
-                    FlexSolver.resolveSize(style.minWidth(), fallback, 0.0f),
-                    FlexSolver.resolveMaximum(style.maxWidth(), fallback));
-            return fixedVertical + FlexSolver.clamp(counterpart / ratio, minHeight, maxHeight);
-        }
-        float content = style.height().isAuto()
-                ? measuredOrFallback(child.desiredSize().height(), fallback)
-                : FlexSolver.resolveSize(style.height(), fallback, measuredOrFallback(child.desiredSize().height(), fallback));
-        return fixedVertical + FlexSolver.clamp(content, minHeight, maxHeight);
+        return preferred(child, childStyleOf(child), false, fallback);
     }
 
     /**
@@ -244,24 +195,47 @@ public final class SlotLayout {
         return child.desiredSize().height() + marginOf(child).vertical();
     }
 
-    static float resolveSize(float available,
-                             SizeValue preferred,
-                             float measured,
-                             SizeValue min,
-                             SizeValue max,
-                             Alignment alignment) {
-        float minimum = FlexSolver.resolveSize(min, available, 0.0f);
-        float maximum = FlexSolver.resolveMaximum(max, available);
-        if (alignment == Alignment.STRETCH && (preferred == null || preferred.isAuto())) {
-            return FlexSolver.clamp(available, minimum, maximum);
+    private static float preferred(Widget child, LayoutStyle style, boolean horizontal, float available) {
+        EdgeInsets margin = fixedMargins(style);
+        SizeValue size = horizontal ? style.width() : style.height();
+        SizeValue opposite = horizontal ? style.height() : style.width();
+        float measured = horizontal ? child.desiredSize().width() : child.desiredSize().height();
+        float ratio = style.aspectRatio();
+        float fallback = measuredOrFallback(measured, available);
+        if ((size.isAuto() || size.isContent()) && Float.isFinite(ratio) && ratio > 0 && opposite.isPixels()) {
+            float counterpart = resolveAxis(child, style, !horizontal, Float.POSITIVE_INFINITY, opposite.value());
+            fallback = horizontal ? counterpart * ratio : counterpart / ratio;
         }
-        float desired = preferred == null || preferred.isAuto()
-                ? measuredOrFallback(measured, available)
-                : FlexSolver.resolveSize(preferred, available, measuredOrFallback(measured, available));
-        return Math.min(available, FlexSolver.clamp(desired, minimum, maximum));
+        return (horizontal ? margin.horizontal() : margin.vertical())
+                + resolveAxis(child, style, horizontal, available, fallback);
+    }
+
+    private static float slotSize(Widget child, LayoutStyle style, boolean horizontal, float available, float measured) {
+        SizeValue size = horizontal ? style.width() : style.height();
+        Alignment alignment = horizontal ? style.horizontalAlignment() : style.verticalAlignment();
+        boolean stretch = alignment == Alignment.STRETCH && size.isAuto() && Float.isFinite(available);
+        float fallback = stretch ? available : measuredOrFallback(measured, available);
+        float result = resolveAxis(child, style, horizontal, available, fallback);
+        return stretch ? result : Math.min(available, result);
+    }
+
+    static float resolveAxis(Widget child, LayoutStyle style, boolean horizontal, float available, float fallback) {
+        SizeValue size = horizontal ? style.width() : style.height();
+        SizeValue min = horizontal ? style.minWidth() : style.minHeight();
+        SizeValue max = horizontal ? style.maxWidth() : style.maxHeight();
+        float lower = 0;
+        float upper = fallback;
+        if (size.isIntrinsic() || min.isIntrinsic() || max.isIntrinsic()) {
+            LayoutSize minimum = child.minContentSize();
+            LayoutSize maximum = child.maxContentSize();
+            lower = horizontal ? minimum.width() : minimum.height();
+            upper = horizontal ? maximum.width() : maximum.height();
+        }
+        return FlexSolver.resolveAxis(size, min, max, available, fallback, lower, upper, Float.POSITIVE_INFINITY);
     }
 
     static float align(float start, float available, float size, Alignment alignment) {
+        if (!Float.isFinite(available)) return start;
         return switch (alignment == null ? Alignment.STRETCH : alignment) {
             case START, STRETCH, BASELINE -> start;
             case CENTER -> start + (available - size) * 0.5f;
@@ -270,6 +244,6 @@ public final class SlotLayout {
     }
 
     private static float measuredOrFallback(float measured, float fallback) {
-        return measured > 0.0f ? measured : fallback;
+        return measured > 0 || !Float.isFinite(fallback) ? measured : fallback;
     }
 }

@@ -37,6 +37,8 @@ public final class WidgetStyles {
                 .put(StyleKeys.BACKGROUND_COLOR, MutableColor.rgba(0.08f, 0.086f, 0.10f, 1.0f))
                 .put(StyleKeys.BORDER_VISIBLE, true)
                 .put(StyleKeys.BORDER_COLOR, MutableColor.rgba(0.18f, 0.20f, 0.23f, 1.0f))
+                .put(StyleKeys.BORDER_COLOR, WidgetState.HOVERED, MutableColor.rgba(0.30f, 0.33f, 0.38f, 1.0f))
+                .put(StyleKeys.BORDER_COLOR, WidgetState.FOCUSED, MutableColor.rgba(0.29f, 0.62f, 1.0f, 1.0f))
                 .put(StyleKeys.RADIUS, ControlMetrics.CONTROL_RADIUS);
 
         /**
@@ -100,7 +102,6 @@ public final class WidgetStyles {
          * Стандартное оформление Slider с прежней геометрией.
          */
         public static final Style SLIDER = new MutableStyle()
-                .putAll(Surface.UNSURFACED)
                 .put(StyleKeys.TRACK_THICKNESS, 0.0f)
                 .put(StyleKeys.THUMB_THICKNESS, 8.0f)
                 .put(StyleKeys.THUMB_RADIUS, 2.0f);
@@ -109,9 +110,9 @@ public final class WidgetStyles {
          * Стандартное оформление ScrollBar с прежней геометрией.
          */
         public static final Style SCROLL_BAR = new MutableStyle()
-                .putAll(Surface.UNSURFACED)
                 .put(StyleKeys.THUMB_THICKNESS, WidgetState.NORMAL, 3.0f)
-                .put(StyleKeys.THUMB_THICKNESS, WidgetState.HOVERED, 6.0f);
+                .put(StyleKeys.THUMB_THICKNESS, WidgetState.HOVERED, 6.0f)
+                .put(StyleKeys.THUMB_THICKNESS, WidgetState.PRESSED, 6.0f);
 
         private RangeControls() {
         }

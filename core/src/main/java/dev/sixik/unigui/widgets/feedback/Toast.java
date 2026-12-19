@@ -9,7 +9,7 @@ import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.style.Style;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.widgets.WidgetStyles;
-import dev.sixik.unigui.widgets.containers.Box;
+import dev.sixik.unigui.widgets.containers.SurfacePanel;
 import dev.sixik.unigui.widgets.containers.StackPanel;
 import dev.sixik.unigui.widgets.display.TextBlock;
 import dev.sixik.unigui.xaml.XamlProperty;
@@ -49,7 +49,7 @@ import dev.sixik.unigui.xaml.XamlWidget;
         description = "<key:overlay.layer.summary>"
 )
 @XamlWidget("Toast")
-public final class Toast extends Box implements OverlayHostAware {
+public final class Toast extends SurfacePanel<Toast> implements OverlayHostAware {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.TOAST;
 
     private final TextBlock message = new TextBlock();
@@ -67,7 +67,7 @@ public final class Toast extends Box implements OverlayHostAware {
         layout(style -> style.position(PositionType.ABSOLUTE).overflow(Overflow.HIDDEN));
         visible(false);
         message.layout(style -> style.margin(8.0f, 6.0f).align(Alignment.STRETCH, Alignment.STRETCH));
-        addChild(message);
+        addPart(message);
     }
 
     @AiDoc(summary = "Constructs a Toast with the specified message text.")
@@ -238,25 +238,25 @@ public final class Toast extends Box implements OverlayHostAware {
             RectView hostBounds
     ) {
         if (!open || visibility() == Visibility.COLLAPSED) {
-            mutableLayoutBounds().set(hostBounds.x(), hostBounds.y(), 0.0f, 0.0f);
+            commitLayoutBounds(hostBounds.x(), hostBounds.y(), 0.0f, 0.0f);
             return;
         }
         float w = desiredSize().width();
         float h = desiredSize().height();
         float x = hostBounds.x() + Math.max(0.0f, hostBounds.width() - w - margin);
         float y = hostBounds.y() + Math.max(0.0f, hostBounds.height() - h - margin);
-        mutableLayoutBounds().set(x, y, w, h);
+        commitLayoutBounds(x, y, w, h);
         StackPanel.arrangeChild(message, x, y, w, h);
     }
 
     void arrangeCard(float x, float y) {
         if (!open || visibility() == Visibility.COLLAPSED) {
-            mutableLayoutBounds().set(x, y, 0.0f, 0.0f);
+            commitLayoutBounds(x, y, 0.0f, 0.0f);
             return;
         }
         float w = desiredSize().width();
         float h = desiredSize().height();
-        mutableLayoutBounds().set(x, y, w, h);
+        commitLayoutBounds(x, y, w, h);
         StackPanel.arrangeChild(message, x, y, w, h);
     }
 }

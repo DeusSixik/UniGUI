@@ -17,7 +17,6 @@ import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawPoint;
 import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.render.TextureHandle;
 import dev.sixik.unigui.api.render.TextureOptions;
 import dev.sixik.unigui.api.render.UiRenderPolicy;
@@ -343,17 +342,10 @@ public final class ForkInSocketMinigameScreen {
         }
 
         @Override
-        public void render(RenderContext context) {
-            if (visibility() != Visibility.VISIBLE || context == null) return;
+        protected void paintContent(DrawScope draw) {
             if (layoutBounds().width() <= 0.0f || layoutBounds().height() <= 0.0f) return;
 
-            pushOpacity(context);
-            DrawScope draw = new DrawScope(context, transform(), layoutBounds());
-            try {
-                renderMinigame(draw);
-            } finally {
-                popOpacity(context);
-            }
+            renderMinigame(draw);
         }
 
         private void renderMinigame(DrawScope draw) {

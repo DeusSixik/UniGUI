@@ -4,9 +4,9 @@ import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.event.PointerEnteredEvent;
 import dev.sixik.unigui.api.event.PointerExitedEvent;
 import dev.sixik.unigui.api.math.MutableColor;
+import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.DrawCommand;
 import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.impl.render.DefaultRenderContext;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.feedback.Tooltip;
@@ -111,9 +111,9 @@ public final class WidgetRenderCacheSelfTest {
         private int renderCalls;
 
         @Override
-        public void render(RenderContext context) {
+        protected void paintContent(DrawScope draw) {
             renderCalls++;
-            context.rect(0.0f, 0.0f, 10.0f, 10.0f,
+            draw.rect(0.0f, 0.0f, 10.0f, 10.0f,
                     Paint.fill(new MutableColor(1.0f, 1.0f, 1.0f, 1.0f)));
         }
     }

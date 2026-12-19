@@ -35,8 +35,12 @@ final class ContainerTypes {
                 .property("lineSpacing", Converters.FLOAT, WrapPanel::lineSpacing)
                 .build());
         schema.define("ScrollView", ContainerTypes::scrollView);
+        schema.defineAnnotated(SplitPanel.class);
         schema.define("GridBox", () -> panel(type("GridBox", GridBox.class, GridBox::new)).build());
-        schema.define("SettingRow", () -> type("SettingRow", SettingRow.class, SettingRow::new).build());
+        schema.define("SettingRow", () -> type("SettingRow", SettingRow.class, SettingRow::new)
+                .slot(SlotInfo.single("Control", SettingRow::control, SettingRow::control,
+                        "Control focused by the built-in label."))
+                .build());
     }
 
     private static dev.sixik.unigui.xaml.schema.TypeInfo<ScrollView> scrollView() {

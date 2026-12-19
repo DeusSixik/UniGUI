@@ -4,11 +4,11 @@ import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.layout.Alignment;
 import dev.sixik.unigui.api.layout.LayoutContext;
+import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.DrawList;
 import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.render.RenderTargetOptions;
-import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.impl.render.DefaultRenderContext;
 import dev.sixik.unigui.impl.render.WidgetTextureRenderer;
 import dev.sixik.unigui.impl.widget.WidgetBase;
@@ -124,8 +124,9 @@ public final class TextureLab {
         }
 
         @Override
-        public void render(RenderContext context) {
-            if (visibility() != Visibility.VISIBLE || context == null || context.backend() == null) return;
+        protected void paintContent(DrawScope draw) {
+            RenderContext context = draw.context();
+            if (context.backend() == null) return;
             if (renderer == null) renderer = new WidgetTextureRenderer(context.backend());
 
             sceneList.clear();
@@ -141,7 +142,7 @@ public final class TextureLab {
 
             var texture = renderer.renderDrawListToTexture(sceneList, SIZE, SIZE, RenderTargetOptions.COLOR);
             var bounds = layoutBounds();
-            context.texture(texture, bounds.x(), bounds.y(), bounds.width(), bounds.height(),
+            draw.texture(texture, bounds.x(), bounds.y(), bounds.width(), bounds.height(),
                     Paint.fill(MutableColor.rgba(1.0f, 1.0f, 1.0f, 1.0f)));
         }
     }
@@ -191,11 +192,16 @@ public final class TextureLab {
         }
 
         @Override
-        public void render(RenderContext context) {
-            if (visibility() != Visibility.VISIBLE || context == null) return;
-            var bounds = layoutBounds();
-            context.shader(SHADER, bounds.x(), bounds.y(), bounds.width(), bounds.height(),
-                    dev.sixik.unigui.api.render.shaders.ShaderUniforms.create());
+        protected void paintContent(DrawScope draw) {
+            RenderContext context = draw.context();
+            context.pushTransform(layoutBounds(), transform());
+            try {
+                var bounds = layoutBounds();
+                context.shader(SHADER, bounds.x(), bounds.y(), bounds.width(), bounds.height(),
+                        dev.sixik.unigui.api.render.shaders.ShaderUniforms.create());
+            } finally {
+                context.popTransform();
+            }
         }
     }
 

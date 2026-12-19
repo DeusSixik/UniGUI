@@ -123,8 +123,12 @@ final class LayoutCategory extends DemoCategory {
         VBox content = new VBox();
         content.spacing(6.0f);
         content.layout(style -> style.widthPercent(100.0f).heightPercent(100.0f).padding(10.0f, 8.0f));
-        content.addChild(label(title, UniGuiDemo.GalleryTemplate.color(220, 228, 235)));
-        content.addChild(label("Dock this pane by dragging its tab.", UniGuiDemo.GalleryTemplate.color(158, 174, 188)));
+        Label heading = label(title, UniGuiDemo.GalleryTemplate.color(220, 228, 235)).wrap(true);
+        Label hint = label("Drag the tab to dock.", UniGuiDemo.GalleryTemplate.color(158, 174, 188)).wrap(true);
+        heading.layout(style -> style.widthPercent(100.0f));
+        hint.layout(style -> style.widthPercent(100.0f));
+        content.addChild(heading);
+        content.addChild(hint);
         return content;
     }
 }

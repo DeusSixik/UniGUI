@@ -3,7 +3,7 @@ package dev.sixik.unigui.editor.ui;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.ContextMenus;
 import dev.sixik.unigui.editor.DocumentEditor;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.xaml.pack.AssetPack;
 import dev.sixik.unigui.xaml.pack.AssetPackWriter;
 import dev.sixik.unigui.xaml.pack.PackManifest;
@@ -38,7 +38,7 @@ final class ContentModDefaultsTest {
     }
 
     private static Widget find(Widget widget, String id) {
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         if (id.equals(widget.id())) return widget;
         for (Widget child : widget.children()) {
             Widget found = find(child, id);

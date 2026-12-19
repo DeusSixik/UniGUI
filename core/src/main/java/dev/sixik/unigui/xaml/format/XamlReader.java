@@ -238,6 +238,18 @@ final class XamlReader {
         }
         UiValue value;
         if (hasNodes) {
+            // The property wrapper is discarded. Keep its namespace scope on the surviving
+            // children without changing sibling scopes or overriding a child's own declarations.
+            var declarations = child.namespaces();
+            if (!declarations.isEmpty()) {
+                for (UiContent item : child.content()) {
+                    if (!(item instanceof UiNode nested)) continue;
+                    var local = nested.namespaces();
+                    for (var entry : declarations.entrySet()) {
+                        if (!local.containsKey(entry.getKey())) nested.declareNamespace(entry.getKey(), entry.getValue());
+                    }
+                }
+            }
             value = new UiValue.Elements(child.content());
         } else {
             try {

@@ -92,6 +92,7 @@ public final class TimeSpanField extends TextField {
 
     @Override
     public void handle(Event event) {
+        if (!acceptsInput(event)) return;
         if (event instanceof TextInputEvent input && !isAllowed(input.codePoint())) {
             event.cancel();
             return;

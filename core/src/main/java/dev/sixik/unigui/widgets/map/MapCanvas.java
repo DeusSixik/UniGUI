@@ -16,7 +16,7 @@ import dev.sixik.unigui.widgets.world.AnchorWidget;
 import dev.sixik.unigui.widgets.world.WorldCanvas;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import java.util.IdentityHashMap;
 
 /**
  * Карточный/картографический виджет поверх {@link WorldCanvas}.
@@ -104,7 +104,7 @@ public class MapCanvas extends WorldCanvas {
     private final MutableColor mapColor = new MutableColor(0.055f, 0.072f, 0.108f, 0.92f);
     private final MutableColor borderColor = new MutableColor(0.30f, 0.42f, 0.68f, 0.82f);
     private final MutableColor gridColor = new MutableColor(0.22f, 0.32f, 0.48f, 0.28f);
-    private final ObjectArrayList<MapMarkerHandle<?>> markers = new ObjectArrayList<>();
+    private final IdentityHashMap<AnchorWidget, MapMarkerHandle<?>> markers = new IdentityHashMap<>();
     private TextureHandle texture;
     private MapProjection projection = MapProjection.identity();
     private float mapWidth = DEFAULT_MAP_WIDTH;
@@ -177,8 +177,13 @@ public class MapCanvas extends WorldCanvas {
         return Float.isFinite(value) && value > 0.0f ? value : fallback;
     }
 
-    private static String normalizeId(String id) {
-        return id == null ? "" : id.trim();
+    @Override
+    protected void onAnchorRemoved(AnchorWidget anchor) {
+        if (markers.remove(anchor) != null) attachMarkerAnchor(anchor.widget(), null);
+    }
+
+    boolean ownsMarker(MapMarkerHandle<?> handle) {
+        return markers.get(handle.anchor()) == handle;
     }
 
     /**
@@ -617,7 +622,7 @@ public class MapCanvas extends WorldCanvas {
         AnchorWidget anchor = anchorLayer().add(id, mapX, mapY, widget)
                 .pivot(0.5f, 0.5f);
         MapMarkerHandle<T> handle = new MapMarkerHandle<>(this, anchor, widget);
-        markers.add(handle);
+        markers.put(anchor, handle);
         attachMarkerAnchor(widget, anchor);
         return handle;
     }
@@ -683,12 +688,7 @@ public class MapCanvas extends WorldCanvas {
         return addProjectedMarkerWidget(id, worldX, worldY, marker == null ? new MapMarker() : marker);
     }
 
-    /**
-     * Ищет маркер по id.
-     *
-     * <p>Если anchor был удален напрямую через {@link #anchorLayer()}, устаревший
-     * handle будет автоматически вычищен из внутреннего списка маркеров.</p>
-     */
+    /** Returns the current handle for the given id, or null after removal from the anchor layer. */
     @AiDoc(summary = "Finds an existing marker handle by its string identifier, or returns null if not found.")
     @WikiMethod(summary = "<key:map.canvas.method.marker>")
     @WikiReturn("<key:map.canvas.return.markerHandle>")
@@ -696,19 +696,7 @@ public class MapCanvas extends WorldCanvas {
             @WikiParameter(description = "<key:map.canvas.param.id>")
             String id
     ) {
-        String normalized = normalizeId(id);
-        AnchorWidget anchor = anchorLayer().anchor(normalized);
-        Object[] raw = markers.elements();
-        for (int i = 0; i < markers.size(); i++) {
-            MapMarkerHandle<?> marker = (MapMarkerHandle<?>) raw[i];
-            if (!marker.id().equals(normalized)) continue;
-            if (marker.anchor() == anchor) return marker;
-
-            markers.remove(i);
-            raw = markers.elements();
-            i--;
-        }
-        return null;
+        return markers.get(anchorLayer().anchor(id));
     }
 
     /**
@@ -761,13 +749,7 @@ public class MapCanvas extends WorldCanvas {
             @WikiParameter(description = "<key:map.canvas.param.id>")
             String id
     ) {
-        MapMarkerHandle<?> handle = marker(id);
-        boolean removed = anchorLayer().remove(id);
-        if (removed && handle != null) {
-            markers.remove(handle);
-            attachMarkerAnchor(handle.widget(), null);
-        }
-        return removed;
+        return anchorLayer().remove(id);
     }
 
     /**

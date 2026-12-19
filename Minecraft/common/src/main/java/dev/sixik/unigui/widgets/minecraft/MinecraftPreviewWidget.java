@@ -7,6 +7,7 @@ import dev.sixik.unigui.api.layout.LayoutSize;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.RenderBackend;
+import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.render.TextureHandle;
 import dev.sixik.unigui.api.style.Style;
@@ -123,7 +124,8 @@ public abstract class MinecraftPreviewWidget extends Box {
     }
 
     @Override
-    protected void renderContent(RenderContext context) {
+    protected void paintContent(DrawScope draw) {
+        RenderContext context = draw.context();
         // В маленьком виджете (иконка в строке 18 px) полный отступ съел бы почти всё место: отступ уменьшается так,
         // чтобы картинке оставалось не меньше 16 px, пока сам виджет это позволяет.
         float shortest = Math.min(layoutBounds().width(), layoutBounds().height());
@@ -170,7 +172,6 @@ public abstract class MinecraftPreviewWidget extends Box {
                     Alignment.CENTER);
         }
 
-        super.renderContent(context);
     }
 
     protected abstract void renderMinecraftPreview(MinecraftGuiRenderBackend backend, float x, float y, float size, float opacity);

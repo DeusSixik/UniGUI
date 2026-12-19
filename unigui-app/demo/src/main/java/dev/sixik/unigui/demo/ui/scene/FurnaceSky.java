@@ -3,6 +3,7 @@ package dev.sixik.unigui.demo.ui.scene;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.math.MutableColor;
+import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.render.shaders.ShaderDrawOptions;
 import dev.sixik.unigui.api.render.shaders.ShaderHandle;
@@ -156,14 +157,20 @@ final class FurnaceSky extends WidgetBase {
      * @param context контекст рисования подложки в координатах UI.
      */
     @Override
-    public void render(RenderContext context) {
-        var b = layoutBounds();
-        if (!visible() || b.width() <= 0 || b.height() <= 0) return;
-        var orbit = viewport.orbit();
-        uniforms.setVec4("Orbit", (float) Math.sin(orbit.yaw()), (float) Math.cos(orbit.yaw()),
-                (float) orbit.pitch(), viewport.camera().orthographicHeight() / referenceHeight);
-        context.addRectFilled(b.x(), b.y(), b.width(), b.height(), NIGHT);
-        context.shader(SKY, b.x(), b.y(), b.width(), b.height(), uniforms, OPTIONS);
-        SceneTutorialStage.drawFrame(context, b);
+    protected void paintContent(DrawScope draw) {
+        RenderContext context = draw.context();
+        context.pushTransform(layoutBounds(), transform());
+        try {
+            var b = layoutBounds();
+            if (b.width() <= 0 || b.height() <= 0) return;
+            var orbit = viewport.orbit();
+            uniforms.setVec4("Orbit", (float) Math.sin(orbit.yaw()), (float) Math.cos(orbit.yaw()),
+                    (float) orbit.pitch(), viewport.camera().orthographicHeight() / referenceHeight);
+            context.addRectFilled(b.x(), b.y(), b.width(), b.height(), NIGHT);
+            context.shader(SKY, b.x(), b.y(), b.width(), b.height(), uniforms, OPTIONS);
+            SceneTutorialStage.drawFrame(context, b);
+        } finally {
+            context.popTransform();
+        }
     }
 }

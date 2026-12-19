@@ -135,7 +135,7 @@ final class UnityToolsOverlay {
         panel.addChild(grip);
 
         modeButton.themeEnabled(false);
-        modeButton.boxVisualEnabled(false);
+        modeButton.backgroundVisible(false).borderVisible(false);
         modeButton.focusRingVisible(false);
         modeButton.focusable(false);
         modeButton.renderer(WidgetRender.of(Button.class, (draw, btn) -> {
@@ -157,7 +157,7 @@ final class UnityToolsOverlay {
             UiIcon icon = icons[i];
             Button button = new Button(tool.name());
             button.themeEnabled(false);
-            button.boxVisualEnabled(false);
+            button.backgroundVisible(false).borderVisible(false);
             button.focusRingVisible(false);
             button.focusable(false);
             button.renderer(WidgetRender.of(Button.class, (draw, btn) -> {

@@ -78,7 +78,7 @@ public final class WindowManager {
         Object[] rawWindows = windows.elements();
         for (int i = 0, size = windows.size(); i < size; i++) {
             WindowWidget window = (WindowWidget) rawWindows[i];
-            if (!window.opened() || !window.modal()) continue;
+            if (!window.opened() || !window.visible() || !window.modal()) continue;
             int z = host.overlayZ(window);
             if (top == null || z >= topZ) {
                 top = window;
@@ -96,7 +96,7 @@ public final class WindowManager {
         Object[] rawWindows = windows.elements();
         for (int i = 0, size = windows.size(); i < size; i++) {
             WindowWidget window = (WindowWidget) rawWindows[i];
-            if (window.opened() && window.modal()) {
+            if (window.opened() && window.visible() && window.modal()) {
                 depth++;
             }
         }
@@ -238,7 +238,7 @@ public final class WindowManager {
         Object[] rawWindows = windows.elements();
         for (int i = 0, size = windows.size(); i < size; i++) {
             WindowWidget window = (WindowWidget) rawWindows[i];
-            if (!window.opened()) continue;
+            if (!window.opened() || !window.visible()) continue;
             int z = host.overlayZ(window);
             if (next == null || z >= nextZ) {
                 next = window;

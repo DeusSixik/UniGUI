@@ -1,6 +1,5 @@
 package dev.sixik.unigui.widgets.containers;
 
-import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.layout.*;
 import dev.sixik.unigui.api.math.RectView;
@@ -61,9 +60,6 @@ import dev.sixik.unigui.xaml.XamlWidget;
 public final class WrapPanel extends PanelWidget {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.WRAP_PANEL;
 
-    private Orientation orientation = Orientation.HORIZONTAL;
-    private float spacing;
-    private float lineSpacing;
     private float measuredScale = 1.0f;
 
     /**
@@ -72,7 +68,7 @@ public final class WrapPanel extends PanelWidget {
     @WikiMethod(order = 10, title = "<key:wrap.panel.method.ctor.title>", summary = "<key:wrap.panel.method.ctor.summary>")
     @AiDoc(section = "Lifecycle", sectionOrder = 10, order = 10, summary = "Creates a WrapPanel with HORIZONTAL orientation.")
     public WrapPanel() {
-        syncLayoutStyle();
+        layoutStyle().flexDirection(FlexDirection.ROW).flexWrap(FlexWrap.WRAP).alignContent(AlignContent.START);
     }
 
     /**
@@ -81,7 +77,10 @@ public final class WrapPanel extends PanelWidget {
      * @return текущая ориентация wrap-layout'а
      */
     public Orientation orientation() {
-        return orientation;
+        return switch (layoutStyle().flexDirection()) {
+            case ROW, ROW_REVERSE -> Orientation.HORIZONTAL;
+            case COLUMN, COLUMN_REVERSE -> Orientation.VERTICAL;
+        };
     }
 
     /**
@@ -96,10 +95,13 @@ public final class WrapPanel extends PanelWidget {
     @AiDoc(section = "Layout", sectionOrder = 20, order = 20, summary = "Sets flow orientation (HORIZONTAL rows or VERTICAL columns).")
     public WrapPanel orientation(@WikiParameter(description = "<key:linear.box.method.orientation.param>") Orientation orientation) {
         Orientation normalized = orientation == null ? Orientation.HORIZONTAL : orientation;
-        if (this.orientation == normalized) return this;
-        this.orientation = normalized;
-        syncLayoutStyle();
-        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
+        if (orientation() == normalized) return this;
+        float rowGap = layoutStyle().rowGap();
+        float columnGap = layoutStyle().columnGap();
+        layoutStyle().update(style -> {
+            style.flexDirection(normalized == Orientation.HORIZONTAL ? FlexDirection.ROW : FlexDirection.COLUMN);
+            style.rowGap(columnGap).columnGap(rowGap);
+        });
         return this;
     }
 
@@ -109,7 +111,7 @@ public final class WrapPanel extends PanelWidget {
      * @return spacing в пикселях UI-пространства
      */
     public float spacing() {
-        return spacing;
+        return orientation() == Orientation.HORIZONTAL ? layoutStyle().columnGap() : layoutStyle().rowGap();
     }
 
     /**
@@ -123,11 +125,8 @@ public final class WrapPanel extends PanelWidget {
     @WikiReturn("<key:widget.base.method.fluent.return>")
     @AiDoc(section = "Layout", sectionOrder = 20, order = 30, summary = "Sets spacing between items along flow line.")
     public WrapPanel spacing(@WikiParameter(description = "<key:wrap.panel.method.spacing.param>") float spacing) {
-        float normalized = Float.isFinite(spacing) ? Math.max(0.0f, spacing) : 0.0f;
-        if (this.spacing == normalized) return this;
-        this.spacing = normalized;
-        syncLayoutStyle();
-        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
+        if (orientation() == Orientation.HORIZONTAL) layoutStyle().columnGap(spacing);
+        else layoutStyle().rowGap(spacing);
         return this;
     }
 
@@ -137,7 +136,7 @@ public final class WrapPanel extends PanelWidget {
      * @return line spacing в пикселях UI-пространства
      */
     public float lineSpacing() {
-        return lineSpacing;
+        return orientation() == Orientation.HORIZONTAL ? layoutStyle().rowGap() : layoutStyle().columnGap();
     }
 
     /**
@@ -151,11 +150,8 @@ public final class WrapPanel extends PanelWidget {
     @WikiReturn("<key:widget.base.method.fluent.return>")
     @AiDoc(section = "Layout", sectionOrder = 20, order = 40, summary = "Sets spacing between wrapped lines/columns.")
     public WrapPanel lineSpacing(@WikiParameter(description = "<key:wrap.panel.method.line_spacing.param>") float lineSpacing) {
-        float normalized = Float.isFinite(lineSpacing) ? Math.max(0.0f, lineSpacing) : 0.0f;
-        if (this.lineSpacing == normalized) return this;
-        this.lineSpacing = normalized;
-        syncLayoutStyle();
-        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
+        if (orientation() == Orientation.HORIZONTAL) layoutStyle().rowGap(lineSpacing);
+        else layoutStyle().columnGap(lineSpacing);
         return this;
     }
 
@@ -176,23 +172,12 @@ public final class WrapPanel extends PanelWidget {
 
     @Override
     public void arrange(RectView bounds) {
-        mutableLayoutBounds().set(bounds);
+        commitLayoutBounds(bounds);
         if (visibility() == Visibility.COLLAPSED) return;
         applyQueuedMutations();
         LayoutStyle style = layoutStyle();
         FlexLayoutAdapter.arrange(
                 children(), bounds, style.flexDirection(), style.flexWrap(),
                 style.rowGap(), style.columnGap(), style, measuredScale);
-    }
-
-    private void syncLayoutStyle() {
-        layoutStyle().update(style -> {
-            style.flexDirection(orientation == Orientation.HORIZONTAL
-                    ? FlexDirection.ROW
-                    : FlexDirection.COLUMN);
-            style.flexWrap(FlexWrap.WRAP);
-            style.rowGap(orientation == Orientation.HORIZONTAL ? lineSpacing : spacing);
-            style.columnGap(orientation == Orientation.HORIZONTAL ? spacing : lineSpacing);
-        });
     }
 }

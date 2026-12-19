@@ -169,7 +169,7 @@ public final class SceneEditorViewport<T extends SceneNode> extends Box {
             throw new IllegalArgumentException("Expected an unattached viewport for the transform history's scene");
         }
         themeEnabled(false);
-        boxVisualEnabled(false);
+        backgroundVisible(false).borderVisible(false);
         viewport.layout(style -> style.sizePercent(100.0f, 100.0f));
         viewport.focusable(true);
         gizmo = new SceneTransformGizmo(viewport, this::redrawGuides);

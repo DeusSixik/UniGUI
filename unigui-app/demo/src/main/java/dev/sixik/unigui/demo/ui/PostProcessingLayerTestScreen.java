@@ -11,7 +11,6 @@ import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.posteffect.UiPostEffectChain;
 import dev.sixik.unigui.api.posteffect.UiPostEffects;
 import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.render.UiRenderPolicy;
 import dev.sixik.unigui.api.screen.UniScreen;
 import dev.sixik.unigui.api.widget.Visibility;
@@ -304,55 +303,48 @@ public final class PostProcessingLayerTestScreen {
         }
 
         @Override
-        public void render(RenderContext context) {
-            if (context == null || visibility() != Visibility.VISIBLE) return;
-            pushOpacity(context);
-            try {
-                DrawScope draw = new DrawScope(context, transform(), layoutBounds());
-                float x = layoutBounds().x();
-                float y = layoutBounds().y();
-                float width = layoutBounds().width();
-                float height = layoutBounds().height();
+        protected void paintContent(DrawScope draw) {
+            float x = layoutBounds().x();
+            float y = layoutBounds().y();
+            float width = layoutBounds().width();
+            float height = layoutBounds().height();
 
-                draw.addRectFilled(x, y, width, height, 4.0f,
-                        MutableColor.rgba(0.012f, 0.022f, 0.030f, 1.0f));
-                for (float gx = x + 24.0f; gx < x + width; gx += 24.0f) {
-                    draw.addLine(gx, y, gx, y + height,
-                            MutableColor.rgba(0.080f, 0.230f, 0.300f, 0.55f), 1.0f);
-                }
-                for (float gy = y + 24.0f; gy < y + height; gy += 24.0f) {
-                    draw.addLine(x, gy, x + width, gy,
-                            MutableColor.rgba(0.080f, 0.230f, 0.300f, 0.55f), 1.0f);
-                }
+            draw.addRectFilled(x, y, width, height, 4.0f,
+                    MutableColor.rgba(0.012f, 0.022f, 0.030f, 1.0f));
+            for (float gx = x + 24.0f; gx < x + width; gx += 24.0f) {
+                draw.addLine(gx, y, gx, y + height,
+                        MutableColor.rgba(0.080f, 0.230f, 0.300f, 0.55f), 1.0f);
+            }
+            for (float gy = y + 24.0f; gy < y + height; gy += 24.0f) {
+                draw.addLine(x, gy, x + width, gy,
+                        MutableColor.rgba(0.080f, 0.230f, 0.300f, 0.55f), 1.0f);
+            }
 
-                draw.addRect(x, y, width, height, 4.0f, BORDER, 1.0f);
-                draw.addCircleFilled(x + 18.0f, y + 18.0f, 7.0f, CYAN, 20);
-                draw.addCircleFilled(x + width - 18.0f, y + 18.0f, 7.0f, ORANGE, 20);
-                draw.addCircleFilled(x + 18.0f, y + height - 18.0f, 7.0f, GREEN, 20);
-                draw.addCircleFilled(x + width - 18.0f, y + height - 18.0f, 7.0f,
-                        MutableColor.rgba(0.900f, 0.300f, 0.680f, 1.0f), 20);
+            draw.addRect(x, y, width, height, 4.0f, BORDER, 1.0f);
+            draw.addCircleFilled(x + 18.0f, y + 18.0f, 7.0f, CYAN, 20);
+            draw.addCircleFilled(x + width - 18.0f, y + 18.0f, 7.0f, ORANGE, 20);
+            draw.addCircleFilled(x + 18.0f, y + height - 18.0f, 7.0f, GREEN, 20);
+            draw.addCircleFilled(x + width - 18.0f, y + height - 18.0f, 7.0f,
+                    MutableColor.rgba(0.900f, 0.300f, 0.680f, 1.0f), 20);
 
-                // Подписи углов рисуем только если им хватает места, иначе они налезают друг на друга.
-                if (width >= 240.0f && height >= 80.0f) {
-                    draw.addText("TL 0,0", x + 30.0f, y + 8.0f, 86.0f, 18.0f, TEXT);
-                    draw.addText("TR MAX", x + width - 94.0f, y + 8.0f, 76.0f, 18.0f, TEXT);
-                    draw.addText("BL 0,MAX", x + 30.0f, y + height - 25.0f, 96.0f, 18.0f, TEXT);
-                    draw.addText("BR MAX", x + width - 94.0f, y + height - 25.0f, 76.0f, 18.0f, TEXT);
-                }
+            // Подписи углов рисуем только если им хватает места, иначе они налезают друг на друга.
+            if (width >= 240.0f && height >= 80.0f) {
+                draw.addText("TL 0,0", x + 30.0f, y + 8.0f, 86.0f, 18.0f, TEXT);
+                draw.addText("TR MAX", x + width - 94.0f, y + 8.0f, 76.0f, 18.0f, TEXT);
+                draw.addText("BL 0,MAX", x + 30.0f, y + height - 25.0f, 96.0f, 18.0f, TEXT);
+                draw.addText("BR MAX", x + width - 94.0f, y + height - 25.0f, 76.0f, 18.0f, TEXT);
+            }
 
-                float centerX = x + width * 0.5f;
-                float centerY = y + height * 0.5f;
-                // Центральный прицел масштабируется под размер слоя и не вылезает за границы.
-                float radius = Math.max(8.0f, Math.min(62.0f, Math.min(width, height) * 0.3f));
-                draw.addLine(centerX - radius * 0.87f, centerY, centerX + radius * 0.87f, centerY, CYAN, 2.0f);
-                draw.addLine(centerX, centerY - radius * 0.68f, centerX, centerY + radius * 0.68f, ORANGE, 2.0f);
-                draw.addCircle(centerX, centerY, radius, GREEN, 40, 2.0f);
-                if (height >= radius * 2.0f + 60.0f) {
-                    draw.addText(processed ? "LOCAL FBO" : "DIRECT", centerX - 48.0f,
-                            centerY + radius + 10.0f, 96.0f, 18.0f, processed ? CYAN : ORANGE);
-                }
-            } finally {
-                popOpacity(context);
+            float centerX = x + width * 0.5f;
+            float centerY = y + height * 0.5f;
+            // Центральный прицел масштабируется под размер слоя и не вылезает за границы.
+            float radius = Math.max(8.0f, Math.min(62.0f, Math.min(width, height) * 0.3f));
+            draw.addLine(centerX - radius * 0.87f, centerY, centerX + radius * 0.87f, centerY, CYAN, 2.0f);
+            draw.addLine(centerX, centerY - radius * 0.68f, centerX, centerY + radius * 0.68f, ORANGE, 2.0f);
+            draw.addCircle(centerX, centerY, radius, GREEN, 40, 2.0f);
+            if (height >= radius * 2.0f + 60.0f) {
+                draw.addText(processed ? "LOCAL FBO" : "DIRECT", centerX - 48.0f,
+                        centerY + radius + 10.0f, 96.0f, 18.0f, processed ? CYAN : ORANGE);
             }
         }
     }

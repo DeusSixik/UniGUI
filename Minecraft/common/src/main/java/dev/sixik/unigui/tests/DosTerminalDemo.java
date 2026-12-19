@@ -8,6 +8,7 @@ import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.posteffect.UiPostEffectChain;
 import dev.sixik.unigui.api.posteffect.UiPostEffectPass;
 import dev.sixik.unigui.api.posteffect.UiPostEffectUniforms;
+import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.render.UiRenderPolicy;
@@ -194,36 +195,42 @@ public final class DosTerminalDemo {
         }
 
         @Override
-        public void render(RenderContext context) {
-            RectView b = layoutBounds();
-            float x = b.x();
-            float y = b.y();
-            float w = Math.max(1.0f, b.width());
-            float h = Math.max(1.0f, b.height());
-            float margin = Math.max(18.0f, Math.min(w, h) * 0.055f);
-            float panelX = x + margin;
-            float panelY = y + margin;
-            float panelW = Math.max(1.0f, w - margin * 2.0f);
-            float panelH = Math.max(1.0f, h - margin * 2.0f);
-            float pad = Math.max(12.0f, Math.min(panelW, panelH) * 0.038f);
-            float textX = panelX + pad;
-            float textY = panelY + pad + 10.0f;
-            float fontSize = Math.max(12.0f, Math.min(17.0f, panelH / 26.0f));
-            float lineHeight = fontSize + 6.0f;
+        protected void paintContent(DrawScope draw) {
+            RenderContext context = draw.context();
+            context.pushTransform(layoutBounds(), transform());
+            try {
+                RectView b = layoutBounds();
+                float x = b.x();
+                float y = b.y();
+                float w = Math.max(1.0f, b.width());
+                float h = Math.max(1.0f, b.height());
+                float margin = Math.max(18.0f, Math.min(w, h) * 0.055f);
+                float panelX = x + margin;
+                float panelY = y + margin;
+                float panelW = Math.max(1.0f, w - margin * 2.0f);
+                float panelH = Math.max(1.0f, h - margin * 2.0f);
+                float pad = Math.max(12.0f, Math.min(panelW, panelH) * 0.038f);
+                float textX = panelX + pad;
+                float textY = panelY + pad + 10.0f;
+                float fontSize = Math.max(12.0f, Math.min(17.0f, panelH / 26.0f));
+                float lineHeight = fontSize + 6.0f;
 
-            context.rect(x, y, w, h, Paint.fill(BLACK));
-            drawGlow(context, panelX, panelY, panelW, panelH);
-            context.roundedRect(panelX, panelY, panelW, panelH, 18.0f, Paint.fill(PANEL));
-            context.roundedRect(panelX + 8.0f, panelY + 8.0f, panelW - 16.0f, panelH - 16.0f,
-                    12.0f, Paint.stroke(GREEN_DIM, 1.0f));
-            context.roundedRect(panelX + 14.0f, panelY + 14.0f, panelW - 28.0f, panelH - 28.0f,
-                    8.0f, Paint.fill(PANEL_INNER));
+                context.rect(x, y, w, h, Paint.fill(BLACK));
+                drawGlow(context, panelX, panelY, panelW, panelH);
+                context.roundedRect(panelX, panelY, panelW, panelH, 18.0f, Paint.fill(PANEL));
+                context.roundedRect(panelX + 8.0f, panelY + 8.0f, panelW - 16.0f, panelH - 16.0f,
+                        12.0f, Paint.stroke(GREEN_DIM, 1.0f));
+                context.roundedRect(panelX + 14.0f, panelY + 14.0f, panelW - 28.0f, panelH - 28.0f,
+                        8.0f, Paint.fill(PANEL_INNER));
 
-            drawGrid(context, panelX + 16.0f, panelY + 16.0f, panelW - 32.0f, panelH - 32.0f);
-            drawScanlines(context, panelX + 16.0f, panelY + 16.0f, panelW - 32.0f, panelH - 32.0f);
-            drawSweepBand(context, panelX + 16.0f, panelY + 16.0f, panelW - 32.0f, panelH - 32.0f);
-            drawTerminalText(context, textX, textY, panelW - pad * 2.0f, fontSize, lineHeight);
-            drawGlass(context, panelX, panelY, panelW, panelH);
+                drawGrid(context, panelX + 16.0f, panelY + 16.0f, panelW - 32.0f, panelH - 32.0f);
+                drawScanlines(context, panelX + 16.0f, panelY + 16.0f, panelW - 32.0f, panelH - 32.0f);
+                drawSweepBand(context, panelX + 16.0f, panelY + 16.0f, panelW - 32.0f, panelH - 32.0f);
+                drawTerminalText(context, textX, textY, panelW - pad * 2.0f, fontSize, lineHeight);
+                drawGlass(context, panelX, panelY, panelW, panelH);
+            } finally {
+                context.popTransform();
+            }
         }
 
         private void drawGlow(RenderContext context, float x, float y, float w, float h) {

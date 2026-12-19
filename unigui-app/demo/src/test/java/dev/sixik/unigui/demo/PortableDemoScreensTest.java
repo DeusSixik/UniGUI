@@ -1,6 +1,9 @@
 package dev.sixik.unigui.demo;
 
+import dev.sixik.unigui.api.layout.LayoutContext;
+import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.screen.UniScreen;
+import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.demo.ui.DemoScaffold;
 import dev.sixik.unigui.demo.ui.DockingWindowsDemoScreen;
 import dev.sixik.unigui.demo.ui.DominionScreen;
@@ -19,15 +22,68 @@ import dev.sixik.unigui.demo.ui.terrain.TerrainEditorScreen;
 import dev.sixik.unigui.demo.ui_tests.TestWidgetsScreen;
 import dev.sixik.unigui.demo.basic.main_demo.UniGuiDemo;
 import dev.sixik.unigui.widgets.containers.Box;
+import dev.sixik.unigui.widgets.display.Label;
+import dev.sixik.unigui.widgets.docking.DockingRoot;
+import dev.sixik.unigui.widgets.feedback.WindowWidget;
+import dev.sixik.unigui.widgets.interaction.Button;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PortableDemoScreensTest {
+    @Test
+    void dockingLabelsFitTheirPanelsAtDoubleGuiScale() {
+        Widget root = DockingWindowsDemoScreen.createScreen().root();
+        try {
+            root.measure(new LayoutContext(640, 400));
+            root.arrange(new MutableRect(0, 0, 640, 400));
+            var labels = find(root, Label.class).toList();
+            assertTrue(labels.size() >= 6, "Expected three pane labels and three sidebar labels");
+            labels.forEach(LabelAssertions::assertFits);
+        } finally {
+            root.dispose();
+        }
+    }
+
+    @Test
+    void spawnedWindowsStayOverTheDockingWorkspace() {
+        Widget root = DockingWindowsDemoScreen.createScreen().root();
+        try {
+            var context = new LayoutContext(640, 400);
+            var bounds = new MutableRect(0, 0, 640, 400);
+            root.measure(context);
+            root.arrange(bounds);
+            var spawn = find(root, Button.class).filter(button -> button.text().equals("Spawn window"))
+                    .findFirst().orElseThrow();
+            var dock = find(root, DockingRoot.class).findFirst().orElseThrow();
+            for (int i = 1; i <= 3; i++) {
+                spawn.click();
+                root.measure(context);
+                root.arrange(bounds);
+                var windows = find(root, WindowWidget.class).toList();
+                assertEquals(i, windows.size());
+                var area = dock.layoutBounds();
+                var window = windows.get(i - 1).layoutBounds();
+                assertTrue(window.width() > 0 && window.height() > 0);
+                assertTrue(window.x() >= area.x() && window.right() <= area.right());
+                assertTrue(window.y() >= area.y() && window.bottom() <= area.bottom());
+            }
+        } finally {
+            root.dispose();
+        }
+    }
+
+    private static <T extends Widget> Stream<T> find(Widget root, Class<T> type) {
+        return Stream.concat(Stream.of(root).filter(type::isInstance).map(type::cast),
+                root.children().stream().flatMap(child -> find(child, type)));
+    }
 
     @Test
     void demoRuntimeClasspath_withoutMinecraft_keepsMinecraftClassesAbsent() {

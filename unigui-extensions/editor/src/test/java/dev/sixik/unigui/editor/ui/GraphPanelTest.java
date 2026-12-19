@@ -4,7 +4,7 @@ import dev.sixik.unigui.api.event.NodeGraphItemMoveEndedEvent;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.DocumentEditor;
 import dev.sixik.unigui.editor.XamlEditorDocument;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.graph.NodeGraph;
 import dev.sixik.unigui.widgets.graph.NodeGraphItem;
 import dev.sixik.unigui.widgets.graph.NodeGraphPortRef;
@@ -85,7 +85,7 @@ final class GraphPanelTest {
     }
 
     private static Button find(Widget widget, String id) {
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         if (id.equals(widget.id()) && widget instanceof Button button) return button;
         for (Widget child : widget.children()) {
             Button found = find(child, id);
@@ -661,7 +661,7 @@ final class GraphPanelTest {
     // ------------------------------------------------------------------ клавиша Delete
 
     private static void attach(dev.sixik.unigui.api.widget.Widget widget) {
-        if (widget instanceof dev.sixik.unigui.widgets.containers.PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof dev.sixik.unigui.widgets.containers.ChildContainer panel) panel.applyQueuedMutations();
         for (dev.sixik.unigui.api.widget.Widget child : widget.children()) attach(child);
     }
 

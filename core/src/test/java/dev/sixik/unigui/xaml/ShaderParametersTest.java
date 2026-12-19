@@ -1,6 +1,7 @@
 package dev.sixik.unigui.xaml;
 
 import dev.sixik.unigui.api.math.ColorView;
+import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.TextureHandle;
 import dev.sixik.unigui.api.render.shaders.ShaderUniform;
 import dev.sixik.unigui.widgets.containers.Box;
@@ -19,12 +20,51 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Параметры шейдера фона, записанные на виджете: {@code Shader.<имя>}.
  */
 class ShaderParametersTest {
+    @Test
+    void snapshotsUseSubmittedValuesAndPreserveSamplerTypes() {
+        Box box = Xaml.load("<Box backgroundShader='demo:glow' Shader.Noise='demo:noise' Shader.On='true'/>", Box.class);
+        float[] offset = {1, 2};
+        MutableColor tint = MutableColor.rgba(1, 0, 0, 1);
+        box.shaderParameter("Offset", offset).shaderParameter("Tint", tint).shaderParameter("Speed", 3);
+        offset[0] = 99;
+        tint.set(0, 1, 0, 1);
+        ((float[]) box.shaderParameters().get("Offset"))[1] = 77;
+        assertArrayEquals(new float[]{1, 2}, (float[]) box.shaderParameter("Offset"));
+        assertEquals(1, ((ColorView) box.shaderParameter("Tint")).r());
+        String xml = Xaml.save(box);
+        assertTrue(xml.contains("Shader.Offset"), xml);
+        assertTrue(new DocumentValidator(Schema.builtIns()).validate(xml).valid(), xml);
+        for (var copy : java.util.List.of(Xaml.load(xml), Xaml.load(Xaml.saveBaml(box)))) {
+            Box restored = (Box) copy;
+            assertArrayEquals(new float[]{1, 2}, floats(restored, "Offset"));
+            assertArrayEquals(new float[]{1, 0, 0, 1}, floats(restored, "Tint"));
+            assertArrayEquals(new float[]{3}, floats(restored, "Speed"));
+            assertEquals(true, restored.shaderParameter("On"));
+            assertEquals("demo:noise", ((TextureHandle) restored.shaderParameter("Noise")).id());
+        }
+    }
+
+    @Test
+    void failedReplacementDoesNotEraseUniformOrSampler() {
+        Box box = Xaml.load("<Box Shader.Noise='demo:noise' Shader.Gain='0.5'/>", Box.class);
+        assertThrows(IllegalArgumentException.class, () -> box.shaderParameter("Gain", new float[5]));
+        assertThrows(IllegalArgumentException.class, () -> box.shaderParameter("Noise", new Object()));
+        assertArrayEquals(new float[]{0.5f}, floats(box, "Gain"));
+        assertTrue(box.shaderParameter("Noise") instanceof TextureHandle);
+        box.shaderParameter("Noise", 2);
+        assertEquals(2f, box.shaderParameter("Noise"));
+        box.shaderUniforms(null);
+        assertTrue(box.shaderParameters().isEmpty());
+        assertFalse(Xaml.save(box).contains("Shader.Gain"));
+    }
+
     private static float[] floats(SurfaceWidget<?> widget, String name) {
         ShaderUniform uniform = widget.shaderUniforms().values().get(name);
         return uniform == null ? null : uniform.floats();
@@ -59,7 +99,8 @@ class ShaderParametersTest {
         property.apply(box, "#00FF00", dev.sixik.unigui.xaml.schema.LoadContext.DEFAULT);
         assertEquals("#00FF00FF", property.readText(box));
         assertTrue(type.property("Shader.").isEmpty());
-        assertTrue(schema.type(UiName.of("Label")).orElseThrow().property("Shader.Tint").isEmpty(),
+        assertTrue(schema.type(UiName.of("Label")).orElseThrow().property("Shader.Tint").isPresent());
+        assertTrue(schema.type(UiName.of("CanvasWidget")).orElseThrow().property("Shader.Tint").isEmpty(),
                 "у виджета без фона параметров нет");
 
         String ok = new DocumentValidator(schema).validate("<Box Shader.Tint=\"#FFFFFF\"/>").diagnostics().toString();
@@ -77,6 +118,8 @@ class ShaderParametersTest {
         assertArrayEquals(new float[]{1.0f}, floats(screen.root(), "Speed"));
         speed.set(3.0f);
         assertArrayEquals(new float[]{3.0f}, floats(screen.root(), "Speed"));
+        String saved = Xaml.save(screen.root());
+        assertTrue(saved.contains("{Binding fx.speed}"), saved);
         screen.close();
     }
 

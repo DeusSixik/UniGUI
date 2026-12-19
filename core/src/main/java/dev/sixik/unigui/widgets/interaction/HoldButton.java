@@ -9,9 +9,7 @@ import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.style.StyleKeys;
-import dev.sixik.unigui.api.style.WidgetState;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.render.WidgetRole;
@@ -171,14 +169,16 @@ public class HoldButton extends Button {
     public void handle(Event event) {
         if (visibility() != Visibility.VISIBLE || !enabled()) {
             stopHolding(true);
+            super.handle(event);
             return;
         }
 
         if (event instanceof PointerPressedEvent pointer
                 && pointer.phase() == EventPhase.TARGET
                 && pointer.button() == PointerButton.PRIMARY) {
+            if (holding) return;
             emit(event);
-            if (!event.isCancelled()) {
+            if (!event.isCancelled() && enabled() && visibility() == Visibility.VISIBLE) {
                 startHolding(pointer.pointerId());
                 event.cancel();
             }
@@ -196,7 +196,7 @@ public class HoldButton extends Button {
             return;
         }
 
-        if (event instanceof PointerExitedEvent exited && exited.phase() == EventPhase.TARGET && cancelOnPointerExit) {
+        if (event instanceof PointerExitedEvent exited && exited.phase() == EventPhase.TARGET && isActivePointer(exited) && cancelOnPointerExit) {
             stopHolding(true);
         }
 
@@ -204,13 +204,9 @@ public class HoldButton extends Button {
     }
 
     @Override
-    protected void renderContent(RenderContext context) {
-        applyTheme();
-        DrawScope draw = new DrawScope(context, transform(), layoutBounds());
+    protected void paintContent(DrawScope draw) {
         renderHoldProgress(draw);
         renderButtonText(draw);
-        renderFocusRing(draw);
-        renderChildren(context);
     }
 
     /**
@@ -251,9 +247,9 @@ public class HoldButton extends Button {
     }
 
     @Override
-    protected WidgetState styleState() {
-        if (!enabled()) return super.styleState();
-        return holding ? WidgetState.PRESSED : super.styleState();
+    protected void cancelPress() {
+        stopHolding(true);
+        super.cancelPress();
     }
 
     @Override
@@ -270,7 +266,7 @@ public class HoldButton extends Button {
         holding = true;
         completed = false;
         holdElapsedSeconds = 0.0f;
-        invalidate(InvalidationFlags.VISUAL);
+        invalidateStyleState();
     }
 
     private void stopHolding(boolean resetProgress) {
@@ -280,7 +276,7 @@ public class HoldButton extends Button {
         if (resetProgress) {
             holdElapsedSeconds = 0.0f;
         }
-        invalidate(InvalidationFlags.VISUAL);
+        invalidateStyleState();
     }
 
     private boolean isActivePointer(PointerEvent pointer) {
@@ -293,7 +289,7 @@ public class HoldButton extends Button {
         holding = false;
         releaseActivePointer();
         holdElapsedSeconds = holdDurationSeconds;
-        invalidate(InvalidationFlags.VISUAL);
+        invalidateStyleState();
 
         HoldCompletedEvent event = dispatchHoldCompleted();
         if (!event.isCancelled()) {

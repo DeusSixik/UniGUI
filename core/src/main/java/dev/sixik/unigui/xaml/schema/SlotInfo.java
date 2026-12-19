@@ -2,6 +2,9 @@ package dev.sixik.unigui.xaml.schema;
 
 import dev.sixik.unigui.api.widget.Widget;
 
+import java.util.List;
+import java.util.function.Function;
+
 /**
  * Именованный «слот» с вложенными виджетами: {@code <TabControl.Tabs>}, {@code <ScrollView.Content>}.
  *
@@ -12,6 +15,7 @@ import dev.sixik.unigui.api.widget.Widget;
  * @param description описание
  * @param single      {@code true}, если слот принимает только один виджет
  * @param template    не {@code null}, если слот принимает шаблон, а не готовые виджеты
+ * @param reader      чтение именованной части для сохранения отдельным элементом свойства
  * @param <T>         тип родителя
  */
 public record SlotInfo<T extends Widget>(
@@ -21,13 +25,16 @@ public record SlotInfo<T extends Widget>(
         String category,
         String description,
         boolean single,
-        TemplateSlot<T> template) {
+        TemplateSlot<T> template,
+        Function<T, List<Widget>> reader) {
 
     public SlotInfo {
         if (name == null || name.isBlank()) throw new IllegalArgumentException("slot name must not be blank");
         if (name.indexOf('.') >= 0) throw new IllegalArgumentException("slot name must not contain '.': " + name);
         if (sink == null && template == null)
             throw new IllegalArgumentException("slot '" + name + "' needs a child sink");
+        if (reader != null && template != null)
+            throw new IllegalArgumentException("Named child readers require a non-template slot");
         name = name.trim();
         displayName = displayName == null || displayName.isBlank() ? name : displayName.trim();
         category = category == null || category.isBlank() ? "Content" : category.trim();
@@ -44,7 +51,13 @@ public record SlotInfo<T extends Widget>(
      * @return слот
      */
     public static <T extends Widget> SlotInfo<T> many(String name, ChildSink<T> sink, String description) {
-        return new SlotInfo<>(name, sink, null, null, description, false, null);
+        return many(name, sink, null, description);
+    }
+
+    /** Supplies the children to write under a collection property. */
+    public static <T extends Widget> SlotInfo<T> many(String name, ChildSink<T> sink,
+                                                     Function<T, List<Widget>> reader, String description) {
+        return new SlotInfo<>(name, sink, null, null, description, false, null, reader);
     }
 
     /**
@@ -57,7 +70,16 @@ public record SlotInfo<T extends Widget>(
      * @return слот
      */
     public static <T extends Widget> SlotInfo<T> single(String name, ChildSink<T> sink, String description) {
-        return new SlotInfo<>(name, sink, null, null, description, true, null);
+        return new SlotInfo<>(name, sink, null, null, description, true, null, null);
+    }
+
+    /** Создаёт именованный слот, сохраняемый даже при отсутствии соседних частей. */
+    public static <T extends Widget> SlotInfo<T> single(String name, ChildSink<T> sink,
+                                                       Function<T, ? extends Widget> reader, String description) {
+        return new SlotInfo<>(name, sink, null, null, description, true, null, widget -> {
+            Widget child = reader.apply(widget);
+            return child == null ? List.of() : List.of(child);
+        });
     }
 
     /**
@@ -70,6 +92,6 @@ public record SlotInfo<T extends Widget>(
      * @return слот
      */
     public static <T extends Widget> SlotInfo<T> template(String name, TemplateSlot<T> template, String description) {
-        return new SlotInfo<>(name, null, null, null, description, true, template);
+        return new SlotInfo<>(name, null, null, null, description, true, template, null);
     }
 }

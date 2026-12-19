@@ -5,10 +5,9 @@ import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.layout.Alignment;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableColor;
+import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.screen.UniScreen;
-import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.impl.core.DefaultUIContext;
 import dev.sixik.unigui.impl.input.MemoryClipboardService;
 import dev.sixik.unigui.impl.widget.WidgetBase;
@@ -159,12 +158,11 @@ public final class MinecraftLab {
         }
 
         @Override
-        public void render(RenderContext context) {
-            if (visibility() != Visibility.VISIBLE || context == null) return;
+        protected void paintContent(DrawScope draw) {
             var bounds = layoutBounds();
-            context.rect(bounds.x(), bounds.y(), bounds.width(), bounds.height(),
+            draw.rect(bounds.x(), bounds.y(), bounds.width(), bounds.height(),
                     Paint.fill(MutableColor.rgba(0.9f, 0.2f, 0.2f, 0.7f)));
-            context.text("MinecraftZLayer: above the items", bounds.x() + 4.0f, bounds.y() + 4.0f,
+            draw.text("MinecraftZLayer: above the items", bounds.x() + 4.0f, bounds.y() + 4.0f,
                     bounds.width() - 8.0f, 10.0f, Paint.fill(MutableColor.rgba(1.0f, 1.0f, 1.0f, 1.0f)));
         }
     }

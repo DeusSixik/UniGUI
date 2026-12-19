@@ -2,9 +2,12 @@ package dev.sixik.unigui.widgets.interaction;
 
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.event.EventSubscription;
 import dev.sixik.unigui.api.style.WidgetState;
+import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.api.widget.render.WidgetRole;
 import dev.sixik.unigui.widgets.ControlMetrics;
+import dev.sixik.unigui.widgets.navigation.ToolBar;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
 
@@ -44,6 +47,7 @@ public class ToolButton extends Button {
     private String label = "";
     private String tooltip = "";
     private String commandId = "";
+    private EventSubscription commandClick;
     private DisplayMode displayMode = DisplayMode.ICON_AND_TEXT;
     private boolean checked;
 
@@ -110,8 +114,30 @@ public class ToolButton extends Button {
 
     @XamlProperty(value = "command", category = "Behavior", defaultValue = "", description = "Command id executed by a command-aware toolbar host.")
     public ToolButton commandId(String commandId) {
-        this.commandId = normalize(commandId);
+        String normalized = normalize(commandId);
+        if (this.commandId.equals(normalized)) return this;
+        this.commandId = normalized;
+        bindCommand();
         return this;
+    }
+
+    @Override
+    public void setParentInternal(Widget parent) {
+        if (parent() == parent) return;
+        super.setParentInternal(parent);
+        bindCommand();
+    }
+
+    private void bindCommand() {
+        if (commandClick != null) {
+            commandClick.unsubscribe();
+            commandClick = null;
+        }
+        if (commandId.isEmpty() || !(parent() instanceof ToolBar bar)) return;
+        commandClick = onClick(event -> {
+            if (enabled()) bar.commandManager().execute(commandId);
+        });
+        bar.refreshCommandButton(this);
     }
 
     public DisplayMode displayMode() {
@@ -135,7 +161,7 @@ public class ToolButton extends Button {
     public ToolButton checked(boolean checked) {
         if (this.checked == checked) return this;
         this.checked = checked;
-        invalidate(InvalidationFlags.VISUAL);
+        invalidateStyleState();
         return this;
     }
 
@@ -147,9 +173,9 @@ public class ToolButton extends Button {
 
     @Override
     protected WidgetState styleState() {
-        if (!enabled()) return super.styleState();
-        if (checked) return WidgetState.CHECKED;
-        return super.styleState();
+        WidgetState state = super.styleState();
+        if (checked) state = state.and(WidgetState.CHECKED);
+        return state;
     }
 
     @Override

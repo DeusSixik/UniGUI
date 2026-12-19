@@ -5,8 +5,9 @@ import dev.sixik.unigui.api.render.TextureOptions;
 import dev.sixik.unigui.api.text.InlineContentResolverScope;
 import dev.sixik.unigui.api.text.InlineContentResolvers;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.widgets.containers.SurfaceWidget;
 import dev.sixik.unigui.widgets.display.TextWidget;
-import dev.sixik.unigui.widgets.interaction.Button;
+import dev.sixik.unigui.widgets.interaction.ButtonBase;
 import dev.sixik.unigui.xaml.*;
 import dev.sixik.unigui.xaml.bind.*;
 import dev.sixik.unigui.xaml.component.*;
@@ -46,7 +47,7 @@ public final class XamlLoader {
         this.options = options == null ? LoadOptions.DEFAULT : options;
     }
 
-    private static XamlLoadException fail(SourceLocation at, String message) {
+    static XamlLoadException fail(SourceLocation at, String message) {
         return new XamlLoadException(message, at, null);
     }
 
@@ -60,7 +61,7 @@ public final class XamlLoader {
                 && (property.name().namespace().isEmpty() || XamlNamespaces.isLanguage(property.name().namespace()));
     }
 
-    private static boolean isElementForm(UiProperty property) {
+    static boolean isElementForm(UiProperty property) {
         return property.form() == UiProperty.Form.ELEMENT || property.value() instanceof UiValue.Elements;
     }
 
@@ -210,7 +211,7 @@ public final class XamlLoader {
         private <T extends Widget> T build(UiNode node, TypeInfo<T> type, ResourceScope parentScope, int depth) {
             T widget = type.create();
             if (options.nodeObserver() != null) options.nodeObserver().created(node, widget);
-            ResourceScope scope = resourcesOf(node, parentScope);
+            ResourceScope scope = parentScope.withResources(node);
 
             String id = idOf(node);
             if (!id.isEmpty()) {
@@ -261,12 +262,19 @@ public final class XamlLoader {
 
         private <T extends Widget> void applyAttributes(UiNode node, TypeInfo<T> type, T widget, ResourceScope scope) {
             List<Pending<T>> pending = new ArrayList<>();
+            boolean hideSurface = false;
             for (UiProperty property : attributesWithStyle(node, type, widget, scope)) {
                 PropertyInfo<? super T, ?> info = resolve(type, property);
                 if (info == null) {
+                    if (LegacyAttributes.surfaceFlag(type, property)) {
+                        Boolean enabled = LegacyAttributes.literalFlag(property);
+                        if (enabled != null) {
+                            hideSurface = !enabled;
+                            continue;
+                        }
+                    }
                     if (options.strictAttributes()) {
-                        throw fail(property.location(), "Unknown attribute '" + property.displayName()
-                                + "' on " + type.name().local() + ".");
+                        throw fail(property.location(), LegacyAttributes.diagnostic(type, property));
                     }
                     continue;
                 }
@@ -274,6 +282,9 @@ public final class XamlLoader {
             }
             if (pending.size() > 1) pending.sort(java.util.Comparator.comparingInt(Pending::order));
             for (Pending<T> item : pending) applyProperty(widget, type, item.info, item.property, scope);
+            if (hideSurface && widget instanceof SurfaceWidget<?> surface) {
+                surface.backgroundVisible(false).borderVisible(false);
+            }
         }
 
         /**
@@ -295,28 +306,10 @@ public final class XamlLoader {
             }
             if (reference == null) return own;
 
-            String key = StyleDef.keyOf(reference.value());
-            if (key == null || key.isEmpty()) {
-                throw fail(reference.location(), "Style must be a style key or {StaticResource key}.");
-            }
-            List<StyleDef.Setter> setters;
-            try {
-                setters = scope.resolveStyle(key);
-                StyleDef direct = scope.findStyle(key).orElseThrow();
-                if (direct.targetType() != null) {
-                    TypeInfo<?> target = schema.type(direct.targetType()).orElse(null);
-                    if (target == null || !target.javaType().isInstance(widget)) {
-                        throw new IllegalArgumentException("Style '" + key + "' targets " + direct.targetType().local()
-                                + " but is applied to " + type.name().local());
-                    }
-                }
-            } catch (IllegalArgumentException failure) {
-                throw fail(reference.location(), failure.getMessage());
-            }
+            List<StyleDef.Setter> setters = scope.resolveStyle(reference, schema, type, widget.getClass());
             Map<String, UiProperty> merged = new LinkedHashMap<>();
             for (StyleDef.Setter setter : setters) {
-                merged.put(setter.name(), new UiProperty(UiName.of(setter.name()), null, setter.value(),
-                        UiProperty.Form.ATTRIBUTE, setter.location()));
+                merged.put(setter.name(), setter.asAttribute());
             }
             for (UiProperty property : own) merged.put(property.displayName(), property);
             return merged.values();
@@ -370,6 +363,7 @@ public final class XamlLoader {
 
         private <T extends Widget> void applyElementProperties(UiNode node, TypeInfo<T> type, T widget,
                                                                ResourceScope scope, int depth) {
+            Set<String> assigned = null;
             for (UiProperty property : node.properties()) {
                 if (!isElementForm(property)) continue;
                 String member = property.name().local();
@@ -383,6 +377,10 @@ public final class XamlLoader {
 
                 SlotInfo<T> slot = type.slot(member).orElse(null);
                 if (slot != null) {
+                    if (slot.single()) {
+                        if (assigned == null) assigned = new HashSet<>();
+                        if (!assigned.add(member)) throw fail(property.location(), "Duplicate slot '" + shown + "'.");
+                    }
                     feedSlot(widget, slot, property, shown, scope, depth);
                     continue;
                 }
@@ -407,8 +405,13 @@ public final class XamlLoader {
             }
             UiValue value = property.value();
             if (value instanceof UiValue.Elements matchedElements3) {
+                boolean filled = false;
                 for (UiContent item : matchedElements3.content()) {
                     if (item instanceof UiNode childNode) {
+                        if (filled && slot.single()) {
+                            throw fail(childNode.location(), "Slot '" + shown + "' accepts only one widget.");
+                        }
+                        filled = true;
                         Widget child = readNode(childNode, scope, depth + 1);
                         try {
                             slot.sink().add(widget, child);
@@ -482,7 +485,7 @@ public final class XamlLoader {
         private <T extends Widget> void applyText(UiNode node, TypeInfo<T> type, T widget) {
             String text = node.text().trim();
             if (text.isEmpty()) return;
-            boolean textLike = widget instanceof TextWidget || widget instanceof Button;
+            boolean textLike = widget instanceof TextWidget || widget instanceof ButtonBase<?>;
             if (!textLike) {
                 throw fail(node.location(), "Widget " + type.name().local() + " cannot contain text content.");
             }
@@ -490,56 +493,7 @@ public final class XamlLoader {
                 if (property.name().local().equals("text")) return;
             }
             if (widget instanceof TextWidget textWidget) textWidget.text(text);
-            else if (widget instanceof Button button) button.text(text);
-        }
-
-        private ResourceScope resourcesOf(UiNode node, ResourceScope parent) {
-            for (UiProperty property : node.properties()) {
-                if (!isElementForm(property) || !property.name().local().equals("Resources")) continue;
-                Map<String, String> entries = new LinkedHashMap<>();
-                Map<String, StyleDef> styles = new LinkedHashMap<>();
-                if (property.value() instanceof UiValue.Elements matchedElements6) {
-                    for (UiContent item : matchedElements6.content()) {
-                        if (item instanceof UiNode entry) readResource(entry, entries, styles);
-                        else if (item instanceof UiContent.Text text && !text.blank()) {
-                            throw fail(property.location(), "Property element 'Resources' cannot contain text content.");
-                        }
-                    }
-                } else if (!(property.value() instanceof UiValue.Literal matchedLiteral7) || !matchedLiteral7.text().isBlank()) {
-                    throw fail(property.location(), "Property element 'Resources' cannot contain text content.");
-                }
-                return entries.isEmpty() && styles.isEmpty() ? parent : new ResourceScope(parent, entries, styles);
-            }
-            return parent;
-        }
-
-        private void readResource(UiNode entry, Map<String, String> entries, Map<String, StyleDef> styles) {
-            if (entry.type().local().equals("Style") && (entry.type().namespace().isEmpty()
-                    || entry.type().namespace().equals(Schema.UI_NAMESPACE))) {
-                StyleDef style = StyleDef.read(entry, XamlLoader::fail);
-                if (styles.putIfAbsent(style.key(), style) != null) {
-                    throw fail(entry.location(), "Duplicate resource key '" + style.key() + "'.");
-                }
-                return;
-            }
-            if (!XamlNamespaces.isLanguage(entry.type().namespace())) {
-                throw fail(entry.location(), "Resources can only hold x: entries such as <x:String>, got '<"
-                        + entry.type().qualified() + ">'. Use <Style> for property sets and a component for reusable widgets.");
-            }
-            String key = null;
-            for (UiProperty property : entry.properties()) {
-                if (property.owner() == null && property.name().local().equals("Key")
-                        && XamlNamespaces.isLanguage(property.name().namespace())
-                        && property.value() instanceof UiValue.Literal matchedLiteral8) {
-                    key = matchedLiteral8.text().trim();
-                }
-            }
-            if (key == null || key.isEmpty()) {
-                throw fail(entry.location(), "Resource entry <" + entry.type().qualified() + "> requires x:Key.");
-            }
-            if (entries.putIfAbsent(key, entry.text().trim()) != null) {
-                throw fail(entry.location(), "Duplicate resource key '" + key + "'.");
-            }
+            else if (widget instanceof ButtonBase<?> button) button.text(text);
         }
 
         private boolean isScreen(UiNode root) {
@@ -550,7 +504,7 @@ public final class XamlLoader {
         }
 
         private LoadedScreen<Widget> readScreen(UiNode node) {
-            ResourceScope scope = resourcesOf(node, ResourceScope.EMPTY);
+            ResourceScope scope = ResourceScope.EMPTY.withResources(node);
             ScreenConfig config = ScreenConfig.read(screenAttributes(node.properties(), node.type().local(), true));
 
             if (!node.text().isBlank()) {

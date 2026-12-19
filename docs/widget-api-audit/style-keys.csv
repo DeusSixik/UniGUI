@@ -1,0 +1,124 @@
+key,line,id,type,builtInDescriptor,widgetReferences,otherReferences
+ACCENT_COLOR,171,accent.color,ColorView,true,VirtualListView.renderPhaseVisual:735 Shape.render:156 LoadingIndicator.applyTheme:591 ProgressBar.applyTheme:308 Button.applyTheme:1175 Checkbox.renderContent:317 ColorPicker.selectionColor:700 RadioButton.applyTheme:273 Slider.applyTheme:303 TextArea.applyTheme:544 TextInput.applyTheme:431,ThemeTokens.valueFor:202 DefaultTheme.DefaultTheme:55 DefaultTheme.toggleStyle:124 DefaultTheme.checkedControlStyle:152 DefaultTheme.textInputStyle:199 DefaultTheme.rangeStyle:207 DefaultTheme.progressStyle:219
+BACKGROUND_COLOR,49,background.color,ColorView,true,SurfaceWidget.applyComponentStyleDefaults:173 SurfaceWidget.applyTheme:1189 Sparkline.resolveStyle:587 GraphView.resolveStyle:555 ComboBox.syncOptionHoverAppearance:760 ToggleButton.applyTheme:132 ToggleSwitch.switchTrackColor:346,ThemeTokens.valueFor:178 DefaultTheme.DefaultTheme:47 DefaultTheme.controlStyle:93 DefaultTheme.toggleStyle:112 DefaultTheme.comboBoxOptionStyle:133 DefaultTheme.checkedControlStyle:139 DefaultTheme.switchStyle:169 DefaultTheme.textInputStyle:187 TextInput.DEFAULT_CHROME:37 TextArea.DEFAULT:146 View.DEFAULT:166 MinecraftPreview.DEFAULT:187 Splitter.DEFAULT:208 Data.VIRTUAL_TABLE_VIEW:235 Plot.SPARKLINE:270 Plot.GRAPH_VIEW:307 Tools.DOCKING_ROOT:405 Tools.ADMIN_CONSOLE:416 Selection.DROPDOWN_HOST:443 Selection.DROPDOWN_OPTION:453 Window.DEFAULT:476 Tooltip.DEFAULT:497 Toast.DEFAULT:518 Popup.DEFAULT:539 ContextMenu.DEFAULT:560
+BACKGROUND_KIND,44,background.kind,BackgroundKind,true,SurfaceWidget.applyComponentStyleDefaults:171 SurfaceWidget.applyTheme:1188,
+BACKGROUND_SHADER,85,background.shader,ShaderHandle,true,SurfaceWidget.applyComponentStyleDefaults:185 SurfaceWidget.applyTheme:1195,
+BACKGROUND_TEXTURE,54,background.texture,TextureHandle,true,SurfaceWidget.applyComponentStyleDefaults:177 SurfaceWidget.applyTheme:1190 TextureWidget.render:253 TextureWidget.renderDefaultVisual:274,
+BACKGROUND_TEXTURE_FIT,70,background.texture.fit,ImageFit,true,SurfaceWidget.applyComponentStyleDefaults:181 SurfaceWidget.applyTheme:1192 TextureWidget.renderDefaultVisual:276,
+BACKGROUND_TEXTURE_GROUP,59,background.texture.group,TextureGroup,true,SurfaceWidget.renderSurface:1042,
+BACKGROUND_TEXTURE_TINT,65,background.texture.tint,ColorView,true,SurfaceWidget.applyComponentStyleDefaults:179 SurfaceWidget.applyTheme:1191 TextureWidget.renderDefaultVisual:275,
+BACKGROUND_VISIBLE,80,background.visible,Boolean,true,SurfaceWidget.applyComponentStyleDefaults:175 SurfaceWidget.applyTheme:1199 Sparkline.resolveStyle:585 GraphView.resolveStyle:553,TextInput.DEFAULT_CHROME:36 Surface.UNSURFACED:67 Button.DEFAULT:85 TextArea.DEFAULT:145 View.DEFAULT:165 MinecraftPreview.DEFAULT:186 Splitter.DEFAULT:207 Data.VIRTUAL_TABLE_VIEW:231 Plot.SPARKLINE:268 Plot.CHART:291 Plot.GRAPH_VIEW:305 Navigation.NAVIGATION_VIEW:367 Navigation.BREADCRUMB_ITEM:385 Tools.DOCKING_ROOT:404 Tools.ADMIN_CONSOLE:415 Selection.DROPDOWN_HOST:442 Selection.DROPDOWN_OPTION:452 Window.DEFAULT:475 Tooltip.DEFAULT:496 Toast.DEFAULT:517 Popup.DEFAULT:538 ContextMenu.DEFAULT:559
+BORDER_COLOR,90,border.color,ColorView,true,Border.render:144 SurfaceWidget.applyComponentStyleDefaults:187 SurfaceWidget.applyTheme:1196 Shape.render:157 Sparkline.resolveStyle:588 GraphView.resolveStyle:556 Checkbox.renderContent:314 ColorPicker.applyTheme:263 ColorPicker.swatchBorderColor:694 ColorPlane.renderDefaultPlane:876 TextInput.applyTheme:433 ToggleSwitch.renderContent:271,ThemeTokens.valueFor:187 DefaultTheme.DefaultTheme:49 DefaultTheme.controlStyle:97 DefaultTheme.toggleStyle:117 DefaultTheme.checkedControlStyle:144 DefaultTheme.switchStyle:174 DefaultTheme.textInputStyle:191 TextInput.DEFAULT_CHROME:39 TextInput.UNCHROMED:47 TextArea.DEFAULT:148 View.DEFAULT:168 MinecraftPreview.DEFAULT:189 Data.VIRTUAL_TABLE_VIEW:236 Plot.SPARKLINE:271 Plot.GRAPH_VIEW:308 Tools.DOCKING_ROOT:407 Tools.ADMIN_CONSOLE:418 Selection.DROPDOWN_HOST:445 Window.DEFAULT:478 Tooltip.DEFAULT:499 Toast.DEFAULT:520 Popup.DEFAULT:541 ContextMenu.DEFAULT:562
+BORDER_VISIBLE,95,border.visible,Boolean,true,Border.render:141 SurfaceWidget.applyComponentStyleDefaults:189 SurfaceWidget.applyTheme:1200 Sparkline.resolveStyle:586 GraphView.resolveStyle:554,TextInput.DEFAULT_CHROME:38 TextInput.UNCHROMED:46 Surface.UNSURFACED:68 Button.DEFAULT:86 TextArea.DEFAULT:147 View.DEFAULT:167 MinecraftPreview.DEFAULT:188 Splitter.DEFAULT:209 Data.VIRTUAL_TABLE_VIEW:232 Plot.SPARKLINE:269 Plot.CHART:292 Plot.GRAPH_VIEW:306 Navigation.NAVIGATION_VIEW:368 Navigation.BREADCRUMB_ITEM:386 Tools.DOCKING_ROOT:406 Tools.ADMIN_CONSOLE:417 Selection.DROPDOWN_HEADER:436 Selection.DROPDOWN_HOST:444 Selection.DROPDOWN_OPTION:457 Window.DEFAULT:477 Tooltip.DEFAULT:498 Toast.DEFAULT:519 Popup.DEFAULT:540 ContextMenu.DEFAULT:561
+BORDER_WIDTH,221,border.width,Float,true,Border.render:145 SurfaceWidget.applyComponentStyleDefaults:191 SurfaceWidget.applyTheme:1197 Shape.render:161 Sparkline.resolveStyle:589 GraphView.resolveStyle:557 Checkbox.renderContent:321 ToggleSwitch.renderContent:274,ThemeTokens.valueFor:218 DefaultTheme.DefaultTheme:59 Data.VIRTUAL_TABLE_VIEW:233 Plot.SPARKLINE:272 Plot.GRAPH_VIEW:309 Tools.DOCKING_ROOT:408
+CARET_COLOR,161,caret.color,ColorView,true,TextInput.applyTheme:432,
+CHECKBOX_BACKGROUND_COLOR,120,checkbox.background.color,ColorView,true,Checkbox.renderContent:311,DefaultTheme.checkboxStyle:162
+CHECKBOX_MARK_COLOR,126,checkbox.mark.color,ColorView,true,Checkbox.renderContent:318,DefaultTheme.checkboxStyle:163
+CHECKBOX_MARK_SHAPE,132,checkbox.mark.shape,CheckboxMarkShape,true,Checkbox.renderContent:319,DefaultTheme.checkboxStyle:161
+CODE_TOKEN_ATTRIBUTE,598,code.token.attribute,ColorView,true,StyleKeys.CODE_TOKEN_KEYS:613 StyleKeys.codeTokenColor:626 CodeEditor.applyTheme:3010,
+CODE_TOKEN_COMMENT,593,code.token.comment,ColorView,true,StyleKeys.CODE_TOKEN_KEYS:608 StyleKeys.codeTokenColor:626 CodeEditor.applyTheme:3010,
+CODE_TOKEN_CONSTANT,594,code.token.constant,ColorView,true,StyleKeys.CODE_TOKEN_KEYS:609 StyleKeys.codeTokenColor:626 CodeEditor.applyTheme:3010,
+CODE_TOKEN_ENTITY,600,code.token.entity,ColorView,true,StyleKeys.CODE_TOKEN_KEYS:615 StyleKeys.codeTokenColor:626 CodeEditor.applyTheme:3010,
+CODE_TOKEN_FUNCTION,602,code.token.function,ColorView,true,StyleKeys.CODE_TOKEN_KEYS:617 StyleKeys.codeTokenColor:626 CodeEditor.applyTheme:3010,
+CODE_TOKEN_KEYWORD,590,code.token.keyword,ColorView,true,StyleKeys.CODE_TOKEN_KEYS:605 StyleKeys.codeTokenColor:626 CodeEditor.applyTheme:3010,
+CODE_TOKEN_NUMBER,592,code.token.number,ColorView,true,StyleKeys.CODE_TOKEN_KEYS:607 StyleKeys.codeTokenColor:626 CodeEditor.applyTheme:3010,
+CODE_TOKEN_OPERATOR,595,code.token.operator,ColorView,true,StyleKeys.CODE_TOKEN_KEYS:610 StyleKeys.codeTokenColor:626 CodeEditor.applyTheme:3010,
+CODE_TOKEN_PROPERTY,599,code.token.property,ColorView,true,StyleKeys.CODE_TOKEN_KEYS:614 StyleKeys.codeTokenColor:626 CodeEditor.applyTheme:3010,
+CODE_TOKEN_PUNCTUATION,596,code.token.punctuation,ColorView,true,StyleKeys.CODE_TOKEN_KEYS:611 StyleKeys.codeTokenColor:626 CodeEditor.applyTheme:3010,
+CODE_TOKEN_STRING,591,code.token.string,ColorView,true,StyleKeys.CODE_TOKEN_KEYS:606 StyleKeys.codeTokenColor:626 CodeEditor.applyTheme:3010,
+CODE_TOKEN_TAG,597,code.token.tag,ColorView,true,StyleKeys.CODE_TOKEN_KEYS:612 StyleKeys.codeTokenColor:626 CodeEditor.applyTheme:3010,
+CODE_TOKEN_TYPE,601,code.token.type,ColorView,true,StyleKeys.CODE_TOKEN_KEYS:616 StyleKeys.codeTokenColor:626 CodeEditor.applyTheme:3010,
+COLOR_PICKER_PLANE_BORDER_COLOR,144,color-picker.plane.border-color,ColorView,false,ColorPlane.renderDefaultPlane:875,
+COLOR_PICKER_SELECTION_COLOR,138,color-picker.selection.color,ColorView,false,ColorPicker.selectionColor:699,
+COLOR_PICKER_SWATCH_BORDER_COLOR,150,color-picker.swatch.border-color,ColorView,false,ColorPicker.applyTheme:262 ColorPicker.swatchBorderColor:693,
+FOCUS_RING_COLOR,166,focus.ring.color,ColorView,true,VirtualListView.renderPhaseVisual:741 TextInput.applyTheme:439,TextInput.UNCHROMED:50
+GRAPH_ARROW_SIZE,574,graph.edge.arrow-size,Float,true,GraphView.resolveStyle:568,Plot.GRAPH_VIEW:320
+GRAPH_EDGE_COLOR,559,graph.edge.color,ColorView,true,GraphView.resolveStyle:565,Plot.GRAPH_VIEW:317
+GRAPH_EDGE_HOVER_COLOR,564,graph.edge.hover-color,ColorView,true,GraphView.resolveStyle:566,Plot.GRAPH_VIEW:318
+GRAPH_EDGE_WIDTH,569,graph.edge.width,Float,true,GraphView.resolveStyle:567,Plot.GRAPH_VIEW:319
+GRAPH_NODE_BORDER_COLOR,549,graph.node.border-color,ColorView,true,GraphView.resolveStyle:563,Plot.GRAPH_VIEW:315
+GRAPH_NODE_COLOR,539,graph.node.color,ColorView,true,GraphView.resolveStyle:561,Plot.GRAPH_VIEW:313
+GRAPH_NODE_HOVER_COLOR,544,graph.node.hover-color,ColorView,true,GraphView.resolveStyle:562,Plot.GRAPH_VIEW:314
+GRAPH_NODE_RADIUS,554,graph.node.radius,Float,true,GraphView.resolveStyle:564,Plot.GRAPH_VIEW:316
+HOLD_COLOR,201,hold.color,ColorView,true,HoldButton.renderHoldProgress:240,
+PATH_COLOR,246,path.color,ColorView,true,Path.render:105,
+PATH_STROKE,251,path.stroke,Boolean,true,Path.render:104,
+PATH_STROKE_WIDTH,256,path.stroke-width,Float,true,Path.render:106,
+PLACEHOLDER_COLOR,156,placeholder.color,ColorView,true,TextArea.applyTheme:543 TextInput.applyTheme:429,ThemeTokens.valueFor:201 DefaultTheme.DefaultTheme:54 DefaultTheme.textInputStyle:197
+PLOT_AXIS_COLOR,489,plot.axis.color,ColorView,true,Chart.resolveStyle:397,Plot.CHART:294
+PLOT_BAR_COLOR,504,plot.bar.color,ColorView,true,Chart.resolveStyle:400,Plot.CHART:297
+PLOT_BAR_GAP,514,plot.bar.gap,Float,true,Chart.resolveStyle:402,Plot.CHART:299
+PLOT_BAR_HOVER_COLOR,509,plot.bar.hover-color,ColorView,true,Chart.resolveStyle:401,Plot.CHART:298
+PLOT_BAR_RADIUS,519,plot.bar.radius,Float,true,Chart.resolveStyle:403,Plot.CHART:300
+PLOT_FILL_COLOR,464,plot.fill.color,ColorView,true,Sparkline.resolveStyle:595,Plot.SPARKLINE:278
+PLOT_FILL_VISIBLE,469,plot.fill.visible,Boolean,true,Sparkline.resolveStyle:598,Plot.SPARKLINE:279
+PLOT_GRID_COLOR,494,plot.grid.color,ColorView,true,Chart.resolveStyle:398,Plot.CHART:295
+PLOT_GRID_VISIBLE,499,plot.grid.visible,Boolean,true,Chart.resolveStyle:399,Plot.CHART:296
+PLOT_LINE_COLOR,454,plot.line.color,ColorView,true,Sparkline.resolveStyle:593,Plot.SPARKLINE:276
+PLOT_LINE_WIDTH,459,plot.line.width,Float,true,Sparkline.resolveStyle:594,Plot.SPARKLINE:277 Plot.CHART:293
+PLOT_POINT_COLOR,474,plot.point.color,ColorView,true,Sparkline.resolveStyle:599,Plot.SPARKLINE:280
+PLOT_POINT_HOVER_COLOR,479,plot.point.hover-color,ColorView,true,Sparkline.resolveStyle:600,Plot.SPARKLINE:281
+PLOT_POINT_RADIUS,484,plot.point.radius,Float,true,Sparkline.resolveStyle:601,Plot.SPARKLINE:282
+PLOT_TOOLTIP_BACKGROUND_COLOR,524,plot.tooltip.background-color,ColorView,true,Sparkline.resolveStyle:603 GraphView.resolveStyle:570,Plot.SPARKLINE:283 Plot.GRAPH_VIEW:321
+PLOT_TOOLTIP_BORDER_COLOR,529,plot.tooltip.border-color,ColorView,true,Sparkline.resolveStyle:604 GraphView.resolveStyle:571,Plot.SPARKLINE:284 Plot.GRAPH_VIEW:322
+PLOT_TOOLTIP_TEXT_COLOR,534,plot.tooltip.text-color,ColorView,true,Sparkline.resolveStyle:606 GraphView.resolveStyle:572,Plot.SPARKLINE:285 Plot.GRAPH_VIEW:323
+RADIO_INNER_SIZE,211,radio.inner-size,Float,true,RadioButton.radioInnerSize:341,CheckedControls.RADIO_BUTTON:130
+RADIO_OUTER_SIZE,206,radio.outer-size,Float,true,RadioButton.radioOuterSize:337,CheckedControls.RADIO_BUTTON:129
+RADIO_TEXT_GAP,216,radio.text-gap,Float,true,RadioButton.radioTextGap:345,CheckedControls.RADIO_BUTTON:131
+RADIUS,226,radius,Float,true,Border.render:146 SurfaceWidget.applyComponentStyleDefaults:193 SurfaceWidget.applyTheme:1198 Shape.render:162 Sparkline.resolveStyle:590 TextureWidget.renderDefaultVisual:278 GraphView.resolveStyle:558 Checkbox.renderContent:320 ToggleSwitch.renderContent:267,ThemeTokens.valueFor:219 DefaultTheme.DefaultTheme:60 DefaultTheme.controlStyle:107 DefaultTheme.toggleStyle:127 DefaultTheme.checkedControlStyle:156 DefaultTheme.checkboxStyle:164 DefaultTheme.switchStyle:182 DefaultTheme.textInputStyle:200 TextInput.DEFAULT_CHROME:40 View.DEFAULT:169 MinecraftPreview.DEFAULT:190 Splitter.DEFAULT:210 Data.VIRTUAL_TABLE_VIEW:234 Plot.SPARKLINE:273 Plot.GRAPH_VIEW:310 Navigation.BREADCRUMB_ITEM:387 Tools.DOCKING_ROOT:409 Tools.ADMIN_CONSOLE:419 Selection.DROPDOWN_HOST:446 Selection.DROPDOWN_OPTION:458 Window.DEFAULT:479 Tooltip.DEFAULT:500 Toast.DEFAULT:521 Popup.DEFAULT:542 ContextMenu.DEFAULT:563
+RENDERER,39,renderer,Object,false,WidgetBase.styleRenderOverride:1946,MutableStyle.renderer:169 MutableStyle.rendererId:188
+SHAPE_COLOR,236,shape.color,ColorView,true,Shape.render:155,
+SHAPE_STROKE,231,shape.stroke,Boolean,true,Shape.render:154,
+SHAPE_TYPE,241,shape.type,String,true,Shape.render:152,
+SLICE_BORDERS,75,background.texture.slice-borders,SliceBorders,true,SurfaceWidget.applyComponentStyleDefaults:183 SurfaceWidget.applyTheme:1194 TextureWidget.renderDefaultVisual:277,
+TABLE_ACTIVE_CELL_COLOR,433,table.cell.active-color,ColorView,true,VirtualTableView.renderHeaderVisual:1366 VirtualTableView.renderDropMarker:1436 VirtualTableView.renderRowsVisual:1475,Data.VIRTUAL_TABLE_VIEW:246
+TABLE_ALTERNATE_ROW_COLOR,408,table.row.alternate-color,ColorView,true,VirtualTableView.renderRowsVisual:1471,Data.VIRTUAL_TABLE_VIEW:241
+TABLE_CELL_PADDING,438,table.cell.padding,Float,true,VirtualTableView.renderHeaderVisual:1297 VirtualTableView.renderRowsVisual:1478,Data.VIRTUAL_TABLE_VIEW:247
+TABLE_GRID_COLOR,423,table.grid.color,ColorView,true,VirtualTableView.resolveGridColor:2306,Data.VIRTUAL_TABLE_VIEW:244
+TABLE_GRID_LINES,428,table.grid.lines,TableGridLines,true,VirtualTableView.renderHeaderVisual:1296 VirtualTableView.renderRowsVisual:1477,Data.VIRTUAL_TABLE_VIEW:245
+TABLE_HEADER_COLOR,388,table.header.color,ColorView,true,VirtualTableView.renderHeaderVisual:1290,Data.VIRTUAL_TABLE_VIEW:238
+TABLE_HEADER_HOVER_COLOR,393,table.header.hover-color,ColorView,true,VirtualTableView.renderHeaderVisual:1319,Data.VIRTUAL_TABLE_VIEW:239
+TABLE_HEADER_TEXT_COLOR,398,table.header.text-color,ColorView,true,VirtualTableView.resolveHeaderTextColor:2301,
+TABLE_HOVER_COLOR,413,table.row.hover-color,ColorView,true,VirtualTableView.renderRowsVisual:1473,Data.VIRTUAL_TABLE_VIEW:242
+TABLE_ROW_COLOR,403,table.row.color,ColorView,true,VirtualTableView.renderRowsVisual:1469,Data.VIRTUAL_TABLE_VIEW:240
+TABLE_SELECTED_COLOR,418,table.row.selected-color,ColorView,true,VirtualTableView.renderRowsVisual:1467,Data.VIRTUAL_TABLE_VIEW:243
+TABLE_SORT_INDICATOR_COLOR,448,table.sort.color,ColorView,true,VirtualTableView.renderSortIndicator:1381,
+TABLE_SORT_INDICATOR_STYLE,443,table.sort.style,TableSortIndicatorStyle,true,VirtualTableView.renderSortIndicator:1388,Data.VIRTUAL_TABLE_VIEW:248
+TEXT_COLOR,100,text.color,ColorView,true,VirtualTableView.resolveTextColor:2297 Sparkline.resolveStyle:592 GraphView.resolveStyle:560 Button.applyTheme:1180 ColorPicker.applyTheme:252 TextArea.applyTheme:542 TextInput.applyTheme:428,ThemeTokens.valueFor:194 DefaultTheme.DefaultTheme:52 DefaultTheme.controlStyle:102 DefaultTheme.toggleStyle:121 DefaultTheme.checkedControlStyle:148 DefaultTheme.switchStyle:180 DefaultTheme.textInputStyle:195 Data.VIRTUAL_TABLE_VIEW:237 Plot.SPARKLINE:274 Plot.GRAPH_VIEW:311
+TEXT_SIZE,105,text.size,Float,true,Sparkline.resolveStyle:591 GraphView.resolveStyle:559 Button.applyTheme:1185,Plot.SPARKLINE:275 Plot.GRAPH_VIEW:312
+TEXT_TRACKING,110,text.tracking,Float,true,Button.applyTheme:1186,
+TEXT_TRANSFORM,115,text.transform,TextTransform,true,Button.applyTheme:1187,
+THUMB_COLOR,181,thumb.color,ColorView,true,ScrollBar.applyTheme:420 Slider.applyTheme:304 ToggleSwitch.switchThumbColor:355,ThemeTokens.valueFor:210 DefaultTheme.DefaultTheme:58 DefaultTheme.switchStyle:176 DefaultTheme.rangeStyle:210 DefaultTheme.progressStyle:221 DefaultTheme.scrollBarStyle:227
+THUMB_RADIUS,186,thumb.radius,Float,true,ScrollBar.renderContent:502 Slider.renderContent:373 Slider.renderVertical:400 ToggleSwitch.renderContent:288,RangeControls.SLIDER:106
+THUMB_THICKNESS,196,thumb.thickness,Float,true,ScrollBar.syncHoverVisuals:441 ScrollBar.renderContent:507 Slider.renderContent:372 Slider.renderVertical:399,RangeControls.SLIDER:105 RangeControls.SCROLL_BAR:113
+TRACK_COLOR,176,track.color,ColorView,true,LoadingIndicator.applyTheme:592 ProgressBar.applyTheme:307 ScrollBar.applyTheme:419 Slider.applyTheme:302 ToggleSwitch.switchTrackColor:345,ThemeTokens.valueFor:209 DefaultTheme.DefaultTheme:57 DefaultTheme.rangeStyle:205 DefaultTheme.progressStyle:217 DefaultTheme.scrollBarStyle:226
+TRACK_THICKNESS,191,track.thickness,Float,true,Slider.renderContent:368 Slider.renderVertical:395,RangeControls.SLIDER:104
+TRANSITION_DURATION,579,transition.duration,Float,true,SurfaceWidget.updateStyleTransition:1276,DefaultTheme.controlStyle:105
+TRANSITION_EASING,584,transition.easing,AnimationEasing,true,SurfaceWidget.updateStyleTransition:1277,DefaultTheme.controlStyle:106
+TREE_DISABLED_TEXT_COLOR,373,tree.disabled.text-color,ColorView,true,TreeView.styledTextColor:296,Navigation.TREE_VIEW:356 Navigation.NAVIGATION_VIEW:377
+TREE_DISCLOSURE_COLOR,378,tree.disclosure.color,ColorView,true,TreeRowButton.renderDisclosureGlyph:1087,Navigation.TREE_VIEW:357 Navigation.NAVIGATION_VIEW:378
+TREE_DISCLOSURE_STYLE,330,tree.disclosure.style,TreeDisclosureStyle,true,TreeRowButton.renderDisclosureGlyph:1088,Navigation.TREE_VIEW:346 Navigation.NAVIGATION_VIEW:371
+TREE_FOLDER_FILL_ENABLED,351,tree.folder.fill-enabled,Boolean,true,TreeRowButton.renderFolderGlyph:1161,Navigation.TREE_VIEW:351
+TREE_HOVER_COLOR,356,tree.hover.color,ColorView,true,TreeView.styledRowColor:306,Navigation.TREE_VIEW:352 Navigation.NAVIGATION_VIEW:373
+TREE_ICON_COLOR,383,tree.icon.color,ColorView,true,TreeView.styledIconColor:310,Navigation.TREE_VIEW:358 Navigation.NAVIGATION_VIEW:379
+TREE_INDENT_WIDTH,347,tree.indent.width,Float,true,TreeView.styledIndentWidth:285,Navigation.TREE_VIEW:350 Navigation.NAVIGATION_VIEW:372
+TREE_ROW_HEIGHT,322,tree.row.height,Float,true,TreeView.styledRowHeight:281,Navigation.TREE_VIEW:344 Navigation.NAVIGATION_VIEW:369
+TREE_ROW_INSET_X,339,tree.row.inset-x,Float,true,TreeRowButton.renderRowPill:1044,Navigation.TREE_VIEW:348
+TREE_ROW_INSET_Y,343,tree.row.inset-y,Float,true,TreeRowButton.renderRowPill:1045,Navigation.TREE_VIEW:349
+TREE_ROW_RADIUS,335,tree.row.radius,Float,true,TreeRowButton.renderRowPill:1051,Navigation.TREE_VIEW:347
+TREE_ROW_STYLE,326,tree.row.style,TreeRowStyle,true,TreeRowButton.measure:983 TreeRowButton.renderRowPill:1040,Navigation.TREE_VIEW:345 Navigation.NAVIGATION_VIEW:370
+TREE_SELECTED_COLOR,360,tree.selected.color,ColorView,true,TreeView.styledRowColor:305,Navigation.TREE_VIEW:353 Navigation.NAVIGATION_VIEW:374
+TREE_SELECTED_TEXT_COLOR,368,tree.selected.text-color,ColorView,true,TreeView.styledTextColor:299,Navigation.TREE_VIEW:355 Navigation.NAVIGATION_VIEW:376
+TREE_TEXT_COLOR,364,tree.text.color,ColorView,true,TreeView.styledTextColor:300,Navigation.TREE_VIEW:354 Navigation.NAVIGATION_VIEW:375
+VIRTUAL_LIST_COLUMN_GAP,291,virtual-list.column-gap,Float,true,VirtualListView.effectiveColumnGap:336,
+VIRTUAL_LIST_CONSUME_WHEEL_AT_BOUNDS,316,virtual-list.consume-wheel-at-bounds,Boolean,true,VirtualListView.consumeWheelAtScrollBounds:444,
+VIRTUAL_LIST_GRID_CELL_HEIGHT,276,virtual-list.grid.cell-height,Float,true,VirtualListView.gridCellHeight:247,
+VIRTUAL_LIST_GRID_CELL_WIDTH,271,virtual-list.grid.cell-width,Float,true,VirtualListView.gridCellWidth:234,
+VIRTUAL_LIST_GRID_COLUMNS,281,virtual-list.grid.columns,Integer,true,VirtualListView.gridColumns:267 VirtualListView.configuredGridColumns:279,
+VIRTUAL_LIST_ITEM_HEIGHT,266,virtual-list.item-height,Float,true,VirtualListView.itemHeight:360,
+VIRTUAL_LIST_OFFSCREEN_CACHE_SIZE,306,virtual-list.offscreen-cache-size,Integer,true,VirtualListView.offscreenCacheSize:410,
+VIRTUAL_LIST_OVERSCAN,301,virtual-list.overscan,Integer,true,VirtualListView.overscan:373,
+VIRTUAL_LIST_PADDING,296,virtual-list.padding,EdgeInsets,true,VirtualListView.effectivePadding:340,
+VIRTUAL_LIST_ROW_GAP,286,virtual-list.row-gap,Float,true,VirtualListView.effectiveRowGap:331,
+VIRTUAL_LIST_SCROLL_STEP,311,virtual-list.scroll-step,Float,true,VirtualListView.scrollStep:433,
+VIRTUAL_LIST_VIEW_MODE,261,virtual-list.view-mode,VirtualListViewMode,true,VirtualListView.viewMode:222 VirtualListView.effectiveViewMode:326,

@@ -5,9 +5,9 @@ import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.impl.widget.WidgetBase;
 
 import java.util.List;
+
 
 /**
  * Общий резолвер для детей вне потока и размещения оверлея в границах хоста.
@@ -17,10 +17,8 @@ public final class AbsoluteLayoutEngine {
     }
 
     public static boolean isAbsolute(Widget widget) {
-        if (!(widget instanceof WidgetBase base)) {
-            return false;
-        }
-        PositionType position = base.layoutStyle().position();
+        if (widget == null) return false;
+        PositionType position = widget.layoutStyle().position();
         return position == PositionType.ABSOLUTE || position == PositionType.FIXED;
     }
 
@@ -53,9 +51,7 @@ public final class AbsoluteLayoutEngine {
 
     public static MutableRect contentBounds(Widget host, RectView bounds) {
         if (bounds == null) return new MutableRect();
-        LayoutStyle style = host instanceof WidgetBase base
-                ? base.layoutStyle()
-                : LayoutStyleLegacyAdapter.fromConstraints(host == null ? null : host.layoutConstraints());
+        LayoutStyle style = SlotLayout.childStyleOf(host);
         EdgeInsets padding = style.padding();
         return new MutableRect(
                 bounds.x() + padding.left(),
@@ -66,9 +62,7 @@ public final class AbsoluteLayoutEngine {
 
     public static LayoutContext contentContext(Widget host, LayoutContext context) {
         if (context == null) return null;
-        LayoutStyle style = host instanceof WidgetBase base
-                ? base.layoutStyle()
-                : LayoutStyleLegacyAdapter.fromConstraints(host == null ? null : host.layoutConstraints());
+        LayoutStyle style = SlotLayout.childStyleOf(host);
         EdgeInsets padding = style.padding();
         return new LayoutContext(
                 subtractAvailable(context.availableWidth(), padding.horizontal()),
@@ -84,9 +78,7 @@ public final class AbsoluteLayoutEngine {
                                           RectView hostBounds,
                                           float fallbackWidth,
                                           float fallbackHeight) {
-        LayoutStyle style = child instanceof WidgetBase base
-                ? base.layoutStyle()
-                : LayoutStyleLegacyAdapter.fromConstraints(child.layoutConstraints());
+        LayoutStyle style = SlotLayout.childStyleOf(child);
         EdgeInsets margin = SlotLayout.fixedMargins(style);
         float hostWidth = Math.max(0.0f, hostBounds.width());
         float hostHeight = Math.max(0.0f, hostBounds.height());
@@ -95,14 +87,14 @@ public final class AbsoluteLayoutEngine {
         float right = resolveInset(style.right(), hostWidth);
         float bottom = resolveInset(style.bottom(), hostHeight);
 
-        float width = resolveAxisSize(
-                style.width(), style.minWidth(), style.maxWidth(),
-                hostWidth, fallbackWidth,
-                left, right, margin.horizontal());
-        float height = resolveAxisSize(
-                style.height(), style.minHeight(), style.maxHeight(),
-                hostHeight, fallbackHeight,
-                top, bottom, margin.vertical());
+        if (style.width().isAuto() && Float.isFinite(hostWidth) && Float.isFinite(left) && Float.isFinite(right)) {
+            fallbackWidth = Math.max(0, hostWidth - left - right - margin.horizontal());
+        }
+        if (style.height().isAuto() && Float.isFinite(hostHeight) && Float.isFinite(top) && Float.isFinite(bottom)) {
+            fallbackHeight = Math.max(0, hostHeight - top - bottom - margin.vertical());
+        }
+        float width = SlotLayout.resolveAxis(child, style, true, hostWidth, fallbackWidth);
+        float height = SlotLayout.resolveAxis(child, style, false, hostHeight, fallbackHeight);
 
         float x = resolveAxisPosition(
                 hostBounds.x(), hostWidth, width,
@@ -171,27 +163,6 @@ public final class AbsoluteLayoutEngine {
         return value.value();
     }
 
-    private static float resolveAxisSize(SizeValue size,
-                                         SizeValue min,
-                                         SizeValue max,
-                                         float available,
-                                         float desired,
-                                         float leading,
-                                         float trailing,
-                                         float totalMargin) {
-        float resolved;
-        if ((size == null || size.isAuto()) && Float.isFinite(leading) && Float.isFinite(trailing)) {
-            resolved = Math.max(0.0f, available - leading - trailing - totalMargin);
-        } else {
-            resolved = resolveSize(size, available, desired);
-        }
-        float minimum = resolveSize(min, available, 0.0f);
-        float maximum = max == null || max.isAuto()
-                ? Float.POSITIVE_INFINITY
-                : resolveSize(max, available, Float.POSITIVE_INFINITY);
-        return clamp(resolved, minimum, maximum);
-    }
-
     private static float resolveAxisPosition(float hostStart,
                                              float available,
                                              float size,
@@ -203,6 +174,7 @@ public final class AbsoluteLayoutEngine {
         if (Float.isFinite(leading)) {
             return hostStart + leading + leadingMargin;
         }
+        if (!Float.isFinite(available)) return hostStart + leadingMargin;
         if (Float.isFinite(trailing)) {
             return hostStart + available - trailing - trailingMargin - size;
         }
@@ -213,14 +185,6 @@ public final class AbsoluteLayoutEngine {
             case END -> innerStart + innerAvailable - size;
             case START, STRETCH, BASELINE -> innerStart;
         };
-    }
-
-    private static float resolveSize(SizeValue value, float available, float fallback) {
-        if (value == null || value.isAuto()) return Math.max(0.0f, fallback);
-        if (value.isPercent()) {
-            return Float.isFinite(available) ? Math.max(0.0f, available * value.value() / 100.0f) : Math.max(0.0f, fallback);
-        }
-        return value.value();
     }
 
     private static float subtractAvailable(float available, float consumed) {

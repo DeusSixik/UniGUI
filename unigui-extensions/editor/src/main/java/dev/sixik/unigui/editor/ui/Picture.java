@@ -3,7 +3,6 @@ package dev.sixik.unigui.editor.ui;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.render.UiIcon;
 import dev.sixik.unigui.widgets.containers.Box;
 
@@ -13,7 +12,7 @@ import dev.sixik.unigui.widgets.containers.Box;
 abstract class Picture extends Box {
     Picture() {
         themeEnabled(false);
-        boxVisualEnabled(false);
+        backgroundVisible(false).borderVisible(false);
     }
 
     /**
@@ -35,8 +34,8 @@ abstract class Picture extends Box {
     abstract void paint(DrawScope draw, RectView bounds);
 
     @Override
-    protected void renderContent(RenderContext context) {
+    protected void paintContent(DrawScope draw) {
         RectView b = layoutBounds();
-        if (b.width() > 0.0f && b.height() > 0.0f) paint(new DrawScope(context, transform(), b), b);
+        if (b.width() > 0.0f && b.height() > 0.0f) paint(draw, b);
     }
 }

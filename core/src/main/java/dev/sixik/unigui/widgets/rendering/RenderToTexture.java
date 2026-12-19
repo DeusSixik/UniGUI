@@ -14,11 +14,12 @@ import dev.sixik.unigui.api.render.*;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.render.WidgetTextureRenderer;
+import dev.sixik.unigui.impl.widget.ChildSlot;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.containers.StackPanel;
 import dev.sixik.unigui.xaml.XamlWidget;
 
-import java.util.Collections;
+import java.util.AbstractList;
 import java.util.List;
 
 /**
@@ -97,7 +98,18 @@ public class RenderToTexture extends WidgetBase {
      */
     private final TargetSize measuredTarget = new TargetSize();
     private Widget content;
-    private List<Widget> childrenView = Collections.emptyList();
+    private final List<Widget> childrenView = new AbstractList<>() {
+        @Override
+        public Widget get(int index) {
+            if (content == null) return overlayChildren().get(index);
+            return index == 0 ? content : overlayChildren().get(index - 1);
+        }
+
+        @Override
+        public int size() {
+            return (content == null ? 0 : 1) + overlayChildren().size();
+        }
+    };
     private Painter painter;
     private UpdateMode updateMode = UpdateMode.EVERY_FRAME;
     private RenderTargetOptions targetOptions = RenderTargetOptions.COLOR;
@@ -125,6 +137,7 @@ public class RenderToTexture extends WidgetBase {
     private boolean backendChanged;
     private long renderCount;
     private RenderReason lastRenderReason = RenderReason.NONE;
+    private RenderReason frameReason = RenderReason.NONE;
 
     /**
      * Creates an empty widget with automatic texture dimensions and per-frame updates.
@@ -190,12 +203,11 @@ public class RenderToTexture extends WidgetBase {
     public RenderToTexture content(
             @WikiParameter(description = "child widget, or null.") Widget content) {
         if (this.content == content) return this;
-        if (content == this) throw new IllegalArgumentException("RenderToTexture cannot contain itself");
+        ChildSlot.prepare(this, content);
 
         detachContent();
         this.content = content;
-        attachContent(content);
-        childrenView = content == null ? Collections.emptyList() : Collections.singletonList(content);
+        ChildSlot.attach(this, content);
         requestRender();
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.TEXTURE);
         return this;
@@ -561,15 +573,15 @@ public class RenderToTexture extends WidgetBase {
     }
 
     /**
-     * Reads the reason for the last render decision.
+     * Reads the reason for the last successful texture refresh.
      *
      * @return redraw reason or {@link RenderReason#NONE}.
      */
     @WikiMethod(section = "Displaying the result", sectionOrder = 30, order = 80,
-            summary = "Reads the reason for the last render decision.")
+            summary = "Reads the reason for the last successful texture refresh.")
     @WikiReturn("redraw reason or `RenderReason#NONE`")
     @AiDoc(section = "Displaying the result", sectionOrder = 30, order = 80,
-            summary = "Reads the reason for the last render decision.")
+            summary = "Reads the reason for the last successful texture refresh.")
     public RenderReason lastRenderReason() {
         return lastRenderReason;
     }
@@ -579,7 +591,12 @@ public class RenderToTexture extends WidgetBase {
     @Override
     public void setUiContextInternal(UIContext uiContext) {
         super.setUiContextInternal(uiContext);
-        attachContent(content);
+        if (content instanceof WidgetBase base) base.setUiContextInternal(uiContext);
+    }
+
+    /** Scene overlays follow the texture content in the live, read-only tree view. */
+    List<? extends Widget> overlayChildren() {
+        return List.of();
     }
 
     @Override
@@ -616,8 +633,9 @@ public class RenderToTexture extends WidgetBase {
 
     @Override
     public void tick(FrameContext frame) {
+        if (!visible()) return;
         super.tick(frame);
-        if (content != null) content.tick(frame);
+        if (content != null && content.visible()) content.tick(frame);
         if (updateMode == UpdateMode.EVERY_FRAME) {
             // Cached screens rebuild the frame only after invalidation.
             invalidate(InvalidationFlags.TEXTURE | InvalidationFlags.VISUAL);
@@ -625,37 +643,41 @@ public class RenderToTexture extends WidgetBase {
     }
 
     @Override
-    public void render(RenderContext context) {
+    protected boolean preparePaint(RenderContext context) {
         boolean rawPass = hasRawPass();
-        if (content == null && painter == null && !rawPass) return;
-        pushOpacity(context);
-        try {
-            RenderBackend backend = context.backend();
-            if (backend == null) {
-                // Without a backend, draw the 2D content directly.
-                renderDirect(context);
-                return;
-            }
-            RenderReason reason = updateTexture(context, backend, rawPass);
-            afterTextureUpdate(reason);
-            DrawScope draw = new DrawScope(context, transform(), layoutBounds());
-            if (!renderCustomVisual(draw)) {
-                if (displayed) drawTexture(draw);
-                renderOverlay(draw, reason);
-            }
-        } finally {
-            popOpacity(context);
+        if (content == null && painter == null && !rawPass) return false;
+        RenderBackend backend = context.backend();
+        if (backend != null) {
+            frameReason = updateTexture(context, backend, rawPass);
+            if (frameReason != RenderReason.NONE) lastRenderReason = frameReason;
+            afterTextureUpdate(frameReason);
         }
+        return displayed;
+    }
+
+    @Override
+    protected void paintContent(DrawScope draw) {
+        if (draw.context().backend() == null) paintDirect(draw.context());
+        else drawTexture(draw);
+    }
+
+    @Override
+    protected void paintChildren(DrawScope draw, boolean custom) {
+        if (draw.context().backend() == null) renderChildWithInheritedTransform(draw.context(), content);
+    }
+
+    @Override
+    protected void paintForeground(DrawScope draw, boolean custom) {
+        if (draw.context().backend() != null) renderOverlay(draw, frameReason);
     }
 
     @Override
     public void dispose() {
         resetRenderer();
-        if (content != null) content.dispose();
+        Widget previous = content;
         detachContent();
-        content = null;
+        if (previous != null) previous.dispose();
         painter = null;
-        childrenView = Collections.emptyList();
         super.dispose();
     }
 
@@ -749,7 +771,7 @@ public class RenderToTexture extends WidgetBase {
         if (reason == RenderReason.NONE) return reason;
 
         RenderTarget target = renderer.renderToTarget(width, height, targetOptions, coordinateScale,
-                offscreen -> paintContent(offscreen, bounds, logicalWidth, logicalHeight, !rawPass),
+                offscreen -> paintOffscreenContent(offscreen, bounds, logicalWidth, logicalHeight, !rawPass),
                 rawPass ? destination -> renderRawPass(backend, destination, logicalWidth, logicalHeight,
                         coordinateScale) : null, UiProfiler.active(uiContext()));
         TextureHandle source = target.colorTexture();
@@ -763,7 +785,6 @@ public class RenderToTexture extends WidgetBase {
         targetOptionsChanged = false;
         backendChanged = false;
         renderCount++;
-        lastRenderReason = reason;
         if (content != null) clearSubtreeInvalidation(content);
         clearInvalidation(InvalidationFlags.LAYOUT | InvalidationFlags.TEXTURE);
         return reason;
@@ -771,14 +792,14 @@ public class RenderToTexture extends WidgetBase {
 
     // ------------------------------------------------------------------ internals
 
-    private void paintContent(RenderContext offscreen, RectView bounds, float width, float height, boolean clear) {
+    private void paintOffscreenContent(RenderContext offscreen, RectView bounds, float width, float height, boolean clear) {
         if (clear && clearColor.a() > 0.0f) {
             offscreen.rect(0.0f, 0.0f, width, height, Paint.fill(clearColor));
         }
         if (painter != null) {
             painter.paint(offscreen, width, height);
         }
-        if (content != null && content.visibility() != Visibility.COLLAPSED) {
+        if (content != null && content.visible()) {
             // The child keeps screen-space layout coordinates for input routing.
             // Translate its offscreen commands, including clips, meshes and nested transforms, to the canvas origin.
             contentShift.position().set(-bounds.x(), -bounds.y());
@@ -825,18 +846,24 @@ public class RenderToTexture extends WidgetBase {
         draw.texture(texture, placement, 0.0f, Paint.fill(tint));
     }
 
-    private void renderDirect(RenderContext context) {
+    private void paintDirect(RenderContext context) {
+        if (painter == null && clearColor.a() <= 0.0f) return;
         RectView bounds = layoutBounds();
-        if (painter != null) {
-            contentShift.position().set(bounds.x(), bounds.y());
+        float width = resolvedCanvasWidth(bounds);
+        float height = resolvedCanvasHeight(bounds);
+        contentShift.position().set(bounds.x(), bounds.y());
+        context.pushTransform(bounds, transform());
+        try {
             context.pushTransform(bounds, contentShift);
             try {
-                painter.paint(context, resolvedCanvasWidth(bounds), resolvedCanvasHeight(bounds));
+                if (clearColor.a() > 0.0f) context.rect(0, 0, width, height, Paint.fill(clearColor));
+                if (painter != null) painter.paint(context, width, height);
             } finally {
                 context.popTransform();
             }
+        } finally {
+            context.popTransform();
         }
-        if (content != null) renderChildWithInheritedTransform(context, content);
     }
 
     private float resolvedCanvasWidth(RectView bounds) {
@@ -870,21 +897,10 @@ public class RenderToTexture extends WidgetBase {
         backendChanged = false;
     }
 
-    private void attachContent(Widget widget) {
-        if (widget instanceof WidgetBase base) {
-            base.setParentInternal(this);
-            base.setUiContextInternal(uiContext());
-        }
-    }
-
     private void detachContent() {
         Widget previous = content;
         content = null;
-        if (previous instanceof WidgetBase base) {
-            base.setParentInternal(null);
-            base.setUiContextInternal(null);
-        }
-        childrenView = Collections.emptyList();
+        ChildSlot.detach(previous);
     }
 
     /**

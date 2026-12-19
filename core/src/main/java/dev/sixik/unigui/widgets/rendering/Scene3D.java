@@ -225,14 +225,6 @@ public final class Scene3D extends RenderToTexture {
      */
     private final List<SceneAnchor3D> anchors = new ArrayList<>();
     /**
-     * Render-to-texture content and anchors in UI tree order.
-     */
-    private final List<Widget> children = new ArrayList<>();
-    /**
-     * Live view of the child list.
-     */
-    private final List<Widget> childrenView = Collections.unmodifiableList(children);
-    /**
      * XAML declarations in insertion order, paired with their root nodes.
      */
     private final List<NodeContent> nodeContent = new ArrayList<>();
@@ -946,7 +938,6 @@ public final class Scene3D extends RenderToTexture {
         if (content == content()) return this;
         if (content != null) requireFreeWidget(content);
         super.content(content);
-        rebuildChildren();
         recomputeSubtreeInvalidation();
         return this;
     }
@@ -1006,7 +997,6 @@ public final class Scene3D extends RenderToTexture {
         requireFreeWidget(widget);
         SceneAnchor3D anchor = new SceneAnchor3D(widget, node, point);
         anchors.add(anchor);
-        rebuildChildren();
         anchor.setParentInternal(this);
         anchor.setUiContextInternal(uiContext());
         invalidate(InvalidationFlags.VISUAL);
@@ -1027,7 +1017,6 @@ public final class Scene3D extends RenderToTexture {
     public boolean removeAnchor(
             @WikiParameter(description = "anchor to remove.") SceneAnchor3D anchor) {
         if (!anchors.remove(anchor)) return false;
-        rebuildChildren();
         anchor.hideProjection();
         anchor.setParentInternal(null);
         anchor.setUiContextInternal(null);
@@ -1171,8 +1160,8 @@ public final class Scene3D extends RenderToTexture {
      * {@inheritDoc}
      */
     @Override
-    public List<Widget> children() {
-        return childrenView;
+    List<SceneAnchor3D> overlayChildren() {
+        return anchors;
     }
 
     /**
@@ -1265,13 +1254,19 @@ public final class Scene3D extends RenderToTexture {
      * {@inheritDoc}
      */
     @Override
-    public void render(RenderContext context) {
-        if (!visible() || context == null || !(layoutBounds().width() > 0 && layoutBounds().height() > 0)) return;
+    protected boolean preparePaint(RenderContext context) {
+        if (!(layoutBounds().width() > 0 && layoutBounds().height() > 0)) return false;
         pixelScale = context.pixelScale();
         prepareViewport();
         synchronizeTexture();
         refreshHover();
-        super.render(context);
+        return super.preparePaint(context);
+    }
+
+    @Override
+    protected void paintForeground(DrawScope draw, boolean custom) {
+        super.paintForeground(draw, custom);
+        RenderContext context = draw.context();
         renderCanvasOverlay(context);
         projectAnchors();
         renderAnchors(context);
@@ -1374,7 +1369,6 @@ public final class Scene3D extends RenderToTexture {
         }
         canvasOverlay = null;
         super.dispose();
-        rebuildChildren();
     }
 
     /**
@@ -1396,7 +1390,6 @@ public final class Scene3D extends RenderToTexture {
         if (painter == null || !displayed() || !viewport.overlayGeometry(canvasOverlayTransform, canvasOverlayClip))
             return;
         RectView bounds = layoutBounds();
-        pushOpacity(context);
         context.pushTransform(bounds, transform());
         try {
             context.pushClip(canvasOverlayClip.x(), canvasOverlayClip.y(), canvasOverlayClip.width(), canvasOverlayClip.height());
@@ -1412,7 +1405,6 @@ public final class Scene3D extends RenderToTexture {
             }
         } finally {
             context.popTransform();
-            popOpacity(context);
         }
     }
 
@@ -1470,12 +1462,11 @@ public final class Scene3D extends RenderToTexture {
     private void renderAnchors(RenderContext context) {
         if (anchors.isEmpty() || !displayed()) return;
         RectView bounds = layoutBounds();
-        pushOpacity(context);
         context.pushTransform(bounds, transform());
         try {
             context.pushClip(bounds.x(), bounds.y(), bounds.width(), bounds.height());
             try {
-                List<Widget> order = ZOrder.paintOrder(childrenView);
+                List<Widget> order = ZOrder.paintOrder(children());
                 for (int i = 0; i < order.size(); i++) {
                     Widget child = order.get(i);
                     if (child != content() && child.visible()) child.renderCached(context);
@@ -1485,17 +1476,7 @@ public final class Scene3D extends RenderToTexture {
             }
         } finally {
             context.popTransform();
-            popOpacity(context);
         }
-    }
-
-    /**
-     * Synchronizes the widget tree with the texture content and anchor order.
-     */
-    private void rebuildChildren() {
-        children.clear();
-        if (content() != null) children.add(content());
-        children.addAll(anchors);
     }
 
     /**

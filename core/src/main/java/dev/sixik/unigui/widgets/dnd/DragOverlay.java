@@ -5,9 +5,9 @@ import dev.sixik.unigui.api.docs.AiDoc;
 import dev.sixik.unigui.api.input.HitTestChildrenOnly;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.RectView;
+import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.RenderContext;
-import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.feedback.OverlayHostAware;
 
@@ -47,12 +47,17 @@ final class DragOverlay extends WidgetBase implements OverlayHostAware, HitTestC
     }
 
     @Override
-    public void render(RenderContext context) {
-        if (context == null || visibility() != Visibility.VISIBLE || !session.active()) return;
+    protected boolean preparePaint(RenderContext context) {
+        return session.active();
+    }
+
+    @Override
+    protected void paintContent(DrawScope draw) {
+        RenderContext context = draw.context();
         if (session.indicatorVisible()) {
             float height = Math.max(1.0f, session.indicatorHeight());
             float width = Math.max(1.0f, session.indicatorWidth());
-            context.roundedRect(session.indicatorX(), session.indicatorY(), width, height,
+            draw.roundedRect(session.indicatorX(), session.indicatorY(), width, height,
                     Math.min(INDICATOR_RADIUS, Math.min(width, height) * 0.5f),
                     Paint.fill(session.indicatorColor()));
         }

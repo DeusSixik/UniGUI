@@ -10,7 +10,6 @@ import dev.sixik.unigui.api.layout.PositionType;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.render.SliceBorders;
 import dev.sixik.unigui.api.render.TextureHandle;
 import dev.sixik.unigui.api.widget.Widget;
@@ -230,8 +229,7 @@ public final class InventoryWidget extends PanelWidget {
     }
 
     @Override
-    public void render(RenderContext context) {
-        DrawScope draw = new DrawScope(context, transform(), layoutBounds());
+    protected void paintContent(DrawScope draw) {
         if (surfaceVisible) {
             if (backgroundTexture != null) {
                 draw.nineSlice(SliceBorders.symmetric(4.0f, 4.0f).slice(backgroundTexture),
@@ -245,6 +243,5 @@ public final class InventoryWidget extends PanelWidget {
             draw.addText(title, layoutBounds().x() + 12.0f, layoutBounds().y() + 8.0f,
                     width - 24.0f, 18.0f, TITLE_COLOR);
         }
-        renderChildren(context);
     }
 }

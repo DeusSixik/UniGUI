@@ -1,9 +1,15 @@
 package dev.sixik.unigui.editor.ui;
 
+import dev.sixik.unigui.api.core.FrameContext;
+import dev.sixik.unigui.api.core.FramePhase;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.editor.UiEditorTheme;
+import dev.sixik.unigui.widgets.data.VirtualListView;
+import dev.sixik.unigui.xaml.bind.XamlBindingContext;
+import dev.sixik.unigui.xaml.load.LoadOptions;
 import dev.sixik.unigui.editor.DocumentEditor;
 import dev.sixik.unigui.editor.XamlEditorDocument;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.interaction.ComboBox;
 import dev.sixik.unigui.widgets.interaction.TextField;
@@ -20,6 +26,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class InspectorTypedEditorsTest {
@@ -45,7 +52,7 @@ final class InspectorTypedEditorsTest {
     }
 
     private static void applyAll(Widget widget) {
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         for (Widget child : widget.children()) applyAll(child);
     }
 
@@ -77,6 +84,147 @@ final class InspectorTypedEditorsTest {
     private static void collect(Widget widget, List<String> texts) {
         if (widget instanceof Label label) texts.add(label.text());
         for (Widget child : widget.children()) collect(child, texts);
+    }
+
+    @Test
+    void changingPositionRefreshesTheSlotWithoutReselectingTheNode() {
+        session.select(label());
+        assertNotNull(find("inspector.number.flexGrow"));
+        choose("position", "absolute");
+        assertEquals("absolute", label().attributeText("position", ""));
+        assertNull(find("inspector.number.flexGrow"));
+        choose("position", "relative");
+        assertNotNull(find("inspector.number.flexGrow"));
+        session.undo();
+        assertNull(find("inspector.number.flexGrow"));
+    }
+
+    @Test
+    void previewBindingUpdatesVisibleEditorsWithoutReplacingTheExpression() {
+        var data = XamlBindingContext.empty();
+        var mode = data.mutable("mode", VirtualListView.ViewMode.class, VirtualListView.ViewMode.LIST);
+        String xml = "<VBox><VirtualListView viewMode='{Binding mode}'/></VBox>";
+        session = EditorSession.create(xml);
+        shell = UiEditor.shell(new XamlEditorDocument("d", "D", session),
+                LoadOptions.DEFAULT.bindingContext(data), UiEditorTheme.dark(), builder -> builder);
+        session.select(label());
+        assertNull(find("inspector.number.gridColumns"));
+        assertNotNull(find("inspector.number.itemHeight"));
+        mode.set(VirtualListView.ViewMode.GRID);
+        find("inspector.scroll").tick(new FrameContext(1, 0.016f, 0, FramePhase.ANIMATION));
+        assertNotNull(find("inspector.number.gridColumns"));
+        assertNull(find("inspector.number.itemHeight"));
+        mode.set(VirtualListView.ViewMode.LIST);
+        find("inspector.scroll").tick(new FrameContext(2, 0.016f, 0, FramePhase.ANIMATION));
+        assertNull(find("inspector.number.gridColumns"));
+        assertNotNull(find("inspector.number.itemHeight"));
+        assertEquals(xml, session.text());
+        assertEquals(0, session.undoCount());
+    }
+
+    @Test
+    void unresolvedSiblingBindingDoesNotDisableOneTimeModeFromStyle() {
+        var data = XamlBindingContext.empty();
+        var mode = data.mutable("mode", VirtualListView.ViewMode.class, VirtualListView.ViewMode.GRID);
+        session = EditorSession.create("""
+                <VBox xmlns:x="https://unigui.dev/xaml">
+                  <VBox.Resources>
+                    <Style x:Key="Cards">
+                      <Setter Property="viewMode" Value="{Binding Path=mode, Mode=OneTime}"/>
+                    </Style>
+                  </VBox.Resources>
+                  <VirtualListView Style="Cards"/>
+                  <VirtualListView viewMode="{Binding missing}"/>
+                </VBox>
+                """);
+        shell = UiEditor.shell(new XamlEditorDocument("d", "D", session),
+                LoadOptions.DEFAULT.bindingContext(data), UiEditorTheme.dark(), builder -> builder);
+        session.select(label());
+        assertNotNull(find("inspector.number.gridColumns"));
+        assertNull(find("inspector.number.itemHeight"));
+        mode.set(VirtualListView.ViewMode.LIST);
+        find("inspector.scroll").tick(new FrameContext(1, 0.016f, 0, FramePhase.ANIMATION));
+        assertNull(find("inspector.number.itemHeight"));
+        session.select(session.document().root().children().get(1));
+        assertNotNull(find("inspector.number.itemHeight"));
+        assertNotNull(find("inspector.number.gridColumns"));
+        var choice = (ComboBox) find("inspector.choice.viewMode");
+        assertTrue(choice.items().get(choice.selectedIndex()).contains("missing"));
+    }
+
+    @Test
+    void fixedColumnsOnlyHideTheResponsiveWidthWhileTheCountIsPositive() {
+        var data = XamlBindingContext.empty();
+        var columns = data.mutable("columns", Integer.class, 0);
+        String xml = "<VBox><VirtualListView viewMode='grid' gridColumns='{Binding columns}'/></VBox>";
+        session = EditorSession.create(xml);
+        shell = UiEditor.shell(new XamlEditorDocument("d", "D", session),
+                LoadOptions.DEFAULT.bindingContext(data), UiEditorTheme.dark(), builder -> builder);
+        session.select(label());
+        assertNotNull(find("inspector.number.gridCellWidth"));
+        columns.set(3);
+        find("inspector.scroll").tick(new FrameContext(1, 0.016f, 0, FramePhase.ANIMATION));
+        assertNull(find("inspector.number.gridCellWidth"));
+        assertNotNull(find("inspector.number.gridCellHeight"));
+        columns.set(0);
+        find("inspector.scroll").tick(new FrameContext(2, 0.016f, 0, FramePhase.ANIMATION));
+        assertNotNull(find("inspector.number.gridCellWidth"));
+        assertEquals(xml, session.text());
+    }
+
+    @Test
+    void removingLocalChoiceRestoresTheInheritedModeAndItsFields() {
+        session = EditorSession.create("""
+                <VBox xmlns:x="https://unigui.dev/xaml">
+                  <VBox.Resources>
+                    <Style x:Key="Cards" TargetType="VirtualListView">
+                      <Setter Property="viewMode" Value="grid"/>
+                      <Setter Property="margin" Value="8"/>
+                    </Style>
+                  </VBox.Resources>
+                  <VirtualListView Style="Cards"/>
+                </VBox>
+                """);
+        shell = UiEditor.shell(new XamlEditorDocument("d", "D", session));
+        session.select(label());
+        assertTrue(labels().stream().noneMatch(text -> text.equals("Style (not in schema)")));
+        var choice = (ComboBox) find("inspector.choice.viewMode");
+        assertEquals("grid (style)", choice.items().get(0));
+        assertEquals(0, choice.selectedIndex());
+        assertNull(find("inspector.number.itemHeight"));
+        choose("viewMode", "list");
+        assertNotNull(find("inspector.number.itemHeight"));
+        ((ComboBox) find("inspector.choice.viewMode")).selectedIndex(0);
+        assertTrue(label().property("viewMode").isEmpty());
+        assertNotNull(find("inspector.number.gridColumns"));
+        assertNull(find("inspector.number.itemHeight"));
+        field("inspector.insets.margin.left").text("6");
+        assertEquals("8 8 8 6", label().attributeText("margin", ""));
+    }
+
+    @Test
+    void changingVirtualListModeRebuildsOnlyApplicableEditors() {
+        session = EditorSession.create("<VBox><VirtualListView viewMode='list'/></VBox>");
+        shell = UiEditor.shell(new XamlEditorDocument("d", "D", session));
+        session.select(label());
+        assertNull(find("inspector.number.gridColumns"));
+        assertNotNull(find("inspector.number.itemHeight"));
+        choose("viewMode", "grid");
+        assertNotNull(find("inspector.number.gridColumns"));
+        assertNull(find("inspector.number.itemHeight"));
+        field("inspector.number.gridCellHeight").text("52");
+        choose("viewMode", "list");
+        assertNull(find("inspector.number.gridColumns"));
+        assertEquals("52", field("inspector.number.gridCellHeight").text());
+        assertNotNull(find("inspector.group.Inactive layout"));
+    }
+
+    private void choose(String property, String option) {
+        var choice = (ComboBox) find("inspector.choice." + property);
+        assertNotNull(choice, property);
+        int index = choice.items().indexOf(option);
+        assertTrue(index > 0, choice.items().toString());
+        choice.selectedIndex(index);
     }
 
     @Test

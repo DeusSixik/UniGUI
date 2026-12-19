@@ -13,8 +13,7 @@ import java.util.Set;
  * Фон виджета как одно значение с видом: у цвета одни поля, у текстуры другие. В документе это по-прежнему отдельные
  * свойства, здесь решается, какие из них показать и что записать при смене вида.
  *
- * <p>Поля прежнего вида остаются в документе: вернувшись к нему, автор найдёт всё, что настроил. Свойства виджета
- * надписи {@code backgroundKind} не имеют, поэтому у них вид следует из того, что задано.</p>
+ * <p>Поля прежнего вида остаются в документе: вернувшись к нему, автор найдёт всё, что настроил.</p>
  */
 final class BackgroundRows {
     private static final String KIND = "backgroundKind";
@@ -22,6 +21,9 @@ final class BackgroundRows {
     private static final String COLOR = "background";
     private static final String TEXTURE = "backgroundTexture";
     private static final String SHADER = "backgroundShader";
+    private static final String UNIFORMS = "backgroundShaderUniforms";
+    private static final String OPTIONS = "backgroundShaderOptions";
+    private static final String OVERLAYS = "overlayTextures";
     private static final String SLICES = "sliceBorders";
     private static final String FIT = "backgroundTextureFit";
     private static final String NINE_SLICE = "nine_slice";
@@ -41,6 +43,7 @@ final class BackgroundRows {
      */
     static boolean owns(String property) {
         return property.equals(COLOR) || property.equals(KIND) || property.equals(VISIBLE) || property.equals(SHADER)
+                || property.equals(UNIFORMS) || property.equals(OPTIONS) || property.equals(OVERLAYS)
                 || property.startsWith(TEXTURE) || property.equals(SLICES);
     }
 
@@ -78,10 +81,11 @@ final class BackgroundRows {
      * @return {@code true}, если строку свойства нужно показать
      */
     static boolean shows(String property, Type type, UiNode node) {
+        if (property.equals(OVERLAYS)) return type != Type.NONE && (type != Type.DEFAULT || has(node, property));
         return switch (type) {
             case DEFAULT, NONE -> false;
             case COLOR -> property.equals(COLOR);
-            case SHADER -> property.equals(SHADER);
+            case SHADER -> property.equals(SHADER) || property.equals(UNIFORMS) || property.equals(OPTIONS);
             // Цвет под картинкой виден сквозь её прозрачные места: пока он задан, его нужно уметь убрать.
             case TEXTURE -> property.equals(SLICES) ? nineSlice(node) || has(node, SLICES)
                     : property.equals(COLOR) ? has(node, COLOR) : property.startsWith(TEXTURE);
@@ -109,6 +113,9 @@ final class BackgroundRows {
             case COLOR -> "Color";
             case TEXTURE -> "Texture";
             case SHADER -> "Shader";
+            case UNIFORMS -> "Uniforms";
+            case OPTIONS -> "Shader options";
+            case OVERLAYS -> "Overlays";
             default ->
                     title.startsWith("Background Texture ") ? title.substring("Background Texture ".length()) : title;
         };

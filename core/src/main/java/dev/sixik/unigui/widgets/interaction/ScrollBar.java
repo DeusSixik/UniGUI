@@ -1,25 +1,27 @@
 package dev.sixik.unigui.widgets.interaction;
 
 import dev.sixik.unigui.api.animation.AnimationEasing;
+import dev.sixik.unigui.api.animation.FloatValueWriter;
 import dev.sixik.unigui.api.animation.TransitionSpec;
 import dev.sixik.unigui.api.core.InvalidationFlags;
-import dev.sixik.unigui.api.core.UIContext;
 import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.input.KeyCodes;
-import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.layout.LayoutContext;
+import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.style.Style;
 import dev.sixik.unigui.api.style.StyleAnimationIds;
 import dev.sixik.unigui.api.style.StyleIds;
+import dev.sixik.unigui.api.style.StyleKey;
 import dev.sixik.unigui.api.style.StyleKeys;
+import dev.sixik.unigui.api.style.WidgetState;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.widgets.WidgetStyles;
-import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.core.Orientation;
+import dev.sixik.unigui.widgets.display.OverridableColor;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
 
@@ -50,7 +52,7 @@ import dev.sixik.unigui.xaml.XamlWidget;
         code = "<key:scroll.bar.example.basic.code>",
         order = 10)
 @XamlWidget("ScrollBar")
-public class ScrollBar extends Box {
+public class ScrollBar extends RangeControl<ScrollBar> {
     public static final String STYLE_TYPE = StyleIds.Widget.SCROLL_BAR;
     public static final float DEFAULT_SIZE = 6.0f;
     public static final float DEFAULT_GAP = 8.0f;
@@ -69,13 +71,14 @@ public class ScrollBar extends Box {
      */
     public static final float DEFAULT_HOVER_ANIMATION_SECONDS = 0.15f;
     private static final Object THICKNESS_ANIMATION_KEY = new Object();
-    private final MutableColor trackColor = new MutableColor(0.0f, 0.0f, 0.0f, 0.28f);
-    private final MutableColor thumbColor = new MutableColor(0.55f, 0.58f, 0.62f, 0.60f);
-    private final MutableColor thumbHoverColor = new MutableColor(0.80f, 0.82f, 0.86f, 0.90f);
+    private final OverridableColor thumbColor = partColor(0.55f, 0.58f, 0.62f, 0.60f);
+    private final OverridableColor thumbHoverColor = partColor(0.80f, 0.82f, 0.86f, 0.90f);
     private final MutableColor renderThumbColor = new MutableColor(0.55f, 0.58f, 0.62f, 0.60f);
-    private float idleThickness = DEFAULT_IDLE_THICKNESS;
-    private float hoverThickness = DEFAULT_HOVER_THICKNESS;
+    private Float idleThickness;
+    private Float hoverThickness;
+    private boolean visualsInitialized;
     private float visualThickness = DEFAULT_IDLE_THICKNESS;
+    private final FloatValueWriter thicknessWriter = value -> visualThickness = value;
     private TransitionSpec hoverAnimation = TransitionSpec.of(DEFAULT_HOVER_ANIMATION_SECONDS, AnimationEasing.CUBIC_OUT);
     private Orientation orientation = Orientation.VERTICAL;
     private float preferredLength = DEFAULT_PREFERRED_LENGTH;
@@ -85,13 +88,8 @@ public class ScrollBar extends Box {
     private float value;
     private float pageSize = 1.0f;
     private float step = 16.0f;
-    private boolean dragging;
     public ScrollBar() {
-        boxVisualEnabled(false);
-        applyComponentStyleDefaults(WidgetStyles.RangeControls.SCROLL_BAR);
-        focusable(true);
-        trackColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
-        thumbColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
+        super(0, 0, 0, 0.28f);
     }
 
     private static float clamp(float value, float min, float max) {
@@ -214,7 +212,7 @@ public class ScrollBar extends Box {
             title = "<key:scroll.bar.method.set_page_size.title>",
             summary = "<key:scroll.bar.method.set_page_size.summary>")
     public ScrollBar pageSize(float pageSize) {
-        float normalized = Math.max(1.0f, pageSize);
+        float normalized = Float.isFinite(pageSize) ? Math.max(1, pageSize) : 1;
         if (this.pageSize == normalized) return this;
         this.pageSize = normalized;
         invalidate(InvalidationFlags.VISUAL);
@@ -233,29 +231,15 @@ public class ScrollBar extends Box {
             title = "<key:scroll.bar.method.set_step.title>",
             summary = "<key:scroll.bar.method.set_step.summary>")
     public ScrollBar step(float step) {
-        this.step = Math.max(1.0f, step);
+        this.step = Float.isFinite(step) ? Math.max(1, step) : 16;
         return this;
-    }
-
-    @WikiMethod(
-            title = "<key:scroll.bar.method.dragging.title>",
-            summary = "<key:scroll.bar.method.dragging.summary>")
-    public boolean dragging() {
-        return dragging;
-    }
-
-    @WikiMethod(
-            title = "<key:scroll.bar.method.track_color.title>",
-            summary = "<key:scroll.bar.method.track_color.summary>")
-    public MutableColor trackColor() {
-        return trackColor;
     }
 
     @WikiMethod(
             title = "<key:scroll.bar.method.thumb_color.title>",
             summary = "<key:scroll.bar.method.thumb_color.summary>")
     public MutableColor thumbColor() {
-        return thumbColor;
+        return thumbColor.value();
     }
 
     /**
@@ -267,7 +251,7 @@ public class ScrollBar extends Box {
             title = "<key:scroll.bar.method.thumb_hover_color.title>",
             summary = "<key:scroll.bar.method.thumb_hover_color.summary>")
     public MutableColor thumbHoverColor() {
-        return thumbHoverColor;
+        return thumbHoverColor.value();
     }
 
     /**
@@ -292,7 +276,7 @@ public class ScrollBar extends Box {
             title = "<key:scroll.bar.method.idle_thickness.title>",
             summary = "<key:scroll.bar.method.idle_thickness.summary>")
     public float idleThickness() {
-        return idleThickness;
+        return idleThickness == null ? DEFAULT_IDLE_THICKNESS : idleThickness;
     }
 
     /**
@@ -307,7 +291,7 @@ public class ScrollBar extends Box {
             summary = "<key:scroll.bar.method.set_idle_thickness.summary>")
     public ScrollBar idleThickness(float idleThickness) {
         float normalized = Float.isFinite(idleThickness) ? Math.max(1.0f, idleThickness) : DEFAULT_IDLE_THICKNESS;
-        if (this.idleThickness == normalized) return this;
+        if (this.idleThickness != null && this.idleThickness == normalized) return this;
         this.idleThickness = normalized;
         invalidate(InvalidationFlags.VISUAL);
         return this;
@@ -322,7 +306,7 @@ public class ScrollBar extends Box {
             title = "<key:scroll.bar.method.hover_thickness.title>",
             summary = "<key:scroll.bar.method.hover_thickness.summary>")
     public float hoverThickness() {
-        return hoverThickness;
+        return hoverThickness == null ? DEFAULT_HOVER_THICKNESS : hoverThickness;
     }
 
     /**
@@ -337,7 +321,7 @@ public class ScrollBar extends Box {
             summary = "<key:scroll.bar.method.set_hover_thickness.summary>")
     public ScrollBar hoverThickness(float hoverThickness) {
         float normalized = Float.isFinite(hoverThickness) ? Math.max(1.0f, hoverThickness) : DEFAULT_HOVER_THICKNESS;
-        if (this.hoverThickness == normalized) return this;
+        if (this.hoverThickness != null && this.hoverThickness == normalized) return this;
         this.hoverThickness = normalized;
         invalidate(InvalidationFlags.VISUAL);
         return this;
@@ -359,7 +343,8 @@ public class ScrollBar extends Box {
      * @return этот scrollbar для fluent-настройки
      */
     public ScrollBar hoverAnimation(TransitionSpec hoverAnimation) {
-        this.hoverAnimation = hoverAnimation == null ? TransitionSpec.of(0.0f) : hoverAnimation;
+        this.hoverAnimation = hoverAnimation == null ? TransitionSpec.INSTANT : hoverAnimation;
+        invalidate(InvalidationFlags.VISUAL);
         return this;
     }
 
@@ -414,11 +399,16 @@ public class ScrollBar extends Box {
     }
 
     @Override
-    protected void applyTheme() {
-        super.applyTheme();
-        trackColor.set(styleValue(StyleKeys.TRACK_COLOR, trackColor));
-        thumbColor.set(styleValue(StyleKeys.THUMB_COLOR, thumbColor));
-        thumbHoverColor.set(styleValue(StyleKeys.THUMB_COLOR, dev.sixik.unigui.api.style.WidgetState.HOVERED, thumbHoverColor));
+    protected <S> S instanceStyleValue(StyleKey<S> key, WidgetState state) {
+        boolean active = state.contains(WidgetState.HOVERED) || state.contains(WidgetState.PRESSED);
+        if (StyleKeys.THUMB_COLOR.equals(key)) {
+            OverridableColor color = active ? thumbHoverColor : thumbColor;
+            if (color.overridden()) return key.type().cast(color.value());
+        }
+        if (StyleKeys.THUMB_THICKNESS.equals(key)) {
+            return key.type().cast(active ? hoverThickness : idleThickness);
+        }
+        return super.instanceStyleValue(key, state);
     }
 
     @Override
@@ -436,113 +426,80 @@ public class ScrollBar extends Box {
      * значения. Layout не трогаем: анимируется только отрисовка.</p>
      */
     private void syncHoverVisuals() {
-        boolean active = dragging || hovered();
-        float targetThickness = active
-                ? styleValue(StyleKeys.THUMB_THICKNESS, dev.sixik.unigui.api.style.WidgetState.HOVERED, hoverThickness)
-                : styleValue(StyleKeys.THUMB_THICKNESS, dev.sixik.unigui.api.style.WidgetState.NORMAL, idleThickness);
-        targetThickness = Float.isFinite(targetThickness) ? Math.max(1.0f, targetThickness) : DEFAULT_IDLE_THICKNESS;
-        animateParameter(THICKNESS_ANIMATION_KEY,
-                () -> visualThickness,
-                value -> visualThickness = value,
-                targetThickness,
-                hoverAnimation);
-        animateColor(renderThumbColor, active ? thumbHoverColor : thumbColor, hoverAnimation);
+        WidgetState state = styleState();
+        boolean active = state.contains(WidgetState.HOVERED) || state.contains(WidgetState.PRESSED);
+        Float configured = styleValue(StyleKeys.THUMB_THICKNESS, state, null);
+        float targetThickness = configured == null || !Float.isFinite(configured)
+                ? (active ? DEFAULT_HOVER_THICKNESS : DEFAULT_IDLE_THICKNESS)
+                : Math.max(1, configured);
+        TransitionSpec transition = visualsInitialized ? hoverAnimation : TransitionSpec.INSTANT;
+        visualsInitialized = true;
+        animateParameterFrom(THICKNESS_ANIMATION_KEY, visualThickness, thicknessWriter, targetThickness, transition);
+        ColorView target = styleValue(StyleKeys.THUMB_COLOR, state, active ? thumbHoverColor() : thumbColor());
+        animateColor(renderThumbColor, target, transition);
     }
 
     @Override
-    public void handle(Event event) {
-        if (visibility() != Visibility.VISIBLE || !enabled()) return;
-        super.handle(event);
-        if (event.isCancelled()) return;
-        if (event instanceof PointerEvent pointerEvent && pointerEvent.phase() == EventPhase.CAPTURE) return;
-
-        if (event instanceof PointerPressedEvent pointer && pointer.button() == PointerButton.PRIMARY) {
-            UIContext context = uiContext();
-            if (context != null) {
-                context.focusManager().requestFocus(this);
-                context.capturePointer(pointer.pointerId(), this);
-            }
-            dragging = true;
-            updateFromRoot(pointer.rootX(), pointer.rootY());
-            event.cancel();
-        } else if (event instanceof PointerMovedEvent pointer && dragging) {
-            updateFromRoot(pointer.rootX(), pointer.rootY());
-            event.cancel();
-        } else if (event instanceof PointerReleasedEvent pointer && pointer.button() == PointerButton.PRIMARY && dragging) {
-            updateFromRoot(pointer.rootX(), pointer.rootY());
-            dragging = false;
-            UIContext context = uiContext();
-            if (context != null) {
-                context.releasePointer(pointer.pointerId(), this);
-            }
-            event.cancel();
-        } else if (event instanceof KeyPressedEvent key && key.phase() == EventPhase.TARGET && isFocused()) {
-            if (key.keyCode() == KeyCodes.LEFT || key.keyCode() == KeyCodes.UP) {
-                nudge(-1.0f);
-                event.cancel();
-            } else if (key.keyCode() == KeyCodes.RIGHT || key.keyCode() == KeyCodes.DOWN) {
-                nudge(1.0f);
-                event.cancel();
-            }
+    protected void handleRangeKey(KeyPressedEvent key) {
+        if (key.keyCode() == KeyCodes.LEFT || key.keyCode() == KeyCodes.UP) {
+            nudge(-1.0f);
+            key.cancel();
+        } else if (key.keyCode() == KeyCodes.RIGHT || key.keyCode() == KeyCodes.DOWN) {
+            nudge(1.0f);
+            key.cancel();
         }
     }
 
     @Override
-    protected void renderContent(RenderContext context) {
-        applyTheme();
-        DrawScope draw = new DrawScope(context, transform(), layoutBounds());
-        if (renderCustomVisual(draw)) {
-            super.renderContent(context);
-            return;
-        }
+    protected boolean preparePaint(RenderContext context) {
+        syncHoverVisuals();
+        return true;
+    }
+
+    /** Current thumb color, including any in-flight transition. */
+    public ColorView renderedThumbColor() {
+        return renderThumbColor;
+    }
+
+    @Override
+    protected void paintContent(DrawScope draw) {
         float x = layoutBounds().x();
         float y = layoutBounds().y();
         float width = layoutBounds().width();
         float height = layoutBounds().height();
+        if (width <= 0 || height <= 0) return;
+        boolean vertical = orientation == Orientation.VERTICAL;
+        float cross = vertical ? width : height;
+        float length = vertical ? height : width;
+        float thickness = Math.min(visualThickness, cross);
+        float track = trackThickness(cross, cross);
         Float styledRadius = styleValue(StyleKeys.THUMB_RADIUS, null);
-        // Тамб якорится к внешнему краю полосы (справа/снизу): при expand
-        // растёт внутрь вьюпорта, хит-зона layout-полосы при этом стабильна.
-        float effectiveVisualThickness = dragging || hovered()
-                ? visualThickness
-                : styleValue(StyleKeys.THUMB_THICKNESS, dev.sixik.unigui.api.style.WidgetState.NORMAL, idleThickness);
-        effectiveVisualThickness = Float.isFinite(effectiveVisualThickness)
-                ? Math.max(1.0f, effectiveVisualThickness)
-                : DEFAULT_IDLE_THICKNESS;
-        float thickness = Math.min(effectiveVisualThickness,
-                orientation == Orientation.VERTICAL ? width : height);
-        draw.roundedRectFilled(x, y, width, height, styledRadius == null ? Math.min(width, height) * 0.5f : Math.max(0.0f, styledRadius),
-                trackColor);
-        if (orientation == Orientation.VERTICAL) {
-            float thumbHeight = thumbLength(height);
-            float thumbY = y + (height - thumbHeight) * normalizedValue();
-            float thumbX = x + width - thickness;
-            draw.roundedRectFilled(thumbX, thumbY, thickness, thumbHeight, styledRadius == null ? thickness * 0.5f : Math.max(0.0f, styledRadius),
-                    renderThumbColor);
+        float radius = styledRadius == null || !Float.isFinite(styledRadius)
+                ? thickness * 0.5f : Math.max(0, styledRadius);
+        float thumb = thumbLength(length);
+        float offset = (length - thumb) * normalizedValue();
+        // Keep the outer edge fixed while the thumb expands inward.
+        if (vertical) {
+            draw.roundedRectFilled(x + width - track, y, track, height, track * 0.5f, renderedTrackColor());
+            draw.roundedRectFilled(x + width - thickness, y + offset, thickness, thumb, radius, renderThumbColor);
         } else {
-            float thumbWidth = thumbLength(width);
-            float thumbX = x + (width - thumbWidth) * normalizedValue();
-            float thumbY = y + height - thickness;
-            draw.roundedRectFilled(thumbX, thumbY, thumbWidth, thickness, styledRadius == null ? thickness * 0.5f : Math.max(0.0f, styledRadius),
-                    renderThumbColor);
+            draw.roundedRectFilled(x, y + height - track, width, track, track * 0.5f, renderedTrackColor());
+            draw.roundedRectFilled(x + offset, y + height - thickness, thumb, thickness, radius, renderThumbColor);
         }
-        super.renderContent(context);
-    }
-
-    private boolean isFocused() {
-        UIContext context = uiContext();
-        return context != null && context.focusManager().isFocused(this);
     }
 
     private void updateFromLocal(float localX, float localY) {
         float length = Math.max(1.0f, orientation == Orientation.VERTICAL ? layoutBounds().height() : layoutBounds().width());
         float thumbLength = thumbLength(length);
         float position = orientation == Orientation.VERTICAL ? localY : localX;
-        float trackTravel = Math.max(1.0f, length - thumbLength);
+        float trackTravel = length - thumbLength;
+        if (trackTravel <= 0) return;
         float normalized = clamp((position - thumbLength * 0.5f) / trackTravel, 0.0f, 1.0f);
         setValue(min + normalized * (max - min), true);
     }
 
-    private void updateFromRoot(float rootX, float rootY) {
+    @Override
+    protected void updateFromPointer(float rootX, float rootY) {
         updateFromLocal(rootX - layoutBounds().x(), rootY - layoutBounds().y());
     }
 
@@ -558,7 +515,7 @@ public class ScrollBar extends Box {
 
     private float thumbLength(float trackLength) {
         float contentExtent = Math.max(pageSize, pageSize + Math.max(0.0f, max - min));
-        return Math.max(8.0f, trackLength * (pageSize / contentExtent));
+        return Math.min(trackLength, Math.max(8.0f, trackLength * (pageSize / contentExtent)));
     }
 
     private void setValue(float value, boolean emitChange) {
@@ -574,8 +531,10 @@ public class ScrollBar extends Box {
 
     public static final class StyleProperties {
         public static final String TRACK_COLOR = StyleIds.Key.TRACK_COLOR;
-        public static final String ACCENT_COLOR = StyleIds.Key.ACCENT_COLOR;
+        public static final String TRACK_THICKNESS = StyleIds.Key.TRACK_THICKNESS;
         public static final String THUMB_COLOR = StyleIds.Key.THUMB_COLOR;
+        public static final String THUMB_THICKNESS = StyleIds.Key.THUMB_THICKNESS;
+        public static final String THUMB_RADIUS = StyleIds.Key.THUMB_RADIUS;
 
         private StyleProperties() {
         }
@@ -583,13 +542,11 @@ public class ScrollBar extends Box {
 
     public static final class AnimationProperties {
         public static final String VALUE = StyleAnimationIds.Property.VALUE;
-        public static final String PROGRESS = StyleAnimationIds.Property.PROGRESS;
         public static final String TRACK_COLOR = StyleAnimationIds.Property.TRACK_COLOR;
-        public static final String ACCENT_COLOR = StyleAnimationIds.Property.ACCENT_COLOR;
         public static final String THUMB_COLOR = StyleAnimationIds.Property.THUMB_COLOR;
         public static final String OPACITY = StyleAnimationIds.Property.OPACITY;
         public static final String SCALE = StyleAnimationIds.Property.SCALE;
-        public static final java.util.List<String> ALL = StyleAnimationIds.Property.VALUE_CONTROL;
+        public static final java.util.List<String> ALL = java.util.List.of(VALUE, TRACK_COLOR, THUMB_COLOR, OPACITY, SCALE);
 
         private AnimationProperties() {
         }

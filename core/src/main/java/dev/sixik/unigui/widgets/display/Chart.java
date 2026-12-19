@@ -302,6 +302,14 @@ public final class Chart extends Sparkline {
         return labelColor.value();
     }
 
+    public boolean barValuesVisible() {
+        return barValuesVisible;
+    }
+
+    public BarValuePlacement barValuePlacement() {
+        return barValuePlacement;
+    }
+
     @XamlProperty(value = "barValuesVisible", category = "Appearance", defaultValue = "true", description = "Whether bar value labels are rendered.")
     @AiDoc(summary = "Enables or hides numeric labels on bars; this affects only BAR mode.", section = "Appearance", sectionOrder = 20, order = 60)
     @WikiMethod(title = "Show bar values", summary = "Enables or hides numeric labels rendered on bars.", section = "Appearance", sectionOrder = 20, order = 60)

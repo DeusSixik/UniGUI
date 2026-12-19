@@ -4,6 +4,7 @@ import dev.sixik.unigui.api.backend.UniGuiLogger;
 import dev.sixik.unigui.api.backend.UniGuiRuntime;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.core.UIContext;
 import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.editor.KeyBinding;
 import dev.sixik.unigui.api.event.*;
@@ -15,13 +16,13 @@ import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.style.StyleKeys;
 import dev.sixik.unigui.api.text.FontFace;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.text.TextRun;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.text.TextEngine;
+import dev.sixik.unigui.impl.widget.ChildSlot;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.feedback.Popup;
 import dev.sixik.unigui.xaml.XamlProperty;
@@ -199,10 +200,9 @@ public class CodeEditor extends TextArea {
      * Полоса поиска; создаётся, когда её открывают впервые.
      */
     private CodeSearchBar searchBar;
-    private boolean searchOpened;
+    private final ChildSlot barSlot = new ChildSlot(this);
     private float layoutScale = 1.0f;
     private CodeGoToBar goToBar;
-    private boolean goToOpened;
     private float goToOriginScroll;
     private boolean highlightOccurrences = true;
     private long occurrenceKey = Long.MIN_VALUE;
@@ -463,14 +463,12 @@ public class CodeEditor extends TextArea {
     @XamlProperty(value = "fontSize", category = "Appearance", defaultValue = "9", description = "Default editor text size in UI pixels.")
     public CodeEditor fontSize(float pixelSize) {
         super.fontSize(pixelSize);
-        clearSyntaxCache();
         return this;
     }
 
     @Override
     public CodeEditor font(FontFace font, float pixelSize) {
         super.font(font, pixelSize);
-        clearSyntaxCache();
         return this;
     }
 
@@ -1322,6 +1320,7 @@ public class CodeEditor extends TextArea {
 
     @Override
     public void handle(Event event) {
+        if (!acceptsInput(event)) return;
         if (event instanceof PointerPressedEvent pressed && pressed.button() == PointerButton.PRIMARY
                 && pressed.phase() != EventPhase.CAPTURE && !event.isCancelled() && !fromChild(event)) {
             int line = foldClickAt(pressed.rootX(), pressed.rootY());
@@ -1366,15 +1365,13 @@ public class CodeEditor extends TextArea {
      * @return этот редактор
      */
     public CodeEditor openGoToLine() {
-        if (searchOpened) closeSearch();
+        if (searchOpened()) closeSearch();
         hideCompletionPopup();
         hideHint();
         if (goToBar == null) goToBar = new CodeGoToBar(this);
-        if (!goToOpened) {
-            goToOpened = true;
+        if (!goToLineOpened()) {
             goToOriginScroll = scrollY();
-            addChild(goToBar.root());
-            applyQueuedMutations();
+            barSlot.set(goToBar.root());
         }
         goToBar.open();
         updateGoToStatus();
@@ -1388,11 +1385,10 @@ public class CodeEditor extends TextArea {
      * @param go поставить каретку на набранную строку; иначе вернуть прокрутку, какой она была до полосы
      */
     public void closeGoToLine(boolean go) {
-        if (!goToOpened) return;
+        if (!goToLineOpened()) return;
         int[] target = go ? goToTarget(goToBar.text()) : null;
         boolean inside = goToBar.focusInside();
-        goToOpened = false;
-        removeChild(goToBar.root());
+        barSlot.set(null);
         if (inside) returnFocus();
         if (target != null) {
             revealPosition(target[0], target[1]);
@@ -1406,14 +1402,14 @@ public class CodeEditor extends TextArea {
      * @return открыта ли полоса перехода к строке
      */
     public boolean goToLineOpened() {
-        return goToOpened;
+        return goToBar != null && barSlot.get() == goToBar.root();
     }
 
     /**
      * @return набирают ли сейчас номер строки
      */
     public boolean goToLineFocused() {
-        return goToOpened && goToBar.focusInside();
+        return goToLineOpened() && goToBar.focusInside();
     }
 
     /**
@@ -1442,13 +1438,34 @@ public class CodeEditor extends TextArea {
     }
 
     private float openBarHeight() {
-        if (searchOpened) return searchBar.height();
-        return goToOpened ? goToBar.height() : 0.0f;
+        if (searchOpened()) return searchBar.height();
+        return goToLineOpened() ? goToBar.height() : 0.0f;
     }
 
-    private Widget openBar() {
-        if (searchOpened) return searchBar.root();
-        return goToOpened ? goToBar.root() : null;
+    @Override
+    public List<Widget> children() {
+        return barSlot.children();
+    }
+
+    @Override
+    public void setUiContextInternal(UIContext context) {
+        super.setUiContextInternal(context);
+        barSlot.updateContext(context);
+    }
+
+    @Override
+    protected void paintChildren(DrawScope draw, boolean custom) {
+        barSlot.render(draw.context());
+    }
+
+    @Override
+    public void dispose() {
+        barSlot.set(null);
+        if (searchBar != null) searchBar.root().dispose();
+        if (goToBar != null) goToBar.root().dispose();
+        searchBar = null;
+        goToBar = null;
+        super.dispose();
     }
 
     /**
@@ -1568,7 +1585,7 @@ public class CodeEditor extends TextArea {
         float markHeight = Math.max(2.0f, scale);
         TextLineIndex lines = editorModel().lines();
         int last = Integer.MIN_VALUE;
-        if (searchOpened) {
+        if (searchOpened()) {
             CodeSearch matches = matches();
             int current = currentMatch();
             Paint paint = Paint.fill(markColor(searchMatchColor));
@@ -1990,17 +2007,15 @@ public class CodeEditor extends TextArea {
      * @return этот редактор
      */
     public CodeEditor openSearch(boolean replace) {
-        if (goToOpened) closeGoToLine(false);
+        if (goToLineOpened()) closeGoToLine(false);
         if (searchBar == null) searchBar = new CodeSearchBar(this);
         hideCompletionPopup();
         hideHint();
         searchBar.replaceShown(replace && !readOnly());
         searchBar.show(searchQuery);
-        if (!searchOpened) {
-            searchOpened = true;
+        if (!searchOpened()) {
             searchOrigin = selectionStartOrCursor();
-            addChild(searchBar.root());
-            applyQueuedMutations();
+            barSlot.set(searchBar.root());
         }
         searchBar.focus(false);
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
@@ -2026,12 +2041,11 @@ public class CodeEditor extends TextArea {
      * Закрывает полосу поиска и возвращает курсор в текст; показанное совпадение остаётся выделенным.
      */
     public void closeSearch() {
-        if (!searchOpened) return;
+        if (!searchOpened()) return;
         boolean inside = searchBar.focusInside();
         boolean atMatch = currentMatch() >= 0;
-        searchOpened = false;
         // Полоса ещё разбирает свою клавишу, поэтому убирается перед следующей раскладкой.
-        removeChild(searchBar.root());
+        barSlot.set(null);
         if (inside) returnFocus();
         if (atMatch) select(matchStart, matchEnd);
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
@@ -2041,14 +2055,14 @@ public class CodeEditor extends TextArea {
      * @return открыта ли полоса поиска
      */
     public boolean searchOpened() {
-        return searchOpened;
+        return searchBar != null && barSlot.get() == searchBar.root();
     }
 
     /**
      * @return набирают ли сейчас в полосе поиска: у самого текста фокуса в это время нет
      */
     public boolean searchFocused() {
-        return searchOpened && searchBar.focusInside();
+        return searchOpened() && searchBar.focusInside();
     }
 
     /**
@@ -2294,14 +2308,13 @@ public class CodeEditor extends TextArea {
     @Override
     public void measure(LayoutContext context) {
         layoutScale = context == null ? 1.0f : context.scale();
-        applyQueuedMutations();
         super.measure(context);
     }
 
     @Override
     public void arrange(RectView bounds) {
         super.arrange(bounds);
-        Widget bar = openBar();
+        Widget bar = barSlot.get();
         if (bar == null) return;
         bar.measure(new LayoutContext(bounds.width(), openBarHeight(), layoutScale));
         bar.arrange(new MutableRect(bounds.x(), bounds.y(), bounds.width(), openBarHeight()));
@@ -2387,11 +2400,11 @@ public class CodeEditor extends TextArea {
             hideHint();
             return true;
         }
-        if (goToOpened && keyCode == KeyCodes.ESCAPE && !completionPopupOpened()) {
+        if (goToLineOpened() && keyCode == KeyCodes.ESCAPE && !completionPopupOpened()) {
             closeGoToLine(false);
             return true;
         }
-        if (searchOpened && keyCode == KeyCodes.ESCAPE && !completionPopupOpened()) {
+        if (searchOpened() && keyCode == KeyCodes.ESCAPE && !completionPopupOpened()) {
             closeSearch();
             return true;
         }
@@ -2880,14 +2893,13 @@ public class CodeEditor extends TextArea {
     }
 
     @Override
-    protected void renderContent(RenderContext context) {
+    protected void paintContent(DrawScope draw) {
         updateCompletionAnchorIfOpen();
         if (hintPopup.opened()) updateHintAnchor();
-        super.renderContent(context);
-        if (openBar() == null) return;
+        super.paintContent(draw);
+        if (barSlot.get() == null) return;
         RectView b = layoutBounds();
-        new DrawScope(context, transform(), b).rect(b.x(), b.y(), b.width(), openBarHeight(), Paint.fill(searchPanelColor));
-        renderChildren(context);
+        draw.rect(b.x(), b.y(), b.width(), openBarHeight(), Paint.fill(searchPanelColor));
     }
 
     @Override
@@ -2908,7 +2920,7 @@ public class CodeEditor extends TextArea {
         try {
             renderCurrentLine(draw);
             renderDiagnosticRows(draw);
-            if (searchOpened) renderMatches(draw);
+            if (searchOpened()) renderMatches(draw);
             else renderOccurrences(draw);
             renderBracketMatch(draw);
             if (lineNumbersVisible) renderLineNumbers(draw);
@@ -3002,6 +3014,12 @@ public class CodeEditor extends TextArea {
     }
 
     @Override
+    protected void textMetricsChanged() {
+        super.textMetricsChanged();
+        if (lineTokens != null) lineTokens.clearStyledText();
+    }
+
+    @Override
     protected void applyTheme() {
         super.applyTheme();
         CodeTheme theme = CodeTheme.DARK;
@@ -3039,7 +3057,7 @@ public class CodeEditor extends TextArea {
             lineTokens.clearStyledText();
         }
         if (entry.richText == null) entry.richText = styledLine(lineText(line), entry.tokens);
-        TextEngine.drawInline(draw, entry.richText, x, y, width, height, Paint.fill(WHITE));
+        TextEngine.drawInline(draw, entry.richText, x, y, width, height, textStyle.fill(WHITE));
     }
 
     @Override
@@ -3086,13 +3104,14 @@ public class CodeEditor extends TextArea {
     @Override
     public void tick(FrameContext frame) {
         super.tick(frame);
+        barSlot.tick(frame);
         ValidationResult ready = pendingValidation.getAndSet(null);
         if (ready != null) applyValidation(ready);
         float delta = frame == null ? 1.0f / 60.0f : frame.deltaSeconds();
         if (!Float.isFinite(delta) || delta <= 0.0f) delta = 1.0f / 60.0f;
         tickHint(delta);
         if (!collapsed.isEmpty()) revealLine(editorModel().lines().lineOf(cursorIndex()));
-        if (searchOpened) updateSearchStatus();
+        if (searchOpened()) updateSearchStatus();
         if (focused() && reportedCaret != cursorIndex()) {
             reportedCaret = cursorIndex();
             if (caretListener != null) caretListener.accept(reportedCaret);
@@ -3174,19 +3193,18 @@ public class CodeEditor extends TextArea {
      */
     private RichText styledLine(String lineText, CodeToken[] tokens) {
         FontFace font = fontFace();
-        float size = fontSize();
         List<TextRun> runs = new ArrayList<>(tokens.length * 2 + 1);
         int position = 0;
         for (CodeToken token : tokens) {
             if (token.startIndex() > position) {
-                runs.add(new TextRun(drawnText(lineText.substring(position, token.startIndex())), font, size, textColor()));
+                runs.add(textStyle.run(drawnText(lineText.substring(position, token.startIndex())), font, textColor()));
             }
             ColorView color = tokenColor(token.style());
-            runs.add(new TextRun(drawnText(lineText.substring(token.startIndex(), token.endIndex())), font, size, color));
+            runs.add(textStyle.run(drawnText(lineText.substring(token.startIndex(), token.endIndex())), font, color));
             position = token.endIndex();
         }
         if (position < lineText.length()) {
-            runs.add(new TextRun(drawnText(lineText.substring(position)), font, size, textColor()));
+            runs.add(textStyle.run(drawnText(lineText.substring(position)), font, textColor()));
         }
         return new RichText(runs);
     }

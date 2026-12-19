@@ -96,9 +96,9 @@ public final class AnchorLayer {
         }
         AnchorWidget anchor = new AnchorWidget(normalizedId, worldX, worldY, widget);
         anchor.owner(this);
+        owner.attachAnchor(anchor);
         anchors.add(anchor);
         snapshotDirty = true;
-        owner.attachAnchor(anchor);
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return anchor;
     }

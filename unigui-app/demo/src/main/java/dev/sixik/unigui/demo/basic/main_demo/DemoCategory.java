@@ -391,7 +391,7 @@ abstract class DemoCategory {
         Label sectionTitle = label(title, UniGuiDemo.GalleryTemplate.color(255, 255, 255));
         sectionTitle.font(null, 14.0f);
         section.addChild(sectionTitle);
-        Label hint = label(description, UniGuiDemo.GalleryTemplate.TEXT_MUTED);
+        Label hint = label(description, UniGuiDemo.GalleryTemplate.TEXT_MUTED).wrap(true);
         hint.layout(style -> style.widthPercent(100.0f));
         section.addChild(hint);
 

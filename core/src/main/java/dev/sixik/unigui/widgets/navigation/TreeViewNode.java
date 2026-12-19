@@ -5,7 +5,6 @@ import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.TextureHandle;
 import dev.sixik.unigui.api.text.RichText;
-import dev.sixik.unigui.widgets.interaction.Button;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 import java.util.Collections;
@@ -48,7 +47,7 @@ public final class TreeViewNode {
     private TextureHandle icon;
     private IconDraw iconDraw;
     private boolean iconSuppressed;
-    private Button rowButton;
+    private TreeView.TreeRowButton rowButton;
 
     @AiDoc(summary = "Constructs an empty TreeViewNode with empty label.")
     @WikiMethod(summary = "<key:tree.view.node.method.ctorDefault>")
@@ -366,7 +365,7 @@ public final class TreeViewNode {
     @AiDoc(summary = "Returns the button widget rendering this node row, or null if not currently visible.")
     @WikiMethod(summary = "<key:tree.view.node.method.rowButton>")
     @WikiReturn("<key:tree.view.node.return.rowButton>")
-    public dev.sixik.unigui.widgets.interaction.Button rowButton() {
+    public TreeView.TreeRowButton rowButton() {
         return rowButton;
     }
 
@@ -485,7 +484,7 @@ public final class TreeViewNode {
         return parent;
     }
 
-    void rowButtonInternal(Button rowButton) {
+    void rowButtonInternal(TreeView.TreeRowButton rowButton) {
         this.rowButton = rowButton;
     }
 

@@ -562,7 +562,7 @@ public final class ContextMenu extends Box implements OverlayHostAware {
             RectView hostBounds
     ) {
         if (!open || visibility() == Visibility.COLLAPSED) {
-            mutableLayoutBounds().set(hostBounds.x(), hostBounds.y(), 0.0f, 0.0f);
+            commitLayoutBounds(hostBounds.x(), hostBounds.y(), 0.0f, 0.0f);
             return;
         }
         float width = desiredSize().width();
@@ -573,7 +573,7 @@ public final class ContextMenu extends Box implements OverlayHostAware {
                 Math.min(preferredX, hostBounds.x() + Math.max(0.0f, hostBounds.width() - width)));
         float placedY = Math.max(hostBounds.y(),
                 Math.min(preferredY, hostBounds.y() + Math.max(0.0f, hostBounds.height() - height)));
-        mutableLayoutBounds().set(placedX, placedY, width, height);
+        commitLayoutBounds(placedX, placedY, width, height);
         itemsHost.arrange(new MutableRect(
                 placedX + padding.left(),
                 placedY + padding.top(),

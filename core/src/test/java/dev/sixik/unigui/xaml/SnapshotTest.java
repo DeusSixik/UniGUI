@@ -102,10 +102,6 @@ final class SnapshotTest {
         }
 
         @Override
-        public void render(dev.sixik.unigui.api.render.RenderContext context) {
-        }
-
-        @Override
         public void handle(dev.sixik.unigui.api.event.Event event) {
         }
     }

@@ -8,7 +8,6 @@ import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.layout.flex.FlexSolver;
 import dev.sixik.unigui.impl.layout.flex.FlexStyleView;
 import dev.sixik.unigui.impl.layout.flex.FlexStyleViews;
-import dev.sixik.unigui.impl.widget.WidgetBase;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 import java.util.List;
@@ -115,9 +114,7 @@ public final class FlexLayoutEngine {
             if (!participates(child)) {
                 continue;
             }
-            LayoutStyle style = child instanceof WidgetBase base
-                    ? base.layoutStyle()
-                    : LayoutStyleLegacyAdapter.fromConstraints(child.layoutConstraints());
+            LayoutStyle style = child.layoutStyle();
             FlexSolver.IntrinsicContent intrinsic = null;
             if (FlexSolver.needsIntrinsicContent(FlexStyleViews.of(style), row)) {
                 LayoutSize maxContent = child.maxContentSize(childContext);

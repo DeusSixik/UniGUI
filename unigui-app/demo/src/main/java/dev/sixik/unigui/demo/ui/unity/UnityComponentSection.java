@@ -10,7 +10,7 @@ import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.api.widget.render.WidgetRender;
 import dev.sixik.unigui.editorkit.InspectorComponent;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.display.CanvasWidget;
 import dev.sixik.unigui.widgets.feedback.ContextMenu;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
@@ -150,7 +150,7 @@ public class UnityComponentSection extends InspectorComponent {
     private static Button tool(BiConsumer<DrawScope, Button> icon) {
         Button button = new Button();
         button.themeEnabled(false);
-        button.boxVisualEnabled(false);
+        button.backgroundVisible(false).borderVisible(false);
         button.focusRingVisible(false);
         button.focusable(false);
         button.layout(style -> style.size(16, 16).flexShrink(0));
@@ -387,7 +387,7 @@ public class UnityComponentSection extends InspectorComponent {
     public void removeSelf() {
         if (contextMenu != null) contextMenu.close();
         if (helpTooltip != null && overlayLayer != null) overlayLayer.removeOverlay(helpTooltip);
-        if (parent() instanceof PanelWidget panel) {
+        if (parent() instanceof ChildContainer panel) {
             panel.removeChild(this);
             panel.applyQueuedMutations();
         }

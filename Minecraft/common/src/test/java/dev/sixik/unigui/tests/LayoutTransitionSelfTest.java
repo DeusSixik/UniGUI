@@ -4,7 +4,6 @@ import dev.sixik.unigui.api.animation.AnimationEasing;
 import dev.sixik.unigui.api.animation.LayoutTransitionAnimation;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableRect;
-import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 
 /**
@@ -113,8 +112,5 @@ public final class LayoutTransitionSelfTest {
             setDesiredSize(0.0f, 0.0f);
         }
 
-        @Override
-        public void render(RenderContext context) {
-        }
     }
 }

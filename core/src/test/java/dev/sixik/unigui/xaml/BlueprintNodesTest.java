@@ -1,7 +1,7 @@
 package dev.sixik.unigui.xaml;
 
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.interaction.Button;
 import dev.sixik.unigui.xaml.component.Args;
@@ -489,7 +489,7 @@ final class BlueprintNodesTest {
         var shown = preview.show(session.document());
         assertTrue(shown.shown(), shown.message());
         Widget root = preview.host().orElseThrow();
-        PanelWidget cards = (PanelWidget) Xaml.find(root, "cards").orElseThrow();
+        ChildContainer cards = (ChildContainer) Xaml.find(root, "cards").orElseThrow();
         assertEquals(2, cards.children().size());
         Button second = (Button) Xaml.find(cards.children().get(1), "buy").orElseThrow();
         assertEquals("Shield", second.text());
@@ -516,7 +516,7 @@ final class BlueprintNodesTest {
         try (var installed = project.install().requireClean()) {
             assertEquals(List.of(), installed.problems());
             Widget root = Xaml.loadScreen(project.text("screens/Shop.xaml").orElseThrow()).root();
-            assertEquals(2, ((PanelWidget) Xaml.find(root, "cards").orElseThrow()).children().size());
+            assertEquals(2, ((ChildContainer) Xaml.find(root, "cards").orElseThrow()).children().size());
         }
     }
 }

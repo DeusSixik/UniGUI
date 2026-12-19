@@ -5,6 +5,7 @@
 - [ ] Rework the library's base visual style to look more modern
 
 # Widgets API
+- [ ] Split widget behavior, painting and child ownership, and fix style resolution. See the [API audit](docs/widget-api-audit/README.md) and [migration plan](docs/widget-api-plan.md).
 - [ ] Add Signal support for widgets
 - [ ] In-world widget rendering
 - [ ] 3D widget rendering (like [Noesis GUI](https://www.noesisengine.com/xamltoy/8ab948fb3b5a3edaaee5bb6cd7017a8b))

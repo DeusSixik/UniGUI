@@ -4,11 +4,11 @@ import dev.sixik.unigui.api.animation.TransitionSpec;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.event.*;
-import dev.sixik.unigui.api.input.KeyCodes;
+import dev.sixik.unigui.api.math.ColorView;
+import dev.sixik.unigui.api.layout.EdgeInsets;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.style.*;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.Visibility;
@@ -46,7 +46,7 @@ import java.util.Objects;
 @WikiLink(label = "RadioGroup", target = "page:radio-group")
 @WikiLink(label = "Checkbox", target = "page:checkbox")
 @XamlWidget("RadioButton")
-public class RadioButton extends Button {
+public class RadioButton extends ButtonBase<RadioButton> {
     /**
      * Style type id для StylePack selector/binding.
      */
@@ -56,13 +56,13 @@ public class RadioButton extends Button {
     private static final float INNER_SIZE = 6.0f;
     private static final float TEXT_GAP = 4.0f;
     private static final Object SELECTION_PROGRESS_ANIMATION_KEY = new Object();
-    private final MutableColor checkedColor = new MutableColor(0.30f, 0.62f, 0.95f, 1.0f);
+    private final StateColor checkedColor = new StateColor(this, 0.30f, 0.62f, 0.95f, 1.0f);
     private String value;
     private RadioGroup group;
     private boolean checked;
-    private float outerSize = OUTER_SIZE;
-    private float innerSize = INNER_SIZE;
-    private float textGap = TEXT_GAP;
+    private Float outerSize;
+    private Float innerSize;
+    private Float textGap;
     private boolean labelLeft;
     private float selectionProgress;
     private TransitionSpec selectionAnimation = TransitionSpec.of(DEFAULT_SELECTION_ANIMATION_SECONDS);
@@ -77,8 +77,8 @@ public class RadioButton extends Button {
     public RadioButton(String text, String value) {
         super(text);
         this.value = normalize(value);
+        textPadding(0, 0);
         applyComponentStyleDefaults(WidgetStyles.CheckedControls.RADIO_BUTTON);
-        checkedColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         onClick(event -> checked(true));
     }
 
@@ -89,8 +89,8 @@ public class RadioButton extends Button {
     public RadioButton(RichText text, String value) {
         super(text);
         this.value = normalize(value);
+        textPadding(0, 0);
         applyComponentStyleDefaults(WidgetStyles.CheckedControls.RADIO_BUTTON);
-        checkedColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         onClick(event -> checked(true));
     }
 
@@ -145,40 +145,40 @@ public class RadioButton extends Button {
     }
 
     public float outerSize() {
-        return outerSize;
+        return outerSize == null ? OUTER_SIZE : outerSize;
     }
 
     @XamlProperty(value = "outerSize", category = "Layout", defaultValue = "12", description = "Outer radio circle size in UI pixels.")
     public RadioButton outerSize(float outerSize) {
         float normalized = positiveOr(outerSize, OUTER_SIZE);
-        if (this.outerSize == normalized) return this;
+        if (this.outerSize != null && this.outerSize == normalized) return this;
         this.outerSize = normalized;
-        if (innerSize > normalized) innerSize = normalized;
+        if (innerSize != null && innerSize > normalized) innerSize = normalized;
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
     }
 
     public float innerSize() {
-        return innerSize;
+        return Math.min(outerSize(), innerSize == null ? INNER_SIZE : innerSize);
     }
 
     @XamlProperty(value = "innerSize", category = "Layout", defaultValue = "6", description = "Inner selected dot size in UI pixels.")
     public RadioButton innerSize(float innerSize) {
-        float normalized = Math.min(positiveOr(innerSize, INNER_SIZE), outerSize);
-        if (this.innerSize == normalized) return this;
+        float normalized = Math.min(positiveOr(innerSize, INNER_SIZE), outerSize());
+        if (this.innerSize != null && this.innerSize == normalized) return this;
         this.innerSize = normalized;
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
     }
 
     public float textGap() {
-        return textGap;
+        return textGap == null ? TEXT_GAP : textGap;
     }
 
     @XamlProperty(value = "textGap", category = "Layout", defaultValue = "4", description = "Gap between radio mark and label text.")
     public RadioButton textGap(float textGap) {
         float normalized = Float.isFinite(textGap) ? Math.max(0.0f, textGap) : TEXT_GAP;
-        if (this.textGap == normalized) return this;
+        if (this.textGap != null && this.textGap == normalized) return this;
         this.textGap = normalized;
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
@@ -231,7 +231,7 @@ public class RadioButton extends Button {
     }
 
     public MutableColor checkedColor() {
-        return checkedColor;
+        return checkedColor.value;
     }
 
     public EventSubscription onCheckedChanged(EventListener<? super CheckedChangedEvent> listener) {
@@ -246,56 +246,42 @@ public class RadioButton extends Button {
         }
         float styledOuterSize = radioOuterSize();
         float styledTextGap = radioTextGap();
-        boolean hasText = !text().isEmpty();
-        float textWidth = hasText ? styledTextGap + TextEngine.measureLineWidth(richText()) : 0.0f;
-        float textHeight = hasText ? TextEngine.measureTextHeight(richText()) : 0.0f;
-        setDesiredSize(resolveDesiredSize(context, styledOuterSize + textWidth, Math.max(styledOuterSize, textHeight)));
-    }
-
-    @Override
-    public void handle(Event event) {
-        super.handle(event);
-        if (event.isCancelled()) return;
-        if (event instanceof KeyPressedEvent key
-                && key.phase() == EventPhase.TARGET
-                && isFocused()
-                && (key.keyCode() == KeyCodes.SPACE
-                || key.keyCode() == KeyCodes.ENTER
-                || key.keyCode() == KeyCodes.KEYPAD_ENTER)) {
-            checked(true);
-            event.cancel();
-        }
+        RichText label = renderedRichText();
+        boolean hasText = !label.isEmpty();
+        float textWidth = hasText ? styledTextGap + TextEngine.measureLineWidth(label) : 0.0f;
+        float textHeight = hasText ? TextEngine.measureTextHeight(label) : 0.0f;
+        measurePaddedContent(context, styledOuterSize + textWidth, Math.max(styledOuterSize, textHeight));
     }
 
     @Override
     protected void applyTheme() {
         super.applyTheme();
-        checkedColor.set(styleValue(StyleKeys.ACCENT_COLOR, WidgetState.CHECKED, checkedColor));
+        checkedColor.resolve(styleValue(StyleKeys.ACCENT_COLOR, styleState().and(WidgetState.CHECKED), null));
     }
 
     @Override
     protected WidgetState styleState() {
-        if (!enabled()) return super.styleState();
-        if (pressed()) return WidgetState.PRESSED;
-        return checked ? WidgetState.CHECKED : super.styleState();
+        WidgetState state = super.styleState();
+        if (checked) state = state.and(WidgetState.CHECKED);
+        return state;
     }
 
     @Override
-    protected void renderContent(RenderContext context) {
-        applyTheme();
-        DrawScope draw = new DrawScope(context, transform(), layoutBounds());
-        float x = layoutBounds().x();
-        float y = layoutBounds().y();
-        float width = layoutBounds().width();
-        float height = layoutBounds().height();
+    protected void paintContent(DrawScope draw) {
+        EdgeInsets padding = layoutStyle().padding();
+        float x = layoutBounds().x() + padding.left() + textPaddingX();
+        float y = layoutBounds().y() + padding.top() + textPaddingY();
+        float width = Math.max(0, layoutBounds().width() - padding.horizontal() - 2 * textPaddingX());
+        float height = Math.max(0, layoutBounds().height() - padding.vertical() - 2 * textPaddingY());
         float outerSize = radioOuterSize();
         float innerSize = radioInnerSize();
         float textGap = radioTextGap();
-        boolean hasText = richText() != null && !richText().isEmpty();
+        RichText label = preparedLabel();
+        boolean hasText = !label.isEmpty();
 
         float labelGap = hasText ? Math.max(0.0f, textGap) : 0.0f;
-        float textWidth = hasText ? TextEngine.measureLineWidth(draw.context(), richText()) : 0.0f;
-        float textHeight = hasText ? TextEngine.measureTextHeight(draw.context(), richText()) : 0.0f;
+        float textWidth = hasText ? TextEngine.measureLineWidth(draw.context(), label) : 0.0f;
+        float textHeight = hasText ? TextEngine.measureTextHeight(draw.context(), label) : 0.0f;
         float labelWidth = hasText
                 ? Math.min(Math.max(0.0f, textWidth), Math.max(0.0f, width - outerSize - labelGap))
                 : 0.0f;
@@ -303,29 +289,18 @@ public class RadioButton extends Button {
         float indicatorY = y + Math.max(0.0f, height - outerSize) * 0.5f;
 
         renderRadioIndicator(draw, indicatorX, indicatorY, outerSize, innerSize, selectionProgress,
-                (checked ? checkedColor : borderColor()).copy(), checkedColor);
+                checked ? checkedColor.value : borderColor(), checkedColor.value);
 
         if (hasText) {
-            float contentX;
-            float contentWidth;
+            float contentX = labelLeft ? x : x + outerSize + labelGap;
+            float contentWidth = labelLeft ? labelWidth : Math.max(0.0f, width - outerSize - labelGap);
             float drawHeight = Math.min(Math.max(0.0f, height), Math.max(0.0f, textHeight));
-            float drawY;
-            if (labelLeft) {
-                contentX = x;
-                contentWidth = labelWidth;
-                drawY = y + Math.max(0.0f, height - drawHeight) * 0.5f;
-            } else {
-                contentX = x + outerSize + textGap;
-                contentWidth = Math.max(0.0f, width - outerSize - textGap);
-                float indicatorCenterY = indicatorY + outerSize * 0.5f;
-                drawY = indicatorCenterY - drawHeight * 0.5f + 1.0f;
-            }
+            float drawY = y + Math.max(0.0f, height - drawHeight) * 0.5f;
             if (contentWidth > 0.0f && drawHeight > 0.0f) {
-                renderLabel(draw, richText(), contentX, y, contentWidth, height,
-                        contentX, drawY, contentWidth, drawHeight, textColor());
+                renderLabel(draw, label, contentX, y, contentWidth, height,
+                        contentX, drawY, contentWidth, drawHeight);
             }
         }
-        renderChildren(context);
     }
 
     @Override
@@ -333,16 +308,24 @@ public class RadioButton extends Button {
         return WidgetRole.RADIO_BUTTON;
     }
 
+    @Override
+    protected <S> S instanceStyleValue(StyleKey<S> key, WidgetState state) {
+        if (StyleKeys.RADIO_OUTER_SIZE.equals(key)) return key.type().cast(outerSize);
+        if (StyleKeys.RADIO_INNER_SIZE.equals(key)) return key.type().cast(innerSize);
+        if (StyleKeys.RADIO_TEXT_GAP.equals(key)) return key.type().cast(textGap);
+        return super.instanceStyleValue(key, state);
+    }
+
     private float radioOuterSize() {
-        return Math.max(1.0f, styleValue(StyleKeys.RADIO_OUTER_SIZE, outerSize));
+        return Math.max(1.0f, styleValue(StyleKeys.RADIO_OUTER_SIZE, OUTER_SIZE));
     }
 
     private float radioInnerSize() {
-        return Math.min(radioOuterSize(), Math.max(0.0f, styleValue(StyleKeys.RADIO_INNER_SIZE, innerSize)));
+        return Math.min(radioOuterSize(), Math.max(0.0f, styleValue(StyleKeys.RADIO_INNER_SIZE, INNER_SIZE)));
     }
 
     private float radioTextGap() {
-        return Math.max(0.0f, styleValue(StyleKeys.RADIO_TEXT_GAP, textGap));
+        return Math.max(0.0f, styleValue(StyleKeys.RADIO_TEXT_GAP, TEXT_GAP));
     }
 
     void setGroupInternal(RadioGroup group) {
@@ -372,7 +355,7 @@ public class RadioButton extends Button {
         boolean oldValue = this.checked;
         this.checked = checked;
         animateSelectionProgress(checked);
-        invalidate(InvalidationFlags.VISUAL);
+        invalidateStyleState();
         if (emitChange) {
             emit(new CheckedChangedEvent(this, oldValue, checked));
         }
@@ -394,8 +377,27 @@ public class RadioButton extends Button {
         invalidate(InvalidationFlags.VISUAL);
     }
 
-    private boolean isFocused() {
-        return uiContext() != null && uiContext().focusManager().isFocused(this);
+    /**
+     * Рисует круглый indicator radio button.
+     *
+     * @param draw           draw scope
+     * @param x              X индикатора
+     * @param y              Y индикатора
+     * @param size           размер индикатора
+     * @param innerSize      размер внутренней точки
+     * @param progress       прогресс выбора от 0 до 1
+     * @param borderColor    цвет кольца
+     * @param indicatorColor цвет точки
+     */
+    private static void renderRadioIndicator(DrawScope draw, float x, float y, float size, float innerSize,
+                                               float progress, ColorView borderColor, ColorView indicatorColor) {
+        if (draw == null || size <= 0.0f) return;
+        draw.circleStroke(x, y, size, size, borderColor, 1.0f);
+        float normalizedProgress = Math.max(0.0f, Math.min(1.0f, progress));
+        if (normalizedProgress <= 0.0f || innerSize <= 0.0f) return;
+        float inner = innerSize * normalizedProgress;
+        float offset = Math.max(0.0f, (size - inner) * 0.5f);
+        draw.circleFilled(x + offset, y + offset, inner, inner, indicatorColor);
     }
 
     /**

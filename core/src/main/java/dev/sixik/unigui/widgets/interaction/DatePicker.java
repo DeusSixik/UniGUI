@@ -9,17 +9,18 @@ import dev.sixik.unigui.api.layout.EdgeInsets;
 import dev.sixik.unigui.api.layout.LayoutConstraints;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableColor;
+import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.text.RichText;
+import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.api.widget.render.WidgetRender;
 import dev.sixik.unigui.impl.text.TextEngine;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.ControlMetrics;
 import dev.sixik.unigui.widgets.containers.HBox;
-import dev.sixik.unigui.widgets.containers.LinearBox;
+import dev.sixik.unigui.widgets.containers.LinearLayout;
 import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.containers.WrapPanel;
 import dev.sixik.unigui.widgets.core.Orientation;
@@ -62,7 +63,7 @@ import java.util.List;
         title = "<key:date.picker.example.basic.title>",
         code = "<key:date.picker.example.basic.code>",
         order = 10)
-public final class DatePicker extends LinearBox {
+public final class DatePicker extends LinearLayout<DatePicker> {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.DATE_PICKER;
 
     private static final float CALENDAR_WIDTH = 184.0f;
@@ -83,16 +84,11 @@ public final class DatePicker extends LinearBox {
                 Alignment.CENTER, Alignment.CENTER);
     });
 
-    private final Button previous = new Button("<");
     private final DateField field = new DateField();
-    private final Button next = new Button(">");
-    private final Button calendarButton = new Button("v");
     private final Popup popup = new Popup();
     private final VBox calendarPanel = new VBox();
-    private final HBox calendarHeader = new HBox();
-    private final Button previousMonth = new Button("<");
-    private final CenteredText monthLabel = new CenteredText("", Part.MONTH_LABEL);
-    private final Button nextMonth = new Button(">");
+    private CalendarLabelRenderer labelRenderer;
+    private final CenteredText monthLabel = new CenteredText(Part.MONTH, "");
     private final WrapPanel daysPanel = new WrapPanel();
     private OverlayLayer explicitOverlayLayer;
     private OverlayLayer attachedOverlayLayer;
@@ -102,8 +98,12 @@ public final class DatePicker extends LinearBox {
 
     public DatePicker() {
         super(Orientation.HORIZONTAL);
+        themeEnabled(true);
         spacing(3.0f);
 
+        Button previous = new Button("<");
+        Button next = new Button(">");
+        Button calendarButton = new Button("v");
         previous.layout(style -> style.size(ControlMetrics.CONTROL_HEIGHT, ControlMetrics.CONTROL_HEIGHT).flexGrow(0).flexShrink(0.0f));
         field.layout(style -> style.size(92.0f, ControlMetrics.CONTROL_HEIGHT).flexGrow(0).flexShrink(0.0f));
         next.layout(style -> style.size(ControlMetrics.CONTROL_HEIGHT, ControlMetrics.CONTROL_HEIGHT).flexGrow(0).flexShrink(0.0f));
@@ -114,10 +114,10 @@ public final class DatePicker extends LinearBox {
         next.textPaddingX(COMPACT_BUTTON_PADDING_X);
         calendarButton.textPaddingX(COMPACT_BUTTON_PADDING_X);
 
-        addChild(previous);
-        addChild(field);
-        addChild(next);
-        addChild(calendarButton);
+        addPart(previous);
+        addPart(field);
+        addPart(next);
+        addPart(calendarButton);
 
         previous.onClick(event -> setValue(value.minusDays(1L), true, true));
         next.onClick(event -> setValue(value.plusDays(1L), true, true));
@@ -175,13 +175,6 @@ public final class DatePicker extends LinearBox {
         return popup;
     }
 
-    @Override
-    public DatePicker renderer(WidgetRender renderer) {
-        super.renderer(renderer);
-        calendarPanel.invalidate(InvalidationFlags.VISUAL);
-        return this;
-    }
-
     @WikiMethod(
             title = "<key:date.picker.method.on_date_changed.title>",
             summary = "<key:date.picker.method.on_date_changed.summary>")
@@ -213,6 +206,27 @@ public final class DatePicker extends LinearBox {
         syncPopupAttachment();
     }
 
+    @Override
+    public DatePicker enabled(boolean enabled) {
+        super.enabled(enabled);
+        if (!enabled) popup.close();
+        return this;
+    }
+
+    @Override
+    public DatePicker visibility(Visibility visibility) {
+        super.visibility(visibility);
+        if (!visible()) popup.close();
+        return this;
+    }
+
+    @Override
+    public void dispose() {
+        detachPopup();
+        popup.dispose();
+        super.dispose();
+    }
+
     private void togglePopup() {
         syncPopupAttachment();
         if (attachedOverlayLayer == null) return;
@@ -228,11 +242,12 @@ public final class DatePicker extends LinearBox {
         if (attachedOverlayLayer == target) return;
         detachPopup();
         attachedOverlayLayer = target;
-        attachedOverlayLayer.addOverlay(popup);
+        attachedOverlayLayer.addTransientOverlay(popup);
     }
 
     private void detachPopup() {
         if (attachedOverlayLayer != null) {
+            popup.close();
             attachedOverlayLayer.removeOverlay(popup);
             attachedOverlayLayer = null;
         }
@@ -309,17 +324,32 @@ public final class DatePicker extends LinearBox {
         return event;
     }
 
-    private boolean renderLabelCustom(DrawScope draw) {
-        WidgetRender custom = customRender();
-        if (custom == null) return false;
-        custom.render(draw, this);
-        return true;
+    public enum Part { MONTH, WEEKDAY }
+
+    @FunctionalInterface
+    public interface CalendarLabelRenderer {
+        void render(DrawScope draw, DatePicker picker, Part part, String text, RectView bounds);
+    }
+
+    /** Draws only the month and weekday captions inside the popup. */
+    public DatePicker labelRenderer(CalendarLabelRenderer renderer) {
+        if (labelRenderer == renderer) return this;
+        labelRenderer = renderer;
+        for (Widget group : calendarPanel.children()) {
+            for (Widget label : group.children()) {
+                if (label instanceof CenteredText) label.invalidate(InvalidationFlags.VISUAL);
+            }
+        }
+        popup.invalidate(InvalidationFlags.VISUAL);
+        return this;
     }
 
     private void buildCalendarPanel() {
         calendarPanel.spacing(4.0f);
         calendarPanel.layout(style -> style.size(CALENDAR_WIDTH, CALENDAR_PANEL_HEIGHT).flexGrow(0).flexShrink(0.0f));
 
+        Button previousMonth = new Button("<");
+        Button nextMonth = new Button(">");
         previousMonth.layout(style -> style.size(24.0f, 20.0f).flexGrow(0).flexShrink(0.0f));
         nextMonth.layout(style -> style.size(24.0f, 20.0f).flexGrow(0).flexShrink(0.0f));
         monthLabel.layout(style -> style.size(LayoutConstraints.AUTO, 20.0f).flexGrow(1).flexShrink(1.0f));
@@ -332,6 +362,7 @@ public final class DatePicker extends LinearBox {
             rebuildCalendar();
         });
 
+        HBox calendarHeader = new HBox();
         calendarHeader.spacing(4.0f);
         calendarHeader.layout(style -> style.flexGrow(0).flexShrink(0.0f));
         calendarHeader.addChild(previousMonth);
@@ -342,7 +373,7 @@ public final class DatePicker extends LinearBox {
         week.spacing(2.0f);
         week.layout(style -> style.flexGrow(0).flexShrink(0.0f));
         for (String day : List.of("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su")) {
-            CenteredText label = new CenteredText(day, Part.WEEKDAY_LABEL);
+            CenteredText label = new CenteredText(Part.WEEKDAY, day);
             label.layout(style -> style.size(DAY_CELL_WIDTH, 14.0f).flexGrow(0).flexShrink(0.0f));
             week.addChild(label);
         }
@@ -381,12 +412,6 @@ public final class DatePicker extends LinearBox {
             daysPanel.addChild(button);
         }
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
-    }
-
-    public enum Part {
-        LABEL,
-        MONTH_LABEL,
-        WEEKDAY_LABEL
     }
 
     private final class DateField extends TextField {
@@ -478,12 +503,13 @@ public final class DatePicker extends LinearBox {
 
     private final class CenteredText extends WidgetBase {
         private final MutableColor color = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
-        private final Part part;
         private String text;
 
-        private CenteredText(String text, Part part) {
+        private final Part part;
+
+        private CenteredText(Part part, String text) {
+            this.part = part;
             this.text = text == null ? "" : text;
-            this.part = part == null ? Part.LABEL : part;
             color.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         }
 
@@ -496,7 +522,7 @@ public final class DatePicker extends LinearBox {
 
         @Override
         public void measure(LayoutContext context) {
-            if (visibility() == dev.sixik.unigui.api.widget.Visibility.COLLAPSED) {
+            if (visibility() == Visibility.COLLAPSED) {
                 setDesiredSize(0.0f, 0.0f);
                 return;
             }
@@ -506,15 +532,12 @@ public final class DatePicker extends LinearBox {
         }
 
         @Override
-        public void render(RenderContext context) {
+        protected void paintContent(DrawScope draw) {
+            if (labelRenderer != null) {
+                labelRenderer.render(draw, DatePicker.this, part, text, layoutBounds());
+                return;
+            }
             if (text.isEmpty()) return;
-            DrawScope draw = new DrawScope(context, transform(), layoutBounds());
-            if (renderCustomVisual(draw)) {
-                return;
-            }
-            if (DatePicker.this.renderLabelCustom(draw)) {
-                return;
-            }
             TextEngine.draw(draw.context(), RichText.resolve(text),
                     layoutBounds().x(), layoutBounds().y(), layoutBounds().width(), layoutBounds().height(),
                     Paint.fill(color), draw.transform(),

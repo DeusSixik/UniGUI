@@ -227,7 +227,7 @@ public class PageView extends PanelWidget {
 
     @Override
     public void arrange(RectView bounds) {
-        mutableLayoutBounds().set(bounds);
+        commitLayoutBounds(bounds);
         hasArrangedBounds = bounds != null && bounds.width() > 0.0f && bounds.height() > 0.0f;
         if (visibility() == Visibility.COLLAPSED) return;
         applyQueuedMutations();

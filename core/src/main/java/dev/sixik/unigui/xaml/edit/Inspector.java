@@ -1,5 +1,6 @@
 package dev.sixik.unigui.xaml.edit;
 
+import dev.sixik.unigui.widgets.data.VirtualListView;
 import dev.sixik.unigui.xaml.UiNode;
 import dev.sixik.unigui.xaml.UiProperty;
 import dev.sixik.unigui.xaml.UiValue;
@@ -7,6 +8,8 @@ import dev.sixik.unigui.xaml.format.MarkupExtensions;
 import dev.sixik.unigui.xaml.schema.*;
 
 import java.util.*;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 /**
  * Модель панели свойств: что показать для выбранного узла.
@@ -16,7 +19,7 @@ import java.util.*;
  */
 public final class Inspector {
     private static final List<String> CATEGORY_ORDER =
-            List.of("Common", "Layout", "Appearance", "Content", "Behavior", "Assets");
+            List.of("Common", "Layout", "Parent slot", "Container", "Appearance", "Content", "Behavior", "Assets", "Inactive layout");
     private static final Set<String> ID_NAMES = Set.of("id", "name", "Name");
 
     private Inspector() {
@@ -30,24 +33,64 @@ public final class Inspector {
      * @return модель панели; для неизвестного типа содержит только {@code unknown}
      */
     public static Inspection inspect(Schema schema, UiNode node) {
+        return inspect(schema, node, null, null);
+    }
+
+    /** Shows the controls applicable in the document and keeps inactive declarations editable. */
+    public static Inspection inspect(EditorSession session, UiNode node) {
+        return inspect(session, node, null);
+    }
+
+    /**
+     * Supplies checks for placement changes that do not edit the document. Discard the checks
+     * when the selection or document changes and rebuild the rows when any check returns true.
+     */
+    public static Inspection inspect(EditorSession session, UiNode node, Consumer<BooleanSupplier> watch) {
+        return inspect(session.schema(), node, LayoutPlacement.find(session, node), watch);
+    }
+
+    /** Reads one named style setter without building the panel or applying a local override. */
+    public static String styleValue(EditorSession session, UiNode node, String name) {
+        if (node.property("Style").isEmpty()) return null;
+        var placement = LayoutPlacement.find(session, node);
+        return placement == null ? null : placement.inherited(name);
+    }
+
+    private static Inspection inspect(Schema schema, UiNode node, LayoutPlacement placement, Consumer<BooleanSupplier> watch) {
         TypeInfo<?> type = schema.type(node.type()).orElse(null);
         if (type == null) {
             return new Inspection(node, false, node.type().qualified(), node.type().qualified(), "Unknown", "",
                     List.of(), List.of(), new ArrayList<>(node.properties()));
         }
-        return build(node, type);
+        return build(node, type, placement, watch);
     }
 
-    private static <T extends dev.sixik.unigui.api.widget.Widget> Inspection build(UiNode node, TypeInfo<T> type) {
+    private static <T extends dev.sixik.unigui.api.widget.Widget> Inspection build(
+            UiNode node, TypeInfo<T> type, LayoutPlacement placement, Consumer<BooleanSupplier> watch) {
         Set<String> described = new java.util.HashSet<>();
         List<PropertyView> properties = new ArrayList<>();
+        Set<String> inactive = placement == null ? Set.of() : inactiveLayout(placement, type, watch);
+        var parent = placement == null || placement.absolute() ? TypeInfo.ContentLayout.OTHER : placement.parent();
+        if (watch != null && placement != null && placement.live() != null && !placement.absolute()) {
+            watch.accept(() -> parent != placement.parent());
+        }
         for (PropertyInfo<? super T, ?> info : type.properties()) {
             described.add(info.name());
             UiProperty current = info.name().equals("id") ? idProperty(node) : attribute(node, info.name());
+            var role = inactive.contains(info.name()) ? TypeInfo.LayoutRole.INACTIVE
+                    : placement == null ? TypeInfo.LayoutRole.GENERAL : type.layoutRoleIn(info, parent);
+            if (role == TypeInfo.LayoutRole.INACTIVE && current == null) continue;
+            String category = switch (role) {
+                case SLOT -> "Parent slot";
+                case CONTAINER -> "Container";
+                case INACTIVE -> "Inactive layout";
+                case GENERAL -> info.category();
+            };
             String text = current == null ? null : MarkupExtensions.write(current.value());
-            properties.add(new PropertyView(info.name(), info.displayName(), info.category(), info.kind(),
+            properties.add(new PropertyView(info.name(), info.displayName(), category, info.kind(),
                     info.defaultValue(), info.description(), text, info.bindable(),
-                    current == null ? null : problem(info, current), options(info)));
+                    current == null ? null : problem(info, current), options(info),
+                    placement == null ? null : placement.inherited(info.name())));
         }
 
         List<SlotView> slots = new ArrayList<>();
@@ -65,7 +108,9 @@ public final class Inspector {
         List<UiProperty> unknown = new ArrayList<>();
         for (UiProperty property : node.properties()) {
             boolean idAlias = property.owner() == null && ID_NAMES.contains(property.name().local());
-            if (idAlias || property.name().local().equals("Resources")) continue;
+            boolean style = property.owner() == null && property.name().namespace().isEmpty()
+                    && property.name().local().equals("Style") && property.form() == UiProperty.Form.ATTRIBUTE;
+            if (idAlias || style || property.name().local().equals("Resources")) continue;
             boolean known = property.owner() == null && property.name().namespace().isEmpty()
                     && described.contains(property.name().local());
             boolean slot = property.value() instanceof UiValue.Elements && described.contains(property.name().local());
@@ -81,6 +126,60 @@ public final class Inspector {
         }
         return new Inspection(node, true, type.name().local(), type.displayName(), type.category(),
                 type.description(), properties, slots, unknown);
+    }
+
+    private static final Set<String> INSETS = Set.of("left", "right", "top", "bottom");
+    private static final Set<String> GRID_ONLY = Set.of("gridCellWidth", "gridCellHeight", "gridColumns", "columnGap");
+
+    private static VirtualListView.ViewMode previewMode(LayoutPlacement placement, String path) {
+        if (path != null && !placement.session().hasPreviewBinding(path, VirtualListView.ViewMode.class)) return null;
+        return placement.session().previewWidget(placement.node()) instanceof VirtualListView list ? list.viewMode() : null;
+    }
+
+    private static boolean fixedColumns(LayoutPlacement placement, String path, boolean fallback) {
+        if (path != null && !placement.session().hasPreviewBinding(path, Integer.class)) return false;
+        return placement.session().previewWidget(placement.node()) instanceof VirtualListView list
+                ? list.configuredGridColumns() > 0 : fallback;
+    }
+
+    private static boolean fixedColumns(LayoutPlacement placement, Consumer<BooleanSupplier> watch) {
+        String path = placement.bindingPath("gridColumns");
+        String text = placement.value(placement.node(), "gridColumns", "0").trim();
+        boolean declared;
+        try {
+            declared = path == null && Integer.parseInt(text) > 0;
+        } catch (NumberFormatException unresolved) {
+            return false;
+        }
+        boolean fixed = fixedColumns(placement, path, declared);
+        if (watch != null) watch.accept(() -> fixed != fixedColumns(placement, path, declared));
+        return fixed;
+    }
+
+    private static Set<String> inactiveLayout(LayoutPlacement placement, TypeInfo<?> type, Consumer<BooleanSupplier> watch) {
+        UiNode node = placement.node();
+        boolean staticPosition = placement.value(node, "position", "").trim().equalsIgnoreCase("static");
+        Set<String> inactive = Set.of();
+        if (VirtualListView.class.isAssignableFrom(type.javaType())) {
+            String mode = placement.value(node, "viewMode", "").trim();
+            // Use the actual widget so OneTime bindings keep the value captured on load.
+            if (mode.startsWith("{") || mode.isEmpty()) {
+                String path = placement.bindingPath("viewMode");
+                var live = previewMode(placement, path);
+                if (watch != null) watch.accept(() -> live != previewMode(placement, path));
+                if (live != null) mode = live.name();
+            }
+            if (mode.isEmpty() && node.property("Style").isEmpty() && node.property("style").isEmpty()
+                    && node.property("class").isEmpty() && node.property("styleClass").isEmpty()) mode = "list";
+            if (mode.equalsIgnoreCase("list")) inactive = GRID_ONLY;
+            else if (mode.equalsIgnoreCase("grid")) inactive = fixedColumns(placement, watch)
+                    ? Set.of("itemHeight", "gridCellWidth") : Set.of("itemHeight");
+        }
+        if (!staticPosition) return inactive;
+        if (inactive.isEmpty()) return INSETS;
+        Set<String> combined = new HashSet<>(INSETS);
+        combined.addAll(inactive);
+        return combined;
     }
 
     /**
@@ -138,12 +237,24 @@ public final class Inspector {
      * @param bindable     {@code true}, если можно привязать к источнику данных
      * @param problem      почему текущее значение некорректно, или {@code null}
      * @param options      допустимые значения для перечислений и логических свойств, иначе пустой список
+     * @param styleValue   значение из именованного стиля до локальной правки или {@code null}
      */
     public record PropertyView(String name, String displayName, String category, ValueKind kind,
                                String defaultValue, String description, String valueText, boolean bindable,
-                               String problem, List<String> options) {
+                               String problem, List<String> options, String styleValue) {
         public PropertyView {
             options = List.copyOf(options);
+        }
+
+        public PropertyView(String name, String displayName, String category, ValueKind kind,
+                            String defaultValue, String description, String valueText, boolean bindable,
+                            String problem, List<String> options) {
+            this(name, displayName, category, kind, defaultValue, description, valueText, bindable, problem, options, null);
+        }
+
+        /** Value shown when the local declaration is removed. */
+        public String fallbackValue() {
+            return styleValue == null ? defaultValue : styleValue;
         }
 
         /**

@@ -101,7 +101,7 @@ public final class StyleAnimationIds {
                 ON_HOVER_EXIT);
 
         /**
-         * Events for value-based controls: Slider, ScrollBar, ProgressBar/NumberField.
+         * Events for value-based controls: Slider, ScrollBar, NumberField.
          */
         public static final List<String> VALUE_CONTROL = List.of(
                 ON_VALUE_CHANGED,
@@ -143,7 +143,6 @@ public final class StyleAnimationIds {
         public static final String TRACK_COLOR = "trackColor";
         public static final String THUMB_COLOR = "thumbColor";
         public static final String VALUE = "value";
-        public static final String PROGRESS = "progress";
 
         public static final String TEXTURE = "texture";
         public static final String TEXTURE_TINT = "textureTint";

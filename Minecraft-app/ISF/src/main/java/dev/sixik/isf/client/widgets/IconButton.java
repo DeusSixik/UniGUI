@@ -1,17 +1,15 @@
 package dev.sixik.isf.client.widgets;
 
-import dev.sixik.unigui.api.math.MutableColor;
-import dev.sixik.unigui.api.render.DrawPoint;
-import dev.sixik.unigui.api.render.RenderContext;
-import dev.sixik.unigui.widgets.interaction.Button;
+import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.widgets.interaction.CompositeButton;
 
-public class IconButton extends Button {
-    @Override
-    protected void renderContent(RenderContext context) {
-        float x = layoutBounds().x();
-        float y = layoutBounds().y();
-        float width = layoutBounds().width();
-        float height = layoutBounds().height();
-        renderChildren(context);
+/** Кнопка каталога с одной иконкой или подписью-заглушкой. */
+public final class IconButton extends CompositeButton {
+    public IconButton() {
+        super("");
+    }
+
+    public void icon(Widget icon) {
+        replacePart(children().isEmpty() ? null : children().get(0), icon);
     }
 }

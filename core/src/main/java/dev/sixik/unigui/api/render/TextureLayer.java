@@ -5,6 +5,7 @@ import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.MutableRect;
 
+import java.util.ArrayList;
 import java.util.Objects;
 
 /**
@@ -37,6 +38,7 @@ public final class TextureLayer {
     private float insetRight;
     private float insetBottom;
     private boolean visible = true;
+    private ArrayList<Runnable> listeners;
 
     /**
      * Creates a layer with a texture and default placement (full UV, stretch, white tint).
@@ -45,6 +47,28 @@ public final class TextureLayer {
      */
     public TextureLayer(TextureHandle texture) {
         this.texture = texture;
+    }
+
+    /** Subscribes an owner to placement, visibility, texture and color changes. */
+    public void addChangeListener(Runnable listener) {
+        Objects.requireNonNull(listener, "listener");
+        if (listeners == null) {
+            listeners = new ArrayList<>(1);
+            source.onChanged(this::changed);
+            tint.onChanged(this::changed);
+        }
+        listeners.add(listener);
+    }
+
+    public void removeChangeListener(Runnable listener) {
+        if (listeners == null || !listeners.remove(listener) || !listeners.isEmpty()) return;
+        listeners = null;
+        source.onChanged(null);
+        tint.onChanged(null);
+    }
+
+    private void changed() {
+        if (listeners != null) listeners.forEach(Runnable::run);
     }
 
     private static boolean sameRect(MutableRect left, MutableRect right) {
@@ -79,7 +103,9 @@ public final class TextureLayer {
      * @return this layer for chained configuration
      */
     public TextureLayer texture(TextureHandle texture) {
+        if (this.texture == texture) return this;
         this.texture = texture;
+        changed();
         return this;
     }
 
@@ -136,7 +162,10 @@ public final class TextureLayer {
      * @return this layer for chained configuration
      */
     public TextureLayer fit(ImageFit fit) {
-        this.fit = fit == null ? ImageFit.STRETCH : fit;
+        ImageFit next = fit == null ? ImageFit.STRETCH : fit;
+        if (this.fit == next) return this;
+        this.fit = next;
+        changed();
         return this;
     }
 
@@ -154,7 +183,10 @@ public final class TextureLayer {
      * @return this layer for chained configuration
      */
     public TextureLayer sliceBorders(SliceBorders borders) {
-        this.sliceBorders = borders == null ? SliceBorders.ZERO : borders;
+        SliceBorders next = borders == null ? SliceBorders.ZERO : borders;
+        if (sliceBorders.equals(next)) return this;
+        sliceBorders = next;
+        changed();
         return this;
     }
 
@@ -204,6 +236,7 @@ public final class TextureLayer {
         insetTop = finite(top);
         insetRight = finite(right);
         insetBottom = finite(bottom);
+        changed();
         return this;
     }
 
@@ -237,7 +270,9 @@ public final class TextureLayer {
      * @return this layer for chained configuration
      */
     public TextureLayer visible(boolean visible) {
+        if (this.visible == visible) return this;
         this.visible = visible;
+        changed();
         return this;
     }
 

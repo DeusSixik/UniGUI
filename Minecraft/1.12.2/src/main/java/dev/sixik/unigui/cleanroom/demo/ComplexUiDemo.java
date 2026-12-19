@@ -10,10 +10,8 @@ import dev.sixik.unigui.api.layout.Overflow;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.render.UiRenderPolicy;
 import dev.sixik.unigui.api.screen.UniScreen;
-import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.core.DefaultUIContext;
 import dev.sixik.unigui.impl.input.MemoryClipboardService;
@@ -432,15 +430,13 @@ public final class ComplexUiDemo {
         }
 
         @Override
-        public void render(RenderContext context) {
-            if (visibility() != Visibility.VISIBLE || context == null) return;
+        protected void paintContent(DrawScope draw) {
             float x = layoutBounds().x();
             float y = layoutBounds().y();
             float width = layoutBounds().width();
             float height = layoutBounds().height();
             if (width <= 0.0f || height <= 0.0f) return;
 
-            DrawScope draw = new DrawScope(context, transform(), layoutBounds());
             draw.roundedRect(x, y, width, height, 3.0f, Paint.fill(color(0.018f, 0.032f, 0.052f, 1.0f)));
             float cellWidth = width / 32.0f;
             float cellHeight = height / 8.0f;

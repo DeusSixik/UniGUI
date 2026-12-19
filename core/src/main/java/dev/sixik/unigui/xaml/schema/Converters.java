@@ -7,8 +7,15 @@ import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.SliceBorders;
 import dev.sixik.unigui.api.render.TextureHandle;
+import dev.sixik.unigui.api.render.TextureGroup;
 import dev.sixik.unigui.api.render.TextureOptions;
 import dev.sixik.unigui.api.render.shaders.ShaderHandle;
+import dev.sixik.unigui.api.render.shaders.ShaderDrawOptions;
+import dev.sixik.unigui.api.render.shaders.ShaderInputs;
+import dev.sixik.unigui.api.render.shaders.ShaderUniforms;
+import dev.sixik.unigui.api.style.StyleKeyRegistry;
+import dev.sixik.unigui.api.style.StyleKeys;
+import dev.sixik.unigui.api.style.StylePropertyDescriptor;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,6 +31,33 @@ import java.util.concurrent.ConcurrentMap;
  * разрешаются через явный {@link LoadContext}, а не через {@code ThreadLocal}.</p>
  */
 public final class Converters {
+    private static final class SurfaceValues {
+        private static final StyleKeyRegistry KEYS = StyleKeyRegistry.builtIns();
+        private static final StylePropertyDescriptor<TextureGroup> LAYERS = KEYS.descriptor(StyleKeys.OVERLAY_TEXTURES).orElseThrow();
+        private static final StylePropertyDescriptor<ShaderDrawOptions> OPTIONS = KEYS.descriptor(StyleKeys.SHADER_OPTIONS).orElseThrow();
+        private static final StylePropertyDescriptor<ShaderInputs> INPUTS = KEYS.descriptor(StyleKeys.SHADER_INPUTS).orElseThrow();
+
+        static final ValueConverter<TextureGroup> OVERLAYS = ValueConverter.withContext(
+                TextureGroup.class, ValueKind.STRING, (text, context) -> {
+                    var group = LAYERS.parse(text);
+                    for (var layer : group.layers()) {
+                        var texture = layer.texture();
+                        if (texture != null) layer.texture(context.textures().resolve(
+                                texture.id(), texture.width(), texture.height(), texture.options()));
+                    }
+                    return group;
+                }, LAYERS::format);
+        static final ValueConverter<ShaderDrawOptions> DRAW_OPTIONS = ValueConverter.of(
+                ShaderDrawOptions.class, ValueKind.STRING, OPTIONS::parse, OPTIONS::format);
+        static final ValueConverter<ShaderUniforms> UNIFORMS = ValueConverter.of(
+                ShaderUniforms.class, ValueKind.STRING, text -> {
+                    ShaderInputs inputs = INPUTS.parse(text);
+                    if (!inputs.parameters().isEmpty())
+                        throw new IllegalArgumentException("Use Shader.* for named values and textures.");
+                    return inputs == ShaderInputs.EMPTY ? ShaderUniforms.create() : inputs.uniforms();
+                }, value -> INPUTS.format(ShaderInputs.EMPTY.withUniforms((ShaderUniforms) value)));
+    }
+
     public static final ValueConverter<String> STRING =
             ValueConverter.of(String.class, ValueKind.STRING, value -> value == null ? "" : value, Object::toString);
     public static final ValueConverter<Boolean> BOOLEAN =
@@ -129,6 +163,9 @@ public final class Converters {
         if (type == MutableRect.class || type == RectView.class) return RECT;
         if (type == TextureHandle.class) return TEXTURE;
         if (type == ShaderHandle.class) return SHADER;
+        if (type == ShaderDrawOptions.class) return SurfaceValues.DRAW_OPTIONS;
+        if (type == ShaderUniforms.class) return SurfaceValues.UNIFORMS;
+        if (type == TextureGroup.class) return SurfaceValues.OVERLAYS;
         if (type.isEnum()) return enumOf((Class) type);
         return null;
     }

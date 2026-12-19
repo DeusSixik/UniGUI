@@ -788,6 +788,11 @@ final class ViewportPanel extends SessionPanel {
     }
 
     @Override
+    protected void leaving(DocumentView previous) {
+        session().ifPresent(EditorSession::clearLayoutPreview);
+    }
+
+    @Override
     protected void bound(EditorSession next) {
         playing(false); // запущенная копия принадлежала прежнему документу
         String screen = documentView().screen;
@@ -1300,6 +1305,10 @@ final class ViewportPanel extends SessionPanel {
         }
         ensurePreview(session);
         Preview.Result result = preview.show(session.document());
+        if (result.shown()) {
+            Shown current = preview;
+            session.layoutPreview(node -> current.widgetOf(node).orElse(null), previewOptions.bindingContext());
+        } else session.clearLayoutPreview();
         String error = result.shown() ? "" : result.message();
         // Предпросмотр пересобирается на каждую правку: одна и та же ошибка пишется один раз.
         if (!error.isEmpty() && !error.equals(previewError)) {

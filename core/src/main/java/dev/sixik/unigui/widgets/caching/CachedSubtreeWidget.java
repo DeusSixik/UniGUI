@@ -97,9 +97,9 @@ public final class CachedSubtreeWidget extends RenderToTexture {
     }
 
     @Override
-    public void render(RenderContext context) {
+    protected boolean preparePaint(RenderContext context) {
         if (content() != null) renderCalls++;
-        super.render(context);
+        return super.preparePaint(context);
     }
 
     @Override

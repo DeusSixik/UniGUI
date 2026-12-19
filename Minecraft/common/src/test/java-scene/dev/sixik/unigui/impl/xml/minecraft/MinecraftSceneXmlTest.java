@@ -8,7 +8,7 @@ import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftScene;
 import dev.sixik.unigui.editor.XamlEditorDocument;
 import dev.sixik.unigui.editor.ui.UiEditor;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.rendering.Scene3D;
 import dev.sixik.unigui.xaml.Xaml;
 import dev.sixik.unigui.xaml.edit.EditorSession;
@@ -50,7 +50,7 @@ final class MinecraftSceneXmlTest {
      */
     private static Scene3D findScene(Widget widget) {
         if (widget instanceof Scene3D scene) return scene;
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         for (Widget child : widget.children()) {
             Scene3D scene = findScene(child);
             if (scene != null) return scene;

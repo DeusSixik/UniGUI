@@ -14,7 +14,6 @@ import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.render.UiIcon;
 import dev.sixik.unigui.api.style.Style;
 import dev.sixik.unigui.api.widget.Visibility;
@@ -87,8 +86,6 @@ public class NodePalette extends Box implements OverlayHostAware, OverlayDismiss
 
     private final NodePaletteModel model;
     private final VBox column = new VBox();
-    private final VBox rows = new VBox();
-    private final HBox list = new HBox();
     private final HBox caption = new HBox();
     private final Label captionText = new Label("").textAlignment(Alignment.START);
     private final Checkbox contextToggle = new Checkbox("Context Sensitive");
@@ -130,6 +127,7 @@ public class NodePalette extends Box implements OverlayHostAware, OverlayDismiss
         model = new NodePaletteModel(registry, Math.max(1, visibleRows));
 
         column.spacing(4.0f);
+        VBox rows = new VBox();
         rows.spacing(1.0f);
         search.placeholder("Search nodes...");
         search.searchChangeDebounceSeconds(0.0f);
@@ -154,6 +152,7 @@ public class NodePalette extends Box implements OverlayHostAware, OverlayDismiss
             refresh();
             focusPending = true; // печатать можно сразу после прокрутки
         });
+        HBox list = new HBox();
         list.layout(style -> style.width(WIDTH).flexGrow(0.0f).flexShrink(0.0f));
         list.addChild(rows);
         list.addChild(scrollBar);
@@ -543,14 +542,14 @@ public class NodePalette extends Box implements OverlayHostAware, OverlayDismiss
     @Override
     public void arrangeInHost(RectView hostBounds) {
         if (!open || visibility() == Visibility.COLLAPSED) {
-            mutableLayoutBounds().set(hostBounds.x(), hostBounds.y(), 0.0f, 0.0f);
+            commitLayoutBounds(hostBounds.x(), hostBounds.y(), 0.0f, 0.0f);
             return;
         }
         float width = desiredSize().width();
         float height = desiredSize().height();
         float placedX = Math.max(hostBounds.x(), Math.min(x, hostBounds.x() + Math.max(0.0f, hostBounds.width() - width)));
         float placedY = Math.max(hostBounds.y(), Math.min(y, hostBounds.y() + Math.max(0.0f, hostBounds.height() - height)));
-        mutableLayoutBounds().set(placedX, placedY, width, height);
+        commitLayoutBounds(placedX, placedY, width, height);
         column.arrange(new MutableRect(
                 placedX + padding.left(),
                 placedY + padding.top(),
@@ -752,9 +751,8 @@ public class NodePalette extends Box implements OverlayHostAware, OverlayDismiss
         }
 
         @Override
-        protected void renderContent(RenderContext context) {
+        protected void paintContent(DrawScope draw) {
             if (!inert && visibility() == Visibility.VISIBLE) {
-                DrawScope draw = new DrawScope(context, transform(), layoutBounds());
                 float left = layoutBounds().x() + 6.0f + depth * INDENT;
                 float centerY = layoutBounds().y() + layoutBounds().height() * 0.5f;
                 if (category) {
@@ -777,7 +775,6 @@ public class NodePalette extends Box implements OverlayHostAware, OverlayDismiss
                     draw.rect(left + 2.0f, layoutBounds().y() + 4.0f, 3.0f, barHeight, Paint.fill(accent));
                 }
             }
-            super.renderContent(context);
         }
     }
 }

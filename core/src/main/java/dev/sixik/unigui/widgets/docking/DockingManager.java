@@ -1,6 +1,8 @@
 package dev.sixik.unigui.widgets.docking;
 
 import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.impl.widget.ChildSlot;
 import dev.sixik.unigui.widgets.feedback.WindowWidget;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
@@ -185,6 +187,7 @@ public final class DockingManager {
             selectPane(normalized.id());
             return this;
         }
+        ChildSlot.prepare(owner, normalized.content());
         DockNode leaf = preferredLeaf();
         leaf.addPane(normalized);
         activePaneId = normalized.id();
@@ -210,6 +213,7 @@ public final class DockingManager {
         if (target == null) {
             return addPane(normalized);
         }
+        ChildSlot.prepare(owner, normalized.content());
         target.node.addPane(normalized);
         activePaneId = normalized.id();
         changed("tab", normalized.id(), targetPaneId);
@@ -291,6 +295,7 @@ public final class DockingManager {
             return addPane(normalized);
         }
 
+        ChildSlot.prepare(owner, normalized.content());
         DockNode newLeaf = DockNode.leaf(normalized);
         float normalizedRatio = sanitizeSplitRatio(splitRatio);
         DockNode split = dockArea.insertsBeforeTarget()
@@ -522,6 +527,10 @@ public final class DockingManager {
                     if (paneId != null && !paneId.isEmpty()) stats.missingPaneIds.add(paneId);
                     continue;
                 }
+                if (!stats.restoredContents.add(pane.content())) {
+                    throw new IllegalArgumentException("Duplicate pane content for " + pane.id());
+                }
+                if (pane.content().parent() != owner) ChildSlot.validate(owner, pane.content());
                 leaf.addPane(pane);
                 stats.restoredPaneIds.add(pane.id());
             }
@@ -600,6 +609,7 @@ public final class DockingManager {
     }
 
     private static final class RestoreStats {
+        private final Set<Widget> restoredContents = Collections.newSetFromMap(new IdentityHashMap<>());
         private final Set<String> restoredPaneIds = new LinkedHashSet<>();
         private final Set<String> missingPaneIds = new LinkedHashSet<>();
     }

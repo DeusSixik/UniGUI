@@ -58,7 +58,8 @@ public final class SurfaceVisualSelfTest {
         Box box = new Box();
         expect(box.surface() != null, "box owns a surface");
         expect(box.renderer() == null, "box has no custom renderer by default");
-        expect(new Checkbox("Check") instanceof Button, "checkbox still is a button");
+        expect(ButtonBase.class.isAssignableFrom(Checkbox.class), "checkbox shares button behavior");
+        expect(!Button.class.isAssignableFrom(Checkbox.class), "checkbox does not inherit push-button presentation");
         expect(!(((Object) new Checkbox("Check")) instanceof Box), "checkbox no longer inherits Box visual");
 
         NotificationView notifications = new NotificationView();
@@ -88,7 +89,6 @@ public final class SurfaceVisualSelfTest {
         // LinearBox owns a surface too, but renders transparent by default so
         // existing mods see no visual change after the SurfaceWidget migration.
         VBox vbox = new VBox();
-        expect(!vbox.boxVisualEnabled(), "linear box surface is disabled by default");
         expect(!vbox.themeEnabled(), "linear box theme lookup is disabled by default");
         expect(!vbox.backgroundVisible() && !vbox.borderVisible(), "linear box chrome is hidden by default");
         vbox.measure(new LayoutContext(120.0f, 60.0f));
@@ -100,7 +100,6 @@ public final class SurfaceVisualSelfTest {
         // First explicit background opt-ins into surface rendering automatically.
         HBox hbox = new HBox();
         hbox.background(new dev.sixik.unigui.api.math.MutableColor(0.10f, 0.20f, 0.30f, 0.40f));
-        expect(hbox.boxVisualEnabled(), "explicit background enables linear box surface");
         expect(hbox.backgroundVisible(), "explicit background marks background visible");
         hbox.measure(new LayoutContext(120.0f, 60.0f));
         hbox.arrange(new MutableRect(0.0f, 0.0f, 120.0f, 60.0f));
@@ -363,7 +362,6 @@ public final class SurfaceVisualSelfTest {
                 "local renderer override should apply while global theme lookup is disabled");
 
         TextField search = new TextField();
-        search.boxVisualEnabled(true);
         search.themeEnabled(false);
         search.style(style -> style
                 .put(StyleKeys.BACKGROUND_VISIBLE, true)

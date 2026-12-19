@@ -1,5 +1,6 @@
 package dev.sixik.unigui.xaml;
 
+import dev.sixik.unigui.xaml.format.Baml;
 import dev.sixik.unigui.xaml.format.UiFormat;
 import dev.sixik.unigui.xaml.format.XamlFormat;
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,29 @@ final class XamlFormatTest {
         UiDocument second = XAML.read(written);
         assertTrue(first.sameStructure(second), "structure changed by write/read:\n" + written);
         assertEquals(written, XAML.write(second), "writer output must be a fixed point");
+    }
+
+    @Test
+    void propertyElementNamespacesRemainLocalAfterXmlAndBinaryRoundTrips() {
+        String source = """
+                <Box xmlns:x="urn:outer">
+                  <Box.Resources xmlns:x="https://unigui.dev/xaml">
+                    <Style x:Key="A"/>
+                    <Style x:Key="B"/>
+                    <x:Entry xmlns:x="urn:inner"/>
+                  </Box.Resources>
+                  <x:Child/>
+                </Box>
+                """;
+        assertRoundTrip(source);
+        var document = XAML.read(Baml.decompile(Baml.compile(source)));
+        var entries = (UiValue.Elements) document.root().properties().get(0).value();
+        for (int i = 0; i < 2; i++) {
+            UiNode style = (UiNode) entries.content().get(i);
+            assertEquals("https://unigui.dev/xaml", style.properties().get(0).name().namespace());
+        }
+        assertEquals("urn:inner", ((UiNode) entries.content().get(2)).type().namespace());
+        assertEquals("urn:outer", document.root().children().get(0).type().namespace());
     }
 
     private static String resource(String name) {

@@ -276,7 +276,7 @@ public final class UniGuiDemo {
         private final List<Widget> pageOverlays = new ArrayList<>();
         protected final VBox article = new VBox();
         protected final List<Slider> accentTargets = new ArrayList<>();
-        protected final Label breadcrumb = new Label("BASIC INPUT");
+        protected final Label breadcrumb = new Label();
         protected final HBox accentSwatches = new HBox();
         protected final MutableColor accent = color(30, 166, 222);
         // Начальная страница; свойство unigui.demo.page нужно для отладочного захвата кадра.
@@ -456,7 +456,7 @@ public final class UniGuiDemo {
 
         private void select(DemoCategory category, DemoCategory.Control control) {
             selectedId = control.id();
-            breadcrumb.text(category.title().toUpperCase());
+            breadcrumb.text(category.title().toUpperCase(Locale.ROOT));
             refreshArticle(category, control);
         }
 
@@ -473,7 +473,7 @@ public final class UniGuiDemo {
                     }
                 }
             }
-            refreshArticle(category, control);
+            select(category, control);
         }
 
         /**
@@ -505,7 +505,7 @@ public final class UniGuiDemo {
             Label title = label(control.title(), color(255, 255, 255));
             title.font(null, 24.0f);
             article.addChild(title);
-            Label summary = label(control.description(), color(207, 225, 239));
+            Label summary = label(control.description(), color(207, 225, 239)).wrap(true);
             summary.font(null, 12.0f);
             summary.layout(style -> style.widthPercent(100.0f));
             article.addChild(summary);

@@ -7,6 +7,7 @@ import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.event.Event;
 import dev.sixik.unigui.api.event.EventPhase;
 import dev.sixik.unigui.api.event.ScrollEvent;
+import dev.sixik.unigui.api.input.HitTestChildren;
 import dev.sixik.unigui.api.input.KeyModifiers;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.layout.LayoutSize;
@@ -14,14 +15,19 @@ import dev.sixik.unigui.api.layout.Overflow;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
+import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.RenderContext;
+import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.layout.engine.ScrollLayoutAdapter;
+import dev.sixik.unigui.impl.widget.ChildSlot;
+import dev.sixik.unigui.impl.widget.PanelChildren;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.interaction.ScrollBar;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
+
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 import java.util.Collections;
@@ -86,7 +92,7 @@ import java.util.List;
 @WikiLink(label = "VBox", target = "page:vbox")
 @WikiLink(label = "PanelWidget", target = "page:panel-widget")
 @XamlWidget("ScrollView")
-public class ScrollView extends WidgetBase {
+public class ScrollView extends WidgetBase implements HitTestChildren {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.SCROLL_VIEW;
 
     private final MutableColor scrollbarTrackColor = new MutableColor(0.0f, 0.0f, 0.0f, 0.28f);
@@ -195,9 +201,10 @@ public class ScrollView extends WidgetBase {
     public ScrollView content(@WikiParameter(description = "<key:scroll.view.param.content>") Widget content) {
         if (this.content == content) return this;
         if (content == this) throw new IllegalArgumentException("ScrollView cannot contain itself");
+        ChildSlot.prepare(this, content);
         detachContent();
         this.content = content;
-        attachContent(content);
+        ChildSlot.attach(this, content);
         markChildrenViewDirty();
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
@@ -602,7 +609,7 @@ public class ScrollView extends WidgetBase {
     @Override
     public void setUiContextInternal(UIContext uiContext) {
         super.setUiContextInternal(uiContext);
-        attachContent(content);
+        if (content instanceof WidgetBase base) base.setUiContextInternal(uiContext);
         horizontalScrollBar.setParentInternal(this);
         horizontalScrollBar.setUiContextInternal(uiContext);
         verticalScrollBar.setParentInternal(this);
@@ -649,7 +656,7 @@ public class ScrollView extends WidgetBase {
 
     @Override
     public void measure(LayoutContext context) {
-        if (visibility() == dev.sixik.unigui.api.widget.Visibility.COLLAPSED) {
+        if (visibility() == Visibility.COLLAPSED) {
             setDesiredSize(LayoutSize.ZERO);
             return;
         }
@@ -688,19 +695,20 @@ public class ScrollView extends WidgetBase {
 
     @Override
     public void tick(FrameContext frame) {
+        if (!visible()) return;
         super.tick(frame);
-        if (content != null && content.visibility() == dev.sixik.unigui.api.widget.Visibility.VISIBLE) {
-            if (tickCullingEnabled && visibility() == dev.sixik.unigui.api.widget.Visibility.VISIBLE) {
+        if (content != null && content.visibility() == Visibility.VISIBLE) {
+            if (tickCullingEnabled && clipsContent()) {
                 MutableRect viewportBounds = new MutableRect(
                         layoutBounds().x(),
                         layoutBounds().y(),
                         viewportWidth(),
                         viewportHeight());
-                RectView previous = PanelWidget.pushTickCullBounds(viewportBounds);
+                RectView previous = PanelChildren.pushTickCullBounds(viewportBounds);
                 try {
                     content.tick(frame);
                 } finally {
-                    PanelWidget.restoreTickCullBounds(previous);
+                    PanelChildren.restoreTickCullBounds(previous);
                 }
             } else {
                 content.tick(frame);
@@ -741,39 +749,56 @@ public class ScrollView extends WidgetBase {
     }
 
     @Override
-    public void render(RenderContext context) {
-        pushOpacity(context);
+    public List<Widget> hitTestChildren(float x, float y) {
+        List<Widget> ordered = children();
+        if (content == null || !clipsContent()
+                || (x < layoutBounds().x() + viewportWidth() && y < layoutBounds().y() + viewportHeight())) {
+            return ordered;
+        }
+        return ordered.subList(1, ordered.size());
+    }
+
+    @Override
+    protected void paintChildren(DrawScope draw, boolean custom) {
+        RenderContext context = draw.context();
+        context.pushTransform(layoutBounds(), transform());
         try {
-            if (content != null) {
-                boolean clipsContent = clipsContent();
-                MutableRect viewportBounds = new MutableRect(
-                        layoutBounds().x(),
-                        layoutBounds().y(),
-                        viewportWidth(),
-                        viewportHeight());
-                if (clipsContent) {
-                    context.pushClip(viewportBounds.x(), viewportBounds.y(), viewportBounds.width(), viewportBounds.height());
-                }
-                RectView previousCullBounds = PanelWidget.pushRenderCullBounds(viewportBounds);
-                try {
-                    context.pushTextPixelSnap(false);
-                    renderChildWithInheritedTransform(context, content);
-                } finally {
-                    context.popTextPixelSnap();
-                    PanelWidget.restoreRenderCullBounds(previousCullBounds);
-                    if (clipsContent) {
-                        context.popClip();
-                    }
-                }
+            renderViewport(context);
+        } finally {
+            context.popTransform();
+        }
+    }
+
+    private void renderViewport(RenderContext context) {
+        if (content != null && content.visibility() == Visibility.VISIBLE) {
+            context.pushTextPixelSnap(false);
+            try {
+                if (clipsContent()) renderClippedContent(context);
+                else content.renderCached(context);
+            } finally {
+                context.popTextPixelSnap();
             }
-            if (showsHorizontalScrollBar()) {
-                renderChildWithInheritedTransform(context, horizontalScrollBar);
-            }
-            if (showsVerticalScrollBar()) {
-                renderChildWithInheritedTransform(context, verticalScrollBar);
+        }
+        if (showsHorizontalScrollBar() && horizontalScrollBar.visible()) {
+            horizontalScrollBar.renderCached(context);
+        }
+        if (showsVerticalScrollBar() && verticalScrollBar.visible()) {
+            verticalScrollBar.renderCached(context);
+        }
+    }
+
+    private void renderClippedContent(RenderContext context) {
+        MutableRect viewport = new MutableRect(layoutBounds().x(), layoutBounds().y(), viewportWidth(), viewportHeight());
+        context.pushClip(viewport.x(), viewport.y(), viewport.width(), viewport.height());
+        try {
+            RectView previous = PanelChildren.pushRenderCullBounds(viewport);
+            try {
+                content.renderCached(context);
+            } finally {
+                PanelChildren.restoreRenderCullBounds(previous);
             }
         } finally {
-            popOpacity(context);
+            context.popClip();
         }
     }
 
@@ -804,15 +829,13 @@ public class ScrollView extends WidgetBase {
 
     @Override
     public void dispose() {
-        if (content != null) {
-            content.dispose();
-        }
+        Widget previous = content;
         detachContent();
-        content = null;
-        horizontalScrollBar.setParentInternal(null);
-        horizontalScrollBar.setUiContextInternal(null);
-        verticalScrollBar.setParentInternal(null);
-        verticalScrollBar.setUiContextInternal(null);
+        if (previous != null) previous.dispose();
+        ChildSlot.detach(horizontalScrollBar);
+        ChildSlot.detach(verticalScrollBar);
+        horizontalScrollBar.dispose();
+        verticalScrollBar.dispose();
         super.dispose();
     }
 
@@ -1042,21 +1065,11 @@ public class ScrollView extends WidgetBase {
                 || layoutStyle().overflowY() != Overflow.VISIBLE;
     }
 
-    private void attachContent(Widget widget) {
-        if (widget instanceof WidgetBase base) {
-            base.setParentInternal(this);
-            base.setUiContextInternal(uiContext());
-        }
-    }
-
     private void detachContent() {
         Widget previous = content;
         content = null;
-        if (previous instanceof WidgetBase base) {
-            base.setParentInternal(null);
-            base.setUiContextInternal(null);
-        }
         markChildrenViewDirty();
+        ChildSlot.detach(previous);
     }
 
     private void markChildrenViewDirty() {

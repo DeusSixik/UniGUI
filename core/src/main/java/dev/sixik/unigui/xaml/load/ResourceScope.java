@@ -1,14 +1,22 @@
 package dev.sixik.unigui.xaml.load;
 
+import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.xaml.*;
+import dev.sixik.unigui.xaml.schema.Schema;
+import dev.sixik.unigui.xaml.schema.TypeInfo;
+
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+
+import static dev.sixik.unigui.xaml.load.XamlLoader.fail;
 
 /**
  * Цепочка словарей ресурсов: поиск идёт от ближайшего элемента к корню, как в WPF.
  *
- * <p>Пока ресурсы — это текстовые значения ({@code <x:String x:Key="Accent">#FF8800</x:String>}), которые
- * подставляются через {@code {StaticResource Accent}} и затем разбираются конвертером того свойства, куда
- * попали. Поэтому один и тот же ресурс может быть и цветом, и размером.</p>
+ * <p>Текстовые ресурсы подставляются через {@code {StaticResource Accent}} и разбираются конвертером
+ * свойства. Для именованных стилей область хранит наборы свойств и разрешает цепочки {@code BasedOn}.</p>
  */
 public final class ResourceScope {
     /**
@@ -28,6 +36,80 @@ public final class ResourceScope {
         this.parent = parent;
         this.entries = Map.copyOf(entries);
         this.styles = Map.copyOf(styles);
+    }
+
+    /** Adds resources declared on the node, preserving lookup in enclosing scopes. */
+    public ResourceScope withResources(UiNode node) {
+        for (UiProperty property : node.properties()) {
+            if (!XamlLoader.isElementForm(property) || !property.name().local().equals("Resources")) continue;
+            Map<String, String> entries = new LinkedHashMap<>();
+            Map<String, StyleDef> styles = new LinkedHashMap<>();
+            if (property.value() instanceof UiValue.Elements matchedElements6) {
+                for (UiContent item : matchedElements6.content()) {
+                    if (item instanceof UiNode entry) readResource(entry, entries, styles);
+                    else if (item instanceof UiContent.Text text && !text.blank()) {
+                        throw fail(property.location(), "Property element 'Resources' cannot contain text content.");
+                    }
+                }
+            } else if (!(property.value() instanceof UiValue.Literal matchedLiteral7) || !matchedLiteral7.text().isBlank()) {
+                throw fail(property.location(), "Property element 'Resources' cannot contain text content.");
+            }
+            return entries.isEmpty() && styles.isEmpty() ? this : new ResourceScope(this, entries, styles);
+        }
+        return this;
+    }
+
+    private static void readResource(UiNode entry, Map<String, String> entries, Map<String, StyleDef> styles) {
+        if (entry.type().local().equals("Style") && (entry.type().namespace().isEmpty()
+                || entry.type().namespace().equals(Schema.UI_NAMESPACE))) {
+            StyleDef style = StyleDef.read(entry, XamlLoader::fail);
+            if (styles.putIfAbsent(style.key(), style) != null) {
+                throw fail(entry.location(), "Duplicate resource key '" + style.key() + "'.");
+            }
+            return;
+        }
+        if (!XamlNamespaces.isLanguage(entry.type().namespace())) {
+            throw fail(entry.location(), "Resources can only hold x: entries such as <x:String>, got '<"
+                    + entry.type().qualified() + ">'. Use <Style> for property sets and a component for reusable widgets.");
+        }
+        String key = null;
+        for (UiProperty property : entry.properties()) {
+            if (property.owner() == null && property.name().local().equals("Key")
+                    && XamlNamespaces.isLanguage(property.name().namespace())
+                    && property.value() instanceof UiValue.Literal matchedLiteral8) {
+                key = matchedLiteral8.text().trim();
+            }
+        }
+        if (key == null || key.isEmpty()) {
+            throw fail(entry.location(), "Resource entry <" + entry.type().qualified() + "> requires x:Key.");
+        }
+        if (entries.putIfAbsent(key, entry.text().trim()) != null) {
+            throw fail(entry.location(), "Duplicate resource key '" + key + "'.");
+        }
+    }
+
+    /** Resolves the named style and verifies its target without applying any setters. */
+    public List<StyleDef.Setter> resolveStyle(UiProperty reference, Schema schema, TypeInfo<?> type,
+                                             Class<? extends Widget> widgetClass) {
+        String key = StyleDef.keyOf(reference.value());
+        if (key == null || key.isEmpty()) {
+            throw fail(reference.location(), "Style must be a style key or {StaticResource key}.");
+        }
+        List<StyleDef.Setter> setters;
+        try {
+            setters = resolveStyle(key);
+            StyleDef direct = findStyle(key).orElseThrow();
+            if (direct.targetType() != null) {
+                TypeInfo<?> target = schema.type(direct.targetType()).orElse(null);
+                if (target == null || !target.javaType().isAssignableFrom(widgetClass)) {
+                    throw new IllegalArgumentException("Style '" + key + "' targets " + direct.targetType().local()
+                            + " but is applied to " + type.name().local());
+                }
+            }
+        } catch (IllegalArgumentException failure) {
+            throw fail(reference.location(), failure.getMessage());
+        }
+        return setters;
     }
 
     /**

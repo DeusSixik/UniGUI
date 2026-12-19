@@ -54,6 +54,12 @@ public final class XamlSources {
         return found == null ? Optional.empty() : Optional.ofNullable(found.get(property));
     }
 
+    /** Names of recorded expressions, including dynamic properties with no current value. */
+    public static Set<String> names(Widget widget) {
+        Map<String, UiValue> found = SOURCES.get(widget);
+        return found == null ? Set.of() : Set.copyOf(found.keySet());
+    }
+
     /**
      * Нужно ли запоминать значение: выражения привязок и команд, а также любые значения, которые с виджета не
      * прочитать.

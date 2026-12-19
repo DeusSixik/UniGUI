@@ -4,6 +4,7 @@ import dev.sixik.unigui.api.input.InputHandle;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.KeyModifiers;
 import dev.sixik.unigui.api.input.PointerButton;
+import dev.sixik.unigui.widgets.navigation.TreeView.TreeRowButton;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
@@ -12,7 +13,7 @@ import dev.sixik.unigui.editor.DocumentEditor;
 import dev.sixik.unigui.editor.XamlEditorDocument;
 import dev.sixik.unigui.impl.core.DefaultUIContext;
 import dev.sixik.unigui.widgets.containers.HBox;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.interaction.ComboBox;
 import dev.sixik.unigui.widgets.interaction.TextField;
@@ -71,7 +72,7 @@ final class UiEditorInteractionTest {
     }
 
     private static void applyAll(Widget widget) {
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         for (Widget child : widget.children()) applyAll(child);
     }
 
@@ -352,8 +353,7 @@ final class UiEditorInteractionTest {
     void hoveringARowInTheHierarchyHighlightsItsWidgetInThePreview() {
         applyAll(EditorPanes.pane(shell, UiEditor.HIERARCHY).content());
         layout();
-        dev.sixik.unigui.widgets.interaction.Button row = all(EditorPanes.pane(shell, UiEditor.HIERARCHY).content(),
-                dev.sixik.unigui.widgets.interaction.Button.class).stream()
+        TreeRowButton row = all(EditorPanes.pane(shell, UiEditor.HIERARCHY).content(), TreeRowButton.class).stream()
                 .filter(button -> button.text().contains("#title")).findFirst().orElseThrow();
         RectView bounds = row.layoutBounds();
         input.pointerMoved(bounds.x() + bounds.width() / 2.0f, bounds.y() + bounds.height() / 2.0f, 0);
@@ -379,9 +379,9 @@ final class UiEditorInteractionTest {
         input.pointerReleased(toX, toY, 0, PointerButton.PRIMARY);
     }
 
-    private dev.sixik.unigui.widgets.interaction.Button hierarchyRow(String text) {
+    private TreeRowButton hierarchyRow(String text) {
         applyAll(EditorPanes.pane(shell, UiEditor.HIERARCHY).content());
-        return all(EditorPanes.pane(shell, UiEditor.HIERARCHY).content(), dev.sixik.unigui.widgets.interaction.Button.class)
+        return all(EditorPanes.pane(shell, UiEditor.HIERARCHY).content(), TreeRowButton.class)
                 .stream().filter(button -> button.text().contains(text)).findFirst().orElseThrow();
     }
 
@@ -392,7 +392,7 @@ final class UiEditorInteractionTest {
                 .get(0).text(name);
         applyAll(EditorPanes.pane(shell, UiEditor.PALETTE).content());
         layout();
-        return all(EditorPanes.pane(shell, UiEditor.PALETTE).content(), dev.sixik.unigui.widgets.interaction.Button.class)
+        return all(EditorPanes.pane(shell, UiEditor.PALETTE).content(), TreeRowButton.class)
                 .stream().filter(button -> name.equals(button.text())).findFirst().orElseThrow();
     }
 
@@ -556,7 +556,7 @@ final class UiEditorInteractionTest {
         layout();
 
         assertTrue(hierarchy.revealSelected(), "the scroll was done when the layout was known");
-        RectView row = all(EditorPanes.pane(shell, UiEditor.HIERARCHY).content(), dev.sixik.unigui.widgets.interaction.Button.class)
+        RectView row = all(EditorPanes.pane(shell, UiEditor.HIERARCHY).content(), TreeRowButton.class)
                 .stream().filter(button -> button.text().contains("#extra59")).findFirst().orElseThrow().layoutBounds();
         RectView panel = EditorPanes.pane(shell, UiEditor.HIERARCHY).content().layoutBounds();
         assertTrue(row.y() >= panel.y() && row.y() + row.height() <= panel.y() + panel.height() + 1.0f,

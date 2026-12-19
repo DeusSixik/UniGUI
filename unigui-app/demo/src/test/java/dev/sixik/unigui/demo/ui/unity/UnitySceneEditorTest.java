@@ -20,7 +20,7 @@ import dev.sixik.unigui.editorkit.EditorProject;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.demo.ui.minecraft.DemoMinecraft;
 import dev.sixik.unigui.demo.ui.minecraft.DemoMinecraftHost;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.data.VirtualListView;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.docking.DockingRoot;
@@ -1076,7 +1076,7 @@ class UnitySceneEditorTest {
     private static <T extends Widget> List<T> descendants(Widget widget, Class<T> type) {
         List<T> result = new ArrayList<>();
         if (type.isInstance(widget)) result.add(type.cast(widget));
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         for (Widget child : widget.children()) result.addAll(descendants(child, type));
         return result;
     }

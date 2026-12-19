@@ -4,11 +4,14 @@ import dev.sixik.unigui.api.animation.AnimationEasing;
 import dev.sixik.unigui.api.docs.AiDoc;
 import dev.sixik.unigui.api.layout.EdgeInsets;
 import dev.sixik.unigui.api.math.ColorView;
+import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.ImageFit;
 import dev.sixik.unigui.api.render.SliceBorders;
 import dev.sixik.unigui.api.render.TextureGroup;
 import dev.sixik.unigui.api.render.TextureHandle;
 import dev.sixik.unigui.api.render.shaders.ShaderHandle;
+import dev.sixik.unigui.api.render.shaders.ShaderDrawOptions;
+import dev.sixik.unigui.api.render.shaders.ShaderInputs;
 import dev.sixik.unigui.api.text.TextTransform;
 import dev.sixik.unigui.api.widget.visual.BackgroundKind;
 
@@ -58,6 +61,21 @@ public final class StyleKeys {
      */
     public static final StyleKey<TextureGroup> BACKGROUND_TEXTURE_GROUP =
             StyleKey.of(StyleIds.Key.BACKGROUND_TEXTURE_GROUP, TextureGroup.class);
+
+    /**
+     * Normalized source rectangle for a single background texture.
+     */
+    public static final StyleKey<RectView> BACKGROUND_TEXTURE_SOURCE =
+            StyleKey.of(StyleIds.Key.BACKGROUND_TEXTURE_SOURCE, RectView.class);
+    /**
+     * Layers above the base background and below the border. An empty group hides inherited layers.
+     */
+    public static final StyleKey<TextureGroup> OVERLAY_TEXTURES = StyleKey.of(StyleIds.Key.OVERLAY_TEXTURES, TextureGroup.class);
+    /**
+     * Uniforms and sampler bindings are replaced together so a name cannot denote both.
+     */
+    public static final StyleKey<ShaderInputs> SHADER_INPUTS = StyleKey.of(StyleIds.Key.SHADER_INPUTS, ShaderInputs.class);
+    public static final StyleKey<ShaderDrawOptions> SHADER_OPTIONS = StyleKey.of(StyleIds.Key.SHADER_OPTIONS, ShaderDrawOptions.class);
 
     /**
      * Tint color applied to the background texture.
@@ -186,7 +204,7 @@ public final class StyleKeys {
     public static final StyleKey<Float> THUMB_RADIUS = StyleKey.of(StyleIds.Key.THUMB_RADIUS, Float.class);
 
     /**
-     * Slider track thickness in logical pixels.
+     * Thickness of a slider, scrollbar, progress or loading track in UI pixels. Zero selects the automatic size.
      */
     public static final StyleKey<Float> TRACK_THICKNESS = StyleKey.of(StyleIds.Key.TRACK_THICKNESS, Float.class);
 
@@ -615,6 +633,20 @@ public final class StyleKeys {
             java.util.Map.entry("entity", CODE_TOKEN_ENTITY),
             java.util.Map.entry("type", CODE_TOKEN_TYPE),
             java.util.Map.entry("function", CODE_TOKEN_FUNCTION));
+
+    private static final java.util.Set<StyleKey<?>> LAYOUT_KEYS = java.util.Set.of(
+            TEXT_SIZE, TEXT_TRACKING, TEXT_TRANSFORM, RADIO_OUTER_SIZE, RADIO_TEXT_GAP,
+            TREE_ROW_HEIGHT, TREE_INDENT_WIDTH, TREE_ROW_STYLE, VIRTUAL_LIST_VIEW_MODE,
+            VIRTUAL_LIST_ITEM_HEIGHT, VIRTUAL_LIST_GRID_CELL_WIDTH, VIRTUAL_LIST_GRID_CELL_HEIGHT,
+            VIRTUAL_LIST_GRID_COLUMNS, VIRTUAL_LIST_ROW_GAP, VIRTUAL_LIST_COLUMN_GAP,
+            VIRTUAL_LIST_PADDING, VIRTUAL_LIST_OVERSCAN, VIRTUAL_LIST_OFFSCREEN_CACHE_SIZE);
+
+    /**
+     * Возвращает true, если изменение встроенного свойства требует пересчёта раскладки.
+     */
+    public static boolean affectsLayout(StyleKey<?> key) {
+        return LAYOUT_KEYS.contains(key);
+    }
 
     private StyleKeys() {
     }

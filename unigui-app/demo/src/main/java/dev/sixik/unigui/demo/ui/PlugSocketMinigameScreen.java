@@ -18,7 +18,6 @@ import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawPoint;
 import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.render.UiRenderPolicy;
 import dev.sixik.unigui.api.screen.UniScreen;
 import dev.sixik.unigui.api.text.TextOverflowMode;
@@ -246,26 +245,20 @@ public final class PlugSocketMinigameScreen {
         }
 
         @Override
-        public void render(RenderContext context) {
-            if (visibility() != Visibility.VISIBLE || context == null) return;
+        protected boolean clipsPaint() {
+            return true;
+        }
+
+        @Override
+        protected void paintContent(DrawScope draw) {
             if (layoutBounds().width() <= 0.0f || layoutBounds().height() <= 0.0f) return;
             ensurePlugPosition();
 
-            pushOpacity(context);
-            DrawScope draw = new DrawScope(context, transform(), layoutBounds());
-            boolean clip = false;
-            try {
-                draw.pushClip(layoutBounds().x(), layoutBounds().y(), layoutBounds().width(), layoutBounds().height());
-                clip = true;
-                renderBoard(draw);
-                renderSocket(draw);
-                renderWire(draw);
-                renderPlug(draw);
-                renderHud(draw);
-            } finally {
-                if (clip) draw.popClip();
-                popOpacity(context);
-            }
+            renderBoard(draw);
+            renderSocket(draw);
+            renderWire(draw);
+            renderPlug(draw);
+            renderHud(draw);
         }
 
         @Override

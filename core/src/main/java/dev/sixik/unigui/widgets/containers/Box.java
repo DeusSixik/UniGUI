@@ -3,6 +3,7 @@ package dev.sixik.unigui.widgets.containers;
 import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.style.StyleAnimationIds;
 import dev.sixik.unigui.api.style.StyleIds;
+import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.api.widget.render.WidgetRender;
 import dev.sixik.unigui.api.widget.visual.BackgroundKind;
 import dev.sixik.unigui.api.widget.visual.Surface;
@@ -11,21 +12,21 @@ import dev.sixik.unigui.xaml.XamlWidget;
 /**
  * Визуальный контейнер с фоном, текстурой, шейдером, рамкой, радиусом и дочерними виджетами.
  *
- * <p>Тонкий наследник {@link SurfaceWidget}: вся поверхность (фон, рамка, радиус,
+ * <p>Контейнер на базе {@link SurfacePanel}. Поверхность (фон, рамка, радиус,
  * theme/style pipeline) реализована в базовом классе через композируемый
  * {@link Surface}. Источник фона выбирается через {@link BackgroundKind} и может
  * переключаться стилем ({@code background.kind}), кодом или XML без смены
  * renderer-класса.</p>
  *
- * <p>Custom {@link WidgetRender} полностью заменяет стандартный визуал виджета.
- * Порядок отрисовки: custom renderer, затем поверхность, затем дети.</p>
+ * <p>Собственный {@link WidgetRender} заменяет поверхность и содержимое.
+ * Затем общий проход рисует детей.</p>
  *
  * <pre>{@code
  * Box card = new Box()
  *         .backgroundVisible(true)
  *         .borderVisible(true)
  *         .radius(4.0f);
- * card.background().set(0.08f, 0.09f, 0.11f, 0.95f);
+ * card.background(ColorView.ofHex("#14171C"));
  * card.addChild(content);
  * }</pre>
  *
@@ -62,7 +63,7 @@ import dev.sixik.unigui.xaml.XamlWidget;
 @WikiLink(label = "SurfaceWidget", target = "page:surface-widget")
 @WikiLink(label = "Border", target = "page:border")
 @XamlWidget("Box")
-public class Box extends SurfaceWidget<Box> {
+public class Box extends SurfacePanel<Box> implements ChildContainer {
     /**
      * Style type id для StylePack selector/binding.
      */
@@ -74,6 +75,26 @@ public class Box extends SurfaceWidget<Box> {
     @WikiMethod(order = 10, title = "<key:box.method.ctor.title>", summary = "<key:box.method.ctor.summary>")
     @AiDoc(section = "Lifecycle", sectionOrder = 10, order = 10, summary = "Creates an empty Box container with visual surface enabled.")
     public Box() {
+    }
+
+    @Override
+    public void addChild(Widget child) {
+        parts.add(child);
+    }
+
+    @Override
+    public void insertChild(int index, Widget child) {
+        parts.insert(index, child);
+    }
+
+    @Override
+    public void removeChild(Widget child) {
+        parts.remove(child);
+    }
+
+    @Override
+    public void clearChildren() {
+        parts.clear();
     }
 
     /**

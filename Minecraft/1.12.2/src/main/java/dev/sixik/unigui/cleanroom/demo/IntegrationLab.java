@@ -6,11 +6,10 @@ import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.layout.Alignment;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableColor;
+import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.render.UiRenderPolicy;
 import dev.sixik.unigui.api.screen.*;
-import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.cleanroom.backend.CleanroomClientBootstrap;
 import dev.sixik.unigui.cleanroom.backend.CleanroomLoadingScreen;
 import dev.sixik.unigui.impl.core.DefaultUIContext;
@@ -221,21 +220,20 @@ public final class IntegrationLab {
         }
 
         @Override
-        public void render(RenderContext context) {
-            if (visibility() != Visibility.VISIBLE || context == null) return;
+        protected void paintContent(DrawScope draw) {
             var bounds = layoutBounds();
-            context.rect(bounds.x(), bounds.y(), bounds.width(), bounds.height(),
+            draw.rect(bounds.x(), bounds.y(), bounds.width(), bounds.height(),
                     Paint.fill(MutableColor.rgba(0.05f, 0.08f, 0.15f, 0.8f)));
-            context.rect(bounds.x(), bounds.y(), bounds.width(), bounds.height(),
+            draw.rect(bounds.x(), bounds.y(), bounds.width(), bounds.height(),
                     Paint.stroke(MutableColor.rgba(0.4f, 0.8f, 1.0f, 1.0f), 1.0f));
             Minecraft minecraft = Minecraft.getMinecraft();
             String world = minecraft.world == null ? "no world" : "world ticks: " + minecraft.world.getTotalWorldTime();
             CleanroomLoadingScreen.Context loadingState = CleanroomLoadingScreen.context();
             String loadingLine = loadingState == null ? "not loading" : loadingState.kind().name();
             Paint white = Paint.fill(MutableColor.rgba(1.0f, 1.0f, 1.0f, 1.0f));
-            context.text(title, bounds.x() + 6.0f, bounds.y() + 4.0f, bounds.width() - 12.0f, 12.0f, white);
-            context.text(world, bounds.x() + 6.0f, bounds.y() + 18.0f, bounds.width() - 12.0f, 12.0f, white);
-            context.text(loadingLine, bounds.x() + 6.0f, bounds.y() + 32.0f, bounds.width() - 12.0f, 12.0f, white);
+            draw.text(title, bounds.x() + 6.0f, bounds.y() + 4.0f, bounds.width() - 12.0f, 12.0f, white);
+            draw.text(world, bounds.x() + 6.0f, bounds.y() + 18.0f, bounds.width() - 12.0f, 12.0f, white);
+            draw.text(loadingLine, bounds.x() + 6.0f, bounds.y() + 32.0f, bounds.width() - 12.0f, 12.0f, white);
         }
     }
 
@@ -255,21 +253,20 @@ public final class IntegrationLab {
         }
 
         @Override
-        public void render(RenderContext context) {
-            if (visibility() != Visibility.VISIBLE || context == null) return;
+        protected void paintContent(DrawScope draw) {
             CleanroomLoadingScreen.Context state = CleanroomLoadingScreen.context();
             var bounds = layoutBounds();
-            context.rect(bounds.x(), bounds.y(), bounds.width(), bounds.height(),
+            draw.rect(bounds.x(), bounds.y(), bounds.width(), bounds.height(),
                     Paint.fill(MutableColor.rgba(0.0f, 0.0f, 0.0f, 0.75f)));
-            context.rect(bounds.x(), bounds.y(), bounds.width(), bounds.height(),
+            draw.rect(bounds.x(), bounds.y(), bounds.width(), bounds.height(),
                     Paint.stroke(MutableColor.rgba(1.0f, 0.8f, 0.2f, 1.0f), 1.0f));
             Paint white = Paint.fill(MutableColor.rgba(1.0f, 1.0f, 1.0f, 1.0f));
             String line = state == null ? "idle" : state.kind() + ": " + state.title() + " " + state.message();
-            context.text(line, bounds.x() + 6.0f, bounds.y() + 5.0f, bounds.width() - 12.0f, 12.0f, white);
+            draw.text(line, bounds.x() + 6.0f, bounds.y() + 5.0f, bounds.width() - 12.0f, 12.0f, white);
             float progress = state == null ? 0.0f : Math.max(0.0f, state.progress());
-            context.rect(bounds.x() + 6.0f, bounds.y() + 24.0f, bounds.width() - 12.0f, 8.0f,
+            draw.rect(bounds.x() + 6.0f, bounds.y() + 24.0f, bounds.width() - 12.0f, 8.0f,
                     Paint.fill(MutableColor.rgba(0.2f, 0.2f, 0.2f, 1.0f)));
-            context.rect(bounds.x() + 6.0f, bounds.y() + 24.0f, (bounds.width() - 12.0f) * progress, 8.0f,
+            draw.rect(bounds.x() + 6.0f, bounds.y() + 24.0f, (bounds.width() - 12.0f) * progress, 8.0f,
                     Paint.fill(MutableColor.rgba(0.3f, 0.9f, 0.4f, 1.0f)));
         }
     }
@@ -286,11 +283,10 @@ public final class IntegrationLab {
         }
 
         @Override
-        public void render(RenderContext context) {
-            if (visibility() != Visibility.VISIBLE || context == null) return;
+        protected void paintContent(DrawScope draw) {
             redraws++;
             var bounds = layoutBounds();
-            context.text("redraws: " + redraws, bounds.x(), bounds.y(), bounds.width(), bounds.height(),
+            draw.text("redraws: " + redraws, bounds.x(), bounds.y(), bounds.width(), bounds.height(),
                     Paint.fill(MutableColor.rgba(1.0f, 1.0f, 1.0f, 1.0f)));
         }
     }

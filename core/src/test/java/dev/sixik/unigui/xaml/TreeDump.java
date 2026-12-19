@@ -5,7 +5,7 @@ import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.containers.ScrollView;
 import dev.sixik.unigui.widgets.display.TextWidget;
-import dev.sixik.unigui.widgets.interaction.Button;
+import dev.sixik.unigui.widgets.interaction.ButtonBase;
 
 /**
  * Независимый от загрузчика дамп дерева виджетов: тот же формат, что у {@code golden/tree-*.txt}, снятых со
@@ -37,7 +37,7 @@ final class TreeDump {
                     .append(" opacity=").append(base.opacity());
         }
         if (widget instanceof TextWidget text) out.append(" text=\"").append(text.text()).append('"');
-        if (widget instanceof Button button) out.append(" button=\"").append(button.text()).append('"');
+        if (widget instanceof ButtonBase<?> button) out.append(" button=\"").append(button.text()).append('"');
         out.append('\n');
         if (widget instanceof ScrollView scroll) {
             if (scroll.content() != null) dump(scroll.content(), depth + 1, out);

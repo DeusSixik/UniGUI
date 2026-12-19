@@ -10,6 +10,7 @@ import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.*;
 import dev.sixik.unigui.api.style.StyleAnimationIds;
 import dev.sixik.unigui.api.style.StyleIds;
+import dev.sixik.unigui.api.style.StyleKey;
 import dev.sixik.unigui.api.style.StyleKeys;
 import dev.sixik.unigui.api.style.WidgetState;
 import dev.sixik.unigui.impl.widget.WidgetBase;
@@ -47,21 +48,21 @@ import dev.sixik.unigui.xaml.load.TextureResolution;
 public class TextureWidget extends WidgetBase {
     public static final String STYLE_TYPE = StyleIds.Widget.TEXTURE_WIDGET;
     private static final String TEXTURE_CROSSFADE_KEY = "TextureWidget.textureCrossfade";
-    private final MutableColor tint = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
+    private final OverridableColor tint = new OverridableColor(
+            new MutableColor(1, 1, 1, 1), () -> invalidate(InvalidationFlags.VISUAL));
     private final MutableRect source = new MutableRect(0.0f, 0.0f, 1.0f, 1.0f);
     private final MutableRect previousSource = new MutableRect(0.0f, 0.0f, 1.0f, 1.0f);
     private final MutableColor previousTint = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
     private TextureHandle texture;
     private TextureHandle previousTexture;
-    private ImageFit fit = ImageFit.STRETCH;
+    private ImageFit fit;
     private ImageFit previousFit = ImageFit.STRETCH;
-    private SliceBorders sliceBorders = SliceBorders.ZERO;
+    private SliceBorders sliceBorders;
     private SliceBorders previousSliceBorders = SliceBorders.ZERO;
-    private float radius;
+    private Float radius;
     private float textureCrossfadeProgress = 1.0f;
 
     public TextureWidget() {
-        tint.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         source.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
     }
 
@@ -147,9 +148,9 @@ public class TextureWidget extends WidgetBase {
 
         previousTexture = this.texture;
         previousSource.set(source);
-        previousFit = fit;
-        previousSliceBorders = sliceBorders;
-        previousTint.set(tint);
+        previousFit = styleValue(StyleKeys.BACKGROUND_TEXTURE_FIT, ImageFit.STRETCH);
+        previousSliceBorders = styleValue(StyleKeys.SLICE_BORDERS, SliceBorders.ZERO);
+        previousTint.set(styleValue(StyleKeys.BACKGROUND_TEXTURE_TINT, tint()));
         this.texture = texture;
         textureCrossfadeProgress = 0.0f;
         animateParameterFrom(TEXTURE_CROSSFADE_KEY, 0.0f, this::setTextureCrossfadeProgress, 1.0f, normalized);
@@ -158,22 +159,22 @@ public class TextureWidget extends WidgetBase {
     }
 
     public MutableColor tint() {
-        return tint;
+        return tint.value();
     }
 
     @XamlProperty(value = "tint", displayName = "Tint", category = "Assets", defaultValue = "#FFFFFFFF", description = "Tint color applied while drawing the texture.")
     public TextureWidget tint(ColorView color) {
-        if (color != null) tint.set(color);
+        if (color != null) tint().set(color);
         return this;
     }
 
     public TextureWidget animateTint(ColorView color, float durationSeconds) {
-        animateColor(tint, color, durationSeconds);
+        animateColor(tint(), color, durationSeconds);
         return this;
     }
 
     public TextureWidget animateTint(ColorView color, TransitionSpec spec) {
-        animateColor(tint, color, spec);
+        animateColor(tint(), color, spec);
         return this;
     }
 
@@ -193,7 +194,7 @@ public class TextureWidget extends WidgetBase {
     }
 
     public ImageFit fit() {
-        return fit;
+        return fit == null ? ImageFit.STRETCH : fit;
     }
 
     @XamlProperty(value = "fit", displayName = "Fit", category = "Assets", defaultValue = "stretch", description = "Placement mode for the texture.")
@@ -206,13 +207,13 @@ public class TextureWidget extends WidgetBase {
     }
 
     public SliceBorders sliceBorders() {
-        return sliceBorders;
+        return sliceBorders == null ? SliceBorders.ZERO : sliceBorders;
     }
 
     @XamlProperty(value = "sliceBorders", displayName = "Slice Borders", category = "Assets", defaultValue = "0 0 0 0", description = "Nine-slice borders in texture pixels: left top right bottom.")
     public TextureWidget sliceBorders(SliceBorders borders) {
         SliceBorders effective = borders == null ? SliceBorders.ZERO : borders;
-        if (sliceBorders.equals(effective)) return this;
+        if (effective.equals(sliceBorders)) return this;
         sliceBorders = effective;
         invalidate(InvalidationFlags.VISUAL);
         return this;
@@ -227,13 +228,13 @@ public class TextureWidget extends WidgetBase {
     }
 
     public float radius() {
-        return radius;
+        return radius == null ? 0 : radius;
     }
 
     @XamlProperty(value = "radius", category = "Appearance", defaultValue = "0", description = "Corner radius used while rendering the texture.")
     public TextureWidget radius(float radius) {
         float effectiveRadius = Float.isFinite(radius) ? Math.max(0.0f, radius) : 0.0f;
-        if (this.radius == effectiveRadius) return this;
+        if (this.radius != null && this.radius == effectiveRadius) return this;
         this.radius = effectiveRadius;
         invalidate(InvalidationFlags.VISUAL);
         return this;
@@ -249,19 +250,18 @@ public class TextureWidget extends WidgetBase {
     }
 
     @Override
-    public void render(RenderContext context) {
-        if (styleValue(StyleKeys.BACKGROUND_TEXTURE, styleState(), texture) == null
-                && previousTexture == null) return;
-        pushOpacity(context);
-        try {
-            DrawScope draw = new DrawScope(context, transform(), layoutBounds());
-            if (renderCustomVisual(draw)) {
-                return;
-            }
-            renderDefaultVisual(draw);
-        } finally {
-            popOpacity(context);
-        }
+    protected <S> S instanceStyleValue(StyleKey<S> key, WidgetState state) {
+        if (StyleKeys.BACKGROUND_TEXTURE_TINT.equals(key) && tint.overridden()) return key.type().cast(tint());
+        if (StyleKeys.RADIUS.equals(key)) return key.type().cast(radius);
+        if (StyleKeys.BACKGROUND_TEXTURE.equals(key)) return key.type().cast(texture);
+        if (StyleKeys.BACKGROUND_TEXTURE_FIT.equals(key)) return key.type().cast(fit);
+        if (StyleKeys.SLICE_BORDERS.equals(key)) return key.type().cast(sliceBorders);
+        return super.instanceStyleValue(key, state);
+    }
+
+    @Override
+    protected void paintContent(DrawScope draw) {
+        renderDefaultVisual(draw);
     }
 
     /**
@@ -272,11 +272,11 @@ public class TextureWidget extends WidgetBase {
     public void renderDefaultVisual(DrawScope draw) {
         WidgetState state = styleState();
         TextureHandle effectiveTexture = styleValue(StyleKeys.BACKGROUND_TEXTURE, state, texture);
-        ColorView effectiveTint = styleValue(StyleKeys.BACKGROUND_TEXTURE_TINT, state, tint);
-        ImageFit effectiveFit = styleValue(StyleKeys.BACKGROUND_TEXTURE_FIT, state, fit);
-        SliceBorders effectiveSliceBorders = styleValue(StyleKeys.SLICE_BORDERS, state, sliceBorders);
-        Float styledRadius = styleValue(StyleKeys.RADIUS, state, radius);
-        float effectiveRadius = sanitizeRadius(styledRadius == null ? radius : styledRadius);
+        ColorView effectiveTint = styleValue(StyleKeys.BACKGROUND_TEXTURE_TINT, state, tint());
+        ImageFit effectiveFit = styleValue(StyleKeys.BACKGROUND_TEXTURE_FIT, state, ImageFit.STRETCH);
+        SliceBorders effectiveSliceBorders = styleValue(StyleKeys.SLICE_BORDERS, state, SliceBorders.ZERO);
+        Float styledRadius = styleValue(StyleKeys.RADIUS, state, 0f);
+        float effectiveRadius = sanitizeRadius(styledRadius);
         if (previousTexture != null && textureCrossfadeProgress < 1.0f) {
             renderSliced(draw, previousTexture, previousSource, previousFit, previousSliceBorders,
                     effectiveRadius, Paint.fill(multipliedAlpha(previousTint, 1.0f - textureCrossfadeProgress)));

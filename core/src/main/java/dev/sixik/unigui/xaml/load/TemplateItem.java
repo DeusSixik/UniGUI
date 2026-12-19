@@ -41,7 +41,7 @@ public final class TemplateItem extends PanelWidget {
 
     @Override
     public void arrange(RectView bounds) {
-        mutableLayoutBounds().set(bounds);
+        commitLayoutBounds(bounds);
         if (visibility() == Visibility.COLLAPSED) return;
         applyQueuedMutations();
         StackLayoutAdapter.arrange(children(), bounds, layoutStyle());

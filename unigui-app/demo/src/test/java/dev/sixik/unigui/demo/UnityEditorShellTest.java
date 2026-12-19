@@ -2,7 +2,7 @@ package dev.sixik.unigui.demo;
 
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.demo.ui.unity.UnityInspectorScreen;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.docking.DockLayoutSnapshot;
 import dev.sixik.unigui.widgets.docking.DockingRoot;
 import dev.sixik.unigui.widgets.feedback.ContextMenu;
@@ -26,7 +26,7 @@ class UnityEditorShellTest {
     }
 
     private static void applyAll(Widget widget) {
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         if (widget instanceof DockingRoot) return;
         for (Widget child : widget.children()) applyAll(child);
     }
@@ -39,7 +39,7 @@ class UnityEditorShellTest {
 
     private static <T extends Widget> void walk(Widget widget, Class<T> type, List<T> into) {
         if (type.isInstance(widget)) into.add(type.cast(widget));
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         for (Widget child : widget.children()) walk(child, type, into);
     }
 

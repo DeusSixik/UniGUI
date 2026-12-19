@@ -8,14 +8,13 @@ import dev.sixik.unigui.api.posteffect.UiLayerBounds;
 import dev.sixik.unigui.api.posteffect.UiPostEffectBackend;
 import dev.sixik.unigui.api.posteffect.UiPostEffectChain;
 import dev.sixik.unigui.api.render.*;
-import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.impl.render.DefaultRenderContext;
 import dev.sixik.unigui.widgets.containers.PanelWidget;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
+
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
-import java.util.List;
 
 /**
  * Контейнер, который применяет UI PostEffect только к своим дочерним виджетам.
@@ -58,17 +57,6 @@ public class PostProcessingLayer extends PanelWidget {
 
     private UiPostEffectChain postEffect = UiPostEffectChain.none();
     private float effectScale = 1.0f;
-
-    private static void inheritRenderState(RenderContext source, DefaultRenderContext target) {
-        target.pushOpacity(source.opacityMultiplier());
-        List<TransformLayer> layers = source.transformStack();
-        if (layers == null || layers.isEmpty()) return;
-        for (TransformLayer layer : layers) {
-            if (layer != null) {
-                target.pushTransform(layer.bounds(), layer.transform());
-            }
-        }
-    }
 
     private static DrawList copy(DrawList source) {
         DrawList copy = new DrawList();
@@ -214,31 +202,16 @@ public class PostProcessingLayer extends PanelWidget {
     }
 
     @Override
-    public void render(RenderContext context) {
-        if (context == null || visibility() != Visibility.VISIBLE) return;
-        if (postEffect == null || postEffect.isNone()) {
-            super.render(context);
-            return;
-        }
-
-        pushOpacity(context);
-        try {
-            renderPostProcessed(context);
-        } finally {
-            popOpacity(context);
-        }
-    }
-
-    private void renderPostProcessed(RenderContext context) {
+    protected void paintChildren(DrawScope draw, boolean custom) {
+        RenderContext context = draw.context();
         RenderBackend backend = context.backend();
-        if (backend == null) {
+        if (postEffect == null || postEffect.isNone() || backend == null) {
             renderChildren(context);
             return;
         }
 
         DrawList subtree = new DrawList();
-        DefaultRenderContext subtreeContext = new DefaultRenderContext(subtree).backend(backend);
-        inheritRenderState(context, subtreeContext);
+        DefaultRenderContext subtreeContext = DefaultRenderContext.nested(subtree, context);
         renderChildren(subtreeContext);
         if (subtree.size() == 0) return;
 

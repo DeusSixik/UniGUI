@@ -174,8 +174,7 @@ public final class InventoryWorkspace extends PanelWidget {
     }
 
     @Override
-    public void render(RenderContext context) {
-        DrawScope draw = new DrawScope(context, transform(), layoutBounds());
+    protected void paintContent(DrawScope draw) {
         draw.addRectFilled(layoutBounds().x(), layoutBounds().y(),
                 layoutBounds().width(), layoutBounds().height(), BACKGROUND);
         if (backgroundTexture != null && !inventories.isEmpty()) {
@@ -194,7 +193,6 @@ public final class InventoryWorkspace extends PanelWidget {
                     minX - padding, minY - padding, maxX - minX + padding * 2.0f,
                     maxY - minY + padding * 2.0f, Paint.fill(TEXTURE_TINT));
         }
-        renderChildren(context);
     }
 
     private void updatePointer(float rootX, float rootY) {

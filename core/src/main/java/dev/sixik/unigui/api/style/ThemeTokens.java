@@ -2,9 +2,12 @@ package dev.sixik.unigui.api.style;
 
 import dev.sixik.unigui.api.docs.*;
 
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
+
+import static dev.sixik.unigui.api.style.WidgetState.*;
 
 /**
  * Immutable snapshot of theme visual design tokens.
@@ -64,7 +67,6 @@ public final class ThemeTokens {
     private final ThemeTypography typography;
     private final ThemeSpacing spacing;
     private final long version;
-    private final boolean active;
     private final Style style;
 
     private ThemeTokens(ThemeColors colors,
@@ -78,8 +80,7 @@ public final class ThemeTokens {
         this.typography = Objects.requireNonNull(typography, "typography");
         this.spacing = Objects.requireNonNull(spacing, "spacing");
         this.version = version;
-        this.active = active;
-        this.style = active ? new TokenStyle(this) : Style.EMPTY;
+        this.style = active ? tokenStyle() : Style.EMPTY;
     }
 
     /**
@@ -164,60 +165,42 @@ public final class ThemeTokens {
      * @param <T>      property value type
      * @return token value or the provided fallback
      */
-    @SuppressWarnings("unchecked")
     public <T> T get(StyleKey<T> key, WidgetState state, T fallback) {
-        Objects.requireNonNull(key, "key");
-        if (!active) return fallback;
-        WidgetState normalized = state == null ? WidgetState.NORMAL : state;
-        Object value = valueFor(key, normalized);
-        if (!key.type().isInstance(value)) return fallback;
-        return (T) value;
+        return style.get(key, state, fallback);
     }
 
-    private Object valueFor(StyleKey<?> key, WidgetState state) {
-        if (key == StyleKeys.BACKGROUND_COLOR) {
-            return switch (state) {
-                case HOVERED -> colors.surfaceHover();
-                case PRESSED -> colors.surfacePressed();
-                case CHECKED, SELECTED -> colors.surfaceSelected();
-                case DISABLED -> colors.surfaceDisabled();
-                default -> colors.surface();
-            };
+    private Style tokenStyle() {
+        MutableStyle tokens = new MutableStyle()
+                .put(StyleKeys.BACKGROUND_COLOR, colors.surface())
+                .put(StyleKeys.BACKGROUND_COLOR, HOVERED, colors.surfaceHover())
+                .put(StyleKeys.BACKGROUND_COLOR, PRESSED, colors.surfacePressed())
+                .put(StyleKeys.BACKGROUND_COLOR, DISABLED, colors.surfaceDisabled())
+                .put(StyleKeys.BORDER_COLOR, colors.border())
+                .put(StyleKeys.BORDER_COLOR, DISABLED, colors.borderDisabled())
+                .put(StyleKeys.TEXT_COLOR, colors.textPrimary())
+                .put(StyleKeys.TEXT_COLOR, DISABLED, colors.textMuted())
+                .put(StyleKeys.PLACEHOLDER_COLOR, colors.textMuted())
+                .put(StyleKeys.ACCENT_COLOR, colors.accent())
+                .put(StyleKeys.ACCENT_COLOR, DISABLED, colors.accentDim())
+                .put(StyleKeys.TRACK_COLOR, colors.surface())
+                .put(StyleKeys.THUMB_COLOR, colors.borderStrong())
+                .put(StyleKeys.THUMB_COLOR, HOVERED, colors.textSecondary())
+                .put(StyleKeys.THUMB_COLOR, DISABLED, colors.borderDisabled())
+                .put(StyleKeys.BORDER_WIDTH, shapes.borderWidth())
+                .put(StyleKeys.RADIUS, shapes.radiusMd());
+        for (WidgetState state : new WidgetState[]{CHECKED, SELECTED}) {
+            tokens.put(StyleKeys.BACKGROUND_COLOR, state, colors.surfaceSelected());
         }
-        if (key == StyleKeys.BORDER_COLOR) {
-            return switch (state) {
-                case HOVERED, PRESSED, FOCUSED, CHECKED, SELECTED -> colors.accent();
-                case DISABLED -> colors.borderDisabled();
-                default -> colors.border();
-            };
+        for (WidgetState state : new WidgetState[]{PRESSED, CHECKED, SELECTED}) {
+            tokens.put(StyleKeys.BORDER_COLOR, state, colors.accent())
+                    .put(StyleKeys.TEXT_COLOR, state, colors.textOnAccent())
+                    .put(StyleKeys.THUMB_COLOR, state, colors.accent());
         }
-        if (key == StyleKeys.TEXT_COLOR) {
-            return switch (state) {
-                case PRESSED, CHECKED, SELECTED -> colors.textOnAccent();
-                case DISABLED -> colors.textMuted();
-                default -> colors.textPrimary();
-            };
+        for (WidgetState state : new WidgetState[]{HOVERED, FOCUSED}) {
+            tokens.put(StyleKeys.BORDER_COLOR, state, colors.accent())
+                    .put(StyleKeys.ACCENT_COLOR, state, colors.accentHover());
         }
-        if (key == StyleKeys.PLACEHOLDER_COLOR) return colors.textMuted();
-        if (key == StyleKeys.ACCENT_COLOR) {
-            return switch (state) {
-                case HOVERED, FOCUSED -> colors.accentHover();
-                case DISABLED -> colors.accentDim();
-                default -> colors.accent();
-            };
-        }
-        if (key == StyleKeys.TRACK_COLOR) return colors.surface();
-        if (key == StyleKeys.THUMB_COLOR) {
-            return switch (state) {
-                case HOVERED -> colors.textSecondary();
-                case PRESSED, CHECKED, SELECTED -> colors.accent();
-                case DISABLED -> colors.borderDisabled();
-                default -> colors.borderStrong();
-            };
-        }
-        if (key == StyleKeys.BORDER_WIDTH) return shapes.borderWidth();
-        if (key == StyleKeys.RADIUS) return shapes.radiusMd();
-        return null;
+        return new TokenStyle(version, tokens.values());
     }
 
     /**
@@ -312,16 +295,10 @@ public final class ThemeTokens {
         }
     }
 
-    private record TokenStyle(ThemeTokens owner) implements Style {
-
+    private record TokenStyle(long version, Map<WidgetState, Map<StyleKey<?>, Object>> values) implements Style {
         @Override
-        public long version() {
-            return owner.version;
-        }
-
-        @Override
-        public <T> T get(StyleKey<T> key, WidgetState state, T fallback) {
-            return owner.get(key, state, fallback);
+        public boolean hasStatefulLayout() {
+            return false;
         }
     }
 }

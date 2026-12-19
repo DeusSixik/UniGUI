@@ -8,7 +8,6 @@ import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.render.TextureHandle;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.containers.PanelWidget;
@@ -155,8 +154,7 @@ public final class InventorySlotWidget extends PanelWidget {
     }
 
     @Override
-    public void render(RenderContext context) {
-        DrawScope draw = new DrawScope(context, transform(), layoutBounds());
+    protected void paintContent(DrawScope draw) {
         float x = layoutBounds().x();
         float y = layoutBounds().y();
         float width = layoutBounds().width();
@@ -168,6 +166,5 @@ public final class InventorySlotWidget extends PanelWidget {
             draw.addRectFilled(x, y, width, height, SLOT_FILL);
             draw.rect(x, y, width, height, Paint.stroke(hovered ? SLOT_HOVER : SLOT_BORDER, hovered ? 2.0f : 1.0f));
         }
-        renderChildren(context);
     }
 }

@@ -86,7 +86,7 @@ final class CodeCompletionList extends WidgetBase {
 
     @Override
     public void arrange(RectView bounds) {
-        mutableLayoutBounds().set(bounds);
+        commitLayoutBounds(bounds);
     }
 
     private int rowAt(float rootX, float rootY) {
@@ -122,8 +122,7 @@ final class CodeCompletionList extends WidgetBase {
     }
 
     @Override
-    public void render(RenderContext context) {
-        DrawScope draw = new DrawScope(context, transform(), layoutBounds());
+    protected void paintContent(DrawScope draw) {
         RectView bounds = layoutBounds();
         float right = bounds.x() + bounds.width() - CodePopup.PADDING;
         boolean scrollable = rows.size() > visibleRows;
@@ -142,7 +141,7 @@ final class CodeCompletionList extends WidgetBase {
                     1.0f, Paint.fill(marker));
             float x = bounds.x() + TEXT_X;
             float detail = item.detail().isEmpty() ? 0.0f
-                    : Math.min(TextEngine.measureLineWidth(context, item.detail()), (right - x) * 0.5f);
+                    : Math.min(TextEngine.measureLineWidth(draw.context(), item.detail()), (right - x) * 0.5f);
             CodePopup.text(draw, item.detail(), right - detail, y, detail, CodePopup.ROW_HEIGHT, editor.lineNumberColor());
             CodePopup.text(draw, label(rows.get(row)), x, y, right - detail - (detail > 0.0f ? 4.0f : 0.0f) - x,
                     CodePopup.ROW_HEIGHT, editor.textColor());

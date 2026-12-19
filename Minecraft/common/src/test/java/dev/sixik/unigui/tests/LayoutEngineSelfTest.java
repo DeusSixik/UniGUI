@@ -207,7 +207,6 @@ public final class LayoutEngineSelfTest {
                 .minFirstSize(minFirstSize)
                 .minSecondSize(minSecondSize)
                 .splitRatio(splitRatio);
-        split.applyQueuedMutations();
         return split;
     }
 

@@ -189,7 +189,7 @@ public class InspectorComponent extends LinearBox {
         HBox row = new HBox();
         row.spacing(5);
         row.layout(style -> style.sizePercent(100, 100).alignItems(Align.CENTER));
-        foldout.boxVisualEnabled(false);
+        foldout.backgroundVisible(false).borderVisible(false);
         foldout.layout(style -> style.size(10, HEADER_HEIGHT).flexShrink(0));
         foldout.onClick(event -> expanded(!expanded));
         row.addChild(foldout);
@@ -211,7 +211,7 @@ public class InspectorComponent extends LinearBox {
         row.addChild(iconHost);
 
         var caption = theme.inspectorLabel(title, true).overflowMode(TextOverflowMode.ELLIPSIS);
-        caption.boxVisualEnabled(false);
+        caption.backgroundVisible(false).borderVisible(false);
         caption.layout(style -> style.width(0).height(HEADER_HEIGHT).padding(0, 0).flexGrow(1));
         row.addChild(caption);
         actions.spacing(3);

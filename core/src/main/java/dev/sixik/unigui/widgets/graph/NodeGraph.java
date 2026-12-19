@@ -1,12 +1,12 @@
 package dev.sixik.unigui.widgets.graph;
 
-
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.UIContext;
 import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.event.EventListener;
+import dev.sixik.unigui.api.input.HitTestChildren;
 import dev.sixik.unigui.api.input.HitTestCoordinateMapper;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.KeyModifiers;
@@ -20,6 +20,7 @@ import dev.sixik.unigui.api.widget.RenderedBoundsMapper;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.api.widget.render.WidgetRender;
+import dev.sixik.unigui.impl.widget.ChildSlot;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.containers.StackPanel;
 import dev.sixik.unigui.widgets.display.Label;
@@ -31,6 +32,7 @@ import dev.sixik.unigui.widgets.graph.runtime.GraphIssue;
 import dev.sixik.unigui.widgets.graph.runtime.GraphModel;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
+
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 import java.util.*;
@@ -68,7 +70,7 @@ import java.util.function.LongSupplier;
         description = "<key:node.graph.connection.summary>"
 )
 @XamlWidget("NodeGraph")
-public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, RenderedBoundsMapper {
+public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, RenderedBoundsMapper, HitTestChildren {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.NODE_GRAPH;
 
     public static final float DEFAULT_PREFERRED_WIDTH = 320.0f;
@@ -148,7 +150,9 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     private boolean logicalItemSnapshotDirty = true;
     private boolean connectionSnapshotDirty = true;
     private List<Widget> childrenView = Collections.emptyList();
+    private List<Widget> hitChildren = Collections.emptyList();
     private boolean childrenViewDirty = true;
+    private WidgetRender foregroundRenderer;
     private boolean minimapEnabled;
     private float minimapWidth = 160.0f;
     private float minimapHeight = 100.0f;
@@ -407,6 +411,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         if (item.owner() != null && item.owner() != this) {
             throw new IllegalArgumentException("NodeGraphItem already belongs to another NodeGraph");
         }
+        for (Widget widget : item.allWidgets()) ChildSlot.validate(this, widget);
         items.add(item);
         logicalItems.add(item);
         markItemsDirty();
@@ -469,8 +474,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         hoveredItemId = "";
         hoveredPort = new NodeGraphPortRef("", "");
         hoveredConnectionId = "";
-        dragState = null;
-        connectionDragState = null;
+        cancelGesture();
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
     }
@@ -1467,10 +1471,9 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     }
 
     void adoptModuleWidget(Widget widget) {
-        if (widget instanceof WidgetBase base) {
-            base.setParentInternal(this);
-            base.setUiContextInternal(uiContext());
-        }
+        if (widget.parent() == this) return;
+        ChildSlot.prepare(this, widget);
+        ChildSlot.attach(this, widget);
     }
 
     private void releaseRegion(NodeGraphRegion region, boolean dispose) {
@@ -1662,9 +1665,32 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
                 children.addAll(regions.get(i).widgets());
             }
             childrenView = children.isEmpty() ? Collections.emptyList() : Collections.unmodifiableList(children);
+            boolean allVisible = regions.isEmpty();
+            for (NodeGraphItem item : snapshot) {
+                if (!item.visible()) {
+                    allVisible = false;
+                    break;
+                }
+            }
+            if (allVisible) {
+                hitChildren = childrenView;
+            } else {
+                List<Widget> ordered = new ObjectArrayList<>(children.size());
+                for (NodeGraphRegion region : regionsByArea()) ordered.addAll(region.widgets());
+                for (NodeGraphItem item : snapshot) {
+                    if (item.visible()) ordered.addAll(item.hostedWidgets());
+                }
+                hitChildren = Collections.unmodifiableList(ordered);
+            }
             childrenViewDirty = false;
         }
         return childrenView;
+    }
+
+    @Override
+    public List<Widget> hitTestChildren(float x, float y) {
+        children();
+        return hitChildren;
     }
 
     private NodeGraphItem[] itemSnapshot() {
@@ -1745,6 +1771,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
 
     @Override
     public void setUiContextInternal(UIContext uiContext) {
+        if (uiContext != uiContext()) cancelGesture();
         super.setUiContextInternal(uiContext);
         for (NodeGraphItem item : itemSnapshot()) {
             for (Widget widget : item.allWidgets()) {
@@ -2030,6 +2057,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     @WikiMethod(summary = "<key:node.graph.method.itemDraggingEnabledSet>")
     @WikiReturn("<key:node.graph.return.self>")
     public NodeGraph itemDraggingEnabled(@WikiParameter(name = "itemDraggingEnabled", description = "<key:node.graph.param.enabled>") boolean itemDraggingEnabled) {
+        if (!itemDraggingEnabled && dragState != null && dragState.kind == DragKind.ITEM) cancelGesture();
         this.itemDraggingEnabled = itemDraggingEnabled;
         return this;
     }
@@ -2046,6 +2074,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     @WikiMethod(summary = "<key:node.graph.method.panningEnabledSet>")
     @WikiReturn("<key:node.graph.return.self>")
     public NodeGraph panningEnabled(@WikiParameter(name = "panningEnabled", description = "<key:node.graph.param.enabled>") boolean panningEnabled) {
+        if (!panningEnabled && dragState != null && dragState.kind == DragKind.PAN) cancelGesture();
         this.panningEnabled = panningEnabled;
         return this;
     }
@@ -2127,6 +2156,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     @WikiMethod(summary = "<key:node.graph.method.lassoSelectionEnabledSet>")
     @WikiReturn("<key:node.graph.return.self>")
     public NodeGraph lassoSelectionEnabled(@WikiParameter(name = "lassoSelectionEnabled", description = "<key:node.graph.param.enabled>") boolean lassoSelectionEnabled) {
+        if (!lassoSelectionEnabled && lassoState != null) cancelGesture();
         this.lassoSelectionEnabled = lassoSelectionEnabled;
         return this;
     }
@@ -2556,64 +2586,76 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     }
 
     @Override
-    public void render(RenderContext context) {
-        if (visibility() != Visibility.VISIBLE || context == null) return;
-        if (layoutBounds().width() <= 0.0f || layoutBounds().height() <= 0.0f) return;
-        pushOpacity(context);
-        boolean pushedClip = false;
-        try {
-            DrawScope draw = new DrawScope(context, transform(), layoutBounds());
-            if (clippingEnabled) {
-                draw.pushClip(layoutBounds().x(), layoutBounds().y(), layoutBounds().width(), layoutBounds().height());
-                pushedClip = true;
-            }
-            WidgetRender custom = customRender();
-            if (custom != null) {
-                custom.render(draw, this);
-            } else {
-                renderBackground(draw);
-                renderRegions(context, draw);
-                renderConnections(draw);
-            }
-            for (NodeGraphItem item : itemSnapshot()) {
-                if (item.modular()) {
-                    if (item.visible()) renderModularItem(context, draw, item);
-                    continue;
-                }
-                Widget content = item.content();
-                if (!item.visible() || content.visibility() != Visibility.VISIBLE) continue;
-                if (scaleContentWithZoom && zoom() != 1.0f) {
-                    final float sx = worldToRootX(item.x());
-                    final float sy = worldToRootY(item.y());
-                    final float z = zoom();
-                    DrawList drawList = context.drawList();
-                    int sizeBefore = drawList.size();
-                    renderChildWithInheritedTransform(context, content);
-                    applyContentZoom(drawList.commands(), sizeBefore, sx, sy, z);
-                } else {
-                    renderChildWithInheritedTransform(context, content);
-                }
-            }
-            if (custom != null) {
-                custom.render(draw, this);
-            } else {
-                renderForeground(draw);
-                renderRegionComment(context, draw);
-                renderHint(context, draw);
-            }
-        } finally {
-            if (pushedClip) {
-                context.popClip();
-            }
-            popOpacity(context);
+    protected boolean preparePaint(RenderContext context) {
+        return layoutBounds().width() > 0 && layoutBounds().height() > 0;
+    }
+
+    @Override
+    protected boolean clipsPaint() {
+        return clippingEnabled;
+    }
+
+    @Override
+    protected void paintContent(DrawScope draw) {
+        renderBackground(draw);
+        renderRegions(draw.context(), draw);
+        renderConnections(draw);
+    }
+
+    @Override
+    protected void paintChildren(DrawScope draw, boolean custom) {
+        RenderContext context = draw.context();
+        if (custom) {
+            for (NodeGraphRegion region : regionsByArea()) renderRegionWidgets(context, region);
         }
+        for (NodeGraphItem item : itemSnapshot()) {
+            if (item.modular()) {
+                if (item.visible()) renderModularItem(context, draw, item);
+                continue;
+            }
+            Widget content = item.content();
+            if (!item.visible() || content.visibility() != Visibility.VISIBLE) continue;
+            if (scaleContentWithZoom && zoom() != 1.0f) {
+                final float sx = worldToRootX(item.x());
+                final float sy = worldToRootY(item.y());
+                final float z = zoom();
+                DrawList drawList = context.drawList();
+                int sizeBefore = drawList.size();
+                renderChildWithInheritedTransform(context, content);
+                applyContentZoom(drawList.commands(), sizeBefore, sx, sy, z);
+            } else {
+                renderChildWithInheritedTransform(context, content);
+            }
+        }
+    }
+
+    @Override
+    protected void paintForeground(DrawScope draw, boolean custom) {
+        if (foregroundRenderer != null) foregroundRenderer.render(draw, this);
+        else if (!custom) renderForeground(draw);
+        renderRegionComment(draw.context(), draw);
+        renderHint(draw.context(), draw);
+    }
+
+    /** Draws the graph overlay after the nodes. Pass null to restore the default. */
+    public NodeGraph foregroundRenderer(WidgetRender renderer) {
+        if (foregroundRenderer != renderer) {
+            foregroundRenderer = renderer;
+            invalidate(InvalidationFlags.VISUAL);
+        }
+        return this;
     }
 
     @Override
     public void handle(Event event) {
         if (visibility() != Visibility.VISIBLE || !enabled()) return;
+        if (event instanceof PointerEvent pointer && gestureActive()
+                && pointer.pointerId() != gesturePointer()) return;
         super.handle(event);
-        if (event.isCancelled()) return;
+        if (event.isCancelled()) {
+            if (event instanceof PointerReleasedEvent pointer && pointer.button() == gestureButton) cancelGesture();
+            return;
+        }
         if (event instanceof PointerEvent pointer && pointer.phase() == EventPhase.CAPTURE) return;
 
         if (event instanceof PointerMovedEvent pointer) {
@@ -2661,6 +2703,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     }
 
     private void detach(NodeGraphItem item) {
+        if (dragState != null && dragState.item == item) cancelGesture();
         for (Widget widget : item.allWidgets()) {
             if (widget instanceof WidgetBase base) {
                 base.setParentInternal(null);
@@ -2819,15 +2862,13 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     }
 
     protected void handlePointerPressed(PointerPressedEvent pointer, Event sourceEvent) {
-        if (unreal()) {
-            if (gestureActive() && gestureButton != pointer.button()) {
+        if (gestureActive()) {
+            if (gestureButton != pointer.button()) {
                 sourceEvent.cancel();
                 return;
             }
             // Повторное нажатие той же кнопки значит, что отпускание потерялось: прежний жест брошен.
-            dragState = null;
-            lassoState = null;
-            connectionDragState = null;
+            cancelGesture();
         }
         gestureButton = pointer.button();
         lastPointerRootX = pointer.rootX();
@@ -3025,6 +3066,35 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
      */
     protected boolean openItem(NodeGraphItem item) {
         return false;
+    }
+
+    private int gesturePointer() {
+        if (dragState != null) return dragState.pointerId;
+        if (lassoState != null) return lassoState.pointerId;
+        return connectionDragState == null ? -1 : connectionDragState.pointerId;
+    }
+
+    private void cancelGesture() {
+        if (!gestureActive()) return;
+        if (uiContext() != null) uiContext().releasePointer(gesturePointer(), this);
+        dragState = null;
+        connectionDragState = null;
+        lassoState = null;
+        invalidate(InvalidationFlags.VISUAL);
+    }
+
+    @Override
+    public NodeGraph enabled(boolean enabled) {
+        if (!enabled) cancelGesture();
+        super.enabled(enabled);
+        return this;
+    }
+
+    @Override
+    public NodeGraph visibility(Visibility visibility) {
+        if (visibility != null && visibility != Visibility.VISIBLE) cancelGesture();
+        super.visibility(visibility);
+        return this;
     }
 
     private boolean gestureActive() {
@@ -3629,7 +3699,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     }
 
     protected void handlePointerReleased(PointerReleasedEvent pointer, Event sourceEvent) {
-        if (unreal() && gestureActive() && pointer.button() != gestureButton) {
+        if (gestureActive() && pointer.button() != gestureButton) {
             sourceEvent.cancel();
             return;
         }
@@ -4643,14 +4713,16 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
                 draw.rect(x + width - handle, y + height - handle, handle, handle, Paint.fill(resizeHandleColor));
             }
             if (!region.comment().isEmpty()) drawCommentIcon(draw, x, y, width, header, z, region == hoveredRegion);
-            DrawList drawList = context.drawList();
-            int sizeBefore = drawList.size();
-            for (Widget widget : region.widgets()) {
-                if (widget.visibility() == Visibility.VISIBLE) renderChildWithInheritedTransform(context, widget);
-            }
-            if (scaleContentWithZoom && z != 1.0f) {
-                applyContentZoom(drawList.commands(), sizeBefore, x, y, z);
-            }
+            renderRegionWidgets(context, region);
+        }
+    }
+
+    private void renderRegionWidgets(RenderContext context, NodeGraphRegion region) {
+        DrawList drawList = context.drawList();
+        int sizeBefore = drawList.size();
+        for (Widget widget : region.widgets()) renderChildWithInheritedTransform(context, widget);
+        if (scaleContentWithZoom && zoom() != 1.0f) {
+            applyContentZoom(drawList.commands(), sizeBefore, worldToRootX(region.x()), worldToRootY(region.y()), zoom());
         }
     }
 

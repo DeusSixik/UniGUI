@@ -55,16 +55,13 @@ import dev.sixik.unigui.widgets.world.AnchorWidget;
 )
 public final class MapMarkerHandle<T extends Widget> {
     private final MapCanvas owner;
-    private final String id;
     private final T widget;
     private final AnchorWidget anchor;
-    private int priority;
 
     MapMarkerHandle(MapCanvas owner, AnchorWidget anchor, T widget) {
         this.owner = owner;
         this.anchor = anchor;
         this.widget = widget;
-        this.id = anchor == null ? "" : anchor.id();
     }
 
     /**
@@ -74,7 +71,7 @@ public final class MapMarkerHandle<T extends Widget> {
     @WikiMethod(summary = "<key:map.marker.handle.method.id>")
     @WikiReturn("<key:map.marker.handle.return.id>")
     public String id() {
-        return id;
+        return anchor.id();
     }
 
     /**
@@ -84,7 +81,7 @@ public final class MapMarkerHandle<T extends Widget> {
     @WikiMethod(summary = "<key:map.marker.handle.method.mapX>")
     @WikiReturn("<key:map.marker.handle.return.coordinate>")
     public float mapX() {
-        return anchor == null ? 0.0f : anchor.worldX();
+        return anchor.worldX();
     }
 
     /**
@@ -94,7 +91,7 @@ public final class MapMarkerHandle<T extends Widget> {
     @WikiMethod(summary = "<key:map.marker.handle.method.mapY>")
     @WikiReturn("<key:map.marker.handle.return.coordinate>")
     public float mapY() {
-        return anchor == null ? 0.0f : anchor.worldY();
+        return anchor.worldY();
     }
 
     /**
@@ -118,13 +115,13 @@ public final class MapMarkerHandle<T extends Widget> {
     }
 
     /**
-     * Пользовательский приоритет для будущей сортировки/кластеризации.
+     * Возвращает текущий zIndex виджета маркера.
      */
-    @AiDoc(summary = "Returns the user-defined priority value of this marker.")
+    @AiDoc(summary = "Returns the current z-index of the marker widget.")
     @WikiMethod(summary = "<key:map.marker.handle.method.priorityGet>")
     @WikiReturn("<key:map.marker.handle.return.priority>")
     public int priority() {
-        return priority;
+        return widget.layoutStyle().zIndex();
     }
 
     /**
@@ -139,9 +136,7 @@ public final class MapMarkerHandle<T extends Widget> {
             @WikiParameter(description = "<key:map.marker.handle.param.mapY>")
             float mapY
     ) {
-        if (anchor != null) {
-            anchor.worldPosition(mapX, mapY);
-        }
+        anchor.worldPosition(mapX, mapY);
         return this;
     }
 
@@ -157,7 +152,6 @@ public final class MapMarkerHandle<T extends Widget> {
             @WikiParameter(description = "<key:map.marker.handle.param.worldY>")
             float worldY
     ) {
-        if (owner == null) return this;
         ViewportPoint point = owner.projection().project(worldX, worldY);
         return position(point.x(), point.y());
     }
@@ -174,9 +168,7 @@ public final class MapMarkerHandle<T extends Widget> {
             @WikiParameter(description = "<key:map.marker.handle.param.height>")
             float height
     ) {
-        if (anchor != null) {
-            anchor.screenSize(width, height);
-        }
+        anchor.screenSize(width, height);
         return this;
     }
 
@@ -195,9 +187,7 @@ public final class MapMarkerHandle<T extends Widget> {
             @WikiParameter(description = "<key:map.marker.handle.param.height>")
             float height
     ) {
-        if (anchor != null) {
-            anchor.minScreenSize(width, height);
-        }
+        anchor.minScreenSize(width, height);
         return this;
     }
 
@@ -216,9 +206,7 @@ public final class MapMarkerHandle<T extends Widget> {
             @WikiParameter(description = "<key:map.marker.handle.param.height>")
             float height
     ) {
-        if (anchor != null) {
-            anchor.maxScreenSize(width, height);
-        }
+        anchor.maxScreenSize(width, height);
         return this;
     }
 
@@ -241,9 +229,7 @@ public final class MapMarkerHandle<T extends Widget> {
             @WikiParameter(description = "<key:map.marker.handle.param.referenceZoom>")
             float referenceZoom
     ) {
-        if (anchor != null) {
-            anchor.zoomScaling(zoomScaling, referenceZoom);
-        }
+        anchor.zoomScaling(zoomScaling, referenceZoom);
         return this;
     }
 
@@ -259,9 +245,7 @@ public final class MapMarkerHandle<T extends Widget> {
             @WikiParameter(description = "<key:map.marker.handle.param.y>")
             float y
     ) {
-        if (anchor != null) {
-            anchor.pivot(x, y);
-        }
+        anchor.pivot(x, y);
         return this;
     }
 
@@ -277,9 +261,7 @@ public final class MapMarkerHandle<T extends Widget> {
             @WikiParameter(description = "<key:map.marker.handle.param.maxZoom>")
             float maxZoom
     ) {
-        if (anchor != null) {
-            anchor.visibleZoomRange(minZoom, maxZoom);
-        }
+        anchor.visibleZoomRange(minZoom, maxZoom);
         return this;
     }
 
@@ -293,9 +275,7 @@ public final class MapMarkerHandle<T extends Widget> {
             @WikiParameter(description = "<key:map.marker.handle.param.visible>")
             boolean visible
     ) {
-        if (anchor != null) {
-            anchor.visible(visible);
-        }
+        anchor.visible(visible);
         return this;
     }
 
@@ -309,23 +289,21 @@ public final class MapMarkerHandle<T extends Widget> {
             @WikiParameter(description = "<key:map.marker.handle.param.cullOutsideViewport>")
             boolean cullOutsideViewport
     ) {
-        if (anchor != null) {
-            anchor.cullOutsideViewport(cullOutsideViewport);
-        }
+        anchor.cullOutsideViewport(cullOutsideViewport);
         return this;
     }
 
     /**
-     * Задает пользовательский приоритет маркера.
+     * Меняет zIndex, пока маркер принадлежит карте. Больший индекс даёт приоритет при вводе.
      */
-    @AiDoc(summary = "Sets the marker sorting priority value.")
+    @AiDoc(summary = "Sets the attached marker z-index. Higher values paint later and receive pointer input first.")
     @WikiMethod(summary = "<key:map.marker.handle.method.prioritySet>")
     @WikiReturn("<key:map.marker.handle.return.this>")
     public MapMarkerHandle<T> priority(
             @WikiParameter(description = "<key:map.marker.handle.param.priority>")
             int priority
     ) {
-        this.priority = priority;
+        if (owner.ownsMarker(this)) widget.layoutStyle().zIndex(priority);
         return this;
     }
 }

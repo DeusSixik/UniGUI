@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class TextCategoryCodeEditorTest {
     private static CodeEditor findEditor(Widget widget) {
         // Дети вложенных панелей добавляются отложенно, пока дерево не подключено к контексту.
-        if (widget instanceof dev.sixik.unigui.widgets.containers.PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof dev.sixik.unigui.widgets.containers.ChildContainer panel) panel.applyQueuedMutations();
         if (widget instanceof CodeEditor editor) return editor;
         for (Widget child : widget.children()) {
             CodeEditor found = findEditor(child);

@@ -26,13 +26,7 @@ public final class DefaultLayoutEngine implements LayoutEngine {
         LayoutStyleSnapshot style = node.style();
         if (node.children().isEmpty()) {
             LayoutSize measured = measureLeaf(node, availableWidth, availableHeight, measureCache);
-            return LayoutSize.of(
-                    FlexSolver.clamp(FlexSolver.resolveSize(style.width(), availableWidth, measured.width()),
-                            FlexSolver.resolveSize(style.minWidth(), availableWidth, 0.0f),
-                            FlexSolver.resolveMaximum(style.maxWidth(), availableWidth)),
-                    FlexSolver.clamp(FlexSolver.resolveSize(style.height(), availableHeight, measured.height()),
-                            FlexSolver.resolveSize(style.minHeight(), availableHeight, 0.0f),
-                            FlexSolver.resolveMaximum(style.maxHeight(), availableHeight)));
+            return resolveSize(node, availableWidth, availableHeight, measured.width(), measured.height());
         }
 
         EdgeInsets padding = style.padding();
@@ -49,7 +43,9 @@ public final class DefaultLayoutEngine implements LayoutEngine {
             LayoutSize measured = measureForItem(child, contentWidth, contentHeight, measureCache);
             inputs.add(new FlexSolver.ItemInput(FlexStyleViews.of(child.style()), null,
                     row ? measured.width() : measured.height(),
-                    row ? measured.height() : measured.width()));
+                    row ? measured.height() : measured.width(),
+                    child.baseline(), child.style().order(),
+                    intrinsicFor(child, contentWidth, contentHeight, row, measureCache)));
         }
 
         FlexSolver.ContainerConfig config = FlexSolver.ContainerConfig.of(
@@ -60,13 +56,7 @@ public final class DefaultLayoutEngine implements LayoutEngine {
         float measuredWidth = (row ? content.main() : content.cross()) + padding.horizontal();
         float measuredHeight = (row ? content.cross() : content.main()) + padding.vertical();
 
-        return LayoutSize.of(
-                FlexSolver.clamp(FlexSolver.resolveSize(style.width(), availableWidth, measuredWidth),
-                        FlexSolver.resolveSize(style.minWidth(), availableWidth, 0.0f),
-                        FlexSolver.resolveMaximum(style.maxWidth(), availableWidth)),
-                FlexSolver.clamp(FlexSolver.resolveSize(style.height(), availableHeight, measuredHeight),
-                        FlexSolver.resolveSize(style.minHeight(), availableHeight, 0.0f),
-                        FlexSolver.resolveMaximum(style.maxHeight(), availableHeight)));
+        return resolveSize(node, availableWidth, availableHeight, measuredWidth, measuredHeight);
     }
 
     private static void arrangeNode(LayoutNode node,
@@ -212,16 +202,17 @@ public final class DefaultLayoutEngine implements LayoutEngine {
         float right = resolveInset(style.right(), contentWidth);
         float bottom = resolveInset(style.bottom(), contentHeight);
 
-        float width = FlexSolver.resolveSize(style.width(), contentWidth, measured.width());
-        float height = FlexSolver.resolveSize(style.height(), contentHeight, measured.height());
+        float width = measured.width();
+        float height = measured.height();
         if (style.width().isAuto() && Float.isFinite(left) && Float.isFinite(right)) {
             width = Math.max(0.0f, contentWidth - left - right - margin.horizontal());
         }
         if (style.height().isAuto() && Float.isFinite(top) && Float.isFinite(bottom)) {
             height = Math.max(0.0f, contentHeight - top - bottom - margin.vertical());
         }
-        width = FlexSolver.clamp(width, FlexSolver.resolveSize(style.minWidth(), contentWidth, 0.0f), FlexSolver.resolveMaximum(style.maxWidth(), contentWidth));
-        height = FlexSolver.clamp(height, FlexSolver.resolveSize(style.minHeight(), contentHeight, 0.0f), FlexSolver.resolveMaximum(style.maxHeight(), contentHeight));
+        LayoutSize resolved = resolveSize(child, contentWidth, contentHeight, width, height);
+        width = resolved.width();
+        height = resolved.height();
 
         float x = Float.isFinite(left)
                 ? contentX + left + margin.left()
@@ -303,11 +294,15 @@ public final class DefaultLayoutEngine implements LayoutEngine {
         return measureCache.measureLeaf(node, availableWidth, availableHeight);
     }
 
-    private static float resolveRootSize(SizeValue value, float available, float measured) {
-        if (value == null || value.isAuto()) {
-            return Float.isFinite(available) ? available : measured;
-        }
-        return FlexSolver.resolveSize(value, available, measured);
+    private static LayoutSize resolveSize(LayoutNode node, float width, float height, float fallbackWidth, float fallbackHeight) {
+        LayoutStyleSnapshot style = node.style();
+        LayoutSize min = node.minContentSize();
+        LayoutSize max = node.maxContentSize();
+        return LayoutSize.of(
+                FlexSolver.resolveAxis(style.width(), style.minWidth(), style.maxWidth(), width, fallbackWidth,
+                        min == null ? 0 : min.width(), max == null ? fallbackWidth : max.width(), Float.POSITIVE_INFINITY),
+                FlexSolver.resolveAxis(style.height(), style.minHeight(), style.maxHeight(), height, fallbackHeight,
+                        min == null ? 0 : min.height(), max == null ? fallbackHeight : max.height(), Float.POSITIVE_INFINITY));
     }
 
     private static float resolveInset(SizeValue value, float available) {
@@ -333,15 +328,12 @@ public final class DefaultLayoutEngine implements LayoutEngine {
         MeasureCache measureCache = new MeasureCache(safeInput.scale());
         LayoutOutput.Builder output = LayoutOutput.builder(root.id());
         LayoutSize measuredRoot = measure(root, safeInput.availableWidth(), safeInput.availableHeight(), measureCache);
-        float width = resolveRootSize(root.style().width(), safeInput.availableWidth(), measuredRoot.width());
-        float height = resolveRootSize(root.style().height(), safeInput.availableHeight(), measuredRoot.height());
-        width = FlexSolver.clamp(width,
-                FlexSolver.resolveSize(root.style().minWidth(), safeInput.availableWidth(), 0.0f),
-                FlexSolver.resolveMaximum(root.style().maxWidth(), safeInput.availableWidth()));
-        height = FlexSolver.clamp(height,
-                FlexSolver.resolveSize(root.style().minHeight(), safeInput.availableHeight(), 0.0f),
-                FlexSolver.resolveMaximum(root.style().maxHeight(), safeInput.availableHeight()));
-        arrangeNode(root, 0.0f, 0.0f, width, height, output, measureCache);
+        float width = safeInput.availableWidth();
+        float height = safeInput.availableHeight();
+        LayoutSize size = resolveSize(root, width, height,
+                root.style().width().isAuto() && Float.isFinite(width) ? width : measuredRoot.width(),
+                root.style().height().isAuto() && Float.isFinite(height) ? height : measuredRoot.height());
+        arrangeNode(root, 0.0f, 0.0f, size.width(), size.height(), output, measureCache);
         return output.build();
     }
 

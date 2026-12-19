@@ -1,16 +1,23 @@
 package dev.sixik.unigui.xaml;
 
+import dev.sixik.unigui.widgets.containers.SurfaceWidget;
+import dev.sixik.unigui.widgets.containers.VBox;
+import dev.sixik.unigui.xaml.load.DocumentValidator;
+import dev.sixik.unigui.xaml.load.XamlLoadException;
 import dev.sixik.unigui.xaml.schema.Schema;
 import org.junit.jupiter.api.Test;
 
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Доказывает, что новая схема не потеряла ничего из прежнего реестра ({@code golden/registry-schema.txt}), а
- * все отличия — осознанные улучшения.
+ * Сверяет схему с прежним реестром {@code golden/registry-schema.txt}.
+ * Добавления и удаления проверяются по точным спискам изменений.
  *
  * <p>Допустимые отличия: тип редактора теперь берётся из конвертера (прежняя эвристика по имени ошибалась,
  * например считала {@code interactionTransitions} командой из-за подстроки «action»), атрибуты, объявленные
@@ -25,6 +32,8 @@ final class SchemaEquivalenceTest {
             "Checkbox.focusRingVisible", "Checkbox.hoverShader",
             "ToggleButton.focusRingVisible", "ToggleButton.hoverShader",
             "ProgressBar.orientation", "Slider.orientation",
+            "LoadingIndicator.accentColor", "LoadingIndicator.trackColor", "LoadingIndicator.secondaryColor",
+            "Spinner.accentColor", "Spinner.trackColor", "Spinner.secondaryColor",
             "CodeEditor.overlayScrollBars", "TextArea.overlayScrollBars", "XmlCodeEditor.overlayScrollBars",
             "ScrollView.overlayInset", "ScrollView.overlayScrollBars", "ScrollView.scrollbarSize",
             "ScrollView.tickCulling",
@@ -37,13 +46,122 @@ final class SchemaEquivalenceTest {
             "CodeEditor.language", "CodeEditor.autoValidate", "CodeEditor.validationDelayMs",
             "XmlCodeEditor.language", "XmlCodeEditor.autoValidate", "XmlCodeEditor.validationDelayMs",
             // Адаптивная сетка: число колонок по доступной ширине (auto-fill).
-            "GridBox.minColumnWidth", "GridBox.maxColumns");
+            "GridBox.minColumnWidth", "GridBox.maxColumns",
+            "ToolBar..Children", "SettingRow..Control",
+            "Label.backgroundKind", "Label.backgroundShader", "Label.themeEnabled", "Label.fontSize",
+            "Text.backgroundKind", "Text.backgroundShader", "Text.themeEnabled", "Text.fontSize",
+            "TextBlock.backgroundKind", "TextBlock.backgroundShader", "TextBlock.themeEnabled", "TextBlock.fontSize",
+            "TextWidget.backgroundKind", "TextWidget.backgroundShader", "TextWidget.themeEnabled", "TextWidget.fontSize",
+            "NumberField.fontSize", "PasswordField.fontSize", "SearchField.fontSize",
+            "TextField.fontSize", "TextInput.fontSize", "TimeSpanField.fontSize");
+
+    private static final Set<String> REMOVED = removedAttributes();
+
+    private static Set<String> removedAttributes() {
+        Set<String> removed = new TreeSet<>(Set.of("SettingRow.@leftGap", "SettingRow.@rightGap"));
+        for (String type : List.of("Slider", "ProgressBar", "LoadingIndicator", "Spinner")) {
+            for (String property : List.of("background", "backgroundKind", "backgroundShader", "backgroundVisible",
+                    "backgroundTexture", "backgroundTextureFit", "backgroundTextureHeight", "backgroundTextureWidth",
+                    "backgroundTextureMipmaps", "backgroundTexturePremultipliedAlpha", "backgroundTextureSampling",
+                    "backgroundTextureSource", "backgroundTextureTint", "backgroundTextureWrap", "sliceBorders",
+                    "border", "borderColor", "borderVisible", "borderWidth", "boxVisualEnabled")) {
+                removed.add(type + ".@" + property);
+            }
+        }
+        for (String type : List.of(
+                "Accordion", "Box", "Button", "Carousel", "Checkbox", "CodeEditor",
+                "ColorPicker", "ComboBox", "ContextMenu", "DatePicker", "DockingRoot", "DropDownBox",
+                "ExpandablePanel", "HBox", "IconButton", "Label", "MenuBar", "NotificationView",
+                "NumberField", "PasswordField", "Popup", "RadioButton", "SearchField", "TabControl",
+                "Text", "TextArea", "TextBlock", "TextField", "TextInput", "TextWidget",
+                "TimeSpanField", "Toast", "ToggleButton", "ToggleSwitch", "ToggleToolButton", "ToolBar",
+                "ToolButton", "Tooltip", "TreeList", "TreeListPicker", "TreeView", "VBox",
+                "WindowWidget", "XmlCodeEditor")) {
+            removed.add(type + ".@boxVisualEnabled");
+        }
+        removed.add("Slider.@radius");
+        removed.add("ProgressBar.@radius");
+        return removed;
+    }
+
+    @Test
+    void legacyPropertiesHaveTheSameMigrationInAttributesAndNamedStyles() {
+        var validator = new DocumentValidator(Xaml.defaultSchema());
+        var cases = new TreeSet<>(REMOVED);
+        for (String type : List.of("Checkbox", "RadioButton", "ToggleSwitch")) {
+            for (String name : List.of("chevronVisible", "chevronUp", "textAlignment")) {
+                cases.add(type + ".@" + name);
+            }
+        }
+        for (String entry : cases) {
+            String type = entry.substring(0, entry.indexOf(".@"));
+            String name = entry.substring(entry.indexOf('@') + 1);
+            boolean imported = name.equals("boxVisualEnabled")
+                    && !Set.of("Slider", "ProgressBar", "LoadingIndicator", "Spinner").contains(type);
+            String hint = switch (type) {
+                case "SettingRow" -> "Use gap";
+                case "Checkbox", "RadioButton", "ToggleSwitch" -> "Button";
+                default -> "Box";
+            };
+            for (String xml : List.of("<VBox><" + type + " " + name + "='false'/></VBox>",
+                    styled(type, name, "false", ""))) {
+                var result = validator.validate(xml);
+                if (imported) {
+                    assertTrue(result.valid(), () -> xml + result.diagnostics());
+                    var surface = assertInstanceOf(SurfaceWidget.class, Xaml.load(xml, VBox.class).children().get(0), xml);
+                    assertFalse(surface.backgroundVisible(), xml);
+                    assertFalse(surface.borderVisible(), xml);
+                } else {
+                    assertFalse(result.valid(), xml);
+                    String errors = result.diagnostics().toString();
+                    assertTrue(errors.contains(name) && errors.contains(hint), () -> xml + errors);
+                    var failure = assertThrows(XamlLoadException.class, () -> Xaml.load(xml), xml);
+                    assertTrue(failure.getMessage().contains(hint), failure::getMessage);
+                }
+            }
+        }
+    }
+
+    @Test
+    void legacyStyleFlagRespectsOverridesAndTheEffectiveTarget() {
+        var validator = new DocumentValidator(Xaml.defaultSchema());
+        String xml = styled("Button", "boxVisualEnabled", "false",
+                "boxVisualEnabled='true' backgroundVisible='true' borderVisible='false'");
+        assertTrue(validator.validate(xml).valid());
+        var button = assertInstanceOf(SurfaceWidget.class, Xaml.load(xml, VBox.class).children().get(0));
+        assertTrue(button.backgroundVisible());
+        assertFalse(button.borderVisible());
+        String untyped = styled("Button", "boxVisualEnabled", "false", "").replace("TargetType='Button'", "");
+        assertTrue(validator.validate(untyped).valid());
+        String inherited = untyped.replace("</VBox.Resources>",
+                "<Style x:Key='Derived' TargetType='Slider' BasedOn='Legacy'/></VBox.Resources>")
+                .replace("<Button Style=\"Legacy\"", "<Slider Style=\"Derived\"");
+        for (String invalid : List.of(untyped.replace("<Button ", "<Slider "), inherited,
+                xml.replace("<Button ", "<TextField "),
+                styled("Button", "boxVisualEnabled", "sometimes", ""))) {
+            assertFalse(validator.validate(invalid).valid(), invalid);
+            assertThrows(XamlLoadException.class, () -> Xaml.load(invalid));
+        }
+    }
+
+    private static String styled(String type, String name, String value, String attributes) {
+        return """
+                <VBox xmlns:x="https://unigui.dev/xaml">
+                    <VBox.Resources>
+                        <Style x:Key="Legacy" TargetType='%s'>
+                            <Setter Property="%s" Value="%s"/>
+                        </Style>
+                    </VBox.Resources>
+                    <%s Style="Legacy" %s/>
+                </VBox>
+                """.formatted(type, name, value, type, attributes);
+    }
 
     /**
      * Типы, добавленные после прежнего реестра: в нём их нет, сверять не с чем.
      */
     private static final Set<String> NEW_TYPES = Set.of("RenderToTexture", "Scene3D", "Block", "Item", "Entity",
-            "Structure");
+            "Structure", "SplitPanel", "RichTextView", "ScrollBar", "Outline");
 
     /**
      * Значения по умолчанию, изменённые осознанно: размер текста приведён к ванильному шрифту (9 вместо 10),
@@ -132,12 +250,14 @@ final class SchemaEquivalenceTest {
         current.removeAll(NEW_TYPES);
         assertEquals(new TreeSet<>(LEGACY.keySet()), current, "set of types (and the alias block)");
         for (String name : LEGACY.keySet()) {
-            assertEquals(LEGACY.get(name).header, CURRENT.get(name).header, name + ": category/children flag");
+            String expected = LEGACY.get(name).header;
+            if (name.equals("ToolBar")) expected = expected.replace("children=false", "children=true");
+            assertEquals(expected, CURRENT.get(name).header, name + ": category/children flag");
         }
     }
 
     @Test
-    void noAttributeOrSlotIsLost() {
+    void onlyReviewedAttributesAreRemoved() {
         List<String> lost = new ArrayList<>();
         for (Map.Entry<String, Type> type : LEGACY.entrySet()) {
             Set<String> now = names(CURRENT.get(type.getKey()).lines.keySet());
@@ -145,7 +265,7 @@ final class SchemaEquivalenceTest {
                 if (!now.contains(name)) lost.add(type.getKey() + "." + name);
             }
         }
-        assertTrue(lost.isEmpty(), "attributes/slots present in the legacy registry but missing now: " + lost);
+        assertEquals(REMOVED, Set.copyOf(lost), "Review missing attributes and slots against the legacy registry");
     }
 
     @Test
@@ -155,6 +275,9 @@ final class SchemaEquivalenceTest {
             Set<String> before = names(type.getValue().lines.keySet());
             for (String name : names(CURRENT.get(type.getKey()).lines.keySet())) {
                 String bare = name.replaceFirst("^@", "");
+                if (Set.of("backgroundShaderUniforms", "backgroundShaderOptions", "overlayTextures").contains(bare)
+                        && REMOVED.contains(type.getKey() + ".@boxVisualEnabled")
+                        && !Set.of("Slider", "ProgressBar", "LoadingIndicator", "Spinner").contains(type.getKey())) continue;
                 // Якоря в слоте (редактор UI): общие свойства всех виджетов, добавленные осознанно и целиком.
                 if (bare.equals("horizontalAlignment") || bare.equals("verticalAlignment")) continue;
                 // Точка поворота и масштаба: без неё анимация размера растёт из угла.
