@@ -5,6 +5,7 @@ import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.render.DrawCommand;
 import dev.sixik.unigui.api.render.DrawCommandType;
 import dev.sixik.unigui.api.render.DrawList;
+import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.render.DefaultRenderContext;
 import dev.sixik.unigui.widgets.display.Label;
@@ -443,6 +444,87 @@ class NodeGraphModularTest {
         }
         assertTrue(roundedRects >= 4, "body + header + border per node plus minimap frame, got " + roundedRects);
         assertTrue(paths >= 2, "two wires drawn as curves, got " + paths);
+    }
+
+    @Test
+    void lookupKeepsTheFirstItemInPaintOrderWhenIdsRepeat() {
+        var first = functionNode("same", null);
+        var second = functionNode("same", null);
+        graph.addItem(first).addItem(second);
+        layout();
+        assertSame(first, graph.item("same"));
+        graph.selectItem(first);
+        assertSame(second, graph.item("same"));
+        layout();
+        assertSame(second, graph.item("same"));
+        graph.removeItem(second);
+        assertSame(first, graph.item("same"));
+        layout();
+        assertSame(first, graph.item("same"));
+        graph.clearItems();
+        assertNull(graph.item("same"));
+    }
+
+    @Test
+    void gridColorChangeAffectsOnlyTheNextDrawList() {
+        layout();
+        DrawList before = new DrawList();
+        graph.render(new DefaultRenderContext(before));
+        var first = before.commands().stream().filter(c -> c.type() == DrawCommandType.LINE).findFirst().orElseThrow();
+        float initial = first.paint().color().r();
+        graph.gridColor().set(0.95f, 0.1f, 0.1f, 1.0f);
+        DrawList after = new DrawList();
+        graph.render(new DefaultRenderContext(after));
+        var next = after.commands().stream().filter(c -> c.type() == DrawCommandType.LINE).findFirst().orElseThrow();
+        assertEquals(0.95f, next.paint().color().r(), EPS);
+        assertEquals(initial, first.paint().color().r(), EPS);
+    }
+
+    @Test
+    void hiddenGraphSkipsWiresButKeepsCrossingWiresAndUnclippedDrawing() {
+        graph.addItem(functionNode("a", null).position(-500, 120));
+        graph.addItem(functionNode("b", null).position(1000, 200));
+        graph.addConnection("wire", "a", "result", "b", "pos");
+        layout();
+        assertEquals(1, wireCommands());
+        graph.viewport(0, -900);
+        assertEquals(0, wireCommands());
+        graph.clippingEnabled(false);
+        assertEquals(1, wireCommands());
+        graph.clippingEnabled(true);
+        graph.viewport(0, 0);
+        assertEquals(1, wireCommands());
+    }
+
+    @Test
+    void returnCurveCanReachTheViewportWithBothNodesOffTheLeftEdge() {
+        graph.addItem(functionNode("a", null).position(-300, 0));
+        graph.addItem(functionNode("b", null).position(-600, 550));
+        graph.addConnection("wire", "a", "result", "b", "pos");
+        layout();
+        assertTrue(graph.item("a").arrangedWidth() < 300);
+        assertEquals(1, wireCommands());
+    }
+
+    private int wireCommands() {
+        DrawList list = new DrawList();
+        graph.renderConnections(new DrawScope(new DefaultRenderContext(list), null));
+        return list.size();
+    }
+
+    @Test
+    void clippedGraphSkipsDistantLabelsAndRegionChromeOnlyWhileOutside() {
+        graph.addItem("plain", new Label("Node"), 2000, 100);
+        graph.addRegion("r", "Note", 1950, 50, 300, 180);
+        layout();
+        DrawList list = new DrawList();
+        var context = new DefaultRenderContext(list);
+        graph.render(context);
+        assertFalse(list.commands().stream().anyMatch(c -> c.type() == DrawCommandType.TEXT));
+        graph.viewport(-1900, 0);
+        list.clear();
+        graph.render(context);
+        assertTrue(list.commands().stream().anyMatch(c -> c.type() == DrawCommandType.TEXT));
     }
 
     @Test

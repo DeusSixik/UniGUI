@@ -1,5 +1,6 @@
 package dev.sixik.unigui.demo;
 
+import dev.sixik.unigui.api.render.UiRenderPolicy;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.demo.ui.editor.UiEditorScreen;
 import dev.sixik.unigui.widgets.containers.ChildContainer;
@@ -29,7 +30,9 @@ class UiEditorScreenTest {
 
     @Test
     void theScreenShowsThePreviewOfTheSampleInsideTheDock() {
-        Widget root = UiEditorScreen.createScreen().root();
+        var screen = UiEditorScreen.createScreen();
+        assertEquals(UiRenderPolicy.Mode.ON_DIRTY, screen.renderPolicy().mode());
+        Widget root = screen.root();
         DockingRoot dock = find(root, DockingRoot.class);
         assertNotNull(dock, "the editor window has a dock area");
         assertNotNull(dock.findPane("viewport"));

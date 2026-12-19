@@ -1,6 +1,7 @@
 package dev.sixik.unigui.widgets.graph;
 
 import dev.sixik.unigui.api.math.ColorView;
+import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.DrawScope;
 
 /**
@@ -61,6 +62,13 @@ final class NodeGraphWires {
     static int build(float x0, float y0, NodeGraphPortSide side0,
                      float x1, float y1, NodeGraphPortSide side1,
                      float zoom, float[] out) {
+        return build(x0, y0, side0, x1, y1, side1, zoom, out, null);
+    }
+
+    /** При отрисовке возвращает ноль, если кривая целиком за пределами холста. */
+    static int build(float x0, float y0, NodeGraphPortSide side0,
+                     float x1, float y1, NodeGraphPortSide side1,
+                     float zoom, float[] out, RectView clip) {
         float d0x = dirX(side0);
         float d0y = dirY(side0);
         float d1x = dirX(side1);
@@ -83,6 +91,7 @@ final class NodeGraphWires {
             // Цель впереди: касательная растёт с расстоянием вдоль выхода и остаётся малой у близких нод.
             float tangent = Math.max(along * 0.5f, Math.min(distance * 0.3f, MIN_TANGENT * zoom));
             tangent = Math.min(tangent, MAX_TANGENT * zoom);
+            if (clip != null && outside(clip, x0, y0, x1, y1, stub + tangent)) return 0;
             count = cubic(out, count, ax, ay,
                     ax + d0x * tangent, ay + d0y * tangent,
                     bx + d1x * tangent, by + d1y * tangent,
@@ -107,6 +116,9 @@ final class NodeGraphWires {
             // кубик: длинная вставка стягивает дугу в клюв с радиусом кривизны около пикселя.
             float outReach = HALF_TURN_CONTROL * lateral;
             float inReach = HALF_TURN_CONTROL * Math.abs(gp - lateral);
+            // Дуги разворота могут входить в кадр даже при обоих концах за одним краем.
+            float reach = Math.max(minDiameter, Math.max(outReach, inReach));
+            if (clip != null && outside(clip, x0, y0, x1, y1, stub + reach)) return 0;
             float firstX = ax + perpX * lateral;
             float firstY = ay + perpY * lateral;
             float secondX = firstX + d0x * along;
@@ -123,6 +135,13 @@ final class NodeGraphWires {
         }
         count = add(out, count, x1, y1);
         return count;
+    }
+
+    private static boolean outside(RectView clip, float x0, float y0, float x1, float y1, float reach) {
+        // Кубик лежит внутри выпуклой оболочки опорных точек. Оставляем запас на толщину и сглаживание.
+        float pad = reach + 4.0f;
+        return Math.max(x0, x1) < clip.x() - pad || Math.min(x0, x1) > clip.x() + clip.width() + pad
+                || Math.max(y0, y1) < clip.y() - pad || Math.min(y0, y1) > clip.y() + clip.height() + pad;
     }
 
     /**

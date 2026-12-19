@@ -33,6 +33,7 @@ import dev.sixik.unigui.widgets.graph.runtime.GraphModel;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 import java.util.*;
@@ -107,6 +108,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     private static final float[] ZOOM_LEVELS = {0.1f, 0.125f, 0.15f, 0.175f, 0.2f, 0.225f, 0.25f, 0.375f, 0.5f, 0.675f,
             0.75f, 0.875f, 1.0f, 1.25f, 1.375f, 1.5f, 1.675f, 1.75f, 1.875f, 2.0f};
     private final ObjectArrayList<NodeGraphItem> items = new ObjectArrayList<>();
+    private final Object2ObjectOpenHashMap<String, NodeGraphItem> itemsById = new Object2ObjectOpenHashMap<>();
     private final ObjectArrayList<NodeGraphItem> logicalItems = new ObjectArrayList<>();
     private final ObjectArrayList<NodeGraphConnection> connections = new ObjectArrayList<>();
     private final List<NodeGraphItem> itemsView = Collections.unmodifiableList(items);
@@ -114,6 +116,9 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     private final MutableColor backgroundColor = new MutableColor(0.055f, 0.065f, 0.082f, 1.0f);
     private final MutableColor gridColor = new MutableColor(0.20f, 0.25f, 0.33f, 0.45f);
     private final MutableColor majorGridColor = new MutableColor(0.27f, 0.35f, 0.47f, 0.55f);
+    private final Paint graphFill = Paint.fill(backgroundColor);
+    private final Paint gridStroke = Paint.stroke(gridColor, 1.0f);
+    private final Paint majorGridStroke = Paint.stroke(majorGridColor, 1.0f);
     private final MutableColor itemBorderColor = new MutableColor(0.28f, 0.36f, 0.48f, 0.78f);
     private final MutableColor hoveredItemBorderColor = new MutableColor(0.50f, 0.64f, 0.84f, 0.95f);
     private final MutableColor selectedItemBorderColor = new MutableColor(0.25f, 0.78f, 1.0f, 1.0f);
@@ -510,6 +515,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     @WikiReturn("<key:node.graph.return.item>")
     public NodeGraphItem item(@WikiParameter(name = "id", description = "<key:node.graph.param.itemId>") String id) {
         if (id == null) return null;
+        if (!itemSnapshotDirty) return itemsById.get(id);
         Object[] rawItems = items.elements();
         for (int itemIndex = 0, itemSize = items.size(); itemIndex < itemSize; itemIndex++) {
             NodeGraphItem item = (NodeGraphItem) rawItems[itemIndex];
@@ -1093,7 +1099,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
      * @return созданный reroute или {@code null}, если порты провода не найдены
      */
     public NodeGraphItem insertRerouteAtMidpoint(NodeGraphConnection connection) {
-        if (connection == null || !wireCurve(connection)) return null;
+        if (connection == null || wireCurve(connection, null) == null) return null;
         int middle = wireCount / 2;
         float rootX = wirePoints[middle * 2];
         float rootY = wirePoints[middle * 2 + 1];
@@ -1696,6 +1702,9 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     private NodeGraphItem[] itemSnapshot() {
         if (itemSnapshotDirty) {
             itemSnapshot = items.toArray(new NodeGraphItem[items.size()]);
+            // Провода обращаются к обеим нодам на каждом кадре. При совпадении имён важен порядок рисования.
+            itemsById.clear();
+            for (NodeGraphItem item : itemSnapshot) itemsById.putIfAbsent(item.id(), item);
             itemSnapshotDirty = false;
         }
         return itemSnapshot;
@@ -2606,15 +2615,19 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     protected void paintChildren(DrawScope draw, boolean custom) {
         RenderContext context = draw.context();
         if (custom) {
-            for (NodeGraphRegion region : regionsByArea()) renderRegionWidgets(context, region);
+            for (NodeGraphRegion region : regionsByArea()) {
+                if (!outsideViewport(worldToRootX(region.x()), worldToRootY(region.y()),
+                        region.width() * zoom(), region.height() * zoom())) renderRegionWidgets(context, region);
+            }
         }
         for (NodeGraphItem item : itemSnapshot()) {
+            if (!item.visible() || outsideViewport(item)) continue;
             if (item.modular()) {
-                if (item.visible()) renderModularItem(context, draw, item);
+                renderModularItem(context, draw, item);
                 continue;
             }
             Widget content = item.content();
-            if (!item.visible() || content.visibility() != Visibility.VISIBLE) continue;
+            if (content.visibility() != Visibility.VISIBLE) continue;
             if (scaleContentWithZoom && zoom() != 1.0f) {
                 final float sx = worldToRootX(item.x());
                 final float sy = worldToRootY(item.y());
@@ -4587,7 +4600,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     protected NodeGraphConnection hitConnection(float rootX, float rootY) {
         for (int i = connections.size() - 1; i >= 0; i--) {
             NodeGraphConnection connection = connections.get(i);
-            if (!wireCurve(connection)) continue;
+            if (wireCurve(connection, null) == null) continue;
             if (NodeGraphWires.distance(rootX, rootY, wirePoints, wireCount) <= CONNECTION_HIT_RADIUS) {
                 return connection;
             }
@@ -4685,7 +4698,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         float width = layoutBounds().width();
         float height = layoutBounds().height();
         if (width <= 0.0f || height <= 0.0f) return;
-        draw.rect(x, y, width, height, Paint.fill(backgroundColor));
+        draw.rect(x, y, width, height, graphFill.color(backgroundColor));
         drawGraphGrid(draw, x, y, width, height);
     }
 
@@ -4701,6 +4714,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
             float y = worldToRootY(region.y());
             float width = region.width() * z;
             float height = region.height() * z;
+            if (outsideViewport(x, y, width, height)) continue;
             float header = NodeGraphRegion.HEADER_HEIGHT * z;
             MutableColor base = region.color();
             draw.rect(x, y, width, height, Paint.fill(new MutableColor(base.r(), base.g(), base.b(), 0.14f)));
@@ -4780,6 +4794,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
      * @return регионы от больших к малым: вложенный регион всегда рисуется и ловит курсор поверх внешнего
      */
     private List<NodeGraphRegion> regionsByArea() {
+        if (regions.isEmpty()) return List.of();
         List<NodeGraphRegion> sorted = new ArrayList<>(regions);
         sorted.sort((a, b) -> Float.compare(b.width() * b.height(), a.width() * a.height()));
         return sorted;
@@ -4792,8 +4807,8 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         Object[] raw = connections.elements();
         for (int i = 0, size = connections.size(); i < size; i++) {
             NodeGraphConnection connection = (NodeGraphConnection) raw[i];
-            NodeGraphPort fromPort = port(connection.from());
-            if (fromPort == null || !wireCurve(connection)) continue;
+            NodeGraphPort fromPort = wireCurve(connection, clippingEnabled ? layoutBounds() : null);
+            if (fromPort == null) continue;
             boolean highlighted = connection.selected() || Objects.equals(hoveredConnectionId, connection.id())
                     || unreal() && !hoveredPort.empty()
                     && (connection.from().equals(hoveredPort) || connection.to().equals(hoveredPort));
@@ -4823,19 +4838,36 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     }
 
     /**
-     * Строит полилинию провода в {@code wirePoints}; возвращает {@code false}, если порт не найден.
+     * Строит полилинию в {@code wirePoints} и возвращает исходный порт. Для операций с моделью
+     * и проверки попадания курсора границы отрисовки не применяются.
      */
-    private boolean wireCurve(NodeGraphConnection connection) {
+    private NodeGraphPort wireCurve(NodeGraphConnection connection, RectView clip) {
         NodeGraphItem fromItem = item(connection.fromItemId());
         NodeGraphItem toItem = item(connection.toItemId());
-        NodeGraphPort fromPort = port(connection.from());
-        NodeGraphPort toPort = port(connection.to());
-        if (fromItem == null || toItem == null || fromPort == null || toPort == null) return false;
+        if (fromItem == null || toItem == null) return null;
+        NodeGraphPort fromPort = fromItem.port(connection.from().portId());
+        NodeGraphPort toPort = toItem.port(connection.to().portId());
+        if (fromPort == null || toPort == null) return null;
         PortPoint from = portPoint(fromItem, fromPort);
         PortPoint to = portPoint(toItem, toPort);
         wireCount = NodeGraphWires.build(from.x(), from.y(), fromPort.side(), to.x(), to.y(), toPort.side(),
-                zoom(), wirePoints);
-        return true;
+                zoom(), wirePoints, clip);
+        return wireCount == 0 ? null : fromPort;
+    }
+
+    private boolean outsideViewport(NodeGraphItem item) {
+        float scale = item.modular() ? zoom() : nodeContentScale();
+        return outsideViewport(worldToRootX(item.x()), worldToRootY(item.y()),
+                item.arrangedWidth() * scale, item.arrangedHeight() * scale);
+    }
+
+    private boolean outsideViewport(float x, float y, float width, float height) {
+        if (!clippingEnabled) return false;
+        RectView bounds = layoutBounds();
+        // Порты, тени, рамка выделения и подпись ошибки выступают за тело ноды.
+        float pad = 18.0f * Math.max(1.0f, zoom());
+        return x > bounds.x() + bounds.width() + pad || x + width < bounds.x() - pad
+                || y > bounds.y() + bounds.height() + pad || y + height < bounds.y() - pad;
     }
 
     /**
@@ -4847,11 +4879,6 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         float y = worldToRootY(item.y());
         float width = item.arrangedWidth() * z;
         float height = item.arrangedHeight() * z;
-        RectView bounds = layoutBounds();
-        if (x > bounds.x() + bounds.width() || x + width < bounds.x()
-                || y > bounds.y() + bounds.height() || y + height < bounds.y()) {
-            return;
-        }
         NodeStyle style = item.style();
         float radius = style.cornerRadius() * z;
         boolean hovered = Objects.equals(hoveredItemId, item.id());
@@ -5142,7 +5169,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         float height = layoutBounds().height();
         if (width <= 0.0f || height <= 0.0f) return;
         for (NodeGraphItem item : items) {
-            if (!item.visible() || item.modular()) continue;
+            if (!item.visible() || item.modular() || outsideViewport(item)) continue;
             float itemX = worldToRootX(item.x());
             float itemY = worldToRootY(item.y());
             float itemWidth = itemScreenWidth(item);
@@ -5185,7 +5212,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         }
         float portRadius = screenPortRadius();
         for (NodeGraphItem item : items) {
-            if (!item.visible() || item.modular()) continue;
+            if (!item.visible() || item.modular() || outsideViewport(item)) continue;
             ObjectArrayList<NodeGraphPort> ports = item.rawPorts();
             Object[] rawPorts = ports.elements();
             for (int portIndex = 0, portSize = ports.size(); portIndex < portSize; portIndex++) {
@@ -5220,20 +5247,22 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         float startX = x + positiveModulo(viewportX(), step);
         float startY = y + positiveModulo(viewportY(), step);
 
+        gridStroke.color(gridColor);
         for (float gx = startX; gx <= x + width; gx += step) {
-            draw.line(gx, y, gx, y + height, Paint.stroke(gridColor, 1.0f));
+            draw.line(gx, y, gx, y + height, gridStroke);
         }
         for (float gy = startY; gy <= y + height; gy += step) {
-            draw.line(x, gy, x + width, gy, Paint.stroke(gridColor, 1.0f));
+            draw.line(x, gy, x + width, gy, gridStroke);
         }
 
         float majorStartX = x + positiveModulo(viewportX(), majorStep);
         float majorStartY = y + positiveModulo(viewportY(), majorStep);
+        majorGridStroke.color(majorGridColor);
         for (float gx = majorStartX; gx <= x + width; gx += majorStep) {
-            draw.line(gx, y, gx, y + height, Paint.stroke(majorGridColor, 1.0f));
+            draw.line(gx, y, gx, y + height, majorGridStroke);
         }
         for (float gy = majorStartY; gy <= y + height; gy += majorStep) {
-            draw.line(x, gy, x + width, gy, Paint.stroke(majorGridColor, 1.0f));
+            draw.line(x, gy, x + width, gy, majorGridStroke);
         }
     }
 
