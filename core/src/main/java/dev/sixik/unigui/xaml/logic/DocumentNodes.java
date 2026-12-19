@@ -2,6 +2,7 @@ package dev.sixik.unigui.xaml.logic;
 
 import dev.sixik.unigui.xaml.component.*;
 import dev.sixik.unigui.xaml.logic.node.*;
+import dev.sixik.unigui.xaml.pack.UiPacks;
 import dev.sixik.unigui.xaml.schema.LoadContext;
 import dev.sixik.unigui.xaml.struct.StructType;
 import dev.sixik.unigui.xaml.struct.Structs;
@@ -1259,7 +1260,9 @@ public final class DocumentNodes {
             NodeScope scope = scope();
             if (component == null || component.isEmpty()) throw scope.fail(node(scope) + " requires Component.");
             created = Components.find(component).orElseThrow(() -> scope.fail(node(scope) + " creates component '"
-                    + component + "' which is not registered. Registered: " + Components.ids() + ".")).contract();
+                    + component + "' which is not registered."
+                    + UiPacks.componentProblem(component).map(problem -> " UI pack: " + problem).orElse("")
+                    + " Registered: " + Components.ids() + ".")).contract();
             for (Contract.Param param : created.params()) ports.input(param.name(), param.type().name());
             ports.output("instance", COMPONENT + ":" + component);
             ports.toEnd("then");
