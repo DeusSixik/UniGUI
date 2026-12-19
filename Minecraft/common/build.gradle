@@ -3,6 +3,9 @@ architectury {
 }
 
 sourceSets {
+    test {
+        java.srcDir "src/test/java-${versionProject.minecraft_version}"
+    }
     main {
         // Линейка версий (source_line, например java-26 для 26.1.2 и 26.2) держит общий код, а java-<версия>,
         // если такая папка есть, — классы, отличающиеся у конкретной версии. Один класс не может лежать в обеих

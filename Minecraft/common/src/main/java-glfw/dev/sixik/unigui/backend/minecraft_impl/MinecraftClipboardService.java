@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 
 import java.util.Objects;
 
+/** В версиях с GLFW игра сама выделяет отдельный буфер для больших строк. */
 public final class MinecraftClipboardService implements ClipboardService {
     private final Minecraft minecraft;
 
