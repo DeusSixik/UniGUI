@@ -4,7 +4,7 @@ import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.DocumentEditor;
 import dev.sixik.unigui.editor.XamlEditorDocument;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.interaction.ComboBox;
 import dev.sixik.unigui.widgets.interaction.TextField;
 import dev.sixik.unigui.xaml.UiNode;
@@ -33,6 +33,7 @@ class SeveralWidgetsTest {
     void setUp() {
         session = EditorSession.open(DocumentSource.memory("s", "S", SOURCE));
         shell = UiEditor.shell(new XamlEditorDocument("s", "S", session));
+        viewport().zoom(1.0f); // These tests express snap distances and pointer deltas in layout units.
         frame();
     }
 
@@ -46,7 +47,7 @@ class SeveralWidgetsTest {
     }
 
     private static void applyAll(Widget widget) {
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         for (Widget child : widget.children()) applyAll(child);
     }
 
@@ -72,7 +73,7 @@ class SeveralWidgetsTest {
     }
 
     private static Widget find(Widget widget, String id) {
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         if (id.equals(widget.id())) return widget;
         for (Widget child : widget.children()) {
             Widget found = find(child, id);
@@ -239,9 +240,9 @@ class SeveralWidgetsTest {
         assertEquals(List.of(node(0), node(1), node(2)), session.selection());
         hierarchy().click(session, node(1), true, false);
         assertEquals(List.of(node(0), node(2)), session.selection());
-        ((dev.sixik.unigui.widgets.interaction.Button) hierarchy().treeNodeOf(node(2)).rowButton()).click();
+        hierarchy().treeNodeOf(node(2)).rowButton().click();
         assertEquals(List.of(node(2)), session.selection(), "a plain click on the main row leaves only it");
-        ((dev.sixik.unigui.widgets.interaction.Button) hierarchy().treeNodeOf(node(0)).rowButton()).click();
+        hierarchy().treeNodeOf(node(0)).rowButton().click();
         assertEquals(List.of(node(0)), session.selection());
     }
 
@@ -329,6 +330,28 @@ class SeveralWidgetsTest {
         left.text("4");
         assertEquals("10 10 10 4", node(0).attributeText("margin", ""));
         assertEquals("10 0 0 4", node(1).attributeText("margin", ""));
+    }
+
+    @Test
+    void mixedMarginsKeepUneditedSidesFromEachStyle() {
+        session.replaceText("""
+                <VBox xmlns:x="https://unigui.dev/xaml">
+                  <VBox.Resources>
+                    <Style x:Key="Small"><Setter Property="margin" Value="2"/></Style>
+                    <Style x:Key="Large"><Setter Property="margin" Value="6"/></Style>
+                  </VBox.Resources>
+                  <Label Style="Small"/><Label Style="Large"/>
+                </VBox>
+                """);
+        session.selectAll(List.of(node(0), node(1)));
+        var left = (TextField) inspector("inspector.insets.margin.left");
+        assertEquals("", left.text());
+        left.text("4");
+        assertEquals("2 2 2 4", node(0).attributeText("margin", ""));
+        assertEquals("6 6 6 4", node(1).attributeText("margin", ""));
+        session.undo();
+        assertTrue(node(0).property("margin").isEmpty());
+        assertTrue(node(1).property("margin").isEmpty());
     }
 
     // ------------------------------------------------------------------ буфер обмена

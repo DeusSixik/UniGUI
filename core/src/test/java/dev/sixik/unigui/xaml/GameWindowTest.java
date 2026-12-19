@@ -52,6 +52,19 @@ final class GameWindowTest {
     }
 
     @Test
+    void simulatedUiScaleReplacesOnlyTheDocumentScale() {
+        var window = new GameWindow(1920, 1080, 3);
+        try (Preview preview = new Preview(Xaml.defaultSchema(), LoadOptions.DEFAULT)) {
+            assertTrue(preview.show(XamlFormat.INSTANCE.read(
+                    "<Screen uiScale='2' independentScale='true'><VBox/></Screen>")).shown());
+            var screen = preview.screen().orElseThrow();
+            assertEquals(new GameWindow.Size(1280, 720), window.size(screen, 1.5f));
+            assertEquals(new GameWindow.Size(960, 540), window.size(screen));
+            assertEquals(new GameWindow.Size(512, 288), window.size(null, 1.25f));
+        }
+    }
+
+    @Test
     void aWidgetWithAGraphKeepsTheScaleOfItsScreen() {
         try (ComponentPreview preview = new ComponentPreview(Xaml.defaultSchema(), LoadOptions.DEFAULT)) {
             assertTrue(preview.show(XamlFormat.INSTANCE.read("<Component x:Name=\"Shop\" xmlns:x=\"https://unigui.dev/xaml\">"

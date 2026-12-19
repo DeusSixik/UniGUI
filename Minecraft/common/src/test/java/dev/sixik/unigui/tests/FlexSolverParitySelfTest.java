@@ -97,7 +97,7 @@ public final class FlexSolverParitySelfTest {
         if (random.nextInt(8) == 0) {
             direction = direction == FlexDirection.ROW ? FlexDirection.ROW_REVERSE : FlexDirection.COLUMN_REVERSE;
         }
-        PanelWidget box;
+        ChildContainer box;
         if (kind == 0) {
             box = new HBox();
         } else if (kind == 1) {
@@ -115,7 +115,7 @@ public final class FlexSolverParitySelfTest {
         Justify[] justifies = Justify.values();
         Align[] aligns = Align.values();
         AlignContent[] contents = AlignContent.values();
-        box.layout(style -> style
+        ((dev.sixik.unigui.impl.widget.WidgetBase) box).layout(style -> style
                 .flexDirection(resolved)
                 .flexWrap(wrapMode)
                 .rowGap(random.nextInt(3) * 2.0f)

@@ -13,12 +13,13 @@ import dev.sixik.unigui.api.layout.LayoutSize;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.RenderContext;
+import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.ControlMetrics;
-import dev.sixik.unigui.widgets.containers.LinearBox;
+import dev.sixik.unigui.widgets.containers.LinearLayout;
 import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.data.VirtualListView;
@@ -63,7 +64,7 @@ import java.util.*;
         title = "<key:searchable.grid.picker.example.basic.title>",
         code = "<key:searchable.grid.picker.example.basic.code>",
         order = 10)
-public abstract class SearchableGridPickerWidget<T> extends LinearBox {
+public abstract class SearchableGridPickerWidget<T> extends LinearLayout<SearchableGridPickerWidget<T>> {
     protected static final float SUMMARY_HEIGHT = 38.0f;
     protected static final float DEFAULT_TILE_SIZE = 34.0f;
     protected static final float DEFAULT_TILE_GAP = 4.0f;
@@ -84,7 +85,6 @@ public abstract class SearchableGridPickerWidget<T> extends LinearBox {
     private final Tooltip idTooltip = new Tooltip();
     private final TileTooltipAnchor tileTooltipAnchor = new TileTooltipAnchor();
     private final OverlayLayer dialogOverlay = new OverlayLayer();
-    private final VBox dialogPanel = new VBox();
     private final WindowWidget dialog;
     private final List<T> entries = new ObjectArrayList<>();
     private final List<T> filteredEntries = new ObjectArrayList<>();
@@ -92,7 +92,6 @@ public abstract class SearchableGridPickerWidget<T> extends LinearBox {
     private final String emptySelectionText;
     private final float tileSize;
     private final float iconSize;
-    private final float tileGap;
     private final float rowHeight;
     private OverlayLayer explicitOverlayLayer;
     private OverlayLayer attachedOverlayLayer;
@@ -131,12 +130,12 @@ public abstract class SearchableGridPickerWidget<T> extends LinearBox {
         this.emptySelectionText = emptySelectionText == null ? "" : emptySelectionText;
         this.tileSize = sanitizePositive(tileSize, DEFAULT_TILE_SIZE);
         this.iconSize = sanitizePositive(iconSize, Math.max(1.0f, this.tileSize - 6.0f));
-        this.tileGap = Float.isFinite(tileGap) ? Math.max(0.0f, tileGap) : DEFAULT_TILE_GAP;
         this.rowHeight = this.tileSize + 4.0f;
         this.openButton = new Button(this.emptySelectionText);
         this.emptyLabel = new Label(emptyLabelText == null ? "No entries" : emptyLabelText);
         this.dialog = new WindowWidget(dialogTitle == null ? "Select" : dialogTitle, dialogOverlay);
 
+        dialog.onClosed(event -> clearTileTooltip());
         spacing(6.0f);
         layout(style -> style.align(Alignment.START, Alignment.CENTER));
 
@@ -144,9 +143,11 @@ public abstract class SearchableGridPickerWidget<T> extends LinearBox {
         openButton.layout(style -> style.size(openButtonWidth, SUMMARY_HEIGHT).flexGrow(0).flexShrink(0.0f));
         openButton.onClick(event -> open());
 
-        addChild(this.selectedPreview);
-        addChild(openButton);
-        buildDialog(sanitizePositive(dialogWidth, DEFAULT_DIALOG_WIDTH), sanitizePositive(dialogHeight, DEFAULT_DIALOG_HEIGHT));
+        addPart(this.selectedPreview);
+        addPart(openButton);
+        buildDialog(sanitizePositive(dialogWidth, DEFAULT_DIALOG_WIDTH),
+                sanitizePositive(dialogHeight, DEFAULT_DIALOG_HEIGHT),
+                Float.isFinite(tileGap) ? Math.max(0.0f, tileGap) : DEFAULT_TILE_GAP);
     }
 
     private static String normalizeQuery(String query) {
@@ -233,6 +234,7 @@ public abstract class SearchableGridPickerWidget<T> extends LinearBox {
             title = "<key:searchable.grid.picker.method.open.title>",
             summary = "<key:searchable.grid.picker.method.open.summary>")
     public SearchableGridPickerWidget<T> open() {
+        if (!enabled() || !visible()) return this;
         syncDialogAttachment();
         if (attachedOverlayLayer != null) {
             dialog.openModal();
@@ -447,9 +449,10 @@ public abstract class SearchableGridPickerWidget<T> extends LinearBox {
         return RichText.plain(entryIdText(entry));
     }
 
-    private void buildDialog(float dialogWidth, float dialogHeight) {
+    private void buildDialog(float dialogWidth, float dialogHeight, float tileGap) {
+        VBox dialogPanel = new VBox();
         dialogOverlay.content(dialogPanel);
-        dialogOverlay.addOverlay(idTooltip);
+        dialogOverlay.addTransientOverlay(idTooltip);
         dialogOverlay.layout(style -> style.widthPercent(100.0f).heightPercent(100.0f).flexGrow(1.0f).flexShrink(1.0f));
 
         dialog.padding(EdgeInsets.all(6.0f));
@@ -494,8 +497,7 @@ public abstract class SearchableGridPickerWidget<T> extends LinearBox {
                 filteredEntries.add(entry);
             }
         }
-        tileTooltipAnchor.hide();
-        idTooltip.anchor(null).richText(RichText.plain(""));
+        clearTileTooltip();
         syncGridRows();
         resultGrid.visible(!filteredEntries.isEmpty());
         emptyLabel.visible(filteredEntries.isEmpty());
@@ -518,6 +520,27 @@ public abstract class SearchableGridPickerWidget<T> extends LinearBox {
         }
     }
 
+    @Override
+    public SearchableGridPickerWidget<T> enabled(boolean enabled) {
+        super.enabled(enabled);
+        if (!enabled) close();
+        return this;
+    }
+
+    @Override
+    public SearchableGridPickerWidget<T> visibility(Visibility visibility) {
+        super.visibility(visibility);
+        if (!visible()) close();
+        return this;
+    }
+
+    @Override
+    public void dispose() {
+        detachDialog();
+        dialog.dispose();
+        super.dispose();
+    }
+
     private void syncDialogAttachment() {
         OverlayLayer target = overlayLayer();
         if (target == null) {
@@ -527,7 +550,7 @@ public abstract class SearchableGridPickerWidget<T> extends LinearBox {
         if (attachedOverlayLayer == target) return;
         detachDialog();
         attachedOverlayLayer = target;
-        attachedOverlayLayer.addOverlay(dialog);
+        attachedOverlayLayer.addTransientOverlay(dialog);
     }
 
     private void detachDialog() {
@@ -562,24 +585,29 @@ public abstract class SearchableGridPickerWidget<T> extends LinearBox {
         });
     }
 
-    private final class TileTooltipAnchor extends WidgetBase {
-        private boolean active;
+    private void clearTileTooltip() {
+        if (tileTooltipAnchor.owner != null) tileTooltipAnchor.owner.clearHover();
+    }
 
-        private void show(float x, float y, float width, float height) {
-            active = true;
-            mutableLayoutBounds().set(x, y, width, height);
+    private final class TileTooltipAnchor extends WidgetBase {
+        private GridTile owner;
+
+        private void show(GridTile tile, float x, float y, float width, float height) {
+            if (owner != null && owner != tile) owner.clearHover();
+            owner = tile;
+            commitLayoutBounds(x, y, width, height);
             invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         }
 
         private void hide() {
-            if (!active) return;
-            active = false;
+            if (owner == null) return;
+            owner = null;
             invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         }
 
         @Override
         public boolean hovered() {
-            return active;
+            return owner != null;
         }
     }
 
@@ -609,15 +637,9 @@ public abstract class SearchableGridPickerWidget<T> extends LinearBox {
         }
 
         @Override
-        public void render(RenderContext context) {
-            if (visibility() != Visibility.VISIBLE) return;
-            pushOpacity(context);
-            try {
-                renderTile(context);
-                renderIcon(context);
-            } finally {
-                popOpacity(context);
-            }
+        protected void paintContent(DrawScope draw) {
+            renderTile(draw);
+            renderIcon(draw.context());
         }
 
         @Override
@@ -642,12 +664,12 @@ public abstract class SearchableGridPickerWidget<T> extends LinearBox {
             }
         }
 
-        private void renderTile(RenderContext context) {
+        private void renderTile(DrawScope draw) {
             float tileX = tileX();
             float tileY = tileY();
-            context.roundedRect(tileX, tileY, tileSize, tileSize, 3.0f,
+            draw.roundedRect(tileX, tileY, tileSize, tileSize, 3.0f,
                     Paint.fill(hot ? TILE_HOVER_BACKGROUND : TILE_BACKGROUND));
-            context.roundedRect(tileX, tileY, tileSize, tileSize, 3.0f,
+            draw.roundedRect(tileX, tileY, tileSize, tileSize, 3.0f,
                     Paint.stroke(hot ? TILE_HOVER_BORDER : TILE_BORDER, 1.0f));
         }
 
@@ -673,12 +695,11 @@ public abstract class SearchableGridPickerWidget<T> extends LinearBox {
             }
             T entry = hot ? entry() : null;
             if (entry != null) {
-                tileTooltipAnchor.show(tileX(), tileY(), tileSize, tileSize);
+                tileTooltipAnchor.show(this, tileX(), tileY(), tileSize, tileSize);
                 idTooltip.anchor(tileTooltipAnchor).richText(tooltipText(entry));
                 idTooltip.invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
             } else {
-                tileTooltipAnchor.hide();
-                idTooltip.anchor(null).richText(RichText.plain(""));
+                clearHover();
             }
         }
 
@@ -687,6 +708,7 @@ public abstract class SearchableGridPickerWidget<T> extends LinearBox {
                 hot = false;
                 invalidate(InvalidationFlags.VISUAL);
             }
+            if (tileTooltipAnchor.owner != this) return;
             tileTooltipAnchor.hide();
             idTooltip.anchor(null).richText(RichText.plain(""));
         }

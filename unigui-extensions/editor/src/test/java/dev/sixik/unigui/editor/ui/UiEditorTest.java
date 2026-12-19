@@ -14,9 +14,9 @@ import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.DocumentEditor;
 import dev.sixik.unigui.editor.XamlEditorDocument;
 import dev.sixik.unigui.widgets.containers.HBox;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.display.Label;
-import dev.sixik.unigui.widgets.interaction.Button;
+import dev.sixik.unigui.widgets.navigation.TreeView.TreeRowButton;
 import dev.sixik.unigui.widgets.interaction.TextField;
 import dev.sixik.unigui.widgets.interaction.XmlCodeEditor;
 import dev.sixik.unigui.xaml.UiNode;
@@ -61,7 +61,7 @@ final class UiEditorTest {
     }
 
     private static void applyAll(Widget widget) {
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         for (Widget child : widget.children()) applyAll(child);
     }
 
@@ -73,7 +73,7 @@ final class UiEditorTest {
 
     private static <T extends Widget> void collect(Widget widget, Class<T> type, List<T> into) {
         if (type.isInstance(widget)) into.add(type.cast(widget));
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         for (Widget child : widget.children()) collect(child, type, into);
     }
 
@@ -89,11 +89,11 @@ final class UiEditorTest {
     }
 
     private List<String> buttonTexts(String panel) {
-        return all(content(panel), Button.class).stream().map(Button::text).toList();
+        return all(content(panel), TreeRowButton.class).stream().map(TreeRowButton::text).toList();
     }
 
-    private Button button(String panel, String text) {
-        return all(content(panel), Button.class).stream().filter(button -> text.equals(button.text()))
+    private TreeRowButton button(String panel, String text) {
+        return all(content(panel), TreeRowButton.class).stream().filter(button -> text.equals(button.text()))
                 .findFirst().orElseThrow(() -> new AssertionError("no button '" + text + "' in " + buttonTexts(panel)));
     }
 

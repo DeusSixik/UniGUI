@@ -179,7 +179,7 @@ final class UnityEditorTheme implements EditorTheme {
     public Button menuButton(String text) {
         Button button = new Button(text);
         button.themeEnabled(false);
-        button.boxVisualEnabled(false);
+        button.backgroundVisible(false).borderVisible(false);
         button.focusRingVisible(false);
         button.focusable(false);
         button.textColor().set(TEXT);

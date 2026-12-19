@@ -1,7 +1,7 @@
 package dev.sixik.unigui.api.animation;
 
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.containers.ScrollView;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -64,7 +64,7 @@ public final class NamedWidgetRegistry {
             Widget widget = stack.pop();
             if (widget == null || !visited.add(widget)) continue;
 
-            if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+            if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
 
             String id = widget.id();
             if (id != null && !id.isBlank()) {

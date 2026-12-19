@@ -6,7 +6,7 @@ import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.layout.Align;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.RectView;
-import dev.sixik.unigui.api.render.RenderContext;
+import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.screen.UniScreen;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
@@ -432,12 +432,12 @@ public final class UiLayoutDemoScreen {
 
         /** {@inheritDoc} */
         @Override
-        public void render(RenderContext context) {
-            super.render(context);
+        protected void paintForeground(DrawScope draw, boolean custom) {
+            super.paintForeground(draw, custom);
             for (Widget selected : selection.state().items()) {
                 if (!visibleInPreview(selected)) continue;
                 RectView bounds = selected.layoutBounds();
-                context.rectStroke(bounds.x(), bounds.y(), bounds.width(), bounds.height(), OUTLINE, 1);
+                draw.rectStroke(bounds.x(), bounds.y(), bounds.width(), bounds.height(), OUTLINE, 1);
             }
         }
 

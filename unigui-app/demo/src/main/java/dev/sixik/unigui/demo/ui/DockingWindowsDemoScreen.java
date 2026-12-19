@@ -7,6 +7,7 @@ import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.UiIcon;
 import dev.sixik.unigui.api.render.UiRenderPolicy;
 import dev.sixik.unigui.api.screen.UniScreen;
+import dev.sixik.unigui.api.text.TextOverflowMode;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.core.DefaultUIContext;
 import dev.sixik.unigui.widgets.containers.Box;
@@ -42,6 +43,8 @@ import static dev.sixik.unigui.demo.ui.DemoScaffold.label;
  */
 public final class DockingWindowsDemoScreen {
     private static final MutableColor BG = MutableColor.rgba(0.020f, 0.026f, 0.038f, 1.0f);
+    private static final float WINDOW_WIDTH = 220.0f;
+    private static final float WINDOW_HEIGHT = 130.0f;
 
     /** Процедурный куб: показывает, что иконка вкладки — обычная лямбда, а не виджет. */
     private static final UiIcon CUBE_ICON = (draw, x, y, size, tint) -> {
@@ -140,17 +143,18 @@ public final class DockingWindowsDemoScreen {
     private static Widget viewportBody(Runnable closeAction) {
         DockingRoot docking = new DockingRoot();
         docking.addPane(DockPane.document("scene", "Scene",
-                paneBody("Scene document. Drag window headers over this area.")).icon(CUBE_ICON))
-                .addToolPane("inspector", "Inspector", paneBody("Inspector tool pane."), DockArea.RIGHT)
-                .addToolPane("log", "Log", paneBody("Log tool pane."), DockArea.BOTTOM)
+                paneBody("Drop a window here to dock it.")).icon(CUBE_ICON))
+                .addToolPane("inspector", "Inspector", paneBody("No selection"), DockArea.RIGHT)
+                .addToolPane("log", "Log", paneBody("No messages"), DockArea.BOTTOM)
                 .selectPane("scene");
         docking.manager().findPane("inspector").icon(INFO_ICON);
         docking.manager().findPane("log").icon(LINES_ICON).dirty(true);
         docking.layout(style -> style.sizePercent(100.0f, 100.0f).flexGrow(1.0f).flexShrink(1.0f));
 
-        Label status = fullWidth(label("Panes: 3. Drag a dockable window header over the workspace.", TEXT), 20.0f);
+        Label status = fullWidth(label("Panes: " + docking.manager().paneCount(), TEXT)
+                .wrap(true).overflowMode(TextOverflowMode.CLIP), 28.0f);
         docking.onLayoutChanged(event -> status.text(
-                "Docking layout: " + event.operation() + " (" + event.paneId() + "), panes: "
+                event.operation() + " (" + event.paneId() + "), panes: "
                         + docking.manager().paneCount()));
         docking.onDropPreviewChanged(event -> {
             if (event.newIntent().valid()) {
@@ -164,10 +168,12 @@ public final class DockingWindowsDemoScreen {
                 .gap(8.0f).flexGrow(0.0f).flexShrink(0.0f));
 
         Label title = fullWidth(label("DOCKING WINDOWS", TEXT), 22.0f);
-        Label hint = fullWidth(label("Every window docks by default: drag a header over the workspace or over another window. Drag a tab out to get a 128x128 ghost.", DemoScaffold.MUTED), 46.0f);
+        Label hint = fullWidth(label("Drag a title bar to dock a window. Drag a tab out to undock it. "
+                + "Guests cannot accept drops.", DemoScaffold.MUTED)
+                .wrap(true).overflowMode(TextOverflowMode.CLIP), 46.0f);
 
         Checkbox lockCheck = checkbox("Lock redock", false);
-        Checkbox guestOnlyCheck = checkbox("Spawn as guest only (no drops accepted)", false);
+        Checkbox guestOnlyCheck = checkbox("Spawn as guest", false);
         Checkbox classicCheck = checkbox("Classic theme", false);
         classicCheck.onStateChanged(event -> {
             DockTheme.defaultTheme(classicCheck.checked() ? DockTheme.classic() : DockTheme.editor());
@@ -178,21 +184,27 @@ public final class DockingWindowsDemoScreen {
         Button spawn = fullWidth(button("Spawn window", () -> {
             OverlayLayer layer = overlayOf(docking);
             if (layer == null) return;
-            String id = "demo-" + counter[0]++;
-            WindowWidget window = new WindowWidget("Demo " + id, paneBody("Content of " + id + "."))
-                    .position(260.0f + counter[0] * 14.0f % 160.0f, 90.0f + counter[0] * 11.0f % 120.0f)
-                    .icon(counter[0] % 2 == 0 ? INFO_ICON : LINES_ICON)
+            int number = counter[0]++;
+            String id = "demo-" + number;
+            var area = docking.layoutBounds();
+            var host = layer.layoutBounds();
+            float offset = (number - 1) % 5 * 18.0f;
+            float x = area.x() - host.x() + Math.min(24.0f + offset, Math.max(0, area.width() - WINDOW_WIDTH));
+            float y = area.y() - host.y() + Math.min(36.0f + offset, Math.max(0, area.height() - WINDOW_HEIGHT));
+            WindowWidget window = new WindowWidget("Demo " + number, paneBody("Content of " + id + "."))
+                    .position(x, y)
+                    .icon(number % 2 == 1 ? INFO_ICON : LINES_ICON)
                     .dockPaneId(id)
                     .dockKind(DockPaneKind.TOOL)
                     .dockPolicy(guestOnlyCheck.checked() ? DockPolicy.GUEST_ONLY : DockPolicy.FULL)
                     .dockRedockLocked(lockCheck.checked())
                     .closeOnOutsideClick(false);
-            window.layout(style -> style.size(220.0f, 130.0f).flexGrow(0.0f).flexShrink(0.0f));
+            window.layout(style -> style.size(WINDOW_WIDTH, WINDOW_HEIGHT).flexGrow(0.0f).flexShrink(0.0f));
             window.onClosed(event -> status.text("Window closed: " + id
                     + ", panes: " + docking.manager().paneCount()));
             layer.addOverlay(window);
             window.open();
-            status.text("Spawned " + id + " (policy=" + window.dockPolicy() + ")");
+            status.text("Spawned " + id + " (" + window.dockPolicy() + ")");
         }), 28.0f);
 
         Button close = fullWidth(button("Close", closeAction), 28.0f);
@@ -235,7 +247,7 @@ public final class DockingWindowsDemoScreen {
     }
 
     private static Widget paneBody(String text) {
-        Label body = label(text, TEXT);
+        Label body = label(text, TEXT).wrap(true).overflowMode(TextOverflowMode.CLIP);
         body.layout(style -> style.sizePercent(100.0f, 100.0f));
         return body;
     }

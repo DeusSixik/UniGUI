@@ -5,7 +5,7 @@ import dev.sixik.unigui.editor.ContextMenus;
 import dev.sixik.unigui.editor.DocumentEditor;
 import dev.sixik.unigui.editor.style.FlatField;
 import dev.sixik.unigui.impl.widget.WidgetBase;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.graph.NodeGraphPortRef;
 import dev.sixik.unigui.widgets.interaction.Button;
@@ -66,7 +66,7 @@ final class AnimationByHandTest {
     }
 
     private static Widget find(Widget widget, String id) {
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         if (id.equals(widget.id())) return widget;
         for (Widget child : widget.children()) {
             Widget found = find(child, id);

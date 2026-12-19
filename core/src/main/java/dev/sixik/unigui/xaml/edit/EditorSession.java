@@ -1,7 +1,9 @@
 package dev.sixik.unigui.xaml.edit;
 
 import dev.sixik.unigui.api.event.EventSubscription;
+import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.xaml.*;
+import dev.sixik.unigui.xaml.bind.XamlBindingContext;
 import dev.sixik.unigui.xaml.format.XamlFormat;
 import dev.sixik.unigui.xaml.load.DocumentValidator;
 import dev.sixik.unigui.xaml.load.XamlLoadException;
@@ -10,6 +12,7 @@ import dev.sixik.unigui.xaml.schema.Schema;
 import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * Сессия редактирования одного документа: дерево разметки, текст, выбор, история отмены и диагностика.
@@ -31,6 +34,8 @@ public final class EditorSession {
     private final List<Consumer<SessionChange>> listeners = new CopyOnWriteArrayList<>();
     private final Map<Channel, List<UiDiagnostic>> diagnostics = new EnumMap<>(Channel.class);
     private UiDocument document;
+    private Function<UiNode, Widget> layoutPreview;
+    private XamlBindingContext previewBindings;
     private String text;
     private String savedText;
     /**
@@ -180,6 +185,31 @@ public final class EditorSession {
      */
     public Schema schema() {
         return schema;
+    }
+
+    /**
+     * Supplies live widgets and their binding sources for layout inspection.
+     * A lookup must return null for nodes outside the current preview.
+     */
+    public void layoutPreview(Function<UiNode, Widget> lookup, XamlBindingContext bindings) {
+        layoutPreview = Objects.requireNonNull(lookup);
+        previewBindings = bindings;
+    }
+
+    /** Detaches the current preview when the document is closed or cannot be reloaded. */
+    public void clearLayoutPreview() {
+        layoutPreview = null;
+        previewBindings = null;
+    }
+
+    boolean hasPreviewBinding(String path, Class<?> type) {
+        if (previewBindings == null || path.isBlank()) return false;
+        var source = previewBindings.value(path).orElse(null);
+        return source != null && type.isAssignableFrom(source.valueType());
+    }
+
+    Widget previewWidget(UiNode node) {
+        return layoutPreview == null ? null : layoutPreview.apply(node);
     }
 
     /**

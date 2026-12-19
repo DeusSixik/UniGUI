@@ -6,7 +6,6 @@ import dev.sixik.unigui.api.animation.FloatValueWriter;
 import dev.sixik.unigui.api.animation.TransitionSpec;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
-import dev.sixik.unigui.api.core.UIContext;
 import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
@@ -15,37 +14,34 @@ import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.*;
 import dev.sixik.unigui.api.render.shaders.ShaderDrawOptions;
 import dev.sixik.unigui.api.render.shaders.ShaderHandle;
+import dev.sixik.unigui.api.render.shaders.ShaderInputs;
 import dev.sixik.unigui.api.render.shaders.ShaderUniforms;
 import dev.sixik.unigui.api.style.*;
-import dev.sixik.unigui.api.widget.Visibility;
-import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.api.widget.render.WidgetRender;
 import dev.sixik.unigui.api.widget.visual.BackgroundKind;
 import dev.sixik.unigui.api.widget.visual.Surface;
+import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
 import dev.sixik.unigui.xaml.load.TextureResolution;
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.jetbrains.annotations.Contract;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * Базовый контейнер с композируемой поверхностью: фон, рамка и радиус.
+ * Виджет с композируемой поверхностью. За список детей отвечает {@link SurfacePanel}.
  *
  * <p>Ядро новой визуальной системы. Вместо наследования визуала от {@code Box}
  * каждый виджет <em>содержит</em> {@link Surface}: источник фона выбирается через
  * {@link BackgroundKind} (цвет, текстура или шейдер) и переключается стилем,
  * кодом или XML без смены renderer-класса.</p>
  *
- * <p>Порядок отрисовки: custom {@link WidgetRender} (если задан, заменяет весь визуал),
- * затем {@link #renderSurface(RenderContext)} (хром), затем {@link #renderContent(RenderContext)}
- * (foreground + дети).</p>
+ * <p>Штатная отрисовка выводит поверхность, содержимое и детей по порядку.
+ * Пользовательский renderer заменяет первые два этапа.</p>
  *
  * @param <T> self-тип для fluent-наследования
  * @see Surface
@@ -54,8 +50,8 @@ import java.util.function.Consumer;
  * @see Box
  */
 @AiDoc(
-        summary = "Container with a composable Surface for background color, textures, shaders, borders, and corner radius.",
-        purpose = "Provides full visual chrome (background, border, radius, overlay textures) around child widgets "
+        summary = "Widget with a composable Surface for background color, textures, shaders, borders, and corner radius.",
+        purpose = "Provides full visual chrome (background, border, radius, overlay textures) around widget content "
                 + "with built-in transition support and Theme/StylePack resolution.",
         useWhen = {
                 "Create cards, panels, buttons, and custom controls that require backgrounds, borders, or textures.",
@@ -64,8 +60,8 @@ import java.util.function.Consumer;
         },
         criticalRules = {
                 "Setting background() or border() automatically enables backgroundVisible(true) / borderVisible(true).",
-                "Order of rendering: custom WidgetRender (if set), then surface chrome, then content and children.",
-                "Custom visual renderers override the default surface chrome entirely."
+                "The default pass draws the surface, content, children and foreground in order.",
+                "A custom renderer replaces both the surface and the widget content. The framework still draws the children."
         },
         related = {"Box", "PanelWidget", "Surface", "BackgroundKind"},
         examples = @AiDoc.Example(
@@ -86,11 +82,11 @@ import java.util.function.Consumer;
 @WikiLink(label = "Box", target = "page:box")
 @WikiLink(label = "PanelWidget", target = "page:panel-widget")
 @XamlWidget("Surface")
-public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
+public class SurfaceWidget<T extends SurfaceWidget<T>> extends WidgetBase {
     /**
      * Композируемая поверхность: фон, рамка и радиус.
      */
-    protected final Surface surface = new Surface(() -> invalidate(InvalidationFlags.VISUAL));
+    protected final Surface surface = new Surface(this::invalidateSurfaceStyle);
     private final FloatValueReader borderWidthReader = () -> surface.borderWidth();
     private final FloatValueWriter borderWidthWriter = value -> {
         if (surface.borderWidth() == value) return;
@@ -101,24 +97,12 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
         if (surface.radius() == value) return;
         surface.radius(value);
     };
-    /**
-     * Значения параметров шейдера фона в том виде, в каком их задали: число, цвет, набор чисел, текстура.
-     */
-    private final Map<String, Object> shaderParameters = new LinkedHashMap<>();
-    /**
-     * Текстуры параметров шейдера фона по именам sampler-юниформ.
-     */
-    private final Map<String, TextureHandle> shaderTextures = new LinkedHashMap<>();
-    /**
-     * Мастер-переключатель отрисовки поверхности. Контролы со своим foreground
-     * (слайдеры, текстовые поля) выключают его, чтобы рисовать только контент.
-     */
-    private boolean boxVisualEnabled = true;
     private boolean themeEnabled = true;
-    private long lastAppliedStyleVersion = Long.MIN_VALUE;
-    private long lastAppliedScopeStyleVersion = Long.MIN_VALUE;
+    private static final ColorView TRANSPARENT = MutableColor.rgba(0, 0, 0, 0);
+    private static final ColorView WHITE = MutableColor.rgba(1, 1, 1, 1);
     private long transitionStyleVersion = Long.MIN_VALUE;
-    private long transitionScopeStyleVersion = Long.MIN_VALUE;
+    private boolean surfaceDirty = true;
+    private TextureGroup textureGroup;
     private WidgetState transitionState;
     private TransitionSpec styleTransition = TransitionSpec.INSTANT;
     /**
@@ -127,6 +111,8 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
      * виджетов с одной текстурой.
      */
     private List<TextureLayer> overlayTextures;
+    private Runnable overlayListener;
+    private TextureGroup resolvedOverlays;
 
     /**
      * Создаёт виджет с пустой композируемой поверхностью.
@@ -134,17 +120,23 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
     protected SurfaceWidget() {
     }
 
-    private static boolean containsStyleValue(
-            Map<WidgetState, Map<StyleKey<?>, Object>> values,
-            StyleKey<?> key,
-            WidgetState state) {
-        Map<StyleKey<?>, Object> stateValues = values.get(state);
-        if (stateValues != null && stateValues.containsKey(key)) return true;
-        if (state != WidgetState.NORMAL) {
-            Map<StyleKey<?>, Object> normalValues = values.get(WidgetState.NORMAL);
-            return normalValues != null && normalValues.containsKey(key);
+    /** Локальные параметры оформления без значений темы, предков и анимаций. */
+    public final BoxStyle boxStyle() {
+        return surface.declarations();
+    }
+
+    /** Заменяет локальные параметры оформления. Для сброса передайте {@link BoxStyle#EMPTY}. */
+    public final T boxStyle(BoxStyle style) {
+        if (style == boxStyle()) return self();
+        TextureGroup group = style.get(StyleKeys.OVERLAY_TEXTURES, WidgetState.NORMAL, null);
+        if (group == null || !group.layers().equals(overlayTextures)) {
+            detachOverlays();
+            if (group != null) {
+                for (TextureLayer layer : group.layers()) attachOverlay(layer);
+            }
         }
-        return false;
+        surface.declarations(style);
+        return self();
     }
 
     /**
@@ -257,8 +249,7 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
     @WikiReturn("<key:widget.base.method.fluent.return>")
     @AiDoc(section = "Appearance", sectionOrder = 10, order = 15, summary = "Sets background fill color and enables background visibility.")
     public T background(@WikiParameter(description = "<key:surface.widget.method.background.param>") ColorView color) {
-        surface.explicitBackground();
-        surface.background().set(color == null ? new MutableColor(0.0f, 0.0f, 0.0f, 0.0f) : color);
+        surface.setBackground(color == null ? TRANSPARENT : color);
         backgroundVisible(true);
         return self();
     }
@@ -376,12 +367,12 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
     }
 
     /**
-     * Возвращает uniforms шейдера фона.
+     * Возвращает снимок uniform текущего фона. Для изменения вызовите {@link #shaderUniforms(ShaderUniforms)}.
      *
      * @return uniforms или {@code null}
      */
     public ShaderUniforms shaderUniforms() {
-        return surface.shaderUniforms();
+        return surface.shaderInputs().uniforms();
     }
 
     /**
@@ -390,6 +381,7 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
      * @param uniforms uniforms шейдера
      * @return этот виджет для fluent-настройки
      */
+    @XamlProperty(value = "backgroundShaderUniforms", category = "Shader", description = "Raw GPU uniforms, e.g. Mode int 2, Offset vec2 0 1. Named Shader.* properties override matching uniforms.")
     public T shaderUniforms(ShaderUniforms uniforms) {
         surface.shaderUniforms(uniforms);
         return self();
@@ -406,67 +398,34 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
      * @return этот виджет для fluent-настройки
      */
     public T shaderParameter(String name, Object value) {
-        String key = name == null ? "" : name.trim();
-        if (key.isEmpty()) return self();
-        ShaderUniforms uniforms = surface.shaderUniforms();
-        if (uniforms == null) {
-            uniforms = ShaderUniforms.create();
-            surface.shaderUniforms(uniforms);
-        }
-        uniforms.remove(key);
-        shaderTextures.remove(key);
-        if (value == null) {
-            shaderParameters.remove(key);
-        } else {
-            shaderParameters.put(key, value);
-            if (value instanceof TextureHandle texture) {
-                shaderTextures.put(key, texture);
-            } else if (value instanceof Number number) {
-                uniforms.setFloat(key, number.floatValue());
-            } else if (value instanceof Boolean flag) {
-                uniforms.setFloat(key, flag ? 1.0f : 0.0f);
-            } else if (value instanceof ColorView color) {
-                uniforms.setVec4(key, color.r(), color.g(), color.b(), color.a());
-            } else if (value instanceof float[] numbers && numbers.length >= 1 && numbers.length <= 4) {
-                switch (numbers.length) {
-                    case 1 -> uniforms.setFloat(key, numbers[0]);
-                    case 2 -> uniforms.setVec2(key, numbers[0], numbers[1]);
-                    case 3 -> uniforms.setVec3(key, numbers[0], numbers[1], numbers[2]);
-                    default -> uniforms.setVec4(key, numbers[0], numbers[1], numbers[2], numbers[3]);
-                }
-            } else {
-                shaderParameters.remove(key);
-                throw new IllegalArgumentException("Shader parameter '" + key + "' cannot take " + value
-                        + ": use a number, a color, 2-4 numbers or a texture.");
-            }
-        }
-        surface.shaderUniforms(uniforms);
-        invalidate(InvalidationFlags.VISUAL);
+        ShaderInputs current = localShaderInputs();
+        ShaderInputs inputs = current.withParameter(name, value);
+        if (current != inputs) surface.shaderInputs(inputs == ShaderInputs.EMPTY ? null : inputs);
         return self();
     }
 
-    /**
-     * @param name имя параметра
-     * @return значение, которое задали параметру, или {@code null}
-     */
+    private ShaderInputs localShaderInputs() {
+        return boxStyle().get(StyleKeys.SHADER_INPUTS, WidgetState.NORMAL, ShaderInputs.EMPTY);
+    }
+
+    /** Returns a snapshot of a named parameter as submitted to the shader, or null if unset. */
     public Object shaderParameter(String name) {
-        return shaderParameters.get(name);
+        return localShaderInputs().parameter(name);
     }
 
-    /**
-     * @return заданные параметры шейдера фона по именам
-     */
+    /** Returns a detached snapshot of named parameters and texture samplers for export. */
     public Map<String, Object> shaderParameters() {
-        return Collections.unmodifiableMap(shaderParameters);
+        return localShaderInputs().parameters();
     }
 
     /**
-     * Возвращает опции отрисовки шейдера фона.
+     * Возвращает копию опций отрисовки шейдера фона. Для изменения вызовите {@link #shaderOptions(ShaderDrawOptions)}.
      *
      * @return опции или {@code null} для defaults
      */
     public ShaderDrawOptions shaderOptions() {
-        return surface.shaderOptions();
+        ShaderDrawOptions options = surface.shaderOptions();
+        return options == null ? null : options.copy();
     }
 
     /**
@@ -475,6 +434,7 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
      * @param options опции отрисовки
      * @return этот виджет для fluent-настройки
      */
+    @XamlProperty(value = "backgroundShaderOptions", category = "Shader", description = "Built-in uniforms, blending and square vertex offset, e.g. true true -0.25.")
     public T shaderOptions(ShaderDrawOptions options) {
         surface.shaderOptions(options);
         return self();
@@ -543,7 +503,7 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
 
     @XamlProperty(value = "backgroundTextureTint", displayName = "Background Texture Tint", category = "Assets", defaultValue = "#FFFFFFFF", description = "Tint color applied while drawing the background texture.")
     public T backgroundTextureTint(ColorView color) {
-        if (color != null) surface.backgroundTextureTint().set(color);
+        if (color != null) surface.setBackgroundTextureTint(color);
         return self();
     }
 
@@ -582,8 +542,8 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
 
     @XamlProperty(value = "backgroundTextureSource", displayName = "Background Texture Source", category = "Assets", defaultValue = "0 0 1 1", description = "Normalized UV source rectangle: u v width height.")
     public T backgroundTextureSource(MutableRect source) {
-        surface.backgroundTextureSource().set(source == null ? new MutableRect(0.0f, 0.0f, 1.0f, 1.0f) : source);
-        return self();
+        return source == null ? backgroundTextureSource(0, 0, 1, 1)
+                : backgroundTextureSource(source.x(), source.y(), source.width(), source.height());
     }
 
     /**
@@ -592,7 +552,7 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
      * @return этот виджет для fluent-настройки
      */
     public T backgroundTextureSource(float u, float v, float width, float height) {
-        surface.backgroundTextureSource().set(u, v, width, height);
+        surface.backgroundTextureSource(u, v, width, height);
         return self();
     }
 
@@ -667,6 +627,13 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
         return overlayTextures == null ? List.of() : Collections.unmodifiableList(overlayTextures);
     }
 
+    /** Replaces all local layers. Null restores inheritance and an empty group hides inherited layers. */
+    @XamlProperty(value = "overlayTextures", category = "Assets", description = "Ordered overlay texture group. Use none to suppress inherited layers.")
+    public T overlayTextures(TextureGroup layers) {
+        return boxStyle(layers == null ? boxStyle().without(StyleKeys.OVERLAY_TEXTURES)
+                : boxStyle().copyWith(StyleKeys.OVERLAY_TEXTURES, layers));
+    }
+
     /**
      * Добавляет текстурный слой поверх базового фона.
      *
@@ -685,11 +652,8 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
      */
     public TextureLayer overlayTexture(TextureLayer layer) {
         if (layer == null) return null;
-        if (overlayTextures == null) overlayTextures = new ArrayList<>(2);
-        overlayTextures.add(layer);
-        layer.source().onChanged(this::invalidateOverlayTexture);
-        layer.tint().onChanged(this::invalidateOverlayTexture);
-        invalidate(InvalidationFlags.VISUAL);
+        attachOverlay(layer);
+        declareOverlays();
         return layer;
     }
 
@@ -701,12 +665,13 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
      */
     public boolean removeOverlayTexture(TextureLayer layer) {
         if (layer == null || overlayTextures == null) return false;
-        // onChanged у Mutable-объектов single-slot: отписываемся сбросом на no-op.
-        layer.source().onChanged(null);
-        layer.tint().onChanged(null);
-        boolean removed = overlayTextures.remove(layer);
-        if (removed) invalidate(InvalidationFlags.VISUAL);
-        return removed;
+        for (int i = 0; i < overlayTextures.size(); i++) {
+            if (overlayTextures.get(i) != layer) continue;
+            overlayTextures.remove(i).removeChangeListener(overlayListener);
+            declareOverlays();
+            return true;
+        }
+        return false;
     }
 
     /**
@@ -715,18 +680,36 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
      * @return этот виджет для fluent-настройки
      */
     public T clearOverlayTextures() {
-        if (overlayTextures == null || overlayTextures.isEmpty()) return self();
-        for (TextureLayer layer : overlayTextures) {
-            layer.source().onChanged(null);
-            layer.tint().onChanged(null);
-        }
-        overlayTextures.clear();
-        invalidate(InvalidationFlags.VISUAL);
+        detachOverlays();
+        declareOverlays();
         return self();
     }
 
-    private void invalidateOverlayTexture() {
-        invalidate(InvalidationFlags.VISUAL);
+    private void attachOverlay(TextureLayer layer) {
+        if (overlayTextures == null) {
+            overlayTextures = new ArrayList<>(2);
+            overlayListener = this::declareOverlays;
+        }
+        overlayTextures.add(layer);
+        layer.addChangeListener(overlayListener);
+    }
+
+    private void detachOverlays() {
+        if (overlayTextures == null) return;
+        for (TextureLayer layer : overlayTextures) layer.removeChangeListener(overlayListener);
+        overlayTextures.clear();
+    }
+
+    private void declareOverlays() {
+        TextureGroup group = overlayTextures == null ? TextureGroup.create() : new TextureGroup(overlayTextures);
+        surface.declarations(boxStyle().copyWith(StyleKeys.OVERLAY_TEXTURES, group));
+    }
+
+    @Override
+    public void dispose() {
+        detachOverlays();
+        resolvedOverlays = null;
+        super.dispose();
     }
 
     /**
@@ -768,8 +751,7 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
     @AiDoc(section = "Appearance", sectionOrder = 10, order = 20, summary = "Sets border color and enables border visibility.")
     public T borderColor(@WikiParameter(description = "<key:surface.widget.method.border_color.param>") ColorView color) {
         if (color != null) {
-            surface.explicitBorder();
-            surface.borderColor().set(color);
+            surface.setBorderColor(color);
         }
         return self();
     }
@@ -842,7 +824,6 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
     @WikiReturn("<key:widget.base.method.fluent.return>")
     @AiDoc(section = "Appearance", sectionOrder = 10, order = 40, summary = "Sets stroke thickness of the border.")
     public T borderWidth(@WikiParameter(description = "<key:surface.widget.method.border_width.param.width>") float borderWidth) {
-        surface.explicitBorder();
         surface.borderWidth(borderWidth);
         return self();
     }
@@ -890,7 +871,6 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
     @WikiReturn("<key:widget.base.method.fluent.return>")
     @AiDoc(section = "Appearance", sectionOrder = 10, order = 50, summary = "Sets corner rounding radius in UI pixels.")
     public T radius(@WikiParameter(description = "<key:surface.widget.method.radius.param.radius>") float radius) {
-        surface.explicitRadius();
         surface.radius(radius);
         return self();
     }
@@ -915,32 +895,6 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
      */
     public T animateRadius(float radius, TransitionSpec spec) {
         animateParameter("Box.radius", radiusReader, radiusWriter, radius, spec);
-        return self();
-    }
-
-    /**
-     * Возвращает, рисуется ли собственная поверхность виджета.
-     *
-     * @return {@code true}, если {@link #renderSurface(RenderContext)} может рисовать
-     */
-    public boolean boxVisualEnabled() {
-        return boxVisualEnabled;
-    }
-
-    /**
-     * Включает или выключает отрисовку собственной поверхности.
-     *
-     * @param boxVisualEnabled {@code true}, чтобы рисовать поверхность виджета
-     * @return этот виджет для fluent-настройки
-     */
-    @XamlProperty(value = "boxVisualEnabled", category = "Appearance", defaultValue = "true", description = "Whether surface rendering is enabled.")
-    @WikiMethod(order = 60, title = "<key:surface.widget.method.box_visual_enabled.title>", summary = "<key:surface.widget.method.box_visual_enabled.summary>")
-    @WikiReturn("<key:widget.base.method.fluent.return>")
-    @AiDoc(section = "Appearance", sectionOrder = 10, order = 60, summary = "Enables or disables all surface visual rendering.")
-    public T boxVisualEnabled(@WikiParameter(description = "<key:surface.widget.method.box_visual_enabled.param>") boolean boxVisualEnabled) {
-        if (this.boxVisualEnabled == boxVisualEnabled) return self();
-        this.boxVisualEnabled = boxVisualEnabled;
-        invalidate(InvalidationFlags.VISUAL);
         return self();
     }
 
@@ -985,8 +939,7 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
         this.themeEnabled = themeEnabled;
         transitionState = null;
         transitionStyleVersion = Long.MIN_VALUE;
-        transitionScopeStyleVersion = Long.MIN_VALUE;
-        invalidate(InvalidationFlags.VISUAL);
+        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return self();
     }
 
@@ -1000,38 +953,20 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
         }
     }
 
-    @Override
-    public void render(RenderContext context) {
-        if (visibility() != Visibility.VISIBLE) return;
-        pushOpacity(context);
-        try {
-            DrawScope draw = new DrawScope(context, transform(), layoutBounds());
-            if (renderCustomVisual(draw)) {
-                renderChildren(context);
-                return;
-            }
-            if (boxVisualEnabled) {
-                renderSurface(context);
-            }
-            renderContent(context);
-        } finally {
-            popOpacity(context);
-        }
+    /** Пересчитывает поверхность после изменения параметров конкретного контрола. */
+    protected final void invalidateSurfaceStyle() {
+        if (!surface.themeUpdating()) surfaceDirty = true;
+        invalidate(InvalidationFlags.VISUAL);
     }
 
-    /**
-     * Рендерит поверхность виджета перед контентом.
-     *
-     * <p>Хром рисуется напрямую из полей поверхности: цвет, текстура или шейдер
-     * по active {@link BackgroundKind} плюс рамка. Custom {@link WidgetRender}
-     * обрабатывается раньше в {@link #render(RenderContext)} и полностью
-     * заменяет поверхность.</p>
-     *
-     * @param context текущий render context
-     */
-    protected void renderSurface(RenderContext context) {
+    @Override
+    protected boolean preparePaint(RenderContext context) {
         applyTheme();
-        DrawScope draw = new DrawScope(context, transform(), layoutBounds());
+        return true;
+    }
+
+    @Override
+    protected void paintSurface(DrawScope draw) {
         RectView bounds = layoutBounds();
         float x = bounds.x();
         float y = bounds.y();
@@ -1039,8 +974,8 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
         float height = bounds.height();
         float radius = surface.radius();
         if (surface.backgroundVisible()) {
-            TextureGroup textureGroup = styleValue(StyleKeys.BACKGROUND_TEXTURE_GROUP, styleState(), null);
-            switch (surface.effectiveKind()) {
+            BackgroundKind kind = surface.effectiveKind();
+            switch (kind) {
                 case COLOR -> draw.roundedRectFilled(x, y, width, height, radius,
                         surface.background());
                 case TEXTURE -> {
@@ -1077,7 +1012,7 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
                         draw.pushClip(x, y, width, height);
                         try {
                             draw.shader(shader, x, y, width, height, surface.shaderUniforms(),
-                                    surface.shaderOptions(), shaderTextures.isEmpty() ? null : shaderTextures);
+                                    surface.shaderOptions(), surface.shaderInputs().textures());
                         } finally {
                             draw.popClip();
                         }
@@ -1089,12 +1024,17 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
                 case NONE -> {
                 }
             }
-            renderOverlayTextures(draw, x, y, width, height, radius);
+            if (kind != BackgroundKind.NONE) renderOverlayTextures(draw, x, y, width, height, radius);
         }
-        if (surface.borderVisible()) {
+        if (surface.borderVisible() && surface.borderWidth() > 0) {
             draw.roundedRectStroke(x, y, width, height, radius,
-                    surface.borderColor(), surface.borderWidth());
+                    effectiveBorderColor(), surface.borderWidth());
         }
+    }
+
+    /** Возвращает цвет рамки с учётом текущего состояния контрола. */
+    protected ColorView effectiveBorderColor() {
+        return surface.borderColor();
     }
 
     /**
@@ -1112,9 +1052,10 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
      * @param radius радиус скругления поверхности
      */
     protected void renderOverlayTextures(DrawScope draw, float x, float y, float width, float height, float radius) {
-        if (draw == null || overlayTextures == null || overlayTextures.isEmpty()) return;
-        for (int i = 0, size = overlayTextures.size(); i < size; i++) {
-            TextureLayer layer = overlayTextures.get(i);
+        if (draw == null || resolvedOverlays == null) return;
+        List<TextureLayer> layers = resolvedOverlays.layers();
+        for (int i = 0, size = layers.size(); i < size; i++) {
+            TextureLayer layer = layers.get(i);
             if (layer == null || !layer.visible() || layer.isEmpty()) continue;
             renderTextureLayer(draw, layer, x, y, width, height, radius);
         }
@@ -1154,103 +1095,48 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
     }
 
     /**
-     * Рендерит контент виджета после поверхности.
-     *
-     * <p>Базовая реализация рисует только детей. Контентные виджеты переопределяют
-     * метод и рисуют свой foreground напрямую — без дублирования фона, который
-     * уже отрисован {@link #renderSurface}.</p>
-     *
-     * @param context текущий render context
-     */
-    protected void renderContent(RenderContext context) {
-        renderChildren(context);
-    }
-
-    /**
-     * Применяет theme/local style значения к поверхности.
-     *
-     * <p>Метод вызывается лениво перед render'ом и следит за версиями theme и
-     * local style scopes, чтобы invalidate происходил при смене стилей.</p>
+     * Обновляет вычисленные параметры при смене состояния или слоя стилей.
+     * Промежуточные значения анимаций не попадают в локальные объявления.
      */
     protected void applyTheme() {
-        UIContext context = uiContext();
-        long styleVersion = !themeEnabled || context == null ? Theme.EMPTY.version() : context.styleVersion();
-        long scopeStyleVersion = scopeStyleVersion();
+        updateSurfaceStyle();
+    }
+
+    /** Возвращает true при пересчёте каскада, чтобы подпись могла использовать тот же ключ кэша. */
+    protected final boolean updateSurfaceStyle() {
+        long version = currentRenderStyleVersion();
         WidgetState state = styleState();
-        updateStyleTransition(styleVersion, scopeStyleVersion, state);
-        if ((lastAppliedStyleVersion != Long.MIN_VALUE && lastAppliedStyleVersion != styleVersion)
-                || (lastAppliedScopeStyleVersion != Long.MIN_VALUE && lastAppliedScopeStyleVersion != scopeStyleVersion)) {
-            invalidate(InvalidationFlags.VISUAL);
-        }
-        lastAppliedStyleVersion = styleVersion;
-        lastAppliedScopeStyleVersion = scopeStyleVersion;
+        if (transitionStyleVersion == version && transitionState == state
+                && !surfaceDirty) return false;
 
-        BackgroundKind themedKind = styleValue(StyleKeys.BACKGROUND_KIND, state, surface.backgroundKind());
-        ColorView themedBackground = styleValue(StyleKeys.BACKGROUND_COLOR, state, surface.background());
-        TextureHandle themedBackgroundTexture = styleValue(StyleKeys.BACKGROUND_TEXTURE, state, surface.backgroundTexture());
-        ColorView themedBackgroundTextureTint = styleValue(StyleKeys.BACKGROUND_TEXTURE_TINT, state, surface.backgroundTextureTint());
-        ImageFit themedBackgroundTextureFit = styleValue(StyleKeys.BACKGROUND_TEXTURE_FIT, state, surface.backgroundTextureFit());
-        SliceBorders themedSliceBorders = styleValue(
-                StyleKeys.SLICE_BORDERS, state, surface.sliceBorders());
-        ShaderHandle themedShader = styleValue(StyleKeys.BACKGROUND_SHADER, state, surface.backgroundShader());
-        ColorView themedBorder = styleValue(StyleKeys.BORDER_COLOR, state, surface.borderColor());
-        Float themedBorderWidth = styleValue(StyleKeys.BORDER_WIDTH, state, surface.borderWidth());
-        Float themedRadius = styleValue(StyleKeys.RADIUS, state, surface.radius());
-        Boolean themedBackgroundVisible = styleValue(StyleKeys.BACKGROUND_VISIBLE, state, surface.backgroundVisible());
-        Boolean themedBorderVisible = styleValue(StyleKeys.BORDER_VISIBLE, state, surface.borderVisible());
-
+        updateStyleTransition(version, state);
+        textureGroup = styleValue(StyleKeys.BACKGROUND_TEXTURE_GROUP, state, null);
+        resolvedOverlays = styleValue(StyleKeys.OVERLAY_TEXTURES, state, null);
+        BackgroundKind kind = styleValue(StyleKeys.BACKGROUND_KIND, state, null);
         surface.themeUpdating(true);
         try {
-            if (themedKind != null && (!surface.hasExplicitBackgroundKind()
-                    || hasLocalStyleValue(StyleKeys.BACKGROUND_KIND, state))
-                    && themedKind != surface.backgroundKind()) {
-                surface.backgroundKind(themedKind);
-            }
-            if (themedBackground != null && (!surface.hasExplicitBackground()
-                    || hasLocalStyleValue(StyleKeys.BACKGROUND_COLOR, state))) {
-                animateColor(surface.background(), themedBackground, styleTransition);
-            }
-            if ((!surface.hasExplicitBackgroundTexture()
-                    || hasLocalStyleValue(StyleKeys.BACKGROUND_TEXTURE, state))
-                    && surface.backgroundTexture() != themedBackgroundTexture) {
-                surface.backgroundTexture(themedBackgroundTexture);
-            }
-            if (themedBackgroundTextureTint != null && (!surface.hasExplicitBackgroundTextureTint()
-                    || hasLocalStyleValue(StyleKeys.BACKGROUND_TEXTURE_TINT, state))) {
-                animateColor(surface.backgroundTextureTint(), themedBackgroundTextureTint, styleTransition);
-            }
-            if ((!surface.hasExplicitBackgroundTextureFit()
-                    || hasLocalStyleValue(StyleKeys.BACKGROUND_TEXTURE_FIT, state))
-                    && themedBackgroundTextureFit != null
-                    && surface.backgroundTextureFit() != themedBackgroundTextureFit) {
-                surface.backgroundTextureFit(themedBackgroundTextureFit);
-            }
-            if ((!surface.hasExplicitBackgroundShader() || hasLocalStyleValue(StyleKeys.BACKGROUND_SHADER, state))
-                    && themedShader != surface.backgroundShader()) {
-                surface.backgroundShader(themedShader);
-            }
-            if (themedSliceBorders != null && !surface.sliceBorders().equals(themedSliceBorders)) {
-                surface.sliceBorders(themedSliceBorders);
-            }
-            if (themedBackgroundVisible != null && surface.backgroundVisible() != themedBackgroundVisible) {
-                surface.backgroundVisible(themedBackgroundVisible);
-            }
-            if (themedBorderVisible != null && surface.borderVisible() != themedBorderVisible) {
-                surface.borderVisible(themedBorderVisible);
-            }
-            if (themedBorder != null && (!surface.hasExplicitBorder()
-                    || hasLocalStyleValue(StyleKeys.BORDER_COLOR, state))) {
-                animateColor(surface.borderColor(), themedBorder, styleTransition);
-            }
-            if (themedBorderWidth != null && (!surface.hasExplicitBorder()
-                    || hasLocalStyleValue(StyleKeys.BORDER_WIDTH, state))) {
-                animateParameter(StyleKeys.BORDER_WIDTH, borderWidthReader, borderWidthWriter,
-                        themedBorderWidth, styleTransition);
-            }
-            if (themedRadius != null && (!surface.hasExplicitRadius()
-                    || hasLocalStyleValue(StyleKeys.RADIUS, state))) {
-                animateParameter(StyleKeys.RADIUS, radiusReader, radiusWriter, themedRadius, styleTransition);
-            }
+            surface.backgroundKind(kind == null && textureGroup != null ? BackgroundKind.TEXTURE : kind);
+            surface.backgroundTexture(styleValue(StyleKeys.BACKGROUND_TEXTURE, state, null));
+            surface.backgroundTextureFit(styleValue(StyleKeys.BACKGROUND_TEXTURE_FIT, state, ImageFit.STRETCH));
+            surface.backgroundShader(styleValue(StyleKeys.BACKGROUND_SHADER, state, null));
+            surface.shaderInputs(styleValue(StyleKeys.SHADER_INPUTS, state, null));
+            surface.shaderOptions(styleValue(StyleKeys.SHADER_OPTIONS, state, null));
+            RectView source = styleValue(StyleKeys.BACKGROUND_TEXTURE_SOURCE, state, null);
+            if (source == null) surface.backgroundTextureSource(0, 0, 1, 1);
+            else surface.backgroundTextureSource().set(source);
+            surface.sliceBorders(styleValue(StyleKeys.SLICE_BORDERS, state, SliceBorders.ZERO));
+            surface.backgroundVisible(styleValue(StyleKeys.BACKGROUND_VISIBLE, state, false));
+            surface.borderVisible(styleValue(StyleKeys.BORDER_VISIBLE, state, false));
+            animateColor(surface.background(), styleValue(StyleKeys.BACKGROUND_COLOR, state, TRANSPARENT), styleTransition);
+            animateColor(surface.backgroundTextureTint(),
+                    styleValue(StyleKeys.BACKGROUND_TEXTURE_TINT, state, WHITE), styleTransition);
+            animateColor(surface.borderColor(), styleValue(StyleKeys.BORDER_COLOR, state, WHITE), styleTransition);
+            animateParameter(StyleKeys.BORDER_WIDTH, borderWidthReader, borderWidthWriter,
+                    styleValue(StyleKeys.BORDER_WIDTH, state, 1f), styleTransition);
+            animateParameter(StyleKeys.RADIUS, radiusReader, radiusWriter,
+                    styleValue(StyleKeys.RADIUS, state, 0f), styleTransition);
+            surfaceDirty = false;
+            return true;
         } finally {
             surface.themeUpdating(false);
         }
@@ -1265,13 +1151,7 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
         return styleTransition;
     }
 
-    private void updateStyleTransition(long styleVersion, long scopeStyleVersion, WidgetState state) {
-        if (transitionStyleVersion == styleVersion
-                && transitionScopeStyleVersion == scopeStyleVersion
-                && transitionState == state) {
-            return;
-        }
-
+    private void updateStyleTransition(long styleVersion, WidgetState state) {
         boolean firstApplication = transitionState == null;
         Float duration = styleValue(StyleKeys.TRANSITION_DURATION, state, 0.0f);
         AnimationEasing easing = styleValue(StyleKeys.TRANSITION_EASING, state, AnimationEasing.EASE_OUT);
@@ -1282,99 +1162,16 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends PanelWidget {
                 ? TransitionSpec.INSTANT
                 : new TransitionSpec(normalizedDuration, easing == null ? AnimationEasing.EASE_OUT : easing);
         transitionStyleVersion = styleVersion;
-        transitionScopeStyleVersion = scopeStyleVersion;
         transitionState = state;
     }
 
-    /**
-     * Возвращает состояние виджета для style lookup.
-     *
-     * @return disabled, hovered или normal
-     */
-    protected WidgetState styleState() {
-        if (!enabled()) return WidgetState.DISABLED;
-        return hovered() ? WidgetState.HOVERED : WidgetState.NORMAL;
-    }
-
-    /**
-     * Возвращает style type, по которому theme ищет значения для виджета.
-     *
-     * @return имя runtime-класса по умолчанию
-     */
-    protected String styleType() {
-        return getClass().getSimpleName();
+    @Override
+    protected boolean includeTheme() {
+        return themeEnabled;
     }
 
     @Override
-    protected WidgetRender styleRenderOverride() {
-        return super.styleRenderOverride(renderRole(), themeEnabled);
-    }
-
-    /**
-     * Ищет style value в theme и local style scopes.
-     *
-     * @param key      ключ style-значения
-     * @param fallback значение, если style ничего не задал
-     * @return найденное или fallback-значение
-     */
-    protected <S> S styleValue(StyleKey<S> key, S fallback) {
-        return styleValue(key, styleState(), fallback);
-    }
-
-    /**
-     * Ищет style value для конкретного {@link WidgetState}.
-     *
-     * @param key      ключ style-значения
-     * @param state    состояние виджета для style lookup
-     * @param fallback значение, если style ничего не задал
-     * @return найденное или fallback-значение
-     */
-    protected <S> S styleValue(StyleKey<S> key, WidgetState state, S fallback) {
-        UIContext context = uiContext();
-        Theme theme = themeEnabled && context != null ? context.theme() : Theme.EMPTY;
-        String type = styleType();
-        S value = defaultStyle().get(key, state, fallback);
-        Style themeStyle = theme.styleFor(type, styleId(), styleClasses());
-        value = themeStyle.get(key, state, value);
-        for (Widget current : styleLookupChain()) {
-            Style localStyle = current.localStyle(type);
-            value = localStyle.get(key, state, value);
-        }
-        // Inline-стиль применяется только к самому виджету и не каскадируется на потомков.
-        value = inlineStyle().get(key, state, value);
-        return value;
-    }
-
-    private boolean hasLocalStyleValue(StyleKey<?> key, WidgetState state) {
-        String type = styleType();
-        if (containsStyleValue(inlineStyle().values(), key, state)) return true;
-        for (Widget current = this; current != null; current = current.parent()) {
-            if (containsStyleValue(current.localStyle(type).values(), key, state)) return true;
-            if (current != this && current.styleScope()) break;
-        }
-        return false;
-    }
-
-    private long scopeStyleVersion() {
-        long version = inlineStyle().version();
-        String type = styleType();
-        for (Widget current : styleLookupChain()) {
-            version += current.localStyle(type).version();
-        }
-        return version;
-    }
-
-    private List<Widget> styleLookupChain() {
-        List<Widget> chain = new ObjectArrayList<>();
-        Widget current = this;
-        while (current != null) {
-            chain.add(current);
-            if (current != this && current.styleScope()) {
-                break;
-            }
-            current = current.parent();
-        }
-        Collections.reverse(chain);
-        return chain;
+    protected <S> S instanceStyleValue(StyleKey<S> key, WidgetState state) {
+        return surface.declarations().get(key, state, null);
     }
 }

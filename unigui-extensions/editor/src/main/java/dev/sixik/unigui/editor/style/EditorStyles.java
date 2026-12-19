@@ -5,6 +5,7 @@ import dev.sixik.unigui.api.layout.LayoutConstraints;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.RectView;
+import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.style.StyleKeys;
 import dev.sixik.unigui.api.style.TreeDisclosureStyle;
@@ -497,7 +498,7 @@ public final class EditorStyles {
 
     public static void styleCheckbox(Checkbox checkbox) {
         checkbox.themeEnabled(false);
-        checkbox.boxVisualEnabled(false);
+        checkbox.backgroundVisible(false).borderVisible(false);
         checkbox.focusRingVisible(false);
         checkbox.focusable(false);
         checkbox.renderer(CHECKBOX_RENDERER);
@@ -1029,11 +1030,11 @@ public final class EditorStyles {
      */
     private static final class SearchBox extends dev.sixik.unigui.widgets.interaction.TextField {
         @Override
-        public void render(dev.sixik.unigui.api.render.RenderContext context) {
-            super.render(context);
+        protected void paintForeground(DrawScope draw, boolean custom) {
+            super.paintForeground(draw, custom);
             RectView b = layoutBounds();
             float size = 11.0f;
-            EditorIcons.SEARCH.draw(new dev.sixik.unigui.api.render.DrawScope(context, transform(), b), b.x() + 5.0f,
+            EditorIcons.SEARCH.draw(draw, b.x() + 5.0f,
                     b.y() + (b.height() - size) * 0.5f, size, TEXT_MUTED);
         }
     }

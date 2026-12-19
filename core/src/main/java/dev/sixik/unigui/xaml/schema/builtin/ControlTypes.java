@@ -51,8 +51,19 @@ final class ControlTypes {
                         "Color selection control with HSV and ARGB editing modes.").build());
         schema.define("Slider", ControlTypes::slider);
         schema.define("ProgressBar", ControlTypes::progressBar);
-        schema.define("Spinner", () -> type("Spinner", Spinner.class, Spinner::new).build());
-        schema.define("LoadingIndicator", () -> type("LoadingIndicator", LoadingIndicator.class, LoadingIndicator::new)
+        schema.define("ScrollBar", () -> type("ScrollBar", ScrollBar.class, ScrollBar::new)
+                .describe("Scroll Bar", "Controls", "Scroll position with a thumb sized by pageSize.")
+                .property("trackColor", Converters.COLOR, (bar, color) -> bar.trackColor().set(color))
+                .property("thumbColor", Converters.COLOR, (bar, color) -> bar.thumbColor().set(color))
+                .property("thumbHoverColor", Converters.COLOR, (bar, color) -> bar.thumbHoverColor().set(color))
+                .reads("trackColor", ScrollBar::trackColor)
+                .reads("thumbColor", ScrollBar::thumbColor)
+                .reads("thumbHoverColor", ScrollBar::thumbHoverColor)
+                .bindable("value")
+                .notifies("value", (bar, onChange) -> bar.onValueChanged(event -> onChange.accept(bar.value())))
+                .build());
+        schema.define("Spinner", () -> indicator(type("Spinner", Spinner.class, Spinner::new)).build());
+        schema.define("LoadingIndicator", () -> indicator(type("LoadingIndicator", LoadingIndicator.class, LoadingIndicator::new))
                 .describe("Loading Indicator", "Feedback",
                         "Animated activity indicator for spinner, dots and bar states.").build());
         schema.define("Toast", ControlTypes::toast);
@@ -90,7 +101,7 @@ final class ControlTypes {
 
         schema.define("MenuBar", () -> type("MenuBar", MenuBar.class, MenuBar::new)
                 .describe("Menu Bar", "Navigation", "Horizontal application menu bar backed by editor commands.").build());
-        schema.define("ToolBar", () -> type("ToolBar", ToolBar.class, ToolBar::new)
+        schema.define("ToolBar", () -> Types.panel(type("ToolBar", ToolBar.class, ToolBar::new))
                 .describe("Tool Bar", "Controls", "Compact grouped command toolbar.").build());
         schema.define("ToolButton", () -> toolButton(type("ToolButton", ToolButton.class, ToolButton::new)
                 .describe("Tool Button", "Controls", "Compact toolbar button with icon/text display modes.")).build());
@@ -100,18 +111,18 @@ final class ControlTypes {
                 .describe("Toggle Tool Button", "Controls", "Toolbar button with checked active state.")).build());
     }
 
-    private static <T extends Button> TypeInfo.Builder<T> button(TypeInfo.Builder<T> builder) {
+    private static <T extends ButtonBase<?>> TypeInfo.Builder<T> button(TypeInfo.Builder<T> builder) {
         return builder
-                .property("text", Converters.STRING, Button::text)
-                .property("color", Converters.COLOR, (widget, color) -> widget.textColor().set(color))
-                .property("textColor", Converters.COLOR, (widget, color) -> widget.textColor().set(color))
-                .property("textPaddingX", Converters.FLOAT, Button::textPaddingX)
-                .property("textPaddingY", Converters.FLOAT, Button::textPaddingY)
-                .property("interactionTransitions", Converters.BOOLEAN, Button::interactionTransitions)
-                .property("hoverBackground", Converters.COLOR, Button::hoverBackground)
-                .property("pressedBackground", Converters.COLOR, Button::pressedBackground)
-                .property("hoverTexture", Converters.TEXTURE, Button::hoverTexture)
-                .property("pressedTexture", Converters.TEXTURE, Button::pressedTexture)
+                .property("text", Converters.STRING, ButtonBase::text)
+                .property("color", Converters.COLOR, ButtonBase::textColor)
+                .property("textColor", Converters.COLOR, ButtonBase::textColor)
+                .property("textPaddingX", Converters.FLOAT, ButtonBase::textPaddingX)
+                .property("textPaddingY", Converters.FLOAT, ButtonBase::textPaddingY)
+                .property("interactionTransitions", Converters.BOOLEAN, ButtonBase::interactionTransitions)
+                .property("hoverBackground", Converters.COLOR, ButtonBase::hoverBackground)
+                .property("pressedBackground", Converters.COLOR, ButtonBase::pressedBackground)
+                .property("hoverTexture", Converters.TEXTURE, ButtonBase::hoverTexture)
+                .property("pressedTexture", Converters.TEXTURE, ButtonBase::pressedTexture)
                 .propertyWithContext("onClick", Converters.STRING, ControlTypes::bindClickCommand,
                         Meta.category("Behavior").kind(ValueKind.BINDING_OR_ACTION)
                                 .description("Named command/action id invoked when the button is clicked."))
@@ -126,14 +137,14 @@ final class ControlTypes {
                 }, Meta.category("Behavior").kind(ValueKind.BINDING_OR_ACTION)
                         .description("Named command/action id invoked when the pointer leaves the button."))
                 .bindable("text")
-                .reads("textPaddingX", Button::textPaddingX)
-                .reads("textPaddingY", Button::textPaddingY)
+                .reads("textPaddingX", ButtonBase::textPaddingX)
+                .reads("textPaddingY", ButtonBase::textPaddingY)
                 // Состояния кнопки хранят TextureLayer; в документ идёт сама текстура.
                 .reads("hoverTexture", widget -> widget.hoverTexture() == null ? null : widget.hoverTexture().texture())
                 .reads("pressedTexture", widget -> widget.pressedTexture() == null ? null : widget.pressedTexture().texture());
     }
 
-    private static void bindClickCommand(Button button, String commandName, LoadContext context) {
+    private static void bindClickCommand(ButtonBase<?> button, String commandName, LoadContext context) {
         var command = command("onClick", commandName, context);
         button.onClick(event -> command.execute(button, event));
     }
@@ -160,9 +171,9 @@ final class ControlTypes {
                 .description("Named command/action id invoked when " + when + ".");
     }
 
-    private static <T extends ToggleButton> TypeInfo.Builder<T> toggleButton(TypeInfo.Builder<T> builder) {
+    private static <T extends ButtonBase<?> & ToggleControl> TypeInfo.Builder<T> toggleButton(TypeInfo.Builder<T> builder) {
         return button(builder)
-                .property("checked", Converters.BOOLEAN, ToggleButton::silentChecked)
+                .property("checked", Converters.BOOLEAN, ToggleControl::silentChecked)
                 .property("checkedBackground", Converters.COLOR, (widget, color) -> widget.checkedBackground().set(color))
                 .property("uncheckedBackground", Converters.COLOR, (widget, color) -> widget.uncheckedBackground().set(color))
                 .bindable("checked")
@@ -172,9 +183,9 @@ final class ControlTypes {
                     var command = command("onCheckedChanged", name, context);
                     widget.on(CheckedChangedEvent.TYPE, event -> command.execute(widget, event));
                 }, change("checked:bool", "the user checks or unchecks it"))
-                .reads("checked", ToggleButton::checked)
-                .reads("checkedBackground", ToggleButton::checkedBackground)
-                .reads("uncheckedBackground", ToggleButton::uncheckedBackground);
+                .reads("checked", ToggleControl::checked)
+                .reads("checkedBackground", ToggleControl::checkedBackground)
+                .reads("uncheckedBackground", ToggleControl::uncheckedBackground);
     }
 
     private static TypeInfo<Checkbox> checkbox() {
@@ -197,6 +208,7 @@ final class ControlTypes {
                 .property("label", Converters.STRING, ToolButton::label)
                 .property("tooltip", Converters.STRING, ToolButton::tooltip)
                 .property("command", Converters.STRING, ToolButton::commandId)
+                .reads("command", ToolButton::commandId)
                 .property("displayMode", Converters.enumOf(ToolButton.DisplayMode.class), ToolButton::displayMode)
                 .property("checked", Converters.BOOLEAN, ToolButton::checked)
                 .reads("checked", ToolButton::checked);
@@ -204,6 +216,8 @@ final class ControlTypes {
 
     private static <T extends TextInput> TypeInfo.Builder<T> textInput(TypeInfo.Builder<T> builder) {
         return builder
+                .reads("textPaddingLeft", TextInput::declaredTextPaddingLeft)
+                .reads("textPaddingRight", TextInput::declaredTextPaddingRight)
                 .property("text", Converters.STRING, TextInput::text,
                         Meta.category("Content").description("Editable text value."))
                 .property("placeholder", Converters.STRING, TextInput::placeholder,
@@ -232,6 +246,15 @@ final class ControlTypes {
                         .describe("Drop Down Box", "Controls", "Dropdown host for arbitrary content widgets.")
                         .exportsChildren(widget -> Types.optional(widget.content())),
                 content, "Single widget shown inside the dropdown content area.").build();
+    }
+
+    private static <T extends LoadingIndicator> TypeInfo.Builder<T> indicator(TypeInfo.Builder<T> builder) {
+        return builder.property("trackColor", Converters.COLOR, (widget, color) -> widget.trackColor().set(color))
+                .property("accentColor", Converters.COLOR, (widget, color) -> widget.accentColor().set(color))
+                .property("secondaryColor", Converters.COLOR, (widget, color) -> widget.secondaryColor().set(color))
+                .reads("trackColor", LoadingIndicator::trackColor)
+                .reads("accentColor", LoadingIndicator::accentColor)
+                .reads("secondaryColor", LoadingIndicator::secondaryColor);
     }
 
     private static TypeInfo<Slider> slider() {
@@ -335,9 +358,11 @@ final class ControlTypes {
                                 .description("Color drawn behind the top modal window."))
                 .reads("modalScrimColor", OverlayLayer::modalScrimColor)
                 .content(ControlTypes::addOverlayLayerChild)
+                .exportsChildren(layer -> layer.content() == null ? java.util.List.of() : layer.persistentChildren())
                 .slot(SlotInfo.single("Content", ControlTypes::setOverlayLayerContent,
                         "Single base content widget rendered below overlays."))
                 .slot(SlotInfo.many("Overlays", ControlTypes::addOverlayLayerOverlay,
+                        layer -> layer.content() == null ? layer.persistentChildren() : java.util.List.of(),
                         "Overlay widgets rendered above the base content."))
                 .build();
     }

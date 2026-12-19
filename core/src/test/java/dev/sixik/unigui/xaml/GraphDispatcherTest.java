@@ -3,7 +3,7 @@ package dev.sixik.unigui.xaml;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.FramePhase;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.interaction.Button;
 import dev.sixik.unigui.xaml.component.*;
 import dev.sixik.unigui.xaml.load.XamlLoadException;
@@ -94,12 +94,12 @@ final class GraphDispatcherTest {
         instance.widget().tick(new FrameContext(1, seconds, 0.0f, FramePhase.ANIMATION));
     }
 
-    private static PanelWidget list(ComponentInstance shop) {
-        return (PanelWidget) Xaml.get(shop.widget(), "list");
+    private static ChildContainer list(ComponentInstance shop) {
+        return (ChildContainer) Xaml.get(shop.widget(), "list");
     }
 
     private static void apply(Widget widget) {
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         for (Widget child : widget.children()) apply(child);
     }
 
@@ -271,7 +271,7 @@ final class GraphDispatcherTest {
         shop.send("Show", Args.of("id", "axe", "title", "Axe"));
         shop.flush();
 
-        PanelWidget list = list(shop);
+        ChildContainer list = list(shop);
         assertEquals(2, list.children().size(), "two cards were created and added by the graph");
 
         Button buy = (Button) Xaml.find(list.children().get(1), "buy").orElseThrow();
@@ -289,7 +289,7 @@ final class GraphDispatcherTest {
         ComponentInstance shop = shop();
         shop.send("Show", Args.of("id", "a", "title", "A"));
         shop.flush();
-        PanelWidget list = list(shop);
+        ChildContainer list = list(shop);
         Widget card = list.children().get(0);
         Button buy = (Button) Xaml.find(card, "buy").orElseThrow();
 

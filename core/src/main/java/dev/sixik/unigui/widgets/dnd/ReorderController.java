@@ -8,7 +8,7 @@ import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.core.Orientation;
 
 import java.util.*;
@@ -38,7 +38,7 @@ import java.util.function.Predicate;
  * clip'ов и layout контейнера. Перестановка выполняется при отпускании: во время драга список
  * не прыгает.</p>
  *
- * <p>Если контейнер является {@link PanelWidget}, а перетаскиваемый элемент его прямой потомок
+ * <p>Если контейнер является {@link ChildContainer}, а перетаскиваемый элемент его прямой потомок
  * (или лежит в нём глубже), перестановка применяется автоматически ({@link #autoApply(boolean)}).
  * Для внешнего payload индекс вставки только сообщается в событии.</p>
  */
@@ -185,9 +185,9 @@ public final class ReorderController {
     }
 
     /**
-     * Применять перестановку к {@link PanelWidget} автоматически (по умолчанию да).
+     * Применять перестановку к {@link ChildContainer} автоматически (по умолчанию да).
      */
-    @AiDoc(summary = "Enables or disables automatic repositioning of children when container is a PanelWidget.")
+    @AiDoc(summary = "Enables or disables automatic repositioning of children for containers implementing ChildContainer.")
     @WikiMethod(summary = "<key:reorder.controller.method.autoApply>")
     @WikiReturn("<key:reorder.controller.return.this>")
     public ReorderController autoApply(
@@ -333,7 +333,7 @@ public final class ReorderController {
         ReorderEvent reorder = reorderEvent(session, insertion);
         if (reorderRule != null && !reorderRule.test(reorder)) return;
 
-        if (insertion.item() != null && autoApply && container instanceof PanelWidget panel) {
+        if (insertion.item() != null && autoApply && container instanceof ChildContainer panel) {
             panel.removeChild(insertion.item());
             panel.insertChild(insertion.to(), insertion.item());
             panel.applyQueuedMutations();

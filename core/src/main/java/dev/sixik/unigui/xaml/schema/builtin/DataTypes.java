@@ -29,6 +29,7 @@ final class DataTypes {
     static void register(Schema schema) {
         schema.define("VirtualListView", () -> type("VirtualListView", VirtualListView.class, VirtualListView::new)
                 .describe("Virtual List View", "Data", "Virtualized list or responsive grid for large item sets.")
+                .reads("gridColumns", VirtualListView::configuredGridColumns)
                 .property("items", ITEMS, (view, list) -> VirtualItems.of(view).source(list),
                         Meta.category("Data").kind(ValueKind.BINDING_OR_ACTION).description(
                                 "Data source: a list (usually an observable one) bound with {Binding path}. "

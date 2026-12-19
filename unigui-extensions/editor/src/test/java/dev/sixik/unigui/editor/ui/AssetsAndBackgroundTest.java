@@ -4,7 +4,7 @@ import dev.sixik.unigui.api.render.SimpleTextureHandle;
 import dev.sixik.unigui.api.render.TextureHandle;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.DocumentEditor;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.dnd.DragPayload;
 import dev.sixik.unigui.widgets.interaction.Button;
 import dev.sixik.unigui.widgets.interaction.ComboBox;
@@ -89,7 +89,7 @@ final class AssetsAndBackgroundTest {
     }
 
     private static Widget find(Widget widget, String id) {
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         if (id.equals(widget.id())) return widget;
         for (Widget child : widget.children()) {
             Widget found = find(child, id);
@@ -172,14 +172,22 @@ final class AssetsAndBackgroundTest {
         assertEquals("Color", ((ComboBox) inInspector("inspector.background.type")).selectedItem());
         assertNotNull(inInspector("inspector.color.background"));
         assertNull(inInspector("inspector.resource.backgroundTexture"));
+        assertNull(inInspector("inspector.text.backgroundShaderUniforms"));
+        assertNull(inInspector("inspector.text.backgroundShaderOptions"));
+        assertNotNull(inInspector("inspector.text.overlayTextures"));
 
         choose("Shader");
         assertEquals("shader", node(0).attributeText("backgroundKind", ""));
         assertNotNull(inInspector("inspector.resource.backgroundShader"));
+        assertNotNull(inInspector("inspector.text.backgroundShaderUniforms"));
+        assertNotNull(inInspector("inspector.text.backgroundShaderOptions"));
+        assertNotNull(inInspector("inspector.text.overlayTextures"));
         assertNull(inInspector("inspector.color.background"));
 
         choose("None");
         assertEquals("none", node(0).attributeText("backgroundKind", ""));
+        assertNull(inInspector("inspector.text.overlayTextures"));
+        assertNull(inInspector("inspector.text.backgroundShaderUniforms"));
         assertNull(inInspector("inspector.resource.backgroundShader"));
         assertEquals("#112233", node(0).attributeText("background", ""), "the color is kept for later");
 
@@ -210,20 +218,24 @@ final class AssetsAndBackgroundTest {
     }
 
     @Test
-    void aLabelHasNoShaderAndItsTypeFollowsFromTheAttributes() {
+    void aLabelSupportsShaderAndPreservesOtherBackgrounds() {
         session.select(node(1));
         inspector();
         ComboBox type = (ComboBox) inInspector("inspector.background.type");
-        assertEquals(List.of("Default", "None", "Color", "Texture"), List.copyOf(type.items()));
-        assertFalse(inspector().dropBackground(new Assets.Ref(GameAssets.Kind.SHADER, PLASMA)));
+        assertEquals(List.of("Default", "None", "Color", "Texture", "Shader"), List.copyOf(type.items()));
+        assertTrue(inspector().dropBackground(new Assets.Ref(GameAssets.Kind.SHADER, PLASMA)));
+        assertEquals("shader", node(1).attributeText("backgroundKind", ""));
+        assertEquals(PLASMA, node(1).attributeText("backgroundShader", ""));
         choose("Texture");
         assertNotNull(inInspector("inspector.resource.backgroundTexture"), "the field is shown before a texture is chosen");
         assertTrue(inspector().dropBackground(new Assets.Ref(GameAssets.Kind.TEXTURE, STONE)));
         assertEquals("Texture", ((ComboBox) inInspector("inspector.background.type")).selectedItem());
         choose("None");
-        assertEquals("false", node(1).attributeText("backgroundVisible", ""));
+        assertEquals("none", node(1).attributeText("backgroundKind", ""));
         choose("Color");
-        assertEquals("", node(1).attributeText("backgroundTexture", "") + node(1).attributeText("backgroundVisible", ""));
+        assertEquals("color", node(1).attributeText("backgroundKind", ""));
+        assertEquals(STONE, node(1).attributeText("backgroundTexture", ""));
+        assertEquals(PLASMA, node(1).attributeText("backgroundShader", ""));
     }
 
     // ------------------------------------------------------------------ рамка
@@ -391,13 +403,13 @@ final class AssetsAndBackgroundTest {
     }
 
     private static void collectIds(Widget widget, java.util.List<String> ids) {
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         if (widget.id() != null && !widget.id().isEmpty()) ids.add(widget.id() + ":" + widget.getClass().getSimpleName());
         for (Widget child : widget.children()) collectIds(child, ids);
     }
 
     private static dev.sixik.unigui.widgets.graph.NodeGraph graphIn(Widget widget) {
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         if (widget instanceof dev.sixik.unigui.widgets.graph.NodeGraph graph) return graph;
         for (Widget child : widget.children()) {
             var found = graphIn(child);

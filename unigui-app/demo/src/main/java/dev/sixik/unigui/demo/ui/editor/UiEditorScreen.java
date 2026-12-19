@@ -210,7 +210,7 @@ public final class UiEditorScreen {
         });
         screen[0] = new UniScreen(title, root, context)
                 .scaleWithGameGui(false)
-                .renderPolicy(UiRenderPolicy.vsync()).defaultFont(Fonts.defaultFace());
+                .renderPolicy(UiRenderPolicy.onDirty()).defaultFont(Fonts.defaultFace());
         return screen[0];
     }
 

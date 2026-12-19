@@ -4,7 +4,6 @@ import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.render.DrawList;
 import dev.sixik.unigui.impl.render.DefaultRenderContext;
-import dev.sixik.unigui.widgets.interaction.Button;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -22,7 +21,7 @@ class NavigationViewTest {
     private NavigationCategory text;
 
     private static void click(TreeViewNode node) {
-        Button row = node.rowButton();
+        TreeView.TreeRowButton row = node.rowButton();
         assertNotNull(row, "row for " + node.text() + " must be visible");
         row.click();
     }
@@ -36,6 +35,24 @@ class NavigationViewTest {
         text = nav.addCategory("Text", false);
         text.addItem("textbox", "TextBox");
         layout();
+    }
+
+    @Test
+    void treeRowHasItsOwnDisclosureAndUsesLiveTextInsets() {
+        TreeView tree = new TreeView();
+        var node = tree.addRoot("Leaf");
+        var request = new LayoutContext(600, 200);
+        tree.measure(request);
+        var row = node.rowButton();
+        assertNotNull(row);
+        assertFalse(dev.sixik.unigui.widgets.interaction.Button.class.isInstance(row));
+        row.textPadding(2, 0);
+        row.measure(request);
+        var initial = row.desiredSize();
+        row.textPadding(7, 20);
+        row.measure(request);
+        assertEquals(initial.width() + 10, row.desiredSize().width());
+        assertTrue(row.desiredSize().height() >= 40);
     }
 
     private void layout() {

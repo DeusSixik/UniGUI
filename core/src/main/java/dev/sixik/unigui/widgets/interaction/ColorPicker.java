@@ -12,15 +12,16 @@ import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderContext;
+import dev.sixik.unigui.api.style.MutableStyle;
 import dev.sixik.unigui.api.style.StyleKeys;
+import dev.sixik.unigui.api.style.Theme;
+import dev.sixik.unigui.api.style.WidgetState;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.api.widget.render.WidgetRender;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.ControlMetrics;
 import dev.sixik.unigui.widgets.containers.HBox;
-import dev.sixik.unigui.widgets.containers.LinearBox;
+import dev.sixik.unigui.widgets.containers.LinearLayout;
 import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.display.Label;
@@ -28,9 +29,7 @@ import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.feedback.Popup;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
-import java.util.List;
 
 @AiDoc(
         summary = "Interactive color selection control providing RGBA sliders, hex input, and popup palette.",
@@ -59,7 +58,7 @@ import java.util.List;
         code = "<key:color.picker.example.basic.code>",
         order = 10)
 @XamlWidget("ColorPicker")
-public final class ColorPicker extends LinearBox {
+public final class ColorPicker extends LinearLayout<ColorPicker> {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.COLOR_PICKER;
 
     private static final float PICKER_WIDTH = 304.0f;
@@ -72,19 +71,15 @@ public final class ColorPicker extends LinearBox {
 
     private final MutableColor color = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
     private final Button preview = new Button("");
-    private final Popup popup = new Popup();
+    private final Popup popup = new Popup(this::cancelDrag);
     private final VBox pickerPanel = new VBox();
-    private final HBox rgbRow = new HBox();
-    private final HBox colorRow = new HBox();
-    private final VBox swatchColumn = new VBox();
     private final Button currentSwatch = new Button("");
     private final Button originalSwatch = new Button("");
     private final TextField hexField = new HexField();
-    private final HBox hexRow = new HBox();
     private final VBox hsvPanel = new VBox();
     private final VBox argbPanel = new VBox();
-    private final ColorPlane colorPlane = new ColorPlane();
-    private final HueBar hueBar = new HueBar();
+    private final ColorPart colorPlane = new ColorPart(Part.COLOR_PLANE);
+    private final ColorPart hueBar = new ColorPart(Part.HUE_BAR);
     private final ChannelField alpha = channelField();
     private final ChannelField red = channelField();
     private final ChannelField green = channelField();
@@ -93,10 +88,10 @@ public final class ColorPicker extends LinearBox {
     private final Slider redSlider = channelSlider();
     private final Slider greenSlider = channelSlider();
     private final Slider blueSlider = channelSlider();
-    private final List<Label> styleLabels = new ObjectArrayList<>();
-    private final Label hueReadout = styledLabel("H: 0");
-    private final Label saturationReadout = styledLabel("S: 0");
-    private final Label valueReadout = styledLabel("V: 255");
+    private final MutableStyle panelStyle = new MutableStyle();
+    private final Label hueReadout = new Label("H: 0");
+    private final Label saturationReadout = new Label("S: 0");
+    private final Label valueReadout = new Label("V: 255");
     private OverlayLayer explicitOverlayLayer;
     private OverlayLayer attachedOverlayLayer;
     private Type type = Type.HSV;
@@ -112,6 +107,7 @@ public final class ColorPicker extends LinearBox {
 
     public ColorPicker() {
         super(Orientation.VERTICAL);
+        themeEnabled(true);
         spacing(0.0f);
 
         preview.themeEnabled(false);
@@ -120,7 +116,7 @@ public final class ColorPicker extends LinearBox {
         preview.radius(3.0f);
         preview.layout(style -> style.size(LayoutConstraints.AUTO, ControlMetrics.CONTROL_HEIGHT).flexGrow(1).flexShrink(1.0f));
         preview.onClick(event -> togglePopup());
-        addChild(preview);
+        addPart(preview);
 
         alpha.onTextChanged(event -> updateFromFields(false));
         red.onTextChanged(event -> updateFromFields(false));
@@ -133,6 +129,7 @@ public final class ColorPicker extends LinearBox {
         greenSlider.onValueChanged(event -> updateChannelFromSlider(green, event.newValue()));
         blueSlider.onValueChanged(event -> updateChannelFromSlider(blue, event.newValue()));
         buildPickerPanel();
+        pickerPanel.localStyle(Theme.WILDCARD, panelStyle);
         popup.anchor(preview);
         popup.content(pickerPanel);
         popup.padding(EdgeInsets.all(6.0f));
@@ -248,24 +245,15 @@ public final class ColorPicker extends LinearBox {
 
     @Override
     protected void applyTheme() {
-        super.applyTheme();
+        if (!updateSurfaceStyle()) return;
         ColorView textColor = styleValue(StyleKeys.TEXT_COLOR, null);
-        if (textColor != null) {
-            for (Label label : styleLabels) label.color(textColor);
-            alpha.textColor().set(textColor);
-            red.textColor().set(textColor);
-            green.textColor().set(textColor);
-            blue.textColor().set(textColor);
-            hexField.textColor().set(textColor);
-        }
-
-        ColorView swatchBorder = styleValue(StyleKeys.COLOR_PICKER_SWATCH_BORDER_COLOR,
-                styleValue(StyleKeys.BORDER_COLOR, null));
-        if (swatchBorder != null) {
-            preview.borderColor().set(swatchBorder);
-            currentSwatch.borderColor().set(swatchBorder);
-            originalSwatch.borderColor().set(swatchBorder);
-        }
+        if (textColor == null) panelStyle.remove(StyleKeys.TEXT_COLOR);
+        else panelStyle.put(StyleKeys.TEXT_COLOR, textColor);
+        ColorView border = swatchBorderColor();
+        preview.borderColor().set(border);
+        currentSwatch.borderColor().set(border);
+        originalSwatch.borderColor().set(border);
+        pickerPanel.invalidate(InvalidationFlags.VISUAL);
     }
 
     @WikiMethod(
@@ -334,6 +322,7 @@ public final class ColorPicker extends LinearBox {
             summary = "<key:color.picker.method.set_type.summary>")
     public ColorPicker type(Type type) {
         Type normalized = type == null ? Type.HSV : type;
+        if (normalized != Type.HSV) cancelDrag();
         this.type = normalized;
         hsvPanel.visibility(normalized == Type.HSV ? Visibility.VISIBLE : Visibility.COLLAPSED);
         argbPanel.visibility(normalized == Type.ARGB ? Visibility.VISIBLE : Visibility.COLLAPSED);
@@ -368,13 +357,6 @@ public final class ColorPicker extends LinearBox {
         return popup;
     }
 
-    @Override
-    public ColorPicker renderer(WidgetRender renderer) {
-        super.renderer(renderer);
-        colorPlane.invalidate(InvalidationFlags.VISUAL);
-        return this;
-    }
-
     @WikiMethod(
             title = "<key:color.picker.method.on_color_changed.title>",
             summary = "<key:color.picker.method.on_color_changed.summary>")
@@ -390,6 +372,7 @@ public final class ColorPicker extends LinearBox {
 
     @Override
     public void setUiContextInternal(UIContext uiContext) {
+        if (uiContext() != uiContext) cancelDrag();
         super.setUiContextInternal(uiContext);
         syncPopupAttachment();
     }
@@ -423,11 +406,12 @@ public final class ColorPicker extends LinearBox {
         if (attachedOverlayLayer == target) return;
         detachPopup();
         attachedOverlayLayer = target;
-        attachedOverlayLayer.addOverlay(popup);
+        attachedOverlayLayer.addTransientOverlay(popup);
     }
 
     private void detachPopup() {
         if (attachedOverlayLayer != null) {
+            popup.close();
             attachedOverlayLayer.removeOverlay(popup);
             attachedOverlayLayer = null;
         }
@@ -449,15 +433,17 @@ public final class ColorPicker extends LinearBox {
         pickerPanel.spacing(4.0f);
         pickerPanel.layout(style -> style.size(PICKER_WIDTH, LayoutConstraints.AUTO).flexGrow(0).flexShrink(0.0f));
 
+        HBox rgbRow = new HBox();
         rgbRow.spacing(4.0f);
         rgbRow.layout(style -> style.flexGrow(0).flexShrink(0.0f));
         rgbRow.addChild(channelValue("R", red));
         rgbRow.addChild(channelValue("G", green));
         rgbRow.addChild(channelValue("B", blue));
 
+        HBox hexRow = new HBox();
         hexRow.spacing(6.0f);
         hexRow.layout(style -> style.flexGrow(0).flexShrink(0.0f));
-        Label hexLabel = styledLabel("HEX");
+        Label hexLabel = new Label("HEX");
         hexLabel.layout(style -> style.size(34.0f, ROW_HEIGHT).flexGrow(0).flexShrink(0.0f));
         hexField.maxLength(9);
         hexField.layout(style -> style.size(104.0f, ROW_HEIGHT).flexGrow(0).flexShrink(0.0f));
@@ -466,10 +452,12 @@ public final class ColorPicker extends LinearBox {
 
         hsvPanel.spacing(4.0f);
         hsvPanel.layout(style -> style.flexGrow(0).flexShrink(0.0f));
+        HBox colorRow = new HBox();
         colorRow.spacing(5.0f);
         colorRow.layout(style -> style.flexGrow(0).flexShrink(0.0f));
         colorPlane.layout(style -> style.size(COLOR_PLANE_SIZE, COLOR_PLANE_SIZE).flexGrow(0).flexShrink(0.0f));
         hueBar.layout(style -> style.size(HUE_BAR_WIDTH, COLOR_PLANE_SIZE).flexGrow(0).flexShrink(0.0f));
+        VBox swatchColumn = new VBox();
         swatchColumn.spacing(3.0f);
         swatchColumn.layout(style -> style.size(72.0f, COLOR_PLANE_SIZE).flexGrow(0).flexShrink(0.0f));
         currentSwatch.layout(style -> style.size(72.0f, 60.0f).flexGrow(0).flexShrink(0.0f));
@@ -478,8 +466,8 @@ public final class ColorPicker extends LinearBox {
         originalSwatch.radius(1.0f);
         originalSwatch.onClick(event -> setColor(
                 originalColor.r(), originalColor.g(), originalColor.b(), originalColor.a(), true));
-        Label currentLabel = styledLabel("Current");
-        Label originalLabel = styledLabel("Original");
+        Label currentLabel = new Label("Current");
+        Label originalLabel = new Label("Original");
         currentLabel.layout(style -> style.size(72.0f, 14.0f).flexGrow(0).flexShrink(0.0f));
         originalLabel.layout(style -> style.size(72.0f, 14.0f).flexGrow(0).flexShrink(0.0f));
         swatchColumn.addChild(currentLabel);
@@ -509,7 +497,7 @@ public final class ColorPicker extends LinearBox {
         HBox value = new HBox();
         value.spacing(3.0f);
         value.layout(style -> style.flexGrow(1).flexShrink(0.0f));
-        Label name = styledLabel(label);
+        Label name = new Label(label);
         name.layout(style -> style.size(14.0f, ROW_HEIGHT).flexGrow(0).flexShrink(0.0f));
         field.layout(style -> style.flexGrow(1).flexShrink(1.0f));
         value.addChild(name);
@@ -611,11 +599,31 @@ public final class ColorPicker extends LinearBox {
         return event;
     }
 
-    private boolean renderPlaneCustom(DrawScope draw) {
-        WidgetRender custom = customRender();
-        if (custom == null) return false;
-        custom.render(draw, this);
-        return true;
+    @Override
+    public ColorPicker enabled(boolean enabled) {
+        super.enabled(enabled);
+        if (!enabled) popup.close();
+        return this;
+    }
+
+    @Override
+    public ColorPicker visibility(Visibility visibility) {
+        super.visibility(visibility);
+        if (!visible()) popup.close();
+        return this;
+    }
+
+    @Override
+    public void dispose() {
+        cancelDrag();
+        detachPopup();
+        popup.dispose();
+        super.dispose();
+    }
+
+    private void cancelDrag() {
+        colorPlane.stopDrag();
+        hueBar.stopDrag();
     }
 
     private void syncFieldsAndSliders() {
@@ -695,11 +703,6 @@ public final class ColorPicker extends LinearBox {
         return MutableColor.rgba(border.r(), border.g(), border.b(), border.a());
     }
 
-    private ColorView selectionColor() {
-        return styleValue(StyleKeys.COLOR_PICKER_SELECTION_COLOR,
-                styleValue(StyleKeys.ACCENT_COLOR, MutableColor.rgba(1.0f, 1.0f, 1.0f, 1.0f)));
-    }
-
     private ChannelField channelField() {
         ChannelField field = new ChannelField();
         field.layout(style -> style.size(CHANNEL_FIELD_WIDTH, ROW_HEIGHT).flexGrow(0).flexShrink(0.0f));
@@ -710,7 +713,7 @@ public final class ColorPicker extends LinearBox {
         HBox row = new HBox();
         row.spacing(5.0f);
         row.layout(style -> style.flexGrow(0).flexShrink(0.0f));
-        Label text = styledLabel(label);
+        Label text = new Label(label);
         text.layout(style -> style.size(CHANNEL_LABEL_WIDTH, ROW_HEIGHT).flexGrow(0).flexShrink(0.0f));
         row.addChild(text);
         row.addChild(field);
@@ -718,19 +721,44 @@ public final class ColorPicker extends LinearBox {
         return row;
     }
 
-    private Label styledLabel(String text) {
-        Label label = new Label(text);
-        styleLabels.add(label);
-        return label;
-    }
-
     public enum Type {
         HSV,
         ARGB
     }
 
+    /** Hue in degrees, retained when saturation is zero. */
+    public float hue() {
+        return hue;
+    }
+
+    public float saturation() {
+        return saturation;
+    }
+
+    public float brightness() {
+        return value;
+    }
+
     public enum Part {
-        COLOR_PLANE
+        COLOR_PLANE, HUE_BAR
+    }
+
+    @FunctionalInterface
+    public interface PartRenderer {
+        void render(DrawScope draw, ColorPicker picker, Part part, Widget target);
+    }
+
+    /** Replaces one HSV visual. Passing null restores the built-in renderer. */
+    public ColorPicker partRenderer(Part part, PartRenderer renderer) {
+        ColorPart target = switch (part) {
+            case COLOR_PLANE -> colorPlane;
+            case HUE_BAR -> hueBar;
+        };
+        if (target.partRenderer != renderer) {
+            target.partRenderer = renderer;
+            target.invalidate(InvalidationFlags.VISUAL);
+        }
+        return this;
     }
 
     private final class ChannelField extends TextField {
@@ -804,51 +832,93 @@ public final class ColorPicker extends LinearBox {
         }
     }
 
-    private final class ColorPlane extends WidgetBase {
-        private boolean dragging;
+    private final class ColorPart extends WidgetBase {
+        private final Part part;
+        private PartRenderer partRenderer;
+        private int dragPointer = -1;
+
+        ColorPart(Part part) {
+            this.part = part;
+        }
 
         @Override
         public void measure(dev.sixik.unigui.api.layout.LayoutContext context) {
-            setDesiredSize(resolveDesiredSize(context, COLOR_PLANE_SIZE, COLOR_PLANE_SIZE));
+            float width = part == Part.COLOR_PLANE ? COLOR_PLANE_SIZE : HUE_BAR_WIDTH;
+            setDesiredSize(resolveDesiredSize(context, width, COLOR_PLANE_SIZE));
+        }
+
+        @Override
+        protected WidgetState styleState() {
+            WidgetState state = ColorPicker.this.activeState().and(super.styleState());
+            return dragPointer < 0 ? state : state.and(WidgetState.PRESSED);
+        }
+
+        @Override
+        public void setUiContextInternal(UIContext context) {
+            if (uiContext() != context) stopDrag();
+            super.setUiContextInternal(context);
+        }
+
+        @Override
+        public WidgetBase enabled(boolean enabled) {
+            if (!enabled) stopDrag();
+            return super.enabled(enabled);
+        }
+
+        @Override
+        public WidgetBase visibility(Visibility visibility) {
+            if (visibility != null && visibility != Visibility.VISIBLE) stopDrag();
+            return super.visibility(visibility);
+        }
+
+        private void stopDrag() {
+            if (dragPointer < 0) return;
+            if (uiContext() != null) uiContext().releasePointer(dragPointer, this);
+            dragPointer = -1;
+            invalidate(InvalidationFlags.VISUAL);
         }
 
         @Override
         public void handle(Event event) {
-            if (event instanceof PointerEvent pointer && pointer.phase() == EventPhase.CAPTURE) return;
-            if (event instanceof PointerPressedEvent pointer && pointer.button() == PointerButton.PRIMARY) {
-                dragging = true;
-                update(pointer.rootX(), pointer.rootY());
-                UIContext context = uiContext();
-                if (context != null) {
-                    context.capturePointer(pointer.pointerId(), this);
+            super.handle(event);
+            if (!(event instanceof PointerEvent pointer) || pointer.phase() == EventPhase.CAPTURE) return;
+            boolean release = pointer instanceof PointerReleasedEvent && pointer.button() == PointerButton.PRIMARY;
+            boolean owner = dragPointer >= 0 && dragPointer == pointer.pointerId();
+            try {
+                if (event.isCancelled() || !enabled() || !ColorPicker.this.enabled()
+                        || !popup.opened() || type != Type.HSV) return;
+                if (pointer instanceof PointerPressedEvent && pointer.button() == PointerButton.PRIMARY && dragPointer < 0) {
+                    dragPointer = pointer.pointerId();
+                    if (uiContext() != null) uiContext().capturePointer(dragPointer, this);
+                    invalidate(InvalidationFlags.VISUAL);
+                } else if (!owner || !(release || pointer instanceof PointerMovedEvent)) return;
+
+                float y = clamp01(pointer.localY() / Math.max(1.0f, layoutBounds().height()));
+                if (part == Part.COLOR_PLANE) {
+                    saturation = clamp01(pointer.localX() / Math.max(1.0f, layoutBounds().width()));
+                    value = 1.0f - y;
+                } else {
+                    hue = y * 360.0f;
                 }
+                updateFromHsv();
                 event.cancel();
-            } else if (event instanceof PointerMovedEvent pointer && dragging) {
-                update(pointer.rootX(), pointer.rootY());
-                event.cancel();
-            } else if (event instanceof PointerReleasedEvent pointer && pointer.button() == PointerButton.PRIMARY && dragging) {
-                update(pointer.rootX(), pointer.rootY());
-                dragging = false;
-                UIContext context = uiContext();
-                if (context != null) {
-                    context.releasePointer(pointer.pointerId(), this);
-                }
-                event.cancel();
+            } finally {
+                if (owner && release) stopDrag();
             }
         }
 
         @Override
-        public void render(RenderContext context) {
+        protected void paintContent(DrawScope draw) {
             if (layoutBounds().width() <= 0.0f || layoutBounds().height() <= 0.0f) return;
+            if (partRenderer != null) partRenderer.render(draw, ColorPicker.this, part, this);
+            else if (part == Part.COLOR_PLANE) renderDefaultPlane(draw);
+            else renderHue(draw);
+        }
 
-            DrawScope draw = new DrawScope(context, transform(), layoutBounds());
-            if (renderCustomVisual(draw)) {
-                return;
-            }
-            if (ColorPicker.this.renderPlaneCustom(draw)) {
-                return;
-            }
-            renderDefaultPlane(draw);
+        private ColorView selectionColor() {
+            WidgetState state = styleState();
+            return ColorPicker.this.styleValue(StyleKeys.COLOR_PICKER_SELECTION_COLOR, state,
+                    ColorPicker.this.styleValue(StyleKeys.ACCENT_COLOR, state, MutableColor.rgba(1, 1, 1, 1)));
         }
 
         private void renderDefaultPlane(DrawScope draw) {
@@ -872,65 +942,24 @@ public final class ColorPicker extends LinearBox {
                 float x2 = x + width * rightT;
                 draw.addRectFilledMultiColor(x1, y, x2 - x1, height, topLeft, topRight, black, black);
             }
-            ColorView planeBorder = styleValue(StyleKeys.COLOR_PICKER_PLANE_BORDER_COLOR,
-                    styleValue(StyleKeys.BORDER_COLOR,
+            ColorView planeBorder = ColorPicker.this.styleValue(StyleKeys.COLOR_PICKER_PLANE_BORDER_COLOR, styleState(),
+                    ColorPicker.this.styleValue(StyleKeys.BORDER_COLOR, styleState(),
                             MutableColor.rgba(0.85f, 0.92f, 1.0f, enabled() ? 0.75f : 0.35f)));
             draw.rect(x, y, width, height, Paint.stroke(planeBorder, 1.0f));
             float cx = x + saturation * width;
             float cy = y + (1.0f - value) * height;
-            float radius = dragging || hovered() ? 4.5f : 4.0f;
+            float radius = dragPointer >= 0 || hovered() ? 4.5f : 4.0f;
             ColorView selection = selectionColor();
             draw.addCircle(cx, cy, radius, MutableColor.rgba(0.0f, 0.0f, 0.0f, enabled() ? 0.90f : 0.45f), 16, 2.0f);
             draw.addCircle(cx, cy, Math.max(1.0f, radius - 1.0f), selection, 16, 1.0f);
         }
 
-        private void update(float rootX, float rootY) {
-            float width = Math.max(1.0f, layoutBounds().width());
-            float height = Math.max(1.0f, layoutBounds().height());
-            saturation = clamp01((rootX - layoutBounds().x()) / width);
-            value = clamp01(1.0f - (rootY - layoutBounds().y()) / height);
-            updateFromHsv();
-        }
-
-    }
-
-    private final class HueBar extends WidgetBase {
-        private boolean dragging;
-
-        @Override
-        public void measure(dev.sixik.unigui.api.layout.LayoutContext context) {
-            setDesiredSize(resolveDesiredSize(context, HUE_BAR_WIDTH, COLOR_PLANE_SIZE));
-        }
-
-        @Override
-        public void handle(Event event) {
-            if (event instanceof PointerEvent pointer && pointer.phase() == EventPhase.CAPTURE) return;
-            if (event instanceof PointerPressedEvent pointer && pointer.button() == PointerButton.PRIMARY) {
-                dragging = true;
-                update(pointer.rootY());
-                UIContext context = uiContext();
-                if (context != null) context.capturePointer(pointer.pointerId(), this);
-                event.cancel();
-            } else if (event instanceof PointerMovedEvent pointer && dragging) {
-                update(pointer.rootY());
-                event.cancel();
-            } else if (event instanceof PointerReleasedEvent pointer && pointer.button() == PointerButton.PRIMARY && dragging) {
-                update(pointer.rootY());
-                dragging = false;
-                UIContext context = uiContext();
-                if (context != null) context.releasePointer(pointer.pointerId(), this);
-                event.cancel();
-            }
-        }
-
-        @Override
-        public void render(RenderContext context) {
+        private void renderHue(DrawScope draw) {
             float x = layoutBounds().x();
             float y = layoutBounds().y();
             float width = layoutBounds().width();
             float height = layoutBounds().height();
             if (width <= 0.0f || height <= 0.0f) return;
-            DrawScope draw = new DrawScope(context, transform(), layoutBounds());
             for (int i = 0; i < 36; i++) {
                 float top = i / 36.0f;
                 float bottom = (i + 1) / 36.0f;
@@ -941,12 +970,6 @@ public final class ColorPicker extends LinearBox {
             }
             float markerY = y + hue / 360.0f * height;
             draw.addLine(x - 2.0f, markerY, x + width + 2.0f, markerY, selectionColor(), 2.0f);
-        }
-
-        private void update(float rootY) {
-            float height = Math.max(1.0f, layoutBounds().height());
-            hue = clamp01((rootY - layoutBounds().y()) / height) * 360.0f;
-            updateFromHsv();
         }
     }
 }

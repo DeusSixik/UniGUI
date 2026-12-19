@@ -3,7 +3,7 @@ package dev.sixik.unigui.editor.ui;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.DocumentEditor;
 import dev.sixik.unigui.editor.XamlEditorDocument;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.interaction.Button;
 import dev.sixik.unigui.widgets.interaction.ComboBox;
@@ -60,7 +60,7 @@ final class ComponentEditorTest {
     }
 
     private static void applyAll(Widget widget) {
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         for (Widget child : widget.children()) applyAll(child);
     }
 
@@ -139,7 +139,7 @@ final class ComponentEditorTest {
 
     private static <T extends Widget> void collect(Widget widget, Class<T> type, List<T> into) {
         if (type.isInstance(widget)) into.add(type.cast(widget));
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         for (Widget child : widget.children()) collect(child, type, into);
     }
 

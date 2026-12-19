@@ -12,8 +12,8 @@ import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.ControlMetrics;
-import dev.sixik.unigui.widgets.containers.LinearBox;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.LinearLayout;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.feedback.ContextMenu;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
@@ -54,7 +54,7 @@ import java.util.List;
         description = "<key:menu.item.summary>"
 )
 @XamlWidget("MenuBar")
-public final class MenuBar extends LinearBox {
+public final class MenuBar extends LinearLayout<MenuBar> {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.MENU_BAR;
 
     private final List<Menu> menus = new ObjectArrayList<>();
@@ -263,7 +263,8 @@ public final class MenuBar extends LinearBox {
         menuButtons.clear();
         menuPopups.clear();
         openedMenuIndex = -1;
-        clearChildren();
+        parts.clear();
+        applyQueuedMutations();
         for (int index = 0; index < menus.size(); index++) {
             Menu menu = menus.get(index);
             Button button = new Button(menu.label());
@@ -278,7 +279,7 @@ public final class MenuBar extends LinearBox {
             });
             menuButtons.add(button);
             menuPopups.add(null);
-            addChild(button);
+            addPart(button);
         }
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
     }
@@ -354,9 +355,9 @@ public final class MenuBar extends LinearBox {
     private void ensurePopupHost(ContextMenu popup) {
         OverlayLayer layer = overlayLayer();
         if (layer != null) {
-            if (popup.parent() != layer) layer.addOverlay(popup);
+            if (popup.parent() != layer) layer.addTransientOverlay(popup);
         } else if (popup.parent() != this) {
-            addChild(popup);
+            addPart(popup);
         }
     }
 
@@ -372,7 +373,9 @@ public final class MenuBar extends LinearBox {
         Widget parent = popup.parent();
         if (parent instanceof OverlayLayer layer) {
             layer.removeOverlay(popup);
-        } else if (parent instanceof PanelWidget panel) {
+        } else if (parent == this) {
+            removePart(popup);
+        } else if (parent instanceof ChildContainer panel) {
             panel.removeChild(popup);
         }
     }

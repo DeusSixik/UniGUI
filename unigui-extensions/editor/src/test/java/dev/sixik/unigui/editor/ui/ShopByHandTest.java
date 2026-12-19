@@ -4,7 +4,7 @@ import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.ContextMenus;
 import dev.sixik.unigui.editor.DocumentEditor;
 import dev.sixik.unigui.editor.style.FlatField;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.graph.NodeGraphPortRef;
 import dev.sixik.unigui.widgets.interaction.Button;
@@ -64,7 +64,7 @@ final class ShopByHandTest {
     }
 
     private static Widget find(Widget widget, String id) {
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         if (id.equals(widget.id())) return widget;
         for (Widget child : widget.children()) {
             Widget found = find(child, id);
@@ -352,7 +352,7 @@ final class ShopByHandTest {
     }
 
     private static Widget findPrefix(Widget widget, String start, String end) {
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         if (widget.id() != null && widget.id().startsWith(start) && widget.id().endsWith(end)) return widget;
         for (Widget child : widget.children()) {
             Widget found = findPrefix(child, start, end);
@@ -372,7 +372,7 @@ final class ShopByHandTest {
         var shown = preview.show(project.session("screens/shop.xaml").document());
         assertTrue(shown.shown(), shown.message());
         Widget screen = preview.host().orElseThrow();
-        PanelWidget cards = (PanelWidget) Xaml.find(screen, "cards").orElseThrow();
+        ChildContainer cards = (ChildContainer) Xaml.find(screen, "cards").orElseThrow();
         assertEquals("[Iron Sword 60 coins, Wooden Sword 15 coins, Shield 45 coins]", describe(cards));
         assertEquals("100 coins", text(screen, "balance"));
 
@@ -391,7 +391,7 @@ final class ShopByHandTest {
         return ((Label) Xaml.find(root, id).orElseThrow()).text();
     }
 
-    private static String describe(PanelWidget cards) {
+    private static String describe(ChildContainer cards) {
         cards.applyQueuedMutations();
         return cards.children().stream().map(card -> text(card, "title") + " " + text(card, "price")
                 + (Xaml.find(card, "buy").orElseThrow().enabled() ? "" : " off")).toList().toString();

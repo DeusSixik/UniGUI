@@ -9,6 +9,7 @@ import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.event.EventListener;
 import dev.sixik.unigui.api.input.MouseCursor;
 import dev.sixik.unigui.api.layout.*;
+import dev.sixik.unigui.impl.layout.flex.FlexSolver;
 import dev.sixik.unigui.api.math.*;
 import dev.sixik.unigui.api.render.*;
 import dev.sixik.unigui.api.style.*;
@@ -24,7 +25,6 @@ import dev.sixik.unigui.impl.render.DefaultRenderContext;
 import dev.sixik.unigui.xaml.UiDiagnostic;
 import dev.sixik.unigui.xaml.XamlProperty;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
 
@@ -208,6 +208,7 @@ public abstract class WidgetBase implements Widget {
      * Показывает, что measure-кэш содержит актуальный desiredSize для ключа ниже.
      */
     private boolean measureCacheValid;
+    private boolean measuringIntrinsic;
     /**
      * Ключ measure-кэша: availableWidth последнего измерения.
      */
@@ -220,6 +221,7 @@ public abstract class WidgetBase implements Widget {
      * Ключ measure-кэша: scale последнего измерения.
      */
     private float measureCacheScale = Float.NaN;
+    private long measureStyleVersion;
     /**
      * Счётчики используются тестами и профилированием конкретного виджета.
      */
@@ -280,14 +282,6 @@ public abstract class WidgetBase implements Widget {
     private long renderCacheHits;
     private long renderCacheRebuilds;
     /**
-     * Хранит ограничения layout, которые влияют на доступный размер виджета.
-     */
-    private LayoutConstraints layoutConstraints = LayoutConstraints.DEFAULT;
-    /**
-     * Флаг защищает синхронизацию layout-настроек от рекурсивных обновлений.
-     */
-    private boolean syncingLayoutStyle;
-    /**
      * Хранит режим видимости, определяющий участие виджета в layout, вводе и render-проходе.
      */
     private Visibility visibility = Visibility.VISIBLE;
@@ -337,7 +331,6 @@ public abstract class WidgetBase implements Widget {
     protected WidgetBase() {
         layoutBounds.onChanged(this::layoutBoundsChanged);
         transform.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
-        syncLayoutStyleFromConstraints();
     }
 
     /**
@@ -428,6 +421,12 @@ public abstract class WidgetBase implements Widget {
      * Внутренне назначает UI-контекст и синхронизирует его с дочерними виджетами.
      */
     public void setUiContextInternal(UIContext uiContext) {
+        if (this.uiContext != uiContext) {
+            if (this.uiContext != null && this.uiContext.focusManager().isFocused(this)) {
+                this.uiContext.focusManager().clearFocus();
+            }
+            styleSelectorVersion++;
+        }
         this.uiContext = uiContext;
         animations.dispatcher(uiContext == null ? null : uiContext.dispatcher());
         renderCacheDirty = true;
@@ -522,7 +521,7 @@ public abstract class WidgetBase implements Widget {
         if (this.styleId.equals(normalized)) return this;
         this.styleId = normalized;
         styleSelectorVersion++;
-        invalidate(InvalidationFlags.VISUAL);
+        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
     }
 
@@ -553,7 +552,7 @@ public abstract class WidgetBase implements Widget {
         this.styleClasses.clear();
         this.styleClasses.addAll(parsed);
         styleSelectorVersion++;
-        invalidate(InvalidationFlags.VISUAL);
+        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
     }
 
@@ -578,7 +577,7 @@ public abstract class WidgetBase implements Widget {
         String normalized = normalizeStyleClass(styleClass);
         if (normalized.isEmpty() || !styleClasses.add(normalized)) return this;
         styleSelectorVersion++;
-        invalidate(InvalidationFlags.VISUAL);
+        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
     }
 
@@ -595,7 +594,7 @@ public abstract class WidgetBase implements Widget {
         String normalized = normalizeStyleClass(styleClass);
         if (normalized.isEmpty() || !styleClasses.remove(normalized)) return this;
         styleSelectorVersion++;
-        invalidate(InvalidationFlags.VISUAL);
+        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
     }
 
@@ -638,13 +637,12 @@ public abstract class WidgetBase implements Widget {
             return styleId(normalized);
         }
         StyleTextParseResult result = StyleTextParser.parseEditor(normalized);
-        mutableInlineStyle().putAll(result.style());
+        style(inline -> inline.putAll(result.style()));
         if (!result.diagnostics().isEmpty()) {
             ArrayList<UiDiagnostic> next = new ArrayList<>(styleDiagnostics);
             next.addAll(result.diagnostics());
             styleDiagnostics = List.copyOf(next);
         }
-        invalidate(InvalidationFlags.VISUAL);
         return this;
     }
 
@@ -659,8 +657,13 @@ public abstract class WidgetBase implements Widget {
     @WikiReturn("<key:widget.base.method.fluent.return>")
     public WidgetBase style(@WikiParameter(name = "update", description = "<key:widget.base.method.style_consumer.parameter>") Consumer<MutableStyle> update) {
         if (update == null) return this;
-        update.accept(mutableInlineStyle());
-        invalidate(InvalidationFlags.VISUAL);
+        MutableStyle style = mutableInlineStyle();
+        long previous = style.layoutVersion();
+        try {
+            update.accept(style);
+        } finally {
+            invalidateStyle(previous != style.layoutVersion());
+        }
         return this;
     }
 
@@ -677,9 +680,10 @@ public abstract class WidgetBase implements Widget {
     @WikiReturn("<key:widget.base.method.fluent.return>")
     public WidgetBase styleClear() {
         if (inlineStyle == null && styleDiagnostics.isEmpty()) return this;
+        boolean layout = inlineStyle != null && inlineStyle.layoutVersion() != 0;
         inlineStyle = null;
         styleDiagnostics = List.of();
-        invalidate(InvalidationFlags.VISUAL);
+        invalidateStyle(layout);
         return this;
     }
 
@@ -689,6 +693,26 @@ public abstract class WidgetBase implements Widget {
     @WikiReturn("<key:widget.base.method.style_diagnostics.return>")
     public List<UiDiagnostic> styleDiagnostics() {
         return styleDiagnostics;
+    }
+
+    private void invalidateStyle(boolean layout) {
+        invalidate(layout ? InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL : InvalidationFlags.VISUAL);
+    }
+
+    /** Смена состояния с собственными метриками должна дойти до кэша измерения родителя. */
+    protected final void invalidateStyleState() {
+        invalidateStyle(hasStatefulLayout());
+    }
+
+    private boolean hasStatefulLayout() {
+        if (inlineStyle().hasStatefulLayout() || defaultStyle().hasStatefulLayout()) return true;
+        String type = styleType();
+        for (Widget node = this; node != null; node = node.parent()) {
+            if (node.localStyle(type).hasStatefulLayout() || node.localStyle(Theme.WILDCARD).hasStatefulLayout()) return true;
+            if (node.styleScope()) break;
+        }
+        return includeTheme() && uiContext != null
+                && uiContext.theme().styleFor(type, styleId(), styleClasses()).hasStatefulLayout();
     }
 
     private MutableStyle mutableInlineStyle() {
@@ -833,6 +857,7 @@ public abstract class WidgetBase implements Widget {
      * Записывает желаемый размер, вычисленный во время измерения виджета.
      */
     protected final void setDesiredSize(LayoutSize desiredSize) {
+        measureCacheValid = false;
         this.desiredSize = desiredSize == null ? LayoutSize.ZERO : desiredSize;
     }
 
@@ -840,14 +865,45 @@ public abstract class WidgetBase implements Widget {
      * Приводит желаемый размер контента к ограничениям текущего layout-контекста.
      */
     protected final LayoutSize resolveDesiredSize(LayoutContext context, float contentWidth, float contentHeight) {
-        return LayoutSize.of(contentWidth, contentHeight).resolve(layoutConstraints, context);
+        return LayoutSize.of(resolveDesiredWidth(context, contentWidth), resolveDesiredHeight(context, contentHeight));
     }
 
-    /**
-     * Возвращает изменяемые границы для внутренних layout-операций.
-     */
-    protected MutableRect mutableLayoutBounds() {
-        return layoutBounds;
+    /** Resolves the outer width before measuring content whose height depends on wrapping. */
+    protected final float resolveDesiredWidth(LayoutContext context, float natural) {
+        float available = context == null ? Float.POSITIVE_INFINITY : context.availableWidth();
+        return resolveMeasuredAxis(context, true, natural, available, layoutStyle.width(), layoutStyle.minWidth(), layoutStyle.maxWidth());
+    }
+
+    /** Resolves the outer height after measuring content at the chosen width. */
+    protected final float resolveDesiredHeight(LayoutContext context, float natural) {
+        float available = context == null ? Float.POSITIVE_INFINITY : context.availableHeight();
+        return resolveMeasuredAxis(context, false, natural, available, layoutStyle.height(), layoutStyle.minHeight(), layoutStyle.maxHeight());
+    }
+
+    private float resolveMeasuredAxis(LayoutContext context, boolean horizontal, float content, float available,
+                                      SizeValue size, SizeValue min, SizeValue max) {
+        float natural = Float.isFinite(content) ? Math.max(0, content) : 0;
+        if (measuringIntrinsic) return Math.min(available, natural);
+        float lower = 0;
+        float upper = natural;
+        if (size.isIntrinsic() || min.isIntrinsic() || max.isIntrinsic()) {
+            LayoutSize minimum = minContentSize(context);
+            LayoutSize maximum = maxContentSize(context);
+            lower = horizontal ? minimum.width() : minimum.height();
+            upper = horizontal ? maximum.width() : maximum.height();
+        }
+        return FlexSolver.resolveAxis(size, min, max, available, natural, lower, upper, available);
+    }
+
+    /** Commits this widget's bounds in UI pixels without arranging its children. */
+    protected final void commitLayoutBounds(RectView bounds) {
+        commitLayoutBounds(bounds.x(), bounds.y(), bounds.width(), bounds.height());
+    }
+
+    /** Updates the pivot and transition origin even when the first bounds are all zero. */
+    protected final void commitLayoutBounds(float x, float y, float width, float height) {
+        layoutBounds.set(x, y, width, height);
+        if (!layoutBoundsObserved) layoutBoundsChanged();
     }
 
     /**
@@ -1457,14 +1513,6 @@ public abstract class WidgetBase implements Widget {
     }
 
     /**
-     * Возвращает ограничения layout, применяемые к виджету.
-     */
-    @Override
-    public LayoutConstraints layoutConstraints() {
-        return layoutConstraints;
-    }
-
-    /**
      * Возвращает изменяемый стиль layout для fluent-настройки размеров и ограничений.
      */
     @AiDoc(section = "Inline Styling & Layout", sectionOrder = 20, order = 40,
@@ -1473,6 +1521,7 @@ public abstract class WidgetBase implements Widget {
     @WikiMethod(section = "<key:widget.base.api.section.layout>", sectionOrder = 20, order = 12,
             title = "<key:widget.base.method.get_layout_style.title>", summary = "<key:widget.base.method.get_layout_style.summary>")
     @WikiReturn("<key:widget.base.method.get_layout_style.return>")
+    @Override
     public LayoutStyle layoutStyle() {
         return layoutStyle;
     }
@@ -1502,24 +1551,7 @@ public abstract class WidgetBase implements Widget {
         return this;
     }
 
-    /**
-     * Синхронизирует внутреннее состояние виджета через {@code syncLayoutStyleFromConstraints}.
-     */
-    private void syncLayoutStyleFromConstraints() {
-        syncingLayoutStyle = true;
-        try {
-            layoutStyle.copyFrom(LayoutStyleLegacyAdapter.fromConstraints(layoutConstraints));
-        } finally {
-            syncingLayoutStyle = false;
-        }
-    }
-
-    /**
-     * Внутренний callback вызывается при изменении layout-стиля и обновляет ограничения виджета.
-     */
     private void onLayoutStyleChanged() {
-        if (syncingLayoutStyle) return;
-        layoutConstraints = LayoutStyleLegacyAdapter.toConstraints(layoutStyle, layoutConstraints);
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
     }
 
@@ -1608,7 +1640,7 @@ public abstract class WidgetBase implements Widget {
     public WidgetBase enabled(@WikiParameter(name = "enabled", description = "<key:widget.base.method.enabled.parameter>") boolean enabled) {
         if (this.enabled == enabled) return this;
         this.enabled = enabled;
-        invalidate(InvalidationFlags.VISUAL);
+        invalidateStyleState();
         return this;
     }
 
@@ -1761,7 +1793,7 @@ public abstract class WidgetBase implements Widget {
     public WidgetBase styleScope(@WikiParameter(name = "styleScope", description = "<key:widget.base.method.style_scope.parameter>") boolean styleScope) {
         if (this.styleScope == styleScope) return this;
         this.styleScope = styleScope;
-        invalidate(InvalidationFlags.VISUAL);
+        invalidateStyle(true);
         return this;
     }
 
@@ -1775,12 +1807,10 @@ public abstract class WidgetBase implements Widget {
     @WikiReturn("<key:widget.base.method.fluent.return>")
     public WidgetBase localStyle(@WikiParameter(name = "widgetType", description = "<key:widget.base.method.local_style.widget_type>") String widgetType, @WikiParameter(name = "style", description = "<key:widget.base.method.local_style.style>") Style style) {
         if (widgetType == null || widgetType.isEmpty()) return this;
-        if (style == null || style == Style.EMPTY) {
-            localStyles.remove(widgetType);
-        } else {
-            localStyles.put(widgetType, style);
-        }
-        invalidate(InvalidationFlags.VISUAL);
+        Style previous = style == null || style == Style.EMPTY
+                ? localStyles.remove(widgetType) : localStyles.put(widgetType, style);
+        styleSelectorVersion++;
+        invalidateStyle(layoutVersion(previous) != 0 || layoutVersion(style) != 0);
         return this;
     }
 
@@ -1803,8 +1833,13 @@ public abstract class WidgetBase implements Widget {
      * Returns the widget state used by declarative style lookup.
      */
     protected WidgetState styleState() {
-        if (!enabled()) return WidgetState.DISABLED;
-        return hovered() ? WidgetState.HOVERED : WidgetState.NORMAL;
+        WidgetState state = enabled() ? (hovered() ? WidgetState.HOVERED : WidgetState.NORMAL) : WidgetState.DISABLED;
+        return uiContext != null && uiContext.focusManager().isFocused(this) ? state.and(WidgetState.FOCUSED) : state;
+    }
+
+    @Override
+    public final WidgetState activeState() {
+        return styleState();
     }
 
     /**
@@ -1872,7 +1907,7 @@ public abstract class WidgetBase implements Widget {
      *
      * @return custom renderer or {@code null} if the standard visual applies
      */
-    protected final WidgetRender customRender() {
+    private WidgetRender customRender() {
         if (renderer != null) return renderer;
         return styleRenderOverride();
     }
@@ -1883,7 +1918,7 @@ public abstract class WidgetBase implements Widget {
      * @param draw draw scope of the widget
      * @return {@code true} if a custom renderer handled the visual
      */
-    protected final boolean renderCustomVisual(DrawScope draw) {
+    private boolean renderCustomVisual(DrawScope draw) {
         WidgetRender custom = customRender();
         if (custom == null) return false;
         custom.render(draw, this);
@@ -1909,7 +1944,7 @@ public abstract class WidgetBase implements Widget {
      * @return compatible style renderer or {@code null}
      */
     protected WidgetRender styleRenderOverride(WidgetRole role) {
-        return styleRenderOverride(role, true);
+        return styleRenderOverride(role, includeTheme());
     }
 
     /**
@@ -1943,16 +1978,13 @@ public abstract class WidgetBase implements Widget {
 
         String type = styleType();
         Style themeStyle = theme.styleFor(type, styleId(), styleClasses());
-        Object value = defaultStyle().get(StyleKeys.RENDERER, null, null);
+        Object value = componentDefaults.get(StyleKeys.RENDERER, null, null);
         value = themeStyle.get(StyleKeys.RENDERER, null, value);
         if ((value == null || value.equals("")) && theme instanceof StylePack stylePack) {
             value = stylePack.rendererIdFor(type, styleId(), styleClasses());
         }
-        for (Widget current : styleLookupChain()) {
-            Style localStyle = current.localStyle(type);
-            value = localStyle.get(StyleKeys.RENDERER, null, value);
-        }
-        value = inlineStyle().get(StyleKeys.RENDERER, null, value);
+        Object override = localStyleValue(type, StyleKeys.RENDERER, WidgetState.NORMAL);
+        if (override != null) value = override;
         WidgetRender resolved = WidgetRenderRegistry.global().resolve(role, value, null);
         cachedStyleRendererStyleVersion = styleVersion;
         cachedStyleRendererDefaultVersion = defaultVersion;
@@ -1990,18 +2022,13 @@ public abstract class WidgetBase implements Widget {
     protected <S> S styleValue(StyleKey<S> key,
                                WidgetState state,
                                S fallback) {
-        UIContext context = uiContext();
-        Theme theme = context == null ? Theme.EMPTY : context.theme();
         String type = styleType();
+        S local = localStyleValue(type, key, state);
+        if (local != null) return local;
         S value = defaultStyle().get(key, state, fallback);
-        Style themeStyle = theme.styleFor(type, styleId(), styleClasses());
-        value = themeStyle.get(key, state, value);
-        for (Widget current : styleLookupChain()) {
-            value = current.localStyle(type).get(key, state, value);
-        }
-        // Inline-стиль применяется только к самому виджету и не каскадируется на потомков.
-        value = inlineStyle().get(key, state, value);
-        return value;
+        Theme theme = includeTheme() && uiContext != null ? uiContext.theme() : Theme.EMPTY;
+        if (theme == Theme.EMPTY) return value;
+        return theme.styleFor(type, styleId(), styleClasses()).get(key, state, value);
     }
 
     /**
@@ -2011,18 +2038,35 @@ public abstract class WidgetBase implements Widget {
         return styleValue(key, styleState(), fallback);
     }
 
-    private List<Widget> styleLookupChain() {
-        List<Widget> chain = new ObjectArrayList<>();
-        Widget current = this;
-        while (current != null) {
-            chain.add(current);
-            if (current != this && current.styleScope()) {
-                break;
+    /** Определяет, участвует ли глобальная тема в каскаде этого виджета. */
+    protected boolean includeTheme() {
+        return true;
+    }
+
+    /** Возвращает явно заданное на экземпляре свойство или null, если оно не задано. */
+    protected <S> S instanceStyleValue(StyleKey<S> key, WidgetState state) {
+        return null;
+    }
+
+    private <S> S localStyleValue(String type, StyleKey<S> key, WidgetState state) {
+        S value = inlineStyle().get(key, state, null);
+        if (value != null) return value;
+        value = instanceStyleValue(key, state);
+        if (value != null) return value;
+
+        // Ближайшее объявление побеждает. Для каждого ключа проверяем тип, затем *.
+        for (Widget node = this; node != null; node = node.parent()) {
+            Style exact = node.localStyle(type);
+            value = exact.get(key, state, null);
+            if (value != null) return value;
+            Style wildcard = node.localStyle(Theme.WILDCARD);
+            if (wildcard != exact) {
+                value = wildcard.get(key, state, null);
+                if (value != null) return value;
             }
-            current = current.parent();
+            if (node.styleScope()) break;
         }
-        Collections.reverse(chain);
-        return chain;
+        return null;
     }
 
     @Override
@@ -2145,7 +2189,8 @@ public abstract class WidgetBase implements Widget {
         float availableWidth = context == null ? Float.POSITIVE_INFINITY : context.availableWidth();
         float availableHeight = context == null ? Float.POSITIVE_INFINITY : context.availableHeight();
         float scale = context == null ? 1.0f : context.scale();
-        if (measureCacheValid
+        long styleVersion = styleVersion(true) * 128 + styleState().mask();
+        if (measureCacheValid && measureStyleVersion == styleVersion
                 && !InvalidationFlags.has(subtreeInvalidationFlags, InvalidationFlags.LAYOUT)
                 && Float.compare(measureCacheWidth, availableWidth) == 0
                 && Float.compare(measureCacheHeight, availableHeight) == 0
@@ -2156,6 +2201,7 @@ public abstract class WidgetBase implements Widget {
         measureCacheMisses++;
         measure(context);
         measureCacheValid = true;
+        measureStyleVersion = styleVersion;
         measureCacheWidth = availableWidth;
         measureCacheHeight = availableHeight;
         measureCacheScale = scale;
@@ -2193,32 +2239,36 @@ public abstract class WidgetBase implements Widget {
 
     @Override
     public LayoutSize minContentSize() {
-        // Дефолт перезаписывает desiredSize вне кэша — сбрасываем ключ,
-        // чтобы следующий measureCached не вернул stale размер.
-        LayoutSize size = Widget.super.minContentSize();
-        measureCacheValid = false;
-        return size;
+        return minContentSize(null);
     }
 
     @Override
     public LayoutSize minContentSize(LayoutContext context) {
-        LayoutSize size = Widget.super.minContentSize(context);
-        measureCacheValid = false;
-        return size;
+        return measureIntrinsic(context, 0);
     }
 
     @Override
     public LayoutSize maxContentSize() {
-        LayoutSize size = Widget.super.maxContentSize();
-        measureCacheValid = false;
-        return size;
+        return maxContentSize(null);
     }
 
     @Override
     public LayoutSize maxContentSize(LayoutContext context) {
-        LayoutSize size = Widget.super.maxContentSize(context);
-        measureCacheValid = false;
-        return size;
+        return measureIntrinsic(context, Float.POSITIVE_INFINITY);
+    }
+
+    private LayoutSize measureIntrinsic(LayoutContext context, float width) {
+        LayoutSize previous = desiredSize;
+        measuringIntrinsic = true;
+        try {
+            measure(new LayoutContext(width, Float.POSITIVE_INFINITY, context == null ? 1 : context.scale()));
+            return desiredSize;
+        } finally {
+            measuringIntrinsic = false;
+            desiredSize = previous;
+            // The probe may also have measured descendants under different constraints.
+            measureCacheValid = false;
+        }
     }
 
     /**
@@ -2228,13 +2278,7 @@ public abstract class WidgetBase implements Widget {
     @WikiMethod(section = "<key:widget.base.api.section.render>", sectionOrder = 50, order = 50,
             title = "<key:widget.base.method.arrange.title>", summary = "<key:widget.base.method.arrange.summary>")
     public void arrange(@WikiParameter(name = "bounds", description = "<key:widget.base.method.arrange.bounds>") RectView bounds) {
-        layoutBounds.set(bounds);
-        if (!layoutBoundsObserved) {
-            previousLayoutX = layoutBounds.x();
-            previousLayoutY = layoutBounds.y();
-            layoutBoundsObserved = true;
-        }
-        applyTransformOrigin();
+        commitLayoutBounds(bounds);
     }
 
     /**
@@ -2243,7 +2287,76 @@ public abstract class WidgetBase implements Widget {
     @Override
     @WikiMethod(section = "<key:widget.base.api.section.render>", sectionOrder = 50, order = 30,
             title = "<key:widget.base.method.render.title>", summary = "<key:widget.base.method.render.summary>")
-    public void render(@WikiParameter(name = "context", description = "<key:widget.base.method.render.context>") RenderContext context) {
+    public final void render(@WikiParameter(name = "context", description = "<key:widget.base.method.render.context>") RenderContext context) {
+        paint(context);
+    }
+
+    /**
+     * Выполняет один проход отрисовки. Пользовательский renderer заменяет поверхность
+     * и содержимое узла. Дети и системные индикаторы остаются в общем проходе.
+     */
+    private void paint(RenderContext context) {
+        if (context == null || visibility() != Visibility.VISIBLE) return;
+        context.pushOpacity(opacity);
+        try {
+            if (!preparePaint(context)) return;
+            DrawScope.Stack scopes = context.drawScopes();
+            DrawScope draw = scopes == null ? new DrawScope(context, transform(), layoutBounds())
+                    : scopes.push(transform(), layoutBounds());
+            try {
+                boolean clipped = clipsPaint();
+                if (clipped) {
+                    RectView bounds = layoutBounds();
+                    draw.pushClip(bounds.x(), bounds.y(), bounds.width(), bounds.height());
+                }
+                try {
+                    boolean custom = renderCustomVisual(draw);
+                    if (!custom) {
+                        paintSurface(draw);
+                        paintContent(draw);
+                    }
+                    paintChildren(draw, custom);
+                    paintForeground(draw, custom);
+                } finally {
+                    if (clipped) draw.popClip();
+                }
+            } finally {
+                if (scopes != null) scopes.pop();
+            }
+        } finally {
+            context.popOpacity();
+        }
+    }
+
+    /**
+     * Подготавливает вычисленные значения перед выбором renderer.
+     *
+     * @param context контекст текущего прохода
+     * @return {@code false}, чтобы пропустить виджет вместе с детьми и передним планом
+     */
+    protected boolean preparePaint(RenderContext context) {
+        return true;
+    }
+
+    /** Clips all phases to the transformed layout bounds, including a custom renderer. */
+    protected boolean clipsPaint() {
+        return false;
+    }
+
+    /** Рисует фон и рамку перед собственным содержимым. */
+    protected void paintSurface(DrawScope draw) {
+    }
+
+    /** Рисует только содержимое этого узла. Детьми управляет общий проход. */
+    protected void paintContent(DrawScope draw) {
+    }
+
+    /** Рисует детей в порядке наложения с учётом отсечения и трансформаций родителя. */
+    protected void paintChildren(DrawScope draw, boolean custom) {
+    }
+
+    /** Рисует поверх детей индикаторы, например кольцо фокуса, в том числе при custom renderer. */
+    protected void paintForeground(DrawScope draw, boolean custom) {
     }
 
     /**
@@ -2334,8 +2447,8 @@ public abstract class WidgetBase implements Widget {
     @Override
     @WikiMethod(section = "<key:widget.base.api.section.render>", sectionOrder = 50, order = 32,
             title = "<key:widget.base.method.render_cached.title>", summary = "<key:widget.base.method.render_cached.summary>")
-    public void renderCached(@WikiParameter(name = "context", description = "<key:widget.base.method.render.context>") RenderContext context) {
-        if (context == null) return;
+    public final void renderCached(@WikiParameter(name = "context", description = "<key:widget.base.method.render.context>") RenderContext context) {
+        if (context == null || visibility() != Visibility.VISIBLE) return;
         if (!renderCachingEnabled || renderingCache) {
             render(context);
             return;
@@ -2347,7 +2460,7 @@ public abstract class WidgetBase implements Widget {
         }
 
         RenderBackend backend = context.backend();
-        long styleVersion = currentRenderStyleVersion();
+        long styleVersion = (currentRenderStyleVersion() * 31 + WidgetRenderRegistry.global().version()) * 128 + styleState().mask();
         boolean rebuild = renderCacheDirty
                 || renderCache == null
                 || renderCacheBackend != backend
@@ -2358,6 +2471,8 @@ public abstract class WidgetBase implements Widget {
                 renderCache = new DrawList();
                 renderCacheContext = new DefaultRenderContext(renderCache);
             }
+            // A failed rebuild must never leave a partially recorded list eligible for replay.
+            renderCacheDirty = true;
             renderCache.clear();
             renderCacheContext.backend(context.backend());
             renderCacheContext.pixelScale(context.pixelScale());
@@ -2460,17 +2575,34 @@ public abstract class WidgetBase implements Widget {
         renderCacheDirty = true;
     }
 
-    private long currentRenderStyleVersion() {
-        long version = uiContext == null ? 0L : uiContext.styleVersion();
+    private static long layoutVersion(Style style) {
+        if (style == null || style == Style.EMPTY) return 0;
+        return style instanceof MutableStyle mutable ? mutable.layoutVersion() : style.version();
+    }
+
+    /** Версия стилей текущего узла с учётом границы наследования и замены локальных таблиц. */
+    protected final long currentRenderStyleVersion() {
+        return styleVersion(false);
+    }
+
+    private long styleVersion(boolean layout) {
+        long version = includeTheme() && uiContext != null ? uiContext.styleVersion() : 0;
         String type = styleType();
-        version = version * 31L + inlineStyle().version();
-        Widget current = this;
-        while (current != null) {
-            version = version * 31L + System.identityHashCode(current);
-            version = version * 31L + (current.styleScope() ? 1L : 0L);
-            version = version * 31L + current.localStyle(type).version();
-            if (current != this && current.styleScope()) break;
-            current = current.parent();
+        Style inline = inlineStyle();
+        if (!layout) version = version * 31 + System.identityHashCode(inline);
+        version = version * 31 + (layout ? layoutVersion(inline) : inline.version());
+        Style defaults = defaultStyle();
+        version = version * 31 + (layout ? layoutVersion(defaults) : defaults.version());
+        for (Widget node = this; node != null; node = node.parent()) {
+            version = version * 31 + System.identityHashCode(node);
+            if (node instanceof WidgetBase base) version = version * 31 + base.styleSelectorVersion;
+            Style exact = node.localStyle(type);
+            Style wildcard = node.localStyle(Theme.WILDCARD);
+            version = version * 31 + (layout ? layoutVersion(exact) : exact.version());
+            if (exact != wildcard) {
+                version = version * 31 + (layout ? layoutVersion(wildcard) : wildcard.version());
+            }
+            if (node.styleScope()) break;
         }
         return version;
     }
@@ -2486,6 +2618,8 @@ public abstract class WidgetBase implements Widget {
             setHovered(true);
         } else if (event instanceof PointerExitedEvent exited && exited.phase() == EventPhase.TARGET) {
             setHovered(false);
+        } else if (event instanceof FocusGainedEvent || event instanceof FocusLostEvent) {
+            invalidateStyleState();
         }
         emit(event);
     }
@@ -2496,7 +2630,7 @@ public abstract class WidgetBase implements Widget {
     private void setHovered(boolean hovered) {
         if (this.hovered == hovered) return;
         this.hovered = hovered;
-        invalidate(InvalidationFlags.VISUAL);
+        invalidateStyleState();
     }
 
     /**
@@ -2547,24 +2681,6 @@ public abstract class WidgetBase implements Widget {
         animations.update(deltaSeconds);
         applyShakeAnimations();
         invalidate(InvalidationFlags.VISUAL);
-    }
-
-    /**
-     * Добавляет прозрачность виджета в render-контекст перед отрисовкой.
-     */
-    protected final void pushOpacity(RenderContext context) {
-        if (context != null) {
-            context.pushOpacity(opacity);
-        }
-    }
-
-    /**
-     * Восстанавливает предыдущую прозрачность render-контекста после отрисовки.
-     */
-    protected final void popOpacity(RenderContext context) {
-        if (context != null) {
-            context.popOpacity();
-        }
     }
 
     /**
@@ -2634,6 +2750,7 @@ public abstract class WidgetBase implements Widget {
      * актуальную геометрию.</p>
      */
     private void layoutBoundsChanged() {
+        applyTransformOrigin();
         // Смена bounds — результат layout-прохода, а не повод для нового:
         // LAYOUT здесь не ставится, иначе каждый arrange сам требовал бы
         // следующий layout (скролл, ресайз окна — вечный layout каждый кадр).

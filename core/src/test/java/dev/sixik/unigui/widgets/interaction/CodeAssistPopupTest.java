@@ -179,7 +179,7 @@ class CodeAssistPopupTest {
     void rowsWorkWithTheMouse() {
         XmlCodeEditor editor = new XmlCodeEditor("<VBox>\n  <Button txet=\"a\"/>\n</VBox>");
         OverlayLayer overlay = new OverlayLayer();
-        overlay.addChild(editor);
+        overlay.content(editor);
         DefaultUIContext context = new DefaultUIContext();
         overlay.setUiContextInternal(context);
         InputHandle input = new InputHandle(overlay, context);

@@ -728,7 +728,6 @@ final class IsfBrowserOverlay {
         itemScroll.scrollbarGap(1);
         itemScroll.layout(style -> style.widthPercent(100.0f).flexGrow(1.0f).flexShrink(1.0f));
 
-        search.boxVisualEnabled(true);
         search.themeEnabled(false);
 
         search.style(style -> {
@@ -822,7 +821,6 @@ final class IsfBrowserOverlay {
         VBox content = new VBox();
         content.spacing(2.0f);
         content.themeEnabled(false);
-        content.boxVisualEnabled(true);
         content.layout(style -> style
                 .position(PositionType.ABSOLUTE)
                 .top(TAB_CELL - 3.0f)
@@ -854,7 +852,6 @@ final class IsfBrowserOverlay {
         );
         catalystColumn.spacing(2.0f);
         catalystColumn.themeEnabled(false);
-        catalystColumn.boxVisualEnabled(true);
         catalystColumn.style(style -> style.put(StyleKeys.BACKGROUND_VISIBLE, true)
                 .put(StyleKeys.BACKGROUND_KIND, BackgroundKind.TEXTURE)
                 .put(StyleKeys.BACKGROUND_TEXTURE_FIT, ImageFit.NINE_SLICE)
@@ -1431,7 +1428,7 @@ final class IsfBrowserOverlay {
     }
 
     private Button itemCell(ItemEntry entry) {
-        Button cell = new IconButton();
+        IconButton cell = new IconButton();
         cell.style(style -> style
                 .put(StyleKeys.BACKGROUND_VISIBLE, false)
                 .put(StyleKeys.BORDER_VISIBLE, false));
@@ -1453,7 +1450,7 @@ final class IsfBrowserOverlay {
         // Иконка только рисуется. Hit-box и все pointer-события принадлежат Button-клетке.
         icon.enabled(false);
         icon.layout(style -> style.size(16.0f, 16.0f).centerSelf().flexNone());
-        cell.addChild(icon);
+        cell.icon(icon);
         return cell;
     }
 
@@ -1558,12 +1555,13 @@ final class IsfBrowserOverlay {
                 if (icon.isEmpty()) {
                     Label unknown = new Label("?");
                     unknown.layout(style -> style.size(16.0f, 16.0f).centerSelf().flexNone());
-                    tab.addChild(unknown);
+                    unknown.enabled(false);
+                    tab.icon(unknown);
                 } else {
                     IsfItemIconWidget iconWidget = new IsfItemIconWidget(icon);
                     iconWidget.enabled(false);
                     iconWidget.layout(style -> style.size(15.0f, 15.0f).centerSelf().flexNone());
-                    tab.addChild(iconWidget);
+                    tab.icon(iconWidget);
                     MinecraftItemTooltip tooltip = new MinecraftItemTooltip(tab, icon);
                     tabTooltips.add(tooltip);
                     overlayRoot.addOverlay(tooltip);
@@ -1692,7 +1690,7 @@ final class IsfBrowserOverlay {
             IsfItemIconWidget icon = new IsfItemIconWidget(stack);
             icon.enabled(false);
             icon.layout(style -> style.size(16.0f, 16.0f).centerSelf().flexNone());
-            cell.addChild(icon);
+            cell.icon(icon);
             MinecraftItemTooltip tooltip = new MinecraftItemTooltip(cell, stack);
             catalystTooltips.add(tooltip);
             overlayRoot.addOverlay(tooltip);
@@ -1992,7 +1990,7 @@ final class IsfBrowserOverlay {
      * Применяет отложенные addChild-мутации по всему поддереву.
      */
     private static void flushWidgetTree(Widget widget) {
-        if (widget instanceof dev.sixik.unigui.widgets.containers.PanelWidget panel) {
+        if (widget instanceof dev.sixik.unigui.widgets.containers.ChildContainer panel) {
             panel.applyQueuedMutations();
             for (Widget child : panel.children()) flushWidgetTree(child);
         }

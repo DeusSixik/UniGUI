@@ -11,9 +11,7 @@ import dev.sixik.unigui.api.layout.Alignment;
 import dev.sixik.unigui.api.layout.EdgeInsets;
 import dev.sixik.unigui.api.layout.LayoutConstraints;
 import dev.sixik.unigui.api.layout.Overflow;
-import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.RectView;
-import dev.sixik.unigui.api.render.DrawPoint;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
@@ -90,9 +88,6 @@ public class DropDownBox extends LinearBox {
     private final Box contentHost = new Box();
     private final ScrollView contentScroll = new ScrollView();
     private final Popup dropDownPopup = new Popup();
-    private final RichText headerArrowClosed = createHeaderArrow(false);
-    private final RichText headerArrowOpened = createHeaderArrow(true);
-    private Widget content;
     private String headerText = "Open...";
     private RichText richHeaderText = RichText.plain(headerText);
     private ComboBox.DropDownMode dropDownMode = ComboBox.DropDownMode.OVERLAY;
@@ -163,58 +158,6 @@ public class DropDownBox extends LinearBox {
         headerButton.chevronUp(opened);
     }
 
-    /**
-     * Создаёт inline-индикатор состояния раскрытия.
-     *
-     * <p>Индикатор рисуется как filled triangle, а не как текстовый символ, поэтому его
-     * форма не зависит от выбранного шрифта. По умолчанию перед индикатором добавляется
-     * пробел: это сохраняет текущую разметку заголовков DropDownBox и ComboBox.</p>
-     *
-     * @param opened {@code true} для стрелки вверх, {@code false} для стрелки вниз
-     * @return rich-text с inline-индикатором
-     */
-    public static RichText createHeaderArrow(boolean opened) {
-        return createHeaderArrow(opened, true);
-    }
-
-    /**
-     * Создаёт inline-индикатор состояния с управляемым ведущим пробелом.
-     *
-     * @param opened       {@code true} для стрелки вверх, {@code false} для стрелки вниз
-     * @param leadingSpace добавлять ли пробел перед индикатором
-     * @return rich-text с inline-индикатором
-     */
-    public static RichText createHeaderArrow(boolean opened, boolean leadingSpace) {
-        RichText.Builder builder = RichText.builder();
-        if (leadingSpace) builder.append(" ");
-        return builder.inline(
-                opened ? "dropdown-arrow-opened" : "dropdown-arrow-closed",
-                opened ? "[up]" : "[down]",
-                14.0f,
-                14.0f,
-                (draw, context) -> {
-                    float left = context.x() + 2.0f;
-                    float center = context.x() + context.width() * 0.5f;
-                    float right = context.x() + context.width() - 2.0f;
-                    float top = context.y() + 3.0f;
-                    float bottom = context.y() + context.height() - 3.0f;
-                    var color = context.color() == null
-                            ? MutableColor.rgba(0.72f, 0.84f, 0.90f, 1.0f)
-                            : context.color();
-                    if (opened) {
-                        draw.addTriangleFilled(
-                                new DrawPoint(center, top),
-                                new DrawPoint(left, bottom),
-                                new DrawPoint(right, bottom), color);
-                    } else {
-                        draw.addTriangleFilled(
-                                new DrawPoint(left, top),
-                                new DrawPoint(right, top),
-                                new DrawPoint(center, bottom), color);
-                    }
-                }).build();
-    }
-
     private static String normalize(String value) {
         return value == null ? "" : value;
     }
@@ -223,15 +166,14 @@ public class DropDownBox extends LinearBox {
             title = "<key:drop.down.box.method.content.title>",
             summary = "<key:drop.down.box.method.content.summary>")
     public Widget content() {
-        return content;
+        return contentScroll.content();
     }
 
     @WikiMethod(
             title = "<key:drop.down.box.method.set_content.title>",
             summary = "<key:drop.down.box.method.set_content.summary>")
     public DropDownBox content(Widget content) {
-        if (this.content == content) return this;
-        this.content = content;
+        if (contentScroll.content() == content) return this;
         contentScroll.content(content);
         contentScroll.scrollTo(0.0f, 0.0f);
         syncDropDownAttachment();
@@ -526,20 +468,6 @@ public class DropDownBox extends LinearBox {
         headerButton.chevronUp(opened);
     }
 
-    /**
-     * Возвращает заранее созданную стрелку текущего состояния списка.
-     *
-     * <p>Legacy inline-индикатор для наследников: базовый хедер рисует шеврон
-     * слотом кнопки ({@code Button.chevronVisible/chevronUp}), а не текстом.
-     * Метод оставлен {@code protected}, чтобы наследник мог заменить
-     * визуальное представление.</p>
-     *
-     * @return стрелка вниз для закрытого списка или стрелка вверх для открытого
-     */
-    protected RichText headerArrow() {
-        return opened ? headerArrowOpened : headerArrowClosed;
-    }
-
     private void syncDropDownAttachment() {
         syncDropDownSize();
         if (dropDownMode == ComboBox.DropDownMode.INLINE) {
@@ -561,7 +489,7 @@ public class DropDownBox extends LinearBox {
             if (attachedOverlayLayer != targetOverlay) {
                 detachFromOverlay();
                 attachedOverlayLayer = targetOverlay;
-                attachedOverlayLayer.addOverlay(dropDownPopup);
+                attachedOverlayLayer.addTransientOverlay(dropDownPopup);
             }
         } else {
             detachFromOverlay();
@@ -645,6 +573,7 @@ public class DropDownBox extends LinearBox {
     }
 
     private boolean shouldScrollContent() {
+        Widget content = contentScroll.content();
         if (maxContentHeight <= 0.0f || content == null) {
             return false;
         }

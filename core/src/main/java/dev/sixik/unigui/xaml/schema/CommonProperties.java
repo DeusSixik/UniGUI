@@ -3,6 +3,19 @@ package dev.sixik.unigui.xaml.schema;
 import dev.sixik.unigui.api.layout.*;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.impl.widget.WidgetBase;
+import dev.sixik.unigui.widgets.containers.Box;
+import dev.sixik.unigui.widgets.containers.FlexBox;
+import dev.sixik.unigui.widgets.containers.GridBox;
+import dev.sixik.unigui.widgets.containers.LinearLayout;
+import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ScrollView;
+import dev.sixik.unigui.widgets.containers.StackPanel;
+import dev.sixik.unigui.widgets.containers.WrapPanel;
+import dev.sixik.unigui.widgets.data.VirtualListView;
+import dev.sixik.unigui.widgets.interaction.DropDownBox;
+import dev.sixik.unigui.widgets.navigation.Carousel;
+import dev.sixik.unigui.widgets.navigation.PageView;
+import dev.sixik.unigui.widgets.navigation.TabControl;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -26,6 +39,39 @@ final class CommonProperties {
     private static final List<PropertyInfo<WidgetBase, ?>> ALL = build();
 
     private CommonProperties() {
+    }
+
+    private static boolean flex(Class<?> type) {
+        return type == FlexBox.class || type == WrapPanel.class || LinearLayout.class.isAssignableFrom(type);
+    }
+
+    static TypeInfo.ContentLayout contentLayout(Class<?> type) {
+        if (type == GridBox.class) return TypeInfo.ContentLayout.GRID;
+        // Tabs, carousel pages and dropdown content are arranged by inner stack or scroll slots.
+        if (type == StackPanel.class || type == Box.class || type == PanelWidget.class
+                || type == ScrollView.class || type == PageView.class || type == TabControl.class
+                || type == Carousel.class || type == DropDownBox.class) return TypeInfo.ContentLayout.STACK;
+        return flex(type) ? TypeInfo.ContentLayout.FLEX : TypeInfo.ContentLayout.OTHER;
+    }
+
+    static TypeInfo.LayoutRole layoutRole(PropertyInfo<?, ?> property, Class<?> type, TypeInfo.ContentLayout parent) {
+        if (!property.category().equals("Layout") || !ALL.contains(property)) return TypeInfo.LayoutRole.GENERAL;
+        return switch (property.name()) {
+            case "gridRow", "gridColumn", "gridRowSpan", "gridColumnSpan" ->
+                    parent == TypeInfo.ContentLayout.GRID ? TypeInfo.LayoutRole.SLOT : TypeInfo.LayoutRole.INACTIVE;
+            case "flexGrow", "flexShrink", "flexBasis", "alignSelf", "order" ->
+                    parent == TypeInfo.ContentLayout.FLEX ? TypeInfo.LayoutRole.SLOT : TypeInfo.LayoutRole.INACTIVE;
+            case "gridTemplateColumns", "gridTemplateRows", "gridAutoColumns", "gridAutoRows", "gridAutoFlow" ->
+                    type == GridBox.class ? TypeInfo.LayoutRole.CONTAINER : TypeInfo.LayoutRole.INACTIVE;
+            case "flexDirection", "flexWrap", "alignItems" ->
+                    flex(type) ? TypeInfo.LayoutRole.CONTAINER : TypeInfo.LayoutRole.INACTIVE;
+            case "alignContent", "justifyContent" ->
+                    flex(type) || type == GridBox.class ? TypeInfo.LayoutRole.CONTAINER : TypeInfo.LayoutRole.INACTIVE;
+            case "rowGap", "columnGap" ->
+                    flex(type) || type == GridBox.class || VirtualListView.class.isAssignableFrom(type)
+                            ? TypeInfo.LayoutRole.CONTAINER : TypeInfo.LayoutRole.INACTIVE;
+            default -> TypeInfo.LayoutRole.GENERAL;
+        };
     }
 
     /**

@@ -184,7 +184,7 @@ public final class DockPanel extends PanelWidget {
 
     @Override
     public void arrange(RectView bounds) {
-        mutableLayoutBounds().set(bounds);
+        commitLayoutBounds(bounds);
         if (visibility() == Visibility.COLLAPSED) return;
         applyQueuedMutations();
         DockLayoutAdapter.arrange(children(), this::dockSide, lastChildFill, bounds, layoutStyle());

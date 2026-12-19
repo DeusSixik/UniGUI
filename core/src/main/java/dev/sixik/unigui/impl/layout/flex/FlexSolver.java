@@ -432,9 +432,10 @@ public final class FlexSolver {
      * @return вычисленный размер
      */
     public static float resolveSize(SizeValue value, float available, float fallback) {
-        if (value == null || value.isAuto() || value.isContent()) {
+        if (value == null || value.isAuto() || value.isContent() || value.isMinContent() || value.isMaxContent()) {
             return fallback;
         }
+        if (value.isFitContent()) return Math.min(fallback, value.value());
         if (value.isPercent()) {
             return Float.isFinite(available) ? Math.max(0.0f, available * value.value() / 100.0f) : fallback;
         }
@@ -550,6 +551,19 @@ public final class FlexSolver {
             return Math.min(max, Math.max(min, value.value()));
         }
         return resolveSize(value, available, fallback);
+    }
+
+    /**
+     * Resolves one axis in UI pixels. Percentages use the containing block or the fallback
+     * when unbounded. The declared minimum wins over a smaller measurement limit.
+     * Use positive infinity for the limit when placement allows overflow.
+     */
+    public static float resolveAxis(SizeValue size, SizeValue min, SizeValue max, float available,
+                                    float fallback, float minContent, float maxContent, float limit) {
+        float requested = resolveIntrinsic(size, minContent, maxContent, available, fallback);
+        float lower = resolveIntrinsic(min, minContent, maxContent, available, 0);
+        float upper = resolveIntrinsic(max, minContent, maxContent, available, Float.POSITIVE_INFINITY);
+        return clamp(requested, lower, Math.min(upper, limit));
     }
 
     /**
@@ -955,7 +969,7 @@ public final class FlexSolver {
             if (intrinsicContent == null) {
                 return Float.NaN;
             }
-            if (isRow(direction) == mainAxis) {
+            if (mainAxis) {
                 return intrinsicContent.minMain();
             }
             return intrinsicContent.minCross();
@@ -965,7 +979,7 @@ public final class FlexSolver {
             if (intrinsicContent == null) {
                 return Float.NaN;
             }
-            if (isRow(direction) == mainAxis) {
+            if (mainAxis) {
                 return intrinsicContent.maxMain();
             }
             return intrinsicContent.maxCross();

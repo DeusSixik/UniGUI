@@ -3,7 +3,7 @@ package dev.sixik.unigui.editor.ui;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.ContextMenus;
 import dev.sixik.unigui.editor.DocumentEditor;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.interaction.Button;
 import dev.sixik.unigui.widgets.interaction.TextField;
@@ -72,7 +72,7 @@ final class ModContractEditorTest {
     }
 
     private static void applyAll(Widget widget) {
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         for (Widget child : widget.children()) applyAll(child);
     }
 
@@ -93,6 +93,40 @@ final class ModContractEditorTest {
     private ContextMenus.Entry menu(String kind, String name, String title) {
         return panel().menuOf(new ComponentView.Entry(kind, name)).stream().filter(entry -> title.equals(entry.title()))
                 .findFirst().orElseThrow(() -> new AssertionError("no menu item " + title));
+    }
+
+    @Test
+    void canvasResizesTheModScreenWithoutChangingItsContractOrMarkup() {
+        var session = session();
+        assertTrue(session.replaceText("""
+                <Component xmlns:x="https://unigui.dev/xaml" x:Name="Shop">
+                  <Screen uiScale="1">
+                    <StackPanel>
+                      <Box id="shop" width="408" height="148">
+                        <Label id="balance" text="{Param Balance}"/>
+                      </Box>
+                    </StackPanel>
+                  </Screen>
+                </Component>
+                """));
+        String original = session.text();
+        int edits = session.undoCount();
+        var contract = session.provided();
+        assertNotNull(contract);
+        var canvas = content(UiEditor.VIEWPORT);
+        var modes = (dev.sixik.unigui.widgets.interaction.ComboBox) find(canvas, "viewport.uiScale");
+        var info = (dev.sixik.unigui.widgets.display.Label) find(canvas, "viewport.info");
+        for (String scale : List.of("UI File", "UI 1.5x", "UI File")) {
+            modes.selectedIndex(modes.items().indexOf(scale));
+            applyAll(canvas);
+            canvas.measure(new dev.sixik.unigui.api.layout.LayoutContext(680, 420));
+            canvas.arrange(new dev.sixik.unigui.api.math.MutableRect(0, 0, 680, 420));
+            assertEquals(scale.equals("UI 1.5x"), info.text().contains("#shop does not fit"), info.text());
+            assertNotNull(find(canvas, "balance"));
+            assertSame(contract, session.provided());
+            assertEquals(original, session.text());
+            assertEquals(edits, session.undoCount());
+        }
     }
 
     @Test

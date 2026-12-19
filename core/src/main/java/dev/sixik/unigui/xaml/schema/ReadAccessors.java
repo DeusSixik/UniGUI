@@ -2,9 +2,14 @@ package dev.sixik.unigui.xaml.schema;
 
 import dev.sixik.unigui.api.render.TextureHandle;
 import dev.sixik.unigui.api.render.TextureOptions;
+import dev.sixik.unigui.api.render.shaders.ShaderInputs;
+import dev.sixik.unigui.api.render.shaders.ShaderUniforms;
+import dev.sixik.unigui.api.style.StyleKey;
+import dev.sixik.unigui.api.style.StyleKeys;
+import dev.sixik.unigui.api.style.WidgetState;
 import dev.sixik.unigui.widgets.containers.SurfaceWidget;
-import dev.sixik.unigui.widgets.display.TextWidget;
 import dev.sixik.unigui.widgets.display.TextureWidget;
+import dev.sixik.unigui.widgets.map.MapMarker;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -24,9 +29,23 @@ final class ReadAccessors {
     private static final Map<Class<?>, Map<String, Function<Object, Object>>> TABLE = new HashMap<>();
 
     static {
-        textureFamily(SurfaceWidget.class, "backgroundTexture", widget -> ((SurfaceWidget<?>) widget).backgroundTexture());
+        textureFamily(SurfaceWidget.class, "backgroundTexture", widget -> local(widget, StyleKeys.BACKGROUND_TEXTURE));
+        register(SurfaceWidget.class, "backgroundTexture", widget -> local(widget, StyleKeys.BACKGROUND_TEXTURE));
+        register(SurfaceWidget.class, "backgroundTextureSource", widget -> local(widget, StyleKeys.BACKGROUND_TEXTURE_SOURCE));
+        register(SurfaceWidget.class, "backgroundShader", widget -> local(widget, StyleKeys.BACKGROUND_SHADER));
+        register(SurfaceWidget.class, "overlayTextures", widget -> local(widget, StyleKeys.OVERLAY_TEXTURES));
+        register(SurfaceWidget.class, "backgroundShaderOptions", widget -> local(widget, StyleKeys.SHADER_OPTIONS));
+        register(SurfaceWidget.class, "backgroundShaderUniforms", widget -> {
+            ShaderInputs inputs = local(widget, StyleKeys.SHADER_INPUTS);
+            if (inputs == null) return null;
+            return inputs == ShaderInputs.EMPTY ? ShaderUniforms.create() : inputs.rawUniforms();
+        });
         textureFamily(TextureWidget.class, "texture", widget -> ((TextureWidget) widget).texture());
 
+        register(MapMarker.class, "label", widget -> {
+            var label = ((MapMarker) widget).label();
+            return label == null ? null : label.text();
+        });
         register(SurfaceWidget.class, "background", widget -> {
             SurfaceWidget<?> surface = (SurfaceWidget<?>) widget;
             return surface.backgroundVisible() ? surface.background() : null;
@@ -35,20 +54,13 @@ final class ReadAccessors {
             SurfaceWidget<?> surface = (SurfaceWidget<?>) widget;
             return surface.borderVisible() ? surface.borderColor() : null;
         });
-
-        // TextWidget рисует собственный фон и рамку и не является SurfaceWidget, но устроен так же.
-        textureFamily(TextWidget.class, "backgroundTexture", widget -> ((TextWidget) widget).backgroundTexture());
-        register(TextWidget.class, "background", widget -> {
-            TextWidget text = (TextWidget) widget;
-            return text.backgroundVisible() ? text.background() : null;
-        });
-        register(TextWidget.class, "border", widget -> {
-            TextWidget text = (TextWidget) widget;
-            return text.borderVisible() ? text.borderColor() : null;
-        });
     }
 
     private ReadAccessors() {
+    }
+
+    private static <T> T local(Object widget, StyleKey<T> key) {
+        return ((SurfaceWidget<?>) widget).boxStyle().get(key, WidgetState.NORMAL, null);
     }
 
     /**

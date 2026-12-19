@@ -9,8 +9,9 @@ import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.style.Style;
+import dev.sixik.unigui.api.style.WidgetState;
+import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.widgets.WidgetStyles;
 import dev.sixik.unigui.widgets.core.Orientation;
 
@@ -35,16 +36,16 @@ import dev.sixik.unigui.widgets.core.Orientation;
                 "Captures pointer events during dragging and computes new splitRatio values delegated to its owning SplitPanel."
         },
         related = {"SplitPanel"})
-public final class Splitter extends Box {
+public final class Splitter extends SurfaceWidget<Splitter> {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.SPLITTER;
 
     private final SplitPanel owner;
     private final MutableColor handleColor = new MutableColor(0.25f, 0.78f, 1.0f, 0.55f);
     private boolean dragging;
+    private int dragPointer;
 
     Splitter(SplitPanel owner) {
         this.owner = owner;
-        boxVisualEnabled(false);
         handleColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         applyComponentStyleDefaults(WidgetStyles.Splitter.DEFAULT);
     }
@@ -85,14 +86,22 @@ public final class Splitter extends Box {
     }
 
     @Override
+    protected WidgetState styleState() {
+        WidgetState state = super.styleState();
+        return dragging ? state.and(WidgetState.PRESSED) : state;
+    }
+
+    @Override
     public void handle(Event event) {
-        if (visibility() != dev.sixik.unigui.api.widget.Visibility.VISIBLE || !enabled()) return;
+        if (visibility() != Visibility.VISIBLE || !enabled()) return;
         super.handle(event);
         if (event.isCancelled()) return;
         if (event instanceof PointerEvent pointerEvent && pointerEvent.phase() == EventPhase.CAPTURE) return;
 
-        if (event instanceof PointerPressedEvent pointer && pointer.button() == PointerButton.PRIMARY) {
+        if (event instanceof PointerPressedEvent pointer && !dragging && pointer.button() == PointerButton.PRIMARY) {
+            dragPointer = pointer.pointerId();
             dragging = true;
+            invalidateStyleState();
             UIContext context = uiContext();
             if (context != null) {
                 context.focusManager().requestFocus(owner);
@@ -100,44 +109,49 @@ public final class Splitter extends Box {
             }
             owner.beginSplitterDrag(pointer.rootX(), pointer.rootY());
             event.cancel();
-        } else if (event instanceof PointerMovedEvent pointer && dragging) {
+        } else if (event instanceof PointerMovedEvent pointer && dragging && pointer.pointerId() == dragPointer) {
             owner.dragSplitterTo(pointer.rootX(), pointer.rootY());
             event.cancel();
-        } else if (event instanceof PointerReleasedEvent pointer && pointer.button() == PointerButton.PRIMARY && dragging) {
+        } else if (event instanceof PointerReleasedEvent pointer && pointer.button() == PointerButton.PRIMARY && dragging && pointer.pointerId() == dragPointer) {
             owner.dragSplitterTo(pointer.rootX(), pointer.rootY());
-            dragging = false;
-            UIContext context = uiContext();
-            if (context != null) {
-                context.releasePointer(pointer.pointerId(), this);
-            }
+            cancelDrag();
             event.cancel();
         }
     }
 
     void cancelDrag() {
+        if (!dragging) return;
         dragging = false;
+        invalidateStyleState();
+        if (uiContext() != null) uiContext().releasePointer(dragPointer, this);
     }
 
     @Override
-    protected void renderContent(RenderContext context) {
-        applyTheme();
-        super.renderContent(context);
-        DrawScope draw = new DrawScope(context, transform(), layoutBounds());
-        if (renderCustomVisual(draw)) {
-            return;
-        }
+    public Splitter enabled(boolean enabled) {
+        if (!enabled) cancelDrag();
+        super.enabled(enabled);
+        return this;
+    }
+
+    @Override
+    public Splitter visibility(Visibility visibility) {
+        super.visibility(visibility);
+        if (visibility() != Visibility.VISIBLE) cancelDrag();
+        return this;
+    }
+
+    @Override
+    public void setUiContextInternal(UIContext context) {
+        if (uiContext() != context) cancelDrag();
+        super.setUiContextInternal(context);
+    }
+
+    @Override
+    protected void paintContent(DrawScope draw) {
         float x = layoutBounds().x();
         float y = layoutBounds().y();
         float width = layoutBounds().width();
         float height = layoutBounds().height();
-        if (backgroundVisible()) {
-            draw.roundedRect(x, y, width, height, radius(),
-                    Paint.fill(background()));
-        }
-        if (borderVisible() && borderWidth() > 0.0f) {
-            draw.roundedRect(x, y, width, height, radius(),
-                    Paint.stroke(borderColor(), borderWidth()));
-        }
         if (owner.orientation() == Orientation.HORIZONTAL) {
             float handleWidth = Math.max(1.0f, Math.min(2.0f, width));
             draw.roundedRect(

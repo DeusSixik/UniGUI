@@ -1,7 +1,6 @@
 package dev.sixik.unigui.impl.layout;
 
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.impl.widget.WidgetBase;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -25,10 +24,7 @@ public final class ZOrder {
      * @return z-index, ноль для сторонних реализаций без доступа к стилю
      */
     public static int of(Widget child) {
-        if (child instanceof WidgetBase base) {
-            return base.layoutStyle().zIndex();
-        }
-        return 0;
+        return child == null ? 0 : child.layoutStyle().zIndex();
     }
 
     /**

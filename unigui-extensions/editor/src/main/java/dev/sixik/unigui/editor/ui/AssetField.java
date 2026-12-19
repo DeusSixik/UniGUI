@@ -1,7 +1,6 @@
 package dev.sixik.unigui.editor.ui;
 
 import dev.sixik.unigui.api.core.InvalidationFlags;
-import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.DrawScope;
@@ -17,6 +16,7 @@ import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.dnd.DropController;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.interaction.Button;
+import dev.sixik.unigui.widgets.interaction.CompositeButton;
 import dev.sixik.unigui.xaml.edit.GameAssets;
 
 import java.util.function.Consumer;
@@ -25,7 +25,7 @@ import java.util.function.Consumer;
  * Поле ассета: картинка, имя и стрелка списка. Щелчок открывает {@link AssetPicker}, а из Content Browser ассет можно
  * просто бросить на поле. Одно и то же поле стоит в инспекторе, у переменных и параметров и на пинах графа.
  */
-final class AssetField extends Button {
+final class AssetField extends CompositeButton {
     private static final float HEIGHT = 24.0f;
     private static final float ARROW = 9.0f;
     private static final float PAD = 3.0f;
@@ -93,10 +93,8 @@ final class AssetField extends Button {
         Widget fresh = value.isEmpty() ? Picture.icon(Assets.icon(kind), EditorStyles.TEXT_MUTED, 0.75f)
                 : Assets.of(context).preview(new Assets.Ref(kind, value), HEIGHT - PAD * 2.0f);
         if (fresh instanceof WidgetBase base) base.enabled(false);
-        if (picture != null) removeChild(picture);
+        replacePart(picture, fresh);
         picture = fresh;
-        addChild(picture);
-        applyQueuedMutations();
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
     }
 
@@ -120,14 +118,7 @@ final class AssetField extends Button {
     }
 
     @Override
-    public void measure(LayoutContext layout) {
-        super.measure(layout);
-        picture.measure(layout);
-    }
-
-    @Override
-    public void arrange(RectView bounds) {
-        super.arrange(bounds);
+    protected void arrangeParts(RectView bounds) {
         float size = bounds.height() - PAD * 2.0f;
         // Превью строится под обычную высоту поля; в низком поле (пин ноды) оно сжимается, а не вылезает.
         float w = picture instanceof Picture ? size : Math.min(size, Math.max(1.0f, picture.desiredSize().width()));

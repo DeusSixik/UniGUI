@@ -129,11 +129,22 @@ public interface Style {
         return 0L;
     }
 
+    /** Есть ли зависящие от состояния свойства, способные изменить размер виджета. */
+    default boolean hasStatefulLayout() {
+        for (var entry : values().entrySet()) {
+            if (entry.getKey() == WidgetState.NORMAL) continue;
+            for (var key : entry.getValue().keySet()) {
+                if (StyleKeys.affectsLayout(key)) return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * Returns the property value for the specified state.
      *
-     * <p>Implementations may fall back to {@link WidgetState#NORMAL}. If no value is found,
-     * {@code fallback} is returned.</p>
+     * <p>Each layer tries matching subsets in decreasing order of specificity,
+     * ending with {@link WidgetState#NORMAL}. The highest layer with a value wins.</p>
      *
      * @param key      typed property key
      * @param state    widget state; {@code null} is treated as {@link WidgetState#NORMAL}
@@ -150,7 +161,9 @@ public interface Style {
             @WikiParameter(name = "key", description = "<key:style.method.get.key>") StyleKey<T> key,
             @WikiParameter(name = "state", description = "<key:style.method.get.state>") WidgetState state,
             @WikiParameter(name = "fallback", description = "<key:style.method.get.fallback>") T fallback) {
-        return fallback;
+        if (this == EMPTY) return fallback;
+        Object value = (state == null ? WidgetState.NORMAL : state).lookup(values(), key);
+        return value == null ? fallback : key.type().cast(value);
     }
 
     /**

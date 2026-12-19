@@ -9,7 +9,6 @@ import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.utils.reactive.SignalSubscription;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.api.widget.render.WidgetRender;
 import dev.sixik.unigui.widgets.navigation.TreeView;
 import dev.sixik.unigui.widgets.navigation.TreeViewNode;
 
@@ -156,7 +155,7 @@ public final class EditorHierarchy<T> implements AutoCloseable {
         this.selection = Objects.requireNonNull(selection, "selection");
         root = new TreeViewNode(rootLabel).expanded(true);
         HierarchyPane.styleTree(tree);
-        tree.renderer(WidgetRender.of(TreeView.TreeRowButton.class, this::renderRow));
+        tree.rowRenderer(this::renderRow);
         tree.onRowCreated(this::wireRow);
         tree.onSelectionChanged(event -> {
             if (rebuilding) return;
@@ -354,7 +353,7 @@ public final class EditorHierarchy<T> implements AutoCloseable {
      */
     private void forEachModelRow(Consumer<TreeView.TreeRowButton> listener) {
         for (TreeViewNode node : tree.visibleNodes()) {
-            if (node != root && node.rowButton() instanceof TreeView.TreeRowButton row) listener.accept(row);
+            if (node != root && node.rowButton() != null) listener.accept(node.rowButton());
         }
     }
 

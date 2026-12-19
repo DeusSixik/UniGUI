@@ -335,6 +335,33 @@ public final class BasicControlsSelfTest {
         return Integer.MAX_VALUE;
     }
 
+    private static boolean hasTextRunColor(DrawList list, String text, float r, float g, float b, float a) {
+        return list.commands().stream()
+                .filter(command -> command.type() == DrawCommandType.TEXT && command.richText() != null)
+                .flatMap(command -> command.richText().textRuns().stream())
+                .anyMatch(run -> run.text().equals(text) && run.color() != null
+                        && near(run.color().r(), r) && near(run.color().g(), g)
+                        && near(run.color().b(), b) && near(run.color().a(), a));
+    }
+
+    private static void expectCenteredLabel(DrawList commands, int textIndex, DrawCommandType indicator) {
+        int indicatorIndex = firstCommandIndex(commands, indicator, 0);
+        expect(textIndex < Integer.MAX_VALUE && indicatorIndex < Integer.MAX_VALUE,
+                "Control should render both its indicator and label");
+        var label = commands.commands().get(textIndex).bounds();
+        var mark = commands.commands().get(indicatorIndex).bounds();
+        expect(label.height() > 0 && near(label.y() + label.height() * 0.5f, mark.y() + mark.height() * 0.5f),
+                "Label should be vertically centered against the indicator");
+    }
+
+    private static void expectButtonBackground(Button button, DrawList commands, WidgetState state) {
+        expect(button.activeState().contains(state), "Missing button state " + state);
+        ColorView color = button.uiContext().theme().styleFor(StyleIds.Widget.BUTTON)
+                .get(StyleKeys.BACKGROUND_COLOR, state, null);
+        expect(color != null && hasFillColor(commands, color.r(), color.g(), color.b(), color.a()),
+                "Button should apply the theme background for " + state);
+    }
+
     private static boolean hasFillColor(DrawList drawList, float r, float g, float b, float a) {
         return countFillColor(drawList, r, g, b, a) > 0;
     }
@@ -577,9 +604,10 @@ public final class BasicControlsSelfTest {
         edgeWrapped.overflowMode(TextOverflowMode.CLIP);
         edgeWrapped.arrange(new MutableRect(0.0f, 0.0f, 162.0f, 36.0f));
         DrawList edgeWrappedDrawList = new DrawList();
-        edgeWrapped.render(new DefaultRenderContext(edgeWrappedDrawList).backend(new FixedTextMetricsBackend(new FixedFontFace("wide-default", 6.0f, 10.0f))));
+        edgeWrapped.render(new DefaultRenderContext(edgeWrappedDrawList).backend(new FixedTextMetricsBackend(new FixedFontFace("wide-default", 8.0f, 10.0f))));
         expect(countTextCommands(edgeWrappedDrawList) >= 2, "TextWidget wrap(true) should wrap the final word when only part of it overflows");
-        expect(hasText(edgeWrappedDrawList, "Pane slots are LayoutEngine flex"), "TextWidget wrap(true) should use backend default font metrics for line breaks");
+        expect(hasText(edgeWrappedDrawList, "Pane slots are") && hasText(edgeWrappedDrawList, "layout engine flex")
+                && hasText(edgeWrappedDrawList, "items."), "TextWidget wrap(true) should use backend default font metrics for line breaks");
 
         TextBlock scaledWrapped = new TextBlock("abcd efgh");
         scaledWrapped.overflowMode(TextOverflowMode.CLIP);
@@ -609,14 +637,14 @@ public final class BasicControlsSelfTest {
         // Один символ = 6 px, ширина 50: без многоточия влезает 8 символов, с "..." (18 px) - 5.
         // Убирается на символ больше, чем влезло бы, но не больше, чем нужно под многоточие.
         TextBlock ellipsis = new TextBlock("abcdefghijklmnop");
-        ellipsis.overflowMode(TextOverflowMode.ELLIPSIS);
+        ellipsis.noWrap().overflowMode(TextOverflowMode.ELLIPSIS);
         ellipsis.arrange(new MutableRect(0.0f, 0.0f, 50.0f, 12.0f));
         DrawList ellipsisDrawList = new DrawList();
         ellipsis.render(new DefaultRenderContext(ellipsisDrawList));
         expect(hasText(ellipsisDrawList, "abcde..."), "TextWidget ELLIPSIS should cut overflowing text and finish it with three dots");
 
         TextBlock fitting = new TextBlock("abcdefg");
-        fitting.overflowMode(TextOverflowMode.ELLIPSIS);
+        fitting.noWrap().overflowMode(TextOverflowMode.ELLIPSIS);
         fitting.arrange(new MutableRect(0.0f, 0.0f, 50.0f, 12.0f));
         DrawList fittingDrawList = new DrawList();
         fitting.render(new DefaultRenderContext(fittingDrawList));
@@ -1086,7 +1114,12 @@ public final class BasicControlsSelfTest {
         area.text("abc\ndef\nghi").select(1, 8);
         DrawList multilineSelectionDrawList = new DrawList();
         area.render(new DefaultRenderContext(multilineSelectionDrawList).backend(new FixedTextMetricsBackend(6.0f)));
-        long wideSelectionRects = multilineSelectionDrawList.commands().stream().filter(command -> command.type() == DrawCommandType.RECT).filter(command -> command.paint() != null && !command.paint().isStroke()).filter(command -> near(command.paint().color().r(), 0.25f) && near(command.paint().color().g(), 0.78f) && near(command.paint().color().b(), 1.0f) && near(command.paint().color().a(), 1.0f)).filter(command -> command.bounds().width() > TextEngine.APPROX_CHAR_WIDTH).count();
+        var selection = area.selectionColor();
+        long wideSelectionRects = multilineSelectionDrawList.commands().stream()
+                .filter(command -> command.type() == DrawCommandType.RECT && !command.paint().isStroke())
+                .filter(command -> near(command.paint().color().r(), selection.r()) && near(command.paint().color().g(), selection.g())
+                        && near(command.paint().color().b(), selection.b()) && near(command.paint().color().a(), selection.a()))
+                .filter(command -> command.bounds().width() > TextEngine.APPROX_CHAR_WIDTH).count();
         expect(wideSelectionRects >= 2, "TextArea multiline selection should fill selected line ranges instead of one-character strips");
 
         expect(Widgets.textArea("factory") instanceof TextArea, "Widgets.textArea should create TextArea instances");
@@ -1154,9 +1187,11 @@ public final class BasicControlsSelfTest {
         expect(completionEditor.text().equals("WidgetFactory"), "CodeEditor completion popup should accept the selected provider item");
         expect(!completionEditor.completionPopupOpened(), "CodeEditor completion popup should close after accepting an item");
 
+        editor.scrollTo(0, 0);
         DrawList tokenDrawList = new DrawList();
         editor.render(new DefaultRenderContext(tokenDrawList));
-        expect(hasFillColor(tokenDrawList, 0.1f, 0.9f, 0.2f, 1.0f), "CodeEditor tokenizer should render syntax token colors");
+        expect(hasTextRunColor(tokenDrawList, "one", 0.1f, 0.9f, 0.2f, 1.0f),
+                "CodeEditor tokenizer should render syntax token colors");
         editor.tokenizer(context -> {
             throw new IllegalStateException("tokenizer failed");
         });
@@ -1170,7 +1205,7 @@ public final class BasicControlsSelfTest {
         xamlEditor.arrange(new MutableRect(0.0f, 0.0f, 260.0f, 48.0f));
         DrawList xamlDrawList = new DrawList();
         xamlEditor.render(new DefaultRenderContext(xamlDrawList));
-        expect(hasFillColor(xamlDrawList, 0.42f, 0.78f, 1.0f, 1.0f), "CodeEditor XAML preset should render element tokens with the preset color");
+        expect(hasTextRunColor(xamlDrawList, "Grid", 0.42f, 0.78f, 1.0f, 1.0f), "CodeEditor XAML preset should render element tokens with the preset color");
         xamlEditor.languagePreset(CodeLanguagePreset.NONE);
         expect(xamlEditor.languageId().isEmpty() && xamlEditor.tokenizer().tokenize(new CodeTokenizationContext(xamlEditor.text(), xamlEditor.languageId())).isEmpty(), "CodeEditor NONE languagePreset should clear built-in language tokenization");
 
@@ -1396,7 +1431,6 @@ public final class BasicControlsSelfTest {
         // Кейс ISF-поиска: nine-slice текстура + хром-заливка. Плоская
         // заливка обязана пропускать ход, иначе хоронит текстуру.
         TextField textured = new TextField("query");
-        textured.boxVisualEnabled(true);
         textured.backgroundVisible(true);
         textured.borderVisible(false);
         textured.backgroundTextureFit(dev.sixik.unigui.api.render.ImageFit.NINE_SLICE);
@@ -1476,12 +1510,14 @@ public final class BasicControlsSelfTest {
         themedButton.arrange(new MutableRect(0.0f, 0.0f, 80.0f, 18.0f));
         DrawList normalButtonDrawList = new DrawList();
         themedButton.render(new DefaultRenderContext(normalButtonDrawList));
-        expect(hasFillColor(normalButtonDrawList, 0.12f, 0.12f, 0.12f, 1.0f), "Button should apply NORMAL theme background at render time");
+        expectButtonBackground(themedButton, normalButtonDrawList, WidgetState.NORMAL);
 
         uiContext.routedEvents().dispatch(new PointerPressedEvent(themedButton, 4.0f, 4.0f, 4.0f, 4.0f, 0, PointerButton.PRIMARY));
+        themedButton.render(new DefaultRenderContext(new DrawList()));
+        themedButton.tick(new FrameContext(1, 0.2f, 0.0f, FramePhase.ANIMATION));
         DrawList pressedButtonDrawList = new DrawList();
         themedButton.render(new DefaultRenderContext(pressedButtonDrawList));
-        expect(hasFillColor(pressedButtonDrawList, 0.18f, 0.45f, 0.75f, 1.0f), "Button should apply PRESSED theme background at render time");
+        expectButtonBackground(themedButton, pressedButtonDrawList, WidgetState.PRESSED);
 
         Button manualButton = new Button("Manual");
         manualButton.themeEnabled(false);
@@ -1837,7 +1873,7 @@ public final class BasicControlsSelfTest {
 
         DrawList hoveredDrawList = new DrawList();
         first.render(new DefaultRenderContext(hoveredDrawList));
-        expect(hasFillColor(hoveredDrawList, 0.16f, 0.16f, 0.16f, 1.0f), "Hovered Button should use HOVERED background style");
+        expectButtonBackground(first, hoveredDrawList, WidgetState.HOVERED);
 
         uiContext.hoverManager().updateHover(second, 94.0f, 4.0f, 4.0f, 4.0f, 0);
         expect(!first.hovered() && second.hovered(), "HoverManager should transfer hover between widgets");
@@ -1883,7 +1919,7 @@ public final class BasicControlsSelfTest {
         DrawList disabledDrawList = new DrawList();
         disabled.arrange(new MutableRect(0.0f, 0.0f, 80.0f, 18.0f));
         disabled.render(new DefaultRenderContext(disabledDrawList));
-        expect(hasFillColor(disabledDrawList, 0.08f, 0.08f, 0.08f, 0.75f), "Disabled Button should use DISABLED style state");
+        expectButtonBackground(disabled, disabledDrawList, WidgetState.DISABLED);
 
         DrawList hiddenDrawList = new DrawList();
         hidden.arrange(new MutableRect(0.0f, 0.0f, 80.0f, 18.0f));
@@ -1906,15 +1942,15 @@ public final class BasicControlsSelfTest {
 
         Label label = new Label("Hello");
         label.measure(generous);
-        expect(near(label.desiredSize().width(), 30.0f) && near(label.desiredSize().height(), 10.0f), "Label should measure intrinsic single-line text size");
+        expect(near(label.desiredSize().width(), 30.0f) && near(label.desiredSize().height(), TextEngine.LINE_HEIGHT), "Label should measure intrinsic single-line text size");
 
         TextBlock block = new TextBlock("abcdefghijklmnopqrstuvwx");
         block.measure(new LayoutContext(60.0f, 100.0f));
-        expect(near(block.desiredSize().width(), 60.0f) && near(block.desiredSize().height(), 30.0f), "TextBlock should aggregate wrapped desired height from available width");
+        expect(near(block.desiredSize().width(), 60.0f) && near(block.desiredSize().height(), 3 * TextEngine.LINE_HEIGHT), "TextBlock should aggregate wrapped desired height from available width");
 
         TextField field = new TextField("name");
         field.measure(generous);
-        expect(near(field.desiredSize().width(), 32.0f) && near(field.desiredSize().height(), 18.0f), "TextInput/TextField should include text padding in desired size");
+        expect(near(field.desiredSize().width(), 4 * TextEngine.APPROX_CHAR_WIDTH + field.textPaddingLeft() + field.textPaddingRight()) && near(field.desiredSize().height(), 18.0f), "TextInput/TextField should include text padding in desired size");
         field.layout(style -> style.size(100.0f, LayoutConstraints.AUTO));
         field.measure(generous);
         expect(near(field.desiredSize().width(), 100.0f) && near(field.desiredSize().height(), 18.0f), "Explicit preferred width should override measured text width");
@@ -2004,23 +2040,30 @@ public final class BasicControlsSelfTest {
         Label second = new Label("BBBB");
         hbox.addChild(first);
         hbox.addChild(second);
+        hbox.applyQueuedMutations();
         hbox.measure(new LayoutContext(200.0f, 100.0f));
-        expect(near(hbox.desiredSize().width(), 41.0f) && near(hbox.desiredSize().height(), 10.0f), "HBox should aggregate measured child widths plus spacing");
+        expect(near(hbox.desiredSize().width(), 41.0f) && near(hbox.desiredSize().height(), TextEngine.LINE_HEIGHT), "HBox should aggregate measured child widths plus spacing");
         hbox.arrange(new MutableRect(0.0f, 0.0f, hbox.desiredSize().width(), hbox.desiredSize().height()));
         expect(near(first.layoutBounds().width(), 12.0f) && near(second.layoutBounds().x(), 17.0f) && near(second.layoutBounds().width(), 24.0f), "HBox should use measured desired width as AUTO main-axis fallback after measure");
 
         GridBox grid = new GridBox().columns(2).spacing(5.0f);
         grid.addChild(new Label("AA"));
         grid.addChild(new Label("BBBB"));
+        grid.applyQueuedMutations();
         grid.measure(new LayoutContext(200.0f, 100.0f));
-        expect(near(grid.desiredSize().width(), 53.0f) && near(grid.desiredSize().height(), 10.0f), "GridBox should aggregate measured max cell size plus spacing");
+        expect(near(grid.desiredSize().width(), 41.0f) && near(grid.desiredSize().height(), TextEngine.LINE_HEIGHT),
+                "GridBox should measure the two track minima plus spacing");
+        grid.arrange(new MutableRect(0, 0, 105, TextEngine.LINE_HEIGHT));
+        expect(near(grid.children().get(1).layoutBounds().x(), 55),
+                "GridBox should share available width equally between two default fr tracks");
 
         WrapPanel wrap = new WrapPanel().spacing(5.0f).lineSpacing(2.0f);
         wrap.addChild(new Label("AAAAAA"));
         wrap.addChild(new Label("BBBBBB"));
         wrap.addChild(new Label("CCCCCC"));
+        wrap.applyQueuedMutations();
         wrap.measure(new LayoutContext(80.0f, 100.0f));
-        expect(near(wrap.desiredSize().width(), 77.0f) && near(wrap.desiredSize().height(), 22.0f), "WrapPanel should aggregate measured wrapped lines under available width");
+        expect(near(wrap.desiredSize().width(), 77.0f) && near(wrap.desiredSize().height(), 2 * TextEngine.LINE_HEIGHT + 2.0f), "WrapPanel should aggregate measured wrapped lines under available width");
     }
 
     private void testLayoutConstraintsAndSlotSizing() {
@@ -2086,15 +2129,18 @@ public final class BasicControlsSelfTest {
 
         legacyConfigured.layout(style -> style.width(90.0f).height(30.0f).minWidth(20.0f).maxWidth(100.0f).margin(3.0f).flexGrow(1.0f).alignSelf(Align.CENTER).overflowY(Overflow.AUTO));
 
-        LayoutConstraints bridged = legacyConfigured.layoutConstraints();
+        LayoutConstraints bridged = legacyConfigured.layoutStyle().toLegacyConstraints(LayoutConstraints.DEFAULT);
         expect(near(bridged.preferredWidth(), 90.0f) && near(bridged.preferredHeight(), 30.0f), "LayoutStyle pixel sizes should bridge into current LayoutConstraints");
         expect(near(bridged.minWidth(), 20.0f) && near(bridged.maxWidth(), 100.0f), "LayoutStyle pixel min/max values should bridge into current LayoutConstraints");
         expect(bridged.margin().equals(EdgeInsets.all(3.0f)) && near(bridged.grow(), 1.0f) && bridged.horizontalAlignment() == Alignment.CENTER && bridged.verticalAlignment() == Alignment.CENTER, "LayoutStyle margin, grow and alignSelf should bridge into current layout behavior");
         expect(legacyConfigured.layoutStyle().overflowY() == Overflow.AUTO, "LayoutStyle should retain overflow metadata from the full layout API");
 
         legacyConfigured.layout(style -> style.widthPercent(50.0f).overflowX(Overflow.HIDDEN));
-        expect(legacyConfigured.layoutStyle().width().equals(SizeValue.percent(50.0f)), "LayoutStyle should retain percent values for the future flex resolver");
-        expect(near(legacyConfigured.layoutConstraints().preferredWidth(), 90.0f), "Percent width should preserve current legacy width until legacy layout resolves percentages");
+        expect(legacyConfigured.layoutStyle().width().equals(SizeValue.percent(50.0f)), "LayoutStyle retains the current percent request");
+        expect(LayoutConstraints.isAuto(legacyConfigured.layoutStyle().toLegacyConstraints(LayoutConstraints.DEFAULT).preferredWidth()),
+                "A percent request cannot be projected to a fixed pixel width");
+        legacyConfigured.measure(new LayoutContext(160.0f, 100.0f));
+        expect(near(legacyConfigured.desiredSize().width(), 80.0f), "Percent width must replace the previous 90px request");
     }
 
     private void testPublicLayoutApiContracts() {
@@ -2109,7 +2155,7 @@ public final class BasicControlsSelfTest {
         mixedApi.layout(style -> style.flexGrow(2).flexShrink(1.0f).margin(3.0f).align(Alignment.CENTER, Alignment.END).minSize(30.0f, 12.0f));
 
         expect(mixedApi.layoutStyle().width().equals(SizeValue.percent(50.0f)) && mixedApi.layoutStyle().height().equals(SizeValue.px(24.0f)) && mixedApi.layoutStyle().padding().equals(EdgeInsets.all(7.0f)) && mixedApi.layoutStyle().overflowX() == Overflow.HIDDEN && mixedApi.layoutStyle().overflowY() == Overflow.HIDDEN, "Additional layout(style -> ...) updates should preserve unrelated legacy layout properties");
-        expect(near(mixedApi.layoutStyle().flexGrow(), 2.0f) && near(mixedApi.layoutStyle().flexShrink(), 1.0f) && mixedApi.layoutStyle().margin().equals(EdgeInsets.all(3.0f)) && mixedApi.layoutStyle().alignSelf() == Align.AUTO && mixedApi.layoutConstraints().horizontalAlignment() == Alignment.CENTER && mixedApi.layoutConstraints().verticalAlignment() == Alignment.END, "layout(style -> flex/margin/alignment(...)) should retain the compatibility projection");
+        expect(near(mixedApi.layoutStyle().flexGrow(), 2.0f) && near(mixedApi.layoutStyle().flexShrink(), 1.0f) && mixedApi.layoutStyle().margin().equals(EdgeInsets.all(3.0f)) && mixedApi.layoutStyle().alignSelf() == Align.AUTO && mixedApi.layoutStyle().horizontalAlignment() == Alignment.CENTER && mixedApi.layoutStyle().verticalAlignment() == Alignment.END, "layout(style -> flex/margin/alignment(...)) should retain the compatibility projection");
 
         mixedApi.layout(style -> style.size(90.0f, LayoutConstraints.AUTO));
         expect(mixedApi.layoutStyle().width().equals(SizeValue.px(90.0f)) && mixedApi.layoutStyle().height().isAuto() && mixedApi.layoutStyle().padding().equals(EdgeInsets.all(7.0f)) && mixedApi.layoutStyle().overflowX() == Overflow.HIDDEN, "layout(style -> size(...)) should intentionally replace size fields without resetting overflow metadata");
@@ -2682,41 +2728,48 @@ public final class BasicControlsSelfTest {
         expect(scissorStack.isEmpty(), "ScissorStack clear should remove all clip state");
     }
 
+    private static void advanceAnimation(Widget widget, int step, int quarters) {
+        // Keep every frame within the animation clock's 250 ms delta limit.
+        for (int i = 0; i < quarters; i++) {
+            widget.tick(new FrameContext(step * 4 + i, 0.25f, 0.0f, FramePhase.ANIMATION));
+        }
+    }
+
     private void testWidgetAnimationTransitions() {
         TransitionSpec linear = TransitionSpec.of(1.0f, AnimationEasing.LINEAR);
         Box box = new Box();
         box.opacity(0.20f).animateOpacity(1.0f, linear).animatePosition(30.0f, 12.0f, linear).animateScale(2.0f, 0.5f, linear);
 
-        box.tick(new FrameContext(1, 0.5f, 0.0f, FramePhase.ANIMATION));
+        advanceAnimation(box, 1, 2);
         expect(near(box.opacity(), 0.60f), "Widget opacity transition should interpolate with frame delta");
         expect(near(box.transform().position().x(), 15.0f) && near(box.transform().position().y(), 6.0f), "Widget position transition should interpolate transform position");
         expect(near(box.transform().scale().x(), 1.5f) && near(box.transform().scale().y(), 0.75f), "Widget scale transition should interpolate transform scale");
         expect(box.animationRunning(AnimatedProperty.OPACITY), "Widget transition should report running state before completion");
 
-        box.tick(new FrameContext(2, 0.5f, 0.0f, FramePhase.ANIMATION));
+        advanceAnimation(box, 2, 2);
         expect(near(box.opacity(), 1.0f) && !box.animationsRunning(), "Widget transitions should finish and clear running state");
 
 
         box.arrange(new MutableRect(10.0f, 20.0f, 100.0f, 40.0f));
         box.transformOrigin(TransformOrigin.CENTER).rotationDegrees(0.0f).animateRotation(90.0f, linear).animatePositionFrom(-10.0f, 5.0f, 10.0f, 15.0f, linear);
         expect(near(box.transform().pivot().x(), 50.0f) && near(box.transform().pivot().y(), 20.0f), "Named transform origin should resolve pivot from layout bounds");
-        box.tick(new FrameContext(3, 0.5f, 0.0f, FramePhase.ANIMATION));
+        advanceAnimation(box, 3, 2);
         expect(near(box.transform().rotationDegrees(), 45.0f) && near(box.transform().position().x(), 0.0f) && near(box.transform().position().y(), 10.0f), "Widget rotation and point-to-point position transitions should interpolate");
-        box.tick(new FrameContext(4, 0.5f, 0.0f, FramePhase.ANIMATION));
+        advanceAnimation(box, 4, 2);
         expect(near(box.transform().rotationDegrees(), 90.0f) && near(box.transform().position().x(), 10.0f) && near(box.transform().position().y(), 15.0f), "Widget rotation and point-to-point transitions should finish at target values");
 
         box.shake(6.0f, 0.0f, 1.0f, 1);
-        box.tick(new FrameContext(5, 0.25f, 0.0f, FramePhase.ANIMATION));
+        advanceAnimation(box, 5, 1);
         expect(Math.abs(box.transform().position().x() - 14.5f) < 0.001f, "Shake effect should add a decaying temporary transform offset");
-        box.tick(new FrameContext(6, 0.75f, 0.0f, FramePhase.ANIMATION));
+        advanceAnimation(box, 6, 3);
         expect(near(box.transform().position().x(), 10.0f) && !box.animationsRunning(), "Shake effect should restore base transform position when finished");
 
         box.background().set(0.0f, 0.0f, 0.0f, 1.0f);
         box.animateBackgroundColor(new MutableColor(1.0f, 0.5f, 0.25f, 0.5f), linear);
         box.animateRadius(8.0f, linear);
-        box.tick(new FrameContext(7, 0.5f, 0.0f, FramePhase.ANIMATION));
+        advanceAnimation(box, 7, 2);
         expect(near(box.background().r(), 0.5f) && near(box.background().g(), 0.25f) && near(box.background().b(), 0.125f) && near(box.background().a(), 0.75f) && near(box.radius(), 4.0f), "Widget color and generic parameter transitions should interpolate");
-        box.tick(new FrameContext(8, 0.5f, 0.0f, FramePhase.ANIMATION));
+        advanceAnimation(box, 8, 2);
         expect(near(box.background().r(), 1.0f) && near(box.radius(), 8.0f) && !box.animationsRunning(), "Widget color and generic parameter transitions should complete");
 
         SimpleTextureHandle firstTexture = new SimpleTextureHandle("test:first", 16, 16);
@@ -2724,11 +2777,11 @@ public final class BasicControlsSelfTest {
         TextureWidget textureWidget = new TextureWidget(firstTexture);
         textureWidget.arrange(new MutableRect(0.0f, 0.0f, 16.0f, 16.0f));
         textureWidget.animateTexture(secondTexture, linear);
-        textureWidget.tick(new FrameContext(9, 0.5f, 0.0f, FramePhase.ANIMATION));
+        advanceAnimation(textureWidget, 9, 2);
         DrawList textureFadeDrawList = new DrawList();
         textureWidget.render(new DefaultRenderContext(textureFadeDrawList));
         expect(textureFadeDrawList.commands().size() == 2, "TextureWidget crossfade should render old and new textures during transition");
-        textureWidget.tick(new FrameContext(10, 0.5f, 0.0f, FramePhase.ANIMATION));
+        advanceAnimation(textureWidget, 10, 2);
         DrawList textureDoneDrawList = new DrawList();
         textureWidget.render(new DefaultRenderContext(textureDoneDrawList));
         expect(textureDoneDrawList.commands().size() == 1 && textureWidget.texture() == secondTexture, "TextureWidget crossfade should render only the new texture after completion");
@@ -2757,23 +2810,23 @@ public final class BasicControlsSelfTest {
 
         Box looping = new Box();
         looping.opacity(0.0f).animateOpacity(1.0f, TransitionSpec.of(1.0f, AnimationEasing.LINEAR).loop().yoyo());
-        looping.tick(new FrameContext(11, 0.5f, 0.0f, FramePhase.ANIMATION));
+        advanceAnimation(looping, 11, 2);
         expect(near(looping.opacity(), 0.5f) && looping.animationRunning(AnimatedProperty.OPACITY), "Infinite yoyo transition should interpolate forward and keep running");
-        looping.tick(new FrameContext(12, 0.5f, 0.0f, FramePhase.ANIMATION));
+        advanceAnimation(looping, 12, 2);
         expect(near(looping.opacity(), 1.0f) && looping.animationRunning(AnimatedProperty.OPACITY), "Infinite yoyo transition should reach the target without finishing");
-        looping.tick(new FrameContext(13, 0.5f, 0.0f, FramePhase.ANIMATION));
+        advanceAnimation(looping, 13, 2);
         expect(near(looping.opacity(), 0.5f) && looping.animationRunning(AnimatedProperty.OPACITY), "Infinite yoyo transition should interpolate backward on the next cycle");
         looping.stopAnimation(AnimatedProperty.OPACITY);
         float stoppedOpacity = looping.opacity();
-        looping.tick(new FrameContext(14, 0.5f, 0.0f, FramePhase.ANIMATION));
+        advanceAnimation(looping, 14, 2);
         expect(near(looping.opacity(), stoppedOpacity) && !looping.animationRunning(AnimatedProperty.OPACITY), "stopAnimation should stop an infinite transition at its current value");
 
         Box finiteYoyo = new Box();
         finiteYoyo.opacity(0.0f).animateOpacity(1.0f, TransitionSpec.of(1.0f, AnimationEasing.LINEAR).repeat(1).yoyo());
-        finiteYoyo.tick(new FrameContext(15, 0.5f, 0.0f, FramePhase.ANIMATION));
-        finiteYoyo.tick(new FrameContext(16, 0.5f, 0.0f, FramePhase.ANIMATION));
-        finiteYoyo.tick(new FrameContext(17, 0.5f, 0.0f, FramePhase.ANIMATION));
-        finiteYoyo.tick(new FrameContext(18, 0.5f, 0.0f, FramePhase.ANIMATION));
+        advanceAnimation(finiteYoyo, 15, 2);
+        advanceAnimation(finiteYoyo, 16, 2);
+        advanceAnimation(finiteYoyo, 17, 2);
+        advanceAnimation(finiteYoyo, 18, 2);
         expect(near(finiteYoyo.opacity(), 0.0f) && !finiteYoyo.animationRunning(AnimatedProperty.OPACITY), "Finite yoyo repeat should finish at the original start value");
 
         Button button = new Button("Animated");
@@ -2911,6 +2964,7 @@ public final class BasicControlsSelfTest {
         itemTile.handle(new PointerPressedEvent(itemTile, itemX, itemY, itemTile.layoutBounds().width() * 0.5f, 19.0f, 0, PointerButton.PRIMARY));
         expect(itemPicker.selectedId().equals(diamondId) && itemPicker.selectedItem() == diamond && itemPicker.selectedStack().getItem() == diamond && itemPicker.selectedIndex() == 1 && itemPicker.selectedFilteredIndex() == 0 && itemPicker.selectedPreview().stack().getItem() == diamond && itemPicker.openButton().text().equals(diamondId.toString()) && !itemPicker.opened() && itemChanges.count == 1 && itemChanges.lastSelection.equals(java.util.List.of(1)), "MinecraftItemPickerWidget should map filtered grid selection back to the full item list");
 
+        float firstAnchorX = itemTooltipAnchor.layoutBounds().x();
         itemPicker.query("wrench");
         expect(itemPicker.selectedId().equals(diamondId) && itemPicker.selectedFilteredIndex() == -1 && itemPicker.resultGrid().itemCount() == 1, "MinecraftItemPickerWidget should preserve selected item when filters hide it");
 
@@ -2923,7 +2977,7 @@ public final class BasicControlsSelfTest {
         float thirdItemRootY = thirdItemTile.layoutBounds().y() + thirdItemTile.layoutBounds().height() * 0.5f;
         thirdItemTile.handle(new PointerMovedEvent(thirdItemTile, thirdItemRootX, thirdItemRootY, thirdItemTile.layoutBounds().width() * 0.5f, thirdItemTile.layoutBounds().height() * 0.5f, 0));
         Widget rightItemTooltipAnchor = itemPicker.idTooltip().anchor();
-        expect(rightItemTooltipAnchor != null && rightItemTooltipAnchor != thirdItemTile && rightItemTooltipAnchor.hovered() && rightItemTooltipAnchor.layoutBounds().x() > itemTooltipAnchor.layoutBounds().x() + 60.0f && itemPicker.idTooltip().text().equals(copperId.toString()), "SearchableGridPickerWidget should position tooltip anchor on the hovered virtual cell");
+        expect(rightItemTooltipAnchor != null && rightItemTooltipAnchor != thirdItemTile && rightItemTooltipAnchor.hovered() && rightItemTooltipAnchor.layoutBounds().x() > firstAnchorX + 60.0f && itemPicker.idTooltip().text().equals(copperId.toString()), "SearchableGridPickerWidget should position tooltip anchor on the hovered virtual cell");
         itemPicker.close();
 
         var stoneTexture = SceneXmlCompat.id("minecraft:textures/block/stone.png");
@@ -3296,6 +3350,7 @@ public final class BasicControlsSelfTest {
         DefaultUIContext dockContext = new DefaultUIContext();
         DockingRoot root = new DockingRoot();
         root.setUiContextInternal(dockContext);
+        root.tearOffOnDragOut(false); // Exercise dock preview before releasing the tab.
         Counter changes = new Counter();
         Counter drag = new Counter();
         Counter preview = new Counter();
@@ -3429,7 +3484,12 @@ public final class BasicControlsSelfTest {
         overflowRoot.arrange(new MutableRect(0.0f, 0.0f, 120.0f, 80.0f));
         DrawList overflowDrawList = new DrawList();
         overflowRoot.render(new DefaultRenderContext(overflowDrawList));
-        expect(countFillColor(overflowDrawList, 0.28f, 0.78f, 1.0f, 0.85f) >= 3, "DockingRoot tab overflow strategy should render an overflow button with indicator dots");
+        ColorView glyph = overflowRoot.theme().color(DockColor.OVERFLOW_GLYPH);
+        expect(overflowDrawList.commands().stream().anyMatch(command -> command.type() == DrawCommandType.PATH
+                        && !command.paint().isStroke() && near(command.paint().color().r(), glyph.r())
+                        && near(command.paint().color().g(), glyph.g()) && near(command.paint().color().b(), glyph.b())
+                        && near(command.bounds().width(), 8) && near(command.bounds().height(), 5)),
+                "DockingRoot should draw the themed overflow arrow");
 
         DockLayoutSnapshot workspaceSnapshot = workspace.manager().snapshot();
         String encodedSnapshot = DockLayoutSnapshotCodec.encode(workspaceSnapshot);
@@ -3465,22 +3525,30 @@ public final class BasicControlsSelfTest {
         DefaultUIContext uxContext = new DefaultUIContext();
         DockingRoot uxRoot = new DockingRoot();
         uxRoot.setUiContextInternal(uxContext);
+        uxRoot.tearOffOnDragOut(false);
         uxRoot.addDocument("ux-a", "UX A", testDockContent("UX A body")).addDocument("ux-b", "UX B", testDockContent("UX B body")).selectPane("ux-a");
         uxRoot.measure(new LayoutContext(240.0f, 100.0f));
         uxRoot.arrange(new MutableRect(0.0f, 0.0f, 240.0f, 100.0f));
-        uxContext.routedEvents().dispatch(new PointerMovedEvent(uxRoot, 8.0f, 6.0f, 8.0f, 6.0f, 0));
+        float hoverX = uxRoot.tabBounds("ux-b").x() + 8;
+        uxContext.routedEvents().dispatch(new PointerMovedEvent(uxRoot, hoverX, 6, hoverX, 6, 0));
         DrawList hoveredDrawList = new DrawList();
         uxRoot.render(new DefaultRenderContext(hoveredDrawList));
-        expect(countFillColor(hoveredDrawList, 0.18f, 0.24f, 0.34f, 0.96f) >= 1, "DockingRoot should highlight the hovered active tab");
+        ColorView hover = uxRoot.theme().color(DockColor.TAB_HOVER);
+        ColorView selected = uxRoot.theme().color(DockColor.TAB_SELECTED);
+        expect(hasFillColor(hoveredDrawList, hover.r(), hover.g(), hover.b(), hover.a())
+                        && hasFillColor(hoveredDrawList, selected.r(), selected.g(), selected.b(), selected.a()),
+                "DockingRoot should distinguish the hovered tab from the selected tab");
         uxContext.routedEvents().dispatch(new PointerPressedEvent(uxRoot, 8.0f, 6.0f, 8.0f, 6.0f, 0, PointerButton.PRIMARY));
         DrawList pressedDrawList = new DrawList();
         uxRoot.render(new DefaultRenderContext(pressedDrawList));
-        expect(countFillColor(pressedDrawList, 0.08f, 0.11f, 0.17f, 0.98f) >= 1, "DockingRoot should mark the pressed tab");
-        uxContext.routedEvents().dispatch(new PointerMovedEvent(uxRoot, 160.0f, 40.0f, 160.0f, 40.0f, 0));
+        ColorView pressed = uxRoot.theme().color(DockColor.TAB_PRESSED);
+        expect(hasFillColor(pressedDrawList, pressed.r(), pressed.g(), pressed.b(), pressed.a()), "DockingRoot should mark the pressed tab");
+        uxContext.routedEvents().dispatch(new PointerMovedEvent(uxRoot, 120, 50, 120, 50, 0));
         DrawList draggingDrawList = new DrawList();
         uxRoot.render(new DefaultRenderContext(draggingDrawList));
-        expect(countStrokeColor(draggingDrawList, 0.25f, 0.78f, 1.0f, 0.92f) >= 1 && uxRoot.dockDropPreview().valid() && uxRoot.dockDropPreview().sourcePaneId().equals("ux-a"), "DockingRoot should underline the dragged tab and expose a live drop preview");
-        uxContext.routedEvents().dispatch(new PointerReleasedEvent(uxRoot, 160.0f, 40.0f, 160.0f, 40.0f, 0, PointerButton.PRIMARY));
+        ColorView dragging = uxRoot.theme().color(DockColor.TAB_DRAG);
+        expect(countStrokeColor(draggingDrawList, dragging.r(), dragging.g(), dragging.b(), dragging.a()) >= 1 && uxRoot.dockDropPreview().valid() && uxRoot.dockDropPreview().sourcePaneId().equals("ux-a"), "DockingRoot should outline the dragged tab and expose a live drop preview");
+        uxContext.routedEvents().dispatch(new PointerReleasedEvent(uxRoot, 120, 50, 120, 50, 0, PointerButton.PRIMARY));
     }
 
     private void testNodeGraphPhaseOneContracts() {
@@ -3791,6 +3859,8 @@ public final class BasicControlsSelfTest {
         expect(list.selectedIndices().equals(java.util.List.of(2, 4)) && listSelectionChanges.count == 2, "VirtualListView should support multi-selection toggle and emit changes");
         expect(listSelectionChanges.lastSelection.equals(java.util.List.of(2, 4)), "VirtualListView selection event should expose new selection snapshot");
 
+        list.style(style -> style.put(StyleKeys.ACCENT_COLOR, WidgetState.SELECTED,
+                MutableColor.rgba(0.18f, 0.45f, 0.75f, 0.35f)));
         DrawList selectedListDrawList = new DrawList();
         list.render(new DefaultRenderContext(selectedListDrawList));
         expect(hasFillColor(selectedListDrawList, 0.18f, 0.45f, 0.75f, 0.35f), "VirtualListView should render selected row highlight");
@@ -3922,7 +3992,7 @@ public final class BasicControlsSelfTest {
             return "R" + row + "C" + column;
         });
         table.setUiContextInternal(uiContext);
-        table.arrange(new MutableRect(0.0f, 0.0f, 120.0f, 60.0f));
+        table.arrange(new MutableRect(0.0f, 0.0f, 124.0f, 60.0f));
 
         expect(table.contentWidth() == 110.0f && table.contentHeight() == 10_000.0f, "VirtualTableView should expose virtual content size");
         expect(table.firstVisibleRow() == 0 && table.lastVisibleRowExclusive() == 8, "VirtualTableView should track visible row range with overscan");
@@ -3939,7 +4009,7 @@ public final class BasicControlsSelfTest {
         expect(cellRequests.count <= table.realizedRowCount() * table.columns().size(), "VirtualTableView should request cell text only for rendered virtual rows");
 
         table.scrollTo(95.0f);
-        table.arrange(new MutableRect(0.0f, 0.0f, 120.0f, 60.0f));
+        table.arrange(new MutableRect(0.0f, 0.0f, 124.0f, 60.0f));
         expect(table.scrollY() == 95.0f, "VirtualTableView should keep explicit scroll offset");
         expect(table.firstVisibleRow() == 8 && table.lastVisibleRowExclusive() == 16, "VirtualTableView should shift visible rows with scroll");
         expect(table.realizedRange().equals(new VirtualRange(8, 16)), "VirtualTableView range should be sourced from shared virtualization core");
@@ -3994,7 +4064,10 @@ public final class BasicControlsSelfTest {
         expect(table.activeRow() == 3 && table.selectedRows().equals(java.util.List.of(1, 2, 3)), "VirtualTableView Shift+Down should extend row range selection");
 
         uiContext.routedEvents().dispatch(new KeyPressedEvent(table, KeyCodes.PAGE_DOWN, 0, 0));
-        expect(table.activeRow() == 6 && table.selectedRow() == 6 && table.scrollY() > 0.0f, "VirtualTableView PageDown should advance by visible body rows and reveal the active row");
+        expect(table.children().contains(table.horizontalScrollBar()) && near(table.maxScrollX(), 4.0f),
+                "Two columns totaling 110px should overflow a 106px viewport");
+        expect(table.activeRow() == 5 && table.selectedRow() == 5 && near(table.scrollY(), 38.0f),
+                "PageDown should advance by two full rows in the 22px body and reveal the active row");
 
         table.scrollTo(0.0f);
         uiContext.routedEvents().dispatch(new PointerPressedEvent(table, 65.0f, 25.0f, 65.0f, 25.0f, 0, PointerButton.PRIMARY));
@@ -4610,7 +4683,7 @@ public final class BasicControlsSelfTest {
 
     private void testTreeViewContracts() {
         TreeView tree = new TreeView();
-        tree.style(style -> style.put(StyleKeys.TREE_ROW_HEIGHT, 20.0f).put(StyleKeys.TREE_ROW_STYLE, TreeRowStyle.FULL_WIDTH).put(StyleKeys.TREE_DISCLOSURE_STYLE, TreeDisclosureStyle.TRIANGLE).put(StyleKeys.TREE_INDENT_WIDTH, 14.0f).put(StyleKeys.TREE_FOLDER_FILL_ENABLED, true));
+        tree.style(style -> style.put(StyleKeys.TREE_ROW_HEIGHT, 20.0f).put(StyleKeys.TREE_ROW_STYLE, TreeRowStyle.FULL_WIDTH).put(StyleKeys.TREE_DISCLOSURE_STYLE, TreeDisclosureStyle.CHEVRON).put(StyleKeys.TREE_INDENT_WIDTH, 14.0f).put(StyleKeys.TREE_FOLDER_FILL_ENABLED, true));
         TreeViewNode root = tree.addRoot("Root");
         TreeViewNode child = root.addChild("Child");
         TreeViewNode leaf = child.addChild("Leaf");
@@ -4804,7 +4877,10 @@ public final class BasicControlsSelfTest {
         DrawList toggleDrawList = new DrawList();
         toggle.render(new DefaultRenderContext(toggleDrawList));
         int toggleTextIndex = textCommandIndex(toggleDrawList, "Power", 0);
-        expect(toggleTextIndex < Integer.MAX_VALUE && near(toggleDrawList.commands().get(toggleTextIndex).bounds().y(), 5.0f), "Button text should be vertically centered in the control bounds");
+        expect(toggleTextIndex < Integer.MAX_VALUE, "Toggle should render its label");
+        var textBounds = toggleDrawList.commands().get(toggleTextIndex).bounds();
+        expect(textBounds.height() > 0 && near(textBounds.y() + textBounds.height() * 0.5f, 10.0f),
+                "Button text should be vertically centered in the control bounds");
 
         Button movedButton = new Button("Moved");
         movedButton.arrange(new MutableRect(0.0f, 0.0f, 72.0f, 20.0f));
@@ -4876,7 +4952,7 @@ public final class BasicControlsSelfTest {
         DrawList checkboxDrawList = new DrawList();
         checkbox.render(new DefaultRenderContext(checkboxDrawList));
         int checkboxTextIndex = textCommandIndex(checkboxDrawList, "Enabled", 0);
-        expect(checkboxTextIndex < Integer.MAX_VALUE && near(checkboxDrawList.commands().get(checkboxTextIndex).bounds().y(), 6.0f), "Checkbox label should be vertically centered against the check mark");
+        expectCenteredLabel(checkboxDrawList, checkboxTextIndex, DrawCommandType.ROUNDED_RECT);
 
         Checkbox leftLabelCheckbox = new Checkbox("Left").labelLeft(true);
         leftLabelCheckbox.setUiContextInternal(uiContext);
@@ -4913,6 +4989,7 @@ public final class BasicControlsSelfTest {
         expect(triStateCheckbox.state() == CheckboxState.CHECKED && triStateCheckbox.checked(), "Tri-state Checkbox first click should move unchecked -> checked");
         triStateCheckbox.click();
         expect(triStateCheckbox.state() == CheckboxState.INDETERMINATE && triStateCheckbox.indeterminate() && !triStateCheckbox.checked(), "Tri-state Checkbox second click should move checked -> indeterminate");
+        triStateCheckbox.tick(new FrameContext(7L, 0.20f, 0.0f, FramePhase.ANIMATION));
         DrawList indeterminateDrawList = new DrawList();
         triStateCheckbox.render(new DefaultRenderContext(indeterminateDrawList));
         expect(countCommands(indeterminateDrawList, DrawCommandType.RECT) >= 1, "Indeterminate Checkbox should render a dash through checkbox renderer state");
@@ -4931,7 +5008,8 @@ public final class BasicControlsSelfTest {
         DrawList radioDrawList = new DrawList();
         compact.render(new DefaultRenderContext(radioDrawList));
         int radioTextIndex = textCommandIndex(radioDrawList, "Compact", 0);
-        expect(radioTextIndex < Integer.MAX_VALUE && near(radioDrawList.commands().get(radioTextIndex).bounds().y(), 6.0f) && countCommands(radioDrawList, DrawCommandType.CIRCLE) == 2, "Selected RadioButton should render its label, ring and inner dot");
+        expectCenteredLabel(radioDrawList, radioTextIndex, DrawCommandType.CIRCLE);
+        expect(countCommands(radioDrawList, DrawCommandType.CIRCLE) == 2, "Selected RadioButton should render its label, ring and inner dot");
 
         RadioButton leftLabelRadio = new RadioButton("Left", "left").labelLeft(true);
         leftLabelRadio.setUiContextInternal(uiContext);

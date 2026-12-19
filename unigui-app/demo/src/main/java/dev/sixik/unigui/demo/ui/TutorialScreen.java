@@ -9,7 +9,6 @@ import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.layout.Overflow;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.render.UiRenderPolicy;
 import dev.sixik.unigui.api.screen.UniScreen;
 import dev.sixik.unigui.api.text.TextOverflowMode;
@@ -465,27 +464,21 @@ public final class TutorialScreen {
         }
 
         @Override
-        public void render(RenderContext context) {
-            pushOpacity(context);
-            try {
-                DrawScope draw = new DrawScope(context, transform(), layoutBounds());
-                float x = layoutBounds().x();
-                float y = layoutBounds().y();
-                float w = layoutBounds().width();
-                float h = layoutBounds().height();
-                draw.addRectFilled(x, y, w, h, 8.0f, MutableColor.rgba(0.018f, 0.024f, 0.035f, 1.0f));
-                draw.addRect(x, y, w, h, 8.0f, BORDER, 1.0f);
-                draw.addText("PREVIEW", x + 14.0f, y + 12.0f, 90.0f, 22.0f, MUTED);
-                switch (kind) {
-                    case OVERVIEW -> renderOverview(draw, x, y, w, h);
-                    case QUESTS -> renderQuests(draw, x, y, w, h);
-                    case TERMINAL -> renderTerminal(draw, x, y, w, h);
-                    case SOLAR -> renderSolar(draw, x, y, w, h);
-                    case MAP -> renderMap(draw, x, y, w, h);
-                    case MINIGAMES -> renderMinigames(draw, x, y, w, h);
-                }
-            } finally {
-                popOpacity(context);
+        protected void paintContent(DrawScope draw) {
+            float x = layoutBounds().x();
+            float y = layoutBounds().y();
+            float w = layoutBounds().width();
+            float h = layoutBounds().height();
+            draw.addRectFilled(x, y, w, h, 8.0f, MutableColor.rgba(0.018f, 0.024f, 0.035f, 1.0f));
+            draw.addRect(x, y, w, h, 8.0f, BORDER, 1.0f);
+            draw.addText("PREVIEW", x + 14.0f, y + 12.0f, 90.0f, 22.0f, MUTED);
+            switch (kind) {
+                case OVERVIEW -> renderOverview(draw, x, y, w, h);
+                case QUESTS -> renderQuests(draw, x, y, w, h);
+                case TERMINAL -> renderTerminal(draw, x, y, w, h);
+                case SOLAR -> renderSolar(draw, x, y, w, h);
+                case MAP -> renderMap(draw, x, y, w, h);
+                case MINIGAMES -> renderMinigames(draw, x, y, w, h);
             }
         }
 

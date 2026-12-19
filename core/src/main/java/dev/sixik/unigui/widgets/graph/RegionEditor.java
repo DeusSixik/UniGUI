@@ -251,14 +251,14 @@ public class RegionEditor extends Box implements OverlayHostAware, OverlayDismis
     @Override
     public void arrangeInHost(RectView hostBounds) {
         if (!open || visibility() == Visibility.COLLAPSED) {
-            mutableLayoutBounds().set(hostBounds.x(), hostBounds.y(), 0.0f, 0.0f);
+            commitLayoutBounds(hostBounds.x(), hostBounds.y(), 0.0f, 0.0f);
             return;
         }
         float width = desiredSize().width();
         float height = desiredSize().height();
         float placedX = Math.max(hostBounds.x(), Math.min(x, hostBounds.x() + Math.max(0.0f, hostBounds.width() - width)));
         float placedY = Math.max(hostBounds.y(), Math.min(y, hostBounds.y() + Math.max(0.0f, hostBounds.height() - height)));
-        mutableLayoutBounds().set(placedX, placedY, width, height);
+        commitLayoutBounds(placedX, placedY, width, height);
         column.arrange(new MutableRect(
                 placedX + padding.left(),
                 placedY + padding.top(),

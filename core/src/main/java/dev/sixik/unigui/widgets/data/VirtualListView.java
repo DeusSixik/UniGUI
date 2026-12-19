@@ -5,6 +5,7 @@ import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.UIContext;
 import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.event.*;
+import dev.sixik.unigui.api.input.HitTestChildren;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.KeyModifiers;
 import dev.sixik.unigui.api.input.PointerButton;
@@ -29,6 +30,7 @@ import dev.sixik.unigui.api.virtualization.VirtualRange;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.api.widget.render.WidgetRender;
+import dev.sixik.unigui.impl.widget.ChildSlot;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.containers.StackPanel;
 import dev.sixik.unigui.widgets.core.Orientation;
@@ -36,6 +38,7 @@ import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.interaction.ScrollBar;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
+
 import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -123,7 +126,7 @@ import java.util.function.IntFunction;
                                 .columnGap(8.0f)
                                 .rowGap(12.0f));
                         """))
-public class VirtualListView extends WidgetBase {
+public class VirtualListView extends WidgetBase implements HitTestChildren {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.VIRTUAL_LIST_VIEW;
     private static final float SCROLLBAR_WIDTH = ScrollBar.DEFAULT_SIZE;
     private static final float SCROLLBAR_GAP = ScrollBar.DEFAULT_GAP;
@@ -141,7 +144,8 @@ public class VirtualListView extends WidgetBase {
     private boolean childrenViewDirty = true;
     private boolean childrenViewIncludesVerticalScrollBar;
     private IntFunction<? extends Widget> itemFactory = index -> new Label(String.valueOf(index));
-    private RenderPhase renderPhase = RenderPhase.BACKGROUND;
+    private WidgetRender backgroundRenderer;
+    private WidgetRender foregroundRenderer;
     private int gridColumns = 1;
     private int activeIndex = -1;
     private int pendingActiveIndex = -1;
@@ -155,13 +159,6 @@ public class VirtualListView extends WidgetBase {
         focusable(true);
         verticalScrollBar.setParentInternal(this);
         verticalScrollBar.onValueChanged(event -> scrollTo(event.newValue()));
-    }
-
-    private static void detachItem(Widget item) {
-        if (item instanceof WidgetBase base) {
-            base.setParentInternal(null);
-            base.setUiContextInternal(null);
-        }
     }
 
     private static float sanitizePositive(Float value, float fallback) {
@@ -292,18 +289,12 @@ public class VirtualListView extends WidgetBase {
         List<Integer> oldSelection = selection.selectedIndices();
         this.itemCount = normalizedCount;
         syncVirtualizerConfiguration();
-        if (pendingActiveIndex >= 0) {
-            activeIndex = clampIndexOrNone(pendingActiveIndex);
-            if (activeIndex >= 0) {
-                pendingActiveIndex = -1;
-            }
-        } else {
-            activeIndex = clampIndexOrNone(activeIndex);
-        }
+        activeIndex = clampIndexOrNone(pendingActiveIndex >= 0 ? pendingActiveIndex : activeIndex);
         pruneRealized();
         pruneRecycled();
         emitSelectionChangeIfChanged(oldSelection, selection.retainWithin(this.itemCount));
-        scrollTo(virtualizer.scrollOffset());
+        updateScrollOffset(virtualizer.scrollOffset());
+        if (pendingActiveIndex >= 0 && activeIndex >= 0) ensureActiveVisible();
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
     }
@@ -350,10 +341,15 @@ public class VirtualListView extends WidgetBase {
 
     private int calculateGridColumns() {
         EdgeInsets padding = effectivePadding();
-        float width = Math.max(0.0f, layoutBounds().width() - padding.horizontal()
-                - (virtualizer.maxScrollOffset() > 0.0f ? SCROLLBAR_WIDTH + SCROLLBAR_GAP : 0.0f));
+        float width = Math.max(0.0f, layoutBounds().width() - padding.horizontal());
+        float height = Math.max(0.0f, layoutBounds().height() - padding.vertical());
         float gap = effectiveColumnGap();
-        return Math.max(1, (int) Math.floor((width + gap) / (gridCellWidth() + gap)));
+        float stride = gridCellWidth() + gap;
+        int columns = Math.max(1, (int) Math.floor((width + gap) / stride));
+        int rows = itemCount == 0 ? 0 : (itemCount - 1) / columns + 1;
+        float rowGap = effectiveRowGap();
+        if (rows * (gridCellHeight() + rowGap) - rowGap <= height) return columns;
+        return Math.max(1, (int) Math.floor((width - SCROLLBAR_WIDTH - SCROLLBAR_GAP + gap) / stride));
     }
 
     public float itemHeight() {
@@ -528,7 +524,10 @@ public class VirtualListView extends WidgetBase {
             pendingActiveIndex = -1;
         }
         int normalized = clampIndexOrNone(index);
-        if (activeIndex == normalized) return this;
+        if (activeIndex == normalized) {
+            ensureActiveVisible();
+            return this;
+        }
         activeIndex = normalized;
         ensureActiveVisible();
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
@@ -539,6 +538,7 @@ public class VirtualListView extends WidgetBase {
             summary = "Selects an index and makes it active for navigation.")
     public VirtualListView selectIndex(int index) {
         List<Integer> oldSelection = selection.selectedIndices();
+        pendingActiveIndex = -1;
         activeIndex = clampIndexOrNone(index);
         emitSelectionChangeIfChanged(oldSelection, selection.select(index));
         ensureActiveVisible();
@@ -574,24 +574,36 @@ public class VirtualListView extends WidgetBase {
         return verticalScrollBar;
     }
 
-    /**
-     * Возвращает фазу текущего render-прохода.
-     *
-     * <p>Поле обновляется самим виджетом перед каждым обращением к renderer'у и
-     * позволяет единому {@code WidgetRender} рисовать фазо-зависимый контент
-     * ({@code BACKGROUND} под дочерними виджетами, {@code FOREGROUND} над ними).</p>
-     */
-    public RenderPhase renderPhase() {
-        return renderPhase;
+    /** Overrides selection painting below the realized rows, inside the viewport. */
+    public VirtualListView backgroundRenderer(WidgetRender renderer) {
+        if (backgroundRenderer != renderer) {
+            backgroundRenderer = renderer;
+            invalidate(InvalidationFlags.VISUAL);
+        }
+        return this;
+    }
+
+    /** Overrides focus painting above the realized rows, inside the viewport. */
+    public VirtualListView foregroundRenderer(WidgetRender renderer) {
+        if (foregroundRenderer != renderer) {
+            foregroundRenderer = renderer;
+            invalidate(InvalidationFlags.VISUAL);
+        }
+        return this;
     }
 
     @AiDoc(section = "Scrolling & Position", sectionOrder = 30, order = 20,
             summary = "Sets vertical scroll offset, clamped to the available range.")
     public VirtualListView scrollTo(float y) {
+        if (activeIndex >= 0) pendingActiveIndex = -1;
+        return updateScrollOffset(y);
+    }
+
+    private VirtualListView updateScrollOffset(float y) {
         syncVirtualizerConfiguration();
         updateVirtualizerViewport();
         float before = virtualizer.scrollOffset();
-        virtualizer.scrollOffset(y);
+        virtualizer.scrollOffset(Math.min(y, maxScrollY()));
         if (before == virtualizer.scrollOffset()) return this;
         syncScrollBar();
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
@@ -612,7 +624,7 @@ public class VirtualListView extends WidgetBase {
         verticalScrollBar.setParentInternal(this);
         verticalScrollBar.setUiContextInternal(uiContext);
         for (Widget item : realized.values()) {
-            attachItem(item);
+            if (item instanceof WidgetBase base) base.setUiContextInternal(uiContext);
         }
     }
 
@@ -662,7 +674,8 @@ public class VirtualListView extends WidgetBase {
         if (visibility() == Visibility.COLLAPSED) return;
         syncVirtualizerConfiguration();
         updateVirtualizerViewport();
-        virtualizer.scrollOffset(virtualizer.scrollOffset());
+        virtualizer.scrollOffset(Math.min(virtualizer.scrollOffset(), maxScrollY()));
+        if (pendingActiveIndex >= 0 && activeIndex >= 0) ensureActiveVisible();
         updateRealizedWindow();
         arrangeItems();
         arrangeScrollBar();
@@ -683,45 +696,45 @@ public class VirtualListView extends WidgetBase {
     }
 
     @Override
-    public void render(RenderContext context) {
-        if (visibility() != Visibility.VISIBLE) return;
-        pushOpacity(context);
+    public List<Widget> hitTestChildren(float x, float y) {
+        EdgeInsets padding = effectivePadding();
+        float start = layoutBounds().x() + padding.left();
+        if (x >= start && x < start + viewportWidth()
+                && y >= layoutBounds().y() + padding.top()
+                && y < layoutBounds().y() + layoutBounds().height() - padding.bottom()) return children();
+        return hasVerticalScrollBar() ? List.of(verticalScrollBar) : List.of();
+    }
+
+    @Override
+    protected void paintChildren(DrawScope draw, boolean custom) {
+        RenderContext context = draw.context();
+        EdgeInsets padding = effectivePadding();
+        draw.pushClip(layoutBounds().x() + padding.left(), layoutBounds().y() + padding.top(),
+                viewportWidth(), Math.max(0.0f, layoutBounds().height() - padding.vertical()));
         try {
-            WidgetRender custom = customRender();
-            DrawScope draw = new DrawScope(context, transform(), layoutBounds());
-            EdgeInsets padding = effectivePadding();
-            draw.pushClip(layoutBounds().x() + padding.left(), layoutBounds().y() + padding.top(),
-                    viewportWidth(), Math.max(0.0f, layoutBounds().height() - padding.vertical()));
-            renderPhase = RenderPhase.BACKGROUND;
-            if (custom != null) {
-                custom.render(draw, this);
-            } else {
-                renderPhaseVisual(draw, RenderPhase.BACKGROUND);
-            }
+            if (backgroundRenderer != null) backgroundRenderer.render(draw, this);
+            else if (!custom) paintRowHighlights(draw, false);
+
             context.pushTextPixelSnap(false);
             try {
-                for (Widget item : realizedWidgetSnapshot()) {
-                    renderChildWithInheritedTransform(context, item);
-                }
+                for (Widget item : realizedWidgetSnapshot()) renderChildWithInheritedTransform(context, item);
             } finally {
                 context.popTextPixelSnap();
             }
-            renderPhase = RenderPhase.FOREGROUND;
-            if (custom != null) {
-                custom.render(draw, this);
-            } else {
-                renderPhaseVisual(draw, RenderPhase.FOREGROUND);
-            }
-            draw.popClip();
-            if (hasVerticalScrollBar()) {
-                renderChildWithInheritedTransform(context, verticalScrollBar);
-            }
+
+            if (foregroundRenderer != null) foregroundRenderer.render(draw, this);
+            else if (!custom) paintRowHighlights(draw, true);
         } finally {
-            popOpacity(context);
+            draw.popClip();
         }
     }
 
-    private void renderPhaseVisual(DrawScope draw, RenderPhase phase) {
+    @Override
+    protected void paintForeground(DrawScope draw, boolean custom) {
+        if (hasVerticalScrollBar()) renderChildWithInheritedTransform(draw.context(), verticalScrollBar);
+    }
+
+    private void paintRowHighlights(DrawScope draw, boolean foreground) {
         ensureRealizedSnapshot();
         boolean focused = isFocused();
         for (int i = 0; i < realizedWidgetSnapshot.length; i++) {
@@ -730,15 +743,19 @@ public class VirtualListView extends WidgetBase {
             if (item.visibility() != Visibility.VISIBLE) continue;
             boolean selected = selection.isSelected(index);
             boolean active = index == activeIndex;
-            if (phase == RenderPhase.BACKGROUND && selected) {
+            WidgetState state = enabled() && item.enabled() ? WidgetState.NORMAL : WidgetState.DISABLED;
+            if (selected) state = state.and(WidgetState.SELECTED);
+            if (item.hovered()) state = state.and(WidgetState.HOVERED);
+            if (focused && active) state = state.and(WidgetState.FOCUSED);
+            if (!foreground && selected) {
                 ColorView selectedColor = styleValue(
-                        StyleKeys.ACCENT_COLOR, WidgetState.CHECKED, SELECTED_ROW_COLOR);
+                        StyleKeys.ACCENT_COLOR, state, SELECTED_ROW_COLOR);
                 draw.rect(item.layoutBounds().x(), item.layoutBounds().y(),
                         item.layoutBounds().width(), item.layoutBounds().height(),
                         Paint.fill(selectedColor));
-            } else if (phase == RenderPhase.FOREGROUND && focused && active) {
+            } else if (foreground && focused && active) {
                 ColorView activeColor = styleValue(
-                        StyleKeys.FOCUS_RING_COLOR, WidgetState.FOCUSED, ACTIVE_ROW_COLOR);
+                        StyleKeys.FOCUS_RING_COLOR, state, ACTIVE_ROW_COLOR);
                 draw.rect(item.layoutBounds().x(), item.layoutBounds().y(),
                         item.layoutBounds().width(), item.layoutBounds().height(),
                         Paint.stroke(activeColor, 1.0f));
@@ -749,7 +766,7 @@ public class VirtualListView extends WidgetBase {
     @Override
     public void handle(Event event) {
         super.handle(event);
-        if (event.isCancelled()) return;
+        if (event.isCancelled() || !enabled() || !visible()) return;
         if (event instanceof ScrollEvent scroll && scroll.phase() != EventPhase.CAPTURE) {
             float before = virtualizer.scrollOffset();
             scrollBy(-scroll.deltaY() * scrollStep());
@@ -772,6 +789,7 @@ public class VirtualListView extends WidgetBase {
             int index = indexAt(localX(pointer), localY(pointer));
             if (index >= 0) {
                 requestFocus();
+                pendingActiveIndex = -1;
                 activeIndex = index;
                 selectFromPointer(index, 0);
                 event.cancel();
@@ -782,6 +800,8 @@ public class VirtualListView extends WidgetBase {
     @Override
     public void dispose() {
         clearRealized();
+        ChildSlot.detach(verticalScrollBar);
+        verticalScrollBar.dispose();
         super.dispose();
     }
 
@@ -792,17 +812,15 @@ public class VirtualListView extends WidgetBase {
         int last = viewMode() == ViewMode.GRID
                 ? Math.min(itemCount, range.lastIndexExclusive() * gridColumns)
                 : range.lastIndexExclusive();
-        boolean changed = false;
-
         ObjectIterator<Int2ObjectMap.Entry<Widget>> iterator = realized.int2ObjectEntrySet().iterator();
         while (iterator.hasNext()) {
             Int2ObjectMap.Entry<Widget> entry = iterator.next();
             int index = entry.getIntKey();
             if (index < first || index >= last) {
-                detachItem(entry.getValue());
+                ChildSlot.detach(entry.getValue());
                 recycleItem(index, entry.getValue());
                 iterator.remove();
-                changed = true;
+                markRealizedSnapshotDirty();
             }
         }
 
@@ -810,33 +828,32 @@ public class VirtualListView extends WidgetBase {
             if (!realized.containsKey(index)) {
                 Widget item = realizeItem(index);
                 // Замер списка уже прошёл: без своего замера элемент разложился бы с нулевым размером.
-                if (measuredWith != null) item.measure(measuredWith);
+                try {
+                    if (measuredWith != null) item.measure(measuredWith);
+                } catch (RuntimeException | Error failure) {
+                    ChildSlot.detach(item);
+                    item.dispose();
+                    throw failure;
+                }
                 realized.put(index, item);
-                changed = true;
+                markRealizedSnapshotDirty();
             }
-        }
-
-        if (changed) {
-            markRealizedSnapshotDirty();
         }
     }
 
     private Widget realizeItem(int index) {
         Widget item = recycled.remove(index);
-        if (item != null) {
-            attachItem(item);
-            return item;
-        }
-        return createItem(index);
+        if (item == null || item.parent() != null) item = itemFactory.apply(index);
+        if (item == null) item = new Label(String.valueOf(index));
+        if (item.parent() != null) throw new IllegalArgumentException("Row factory returned an attached widget for index " + index);
+        ChildSlot.validate(this, item);
+        ChildSlot.attach(this, item);
+        return item;
     }
 
-    private Widget createItem(int index) {
-        Widget item = itemFactory.apply(index);
-        if (item == null) {
-            item = new Label(String.valueOf(index));
-        }
-        attachItem(item);
-        return item;
+    private static void disposeRecycled(Widget row) {
+        // An offscreen row may have joined another container since it was detached.
+        if (row.parent() == null) row.dispose();
     }
 
     private void recycleItem(int index, Widget item) {
@@ -846,7 +863,7 @@ public class VirtualListView extends WidgetBase {
         }
         Widget previous = recycled.put(index, item);
         if (previous != null && previous != item) {
-            previous.dispose();
+            disposeRecycled(previous);
         }
         trimRecycled();
     }
@@ -908,7 +925,7 @@ public class VirtualListView extends WidgetBase {
         while (iterator.hasNext()) {
             Int2ObjectMap.Entry<Widget> entry = iterator.next();
             if (entry.getIntKey() >= itemCount) {
-                detachItem(entry.getValue());
+                ChildSlot.detach(entry.getValue());
                 entry.getValue().dispose();
                 iterator.remove();
                 changed = true;
@@ -924,7 +941,7 @@ public class VirtualListView extends WidgetBase {
         while (iterator.hasNext()) {
             Int2ObjectMap.Entry<Widget> entry = iterator.next();
             if (entry.getIntKey() >= itemCount) {
-                entry.getValue().dispose();
+                disposeRecycled(entry.getValue());
                 iterator.remove();
             }
         }
@@ -940,14 +957,14 @@ public class VirtualListView extends WidgetBase {
         ObjectIterator<Int2ObjectMap.Entry<Widget>> iterator = recycled.int2ObjectEntrySet().iterator();
         while (recycled.size() > cacheSize && iterator.hasNext()) {
             Int2ObjectMap.Entry<Widget> entry = iterator.next();
-            entry.getValue().dispose();
+            disposeRecycled(entry.getValue());
             iterator.remove();
         }
     }
 
     private void clearRealized() {
         for (Widget item : realized.values()) {
-            detachItem(item);
+            ChildSlot.detach(item);
             item.dispose();
         }
         realized.clear();
@@ -957,7 +974,7 @@ public class VirtualListView extends WidgetBase {
 
     private void clearRecycled() {
         for (Widget item : recycled.values()) {
-            item.dispose();
+            disposeRecycled(item);
         }
         recycled.clear();
     }
@@ -990,13 +1007,6 @@ public class VirtualListView extends WidgetBase {
     private void markRealizedSnapshotDirty() {
         realizedSnapshotDirty = true;
         childrenViewDirty = true;
-    }
-
-    private void attachItem(Widget item) {
-        if (item instanceof WidgetBase base) {
-            base.setParentInternal(this);
-            base.setUiContextInternal(uiContext());
-        }
     }
 
     private void updateVirtualizerViewport() {
@@ -1112,17 +1122,24 @@ public class VirtualListView extends WidgetBase {
 
     private void ensureActiveVisible() {
         if (activeIndex < 0) return;
+        // XAML assigns activeIndex before itemCount, viewMode and the first usable viewport.
+        float height = layoutBounds().height() - effectivePadding().vertical();
+        if (height <= 0) {
+            pendingActiveIndex = activeIndex;
+            return;
+        }
+        pendingActiveIndex = -1;
+        syncVirtualizerConfiguration();
         updateVirtualizerViewport();
         int row = viewMode() == ViewMode.GRID ? activeIndex / gridColumns : activeIndex;
         float itemTop = row * rowExtent();
         float itemBottom = itemTop + rowExtent() - effectiveRowGap();
         float viewportTop = virtualizer.scrollOffset();
-        float viewportBottom = viewportTop + Math.max(0.0f,
-                layoutBounds().height() - effectivePadding().vertical());
+        float viewportBottom = viewportTop + height;
         if (itemTop < viewportTop) {
             scrollTo(itemTop);
         } else if (itemBottom > viewportBottom) {
-            scrollTo(itemBottom - Math.max(0.0f, layoutBounds().height() - effectivePadding().vertical()));
+            scrollTo(itemBottom - height);
         }
     }
 
@@ -1151,10 +1168,5 @@ public class VirtualListView extends WidgetBase {
     public enum ViewMode {
         GRID,
         LIST
-    }
-
-    public enum RenderPhase {
-        BACKGROUND,
-        FOREGROUND
     }
 }

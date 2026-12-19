@@ -325,11 +325,8 @@ public final class PackLibrary {
         }
         for (Candidate candidate : chosen.values()) {
             PackInstallation installation = candidate.pack().install();
-            result.installations.add(installation);
+            result.installations.add(new Layer(candidate.source(), installation));
             result.packs.add(candidate.pack().manifest().id());
-            for (String problem : installation.problems()) {
-                result.problems.add(candidate.source() + ": " + problem);
-            }
         }
         return result;
     }
@@ -401,7 +398,7 @@ public final class PackLibrary {
      * Результат установки всех паков библиотеки.
      */
     public static final class Installed implements AutoCloseable {
-        private final List<PackInstallation> installations = new ArrayList<>();
+        private final List<Layer> installations = new ArrayList<>();
         private final List<String> packs = new ArrayList<>();
         private final List<String> problems = new ArrayList<>();
 
@@ -413,25 +410,39 @@ public final class PackLibrary {
         }
 
         /**
-         * @return проблемы: битые файлы, замены паков, ошибки документов внутри паков
+         * @return проблемы чтения и выбора паков и актуальные ошибки их документов
          */
         public List<String> problems() {
-            return List.copyOf(problems);
+            List<String> result = new ArrayList<>(problems);
+            collectInstallationProblems(result);
+            return List.copyOf(result);
+        }
+
+        private void collectInstallationProblems(List<String> result) {
+            for (Layer layer : installations) {
+                for (String problem : layer.installation().problems()) {
+                    result.add(layer.source() + ": " + problem);
+                }
+            }
         }
 
         /**
          * @return {@code true}, если проблем нет
          */
         public boolean clean() {
-            return problems.isEmpty();
+            return problems.isEmpty() && installations.stream().allMatch(layer -> layer.installation().clean());
         }
 
         @Override
         public void close() {
-            for (int i = installations.size() - 1; i >= 0; i--) installations.get(i).close();
+            collectInstallationProblems(problems);
+            for (int i = installations.size() - 1; i >= 0; i--) installations.get(i).installation().close();
             installations.clear();
             packs.clear();
         }
+    }
+
+    private record Layer(String source, PackInstallation installation) {
     }
 
     private record Candidate(AssetPack pack, String source) {

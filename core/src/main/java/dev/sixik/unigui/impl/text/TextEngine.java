@@ -177,7 +177,9 @@ public final class TextEngine {
         float maximum = 0.0f;
         float current = 0.0f;
         int glyphsInLine = 0;
-        for (RichTextSpan span : text.spans()) {
+        List<RichTextSpan> spans = text.spans();
+        for (int spanIndex = 0; spanIndex < spans.size(); spanIndex++) {
+            RichTextSpan span = spans.get(spanIndex);
             if (span instanceof TextRun run) {
                 String value = run.text();
                 for (int index = 0; index < value.length(); ) {
@@ -246,7 +248,9 @@ public final class TextEngine {
         if (text == null || text.isEmpty()) return 0.0f;
         float total = 0.0f;
         float lineHeight = 0.0f;
-        for (RichTextSpan span : text.spans()) {
+        List<RichTextSpan> spans = text.spans();
+        for (int spanIndex = 0; spanIndex < spans.size(); spanIndex++) {
+            RichTextSpan span = spans.get(spanIndex);
             if (span instanceof TextRun run) {
                 FontFace face = run.font() == null ? defaultFace : run.font();
                 float runLineHeight = face == null
@@ -973,7 +977,7 @@ public final class TextEngine {
 
         private WidthCursor(RichText text, int startIndex, FontFace defaultFace) {
             this.text = text;
-            this.defaultFace = defaultFace == null ? Fonts.defaultFace() : defaultFace;
+            this.defaultFace = defaultFace;
             this.spanIndex = -1;
             advanceSpan();
             seek(startIndex);

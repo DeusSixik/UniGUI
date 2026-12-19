@@ -617,12 +617,9 @@ public class GraphView extends WidgetBase {
     }
 
     @Override
-    public void render(RenderContext context) {
-        if (visibility() != Visibility.VISIBLE) return;
+    protected void paintContent(DrawScope draw) {
         RectView bounds = layoutBounds();
         if (bounds.width() <= 0.0f || bounds.height() <= 0.0f) return;
-        DrawScope draw = new DrawScope(context, transform(), bounds);
-        if (renderCustomVisual(draw)) return;
         resolveStyle();
         PlotSupport.drawSurface(draw, bounds,
                 backgroundVisible ? background : null,

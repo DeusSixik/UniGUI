@@ -1,18 +1,24 @@
 package dev.sixik.unigui.widgets.containers;
 
+import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.core.UIContext;
 import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.layout.LayoutSize;
-import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
+import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.layout.engine.SplitLayoutAdapter;
+import dev.sixik.unigui.impl.widget.ChildSlot;
+import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
+
+import java.util.List;
 
 /**
  * Контейнер из двух областей с перетаскиваемым разделителем.
@@ -67,10 +73,11 @@ import dev.sixik.unigui.xaml.XamlWidget;
 @WikiLink(label = "DockPanel", target = "page:dock-panel")
 @WikiLink(label = "HBox", target = "page:hbox")
 @XamlWidget("SplitPanel")
-public class SplitPanel extends PanelWidget {
+public class SplitPanel extends WidgetBase {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.SPLIT_PANEL;
 
     private final Splitter splitter = new Splitter(this);
+    private List<Widget> parts = List.of(splitter);
     private Widget first;
     private Widget second;
     private Orientation orientation = Orientation.HORIZONTAL;
@@ -86,7 +93,7 @@ public class SplitPanel extends PanelWidget {
      * Создаёт пустую split-панель с внутренним splitter'ом.
      */
     public SplitPanel() {
-        super.addChild(splitter);
+        splitter.setParentInternal(this);
     }
 
     /**
@@ -97,6 +104,7 @@ public class SplitPanel extends PanelWidget {
      */
     public SplitPanel(Widget first, Widget second) {
         this();
+        if (first != null && first == second) throw new IllegalArgumentException("Split panes must be distinct");
         first(first);
         second(second);
     }
@@ -112,11 +120,6 @@ public class SplitPanel extends PanelWidget {
     private static float clamp01(float value) {
         if (!Float.isFinite(value)) return 0.5f;
         return Math.max(0.0f, Math.min(1.0f, value));
-    }
-
-    private static float clamp(float value, float min, float max) {
-        if (max < min) return min;
-        return Math.max(min, Math.min(max, value));
     }
 
     /**
@@ -138,16 +141,12 @@ public class SplitPanel extends PanelWidget {
     @WikiReturn("<key:widget.base.method.fluent.return>")
     @AiDoc(section = "Panes", sectionOrder = 10, order = 10, summary = "Sets widget in first slot (left or top).")
     public SplitPanel first(@WikiParameter(description = "<key:split.panel.param.first>") Widget first) {
-        if (this.first == first || first == splitter) return this;
-        if (this.first != null) {
-            super.removeChild(this.first);
-        }
+        if (this.first == first) return this;
+        if (first != null && first == second) throw new IllegalArgumentException("Split panes must be distinct");
+        ChildSlot.prepare(this, first);
+        Widget previous = this.first;
         this.first = first;
-        if (first != null) {
-            super.addChild(first);
-        }
-        ensureSplitterOnTop();
-        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
+        replacePane(previous, first);
         return this;
     }
 
@@ -170,16 +169,12 @@ public class SplitPanel extends PanelWidget {
     @WikiReturn("<key:widget.base.method.fluent.return>")
     @AiDoc(section = "Panes", sectionOrder = 10, order = 20, summary = "Sets widget in second slot (right or bottom).")
     public SplitPanel second(@WikiParameter(description = "<key:split.panel.param.second>") Widget second) {
-        if (this.second == second || second == splitter) return this;
-        if (this.second != null) {
-            super.removeChild(this.second);
-        }
+        if (this.second == second) return this;
+        if (second != null && second == first) throw new IllegalArgumentException("Split panes must be distinct");
+        ChildSlot.prepare(this, second);
+        Widget previous = this.second;
         this.second = second;
-        if (second != null) {
-            super.addChild(second);
-        }
-        ensureSplitterOnTop();
-        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
+        replacePane(previous, second);
         return this;
     }
 
@@ -346,49 +341,36 @@ public class SplitPanel extends PanelWidget {
         return splitter.dragging();
     }
 
-    /**
-     * Добавляет ребёнка в первый свободный пользовательский слот.
-     *
-     * <p>Первый вызов заполняет {@link #first(Widget)}, второй —
-     * {@link #second(Widget)}. Остальные вызовы игнорируются: split-панель
-     * намеренно поддерживает только два пользовательских слота.</p>
-     *
-     * @param child виджет для добавления; {@code null} игнорируется
-     */
+    private void replacePane(Widget previous, Widget next) {
+        if (first == null) parts = second == null ? List.of(splitter) : List.of(second, splitter);
+        else parts = second == null ? List.of(first, splitter) : List.of(first, second, splitter);
+        ChildSlot.detach(previous);
+        ChildSlot.attach(this, next);
+        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
+    }
+
     @Override
-    public void addChild(Widget child) {
-        if (child == null) return;
-        if (first == null) {
-            first(child);
-        } else if (second == null) {
-            second(child);
+    public List<Widget> children() {
+        return parts;
+    }
+
+    @Override
+    public void setUiContextInternal(UIContext context) {
+        super.setUiContextInternal(context);
+        for (Widget part : parts) {
+            if (part instanceof WidgetBase child) child.setUiContextInternal(context);
         }
     }
 
-    /**
-     * Удаляет ребёнка из первого или второго пользовательского слота.
-     *
-     * @param child виджет для удаления; splitter удалить через этот API нельзя
-     */
     @Override
-    public void removeChild(Widget child) {
-        if (child == null || child == splitter) return;
-        if (child == first) {
-            first(null);
-        } else if (child == second) {
-            second(null);
-        } else {
-            super.removeChild(child);
+    public void tick(FrameContext frame) {
+        if (visibility() != Visibility.VISIBLE) return;
+        super.tick(frame);
+        List<Widget> active = parts;
+        for (int i = 0; i < active.size(); i++) {
+            Widget part = active.get(i);
+            if (part.visibility() == Visibility.VISIBLE) part.tick(frame);
         }
-    }
-
-    /**
-     * Очищает только пользовательские слоты, оставляя внутренний splitter.
-     */
-    @Override
-    public void clearChildren() {
-        first(null);
-        second(null);
     }
 
     @Override
@@ -397,7 +379,6 @@ public class SplitPanel extends PanelWidget {
             setDesiredSize(LayoutSize.ZERO);
             return;
         }
-        applyQueuedMutations();
         float fallbackWidth = orientation == Orientation.HORIZONTAL ? 200.0f : 120.0f;
         float fallbackHeight = orientation == Orientation.HORIZONTAL ? 120.0f : 160.0f;
         float width = finiteOr(context == null ? Float.NaN : context.availableWidth(), fallbackWidth);
@@ -413,16 +394,15 @@ public class SplitPanel extends PanelWidget {
 
     @Override
     public void arrange(RectView bounds) {
-        mutableLayoutBounds().set(bounds);
+        super.arrange(bounds);
         if (visibility() == Visibility.COLLAPSED) return;
-        applyQueuedMutations();
         SplitLayoutAdapter.arrange(first, second, splitter, bounds, layoutScale,
                 orientation, splitRatio, splitterThickness, minFirstSize, minSecondSize);
     }
 
     @Override
-    protected void renderChildren(RenderContext context) {
-        applyQueuedMutations();
+    protected void paintChildren(DrawScope draw, boolean custom) {
+        RenderContext context = draw.context();
         renderChildWithInheritedTransform(context, first);
         renderChildWithInheritedTransform(context, second);
         renderChildWithInheritedTransform(context, splitter);
@@ -443,32 +423,13 @@ public class SplitPanel extends PanelWidget {
     @Override
     public void dispose() {
         splitter.cancelDrag();
-        super.dispose();
-    }
-
-    private void ensureSplitterOnTop() {
-        super.removeChild(splitter);
-        super.addChild(splitter);
-    }
-
-    private LayoutRects layoutRects(float x, float y, float width, float height) {
-        float available = Math.max(0.0f, (orientation == Orientation.HORIZONTAL ? width : height) - splitterThickness);
-        float firstSize = available * splitRatio;
-        firstSize = clamp(firstSize, Math.min(minFirstSize, available), Math.max(0.0f, available - minSecondSize));
-        float secondSize = Math.max(0.0f, available - firstSize);
-
-        if (orientation == Orientation.HORIZONTAL) {
-            return new LayoutRects(
-                    new MutableRect(x, y, firstSize, height),
-                    new MutableRect(x + firstSize, y, splitterThickness, height),
-                    new MutableRect(x + firstSize + splitterThickness, y, secondSize, height));
+        List<Widget> previous = parts;
+        parts = List.of();
+        first = second = null;
+        for (Widget part : previous) {
+            ChildSlot.detach(part);
+            part.dispose();
         }
-        return new LayoutRects(
-                new MutableRect(x, y, width, firstSize),
-                new MutableRect(x, y + firstSize, width, splitterThickness),
-                new MutableRect(x, y + firstSize + splitterThickness, width, secondSize));
-    }
-
-    private record LayoutRects(MutableRect first, MutableRect splitter, MutableRect second) {
+        super.dispose();
     }
 }

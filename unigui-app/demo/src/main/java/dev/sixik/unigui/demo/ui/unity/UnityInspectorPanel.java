@@ -1633,7 +1633,7 @@ public class UnityInspectorPanel extends LinearBox {
             float value = slider.value();
             restoreValues.add(() -> slider.value(value));
         } else {
-            if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+            if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
             for (Widget child : widget.children()) captureValues(child, restoreValues);
         }
     }

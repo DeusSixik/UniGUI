@@ -1,22 +1,25 @@
 package dev.sixik.unigui.api.widget.visual;
 
 import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.style.BoxStyle;
+import dev.sixik.unigui.api.style.StyleKey;
+import dev.sixik.unigui.api.style.StyleKeys;
+import dev.sixik.unigui.api.style.WidgetState;
+import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.MutableRect;
+import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.ImageFit;
 import dev.sixik.unigui.api.render.SliceBorders;
 import dev.sixik.unigui.api.render.TextureHandle;
 import dev.sixik.unigui.api.render.shaders.ShaderDrawOptions;
 import dev.sixik.unigui.api.render.shaders.ShaderHandle;
 import dev.sixik.unigui.api.render.shaders.ShaderUniforms;
+import dev.sixik.unigui.api.render.shaders.ShaderInputs;
 
 /**
- * Mutable widget surface: background (color / texture / shader) + border + corner radius.
- *
- * <p>A composable building block replacing visual inheritance from {@code Box}. {@code Box},
- * {@code Button}, {@code TextWidget}, and other controls own a {@code Surface} rather than
- * inheriting or duplicating its fields. A style can switch {@link BackgroundKind} without changing
- * the renderer — the same {@link dev.sixik.unigui.api.widget.render.WidgetRender} draws any kind.</p>
+ * Current surface values used for drawing. Local declarations survive theme changes
+ * and inline overrides in a separate immutable {@link BoxStyle}.
  */
 @AiDoc(
         summary = "Composable mutable visual surface holding background (color, texture, shader), border, and corner radius properties.",
@@ -50,44 +53,14 @@ public final class Surface {
     private SliceBorders sliceBorders = SliceBorders.ZERO;
     private ShaderHandle backgroundShader;
     private ShaderUniforms shaderUniforms;
+    private ShaderInputs shaderInputs = ShaderInputs.EMPTY;
     private ShaderDrawOptions shaderOptions;
     private BackgroundKind backgroundKind;
     private boolean backgroundVisible;
     private boolean borderVisible;
     private float borderWidth = 1.0f;
     private float radius;
-    /**
-     * Background was set by code or XML and must not be overwritten by the theme.
-     */
-    private boolean explicitBackground;
-    /**
-     * Background texture was set by user code and is protected from theme updates.
-     */
-    private boolean explicitBackgroundTexture;
-    /**
-     * Background texture tint was set by user code and is protected from theme updates.
-     */
-    private boolean explicitBackgroundTextureTint;
-    /**
-     * Texture fit mode was set by user code and is protected from theme updates.
-     */
-    private boolean explicitBackgroundTextureFit;
-    /**
-     * Background shader was set by user code and is protected from theme updates.
-     */
-    private boolean explicitBackgroundShader;
-    /**
-     * Background kind was set by user code and is protected from theme updates.
-     */
-    private boolean explicitBackgroundKind;
-    /**
-     * Border was set by code or XML and must not be overwritten by the theme.
-     */
-    private boolean explicitBorder;
-    /**
-     * Corner radius was set by code or XML and must not be overwritten by the theme.
-     */
-    private boolean explicitRadius;
+    private BoxStyle declarations = BoxStyle.EMPTY;
     private boolean updatingTheme;
 
     /**
@@ -99,16 +72,19 @@ public final class Surface {
         this.onChanged = onChanged == null ? () -> {
         } : onChanged;
         background.onChanged(() -> {
-            if (!updatingTheme) explicitBackground = true;
+            if (!updatingTheme) declare(StyleKeys.BACKGROUND_COLOR, background);
             fireChanged();
         });
         backgroundTextureTint.onChanged(() -> {
-            if (!updatingTheme) explicitBackgroundTextureTint = true;
+            if (!updatingTheme) declare(StyleKeys.BACKGROUND_TEXTURE_TINT, backgroundTextureTint);
             fireChanged();
         });
-        backgroundTextureSource.onChanged(this::fireChanged);
+        backgroundTextureSource.onChanged(() -> {
+            if (!updatingTheme) declare(StyleKeys.BACKGROUND_TEXTURE_SOURCE, backgroundTextureSource);
+            fireChanged();
+        });
         borderColor.onChanged(() -> {
-            if (!updatingTheme) explicitBorder = true;
+            if (!updatingTheme) declare(StyleKeys.BORDER_COLOR, borderColor);
             fireChanged();
         });
     }
@@ -124,58 +100,51 @@ public final class Surface {
         return background;
     }
 
-    /**
-     * Marks the background as explicitly set.
-     *
-     * <p>An explicit background is no longer overwritten by the theme.</p>
-     *
-     * @return this surface
-     */
-    public Surface explicitBackground() {
-        explicitBackground = true;
-        return this;
+    /** Returns only properties authored on this instance, excluding theme and animation values. */
+    public BoxStyle declarations() {
+        return declarations;
     }
 
-    /**
-     * @return {@code true} if the background is explicitly set and protected from theme updates
-     */
-    public boolean hasExplicitBackground() {
-        return explicitBackground;
+    /** Replaces local declarations. The widget resolves their effective values on the next pass. */
+    public void declarations(BoxStyle style) {
+        if (declarations == style) return;
+        declarations = java.util.Objects.requireNonNull(style, "style");
+        fireChanged();
     }
 
-    /**
-     * @return {@code true} if the user-provided texture is protected from theme updates
-     */
-    public boolean hasExplicitBackgroundTexture() {
-        return explicitBackgroundTexture;
+    /** Declares a fill even when it matches the currently displayed theme color. */
+    public void setBackground(ColorView color) {
+        setColor(StyleKeys.BACKGROUND_COLOR, background, color);
     }
 
-    /**
-     * @return {@code true} if the user-provided texture tint is protected from theme updates
-     */
-    public boolean hasExplicitBackgroundTextureTint() {
-        return explicitBackgroundTextureTint;
+    /** Declares the texture tint independently of the active theme. */
+    public void setBackgroundTextureTint(ColorView color) {
+        setColor(StyleKeys.BACKGROUND_TEXTURE_TINT, backgroundTextureTint, color);
     }
 
-    /**
-     * @return {@code true} if the user-provided texture fit mode is protected from theme updates
-     */
-    public boolean hasExplicitBackgroundTextureFit() {
-        return explicitBackgroundTextureFit;
+    /** Declares a border color without fixing its width. */
+    public void setBorderColor(ColorView color) {
+        setColor(StyleKeys.BORDER_COLOR, borderColor, color);
     }
 
-    /**
-     * @return {@code true} if the user-provided shader is protected from theme updates
-     */
-    public boolean hasExplicitBackgroundShader() {
-        return explicitBackgroundShader;
+    private void setColor(StyleKey<ColorView> key, MutableColor current, ColorView color) {
+        if (!updatingTheme && current.r() == color.r() && current.g() == color.g()
+                && current.b() == color.b() && current.a() == color.a()) {
+            declarations(declarations.copyWith(key, color));
+        } else {
+            current.set(color);
+        }
     }
 
-    /**
-     * @return {@code true} if the user-provided background kind is protected from theme updates
-     */
-    public boolean hasExplicitBackgroundKind() {
-        return explicitBackgroundKind;
+    private <T> boolean declare(StyleKey<T> key, T value) {
+        BoxStyle before = declarations;
+        declarations = value == null ? before.without(key) : before.copyWith(key, value);
+        return before != declarations;
+    }
+
+    /** True while applying a resolved style or advancing its transition. */
+    public boolean themeUpdating() {
+        return updatingTheme;
     }
 
     /**
@@ -192,45 +161,21 @@ public final class Surface {
         return backgroundTextureSource;
     }
 
+    /** Explicitly assigning the current rectangle also overrides an inherited source. */
+    public void backgroundTextureSource(float x, float y, float width, float height) {
+        RectView current = backgroundTextureSource;
+        if (current.x() == x && current.y() == y && current.width() == width && current.height() == height) {
+            if (!updatingTheme && declare(StyleKeys.BACKGROUND_TEXTURE_SOURCE, current)) fireChanged();
+        } else {
+            backgroundTextureSource.set(x, y, width, height);
+        }
+    }
+
     /**
      * @return live border color
      */
     public MutableColor borderColor() {
         return borderColor;
-    }
-
-    /**
-     * Marks the border as explicitly set.
-     *
-     * @return this surface
-     */
-    public Surface explicitBorder() {
-        explicitBorder = true;
-        return this;
-    }
-
-    /**
-     * @return {@code true} if the border is explicitly set and protected from theme updates
-     */
-    public boolean hasExplicitBorder() {
-        return explicitBorder;
-    }
-
-    /**
-     * Marks the corner radius as explicitly set.
-     *
-     * @return this surface
-     */
-    public Surface explicitRadius() {
-        explicitRadius = true;
-        return this;
-    }
-
-    /**
-     * @return {@code true} if the corner radius is explicitly set and protected from theme updates
-     */
-    public boolean hasExplicitRadius() {
-        return explicitRadius;
     }
 
     /**
@@ -244,9 +189,9 @@ public final class Surface {
      * Sets the background texture.
      */
     public Surface backgroundTexture(TextureHandle texture) {
-        if (this.backgroundTexture == texture) return this;
+        boolean declared = !updatingTheme && declare(StyleKeys.BACKGROUND_TEXTURE, texture);
+        if (!declared && this.backgroundTexture == texture) return this;
         this.backgroundTexture = texture;
-        if (!updatingTheme) explicitBackgroundTexture = true;
         fireChanged();
         return this;
     }
@@ -263,9 +208,9 @@ public final class Surface {
      */
     public Surface backgroundTextureFit(ImageFit fit) {
         ImageFit effective = fit == null ? ImageFit.STRETCH : fit;
-        if (backgroundTextureFit == effective) return this;
+        boolean declared = !updatingTheme && declare(StyleKeys.BACKGROUND_TEXTURE_FIT, effective);
+        if (!declared && backgroundTextureFit == effective) return this;
         backgroundTextureFit = effective;
-        if (!updatingTheme) explicitBackgroundTextureFit = true;
         fireChanged();
         return this;
     }
@@ -282,7 +227,8 @@ public final class Surface {
      */
     public Surface sliceBorders(SliceBorders borders) {
         SliceBorders effective = borders == null ? SliceBorders.ZERO : borders;
-        if (sliceBorders.equals(effective)) return this;
+        boolean declared = !updatingTheme && declare(StyleKeys.SLICE_BORDERS, effective);
+        if (!declared && sliceBorders.equals(effective)) return this;
         sliceBorders = effective;
         fireChanged();
         return this;
@@ -299,9 +245,9 @@ public final class Surface {
      * Sets the background shader.
      */
     public Surface backgroundShader(ShaderHandle shader) {
-        if (this.backgroundShader == shader) return this;
+        boolean declared = !updatingTheme && declare(StyleKeys.BACKGROUND_SHADER, shader);
+        if (!declared && this.backgroundShader == shader) return this;
         this.backgroundShader = shader;
-        if (!updatingTheme) explicitBackgroundShader = true;
         fireChanged();
         return this;
     }
@@ -317,7 +263,21 @@ public final class Surface {
      * Sets shader uniforms.
      */
     public Surface shaderUniforms(ShaderUniforms uniforms) {
-        this.shaderUniforms = uniforms;
+        ShaderInputs inputs = declarations.get(StyleKeys.SHADER_INPUTS, WidgetState.NORMAL, ShaderInputs.EMPTY)
+                .withUniforms(uniforms);
+        return shaderInputs(uniforms == null && inputs == ShaderInputs.EMPTY ? null : inputs);
+    }
+
+    public ShaderInputs shaderInputs() {
+        return shaderInputs;
+    }
+
+    public Surface shaderInputs(ShaderInputs inputs) {
+        ShaderInputs effective = inputs == null ? ShaderInputs.EMPTY : inputs;
+        boolean declared = !updatingTheme && declare(StyleKeys.SHADER_INPUTS, inputs);
+        if (!declared && shaderInputs == effective) return this;
+        shaderInputs = effective;
+        shaderUniforms = effective.uniforms();
         fireChanged();
         return this;
     }
@@ -333,7 +293,9 @@ public final class Surface {
      * Sets shader draw options.
      */
     public Surface shaderOptions(ShaderDrawOptions options) {
-        this.shaderOptions = options;
+        boolean declared = !updatingTheme && declare(StyleKeys.SHADER_OPTIONS, options);
+        if (!declared && options == null && shaderOptions == null) return this;
+        this.shaderOptions = options == null ? null : options.copy();
         fireChanged();
         return this;
     }
@@ -349,9 +311,9 @@ public final class Surface {
      * Sets an explicit background kind; {@code null} enables automatic inference.
      */
     public Surface backgroundKind(BackgroundKind kind) {
-        if (this.backgroundKind == kind) return this;
+        boolean declared = !updatingTheme && declare(StyleKeys.BACKGROUND_KIND, kind);
+        if (!declared && this.backgroundKind == kind) return this;
         this.backgroundKind = kind;
-        if (!updatingTheme) explicitBackgroundKind = true;
         fireChanged();
         return this;
     }
@@ -367,7 +329,8 @@ public final class Surface {
      * Enables or disables background drawing.
      */
     public Surface backgroundVisible(boolean visible) {
-        if (this.backgroundVisible == visible) return this;
+        boolean declared = !updatingTheme && declare(StyleKeys.BACKGROUND_VISIBLE, visible);
+        if (!declared && this.backgroundVisible == visible) return this;
         this.backgroundVisible = visible;
         fireChanged();
         return this;
@@ -384,7 +347,8 @@ public final class Surface {
      * Enables or disables border drawing.
      */
     public Surface borderVisible(boolean visible) {
-        if (this.borderVisible == visible) return this;
+        boolean declared = !updatingTheme && declare(StyleKeys.BORDER_VISIBLE, visible);
+        if (!declared && this.borderVisible == visible) return this;
         this.borderVisible = visible;
         fireChanged();
         return this;
@@ -401,9 +365,9 @@ public final class Surface {
      * Sets the border width.
      */
     public Surface borderWidth(float width) {
-        if (this.borderWidth == width) return this;
+        boolean declared = !updatingTheme && declare(StyleKeys.BORDER_WIDTH, width);
+        if (!declared && this.borderWidth == width) return this;
         this.borderWidth = width;
-        if (!updatingTheme) explicitBorder = true;
         fireChanged();
         return this;
     }
@@ -419,9 +383,9 @@ public final class Surface {
      * Sets the corner radius.
      */
     public Surface radius(float radius) {
-        if (this.radius == radius) return this;
+        boolean declared = !updatingTheme && declare(StyleKeys.RADIUS, radius);
+        if (!declared && this.radius == radius) return this;
         this.radius = radius;
-        if (!updatingTheme) explicitRadius = true;
         fireChanged();
         return this;
     }

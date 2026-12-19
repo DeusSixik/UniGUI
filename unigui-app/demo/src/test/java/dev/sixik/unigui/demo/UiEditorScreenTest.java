@@ -1,8 +1,9 @@
 package dev.sixik.unigui.demo;
 
+import dev.sixik.unigui.api.render.UiRenderPolicy;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.demo.ui.editor.UiEditorScreen;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.docking.DockingRoot;
 import dev.sixik.unigui.widgets.interaction.Slider;
 import dev.sixik.unigui.xaml.Xaml;
@@ -29,7 +30,9 @@ class UiEditorScreenTest {
 
     @Test
     void theScreenShowsThePreviewOfTheSampleInsideTheDock() {
-        Widget root = UiEditorScreen.createScreen().root();
+        var screen = UiEditorScreen.createScreen();
+        assertEquals(UiRenderPolicy.Mode.ON_DIRTY, screen.renderPolicy().mode());
+        Widget root = screen.root();
         DockingRoot dock = find(root, DockingRoot.class);
         assertNotNull(dock, "the editor window has a dock area");
         assertNotNull(dock.findPane("viewport"));
@@ -76,7 +79,7 @@ class UiEditorScreenTest {
 
     private static Widget byId(Widget widget, String id) {
         if (id.equals(widget.id())) return widget;
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         for (Widget child : widget.children()) {
             Widget found = byId(child, id);
             if (found != null) return found;
@@ -153,7 +156,7 @@ class UiEditorScreenTest {
     }
 
     private static void buy(Widget shop, int index) {
-        PanelWidget cards = (PanelWidget) Xaml.find(shop, "cards").orElseThrow();
+        ChildContainer cards = (ChildContainer) Xaml.find(shop, "cards").orElseThrow();
         assertTrue(Xaml.find(cards.children().get(index), "buy").orElseThrow().enabled(), "the button can be pressed");
         ((dev.sixik.unigui.widgets.interaction.Button) Xaml.find(cards.children().get(index), "buy").orElseThrow()).click();
     }
@@ -163,14 +166,14 @@ class UiEditorScreenTest {
     }
 
     private static java.util.List<String> cards(Widget shop) {
-        PanelWidget cards = (PanelWidget) Xaml.find(shop, "cards").orElseThrow();
+        ChildContainer cards = (ChildContainer) Xaml.find(shop, "cards").orElseThrow();
         cards.applyQueuedMutations();
         return cards.children().stream().map(card -> label(card, "title") + " " + label(card, "price")
                 + (Xaml.find(card, "buy").orElseThrow().enabled() ? " on" : " off")).toList();
     }
 
     private static void applyAll(Widget widget) {
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         for (Widget child : widget.children()) applyAll(child);
     }
 
@@ -181,7 +184,7 @@ class UiEditorScreenTest {
     }
 
     private static <T extends Widget> T find(Widget widget, Class<T> type) {
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         if (type.isInstance(widget)) return type.cast(widget);
         for (Widget child : widget.children()) {
             T found = find(child, type);

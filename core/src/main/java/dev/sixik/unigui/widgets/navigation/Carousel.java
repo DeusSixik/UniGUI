@@ -9,7 +9,6 @@ import dev.sixik.unigui.api.layout.LayoutConstraints;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.ControlMetrics;
 import dev.sixik.unigui.widgets.WidgetStyles;
@@ -263,8 +262,7 @@ public class Carousel extends LinearBox {
         }
 
         @Override
-        protected void renderContent(RenderContext context) {
-            DrawScope draw = new DrawScope(context, transform(), layoutBounds());
+        protected void paintContent(DrawScope draw) {
             float centerX = layoutBounds().x() + layoutBounds().width() * 0.5f;
             float centerY = layoutBounds().y() + layoutBounds().height() * 0.5f;
             Paint paint = Paint.stroke(DOT_IDLE, 1.5f);
@@ -275,7 +273,7 @@ public class Carousel extends LinearBox {
                 draw.line(centerX + 2.0f, centerY - 4.0f, centerX - 2.0f, centerY, paint);
                 draw.line(centerX - 2.0f, centerY, centerX + 2.0f, centerY + 4.0f, paint);
             }
-            super.renderContent(context);
+            super.paintContent(draw);
         }
     }
 
@@ -316,9 +314,8 @@ public class Carousel extends LinearBox {
         }
 
         @Override
-        protected void renderContent(RenderContext context) {
+        protected void paintContent(DrawScope draw) {
             if (count <= 0) return;
-            DrawScope draw = new DrawScope(context, transform(), layoutBounds());
             float width = Math.max(0.0f, count * DOT + (count - 1) * DOT_GAP);
             float x = layoutBounds().x() + (layoutBounds().width() - width) * 0.5f;
             float y = layoutBounds().y() + (layoutBounds().height() - DOT) * 0.5f;
@@ -335,7 +332,6 @@ public class Carousel extends LinearBox {
     private abstract static class WidgetBaseIndicator extends dev.sixik.unigui.widgets.containers.SurfaceWidget<WidgetBaseIndicator> {
         private WidgetBaseIndicator() {
             themeEnabled(false);
-            boxVisualEnabled(false);
             applyComponentStyleDefaults(WidgetStyles.Surface.UNSURFACED);
         }
     }

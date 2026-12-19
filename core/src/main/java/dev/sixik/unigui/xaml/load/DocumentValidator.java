@@ -2,7 +2,7 @@ package dev.sixik.unigui.xaml.load;
 
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.display.TextWidget;
-import dev.sixik.unigui.widgets.interaction.Button;
+import dev.sixik.unigui.widgets.interaction.ButtonBase;
 import dev.sixik.unigui.xaml.*;
 import dev.sixik.unigui.xaml.component.ComponentDefinition;
 import dev.sixik.unigui.xaml.component.Contract;
@@ -252,12 +252,14 @@ public final class DocumentValidator {
 
         private <T extends Widget> void check(UiNode node, TypeInfo<T> type, ResourceScope scope) {
             checkId(node);
+            Set<String> assigned = null;
             for (UiProperty property : node.properties()) {
                 if (isIdProperty(property)) continue;
                 if (isElementForm(property)) {
-                    checkElementProperty(property, type, scope);
+                    if (assigned == null) assigned = new HashSet<>();
+                    checkElementProperty(property, type, scope, assigned);
                 } else {
-                    checkAttribute(property, type, scope);
+                    checkAttribute(node, property, type, scope);
                 }
             }
             checkText(node, type);
@@ -305,7 +307,7 @@ public final class DocumentValidator {
             if (id != null && !id.isEmpty() && !ids.add(id)) add(node.location(), "Duplicate widget id '" + id + "'.");
         }
 
-        private <T extends Widget> void checkAttribute(UiProperty property, TypeInfo<T> type, ResourceScope scope) {
+        private <T extends Widget> void checkAttribute(UiNode node, UiProperty property, TypeInfo<T> type, ResourceScope scope) {
             if (property.owner() == null && property.name().namespace().isEmpty()
                     && property.name().local().equals("Style")) {
                 String key = StyleDef.keyOf(property.value());
@@ -314,7 +316,28 @@ public final class DocumentValidator {
                     return;
                 }
                 try {
-                    scope.resolveStyle(key);
+                    var setters = scope.resolveStyle(key);
+                    var style = scope.findStyle(key).orElseThrow();
+                    if (style.targetType() != null) {
+                        var target = schema.type(style.targetType()).orElse(null);
+                        if (target != null && !target.javaType().isAssignableFrom(type.javaType())) {
+                            add(property.location(), "Style '" + key + "' targets " + style.targetType().local()
+                                    + " but is applied to " + type.name().local());
+                            return;
+                        }
+                    }
+                    // Untyped and inherited setters only acquire their concrete target here.
+                    if (style.targetType() == null || style.basedOn() != null) {
+                        for (var setter : setters) {
+                            if (type.property(setter.name()).isPresent()
+                                    || node.properties().stream().anyMatch(p -> p.displayName().equals(setter.name()))) continue;
+                            UiProperty attribute = setter.asAttribute();
+                            if (!LegacyAttributes.accepts(type, attribute)
+                                    && !LegacyAttributes.migrationHint(type, attribute).isEmpty()) {
+                                add(setter.location(), LegacyAttributes.diagnostic(type, attribute));
+                            }
+                        }
+                    }
                 } catch (IllegalArgumentException failure) {
                     add(property.location(), failure.getMessage());
                 }
@@ -333,9 +356,9 @@ public final class DocumentValidator {
             }
             if (qualifiedOk) info = type.property(property.name().local()).orElse(null);
             if (info == null) {
+                if (LegacyAttributes.accepts(type, property)) return;
                 if (strictAttributes) {
-                    add(property.location(), "Unknown attribute '" + property.displayName() + "' on "
-                            + type.name().local() + ".");
+                    add(property.location(), LegacyAttributes.diagnostic(type, property));
                 }
                 return;
             }
@@ -441,7 +464,7 @@ public final class DocumentValidator {
             }
         }
 
-        private <T extends Widget> void checkElementProperty(UiProperty property, TypeInfo<T> type, ResourceScope scope) {
+        private <T extends Widget> void checkElementProperty(UiProperty property, TypeInfo<T> type, ResourceScope scope, Set<String> assigned) {
             String member = property.name().local();
             String shown = (property.owner() != null ? property.owner().qualified() : type.name().local()) + "." + member;
             if (property.owner() != null && schema.type(property.owner()).orElse(null) != type) {
@@ -454,7 +477,8 @@ public final class DocumentValidator {
 
             SlotInfo<T> slot = type.slot(member).orElse(null);
             if (slot != null) {
-                checkSlot(property, shown, scope);
+                if (slot.single() && !assigned.add(member)) add(property.location(), "Duplicate slot '" + shown + "'.");
+                checkSlot(property, shown, scope, slot.single());
                 return;
             }
             PropertyInfo<? super T, ?> info = type.property(member)
@@ -468,12 +492,16 @@ public final class DocumentValidator {
             descend(property, scope);
         }
 
-        private void checkSlot(UiProperty property, String shown, ResourceScope scope) {
+        private void checkSlot(UiProperty property, String shown, ResourceScope scope, boolean single) {
             UiValue value = property.value();
             if (value instanceof UiValue.Elements matchedElements6) {
+                boolean filled = false;
                 for (UiContent item : matchedElements6.content()) {
-                    if (item instanceof UiNode child) node(child, scope);
-                    else if (item instanceof UiContent.Text text && !text.blank()) {
+                    if (item instanceof UiNode child) {
+                        if (single && filled) add(child.location(), "Slot '" + shown + "' accepts only one widget.");
+                        filled = true;
+                        node(child, scope);
+                    } else if (item instanceof UiContent.Text text && !text.blank()) {
                         add(property.location(), "Property element '" + shown + "' cannot contain text content.");
                     }
                 }
@@ -491,7 +519,7 @@ public final class DocumentValidator {
         private <T extends Widget> void checkText(UiNode node, TypeInfo<T> type) {
             if (node.text().isBlank()) return;
             boolean textLike = TextWidget.class.isAssignableFrom(type.javaType())
-                    || Button.class.isAssignableFrom(type.javaType());
+                    || ButtonBase.class.isAssignableFrom(type.javaType());
             if (!textLike) add(node.location(), "Widget " + type.name().local() + " cannot contain text content.");
         }
 
@@ -565,8 +593,14 @@ public final class DocumentValidator {
                     }
                 }
                 if (info == null) {
+                    UiProperty attribute = setter.asAttribute();
+                    if (target != null ? LegacyAttributes.accepts(target, attribute)
+                            : schema.types().stream().anyMatch(type -> LegacyAttributes.accepts(type, attribute))) {
+                        continue;
+                    }
                     add(setter.location(), "Style '" + style.key() + "' sets unknown property '" + setter.name() + "'"
-                            + (target == null ? "." : " of " + target.name().local() + "."));
+                            + (target == null ? "." : " of " + target.name().local() + "."
+                            + LegacyAttributes.migrationHint(target, attribute)));
                     continue;
                 }
                 if (setter.value() instanceof UiValue.Literal matchedLiteral11) {

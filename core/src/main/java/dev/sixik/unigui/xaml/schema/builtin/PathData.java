@@ -14,6 +14,29 @@ final class PathData {
     private PathData() {
     }
 
+    static String format(VectorPath path) {
+        StringBuilder result = new StringBuilder();
+        for (VectorPath.Element element : path.elements()) {
+            if (!result.isEmpty()) result.append(' ');
+            result.append(switch (element.verb()) {
+                case MOVE_TO -> 'M';
+                case LINE_TO -> 'L';
+                case QUADRATIC_TO -> 'Q';
+                case CUBIC_TO -> 'C';
+                case CLOSE -> 'Z';
+            });
+            if (element.verb() == VectorPath.Verb.CLOSE) continue;
+            result.append(' ').append(element.x1()).append(' ').append(element.y1());
+            if (element.verb() == VectorPath.Verb.QUADRATIC_TO || element.verb() == VectorPath.Verb.CUBIC_TO) {
+                result.append(' ').append(element.x2()).append(' ').append(element.y2());
+            }
+            if (element.verb() == VectorPath.Verb.CUBIC_TO) {
+                result.append(' ').append(element.x3()).append(' ').append(element.y3());
+            }
+        }
+        return result.toString();
+    }
+
     static VectorPath parse(String value) {
         VectorPath path = new VectorPath();
         List<String> tokens = tokens(value);

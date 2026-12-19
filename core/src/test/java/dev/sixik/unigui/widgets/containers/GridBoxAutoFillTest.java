@@ -27,7 +27,7 @@ final class GridBoxAutoFillTest {
     private static void layout(GridBox grid, float width) {
         grid.applyQueuedMutations();
         for (Widget child : grid.children()) {
-            if (child instanceof PanelWidget panel) panel.applyQueuedMutations();
+            if (child instanceof ChildContainer panel) panel.applyQueuedMutations();
         }
         grid.measure(new LayoutContext(width, 1000.0f));
         grid.arrange(new MutableRect(0.0f, 0.0f, width, grid.desiredSize().height()));

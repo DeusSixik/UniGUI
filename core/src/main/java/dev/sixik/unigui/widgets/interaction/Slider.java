@@ -1,19 +1,19 @@
 package dev.sixik.unigui.widgets.interaction;
 
 import dev.sixik.unigui.api.core.InvalidationFlags;
-import dev.sixik.unigui.api.core.UIContext;
 import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.input.KeyCodes;
-import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.layout.LayoutContext;
+import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.style.Style;
 import dev.sixik.unigui.api.style.StyleAnimationIds;
 import dev.sixik.unigui.api.style.StyleIds;
+import dev.sixik.unigui.api.style.StyleKey;
 import dev.sixik.unigui.api.style.StyleKeys;
+import dev.sixik.unigui.api.style.WidgetState;
 import dev.sixik.unigui.api.utils.reactive.BindingData;
 import dev.sixik.unigui.api.utils.reactive.BindingKeys;
 import dev.sixik.unigui.api.utils.reactive.FloatSignal;
@@ -21,8 +21,8 @@ import dev.sixik.unigui.api.utils.reactive.SignalSubscription;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.render.WidgetRole;
 import dev.sixik.unigui.widgets.WidgetStyles;
-import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.core.Orientation;
+import dev.sixik.unigui.widgets.display.OverridableColor;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
 
@@ -53,30 +53,22 @@ import dev.sixik.unigui.xaml.XamlWidget;
         code = "<key:slider.example.basic.code>",
         order = 10)
 @XamlWidget("Slider")
-public class Slider extends Box {
+public class Slider extends RangeControl<Slider> {
     public static final String STYLE_TYPE = StyleIds.Widget.SLIDER;
     public static final float DEFAULT_PREFERRED_WIDTH = 120.0f;
     public static final float DEFAULT_PREFERRED_HEIGHT = 18.0f;
-    private static final float DEFAULT_TRACK_THICKNESS = 0.0f;
     private static final float DEFAULT_KNOB_WIDTH = 8.0f;
-    private final MutableColor trackColor = new MutableColor(0.25f, 0.25f, 0.25f, 1.0f);
-    private final MutableColor fillColor = new MutableColor(0.25f, 0.78f, 1.0f, 1.0f);
-    private final MutableColor knobColor = new MutableColor(0.95f, 0.95f, 0.95f, 1.0f);
+    private final OverridableColor fillColor = partColor(0.25f, 0.78f, 1.0f, 1.0f);
+    private final OverridableColor knobColor = partColor(0.95f, 0.95f, 0.95f, 1.0f);
     private float preferredWidth = DEFAULT_PREFERRED_WIDTH;
     private float preferredHeight = DEFAULT_PREFERRED_HEIGHT;
     private float min;
     private float max = 1.0f;
     private float value;
     private float step;
-    private boolean dragging;
     private Orientation orientation = Orientation.HORIZONTAL;
     public Slider() {
-        boxVisualEnabled(false);
-        applyComponentStyleDefaults(WidgetStyles.RangeControls.SLIDER);
-        focusable(true);
-        trackColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
-        fillColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
-        knobColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
+        super(0.25f, 0.25f, 0.25f, 1);
     }
 
     private static float clamp(float value, float min, float max) {
@@ -160,15 +152,11 @@ public class Slider extends Box {
 
     @XamlProperty(value = "step", category = "Behavior", defaultValue = "0", description = "Snap increment; 0 disables snapping.")
     public Slider step(float step) {
-        this.step = Math.max(0.0f, step);
+        float next = Float.isFinite(step) ? Math.max(0, step) : 0;
+        if (this.step == next) return this;
+        this.step = next;
+        setValue(value, false);
         return this;
-    }
-
-    @WikiMethod(
-            title = "<key:slider.method.dragging.title>",
-            summary = "<key:slider.method.dragging.summary>")
-    public boolean dragging() {
-        return dragging;
     }
 
     /**
@@ -204,24 +192,17 @@ public class Slider extends Box {
     }
 
     @WikiMethod(
-            title = "<key:slider.method.track_color.title>",
-            summary = "<key:slider.method.track_color.summary>")
-    public MutableColor trackColor() {
-        return trackColor;
-    }
-
-    @WikiMethod(
             title = "<key:slider.method.fill_color.title>",
             summary = "<key:slider.method.fill_color.summary>")
     public MutableColor fillColor() {
-        return fillColor;
+        return fillColor.value();
     }
 
     @WikiMethod(
             title = "<key:slider.method.knob_color.title>",
             summary = "<key:slider.method.knob_color.summary>")
     public MutableColor knobColor() {
-        return knobColor;
+        return knobColor.value();
     }
 
     @WikiMethod(
@@ -297,123 +278,69 @@ public class Slider extends Box {
     }
 
     @Override
-    protected void applyTheme() {
-        super.applyTheme();
-        trackColor.set(styleValue(StyleKeys.TRACK_COLOR, trackColor));
-        fillColor.set(styleValue(StyleKeys.ACCENT_COLOR, fillColor));
-        knobColor.set(styleValue(StyleKeys.THUMB_COLOR, knobColor));
+    protected <S> S instanceStyleValue(StyleKey<S> key, WidgetState state) {
+        if (StyleKeys.ACCENT_COLOR.equals(key) && fillColor.overridden()) return key.type().cast(fillColor());
+        if (StyleKeys.THUMB_COLOR.equals(key) && knobColor.overridden()) return key.type().cast(knobColor());
+        return super.instanceStyleValue(key, state);
+    }
+
+    public final ColorView renderedFillColor() {
+        return styleValue(StyleKeys.ACCENT_COLOR, fillColor());
     }
 
     @Override
-    public void handle(Event event) {
-        if (visibility() != Visibility.VISIBLE || !enabled()) return;
-        super.handle(event);
-        if (event.isCancelled()) return;
-        if (event instanceof PointerEvent pointerEvent && pointerEvent.phase() == EventPhase.CAPTURE) return;
-
-        if (event instanceof PointerPressedEvent pointer && pointer.button() == PointerButton.PRIMARY) {
-            UIContext context = uiContext();
-            if (context != null) {
-                context.focusManager().requestFocus(this);
-                context.capturePointer(pointer.pointerId(), this);
-            }
-            dragging = true;
-            updateFromPointer(pointer.rootX(), pointer.rootY());
-            event.cancel();
-        } else if (event instanceof PointerMovedEvent pointer && dragging) {
-            updateFromPointer(pointer.rootX(), pointer.rootY());
-            event.cancel();
-        } else if (event instanceof PointerReleasedEvent pointer && pointer.button() == PointerButton.PRIMARY && dragging) {
-            updateFromPointer(pointer.rootX(), pointer.rootY());
-            dragging = false;
-            UIContext context = uiContext();
-            if (context != null) {
-                context.releasePointer(pointer.pointerId(), this);
-            }
-            event.cancel();
-        } else if (event instanceof KeyPressedEvent key && key.phase() == EventPhase.TARGET && isFocused()) {
-            if (key.keyCode() == KeyCodes.LEFT) {
-                nudge(-1.0f);
-                event.cancel();
-            } else if (key.keyCode() == KeyCodes.RIGHT) {
-                nudge(1.0f);
-                event.cancel();
-            } else if (orientation == Orientation.VERTICAL && key.keyCode() == KeyCodes.UP) {
-                nudge(1.0f);
-                event.cancel();
-            } else if (orientation == Orientation.VERTICAL && key.keyCode() == KeyCodes.DOWN) {
-                nudge(-1.0f);
-                event.cancel();
-            }
+    protected void handleRangeKey(KeyPressedEvent key) {
+        if (key.keyCode() == KeyCodes.LEFT) {
+            nudge(-1.0f);
+            key.cancel();
+        } else if (key.keyCode() == KeyCodes.RIGHT) {
+            nudge(1.0f);
+            key.cancel();
+        } else if (orientation == Orientation.VERTICAL && key.keyCode() == KeyCodes.UP) {
+            nudge(1.0f);
+            key.cancel();
+        } else if (orientation == Orientation.VERTICAL && key.keyCode() == KeyCodes.DOWN) {
+            nudge(-1.0f);
+            key.cancel();
         }
     }
 
+    public final ColorView renderedKnobColor() {
+        return styleValue(StyleKeys.THUMB_COLOR, knobColor());
+    }
+
     @Override
-    protected void renderContent(RenderContext context) {
-        applyTheme();
-        DrawScope draw = new DrawScope(context, transform(), layoutBounds());
-        if (renderCustomVisual(draw)) {
-            super.renderContent(context);
-            return;
-        }
+    protected void paintContent(DrawScope draw) {
         float x = layoutBounds().x();
         float y = layoutBounds().y();
         float width = layoutBounds().width();
-        float height = Math.max(1.0f, layoutBounds().height());
-        if (orientation == Orientation.VERTICAL) {
-            renderVertical(draw, x, y, Math.max(1.0f, width), height);
-            super.renderContent(context);
-            return;
+        float height = layoutBounds().height();
+        if (width <= 0 || height <= 0) return;
+        boolean vertical = orientation == Orientation.VERTICAL;
+        float cross = vertical ? width : height;
+        float track = trackThickness(cross, clamp(cross * 0.25f, 2, 4));
+        float inset = (cross - track) * 0.5f;
+        float fill = (vertical ? height : width) * normalizedValue();
+        Float thickness = styleValue(StyleKeys.THUMB_THICKNESS, null);
+        float knob = thickness == null || !Float.isFinite(thickness) ? DEFAULT_KNOB_WIDTH : Math.max(1, thickness);
+        Float rounding = styleValue(StyleKeys.THUMB_RADIUS, null);
+        float radius = rounding == null || !Float.isFinite(rounding) ? 2 : Math.max(0, rounding);
+        float pad = Math.min(2, Math.max(0, (cross - 1) * 0.5f));
+        if (vertical) {
+            float tip = y + height - fill;
+            draw.roundedRectFilled(x + inset, y, track, height, track * 0.5f, renderedTrackColor());
+            if (fill > 0) draw.roundedRectFilled(x + inset, tip, track, fill, track * 0.5f, renderedFillColor());
+            draw.roundedRectFilled(x + pad, tip - knob * 0.5f, width - 2 * pad, knob, radius, renderedKnobColor());
+        } else {
+            draw.roundedRectFilled(x, y + inset, width, track, track * 0.5f, renderedTrackColor());
+            if (fill > 0) draw.roundedRectFilled(x, y + inset, fill, track, track * 0.5f, renderedFillColor());
+            draw.roundedRectFilled(x + fill - knob * 0.5f, y + pad, knob, height - 2 * pad, radius, renderedKnobColor());
         }
-        float configuredTrackThickness = styleValue(StyleKeys.TRACK_THICKNESS, DEFAULT_TRACK_THICKNESS);
-        float trackHeight = configuredTrackThickness > 0.0f
-                ? Math.max(1.0f, Math.min(configuredTrackThickness, height))
-                : Math.max(2.0f, Math.min(4.0f, height * 0.25f));
-        float knobWidth = Math.max(1.0f, styleValue(StyleKeys.THUMB_THICKNESS, DEFAULT_KNOB_WIDTH));
-        float knobRadius = Math.max(0.0f, styleValue(StyleKeys.THUMB_RADIUS, 2.0f));
-        float trackY = y + (height - trackHeight) * 0.5f;
-        float fillWidth = width * normalizedValue();
-        float knobX = x + fillWidth - knobWidth * 0.5f;
-        draw.roundedRectFilled(x, trackY, width, trackHeight, trackHeight * 0.5f,
-                trackColor);
-        draw.roundedRectFilled(x, trackY, fillWidth, trackHeight, trackHeight * 0.5f,
-                fillColor);
-        draw.roundedRectFilled(knobX, y + 2.0f, knobWidth, Math.max(1.0f, height - 4.0f), knobRadius,
-                knobColor);
-        super.renderContent(context);
-    }
-
-    /**
-     * Рисует вертикальный слайдер: дорожка по центру, заливка растёт снизу, бегунок поперёк дорожки.
-     *
-     * <pre>
-     *   fillHeight = height * normalizedValue
-     *   knobY      = y + height - fillHeight - knobThickness / 2
-     * </pre>
-     */
-    private void renderVertical(DrawScope draw, float x, float y, float width, float height) {
-        float configured = styleValue(StyleKeys.TRACK_THICKNESS, DEFAULT_TRACK_THICKNESS);
-        float trackWidth = configured > 0.0f
-                ? Math.max(1.0f, Math.min(configured, width))
-                : Math.max(2.0f, Math.min(4.0f, width * 0.25f));
-        float knobThickness = Math.max(1.0f, styleValue(StyleKeys.THUMB_THICKNESS, DEFAULT_KNOB_WIDTH));
-        float knobRadius = Math.max(0.0f, styleValue(StyleKeys.THUMB_RADIUS, 2.0f));
-        float trackX = x + (width - trackWidth) * 0.5f;
-        float fillHeight = height * normalizedValue();
-        draw.roundedRectFilled(trackX, y, trackWidth, height, trackWidth * 0.5f, trackColor);
-        draw.roundedRectFilled(trackX, y + height - fillHeight, trackWidth, fillHeight, trackWidth * 0.5f, fillColor);
-        draw.roundedRectFilled(x + 2.0f, y + height - fillHeight - knobThickness * 0.5f,
-                Math.max(1.0f, width - 4.0f), knobThickness, knobRadius, knobColor);
     }
 
     @Override
     protected WidgetRole renderRole() {
         return WidgetRole.SLIDER;
-    }
-
-    private boolean isFocused() {
-        UIContext context = uiContext();
-        return context != null && context.focusManager().isFocused(this);
     }
 
     private void updateFromLocalX(float localX) {
@@ -439,7 +366,8 @@ public class Slider extends Box {
         setValue(min + normalized * (max - min), true);
     }
 
-    private void updateFromPointer(float rootX, float rootY) {
+    @Override
+    protected void updateFromPointer(float rootX, float rootY) {
         if (orientation == Orientation.VERTICAL) updateFromRootY(rootY);
         else updateFromRootX(rootX);
     }
@@ -476,8 +404,11 @@ public class Slider extends Box {
 
     public static final class StyleProperties {
         public static final String TRACK_COLOR = StyleIds.Key.TRACK_COLOR;
+        public static final String TRACK_THICKNESS = StyleIds.Key.TRACK_THICKNESS;
         public static final String ACCENT_COLOR = StyleIds.Key.ACCENT_COLOR;
         public static final String THUMB_COLOR = StyleIds.Key.THUMB_COLOR;
+        public static final String THUMB_THICKNESS = StyleIds.Key.THUMB_THICKNESS;
+        public static final String THUMB_RADIUS = StyleIds.Key.THUMB_RADIUS;
 
         private StyleProperties() {
         }
@@ -485,7 +416,6 @@ public class Slider extends Box {
 
     public static final class AnimationProperties {
         public static final String VALUE = StyleAnimationIds.Property.VALUE;
-        public static final String PROGRESS = StyleAnimationIds.Property.PROGRESS;
         public static final String TRACK_COLOR = StyleAnimationIds.Property.TRACK_COLOR;
         public static final String ACCENT_COLOR = StyleAnimationIds.Property.ACCENT_COLOR;
         public static final String THUMB_COLOR = StyleAnimationIds.Property.THUMB_COLOR;

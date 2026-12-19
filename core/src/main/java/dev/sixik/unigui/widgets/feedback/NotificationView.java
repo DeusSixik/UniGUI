@@ -13,7 +13,7 @@ import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.style.Style;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.widgets.WidgetStyles;
-import dev.sixik.unigui.widgets.containers.Box;
+import dev.sixik.unigui.widgets.containers.SurfacePanel;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -54,7 +54,7 @@ import java.util.List;
         target = "page:overlay-layer",
         description = "<key:overlay.layer.summary>"
 )
-public class NotificationView extends Box implements OverlayHostAware {
+public class NotificationView extends SurfacePanel<NotificationView> implements OverlayHostAware {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.NOTIFICATION_VIEW;
     private final List<Toast> notifications = new ObjectArrayList<>();
     private String pendingText = "";
@@ -352,7 +352,7 @@ public class NotificationView extends Box implements OverlayHostAware {
     ) {
         RectView host = hostBounds == null ? new MutableRect() : hostBounds;
         if (visibility() == Visibility.COLLAPSED || !opened()) {
-            mutableLayoutBounds().set(host.x(), host.y(), 0.0f, 0.0f);
+            commitLayoutBounds(host.x(), host.y(), 0.0f, 0.0f);
             return;
         }
         applyQueuedMutations();
@@ -361,7 +361,7 @@ public class NotificationView extends Box implements OverlayHostAware {
 
         List<Toast> visible = visibleCards();
         if (visible.isEmpty()) {
-            mutableLayoutBounds().set(host.x(), host.y(), 0.0f, 0.0f);
+            commitLayoutBounds(host.x(), host.y(), 0.0f, 0.0f);
             return;
         }
 
@@ -399,7 +399,7 @@ public class NotificationView extends Box implements OverlayHostAware {
             }
         }
 
-        mutableLayoutBounds().set(minX, minY, Math.max(0.0f, maxX - minX), Math.max(0.0f, maxY - minY));
+        commitLayoutBounds(minX, minY, Math.max(0.0f, maxX - minX), Math.max(0.0f, maxY - minY));
     }
 
     private void enqueue(Toast toast) {
@@ -407,7 +407,7 @@ public class NotificationView extends Box implements OverlayHostAware {
         toast.margin(margin);
         toast.show();
         notifications.add(toast);
-        addChild(toast);
+        addPart(toast);
         updateVisibleCards();
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
     }
@@ -419,7 +419,7 @@ public class NotificationView extends Box implements OverlayHostAware {
             Toast toast = iterator.next();
             if (!toast.opened()) {
                 iterator.remove();
-                removeChild(toast);
+                removePart(toast);
                 removed = true;
             }
         }

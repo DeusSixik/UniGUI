@@ -1,12 +1,12 @@
 package dev.sixik.unigui.widgets.map;
 
 
-import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.style.Style;
+import dev.sixik.unigui.api.style.WidgetState;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.WidgetStyles;
-import dev.sixik.unigui.widgets.containers.Box;
+import dev.sixik.unigui.widgets.containers.SurfacePanel;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.world.AnchorWidget;
 import dev.sixik.unigui.xaml.XamlProperty;
@@ -56,11 +56,9 @@ import dev.sixik.unigui.xaml.XamlWidget;
         description = "<key:anchor.widget.summary>"
 )
 @XamlWidget("MapMarker")
-public class MapMarker extends Box {
+public class MapMarker extends SurfacePanel<MapMarker> {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.MAP_MARKER;
 
-    private Widget content;
-    private Label label;
     private AnchorWidget anchor;
     private boolean selected;
     private boolean highlighted;
@@ -105,7 +103,7 @@ public class MapMarker extends Box {
     @WikiMethod(summary = "<key:map.marker.method.contentGet>")
     @WikiReturn("<key:map.marker.return.content>")
     public Widget content() {
-        return content;
+        return children().isEmpty() ? null : children().get(0);
     }
 
     /**
@@ -118,16 +116,7 @@ public class MapMarker extends Box {
             @WikiParameter(description = "<key:map.marker.param.content>")
             Widget content
     ) {
-        if (this.content == content) return this;
-        if (this.content != null) {
-            removeChild(this.content);
-        }
-        this.content = content;
-        this.label = content instanceof Label value ? value : null;
-        if (content != null) {
-            addChild(content);
-        }
-        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
+        parts.replacePart(content(), content);
         return this;
     }
 
@@ -138,7 +127,7 @@ public class MapMarker extends Box {
     @WikiMethod(summary = "<key:map.marker.method.labelGet>")
     @WikiReturn("<key:map.marker.return.label>")
     public Label label() {
-        return label;
+        return content() instanceof Label label ? label : null;
     }
 
     /**
@@ -169,7 +158,7 @@ public class MapMarker extends Box {
     /**
      * Устанавливает выбранное состояние.
      */
-    @XamlProperty(value = "selected", category = "Behavior", defaultValue = "false", description = "Initial selected visual state.")
+    @XamlProperty(value = "selected", category = "Behavior", defaultValue = "false", description = "Applies the selected style to the marker.")
     @AiDoc(summary = "Sets the marker selected visual state.")
     @WikiMethod(summary = "<key:map.marker.method.selectedSet>")
     @WikiReturn("<key:map.marker.return.this>")
@@ -179,7 +168,7 @@ public class MapMarker extends Box {
     ) {
         if (this.selected == selected) return this;
         this.selected = selected;
-        invalidate(InvalidationFlags.VISUAL);
+        invalidateStyleState();
         return this;
     }
 
@@ -196,7 +185,7 @@ public class MapMarker extends Box {
     /**
      * Устанавливает подсветку.
      */
-    @XamlProperty(value = "highlighted", category = "Behavior", defaultValue = "false", description = "Initial highlighted visual state.")
+    @XamlProperty(value = "highlighted", category = "Behavior", defaultValue = "false", description = "Applies the hovered style without changing pointer tracking.")
     @AiDoc(summary = "Sets the marker highlighted visual state.")
     @WikiMethod(summary = "<key:map.marker.method.highlightedSet>")
     @WikiReturn("<key:map.marker.return.this>")
@@ -206,8 +195,15 @@ public class MapMarker extends Box {
     ) {
         if (this.highlighted == highlighted) return this;
         this.highlighted = highlighted;
-        invalidate(InvalidationFlags.VISUAL);
+        invalidateStyleState();
         return this;
+    }
+
+    @Override
+    protected WidgetState styleState() {
+        WidgetState state = super.styleState();
+        if (selected) state = state.and(WidgetState.SELECTED);
+        return highlighted ? state.and(WidgetState.HOVERED) : state;
     }
 
     /**

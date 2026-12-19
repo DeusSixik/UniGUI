@@ -1,6 +1,5 @@
 package dev.sixik.unigui.widgets.display;
 
-import dev.sixik.unigui.api.animation.TransitionSpec;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.docs.*;
@@ -10,23 +9,23 @@ import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.layout.LayoutSize;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
-import dev.sixik.unigui.api.math.MutableRect;
-import dev.sixik.unigui.api.math.Transform;
 import dev.sixik.unigui.api.render.*;
 import dev.sixik.unigui.api.text.*;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.impl.text.TextEngine;
-import dev.sixik.unigui.impl.widget.WidgetBase;
+import dev.sixik.unigui.impl.widget.TextStyle;
+import dev.sixik.unigui.widgets.containers.SurfaceWidget;
+import dev.sixik.unigui.api.style.StyleKey;
+import dev.sixik.unigui.api.style.StyleKeys;
+import dev.sixik.unigui.api.style.WidgetState;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
-import dev.sixik.unigui.xaml.load.TextureResolution;
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 import java.util.List;
 import java.util.Objects;
 
 @AiDoc(
-        summary = "Abstract foundation widget for text rendering components supporting plain strings, RichText, fonts, colors, and gradients.",
+        summary = "Base widget for text rendering components supporting plain strings, RichText, fonts, colors, and gradients.",
         purpose = "Provides shared font selection, text measurement, color brushes, and gradient styling for text widgets.",
         useWhen = {
                 "Base class for custom text rendering components.",
@@ -52,18 +51,18 @@ import java.util.Objects;
         code = "<key:text.widget.example.basic.code>",
         order = 10)
 @XamlWidget("TextWidget")
-public class TextWidget extends WidgetBase {
+public class TextWidget extends SurfaceWidget<TextWidget> {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.TEXT_WIDGET;
 
-    protected static final float APPROX_CHAR_WIDTH = TextEngine.APPROX_CHAR_WIDTH;
-    protected static final float LINE_HEIGHT = TextEngine.LINE_HEIGHT;
-    private final MutableColor color = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
-    private final MutableColor background = new MutableColor(0.0f, 0.0f, 0.0f, 0.0f);
-    private final MutableColor backgroundTextureTint = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
-    private final MutableRect backgroundTextureSource = new MutableRect(0.0f, 0.0f, 1.0f, 1.0f);
-    private final MutableColor borderColor = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
+    private final TextStyle textStyle = new TextStyle();
+    private final MutableColor color = new MutableColor(1, 1, 1, 1);
+    private ColorView renderedColor = color;
+    private boolean colorDeclared;
+    private Float declaredSize;
+    private FontFace declaredFont;
     private String text = "";
-    private RichText richText;
+    private RichText richText = RichText.EMPTY;
+    private RichText preparedText = RichText.EMPTY;
     private boolean wrap = true;
     private TextOverflowMode overflowMode = TextOverflowMode.VISIBLE;
     private RichText ellipsisCacheSource;
@@ -78,21 +77,14 @@ public class TextWidget extends WidgetBase {
     private Object wrappedCacheBackend;
     private float wrappedCacheWidth = Float.NaN;
     private List<RichText> wrappedCacheLines = List.of();
-    private boolean backgroundVisible;
-    private boolean boxVisualEnabled = true;
-    private TextureHandle backgroundTexture;
-    private ImageFit backgroundTextureFit = ImageFit.STRETCH;
-    private SliceBorders sliceBorders = SliceBorders.ZERO;
-    private boolean borderVisible;
-    private float borderWidth = 1.0f;
-    private float radius;
 
     public TextWidget() {
-        color.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
-        background.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
-        backgroundTextureTint.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
-        backgroundTextureSource.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
-        borderColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
+        color.onChanged(this::declareColor);
+    }
+
+    private void declareColor() {
+        colorDeclared = true;
+        invalidateSurfaceStyle();
     }
 
     public TextWidget(String text) {
@@ -111,13 +103,16 @@ public class TextWidget extends WidgetBase {
     private static RichText ellipsize(RenderContext context, RichText source, float availableWidth) {
         String plain = source.plainText();
         int length = plain.length();
-        int fit = largestPrefix(context, source, length, availableWidth, null);
-        int withDots = largestPrefix(context, source, length, availableWidth, "...");
+        int fit = largestPrefix(context, source, length, availableWidth, false);
+        int withDots = largestPrefix(context, source, length, availableWidth, true);
         int keep = Math.max(0, Math.min(fit - 1, withDots));
         while (keep > 0 && Character.isWhitespace(plain.charAt(keep - 1))) keep--;
         if (keep > 0 && Character.isHighSurrogate(plain.charAt(keep - 1))) keep--;
 
-        RichText head = source.slice(0, keep);
+        return appendEllipsis(source, source.slice(0, keep));
+    }
+
+    private static RichText appendEllipsis(RichText source, RichText head) {
         TextRun style = null;
         for (TextRun run : head.textRuns()) style = run;
         if (style == null) {
@@ -134,15 +129,13 @@ public class TextWidget extends WidgetBase {
     /**
      * Наибольшее число символов префикса (с необязательным суффиксом), чья ширина не больше {@code limit}.
      */
-    private static int largestPrefix(RenderContext context, RichText source, int length, float limit, String suffix) {
+    private static int largestPrefix(RenderContext context, RichText source, int length, float limit, boolean withDots) {
         int low = 0;
         int high = length;
         while (low < high) {
             int mid = (low + high + 1) >>> 1;
             RichText candidate = source.slice(0, mid);
-            if (suffix != null) {
-                candidate = candidate.append(RichText.plain(suffix));
-            }
+            if (withDots) candidate = appendEllipsis(source, candidate);
             if (TextEngine.measureLineWidth(context, candidate) <= limit) {
                 low = mid;
             } else {
@@ -170,10 +163,11 @@ public class TextWidget extends WidgetBase {
             summary = "<key:text.widget.method.text.summary>")
     public TextWidget text(String text) {
         String normalized = normalize(text);
-        RichText normalizedRichText = RichText.resolve(normalized);
-        if (Objects.equals(this.richText, normalizedRichText)) return this;
+        RichText normalizedRichText = withDeclaredFont(RichText.resolve(normalized));
+        if (this.text.equals(normalized) && Objects.equals(this.richText, normalizedRichText)) return this;
         this.text = normalized;
         this.richText = normalizedRichText;
+        preparedText = null;
         clearWrapCache();
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
@@ -187,10 +181,11 @@ public class TextWidget extends WidgetBase {
             title = "<key:text.widget.method.rich_text.title>",
             summary = "<key:text.widget.method.rich_text.summary>")
     public TextWidget richText(RichText richText) {
-        RichText normalized = richText == null ? RichText.plain("") : richText;
+        RichText normalized = withDeclaredFont(richText == null ? RichText.EMPTY : richText);
         if (Objects.equals(this.richText, normalized)) return this;
         this.richText = normalized;
         this.text = normalized.plainText();
+        preparedText = null;
         clearWrapCache();
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
@@ -203,19 +198,39 @@ public class TextWidget extends WidgetBase {
             title = "<key:text.widget.method.font.title>",
             summary = "<key:text.widget.method.font.summary>")
     public TextWidget font(FontFace font, float pixelSize) {
-        // Шрифт применяется к уже разобранному тексту: inline-маркеры, цвета и brush'и сохраняются,
-        // а em-иконки пересчитываются под новый размер.
-        return restyle(effectiveRichText().withFont(font).withTextStyle(pixelSize, null, null));
+        boolean changed = declaredFont != font;
+        declaredFont = font;
+        return setSize(pixelSize, changed);
     }
 
-    /**
-     * Заменяет rich text его же стилизованной копией, сохраняя исходную строку {@link #text()}
-     * (с маркерами), а не plain fallback.
-     */
+    /** Размер экземпляра без временных значений темы и состояний. */
+    public float fontSize() {
+        return declaredSize == null ? TextRun.DEFAULT_PIXEL_SIZE : declaredSize;
+    }
+
+    @XamlProperty(value = "fontSize", category = "Appearance", defaultValue = "9", description = "Text size in UI pixels.")
+    public TextWidget fontSize(float pixelSize) {
+        return setSize(pixelSize, false);
+    }
+
+    private TextWidget setSize(float pixelSize, boolean fontChanged) {
+        float size = Float.isFinite(pixelSize) ? Math.max(1, pixelSize) : TextRun.DEFAULT_PIXEL_SIZE;
+        if (!fontChanged && declaredSize != null && declaredSize == size) return this;
+        declaredSize = size;
+        invalidateSurfaceStyle();
+        return restyle((fontChanged ? richText.withFont(declaredFont) : richText).withTextStyle(size, null, null));
+    }
+
+    private RichText withDeclaredFont(RichText source) {
+        if (declaredFont != null) source = source.withFont(declaredFont);
+        return declaredSize == null ? source : source.withTextStyle(declaredSize, null, null);
+    }
+
     private TextWidget restyle(RichText styled) {
-        String source = text;
-        richText(styled);
-        this.text = source;
+        richText = styled;
+        preparedText = null;
+        clearWrapCache();
+        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
     }
 
@@ -229,7 +244,7 @@ public class TextWidget extends WidgetBase {
             title = "<key:text.widget.method.text_brush.title>",
             summary = "<key:text.widget.method.text_brush.summary>")
     public TextWidget textBrush(TextBrush brush) {
-        return restyle(effectiveRichText().withBrush(brush));
+        return restyle(richText.withBrush(brush));
     }
 
     /**
@@ -287,7 +302,10 @@ public class TextWidget extends WidgetBase {
 
     @XamlProperty(value = "color", category = "Appearance", defaultValue = "#FFFFFFFF", description = "Text color parsed from XML color syntax.")
     public TextWidget color(ColorView color) {
-        if (color != null) this.color.set(color);
+        if (color != null) {
+            this.color.set(color);
+            if (!colorDeclared) declareColor();
+        }
         return this;
     }
 
@@ -299,6 +317,7 @@ public class TextWidget extends WidgetBase {
     public TextWidget wrap(boolean wrap) {
         if (this.wrap == wrap) return this;
         this.wrap = wrap;
+        preparedText = null;
         clearWrapCache();
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
@@ -386,301 +405,45 @@ public class TextWidget extends WidgetBase {
         return this;
     }
 
-    public MutableColor background() {
-        return background;
-    }
-
-    @XamlProperty(value = "background", category = "Appearance", defaultValue = "#00000000", description = "Background color; setting it also enables background rendering.")
-    public TextWidget background(ColorView color) {
-        background.set(color == null ? new MutableColor(0.0f, 0.0f, 0.0f, 0.0f) : color);
-        backgroundVisible(true);
-        return this;
-    }
-
     public TextWidget background(float r, float g, float b, float a) {
-        background.set(r, g, b, a);
-        backgroundVisible(true);
-        return this;
-    }
-
-    public TextWidget animateBackgroundColor(ColorView color, float durationSeconds) {
-        animateColor(background, color, durationSeconds);
-        return this;
-    }
-
-    public TextWidget animateBackgroundColor(ColorView color, TransitionSpec spec) {
-        animateColor(background, color, spec);
-        return this;
-    }
-
-    @XamlProperty(value = "backgroundVisible", category = "Appearance", defaultValue = "false", description = "Whether background is rendered.")
-    public TextWidget backgroundVisible(boolean backgroundVisible) {
-        if (this.backgroundVisible == backgroundVisible) return this;
-        this.backgroundVisible = backgroundVisible;
-        invalidate(InvalidationFlags.VISUAL);
-        return this;
-    }
-
-    public boolean backgroundVisible() {
-        return backgroundVisible;
-    }
-
-    public boolean boxVisualEnabled() {
-        return boxVisualEnabled;
-    }
-
-    @XamlProperty(value = "boxVisualEnabled", category = "Appearance", defaultValue = "true", description = "Whether background/border visual rendering is enabled.")
-    public TextWidget boxVisualEnabled(boolean boxVisualEnabled) {
-        if (this.boxVisualEnabled == boxVisualEnabled) return this;
-        this.boxVisualEnabled = boxVisualEnabled;
-        invalidate(InvalidationFlags.VISUAL);
-        return this;
-    }
-
-    public TextureHandle backgroundTexture() {
-        return backgroundTexture;
-    }
-
-    @XamlProperty(value = "backgroundTexture", displayName = "Background Texture", category = "Assets", defaultValue = "", description = "Background texture.")
-    public TextWidget backgroundTexture(TextureHandle backgroundTexture) {
-        if (this.backgroundTexture == backgroundTexture) return this;
-        this.backgroundTexture = backgroundTexture;
-        if (backgroundTexture != null) {
-            backgroundVisible(true);
-        }
-        invalidate(InvalidationFlags.VISUAL);
-        return this;
-    }
-
-    @XamlProperty(value = "backgroundTextureWidth", displayName = "Background Texture Width", category = "Assets", defaultValue = "16", description = "Source texture width.")
-    public TextWidget backgroundTextureWidth(int width) {
-        return backgroundTexture(TextureResolution.resize(backgroundTexture, width, null));
-    }
-
-    @XamlProperty(value = "backgroundTextureHeight", displayName = "Background Texture Height", category = "Assets", defaultValue = "16", description = "Source texture height.")
-    public TextWidget backgroundTextureHeight(int height) {
-        return backgroundTexture(TextureResolution.resize(backgroundTexture, null, height));
-    }
-
-    @XamlProperty(value = "backgroundTextureSampling", displayName = "Background Texture Sampling", category = "Assets", defaultValue = "nearest", description = "Texture filtering mode.")
-    public TextWidget backgroundTextureSampling(TextureFilter filter) {
-        return backgroundTexture(TextureResolution.options(backgroundTexture, options -> options.sampling(filter)));
-    }
-
-    @XamlProperty(value = "backgroundTextureWrap", displayName = "Background Texture Wrap", category = "Assets", defaultValue = "clamp-to-edge", description = "Texture wrap mode.")
-    public TextWidget backgroundTextureWrap(TextureWrap wrap) {
-        return backgroundTexture(TextureResolution.options(backgroundTexture, options -> options.wrap(wrap)));
-    }
-
-    @XamlProperty(value = "backgroundTextureMipmaps", displayName = "Background Texture Mipmaps", category = "Assets", defaultValue = "false", description = "Whether texture uses mipmaps.")
-    public TextWidget backgroundTextureMipmaps(boolean mipmaps) {
-        return backgroundTexture(TextureResolution.options(backgroundTexture, options -> options.mipmaps(mipmaps)));
-    }
-
-    @XamlProperty(value = "backgroundTexturePremultipliedAlpha", displayName = "Background Texture Premultiplied Alpha", category = "Assets", defaultValue = "false", description = "Premultiplied alpha flag.")
-    public TextWidget backgroundTexturePremultipliedAlpha(boolean premultipliedAlpha) {
-        return backgroundTexture(TextureResolution.options(backgroundTexture, options -> options.premultipliedAlpha(premultipliedAlpha)));
-    }
-
-    public MutableColor backgroundTextureTint() {
-        return backgroundTextureTint;
-    }
-
-    @XamlProperty(value = "backgroundTextureTint", displayName = "Background Texture Tint", category = "Assets", defaultValue = "#FFFFFFFF", description = "Background texture tint color.")
-    public TextWidget backgroundTextureTint(ColorView color) {
-        if (color != null) backgroundTextureTint.set(color);
-        return this;
-    }
-
-    public TextWidget animateBackgroundTextureTint(ColorView color, float durationSeconds) {
-        animateColor(backgroundTextureTint, color, durationSeconds);
-        return this;
-    }
-
-    public TextWidget animateBackgroundTextureTint(ColorView color, TransitionSpec spec) {
-        animateColor(backgroundTextureTint, color, spec);
-        return this;
-    }
-
-    public MutableRect backgroundTextureSource() {
-        return backgroundTextureSource;
-    }
-
-    @XamlProperty(value = "backgroundTextureSource", displayName = "Background Texture Source", category = "Assets", defaultValue = "0 0 1 1", description = "UV source rectangle.")
-    public TextWidget backgroundTextureSource(MutableRect source) {
-        backgroundTextureSource.set(source == null ? new MutableRect(0.0f, 0.0f, 1.0f, 1.0f) : source);
-        return this;
-    }
-
-    public TextWidget backgroundTextureSource(float u, float v, float width, float height) {
-        backgroundTextureSource.set(u, v, width, height);
-        return this;
-    }
-
-    public ImageFit backgroundTextureFit() {
-        return backgroundTextureFit;
-    }
-
-    @XamlProperty(value = "backgroundTextureFit", displayName = "Background Texture Fit", category = "Assets", defaultValue = "stretch", description = "Placement mode for the background texture.")
-    public TextWidget backgroundTextureFit(ImageFit fit) {
-        ImageFit effectiveFit = fit == null ? ImageFit.STRETCH : fit;
-        if (backgroundTextureFit == effectiveFit) return this;
-        backgroundTextureFit = effectiveFit;
-        invalidate(InvalidationFlags.VISUAL);
-        return this;
-    }
-
-    public SliceBorders sliceBorders() {
-        return sliceBorders;
-    }
-
-    @XamlProperty(value = "sliceBorders", displayName = "Slice Borders", category = "Assets", defaultValue = "0 0 0 0", description = "Nine-slice borders in texture pixels: left top right bottom.")
-    public TextWidget sliceBorders(SliceBorders borders) {
-        SliceBorders effective = borders == null ? SliceBorders.ZERO : borders;
-        if (sliceBorders.equals(effective)) return this;
-        sliceBorders = effective;
-        invalidate(InvalidationFlags.VISUAL);
-        return this;
-    }
-
-    public TextWidget sliceBorders(float border) {
-        return sliceBorders(SliceBorders.all(border));
-    }
-
-    public TextWidget sliceBorders(float left, float top, float right, float bottom) {
-        return sliceBorders(new SliceBorders(left, top, right, bottom));
-    }
-
-    public MutableColor borderColor() {
-        return borderColor;
-    }
-
-    @XamlProperty(value = "border", category = "Appearance", defaultValue = "#FFFFFFFF", description = "Border color; setting it also enables border rendering.")
-    public TextWidget border(ColorView color) {
-        borderColor(color);
-        borderVisible(true);
-        return this;
+        return background(MutableColor.rgba(r, g, b, a));
     }
 
     public TextWidget border(ColorView color, float width) {
-        borderColor(color);
-        borderWidth(width);
-        borderVisible(true);
-        return this;
+        return border(color).borderWidth(width);
     }
 
     public TextWidget border(float r, float g, float b, float a) {
-        borderColor.set(r, g, b, a);
-        borderVisible(true);
-        return this;
+        return border(MutableColor.rgba(r, g, b, a));
     }
 
     public TextWidget border(float r, float g, float b, float a, float width) {
-        borderColor.set(r, g, b, a);
-        borderWidth(width);
-        borderVisible(true);
-        return this;
+        return border(r, g, b, a).borderWidth(width);
     }
 
-    @XamlProperty(value = "borderColor", category = "Appearance", defaultValue = "#FFFFFFFF", description = "Border color used when border rendering is enabled.")
-    public TextWidget borderColor(ColorView color) {
-        if (color != null) borderColor.set(color);
-        return this;
+    @Override
+    protected <S> S instanceStyleValue(StyleKey<S> key, WidgetState state) {
+        if (key.equals(StyleKeys.TEXT_COLOR) && colorDeclared) return key.type().cast(color);
+        if (key.equals(StyleKeys.TEXT_SIZE)) return key.type().cast(declaredSize);
+        return super.instanceStyleValue(key, state);
     }
 
-    public TextWidget animateBorderColor(ColorView color, float durationSeconds) {
-        animateColor(borderColor, color, durationSeconds);
-        return this;
-    }
-
-    public TextWidget animateBorderColor(ColorView color, TransitionSpec spec) {
-        animateColor(borderColor, color, spec);
-        return this;
-    }
-
-    @XamlProperty(value = "borderVisible", category = "Appearance", defaultValue = "false", description = "Whether the border is rendered.")
-    public TextWidget borderVisible(boolean borderVisible) {
-        if (this.borderVisible == borderVisible) return this;
-        this.borderVisible = borderVisible;
-        invalidate(InvalidationFlags.VISUAL);
-        return this;
-    }
-
-    public boolean borderVisible() {
-        return borderVisible;
-    }
-
-    public float borderWidth() {
-        return borderWidth;
-    }
-
-    @XamlProperty(value = "borderWidth", category = "Appearance", defaultValue = "1", description = "Border thickness in UI pixels.")
-    public TextWidget borderWidth(float borderWidth) {
-        if (this.borderWidth == borderWidth) return this;
-        this.borderWidth = borderWidth;
-        invalidate(InvalidationFlags.VISUAL);
-        return this;
-    }
-
-    public TextWidget animateBorderWidth(float borderWidth, float durationSeconds) {
-        return animateBorderWidth(borderWidth, TransitionSpec.of(durationSeconds));
-    }
-
-    public TextWidget animateBorderWidth(float borderWidth, TransitionSpec spec) {
-        animateParameter("TextWidget.borderWidth", this::borderWidth, this::borderWidth, borderWidth, spec);
-        return this;
-    }
-
-    public float radius() {
-        return radius;
-    }
-
-    @XamlProperty(value = "radius", category = "Appearance", defaultValue = "0", description = "Corner radius in UI pixels.")
-    public TextWidget radius(float radius) {
-        if (this.radius == radius) return this;
-        this.radius = radius;
-        invalidate(InvalidationFlags.VISUAL);
-        return this;
-    }
-
-    public TextWidget animateRadius(float radius, float durationSeconds) {
-        return animateRadius(radius, TransitionSpec.of(durationSeconds));
-    }
-
-    public TextWidget animateRadius(float radius, TransitionSpec spec) {
-        animateParameter("TextWidget.radius", this::radius, this::radius, radius, spec);
-        return this;
-    }
-
-    protected void renderBox(RenderContext context) {
-        if (!boxVisualEnabled || (!backgroundVisible && !borderVisible)) return;
-        DrawScope draw = new DrawScope(context, transform(), layoutBounds());
-        float x = layoutBounds().x();
-        float y = layoutBounds().y();
-        float width = layoutBounds().width();
-        float height = layoutBounds().height();
-        if (backgroundVisible) {
-            if (backgroundTexture != null) {
-                if (background.a() > 0.0f) {
-                    draw.roundedRectFilled(x, y, width, height, radius, background);
-                }
-                if (backgroundTextureFit == ImageFit.NINE_SLICE) {
-                    draw.nineSlice(sliceBorders.slice(backgroundTexture),
-                            x, y, width, height, Paint.fill(backgroundTextureTint));
-                } else {
-                    TexturePlacement placement = TexturePlacement.fit(backgroundTexture,
-                            backgroundTextureSource, layoutBounds(), backgroundTextureFit);
-                    if (placement != null) {
-                        draw.textureTinted(backgroundTexture, placement, radius, backgroundTextureTint);
-                    }
-                }
-            } else {
-                draw.roundedRectFilled(x, y, width, height, radius, background);
+    @Override
+    protected void applyTheme() {
+        if (updateSurfaceStyle()) {
+            renderedColor = styleValue(StyleKeys.TEXT_COLOR, color);
+            if (textStyle.resolve(this)) {
+                preparedText = null;
+                clearWrapCache();
             }
         }
-        if (borderVisible) {
-            draw.roundedRectStroke(x, y, width, height, radius, borderColor, borderWidth);
-        }
+        if (preparedText == null) preparedText = textStyle.apply(richText);
+    }
+
+    /** Текст, который используют измерение, перенос строк и отрисовка. */
+    public RichText renderedRichText() {
+        applyTheme();
+        return preparedText;
     }
 
     @Override
@@ -690,35 +453,50 @@ public class TextWidget extends WidgetBase {
             return;
         }
         EdgeInsets padding = layoutStyle().padding();
-        float contentW = measuredTextWidth(context) + padding.horizontal();
-        float contentH = measuredTextHeight(context) + padding.vertical();
-        setDesiredSize(resolveDesiredSize(context, contentW, contentH));
+        applyTheme();
+        float width = resolveDesiredWidth(context, intrinsicTextWidth() + padding.horizontal());
+        float height = measuredTextHeight(Math.max(0, width - padding.horizontal())) + padding.vertical();
+        setDesiredSize(width, resolveDesiredHeight(context, height));
     }
 
     @Override
     public LayoutSize minContentSize() {
-        return minContentSize(1.0f);
+        return minimumTextSize();
     }
 
     @Override
     public LayoutSize minContentSize(LayoutContext context) {
-        return minContentSize(context == null ? 1.0f : context.scale());
+        return minimumTextSize();
     }
 
-    private LayoutSize minContentSize(float scale) {
-        if (visibility() == Visibility.COLLAPSED || text.isEmpty()) {
+    @Override
+    public LayoutSize maxContentSize() {
+        if (visibility() == Visibility.COLLAPSED) return LayoutSize.ZERO;
+        applyTheme();
+        EdgeInsets padding = layoutStyle().padding();
+        return LayoutSize.of(intrinsicTextWidth() + padding.horizontal(),
+                measuredTextHeight(Float.POSITIVE_INFINITY) + padding.vertical());
+    }
+
+    @Override
+    public LayoutSize maxContentSize(LayoutContext context) {
+        return maxContentSize();
+    }
+
+    private LayoutSize minimumTextSize() {
+        if (visibility() == Visibility.COLLAPSED) {
             return LayoutSize.ZERO;
         }
         EdgeInsets padding = layoutStyle().padding();
-        float minWidth = TextEngine.minContentWidth(effectiveRichText()) + padding.horizontal();
-        float height = measuredTextHeight(new LayoutContext(minWidth, Float.POSITIVE_INFINITY, scale))
+        float minWidth = TextEngine.minContentWidth(renderedRichText());
+        float height = measuredTextHeight(minWidth)
                 + padding.vertical();
-        return LayoutSize.of(minWidth, height);
+        return LayoutSize.of(minWidth + padding.horizontal(), height);
     }
 
     @Override
     public float contentBaseline() {
-        RichText text = effectiveRichText();
+        RichText text = renderedRichText();
         if (text == null || text.isEmpty()) {
             return Float.NaN;
         }
@@ -731,179 +509,100 @@ public class TextWidget extends WidgetBase {
     }
 
     @Override
-    public void render(RenderContext context) {
-        if (visibility() == Visibility.COLLAPSED || visibility() == Visibility.HIDDEN) return;
-        boolean hasText = !text.isEmpty();
-        boolean hasBox = boxVisualEnabled && (backgroundVisible || borderVisible);
-        if (!hasText && !hasBox) return;
-
-        pushOpacity(context);
-        try {
-            DrawScope draw = new DrawScope(context, transform(), layoutBounds());
-            if (renderCustomVisual(draw)) {
-                return;
-            }
-            if (hasBox) {
-                renderBox(context);
-            }
-            if (hasText) {
-                renderText(draw);
-            }
-        } finally {
-            popOpacity(context);
-        }
+    protected void paintContent(DrawScope draw) {
+        if (!text.isEmpty()) renderText(draw);
     }
 
     private void renderText(DrawScope draw) {
         RenderContext context = draw.context();
-        List<Segment> segments;
-        boolean clipped;
-        float clipX;
-        float clipY;
-        float clipWidth;
-        float clipHeight;
-        switch (overflowMode) {
-            case CLIP -> {
-                segments = visibleSegments(context);
-                clipped = true;
-                clipX = layoutBounds().x();
-                clipY = layoutBounds().y();
-                clipWidth = layoutBounds().width();
-                clipHeight = layoutBounds().height();
-            }
-            case ELLIPSIS -> {
-                EdgeInsets padding = layoutStyle().padding();
-                float contentX = layoutBounds().x() + padding.left();
-                float contentY = layoutBounds().y() + padding.top();
-                float availableWidth = Math.max(0.0f, layoutBounds().width() - padding.horizontal());
-                float availableHeight = Math.max(0.0f, layoutBounds().height() - padding.vertical());
-                RichText drawText = effectiveRichText();
-                float textWidth = wrap ? 0.0f : TextEngine.measureLineWidth(context, drawText);
-                if (wrap || textWidth <= availableWidth + 0.01f) {
-                    segments = visibleSegments(context);
-                    clipped = wrap;
-                    clipX = layoutBounds().x();
-                    clipY = layoutBounds().y();
-                    clipWidth = layoutBounds().width();
-                    clipHeight = layoutBounds().height();
-                } else {
-                    RichText shown = cachedEllipsis(context, drawText, availableWidth);
-                    float shownWidth = Math.min(availableWidth, TextEngine.measureLineWidth(context, shown));
-                    float shownHeight = Math.min(availableHeight, TextEngine.measureTextHeight(context, shown));
-                    float drawX = TextEngine.alignedStart(contentX, availableWidth, shownWidth, textHorizontalAlignment());
-                    float drawY = TextEngine.alignedStart(contentY, availableHeight, shownHeight, textVerticalAlignment());
-                    segments = List.of(new Segment(shown, drawX, drawY, shownWidth, shownHeight, null));
-                    clipped = true;
-                    clipX = contentX;
-                    clipY = contentY;
-                    clipWidth = availableWidth;
-                    clipHeight = availableHeight;
-                }
-            }
-            case SHRINK_TO_FIT -> {
-                EdgeInsets padding = layoutStyle().padding();
-                float contentX = layoutBounds().x() + padding.left();
-                float contentY = layoutBounds().y() + padding.top();
-                float availableWidth = Math.max(0.0f, layoutBounds().width() - padding.horizontal());
-                float availableHeight = Math.max(0.0f, layoutBounds().height() - padding.vertical());
-                RichText drawText = effectiveRichText();
-                float textWidth = TextEngine.measureLineWidth(context, drawText);
-                float scale = textWidth <= 0.0f || availableWidth <= 0.0f ? 1.0f : Math.min(1.0f, availableWidth / textWidth);
-                float sourceHeight = TextEngine.measureTextHeight(context, drawText);
-                float textHeight = Math.min(availableHeight, sourceHeight * scale);
-                float scaledTextWidth = textWidth * scale;
-                float drawX = TextEngine.alignedStart(contentX, availableWidth, scaledTextWidth, textHorizontalAlignment());
-                float drawY = TextEngine.alignedStart(contentY, availableHeight, textHeight, textVerticalAlignment());
-                Transform scaled = scaledTransform(scale);
-                segments = List.of(new Segment(drawText, drawX, drawY, textWidth, sourceHeight, scaled));
-                clipped = true;
-                clipX = contentX;
-                clipY = contentY;
-                clipWidth = availableWidth;
-                clipHeight = availableHeight;
-            }
-            case MARQUEE_ON_HOVER -> {
-                EdgeInsets padding = layoutStyle().padding();
-                float contentX = layoutBounds().x() + padding.left();
-                float contentY = layoutBounds().y() + padding.top();
-                float availableWidth = Math.max(0.0f, layoutBounds().width() - padding.horizontal());
-                float availableHeight = Math.max(0.0f, layoutBounds().height() - padding.vertical());
-                RichText drawText = effectiveRichText();
-                float textWidth = TextEngine.measureLineWidth(context, drawText);
-                if (textWidth <= availableWidth) {
-                    segments = visibleSegments(context);
-                    clipped = false;
-                    clipX = layoutBounds().x();
-                    clipY = layoutBounds().y();
-                    clipWidth = layoutBounds().width();
-                    clipHeight = layoutBounds().height();
-                } else {
-                    float textHeight = Math.min(availableHeight, TextEngine.measureTextHeight(context, drawText));
-                    float drawY = TextEngine.alignedStart(contentY, availableHeight, textHeight, textVerticalAlignment());
-                    float period = Math.max(1.0f, textWidth + marqueeGap);
-                    boolean activeMarquee = hovered() || marqueeActive;
-                    float offset = activeMarquee ? marqueeOffset % period : 0.0f;
-                    float firstX = contentX - offset;
-                    if (activeMarquee) {
-                        segments = List.of(
-                                new Segment(drawText, firstX, drawY, textWidth, textHeight, null),
-                                new Segment(drawText, firstX + textWidth + marqueeGap, drawY, textWidth, textHeight, null));
-                    } else {
-                        segments = List.of(new Segment(drawText, firstX, drawY, textWidth, textHeight, null));
-                    }
-                    clipped = true;
-                    clipX = contentX;
-                    clipY = contentY;
-                    clipWidth = availableWidth;
-                    clipHeight = availableHeight;
-                }
-            }
-            default -> {
-                segments = visibleSegments(context);
-                clipped = false;
-                clipX = layoutBounds().x();
-                clipY = layoutBounds().y();
-                clipWidth = layoutBounds().width();
-                clipHeight = layoutBounds().height();
-            }
-        }
-        if (clipped) {
-            draw.pushTextClip(clipX, clipY, clipWidth, clipHeight);
-        }
-        // Перенесённые строки — отдельные команды; градиент должен идти по всему блоку, а не по каждой строке.
-        boolean brushScope = false;
-        if (overflowMode != TextOverflowMode.MARQUEE_ON_HOVER && segments.size() > 1
-                && TextEngine.usesPositionalBrush(effectiveRichText())) {
-            float minX = Float.POSITIVE_INFINITY;
-            float minY = Float.POSITIVE_INFINITY;
-            float maxX = Float.NEGATIVE_INFINITY;
-            float maxY = Float.NEGATIVE_INFINITY;
-            for (Segment segment : segments) {
-                if (segment.text() == null || segment.text().isEmpty()) continue;
-                minX = Math.min(minX, segment.x());
-                minY = Math.min(minY, segment.y());
-                maxX = Math.max(maxX, segment.x() + segment.width());
-                maxY = Math.max(maxY, segment.y() + segment.height());
-            }
-            if (minX <= maxX && minY <= maxY) {
-                context.pushTextBrushBounds(minX, minY, maxX - minX, maxY - minY);
-                brushScope = true;
-            }
-        }
+        EdgeInsets padding = layoutStyle().padding();
+        float x = layoutBounds().x() + padding.left();
+        float y = layoutBounds().y() + padding.top();
+        float width = Math.max(0, layoutBounds().width() - padding.horizontal());
+        float height = Math.max(0, layoutBounds().height() - padding.vertical());
+        boolean shrink = overflowMode == TextOverflowMode.SHRINK_TO_FIT;
+        boolean marquee = overflowMode == TextOverflowMode.MARQUEE_ON_HOVER;
+        boolean ellipsis = overflowMode == TextOverflowMode.ELLIPSIS;
+        float naturalWidth = !wrap || shrink || marquee ? TextEngine.measureLineWidth(context, preparedText) : 0;
+        boolean scroll = marquee && naturalWidth > width;
+        boolean truncate = ellipsis && !wrap && naturalWidth > width + 0.01f;
+        boolean clipContent = shrink || scroll || truncate;
+        boolean clipBounds = overflowMode == TextOverflowMode.CLIP || (wrap && ellipsis);
+        if (clipContent) draw.pushTextClip(x, y, width, height);
+        else if (clipBounds) draw.pushTextClip(layoutBounds().x(), layoutBounds().y(),
+                layoutBounds().width(), layoutBounds().height());
         try {
-            for (Segment segment : segments) {
-                if (segment.text() == null || segment.text().isEmpty()) continue;
-                DrawScope segmentDraw = segment.transform() == null ? draw : draw.withTransform(segment.transform());
-                TextEngine.drawInline(segmentDraw, segment.text(), segment.x(), segment.y(), segment.width(), segment.height(),
-                        Paint.fill(color));
+            Paint paint = textStyle.fill(renderedColor);
+            if (wrap && !clipContent) {
+                drawWrapped(draw, x, y, width, height, paint);
+                return;
+            }
+            RichText line = truncate ? cachedEllipsis(context, preparedText, width) : preparedText;
+            float lineHeight = TextEngine.measureTextHeight(context, line);
+            float lineWidth = truncate ? TextEngine.measureLineWidth(context, line) : naturalWidth;
+            float scale = shrink && lineWidth > width && width > 0 ? width / lineWidth : 1;
+            float shownHeight = Math.min(height, lineHeight * scale);
+            float drawY = TextEngine.alignedStart(y, height, shownHeight, textVerticalAlignment());
+            if (scroll) {
+                float period = Math.max(1, lineWidth + marqueeGap);
+                boolean active = hovered() || marqueeActive;
+                float start = active ? x - marqueeOffset % period : x;
+                TextEngine.drawInline(draw, line, start, drawY, lineWidth, shownHeight, paint);
+                if (active) TextEngine.drawInline(draw, line, start + period, drawY, lineWidth, shownHeight, paint);
+            } else {
+                float shownWidth = shrink ? lineWidth * scale : Math.min(width, lineWidth);
+                float drawX = TextEngine.alignedStart(x, width, shownWidth, textHorizontalAlignment());
+                DrawScope target = draw.scaledAt(drawX, drawY, scale);
+                TextEngine.drawInline(target, line, drawX, drawY, shrink ? lineWidth : shownWidth,
+                        shrink ? lineHeight : shownHeight, paint);
             }
         } finally {
-            if (brushScope) {
-                context.popTextBrushBounds();
+            if (clipContent || clipBounds) draw.popClip();
+        }
+    }
+
+    private void drawWrapped(DrawScope draw, float x, float y, float width, float height, Paint paint) {
+        RenderContext context = draw.context();
+        width /= effectiveScale(transform().scale().x());
+        height /= effectiveScale(transform().scale().y());
+        if (width <= 0 || height <= 0) return;
+        List<RichText> lines = cachedWrappedLines(context, width);
+        float startY = TextEngine.alignedStart(y, height, TextEngine.linesHeight(context, lines), textVerticalAlignment());
+        // Positional brushes span all visible lines. Only these need a bounds pass before drawing.
+        boolean needsBounds = lines.size() > 1 && overflowMode != TextOverflowMode.MARQUEE_ON_HOVER
+                && TextEngine.usesPositionalBrush(preparedText);
+        boolean brushScope = false;
+        try {
+            for (int pass = needsBounds ? 0 : 1; pass <= 1; pass++) {
+                float minX = Float.POSITIVE_INFINITY, minY = Float.POSITIVE_INFINITY;
+                float maxX = Float.NEGATIVE_INFINITY, maxY = Float.NEGATIVE_INFINITY;
+                float lineY = startY;
+                for (int i = 0; i < lines.size() && lineY < y + height; i++) {
+                    RichText line = lines.get(i);
+                    float lineHeight = TextEngine.lineHeight(context, line);
+                    if (!line.isEmpty()) {
+                        float w = Math.min(width, TextEngine.measureLineWidth(context, line));
+                        float h = Math.min(lineHeight, TextEngine.measureTextHeight(context, line));
+                        float left = TextEngine.alignedStart(x, width, w, textHorizontalAlignment());
+                        float top = TextEngine.alignedStart(lineY, lineHeight, h, Alignment.CENTER);
+                        if (pass == 0) {
+                            minX = Math.min(minX, left);
+                            minY = Math.min(minY, top);
+                            maxX = Math.max(maxX, left + w);
+                            maxY = Math.max(maxY, top + h);
+                        } else {
+                            TextEngine.drawInline(draw, line, left, top, w, h, paint);
+                        }
+                    }
+                    lineY += lineHeight;
+                }
+                if (pass == 0 && minX <= maxX && minY <= maxY) {
+                    context.pushTextBrushBounds(minX, minY, maxX - minX, maxY - minY);
+                    brushScope = true;
+                }
             }
-            if (clipped) {
-                draw.popClip();
-            }
+        } finally {
+            if (brushScope) context.popTextBrushBounds();
         }
     }
 
@@ -919,8 +618,9 @@ public class TextWidget extends WidgetBase {
             return;
         }
 
+        applyTheme();
         float textWidth = intrinsicTextWidth();
-        if (textWidth <= Math.max(0.0f, layoutBounds().width())) {
+        if (textWidth <= Math.max(0.0f, layoutBounds().width() - layoutStyle().padding().horizontal())) {
             if (marqueeOffset != 0.0f) {
                 marqueeOffset = 0.0f;
                 invalidate(InvalidationFlags.VISUAL);
@@ -961,96 +661,18 @@ public class TextWidget extends WidgetBase {
         return ellipsisCacheResult;
     }
 
-    private List<Segment> visibleSegments(RenderContext context) {
-        EdgeInsets padding = layoutStyle().padding();
-        float x = layoutBounds().x() + padding.left();
-        float y = layoutBounds().y() + padding.top();
-        float w = Math.max(0.0f, layoutBounds().width() - padding.horizontal());
-        float h = Math.max(0.0f, layoutBounds().height() - padding.vertical());
-        if (wrap) {
-            return wrappedSegments(context, x, y, w, h);
-        }
-        Segment segment = alignedSegment(context, effectiveRichText(),
-                x, y, w, h,
-                textHorizontalAlignment(), textVerticalAlignment(), null);
-        return segment == null ? List.of() : List.of(segment);
-    }
-
-    private List<Segment> wrappedSegments(RenderContext context, float x, float y, float availableWidth, float availableHeight) {
-        float effectiveW = availableWidth / effectiveScale(transform().scale().x());
-        float effectiveH = availableHeight / effectiveScale(transform().scale().y());
-        if (effectiveW <= 0.0f || effectiveH <= 0.0f) return List.of();
-
-        List<RichText> lines = cachedWrappedLines(context, effectiveW);
-        if (lines.isEmpty()) return List.of();
-
-        float totalHeight = TextEngine.linesHeight(context, lines);
-        float drawY = TextEngine.alignedStart(y, effectiveH, totalHeight, textVerticalAlignment());
-        List<Segment> segments = new ObjectArrayList<>(lines.size());
-        for (RichText line : lines) {
-            float lineHeight = TextEngine.lineHeight(context, line);
-            if (drawY >= y + effectiveH) break;
-            Segment segment = alignedSegment(context, line,
-                    x, drawY, effectiveW, lineHeight,
-                    textHorizontalAlignment(), Alignment.CENTER, null);
-            if (segment != null) segments.add(segment);
-            drawY += lineHeight;
-        }
-        return segments;
-    }
-
-    private Segment alignedSegment(RenderContext context, RichText drawText,
-                                   float x, float y, float width, float height,
-                                   Alignment horizontal, Alignment vertical,
-                                   Transform transform) {
-        if (drawText == null || drawText.isEmpty()) return null;
-        float availableWidth = Math.max(0.0f, width);
-        float availableHeight = Math.max(0.0f, height);
-        float textWidth = Math.min(availableWidth, TextEngine.measureLineWidth(context, drawText));
-        float textHeight = Math.min(availableHeight, TextEngine.measureTextHeight(context, drawText));
-        float drawX = TextEngine.alignedStart(x, availableWidth, textWidth, horizontal);
-        float drawY = TextEngine.alignedStart(y, availableHeight, textHeight, vertical);
-        return new Segment(drawText, drawX, drawY, textWidth, textHeight, transform);
-    }
-
-    private Transform scaledTransform(float scale) {
-        Transform scaled = transform().copy();
-        scaled.scale().set(transform().scale().x() * scale, transform().scale().y() * scale);
-        return scaled;
-    }
-
-    private float measuredTextWidth(LayoutContext context) {
-        if (text.isEmpty()) return 0.0f;
-        float intrinsicWidth = intrinsicTextWidth();
-        if (!wrap) return intrinsicWidth;
-        float availableWidth = context == null ? Float.POSITIVE_INFINITY : context.availableWidth();
-        return Float.isFinite(availableWidth) && availableWidth > 0.0f
-                ? Math.min(intrinsicWidth, availableWidth)
-                : intrinsicWidth;
-    }
-
-    private float measuredTextHeight(LayoutContext context) {
-        if (text.isEmpty()) return 0.0f;
-        if (!wrap) return TextEngine.measureTextHeight(effectiveRichText());
-
-        float availableWidth = context == null ? Float.POSITIVE_INFINITY : context.availableWidth();
-        if (!Float.isFinite(availableWidth) || availableWidth <= 0.0f) {
-            return TextEngine.measureTextHeight(effectiveRichText());
-        }
-
-        return TextEngine.linesHeight(TextEngine.wrapLines(effectiveRichText(), availableWidth));
+    private float measuredTextHeight(float width) {
+        if (preparedText.isEmpty()) return 0;
+        if (!wrap || !Float.isFinite(width) || width <= 0) return TextEngine.measureTextHeight(preparedText);
+        return TextEngine.linesHeight(cachedWrappedLines(null, width / effectiveScale(transform().scale().x())));
     }
 
     private float intrinsicTextWidth() {
-        return TextEngine.measureLineWidth(effectiveRichText());
-    }
-
-    private RichText effectiveRichText() {
-        return richText == null ? RichText.plain(text) : richText;
+        return TextEngine.measureLineWidth(preparedText);
     }
 
     private List<RichText> cachedWrappedLines(RenderContext context, float availableWidth) {
-        RichText currentText = effectiveRichText();
+        RichText currentText = preparedText;
         Object backend = context == null ? null : context.backend();
         if (Objects.equals(wrappedCacheText, currentText)
                 && wrappedCacheBackend == backend
@@ -1081,6 +703,7 @@ public class TextWidget extends WidgetBase {
         } else {
             return false;
         }
+        applyTheme();
         return intrinsicTextWidth() > availableWidth + 0.5f;
     }
 
@@ -1091,23 +714,5 @@ public class TextWidget extends WidgetBase {
         wrappedCacheBackend = null;
         wrappedCacheWidth = Float.NaN;
         wrappedCacheLines = List.of();
-    }
-
-    private float scaledAvailableWidth() {
-        return Math.max(0.0f, layoutBounds().width()) / effectiveScale(transform().scale().x());
-    }
-
-    private float scaledAvailableHeight() {
-        return Math.max(0.0f, layoutBounds().height()) / effectiveScale(transform().scale().y());
-    }
-
-    record Segment(
-            RichText text,
-            float x,
-            float y,
-            float width,
-            float height,
-            Transform transform
-    ) {
     }
 }

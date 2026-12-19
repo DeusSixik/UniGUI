@@ -2,11 +2,12 @@ package dev.sixik.unigui.xaml.schema;
 
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.widget.WidgetBase;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.xaml.UiName;
 
 import java.util.*;
 import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -19,6 +20,54 @@ import java.util.function.Supplier;
  * @param <T> runtime-тип виджета
  */
 public final class TypeInfo<T extends Widget> {
+    /** Identifies who consumes a property in the current parent and child relationship. */
+    public enum LayoutRole { GENERAL, CONTAINER, SLOT, INACTIVE }
+
+    /** Placement of document children, which can differ from the layout of a control's internal parts. */
+    public enum ContentLayout { FLEX, GRID, STACK, OTHER }
+
+    /** Returns the layout that arranges direct children. */
+    public ContentLayout contentLayout() {
+        return contentLayout;
+    }
+
+    /** Returns the layout of a named slot, or the direct content layout for a null slot. */
+    public ContentLayout contentLayout(String slot) {
+        if (slot == null) return contentLayout;
+        SlotInfo<T> info = slots.get(slot);
+        if (info == null || info.template() != null) return ContentLayout.OTHER;
+        return slotLayouts.getOrDefault(slot, contentLayout);
+    }
+
+    /** Whether this slot can switch layout while its owner is visible in the preview. */
+    public boolean dynamicLayout(String slot) {
+        if (liveLayout == null) return false;
+        SlotInfo<T> info = slot == null ? null : slots.get(slot);
+        return slot == null || (info != null && info.template() == null);
+    }
+
+    /** Falls back to the declared slot when there is no matching instance or the resolver defers. */
+    public ContentLayout contentLayout(String slot, Widget owner) {
+        if (dynamicLayout(slot) && javaType.isInstance(owner)) {
+            ContentLayout layout = liveLayout.apply(javaType.cast(owner), slot);
+            if (layout != null) return layout;
+        }
+        return contentLayout(slot);
+    }
+
+    /**
+     * Classifies a property for editing without removing it from the serialization schema.
+     * Pass a null parent for a root or for a child outside normal flow.
+     */
+    public LayoutRole layoutRole(PropertyInfo<?, ?> property, TypeInfo<?> parent) {
+        return layoutRoleIn(property, parent == null ? ContentLayout.OTHER : parent.contentLayout());
+    }
+
+    /** Classifies a property in the slot that actually hosts the widget. */
+    public LayoutRole layoutRoleIn(PropertyInfo<?, ?> property, ContentLayout layout) {
+        return CommonProperties.layoutRole(property, javaType, layout);
+    }
+
     private final UiName name;
     private final Class<T> javaType;
     private final Supplier<T> factory;
@@ -28,6 +77,9 @@ public final class TypeInfo<T extends Widget> {
     private final Map<String, PropertyInfo<? super T, ?>> properties;
     private final Map<String, Integer> order;
     private final ChildSink<T> content;
+    private final ContentLayout contentLayout;
+    private final BiFunction<? super T, String, ContentLayout> liveLayout;
+    private final Map<String, ContentLayout> slotLayouts;
     private final BiConsumer<? super T, LoadContext> afterLoad;
     private final Function<? super T, List<Widget>> childSource;
     private final boolean childrenNotExportable;
@@ -49,6 +101,9 @@ public final class TypeInfo<T extends Widget> {
         this.description = builder.description == null ? "" : builder.description;
         this.properties = Collections.unmodifiableMap(properties);
         this.content = builder.content;
+        this.contentLayout = builder.contentLayout;
+        this.liveLayout = builder.liveLayout;
+        this.slotLayouts = Map.copyOf(builder.slotLayouts);
         this.slots = Collections.unmodifiableMap(new LinkedHashMap<>(builder.slots));
     }
 
@@ -152,6 +207,8 @@ public final class TypeInfo<T extends Widget> {
      */
     public int order(String propertyName) {
         Integer index = order.get(propertyName);
+        // Apply dynamic named inputs after the raw uniform block regardless of XML attribute order.
+        if (index == null && ShaderParameterProperties.isParameter(propertyName)) return Integer.MAX_VALUE;
         return index == null ? -1 : index;
     }
 
@@ -170,7 +227,7 @@ public final class TypeInfo<T extends Widget> {
      */
     public boolean canExportChildren() {
         if (childrenNotExportable) return false;
-        return content == null || childSource != null || PanelWidget.class.isAssignableFrom(javaType);
+        return content == null || childSource != null || ChildContainer.class.isAssignableFrom(javaType);
     }
 
     /**
@@ -248,6 +305,9 @@ public final class TypeInfo<T extends Widget> {
         private boolean common;
         private boolean scan = true;
         private ChildSink<T> content;
+        private ContentLayout contentLayout;
+        private BiFunction<? super T, String, ContentLayout> liveLayout;
+        private final Map<String, ContentLayout> slotLayouts = new HashMap<>();
         private BiConsumer<? super T, LoadContext> afterLoad;
         private Function<? super T, List<Widget>> childSource;
         private boolean childrenNotExportable;
@@ -258,6 +318,7 @@ public final class TypeInfo<T extends Widget> {
             }
             this.name = name;
             this.javaType = javaType;
+            this.contentLayout = CommonProperties.contentLayout(javaType);
             this.factory = factory;
             this.common = WidgetBase.class.isAssignableFrom(javaType);
         }
@@ -432,6 +493,34 @@ public final class TypeInfo<T extends Widget> {
          */
         public Builder<T> content(ChildSink<T> sink) {
             this.content = sink;
+            return this;
+        }
+
+        /**
+         * Describes the container that lays out direct children and equivalent slots in the editor.
+         * The child sink still determines where the widget is attached at runtime.
+         */
+        public Builder<T> contentLayout(ContentLayout layout) {
+            this.contentLayout = Objects.requireNonNull(layout);
+            return this;
+        }
+
+        /**
+         * Reads the active layout from a preview instance. The resolver receives the slot name
+         * or null for direct content. Return null to use the declared layout. The editor may
+         * call this each frame for the selection, so the resolver must not change the widget.
+         */
+        public Builder<T> liveLayout(BiFunction<? super T, String, ContentLayout> resolver) {
+            this.liveLayout = Objects.requireNonNull(resolver);
+            return this;
+        }
+
+        /** Registers a named slot whose children are arranged separately from the direct content. */
+        public Builder<T> slot(SlotInfo<T> slot, ContentLayout layout) {
+            Objects.requireNonNull(layout);
+            if (slot.template() != null) throw new IllegalArgumentException("Template slots do not host widgets");
+            slot(slot);
+            slotLayouts.put(slot.name(), layout);
             return this;
         }
 

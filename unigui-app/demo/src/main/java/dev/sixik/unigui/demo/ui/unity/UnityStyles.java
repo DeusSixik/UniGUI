@@ -251,7 +251,7 @@ public final class UnityStyles {
 
     public static void styleCheckbox(Checkbox checkbox) {
         checkbox.themeEnabled(false);
-        checkbox.boxVisualEnabled(false);
+        checkbox.backgroundVisible(false).borderVisible(false);
         checkbox.focusRingVisible(false);
         checkbox.focusable(false);
         checkbox.renderer(CHECKBOX_RENDERER);

@@ -285,26 +285,6 @@ public final class UnityIcons {
     }
 
     /**
-     * Eyedropper icon for color picking.
-     */
-    public static CanvasWidget eyedropperIcon(float size) {
-        CanvasWidget canvas = new CanvasWidget();
-        canvas.layout(style -> style.size(size, size).flexGrow(0.0f).flexShrink(0.0f));
-        canvas.onDraw(context -> {
-            float x = canvas.layoutBounds().x();
-            float y = canvas.layoutBounds().y();
-            float cx = x + size * 0.5f;
-            float cy = y + size * 0.5f;
-
-            // Diagonal dropper
-            context.line(cx + 3.0f, cy - 3.0f, cx - 1.0f, cy + 1.0f, Paint.fill(UnityStyles.TEXT_MUTED));
-            context.line(cx - 1.0f, cy + 1.0f, cx - 3.5f, cy + 3.5f, Paint.fill(UnityStyles.TEXT_PRIMARY));
-            context.circleFilled(cx + 2.5f, cy - 3.5f, 2.0f, 2.0f, UnityStyles.TEXT_MUTED);
-        });
-        return canvas;
-    }
-
-    /**
      * Warning / info icon (circle with exclamation mark '!').
      */
     public static CanvasWidget warningIcon(float size) {

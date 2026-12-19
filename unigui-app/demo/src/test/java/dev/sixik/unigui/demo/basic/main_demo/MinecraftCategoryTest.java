@@ -12,7 +12,7 @@ import dev.sixik.unigui.demo.ui.scene.SceneFurnaceTutorial;
 import dev.sixik.unigui.demo.ui.scene.SceneShowcase;
 import dev.sixik.unigui.demo.ui.scene.SceneTutorialPlayer;
 import dev.sixik.unigui.widgets.containers.Box;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
@@ -176,7 +176,7 @@ class MinecraftCategoryTest {
 
     private static Scene3D findScene(Widget widget) {
         if (widget instanceof Scene3D scene) return scene;
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         for (Widget child : widget.children()) {
             Scene3D scene = findScene(child);
             if (scene != null) return scene;

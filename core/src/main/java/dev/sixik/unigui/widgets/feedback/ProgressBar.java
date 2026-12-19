@@ -5,18 +5,18 @@ import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.layout.LayoutContext;
+import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderContext;
-import dev.sixik.unigui.api.style.Style;
 import dev.sixik.unigui.api.style.StyleAnimationIds;
 import dev.sixik.unigui.api.style.StyleIds;
+import dev.sixik.unigui.api.style.StyleKey;
 import dev.sixik.unigui.api.style.StyleKeys;
+import dev.sixik.unigui.api.style.WidgetState;
 import dev.sixik.unigui.api.widget.Visibility;
-import dev.sixik.unigui.widgets.WidgetStyles;
-import dev.sixik.unigui.widgets.containers.Box;
+import dev.sixik.unigui.widgets.TrackWidget;
 import dev.sixik.unigui.widgets.core.Orientation;
+import dev.sixik.unigui.widgets.display.OverridableColor;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
 
@@ -50,12 +50,11 @@ import dev.sixik.unigui.xaml.XamlWidget;
         description = "<key:loading.indicator.summary>"
 )
 @XamlWidget("ProgressBar")
-public class ProgressBar extends Box {
+public class ProgressBar extends TrackWidget<ProgressBar> {
     public static final String STYLE_TYPE = StyleIds.Widget.PROGRESS_BAR;
     public static final float DEFAULT_PREFERRED_WIDTH = 120.0f;
     public static final float DEFAULT_PREFERRED_HEIGHT = 12.0f;
-    private final MutableColor trackColor = new MutableColor(0.16f, 0.16f, 0.16f, 1.0f);
-    private final MutableColor fillColor = new MutableColor(0.25f, 0.78f, 1.0f, 1.0f);
+    private final OverridableColor fillColor = partColor(0.25f, 0.78f, 1.0f, 1.0f);
     private float preferredWidth = DEFAULT_PREFERRED_WIDTH;
     private float preferredHeight = DEFAULT_PREFERRED_HEIGHT;
     private float min;
@@ -66,13 +65,10 @@ public class ProgressBar extends Box {
     private float indeterminateOffset;
     private float indeterminateSpeed = 0.85f;
 
-    @AiDoc(summary = "Constructs a ProgressBar with default [0, 100] range and styling.")
+    @AiDoc(summary = "Constructs a ProgressBar with default [0, 1] range and styling.")
     @WikiMethod(summary = "<key:progress.bar.method.ctorDefault>")
     public ProgressBar() {
-        boxVisualEnabled(false);
-        applyComponentStyleDefaults(WidgetStyles.Surface.UNSURFACED);
-        trackColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
-        fillColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
+        super(0.16f, 0.16f, 0.16f, 1);
     }
 
     private static float clamp(float value, float min, float max) {
@@ -86,16 +82,6 @@ public class ProgressBar extends Box {
     private static float wrap01(float value) {
         if (!Float.isFinite(value)) return 0.0f;
         return value - (float) Math.floor(value);
-    }
-
-    /**
-     * Возвращает стандартный стиль для полосы прогресса, самостоятельно рисующей дорожку и заполнение.
-     *
-     * @return стандартные значения без фоновой поверхности и рамки
-     */
-    @Override
-    protected Style defaultStyle() {
-        return WidgetStyles.Surface.UNSURFACED;
     }
 
     @AiDoc(summary = "Returns the minimum progress value.")
@@ -254,12 +240,8 @@ public class ProgressBar extends Box {
         return this;
     }
 
-    public MutableColor trackColor() {
-        return trackColor;
-    }
-
     public MutableColor fillColor() {
-        return fillColor;
+        return fillColor.value();
     }
 
     public float preferredWidth() {
@@ -302,82 +284,50 @@ public class ProgressBar extends Box {
     }
 
     @Override
-    protected void applyTheme() {
-        super.applyTheme();
-        trackColor.set(styleValue(StyleKeys.TRACK_COLOR, trackColor));
-        fillColor.set(styleValue(StyleKeys.ACCENT_COLOR, fillColor));
+    protected <S> S instanceStyleValue(StyleKey<S> key, WidgetState state) {
+        if (StyleKeys.ACCENT_COLOR.equals(key) && fillColor.overridden()) return key.type().cast(fillColor());
+        return super.instanceStyleValue(key, state);
+    }
+
+    public final ColorView renderedFillColor() {
+        return styleValue(StyleKeys.ACCENT_COLOR, fillColor());
     }
 
     @Override
-    protected void renderContent(RenderContext context) {
-        applyTheme();
-        DrawScope draw = new DrawScope(context, transform(), layoutBounds());
-        if (renderCustomVisual(draw)) {
-            super.renderContent(context);
-            return;
-        }
+    protected void paintContent(DrawScope draw) {
         float x = layoutBounds().x();
         float y = layoutBounds().y();
-        float width = Math.max(0.0f, layoutBounds().width());
+        float width = layoutBounds().width();
         float height = layoutBounds().height();
-        float progress = progress();
-        if (orientation == Orientation.VERTICAL) {
-            renderVertical(draw, x, y, width, Math.max(0.0f, height), progress);
-            super.renderContent(context);
-            return;
+        if (width <= 0 || height <= 0) return;
+        boolean vertical = orientation == Orientation.VERTICAL;
+        if (vertical) {
+            float track = trackThickness(width, width);
+            x += (width - track) * 0.5f;
+            width = track;
+        } else {
+            float track = trackThickness(height, height);
+            y += (height - track) * 0.5f;
+            height = track;
         }
-        float fillWidth = Math.max(0.0f, Math.min(width, width * progress));
-        draw.rect(x, y, width, height, Paint.fill(trackColor));
-        if (indeterminate) {
-            float segmentWidth = Math.max(8.0f, width * 0.32f);
-            float travel = width + segmentWidth;
-            float offset = indeterminateOffset - (float) Math.floor(indeterminateOffset);
-            float segmentX = x + offset * travel - segmentWidth;
-            draw.pushClip(x, y, width, height);
-            try {
-                draw.rect(segmentX, y, segmentWidth, height, Paint.fill(fillColor));
-            } finally {
-                draw.popClip();
-            }
-        } else if (fillWidth > 0.0f) {
-            draw.rect(x, y, fillWidth, height, Paint.fill(fillColor));
-        }
-        super.renderContent(context);
-    }
-
-    /**
-     * Рисует вертикальную полосу: заполнение растёт снизу вверх, неопределённый сегмент едет снизу вверх.
-     *
-     * <pre>
-     *   fillHeight = height * progress
-     *   fillY      = y + height - fillHeight
-     * </pre>
-     */
-    private void renderVertical(DrawScope draw, float x, float y, float width, float height, float progress) {
-        draw.rect(x, y, width, height, Paint.fill(trackColor));
-        if (indeterminate) {
-            float segmentHeight = Math.max(8.0f, height * 0.32f);
-            float travel = height + segmentHeight;
-            float offset = indeterminateOffset - (float) Math.floor(indeterminateOffset);
-            float segmentY = y + height - offset * travel;
-            draw.pushClip(x, y, width, height);
-            try {
-                draw.rect(x, segmentY, width, segmentHeight, Paint.fill(fillColor));
-            } finally {
-                draw.popClip();
-            }
-            return;
-        }
-        float fillHeight = Math.max(0.0f, Math.min(height, height * progress));
-        if (fillHeight > 0.0f) {
-            draw.rect(x, y + height - fillHeight, width, fillHeight, Paint.fill(fillColor));
+        draw.rectFilled(x, y, width, height, renderedTrackColor());
+        float length = vertical ? height : width;
+        float fill = indeterminate ? Math.max(8, length * 0.32f) : length * progress();
+        if (fill <= 0) return;
+        float end = indeterminate ? indeterminateOffset * (length + fill) : fill;
+        if (indeterminate) draw.pushClip(x, y, width, height);
+        try {
+            if (vertical) draw.rectFilled(x, y + height - end, width, fill, renderedFillColor());
+            else draw.rectFilled(x + end - fill, y, fill, height, renderedFillColor());
+        } finally {
+            if (indeterminate) draw.popClip();
         }
     }
 
     @Override
     public void tick(FrameContext frame) {
         super.tick(frame);
-        if (!indeterminate || frame == null) return;
+        if (!indeterminate || frame == null || indeterminateSpeed == 0 || visibility() != Visibility.VISIBLE) return;
         float delta = Float.isFinite(frame.deltaSeconds()) ? Math.max(0.0f, frame.deltaSeconds()) : 0.0f;
         indeterminateOffset = wrap01(indeterminateOffset + delta * indeterminateSpeed);
         invalidate(InvalidationFlags.VISUAL);
@@ -385,8 +335,8 @@ public class ProgressBar extends Box {
 
     public static final class StyleProperties {
         public static final String TRACK_COLOR = StyleIds.Key.TRACK_COLOR;
+        public static final String TRACK_THICKNESS = StyleIds.Key.TRACK_THICKNESS;
         public static final String ACCENT_COLOR = StyleIds.Key.ACCENT_COLOR;
-        public static final String THUMB_COLOR = StyleIds.Key.THUMB_COLOR;
 
         private StyleProperties() {
         }
@@ -394,26 +344,23 @@ public class ProgressBar extends Box {
 
     public static final class AnimationProperties {
         public static final String VALUE = StyleAnimationIds.Property.VALUE;
-        public static final String PROGRESS = StyleAnimationIds.Property.PROGRESS;
         public static final String TRACK_COLOR = StyleAnimationIds.Property.TRACK_COLOR;
         public static final String ACCENT_COLOR = StyleAnimationIds.Property.ACCENT_COLOR;
-        public static final String THUMB_COLOR = StyleAnimationIds.Property.THUMB_COLOR;
         public static final String OPACITY = StyleAnimationIds.Property.OPACITY;
         public static final String SCALE = StyleAnimationIds.Property.SCALE;
-        public static final java.util.List<String> ALL = StyleAnimationIds.Property.VALUE_CONTROL;
+        public static final java.util.List<String> ALL = java.util.List.of(VALUE, TRACK_COLOR, ACCENT_COLOR, OPACITY, SCALE);
 
         private AnimationProperties() {
         }
     }
 
     public static final class AnimationEvents {
-        public static final String ON_VALUE_CHANGED = StyleAnimationIds.Event.ON_VALUE_CHANGED;
         public static final String ON_FOCUS = StyleAnimationIds.Event.ON_FOCUS;
         public static final String ON_BLUR = StyleAnimationIds.Event.ON_BLUR;
         public static final String ON_HOVER = StyleAnimationIds.Event.ON_HOVER;
         public static final String ON_PRESS = StyleAnimationIds.Event.ON_PRESS;
         public static final String ON_RELEASE = StyleAnimationIds.Event.ON_RELEASE;
-        public static final java.util.List<String> ALL = StyleAnimationIds.Event.VALUE_CONTROL;
+        public static final java.util.List<String> ALL = java.util.List.of(ON_FOCUS, ON_BLUR, ON_HOVER, ON_PRESS, ON_RELEASE);
 
         private AnimationEvents() {
         }

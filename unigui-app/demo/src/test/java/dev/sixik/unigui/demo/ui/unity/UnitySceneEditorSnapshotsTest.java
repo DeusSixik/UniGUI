@@ -7,12 +7,12 @@ import dev.sixik.unigui.api.scene.SceneNode;
 import dev.sixik.unigui.api.screen.UniScreen;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.RectView;
-import dev.sixik.unigui.api.render.RenderContext;
+import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.rendering.Scene3D;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.demo.snapshot.SnapshotRenderer;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.docking.DockingRoot;
 import dev.sixik.unigui.widgets.feedback.ContextMenu;
 import dev.sixik.unigui.widgets.interaction.Button;
@@ -85,9 +85,9 @@ class UnitySceneEditorSnapshotsTest {
             RectView bounds = viewport.layoutBounds();
             Box overlay = new Box() {
                 @Override
-                public void render(RenderContext context) {
-                    super.render(context);
-                    sceneView.paintViewportOverlay(context);
+                protected void paintForeground(DrawScope draw, boolean custom) {
+                    super.paintForeground(draw, custom);
+                    sceneView.paintViewportOverlay(draw.context());
                 }
             };
             overlay.themeEnabled(false);
@@ -195,9 +195,9 @@ class UnitySceneEditorSnapshotsTest {
         RectView bounds = viewport.layoutBounds();
         Box overlay = new Box() {
             @Override
-            public void render(RenderContext context) {
-                super.render(context);
-                sceneView.paintViewportOverlay(context);
+            protected void paintForeground(DrawScope draw, boolean custom) {
+                super.paintForeground(draw, custom);
+                sceneView.paintViewportOverlay(draw.context());
             }
         };
         overlay.themeEnabled(false);
@@ -263,7 +263,7 @@ class UnitySceneEditorSnapshotsTest {
     private static <T extends Widget> List<T> descendants(Widget widget, Class<T> type) {
         List<T> result = new ArrayList<>();
         if (type.isInstance(widget)) result.add(type.cast(widget));
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         for (Widget child : widget.children()) result.addAll(descendants(child, type));
         return result;
     }

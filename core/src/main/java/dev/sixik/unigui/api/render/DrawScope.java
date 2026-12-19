@@ -4,6 +4,7 @@ import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.math.Transform;
+import dev.sixik.unigui.api.math.TransformGeometry;
 import dev.sixik.unigui.api.render.shaders.ShaderDrawOptions;
 import dev.sixik.unigui.api.render.shaders.ShaderHandle;
 import dev.sixik.unigui.api.render.shaders.ShaderUniforms;
@@ -14,6 +15,10 @@ import java.util.Objects;
 
 /**
  * Safe draw-list facade for widget renderers.
+ *
+ * <p>A scope supplied by a widget is valid only during the drawing callback.
+ * Do not retain it for later frames. Scopes created explicitly with a constructor
+ * remain owned by the caller.</p>
  *
  * <p>{@code DrawScope} intentionally exposes backend-neutral primitives instead of the active
  * {@link RenderBackend}. Custom renderers can use it as a compact immediate-mode API,
@@ -104,10 +109,45 @@ import java.util.Objects;
         order = 20)
 public final class DrawScope {
     private final RenderContext context;
-    private final Transform transform;
+    private Transform transform;
     private final boolean transformBoundsAnchored;
-    private final float transformBoundsX;
-    private final float transformBoundsY;
+    private float transformBoundsX;
+    private float transformBoundsY;
+
+    /**
+     * Reusable anchored scopes for nested widget painting in a single render context.
+     * Each active level keeps its own transform until the corresponding pop.
+     */
+    public static final class Stack {
+        private final RenderContext context;
+        private DrawScope[] levels = new DrawScope[4];
+        private int depth;
+
+        public Stack(RenderContext context) {
+            this.context = Objects.requireNonNull(context, "context");
+        }
+
+        public DrawScope push(Transform transform, RectView bounds) {
+            Objects.requireNonNull(bounds, "bounds");
+            if (depth == levels.length) levels = java.util.Arrays.copyOf(levels, depth * 2);
+            DrawScope scope = levels[depth];
+            if (scope == null) {
+                scope = levels[depth] = new DrawScope(context, transform, bounds);
+            } else {
+                scope.transform = transform;
+                scope.transformBoundsX = bounds.x();
+                scope.transformBoundsY = bounds.y();
+            }
+            depth++;
+            return scope;
+        }
+
+        public void pop() {
+            if (depth == 0) throw new IllegalStateException("Unbalanced draw scope");
+            // A transform can retain the widget through its change listener.
+            levels[--depth].transform = null;
+        }
+    }
 
     /**
      * Creates a scope without anchor bounds for the transform pivot.
@@ -191,6 +231,31 @@ public final class DrawScope {
         return transformBoundsAnchored
                 ? new DrawScope(context, transform, new AnchorBounds(transformBoundsX, transformBoundsY))
                 : new DrawScope(context, transform);
+    }
+
+    /**
+     * Scales all commands around one point in layout coordinates before applying the widget transform.
+     * The anchor stays at its original transformed position even for rotated or non-uniformly scaled widgets.
+     *
+     * @param x horizontal anchor in layout coordinates
+     * @param y vertical anchor in layout coordinates
+     * @param factor uniform scale multiplier
+     * @return a scope for the scaled content, or the original scope for unit scale
+     */
+    public DrawScope scaledAt(float x, float y, float factor) {
+        if (factor == 1.0f) return this;
+        var anchor = new AnchorBounds(x, y);
+        Transform scaled = new Transform();
+        if (transform == null || transform.isIdentity()) {
+            scaled.scale().set(factor, factor);
+        } else {
+            RectView bounds = transformBoundsAnchored ? new AnchorBounds(transformBoundsX, transformBoundsY) : anchor;
+            var point = TransformGeometry.transformPoint(x, y, bounds, transform);
+            scaled.position().set(point.x() - x, point.y() - y);
+            scaled.setRotationDegrees(transform.rotationDegrees());
+            scaled.scale().set(transform.scale().x() * factor, transform.scale().y() * factor);
+        }
+        return new DrawScope(context, scaled, anchor);
     }
 
     @WikiMethod(

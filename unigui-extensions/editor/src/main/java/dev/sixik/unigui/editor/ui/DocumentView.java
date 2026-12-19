@@ -16,11 +16,16 @@ final class DocumentView {
     /**
      * Окно игры для предпросмотра: {@code Free} или {@code ШxВ} в пикселях монитора.
      */
-    String screen = "Free";
+    String screen = "1920x1080";
     /**
      * GUI Scale предпросмотра; {@code 0} — Auto.
      */
     int guiScale;
+    /** Temporary override. Zero follows the document's scale provider. */
+    float uiScale;
+    /** Canvas displacement in editor pixels, measured from the centre of the stage. */
+    float panX;
+    float panY;
     /**
      * Масштаб предпросмотра; {@code 0} — вписать в панель.
      */

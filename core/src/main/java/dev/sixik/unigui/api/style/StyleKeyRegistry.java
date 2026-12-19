@@ -4,8 +4,10 @@ import dev.sixik.unigui.api.animation.AnimationEasing;
 import dev.sixik.unigui.api.layout.EdgeInsets;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
+import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.*;
 import dev.sixik.unigui.api.render.shaders.ShaderHandle;
+import dev.sixik.unigui.api.render.shaders.ShaderDrawOptions;
 import dev.sixik.unigui.api.text.TextTransform;
 import dev.sixik.unigui.api.widget.visual.BackgroundKind;
 
@@ -45,11 +47,12 @@ public final class StyleKeyRegistry {
             return Integer.parseInt(value.trim());
         }, String::valueOf);
         StyleValueCodec<ImageFit> imageFit = StyleValueCodec.enumCodec(ImageFit.class);
-        StyleValueCodec<Boolean> bool = StyleValueCodec.of(value -> {
-            if ("true".equalsIgnoreCase(value)) return true;
-            if ("false".equalsIgnoreCase(value)) return false;
-            throw new IllegalArgumentException("Expected true or false.");
-        }, value -> Boolean.toString(value));
+        StyleValueCodec<Boolean> bool = StyleValueCodec.of(StyleKeyRegistry::parseBoolean, Object::toString);
+        StyleValueCodec<RectView> source = StyleValueCodec.of(
+                value -> dev.sixik.unigui.xaml.schema.Converters.RECT.convert(value, dev.sixik.unigui.xaml.schema.LoadContext.DEFAULT),
+                value -> value.x() + " " + value.y() + " " + value.width() + " " + value.height());
+        StyleValueCodec<ShaderDrawOptions> options = StyleValueCodec.of(ShaderStyleCodec::options,
+                value -> value.builtinUniforms() + " " + value.blend() + " " + value.squareVertexOffset());
         StyleValueCodec<SliceBorders> sliceBorders = StyleValueCodec.of(
                 value -> dev.sixik.unigui.xaml.schema.Converters.SLICE_BORDERS.convert(value, dev.sixik.unigui.xaml.schema.LoadContext.DEFAULT),
                 value -> value.left() + " " + value.top() + " " + value.right() + " " + value.bottom());
@@ -81,8 +84,16 @@ public final class StyleKeyRegistry {
                 .register(new StylePropertyDescriptor<>(StyleKeys.BACKGROUND_COLOR, "Background color", "Background", null, color, "Main fill color."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.BACKGROUND_VISIBLE, "Background visible", "Background", false, bool, "Whether the surface background is rendered."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.BACKGROUND_SHADER, "Background shader", "Background", null, shader, "Shader resource id used when background kind is shader."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.SHADER_INPUTS, "Shader inputs", "Background", null,
+                        new ShaderStyleCodec(texture), "Comma-separated name, type and value bindings, e.g. Speed number 2, Noise texture demo:noise 16 16. Use none to clear."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.SHADER_OPTIONS, "Shader options", "Background", null,
+                        options, "Built-in uniforms, blending and square vertex offset, e.g. true true -0.25."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.BACKGROUND_TEXTURE_SOURCE, "Texture source", "Background", null,
+                        source, "Normalized source rectangle in u v width height order."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.OVERLAY_TEXTURES, "Overlay textures", "Background", null,
+                        textureGroup, "Texture group painted above the base. Separate layers with |. Use none to hide inherited layers."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.BACKGROUND_TEXTURE, "Background texture", "Background", null, texture, "Texture id, optionally followed by source width and height."))
-                .register(new StylePropertyDescriptor<>(StyleKeys.BACKGROUND_TEXTURE_GROUP, "Background texture group", "Background", null, textureGroup, "Ordered texture layers: id,width,height,fit,u,v,uw,vh,left,top,right,bottom,tint,slice-left,slice-top,slice-right,slice-bottom; separate layers with semicolons."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.BACKGROUND_TEXTURE_GROUP, "Background texture group", "Background", null, textureGroup, "Separate layers with |. Each layer uses id,width,height,fit,u,v,uw,vh,left,top,right,bottom,tint,slice-left,slice-top,slice-right,slice-bottom and optional visibility."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.BACKGROUND_TEXTURE_TINT, "Texture tint", "Background", null, color, "Tint applied over the background texture."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.BACKGROUND_TEXTURE_FIT, "Texture fit", "Background", ImageFit.STRETCH, imageFit, "Texture placement mode."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.SLICE_BORDERS, "Slice borders", "Background", SliceBorders.ZERO, sliceBorders, "Nine-slice borders in texture pixels: left top right bottom."))
@@ -154,6 +165,12 @@ public final class StyleKeyRegistry {
                 .register(new StylePropertyDescriptor<>(StyleKeys.PLACEHOLDER_COLOR, "Placeholder color", "Text", null, color, "Placeholder text color."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.CARET_COLOR, "Caret color", "Text", null, color, "Text editor caret color."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.FOCUS_RING_COLOR, "Focus ring color", "Focus", null, color, "Outer focus ring color for text inputs."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.COLOR_PICKER_SELECTION_COLOR,
+                        "Selection", "Color picker", null, color, "Selected color indicator."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.COLOR_PICKER_PLANE_BORDER_COLOR,
+                        "Plane border", "Color picker", null, color, "Color plane border."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.COLOR_PICKER_SWATCH_BORDER_COLOR,
+                        "Swatch border", "Color picker", null, color, "Color swatch border."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.ACCENT_COLOR, "Accent color", "Accent", null, color, "Accent color for active controls."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.TRACK_COLOR, "Track color", "Controls", null, color, "Track color for slider/progress controls."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.THUMB_COLOR, "Thumb color", "Controls", null, color, "Thumb color for slider/scroll controls."))
@@ -242,41 +259,50 @@ public final class StyleKeyRegistry {
         return value == null ? "" : value.trim();
     }
 
+    static boolean parseBoolean(String value) {
+        if ("true".equalsIgnoreCase(value)) return true;
+        if ("false".equalsIgnoreCase(value)) return false;
+        throw new IllegalArgumentException("Expected true or false.");
+    }
+
     private static TextureGroup parseTextureGroup(String value) {
         TextureGroup.Builder group = TextureGroup.builder();
-        if (value == null || value.isBlank()) return group.build();
-        for (String encodedLayer : value.split(";")) {
+        if (value == null || value.isBlank() || "none".equalsIgnoreCase(value.trim())) return group.build();
+        for (String encodedLayer : value.split("[;|]")) {
             String[] parts = encodedLayer.trim().split(",", -1);
-            if (parts.length != 17)
-                throw new IllegalArgumentException("Expected 17 comma-separated texture layer fields.");
-            TextureHandle texture = new SimpleTextureHandle(parts[0].trim(), Integer.parseInt(parts[1]), Integer.parseInt(parts[2]));
+            if (parts.length != 17 && parts.length != 18)
+                throw new IllegalArgumentException("Expected 17 texture layer fields and optional visibility.");
+            TextureHandle texture = parts[0].isBlank() ? null
+                    : new SimpleTextureHandle(parts[0].trim(), Integer.parseInt(parts[1]), Integer.parseInt(parts[2]));
             TextureLayer layer = new TextureLayer(texture)
                     .fit(ImageFit.valueOf(parts[3].trim().toUpperCase(java.util.Locale.ROOT)))
                     .source(Float.parseFloat(parts[4]), Float.parseFloat(parts[5]), Float.parseFloat(parts[6]), Float.parseFloat(parts[7]))
                     .insets(Float.parseFloat(parts[8]), Float.parseFloat(parts[9]), Float.parseFloat(parts[10]), Float.parseFloat(parts[11]))
                     .tint(MutableColor.fromHex(parts[12]))
                     .sliceBorders(new SliceBorders(Float.parseFloat(parts[13]), Float.parseFloat(parts[14]), Float.parseFloat(parts[15]), Float.parseFloat(parts[16])));
+            if (parts.length == 18) layer.visible(parseBoolean(parts[17].trim()));
             group.add(layer);
         }
         return group.build();
     }
 
     private static String formatTextureGroup(TextureGroup group) {
+        if (group.layers().isEmpty()) return "none";
         StringBuilder encoded = new StringBuilder();
         for (TextureLayer layer : group.layers()) {
-            if (encoded.length() > 0) encoded.append(';');
+            if (encoded.length() > 0) encoded.append('|');
             TextureHandle texture = layer.texture();
-            if (texture == null)
-                throw new IllegalArgumentException("Texture groups in StylePack cannot contain empty layers.");
             SliceBorders slice = layer.sliceBorders();
-            encoded.append(texture.id()).append(',').append(texture.width()).append(',').append(texture.height())
-                    .append(',').append(layer.fit()).append(',')
+            if (texture == null) encoded.append(",0,0");
+            else encoded.append(texture.id()).append(',').append(texture.width()).append(',').append(texture.height());
+            encoded.append(',').append(layer.fit()).append(',')
                     .append(layer.source().x()).append(',').append(layer.source().y()).append(',')
                     .append(layer.source().width()).append(',').append(layer.source().height()).append(',')
                     .append(layer.insetLeft()).append(',').append(layer.insetTop()).append(',')
                     .append(layer.insetRight()).append(',').append(layer.insetBottom()).append(',')
                     .append(MutableColor.rgba(layer.tint().r(), layer.tint().g(), layer.tint().b(), layer.tint().a()).toHexString(true)).append(',')
                     .append(slice.left()).append(',').append(slice.top()).append(',').append(slice.right()).append(',').append(slice.bottom());
+            if (!layer.visible()) encoded.append(",false");
         }
         return encoded.toString();
     }

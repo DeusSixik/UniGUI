@@ -2,6 +2,7 @@ package dev.sixik.unigui.widgets.display;
 
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.xaml.XamlWidget;
@@ -76,14 +77,9 @@ public final class CanvasWidget extends WidgetBase {
     }
 
     @Override
-    public void render(RenderContext context) {
-        pushOpacity(context);
-        try {
-            for (CanvasDrawCallback callback : callbackSnapshot()) {
-                callback.draw(context);
-            }
-        } finally {
-            popOpacity(context);
+    protected void paintContent(DrawScope draw) {
+        for (CanvasDrawCallback callback : callbackSnapshot()) {
+            callback.draw(draw.context());
         }
     }
 

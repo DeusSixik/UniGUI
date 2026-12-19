@@ -1,6 +1,5 @@
 package dev.sixik.unigui.widgets.interaction;
 
-import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.UIContext;
 import dev.sixik.unigui.api.docs.*;
@@ -10,15 +9,12 @@ import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.style.StyleAnimationIds;
 import dev.sixik.unigui.api.style.StyleIds;
 import dev.sixik.unigui.api.style.StyleKeys;
 import dev.sixik.unigui.api.style.WidgetState;
-import dev.sixik.unigui.api.text.FontFace;
 import dev.sixik.unigui.api.text.RichText;
-import dev.sixik.unigui.api.text.TextRun;
 import dev.sixik.unigui.api.utils.reactive.BindingData;
 import dev.sixik.unigui.api.utils.reactive.BindingKeys;
 import dev.sixik.unigui.api.utils.reactive.SignalSubscription;
@@ -27,7 +23,6 @@ import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.render.WidgetRole;
 import dev.sixik.unigui.impl.text.TextEngine;
 import dev.sixik.unigui.widgets.ControlMetrics;
-import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
 
@@ -36,8 +31,7 @@ import java.util.Objects;
 /**
  * Generic public single-line text editor widget.
  *
- * <p>TextInput owns the editable text model, cursor, selection, clipboard handling,
- * focus/input behavior and renderer state. Use it directly for raw/unframed editor
+ * <p>TextInput adds single-line layout and clipboard handling to {@link EditableText}. Use it directly for raw/unframed editor
  * fields or as a base class for specialized inputs.</p>
  *
  * <p>The high-level text APIs, clipboard paste and text-input events sanitize
@@ -71,14 +65,12 @@ import java.util.Objects;
 @WikiLink(label = "TextField", target = "page:text-field")
 @WikiLink(label = "TextArea", target = "page:text-area")
 @XamlWidget("TextInput")
-public class TextInput extends Box {
+public class TextInput extends EditableText<TextInput> {
     public static final String STYLE_TYPE = StyleIds.Widget.TEXT_INPUT;
-    protected static final float TEXT_PADDING = ControlMetrics.CONTROL_PADDING_X;
     /**
      * Дефолтный горизонтальный отступ текста от краёв (синхронно с Button.textPaddingX).
      */
-    protected static final float DEFAULT_TEXT_PADDING_X = TEXT_PADDING;
-    protected static final float APPROX_CHAR_WIDTH = TextEngine.APPROX_CHAR_WIDTH;
+    protected static final float DEFAULT_TEXT_PADDING_X = ControlMetrics.CONTROL_PADDING_X;
     /**
      * Дефолтная высота однострочного поля, общая с кнопкой.
      */
@@ -88,10 +80,6 @@ public class TextInput extends Box {
      */
     protected static final float CARET_WIDTH = 2.0f;
     /**
-     * Период мигания каретки в секундах (50% duty).
-     */
-    protected static final float CARET_BLINK_PERIOD_SECONDS = 1.0f;
-    /**
      * Вынос фокус-кольца за границы поля.
      */
     protected static final float FOCUS_RING_OUTSET = 2.0f;
@@ -99,44 +87,21 @@ public class TextInput extends Box {
      * Толщина фокус-кольца.
      */
     protected static final float FOCUS_RING_WIDTH = 2.0f;
-    private final TextEditorModel editor = new TextEditorModel();
-    private final MutableColor textColor = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
-    private final MutableColor placeholderColor = new MutableColor(0.65f, 0.65f, 0.65f, 0.9f);
-    private final MutableColor caretColor = new MutableColor(0.25f, 0.78f, 1.0f, 1.0f);
-    private final MutableColor selectionColor = new MutableColor(0.29f, 0.62f, 1.0f, 0.35f);
-    private final MutableColor focusBorderColor = new MutableColor(0.29f, 0.62f, 1.0f, 1.0f);
-    private final MutableColor hoverBorderColor = new MutableColor(0.30f, 0.33f, 0.38f, 1.0f);
-    private final MutableColor focusRingColor = new MutableColor(0.29f, 0.62f, 1.0f, 0.30f);
-    private float caretTime;
-    private boolean lastCaretVisible = true;
+    private final StateColor focusBorderColor = new StateColor(this, 0.29f, 0.62f, 1.0f, 1.0f);
+    private final StateColor hoverBorderColor = new StateColor(this, 0.30f, 0.33f, 0.38f, 1.0f);
+    private final StateColor focusRingColor = new StateColor(this, 0.29f, 0.62f, 1.0f, 0.30f);
     private String placeholder = "";
-    private FontFace font;
-    private float pixelSize = TextRun.DEFAULT_PIXEL_SIZE;
-    private boolean focused;
-    private boolean selectingWithPointer;
     private int pointerSelectionAnchor;
     private float horizontalScrollPixels;
-    private String measuredDisplayText = "";
+    private String measuredDisplayText;
+    private String cachedLineSource;
+    private RichText cachedLine;
     private Object measuredMetricsSource;
     private float[] measuredPrefixWidths = new float[]{0.0f};
-    private boolean visualOnlyTextChanges;
-    private float textPaddingLeft = DEFAULT_TEXT_PADDING_X;
-    private float textPaddingRight = DEFAULT_TEXT_PADDING_X;
-    private boolean explicitTextPadding;
+    private float textPaddingLeft = Float.NaN;
+    private float textPaddingRight = Float.NaN;
     @WikiMethod(order = 10, title = "<key:text.input.method.ctor.title>", summary = "<key:text.input.method.ctor.summary>")
     public TextInput() {
-        mouseCursor(MouseCursor.TEXT);
-        boxVisualEnabled(false);
-        focusable(true);
-        editor.onChanged((oldText, newText) -> {
-            caretTime = 0.0f;
-            lastCaretVisible = true;
-            invalidate(visualOnlyTextChanges ? InvalidationFlags.VISUAL : InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
-            emit(new TextChangedEvent(this, oldText, newText));
-        });
-        textColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
-        placeholderColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
-        caretColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
     }
     public TextInput(String text) {
         this();
@@ -150,14 +115,6 @@ public class TextInput extends Box {
 
     private static float clamp(float value, float min, float max) {
         return Math.max(min, Math.min(max, value));
-    }
-
-    public TextEditorModel editorModel() {
-        return editor;
-    }
-
-    public String text() {
-        return editor.text();
     }
 
     @XamlProperty(value = "text", category = "Content", defaultValue = "", description = "Editable text value.")
@@ -175,50 +132,22 @@ public class TextInput extends Box {
         String normalized = normalize(placeholder);
         if (Objects.equals(this.placeholder, normalized)) return this;
         this.placeholder = normalized;
-        invalidate(InvalidationFlags.VISUAL);
-        return this;
-    }
-
-    public TextInput font(FontFace font, float pixelSize) {
-        float normalizedSize = Float.isFinite(pixelSize) ? Math.max(1.0f, pixelSize) : TextRun.DEFAULT_PIXEL_SIZE;
-        if (this.font == font && this.pixelSize == normalizedSize) return this;
-        this.font = font;
-        this.pixelSize = normalizedSize;
-        measuredDisplayText = "";
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
-    }
-
-    public int cursorIndex() {
-        return editor.cursorIndex();
     }
 
     @XamlProperty(value = "cursorIndex", category = "Behavior", defaultValue = "0", description = "Initial cursor position in the editable text.")
     public TextInput cursorIndex(int cursorIndex) {
         if (editor.cursorIndex(cursorIndex)) {
+            resetCaret();
             invalidate(InvalidationFlags.VISUAL);
         }
         return this;
     }
 
-    public int selectionStart() {
-        return editor.selectionStart();
-    }
-
-    public int selectionEnd() {
-        return editor.selectionEnd();
-    }
-
-    public boolean hasSelection() {
-        return editor.hasSelection();
-    }
-
-    public String selectedText() {
-        return editor.selectedText();
-    }
-
     public TextInput select(int start, int end) {
         if (editor.select(start, end)) {
+            resetCaret();
             invalidate(InvalidationFlags.VISUAL);
         }
         return this;
@@ -247,42 +176,13 @@ public class TextInput extends Box {
         return this;
     }
 
-    public boolean focused() {
-        return focused;
-    }
-
-    public MutableColor textColor() {
-        return textColor;
-    }
-
-    public MutableColor placeholderColor() {
-        return placeholderColor;
-    }
-
-    public MutableColor caretColor() {
-        return caretColor;
-    }
-
-    /**
-     * Возвращает live-цвет заливки выделения.
-     *
-     * <p>Полупрозрачная акцентная заливка вместо сплошной полосы: текст под
-     * выделением остаётся читаемым. Отдельного theme-ключа нет — цвет
-     * считается частью хрома поля, а не палитры.</p>
-     *
-     * @return изменяемый цвет выделения
-     */
-    public MutableColor selectionColor() {
-        return selectionColor;
-    }
-
     /**
      * Возвращает live-цвет рамки сфокусированного поля.
      *
      * @return изменяемый цвет фокус-рамки
      */
     public MutableColor focusBorderColor() {
-        return focusBorderColor;
+        return focusBorderColor.value;
     }
 
     /**
@@ -291,7 +191,7 @@ public class TextInput extends Box {
      * @return изменяемый цвет hover-рамки
      */
     public MutableColor hoverBorderColor() {
-        return hoverBorderColor;
+        return hoverBorderColor.value;
     }
 
     /**
@@ -300,46 +200,35 @@ public class TextInput extends Box {
      * @return изменяемый цвет кольца вокруг сфокусированного поля
      */
     public MutableColor focusRingColor() {
-        return focusRingColor;
+        return focusRingColor.value;
     }
 
-    public boolean visualOnlyTextChanges() {
-        return visualOnlyTextChanges;
+    /** Returns the declared left inset in UI pixels, or null when it follows layout padding. */
+    public Float declaredTextPaddingLeft() {
+        return Float.isNaN(textPaddingLeft) ? null : textPaddingLeft;
     }
 
-    @XamlProperty(value = "visualOnlyTextChanges", category = "Behavior", defaultValue = "false", description = "Whether text changes invalidate visuals only instead of layout.")
-    public TextInput visualOnlyTextChanges(boolean visualOnlyTextChanges) {
-        if (this.visualOnlyTextChanges == visualOnlyTextChanges) return this;
-        this.visualOnlyTextChanges = visualOnlyTextChanges;
-        return this;
+    /** Returns the declared right inset in UI pixels, or null when it follows layout padding. */
+    public Float declaredTextPaddingRight() {
+        return Float.isNaN(textPaddingRight) ? null : textPaddingRight;
     }
 
-    /**
-     * Возвращает отступ текста от левого края.
-     *
-     * <p>По умолчанию — {@link #DEFAULT_TEXT_PADDING_X} с legacy-подъёмом через
-     * layout-padding (`max(12, padding.left)`). После первого явного вызова
-     * {@link #textPaddingX} / {@link #textPaddingLeft} layout-подъём
-     * отключается: виджет использует ровно заданные значения.</p>
-     *
-     * @return левый текстовый отступ в UI-пикселях
-     */
+    /** Returns the effective left inset in UI pixels. An unset side follows the larger of padding and the control default. */
     public float textPaddingLeft() {
-        return textPaddingLeft;
+        return Float.isNaN(textPaddingLeft) ? Math.max(DEFAULT_TEXT_PADDING_X, layoutStyle().padding().left()) : textPaddingLeft;
     }
 
     /**
      * Задаёт отступ текста от левого края.
      *
-     * @param textPaddingLeft новый отступ, отрицательные клампятся к нулю
+     * @param textPaddingLeft отступ в пикселях, отрицательные значения дают ноль, NaN сбрасывает левый отступ
      * @return этот виджет для chained-настройки
      */
     @XamlProperty(value = "textPaddingLeft", category = "Layout", defaultValue = "8", description = "Inset between the left edge and editable text.")
     public TextInput textPaddingLeft(float textPaddingLeft) {
-        float normalized = Float.isFinite(textPaddingLeft) ? Math.max(0.0f, textPaddingLeft) : DEFAULT_TEXT_PADDING_X;
-        if (this.textPaddingLeft == normalized && explicitTextPadding) return this;
+        float normalized = Float.isFinite(textPaddingLeft) ? Math.max(0.0f, textPaddingLeft) : Float.NaN;
+        if (Float.compare(this.textPaddingLeft, normalized) == 0) return this;
         this.textPaddingLeft = normalized;
-        explicitTextPadding = true;
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
     }
@@ -350,21 +239,20 @@ public class TextInput extends Box {
      * @return правый текстовый отступ в UI-пикселях
      */
     public float textPaddingRight() {
-        return textPaddingRight;
+        return Float.isNaN(textPaddingRight) ? Math.max(DEFAULT_TEXT_PADDING_X, layoutStyle().padding().right()) : textPaddingRight;
     }
 
     /**
      * Задаёт отступ текста от правого края.
      *
-     * @param textPaddingRight новый отступ, отрицательные клампятся к нулю
+     * @param textPaddingRight отступ в пикселях, отрицательные значения дают ноль, NaN сбрасывает правый отступ
      * @return этот виджет для chained-настройки
      */
     @XamlProperty(value = "textPaddingRight", category = "Layout", defaultValue = "8", description = "Inset between editable text and the right edge.")
     public TextInput textPaddingRight(float textPaddingRight) {
-        float normalized = Float.isFinite(textPaddingRight) ? Math.max(0.0f, textPaddingRight) : DEFAULT_TEXT_PADDING_X;
-        if (this.textPaddingRight == normalized && explicitTextPadding) return this;
+        float normalized = Float.isFinite(textPaddingRight) ? Math.max(0.0f, textPaddingRight) : Float.NaN;
+        if (Float.compare(this.textPaddingRight, normalized) == 0) return this;
         this.textPaddingRight = normalized;
-        explicitTextPadding = true;
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
     }
@@ -380,19 +268,13 @@ public class TextInput extends Box {
      */
     @XamlProperty(value = "textPaddingX", category = "Layout", defaultValue = "8", description = "Symmetric inset between both edges and editable text.")
     public TextInput textPaddingX(float textPaddingX) {
-        float normalized = Float.isFinite(textPaddingX) ? Math.max(0.0f, textPaddingX) : DEFAULT_TEXT_PADDING_X;
-        if (this.textPaddingLeft == normalized && this.textPaddingRight == normalized && explicitTextPadding)
+        float normalized = Float.isFinite(textPaddingX) ? Math.max(0.0f, textPaddingX) : Float.NaN;
+        if (Float.compare(this.textPaddingLeft, normalized) == 0 && Float.compare(this.textPaddingRight, normalized) == 0)
             return this;
         this.textPaddingLeft = normalized;
         this.textPaddingRight = normalized;
-        explicitTextPadding = true;
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
-    }
-
-    @WikiMethod(order = 50, title = "<key:text.input.method.on_text_changed.title>", summary = "<key:text.input.method.on_text_changed.summary>")
-    public EventSubscription onTextChanged(EventListener<? super TextChangedEvent> listener) {
-        return on(TextChangedEvent.TYPE, listener);
     }
 
     @Override
@@ -415,89 +297,59 @@ public class TextInput extends Box {
             setDesiredSize(0.0f, 0.0f);
             return;
         }
-        String measuredText = displayText();
-        float width = TextEngine.measureLineWidth(richText(measuredText))
+        refreshTextMetrics();
+        RichText line = displayLine(displayText());
+        float width = TextEngine.measureLineWidth(line)
                 + leftTextPadding()
                 + rightTextPadding();
-        setDesiredSize(resolveDesiredSize(context, width, DEFAULT_FIELD_HEIGHT));
+        float height = Math.max(DEFAULT_FIELD_HEIGHT, TextEngine.measureTextHeight(line) + 6.0f);
+        setDesiredSize(resolveDesiredSize(context, width, height));
     }
 
     @Override
     protected void applyTheme() {
         super.applyTheme();
-        textColor.set(styleValue(StyleKeys.TEXT_COLOR, textColor));
-        placeholderColor.set(styleValue(StyleKeys.PLACEHOLDER_COLOR, placeholderColor));
         WidgetState state = styleState();
-        ColorView accent = styleValue(StyleKeys.ACCENT_COLOR, state, caretColor);
-        caretColor.set(styleValue(StyleKeys.CARET_COLOR, state, accent));
-        hoverBorderColor.set(styleValue(StyleKeys.BORDER_COLOR, WidgetState.HOVERED, hoverBorderColor));
-        ColorView focusedAccent = styleValue(StyleKeys.ACCENT_COLOR, WidgetState.FOCUSED, focusBorderColor);
-        focusBorderColor.set(styleValue(StyleKeys.BORDER_COLOR, WidgetState.FOCUSED, focusedAccent));
-        if (themeEnabled()) {
-            focusRingColor.set(focusBorderColor.r(), focusBorderColor.g(), focusBorderColor.b(), 0.30f);
-        }
-        ColorView styledFocusRing = styleValue(StyleKeys.FOCUS_RING_COLOR, state, null);
-        if (styledFocusRing != null) focusRingColor.set(styledFocusRing);
-    }
-
-    @Override
-    protected WidgetState styleState() {
-        if (!enabled()) return super.styleState();
-        return focused ? WidgetState.FOCUSED : super.styleState();
+        hoverBorderColor.resolve(styleValue(StyleKeys.BORDER_COLOR, state.and(WidgetState.HOVERED), null));
+        WidgetState focus = state.and(WidgetState.FOCUSED);
+        ColorView focusedAccent = styleValue(StyleKeys.ACCENT_COLOR, focus, null);
+        focusBorderColor.resolve(styleValue(StyleKeys.BORDER_COLOR, focus, focusedAccent));
+        ColorView ring = styleValue(StyleKeys.FOCUS_RING_COLOR, state, null);
+        if (ring == null && themeEnabled()) focusRingColor.resolve(focusBorderColor.value, 0.30f);
+        else focusRingColor.resolve(ring);
     }
 
     @Override
     public void handle(Event event) {
-        if (visibility() != Visibility.VISIBLE || !enabled()) return;
-        super.handle(event);
-        if (event.isCancelled()) return;
+        if (!dispatchInput(event)) return;
 
         if (event instanceof FocusGainedEvent) {
             setFocused(true);
             return;
         }
         if (event instanceof FocusLostEvent) {
-            selectingWithPointer = false;
-            UIContext context = uiContext();
-            if (context != null) {
-                context.releasePointer(0, this);
-            }
             clearSelection();
             setFocused(false);
             return;
         }
-        if (event instanceof PointerEvent pointerEvent && pointerEvent.phase() == EventPhase.CAPTURE) return;
 
         if (event instanceof PointerPressedEvent pointer && pointer.button() == PointerButton.PRIMARY) {
-            UIContext context = uiContext();
-            if (context != null) {
-                context.focusManager().requestFocus(this);
-            } else {
-                setFocused(true);
-            }
+            if (!beginPointer(pointer)) return;
             int cursor = indexAtLocalX(pointer.localX());
             moveCursor(cursor, false);
             pointerSelectionAnchor = cursor;
-            selectingWithPointer = true;
-            if (context != null) {
-                context.capturePointer(pointer.pointerId(), this);
-            }
             event.cancel();
             return;
         }
 
-        if (event instanceof PointerMovedEvent pointer && selectingWithPointer) {
+        if (event instanceof PointerMovedEvent pointer && pointerActive()) {
             moveCursor(indexAtLocalX(pointer.localX()), true, pointerSelectionAnchor);
             event.cancel();
             return;
         }
 
-        if (event instanceof PointerReleasedEvent pointer && selectingWithPointer) {
-            selectingWithPointer = false;
-            UIContext context = uiContext();
-            if (context != null) {
-                context.releasePointer(pointer.pointerId(), this);
-            }
+        if (event instanceof PointerReleasedEvent pointer && pointer.button() == PointerButton.PRIMARY && pointerActive()) {
+            endPointer();
             event.cancel();
             return;
         }
@@ -515,88 +367,32 @@ public class TextInput extends Box {
     }
 
     @Override
-    public void tick(FrameContext frame) {
-        super.tick(frame);
-        if (!focused) {
-            return;
-        }
-        float delta = frame == null ? 1.0f / 60.0f : frame.deltaSeconds();
-        if (!Float.isFinite(delta) || delta <= 0.0f) {
-            delta = 1.0f / 60.0f;
-        }
-        caretTime += delta;
-        // Мигание 50% duty: инвалидируем только на фронтах, а не каждый кадр.
-        boolean visible = (caretTime % CARET_BLINK_PERIOD_SECONDS) < CARET_BLINK_PERIOD_SECONDS * 0.5f;
-        if (visible != lastCaretVisible) {
-            lastCaretVisible = visible;
-            invalidate(InvalidationFlags.VISUAL);
-        }
-    }
-
-    @Override
-    protected void renderContent(RenderContext context) {
-        applyTheme();
-        renderTextInput(context);
-        super.renderContent(context);
-    }
-
-    protected void renderTextInput(RenderContext context) {
+    protected void paintContent(DrawScope draw) {
+        RenderContext context = draw.context();
         String visibleText = displayText();
         updateMeasuredPrefixWidths(context, visibleText);
-        ensureCursorVisible(context, visibleText);
+        ensureCursorVisible();
         float viewportX = textViewportX();
         float viewportY = textViewportY();
         float viewportWidth = textViewportWidth();
         float viewportHeight = textViewportHeight();
         float textHeight = textLineHeight(context, visibleText);
         float textY = textContentY(textHeight);
-        DrawScope draw = new DrawScope(context, transform(), layoutBounds());
-        if (renderCustomVisual(draw)) {
-            return;
-        }
-        if (backgroundVisible() && !surfaceDrawsBackgroundVisual()) {
-            draw.roundedRectFilled(layoutBounds().x(), layoutBounds().y(),
-                    layoutBounds().width(), layoutBounds().height(), radius(),
-                    background());
-        }
-        if (borderVisible() && borderWidth() > 0.0f) {
-            draw.roundedRectStroke(layoutBounds().x(), layoutBounds().y(),
-                    layoutBounds().width(), layoutBounds().height(), radius(),
-                    effectiveBorderColor(), borderWidth());
-        }
+        renderTextContent(draw, viewportX, viewportY, viewportWidth, viewportHeight, textY, textHeight);
+    }
+
+    @Override
+    protected void paintForeground(DrawScope draw, boolean custom) {
         // Внешнее фокус-кольцо: тихий акцентный ореол поверх рамки.
-        if (focused) {
+        if (focused && focusRingColor.value.a() > 0) {
             draw.roundedRectStroke(
                     layoutBounds().x() - FOCUS_RING_OUTSET,
                     layoutBounds().y() - FOCUS_RING_OUTSET,
                     layoutBounds().width() + FOCUS_RING_OUTSET * 2.0f,
                     layoutBounds().height() + FOCUS_RING_OUTSET * 2.0f,
                     radius() + FOCUS_RING_OUTSET,
-                    focusRingColor, FOCUS_RING_WIDTH);
+                    focusRingColor.value, FOCUS_RING_WIDTH);
         }
-        renderTextContent(draw, viewportX, viewportY, viewportWidth, viewportHeight, textY, textHeight);
-    }
-
-    /**
-     * Возвращает, рисует ли поверхность собственный фон (текстура/шейдер).
-     *
-     * <p>В этом случае плоская хром-заливка пропускается: поверхность уже
-     * отрисовала фон до контента, а повторная непрозрачная заливка хоронила
-     * бы текстуру (кейс ISF-поиска с nine-slice фоном). Без surface-визуала
-     * заливка остаётся единственным фоном поля.</p>
-     *
-     * @return {@code true}, если фон рисует поверхность, а не эта заливка
-     */
-    private boolean surfaceDrawsBackgroundVisual() {
-        if (!boxVisualEnabled() || !backgroundVisible()) return false;
-        dev.sixik.unigui.api.widget.visual.BackgroundKind explicit = backgroundKind();
-        if (explicit != null) {
-            return (explicit == dev.sixik.unigui.api.widget.visual.BackgroundKind.TEXTURE
-                    && backgroundTexture() != null)
-                    || (explicit == dev.sixik.unigui.api.widget.visual.BackgroundKind.SHADER
-                    && backgroundShader() != null);
-        }
-        return backgroundShader() != null || backgroundTexture() != null;
     }
 
     /**
@@ -608,9 +404,10 @@ public class TextInput extends Box {
      *
      * @return цвет рамки для отрисовки
      */
+    @Override
     protected ColorView effectiveBorderColor() {
-        if (focused) return focusBorderColor;
-        if (hovered()) return hoverBorderColor;
+        if (focused) return focusBorderColor.value;
+        if (styleState().contains(WidgetState.HOVERED)) return hoverBorderColor.value;
         return borderColor();
     }
 
@@ -622,7 +419,7 @@ public class TextInput extends Box {
                                      float textY,
                                      float textHeight) {
         String visibleText = displayText();
-        RichText line = richText(visibleText);
+        RichText line = displayLine(visibleText);
         boolean showingPlaceholder = isShowingPlaceholder();
         boolean drawSelection = focused && hasSelection() && !showingPlaceholder;
         boolean drawText = line != null && !line.isEmpty();
@@ -630,10 +427,8 @@ public class TextInput extends Box {
         if (!drawSelection && !drawText && !drawCaret) {
             return;
         }
-        boolean clipped = viewportWidth > 0.0f && viewportHeight > 0.0f;
-        if (clipped) {
-            draw.pushTextClip(viewportX, viewportY, viewportWidth, viewportHeight);
-        }
+        if (viewportWidth <= 0 || viewportHeight <= 0) return;
+        draw.pushTextClip(viewportX, viewportY, viewportWidth, viewportHeight);
         try {
             if (drawSelection) {
                 float selectionX = viewportX + prefixWidth(selectionStart()) - horizontalScrollPixels;
@@ -643,7 +438,7 @@ public class TextInput extends Box {
                         viewportY,
                         selectionWidth,
                         viewportHeight,
-                        selectionColor);
+                        selectionColor());
             }
             if (drawText) {
                 TextEngine.drawInline(draw,
@@ -652,53 +447,24 @@ public class TextInput extends Box {
                         textY,
                         Math.max(viewportWidth, measuredTextWidth()),
                         textHeight,
-                        Paint.fill(showingPlaceholder ? placeholderColor : textColor));
+                        textStyle.fill(showingPlaceholder ? placeholderColor() : textColor()));
             }
-            if (drawCaret && lastCaretVisible) {
+            if (drawCaret && caretVisible()) {
                 float caretX = viewportX + prefixWidth(cursorIndex()) - horizontalScrollPixels;
                 draw.rectFilled(caretX,
                         textY,
                         CARET_WIDTH,
                         textHeight,
-                        caretColor);
+                        caretColor());
             }
         } finally {
-            if (clipped) {
-                draw.popClip();
-            }
+            draw.popClip();
         }
     }
 
     @Override
     protected WidgetRole renderRole() {
         return WidgetRole.TEXT_INPUT;
-    }
-
-    protected boolean clearButtonVisible() {
-        return false;
-    }
-
-    /**
-     * Возвращает, находится ли указатель над дополнительной clear-зоной.
-     */
-    protected boolean clearButtonHovered() {
-        return false;
-    }
-
-    protected float clearButtonX() {
-        return 0.0f;
-    }
-
-    protected float clearButtonY() {
-        return 0.0f;
-    }
-
-    protected float clearButtonWidth() {
-        return 0.0f;
-    }
-
-    protected float clearButtonHeight() {
-        return 0.0f;
     }
 
     protected String displayText() {
@@ -710,15 +476,11 @@ public class TextInput extends Box {
     }
 
     protected float leftTextPadding() {
-        // Legacy: layout-padding мог только расширять отступ, но не сужать.
-        // После явной настройки используем ровно заданные значения.
-        if (explicitTextPadding) return textPaddingLeft;
-        return Math.max(TEXT_PADDING, layoutStyle().padding().left());
+        return textPaddingLeft();
     }
 
     protected float rightTextPadding() {
-        if (explicitTextPadding) return textPaddingRight;
-        return Math.max(TEXT_PADDING, layoutStyle().padding().right());
+        return textPaddingRight();
     }
 
     protected float textViewportX() {
@@ -738,17 +500,11 @@ public class TextInput extends Box {
         return Math.max(1.0f, layoutBounds().height() - inset * 2.0f);
     }
 
-    protected float textLineHeight(String visibleText) {
-        RichText line = richText(visibleText);
-        float measured = TextEngine.measureTextHeight(line);
-        return measured > 0.0f ? Math.max(TextEngine.LINE_HEIGHT, measured) : TextEngine.LINE_HEIGHT;
-    }
-
     /**
      * Возвращает высоту строки по метрикам шрифта текущего render backend.
      */
     protected float textLineHeight(RenderContext context, String visibleText) {
-        RichText line = richText(visibleText);
+        RichText line = displayLine(visibleText);
         float measured = TextEngine.measureTextHeight(context, line);
         return measured > 0.0f ? Math.max(TextEngine.LINE_HEIGHT, measured) : TextEngine.LINE_HEIGHT;
     }
@@ -759,6 +515,21 @@ public class TextInput extends Box {
 
     protected float textVerticalInset() {
         return Math.min(3.0f, Math.max(0.0f, layoutBounds().height() * 0.5f));
+    }
+
+    @Override
+    protected void textMetricsChanged() {
+        measuredDisplayText = null;
+        cachedLineSource = null;
+        cachedLine = null;
+    }
+
+    private RichText displayLine(String visible) {
+        if (!visible.equals(cachedLineSource)) {
+            cachedLineSource = visible;
+            cachedLine = richText(visible);
+        }
+        return cachedLine;
     }
 
     private void updateMeasuredPrefixWidths(RenderContext context, String displayText) {
@@ -772,12 +543,16 @@ public class TextInput extends Box {
         measuredDisplayText = measured;
         measuredMetricsSource = metricsSource;
         measuredPrefixWidths = new float[measured.length() + 1];
-        for (int i = 1; i <= measured.length(); i++) {
-            measuredPrefixWidths[i] = TextEngine.measureLineWidth(context, richText(measured.substring(0, i)));
+        for (int i = 0; i < measured.length(); ) {
+            int next = measured.offsetByCodePoints(i, 1);
+            RichText prefix = next == measured.length() ? displayLine(measured) : richText(measured.substring(0, next));
+            float width = TextEngine.measureLineWidth(context, prefix);
+            for (int j = i + 1; j <= next; j++) measuredPrefixWidths[j] = width;
+            i = next;
         }
     }
 
-    private void ensureCursorVisible(RenderContext context, String displayText) {
+    private void ensureCursorVisible() {
         if (isShowingPlaceholder() || text().isEmpty()) {
             horizontalScrollPixels = 0.0f;
             return;
@@ -816,20 +591,23 @@ public class TextInput extends Box {
         if (text().isEmpty()) return 0;
         String displayText = displayText();
         float x = Math.max(0.0f, localX - leftTextPadding() + horizontalScrollPixels);
-        if (displayText.equals(measuredDisplayText) && measuredPrefixWidths.length == displayText.length() + 1) {
-            for (int i = 0; i < displayText.length(); i++) {
-                float midpoint = (measuredPrefixWidths[i] + measuredPrefixWidths[i + 1]) * 0.5f;
-                if (x < midpoint) return i;
-            }
-            return displayText.length();
+        if (!displayText.equals(measuredDisplayText)) updateMeasuredPrefixWidths(null, displayText);
+        for (int i = 0; i < displayText.length(); ) {
+            int next = displayText.offsetByCodePoints(i, 1);
+            float midpoint = (measuredPrefixWidths[i] + measuredPrefixWidths[next]) * 0.5f;
+            if (x < midpoint) return sourceIndex(i);
+            i = next;
         }
-        return Math.max(0, Math.min(displayText.length(), Math.round(x / APPROX_CHAR_WIDTH)));
+        return text().length();
+    }
+
+    protected int sourceIndex(int displayIndex) {
+        return displayIndex;
     }
 
     private void moveCursor(int cursorIndex, boolean extendSelection) {
         if (editor.moveCursor(cursorIndex, extendSelection)) {
-            caretTime = 0.0f;
-            lastCaretVisible = true;
+            resetCaret();
             invalidate(InvalidationFlags.VISUAL);
         }
     }
@@ -839,8 +617,7 @@ public class TextInput extends Box {
                 ? editor.select(selectionAnchor, cursorIndex)
                 : editor.moveCursor(cursorIndex, false);
         if (changed) {
-            caretTime = 0.0f;
-            lastCaretVisible = true;
+            resetCaret();
             invalidate(InvalidationFlags.VISUAL);
         }
     }
@@ -855,7 +632,8 @@ public class TextInput extends Box {
         return text().offsetByCodePoints(cursorIndex(), 1);
     }
 
-    private boolean handleKey(int keyCode, int modifiers) {
+    /** Handles target key presses after focus and cancellation checks. Return true to consume the key. */
+    protected boolean handleKey(int keyCode, int modifiers) {
         if (KeyModifiers.has(modifiers, KeyModifiers.CONTROL)) {
             return handleControlKey(keyCode, modifiers);
         }
@@ -1004,19 +782,6 @@ public class TextInput extends Box {
 
     protected String sanitizeTextInput(String text) {
         return TextEditorModel.sanitizePrintable(text);
-    }
-
-    protected RichText richText(String text) {
-        return RichText.of(text, font, pixelSize);
-    }
-
-    private void setFocused(boolean focused) {
-        if (this.focused == focused) return;
-        this.focused = focused;
-        caretTime = 0.0f;
-        lastCaretVisible = true;
-        applyTheme();
-        invalidate(InvalidationFlags.VISUAL);
     }
 
     public static final class StyleProperties {

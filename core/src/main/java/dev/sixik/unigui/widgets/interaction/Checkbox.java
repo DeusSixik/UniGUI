@@ -4,16 +4,18 @@ import dev.sixik.unigui.api.animation.TransitionSpec;
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.event.*;
-import dev.sixik.unigui.api.input.KeyCodes;
+import dev.sixik.unigui.api.layout.EdgeInsets;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.style.*;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.CheckboxState;
+import dev.sixik.unigui.api.utils.reactive.BindingData;
+import dev.sixik.unigui.api.utils.reactive.BindingKeys;
+import dev.sixik.unigui.api.utils.reactive.SignalSubscription;
 import dev.sixik.unigui.api.widget.render.WidgetRole;
 import dev.sixik.unigui.impl.text.TextEngine;
 import dev.sixik.unigui.widgets.WidgetStyles;
@@ -46,7 +48,7 @@ import dev.sixik.unigui.xaml.XamlWidget;
 @WikiLink(label = "ToggleSwitch", target = "page:toggle-switch")
 @WikiLink(label = "RadioButton", target = "page:radio-button")
 @XamlWidget("Checkbox")
-public class Checkbox extends ToggleButton {
+public class Checkbox extends ButtonBase<Checkbox> implements ToggleControl {
     /**
      * Style type id для StylePack selector/binding.
      */
@@ -60,7 +62,9 @@ public class Checkbox extends ToggleButton {
     private final MutableColor interpolatedBorderColor = new MutableColor();
     private CheckboxState state = CheckboxState.UNCHECKED;
     private boolean triState;
-    private boolean cyclingFromClick;
+    private final ToggleColors colors = new ToggleColors(
+            new MutableColor(0.18f, 0.45f, 0.75f, 1.0f),
+            new MutableColor(0, 0, 0, 0), this::invalidateSurfaceStyle);
     private float boxSize = BOX_SIZE;
     private float checkSize = CHECK_SIZE;
     private float textGap = TEXT_GAP;
@@ -73,12 +77,17 @@ public class Checkbox extends ToggleButton {
 
     public Checkbox(String text) {
         super(text);
+        onClick(event -> {
+            if (triState) setState(nextState(state), true);
+            else checked(!checked());
+        });
+        textPadding(0, 0);
         applyComponentStyleDefaults(WidgetStyles.Surface.UNSURFACED);
     }
 
     public Checkbox(RichText text) {
-        super(text);
-        applyComponentStyleDefaults(WidgetStyles.Surface.UNSURFACED);
+        this("");
+        richText(text);
     }
 
     private static ColorView interpolate(MutableColor target, ColorView from, ColorView to, float amount) {
@@ -247,56 +256,26 @@ public class Checkbox extends ToggleButton {
     }
 
     @Override
-    public ButtonClickEvent click() {
-        if (!triState) {
-            return super.click();
-        }
-        cyclingFromClick = true;
-        try {
-            return super.click();
-        } finally {
-            cyclingFromClick = false;
-        }
-    }
-
-    @Override
     public void measure(LayoutContext context) {
         if (visibility() == dev.sixik.unigui.api.widget.Visibility.COLLAPSED) {
             setDesiredSize(0.0f, 0.0f);
             return;
         }
-        applyTheme();
         RichText text = renderedRichText();
         boolean hasText = text != null && !text.isEmpty();
         float textWidth = hasText ? textGap + TextEngine.measureLineWidth(text) : 0.0f;
         float textHeight = hasText ? TextEngine.measureTextHeight(text) : 0.0f;
-        setDesiredSize(resolveDesiredSize(context, boxSize + textWidth, Math.max(boxSize, textHeight)));
+        measurePaddedContent(context, boxSize + textWidth, Math.max(boxSize, textHeight));
     }
 
     @Override
-    public void handle(Event event) {
-        if (triState
-                && event instanceof KeyPressedEvent key
-                && key.phase() == EventPhase.TARGET
-                && uiContext() != null
-                && uiContext().focusManager().isFocused(this)
-                && (key.keyCode() == KeyCodes.SPACE || key.keyCode() == KeyCodes.ENTER || key.keyCode() == KeyCodes.KEYPAD_ENTER)) {
-            cycleState(true);
-            event.cancel();
-            return;
-        }
-        super.handle(event);
-    }
-
-    @Override
-    protected void renderContent(RenderContext context) {
-        applyTheme();
-        DrawScope draw = new DrawScope(context, transform(), layoutBounds());
-        float x = layoutBounds().x();
-        float y = layoutBounds().y();
-        float width = layoutBounds().width();
-        float height = layoutBounds().height();
-        RichText text = renderedRichText();
+    protected void paintContent(DrawScope draw) {
+        EdgeInsets padding = layoutStyle().padding();
+        float x = layoutBounds().x() + padding.left() + textPaddingX();
+        float y = layoutBounds().y() + padding.top() + textPaddingY();
+        float width = Math.max(0, layoutBounds().width() - padding.horizontal() - 2 * textPaddingX());
+        float height = Math.max(0, layoutBounds().height() - padding.vertical() - 2 * textPaddingY());
+        RichText text = preparedLabel();
         boolean hasText = text != null && !text.isEmpty();
 
         float labelGap = hasText ? Math.max(0.0f, textGap) : 0.0f;
@@ -308,22 +287,21 @@ public class Checkbox extends ToggleButton {
         float indicatorX = labelLeft ? x + labelWidth + labelGap : x;
         float indicatorY = y + Math.max(0.0f, height - boxSize) * 0.5f;
 
-        ColorView boxOff = styleValue(StyleKeys.CHECKBOX_BACKGROUND_COLOR, WidgetState.NORMAL,
-                MutableColor.rgba(0.0f, 0.0f, 0.0f, 0.0f));
-        ColorView boxOn = styleValue(StyleKeys.CHECKBOX_BACKGROUND_COLOR, WidgetState.CHECKED, boxOff);
-        ColorView borderOff = styleValue(StyleKeys.BORDER_COLOR, WidgetState.NORMAL, borderColor());
-        ColorView borderOn = styleValue(StyleKeys.BORDER_COLOR, WidgetState.CHECKED, borderOff);
-        ColorView hoverBorder = styleValue(StyleKeys.BORDER_COLOR, WidgetState.HOVERED, borderOff);
-        ColorView accentMark = styleValue(StyleKeys.ACCENT_COLOR, WidgetState.CHECKED, checkedBackground());
-        ColorView markColor = styleValue(StyleKeys.CHECKBOX_MARK_COLOR, WidgetState.CHECKED, accentMark);
-        CheckboxMarkShape markShape = styleValue(StyleKeys.CHECKBOX_MARK_SHAPE, WidgetState.NORMAL, CheckboxMarkShape.DOT);
-        Float styledRadius = styleValue(StyleKeys.RADIUS, WidgetState.NORMAL, 0.0f);
-        Float styledBorderWidth = styleValue(StyleKeys.BORDER_WIDTH, WidgetState.NORMAL, 1.0f);
+        WidgetState state = styleState();
+        WidgetState off = state.without(WidgetState.CHECKED).without(WidgetState.INDETERMINATE);
+        WidgetState on = off.and(indeterminate() ? WidgetState.INDETERMINATE : WidgetState.CHECKED);
+        ColorView boxOff = styleValue(StyleKeys.CHECKBOX_BACKGROUND_COLOR, off, uncheckedBackground());
+        ColorView boxOn = styleValue(StyleKeys.CHECKBOX_BACKGROUND_COLOR, on, boxOff);
+        ColorView borderOff = styleValue(StyleKeys.BORDER_COLOR, off, borderColor());
+        ColorView borderOn = styleValue(StyleKeys.BORDER_COLOR, on, borderOff);
+        ColorView accentMark = styleValue(StyleKeys.ACCENT_COLOR, on, checkedBackground());
+        ColorView markColor = styleValue(StyleKeys.CHECKBOX_MARK_COLOR, on, accentMark);
+        CheckboxMarkShape markShape = styleValue(StyleKeys.CHECKBOX_MARK_SHAPE, state, CheckboxMarkShape.DOT);
+        Float styledRadius = styleValue(StyleKeys.RADIUS, state, 0.0f);
+        Float styledBorderWidth = styleValue(StyleKeys.BORDER_WIDTH, state, 1.0f);
         float progress = clamp01(checkProgress());
         interpolate(interpolatedBoxColor, boxOff, boxOn, progress);
-        ColorView indicatorBorder = hovered() && enabled()
-                ? hoverBorder
-                : interpolate(interpolatedBorderColor, borderOff, borderOn, progress);
+        ColorView indicatorBorder = interpolate(interpolatedBorderColor, borderOff, borderOn, progress);
         float radius = styledRadius == null ? 0.0f : Math.max(0.0f, styledRadius);
         float borderWidth = styledBorderWidth == null ? 1.0f : Math.max(0.0f, styledBorderWidth);
         draw.roundedRectFilled(indicatorX, indicatorY, boxSize, boxSize, radius, interpolatedBoxColor);
@@ -343,26 +321,15 @@ public class Checkbox extends ToggleButton {
         }
 
         if (hasText) {
-            float contentX;
-            float contentWidth;
-            float drawY;
+            float contentX = labelLeft ? x : x + boxSize + labelGap;
+            float contentWidth = labelLeft ? labelWidth : Math.max(0.0f, width - boxSize - labelGap);
             float drawHeight = Math.min(Math.max(0.0f, height), Math.max(0.0f, textHeight));
-            if (labelLeft) {
-                contentX = x;
-                contentWidth = labelWidth;
-                drawY = y + Math.max(0.0f, height - drawHeight) * 0.5f;
-            } else {
-                contentX = x + boxSize + textGap;
-                contentWidth = Math.max(0.0f, width - boxSize - textGap);
-                float indicatorCenterY = indicatorY + boxSize * 0.5f;
-                drawY = indicatorCenterY - drawHeight * 0.5f + 1.0f;
-            }
+            float drawY = y + Math.max(0.0f, height - drawHeight) * 0.5f;
             if (contentWidth > 0.0f && drawHeight > 0.0f) {
                 renderLabel(draw, text, contentX, y, contentWidth, height,
-                        contentX, drawY, contentWidth, drawHeight, textColor());
+                        contentX, drawY, contentWidth, drawHeight);
             }
         }
-        renderChildren(context);
     }
 
     /**
@@ -411,32 +378,61 @@ public class Checkbox extends ToggleButton {
     }
 
     @Override
+    public MutableColor checkedBackground() {
+        return colors.on;
+    }
+
+    @Override
+    public MutableColor uncheckedBackground() {
+        return colors.off;
+    }
+
+    @Override
+    protected <T> SignalSubscription createBinding(BindingData<T> key, T source) {
+        if (key == BindingKeys.TOGGLE_BUTTON_CHECKED) {
+            return bindChecked(BindingKeys.TOGGLE_BUTTON_CHECKED.cast(source));
+        }
+        return super.createBinding(key, source);
+    }
+
+    @Override
+    protected <S> S instanceStyleValue(StyleKey<S> key, WidgetState state) {
+        if (state.contains(WidgetState.CHECKED) && StyleKeys.CHECKBOX_MARK_COLOR.equals(key)
+                || !state.contains(WidgetState.CHECKED) && StyleKeys.CHECKBOX_BACKGROUND_COLOR.equals(key)) {
+            S value = colors.override(key, state);
+            if (value != null) return value;
+        }
+        return super.instanceStyleValue(key, state);
+    }
+
+    @Override
+    protected WidgetState styleState() {
+        WidgetState state = super.styleState();
+        if (indeterminate()) state = state.and(WidgetState.INDETERMINATE);
+        if (checked()) state = state.and(WidgetState.CHECKED);
+        return state;
+    }
+
+    @Override
     protected WidgetRole renderRole() {
         return WidgetRole.CHECKBOX;
     }
 
     private void setState(CheckboxState state, boolean emitChange) {
         CheckboxState next = normalize(state);
-        if (cyclingFromClick && triState) {
-            next = nextState(this.state);
-        }
         if (this.state == next) return;
         CheckboxState oldState = this.state;
         boolean oldChecked = checked();
         this.state = next;
-        super.silentChecked(next == CheckboxState.CHECKED);
+        applyTheme();
         animateCheckProgress(next != CheckboxState.UNCHECKED);
-        invalidate(InvalidationFlags.VISUAL);
+        invalidateStyleState();
         if (emitChange) {
             emit(new CheckboxStateChangedEvent(this, oldState, next));
             if (oldChecked != checked()) {
                 emit(new CheckedChangedEvent(this, oldChecked, checked()));
             }
         }
-    }
-
-    private void cycleState(boolean emitChange) {
-        setState(nextState(state), emitChange);
     }
 
     private void animateCheckProgress(boolean visible) {

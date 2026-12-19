@@ -127,7 +127,7 @@ final class XamlLoaderTest {
                     <Label id="inner" text="Hi" />
                 </VBox>
                 """, VBox.class);
-        assertTrue(surfaced.boxVisualEnabled() && surfaced.backgroundVisible() && surfaced.borderVisible());
+        assertTrue(surfaced.backgroundVisible() && surfaced.borderVisible());
         assertTrue(near(surfaced.background().r(), 0x11 / 255.0f) && near(surfaced.background().a(), 0x44 / 255.0f));
         assertTrue(near(surfaced.borderWidth(), 2.0f) && near(surfaced.radius(), 3.0f));
         assertEquals(1, surfaced.children().size());
@@ -634,7 +634,7 @@ final class XamlLoaderTest {
                         <Label />
                     </ScrollView.Content>
                 </ScrollView>
-                """, "Widget ScrollView can contain only one content child");
+                """, "Slot 'ScrollView.Content' accepts only one widget");
         fails("<VBox />", Button.class, "XAML root is VBox, expected Button");
         fails("<VBox>", "Cannot parse XAML source");
         fails("   ", "must not be blank");

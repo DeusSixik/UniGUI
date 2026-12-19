@@ -54,14 +54,25 @@ public record GameWindow(int width, int height, int guiScale) {
      * @return размер корня интерфейса
      */
     public Size size(LoadedScreen<?> screen) {
+        return size(screen, 0.0f);
+    }
+
+    /**
+     * Computes the logical canvas size using a temporary UI scale. Zero keeps the screen's
+     * scale provider. The override does not change the screen's Minecraft GUI scale policy.
+     */
+    public Size size(LoadedScreen<?> screen, float uiScale) {
         float gui = effectiveScale();
         float guiWidth = (float) Math.ceil(width / gui);
         float guiHeight = (float) Math.ceil(height / gui);
-        if (screen == null) return new Size(guiWidth, guiHeight);
-        screen.scaleProvider().viewportSize(width, height);
-        float scale = UIScaleProvider.sanitize(screen.scaleProvider().scale());
+        float scale = uiScale;
+        if (!(scale > 0.0f) || !Float.isFinite(scale)) {
+            if (screen == null) return new Size(guiWidth, guiHeight);
+            screen.scaleProvider().viewportSize(width, height);
+            scale = UIScaleProvider.sanitize(screen.scaleProvider().scale());
+        }
         // Игра считает свой масштаб по уже округлённой ширине, поэтому и здесь делитель такой же.
-        if (!screen.scaleWithMinecraftGui()) scale /= width / guiWidth;
+        if (screen != null && !screen.scaleWithMinecraftGui()) scale /= width / guiWidth;
         return new Size(guiWidth / scale, guiHeight / scale);
     }
 

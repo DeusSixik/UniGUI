@@ -7,7 +7,6 @@ import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.impl.text.TextEngine;
 import dev.sixik.unigui.impl.widget.WidgetBase;
@@ -95,7 +94,7 @@ final class CodeHintView extends WidgetBase {
 
     @Override
     public void arrange(RectView bounds) {
-        mutableLayoutBounds().set(bounds);
+        commitLayoutBounds(bounds);
     }
 
     private int actionAt(float rootX, float rootY) {
@@ -130,8 +129,7 @@ final class CodeHintView extends WidgetBase {
     }
 
     @Override
-    public void render(RenderContext context) {
-        DrawScope draw = new DrawScope(context, transform(), layoutBounds());
+    protected void paintContent(DrawScope draw) {
         RectView bounds = layoutBounds();
         float y = bounds.y() + GAP * 0.5f;
         for (Line line : lines) {

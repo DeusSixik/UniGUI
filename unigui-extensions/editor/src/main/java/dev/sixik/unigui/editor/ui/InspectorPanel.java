@@ -32,6 +32,7 @@ import dev.sixik.unigui.xaml.schema.ValueKind;
 import dev.sixik.unigui.xaml.shader.ShaderParameter;
 
 import java.util.*;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.IntConsumer;
 
@@ -40,6 +41,7 @@ import java.util.function.IntConsumer;
  * значение записывается в документ правкой с историей отмены. Некорректное значение подсвечивается под полем.
  */
 final class InspectorPanel extends SessionPanel {
+    private final List<BooleanSupplier> layoutChecks = new ArrayList<>();
     private static final List<Pair> PAIRS = List.of(
             new Pair("x", "y", "Position", "X", "Y"),
             new Pair("width", "height", "Size", "W", "H"),
@@ -131,7 +133,7 @@ final class InspectorPanel extends SessionPanel {
     private static Inspector.PropertyView titled(Inspector.PropertyView property, String title) {
         return new Inspector.PropertyView(property.name(), title, property.category(), property.kind(),
                 property.defaultValue(), property.description(), property.valueText(), property.bindable(),
-                property.problem(), property.options());
+                property.problem(), property.options(), property.styleValue());
     }
 
     private static void show(Widget widget, boolean visible) {
@@ -162,9 +164,15 @@ final class InspectorPanel extends SessionPanel {
     /**
      * Отступы узла в порядке «верх, право, низ, лево»; незаданные и нечисловые — нули.
      */
-    private static double[] insets(UiNode node, String property) {
+    private static double[] insets(EditorSession session, UiNode node, String property) {
+        String text = node.attributeText(property).orElse(null);
+        if (text == null) text = Inspector.styleValue(session, node, property);
+        return insets(text);
+    }
+
+    private static double[] insets(String text) {
         try {
-            ValueEditing.InsetsValue value = ValueEditing.InsetsValue.parse(node.attributeText(property, "0"));
+            ValueEditing.InsetsValue value = ValueEditing.InsetsValue.parse(text == null ? "0" : text);
             return new double[]{value.top(), value.right(), value.bottom(), value.left()};
         } catch (IllegalArgumentException custom) {
             return new double[4];
@@ -200,7 +208,22 @@ final class InspectorPanel extends SessionPanel {
     protected Widget build(EditorContext editorContext) {
         content.spacing(1.0f);
         content.layout(style -> style.widthPercent(100.0f).padding(6.0f, 2.0f, 4.0f, 10.0f));
-        ScrollView scroll = new ScrollView(content);
+        ScrollView scroll = new ScrollView(content) {
+            @Override
+            public void tick(dev.sixik.unigui.api.core.FrameContext frame) {
+                super.tick(frame);
+                for (int index = 0; index < layoutChecks.size(); index++) {
+                    if (layoutChecks.get(index).getAsBoolean()) {
+                        // A partially typed column count can switch between auto-fit and fixed.
+                        var columns = fields.get("gridColumns");
+                        if (columns != null && uiContext() != null && uiContext().focusManager().isFocused(columns)) return;
+                        rebuild();
+                        break;
+                    }
+                }
+            }
+        };
+        scroll.id("inspector.scroll");
         EditorStyles.styleScroll(scroll);
         scroll.layout(style -> style.widthPercent(100.0f).flexGrow(1.0f).flexShrink(1.0f));
         search.id("inspector.search");
@@ -264,14 +287,14 @@ final class InspectorPanel extends SessionPanel {
      * При записи поле показывает значение в этот момент анимации, а не обычное значение виджета.
      */
     private Inspector.Inspection inspect(EditorSession session, UiNode node) {
-        Inspector.Inspection plain = Inspector.inspect(session.schema(), node);
+        Inspector.Inspection plain = Inspector.inspect(session, node, layoutChecks::add);
         AnimationRecorder recorder = componentView.animation().recording() ? recorder().orElse(null) : null;
         if (recorder == null) return plain;
         List<Inspector.PropertyView> properties = plain.properties().stream().map(view ->
                 recorder.track(node, view.name()).isEmpty() ? view : new Inspector.PropertyView(view.name(), view.displayName(),
                         view.category(), view.kind(), view.defaultValue(), view.description(),
                         recorder.value(node, view.name()).orElse(view.valueText()), view.bindable(), view.problem(),
-                        view.options())).toList();
+                        view.options(), view.styleValue())).toList();
         return new Inspector.Inspection(plain.node(), plain.known(), plain.typeName(), plain.displayName(), plain.category(),
                 plain.description(), properties, plain.slots(), plain.unknown());
     }
@@ -312,6 +335,7 @@ final class InspectorPanel extends SessionPanel {
     }
 
     private void rebuild() {
+        layoutChecks.clear();
         keys.clear();
         content.clearChildren();
         fields.clear();
@@ -423,7 +447,8 @@ final class InspectorPanel extends SessionPanel {
                     everywhere = false;
                     break;
                 }
-                same &= Objects.equals(view.valueText(), property.valueText());
+                same &= Objects.equals(view.valueText(), property.valueText())
+                        && (property.set() || Objects.equals(view.styleValue(), property.styleValue()));
             }
             if (!everywhere) continue;
             properties.add(same ? property : new Inspector.PropertyView(name, property.displayName(), property.category(),
@@ -908,6 +933,7 @@ final class InspectorPanel extends SessionPanel {
             // Перечисления и логические свойства выбираются из списка, а не печатаются: опечатка невозможна.
             // У списка всегда есть выбранный пункт, поэтому «не задано» — отдельный первый пункт.
             ComboBox combo = choice(session, property, property.options());
+            combo.id("inspector.choice." + property.name());
             combos.put(property.name(), combo);
             editor = combo;
             clear = () -> {
@@ -917,7 +943,7 @@ final class InspectorPanel extends SessionPanel {
         } else if (ValueEditing.assetOf(property.name(), spec).isPresent()) {
             AssetField asset = new AssetField(context(), "inspector.resource." + property.name(),
                     ValueEditing.assetOf(property.name(), spec).get(), property.valueText(),
-                    property.defaultValue() == null || property.defaultValue().isBlank() ? "None" : property.defaultValue(),
+                    property.fallbackValue() == null || property.fallbackValue().isBlank() ? "None" : property.fallbackValue(),
                     next -> commitAsset(session, property, spec, next));
             editor = asset;
             clear = () -> {
@@ -944,7 +970,7 @@ final class InspectorPanel extends SessionPanel {
         } else {
             TextField field = new TextField(property.valueText() == null ? "" : property.valueText());
             boolean narrow = spec instanceof ValueEditing.Number && MIXED.equals(property.defaultValue());
-            field.placeholder(narrow ? MIXED_SHORT : property.defaultValue());
+            field.placeholder(narrow ? MIXED_SHORT : property.fallbackValue());
             field.layout(style -> style.flexGrow(1.0f).flexShrink(1.0f).width(10.0f).minWidth(0.0f));
             field.onTextChanged(event -> {
                 if (!syncing) commitTyped(session, property, spec, field.text());
@@ -1169,7 +1195,9 @@ final class InspectorPanel extends SessionPanel {
     private ComboBox choice(EditorSession session, Inspector.PropertyView property, List<String> options) {
         ComboBox combo = new ComboBox();
         List<String> items = new ArrayList<>();
-        items.add(MIXED.equals(property.defaultValue()) ? MIXED : NOT_SET);
+        String unset = property.styleValue() == null ? NOT_SET : property.styleValue() + " (style)";
+        items.add(MIXED.equals(property.defaultValue()) ? MIXED : unset);
+        if (property.set() && property.valueText().startsWith("{")) items.add(property.valueText());
         items.addAll(options);
         combo.items(items);
         combo.silentSelectedIndex(property.valueText() == null ? 0 : Math.max(0, items.indexOf(property.valueText())));
@@ -1192,7 +1220,7 @@ final class InspectorPanel extends SessionPanel {
         ValueEditing.ColorValue start = null;
         try {
             // Пустое поле показывает цвет, которым виджет рисуется сейчас, а не чёрный.
-            String text = property.valueText() != null ? property.valueText() : property.defaultValue();
+            String text = property.valueText() != null ? property.valueText() : property.fallbackValue();
             if (text != null && !text.isBlank()) start = ValueEditing.ColorValue.parse(text);
         } catch (IllegalArgumentException notAColor) {
             start = null; // привязка или нестандартная запись: редактируется как текст
@@ -1200,11 +1228,11 @@ final class InspectorPanel extends SessionPanel {
         ValueEditing.ColorValue initial = start;
         TextField hex = new TextField(property.valueText() == null ? "" : property.valueText());
         hex.id("inspector.color." + property.name());
-        hex.placeholder(property.defaultValue());
+        hex.placeholder(property.fallbackValue());
         hex.layout(style -> style.flexGrow(1.0f).flexShrink(1.0f));
         fields.put(property.name(), hex);
 
-        ColorSwatch swatch = new ColorSwatch("inspector.color." + property.name() + ".pick", hex, property.defaultValue());
+        ColorSwatch swatch = new ColorSwatch("inspector.color." + property.name() + ".pick", hex, property.fallbackValue());
 
         HBox channels = new HBox();
         channels.spacing(2.0f);
@@ -1284,22 +1312,17 @@ final class InspectorPanel extends SessionPanel {
         HBox box = new HBox();
         box.spacing(2.0f);
         box.layout(style -> style.flexGrow(1.0f).flexShrink(1.0f).width(10.0f).minWidth(0.0f));
-        double[] values = {0, 0, 0, 0};
-        if (property.valueText() != null) {
-            try {
-                ValueEditing.InsetsValue parsed = ValueEditing.InsetsValue.parse(property.valueText());
-                values = new double[]{parsed.top(), parsed.right(), parsed.bottom(), parsed.left()};
-            } catch (IllegalArgumentException custom) {
-                values = new double[]{0, 0, 0, 0};
-            }
-        }
         boolean mixed = MIXED.equals(property.defaultValue());
+        double[] values = mixed ? insets(session, shown, property.name())
+                : insets(property.set() ? property.valueText() : property.styleValue());
+        List<double[]> others = mixed ? group.stream().filter(node -> node != shown)
+                .map(node -> insets(session, node, property.name())).toList() : List.of();
         String[] names = {"top", "right", "bottom", "left"};
         TextField[] cells = new TextField[4];
         for (int i = 0; i < 4; i++) {
             int side = i;
-            double value = mixed ? insets(shown, property.name())[i] : values[i];
-            boolean differs = mixed && group.stream().anyMatch(node -> insets(node, property.name())[side] != value);
+            double value = values[i];
+            boolean differs = others.stream().anyMatch(other -> other[side] != value);
             TextField cell = new TextField(differs ? ""
                     : ValueEditing.normalize(new ValueEditing.Number(false), Double.toString(value)));
             cell.id("inspector.insets." + property.name() + "." + names[i]);
@@ -1318,7 +1341,7 @@ final class InspectorPanel extends SessionPanel {
                     try {
                         double value = cell.text().isBlank() ? 0.0 : Double.parseDouble(cell.text().trim());
                         commit(session, property.name(), node -> {
-                            double[] own = insets(node, property.name());
+                            double[] own = insets(session, node, property.name());
                             own[side] = value;
                             return new ValueEditing.InsetsValue(own[0], own[1], own[2], own[3]).format();
                         });
@@ -1404,13 +1427,15 @@ final class InspectorPanel extends SessionPanel {
         typed = name;
         applying = true;
         try {
-            // Правки одного поля у одного виджета сливаются сами; у нескольких их соединяет метка, пока набирают значение.
-            session.apply(edit, together ? typing : null);
+            // Each choice is a complete edit. Only continuous typing shares an undo step.
+            Object gesture = combos.containsKey(name) ? new Object() : together ? typing : null;
+            session.apply(edit, gesture);
         } finally {
             applying = false;
         }
-        // От укладки зависит набор строк, а от шейдера — его параметры.
-        if (BackgroundRows.structural(name) && combos.containsKey(name)
+        // Rebuild for choices that change the set of applicable controls. Keep text fields focused while typing.
+        boolean layoutChoice = name.equals("position") || name.equals("viewMode");
+        if (layoutChoice || (BackgroundRows.structural(name) && combos.containsKey(name))
                 || name.equals(BackgroundRows.property(BackgroundRows.Type.SHADER))) rebuild();
         else refreshProblems();
     }

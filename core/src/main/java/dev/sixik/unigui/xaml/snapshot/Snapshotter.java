@@ -1,7 +1,8 @@
 package dev.sixik.unigui.xaml.snapshot;
 
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
+import dev.sixik.unigui.widgets.containers.SurfaceWidget;
 import dev.sixik.unigui.xaml.*;
 import dev.sixik.unigui.xaml.component.ComponentHost;
 import dev.sixik.unigui.xaml.load.XamlSources;
@@ -125,7 +126,8 @@ public final class Snapshotter {
                 node.set(UiProperty.attribute(property.name(), text));
             }
 
-            writeTemplates(node, type, typed);
+            if (widget instanceof SurfaceWidget<?> surface) writeShaderParameters(node, type, surface, path);
+            writeSlots(node, type, typed, path);
 
             if (!type.canExportChildren()) {
                 diagnostics.add(path + ": children of " + type.name().local()
@@ -133,7 +135,7 @@ public final class Snapshotter {
                 return node;
             }
             // Дети, добавленные из кода, до первого layout стоят в очереди.
-            if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+            if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
             int index = 0;
             for (Widget child : type.exportChildren(typed)) {
                 String label = (child.id() == null || child.id().isBlank())
@@ -145,18 +147,53 @@ public final class Snapshotter {
             return node;
         }
 
-        /**
-         * Записывает слоты-шаблоны ({@code <VirtualListView.ItemTemplate>}): шаблон хранится как разметка.
-         */
-        private <T extends Widget> void writeTemplates(UiNode node, TypeInfo<T> type, T widget) {
+        private void writeShaderParameters(UiNode node, TypeInfo<?> type, SurfaceWidget<?> surface, String path) {
+            Map<String, Object> values = surface.shaderParameters();
+            Set<String> sources = XamlSources.names(surface);
+            if (values.isEmpty() && sources.isEmpty()) return;
+            Set<String> keys = new TreeSet<>(values.keySet());
+            for (String name : sources) {
+                if (ShaderParameterProperties.isParameter(name)) {
+                    keys.add(name.substring(ShaderParameterProperties.PREFIX.length()));
+                }
+            }
+            for (String key : keys) {
+                String name = ShaderParameterProperties.PREFIX + key;
+                if (type.property(name).isEmpty()) {
+                    diagnostics.add(path + ": cannot export shader parameter '" + name + "'.");
+                    continue;
+                }
+                UiValue value = XamlSources.find(surface, name).orElse(null);
+                if (value == null) value = new UiValue.Literal(ShaderParameterProperties.format(values.get(key)));
+                node.set(new UiProperty(UiName.of(key), UiName.of(ShaderParameterProperties.OWNER), value,
+                        UiProperty.Form.ATTRIBUTE, null));
+            }
+        }
+
+        /** Шаблоны и именованные части сохраняются отдельно от прямых детей. */
+        private <T extends Widget> void writeSlots(UiNode node, TypeInfo<T> type, T widget, String path) {
             for (SlotInfo<T> slot : type.slots()) {
-                if (slot.template() == null) continue;
-                Template template = slot.template().current(widget);
-                if (template == null) continue;
-                UiNode copy = template.node().copy();
-                noteNamespaces(copy);
+                List<UiContent> contents;
+                if (slot.reader() != null) {
+                    List<Widget> children = slot.reader().apply(widget);
+                    if (children.isEmpty()) continue;
+                    contents = new ArrayList<>(children.size());
+                    for (Widget child : children) {
+                        UiNode content = node(child, path + "." + slot.name());
+                        if (content != null) contents.add(content);
+                    }
+                    if (contents.isEmpty()) continue;
+                } else if (slot.template() != null) {
+                    Template template = slot.template().current(widget);
+                    if (template == null) continue;
+                    UiNode content = template.node().copy();
+                    noteNamespaces(content);
+                    contents = List.of(content);
+                } else {
+                    continue;
+                }
                 node.set(new UiProperty(UiName.of(slot.name()), type.name(),
-                        new UiValue.Elements(List.of(copy)), UiProperty.Form.ELEMENT, null));
+                        new UiValue.Elements(contents), UiProperty.Form.ELEMENT, null));
             }
         }
 

@@ -1,8 +1,11 @@
 package dev.sixik.unigui.editor.ui;
 
+import dev.sixik.unigui.api.core.FrameContext;
+import dev.sixik.unigui.api.core.FramePhase;
+import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.DocumentEditor;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.interaction.ComboBox;
 import dev.sixik.unigui.widgets.interaction.TextField;
 import dev.sixik.unigui.xaml.edit.EditorSession;
@@ -51,7 +54,7 @@ final class ShaderGraphEditorTest {
     }
 
     private static void applyAll(Widget widget) {
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         for (Widget child : widget.children()) applyAll(child);
     }
 
@@ -62,7 +65,7 @@ final class ShaderGraphEditorTest {
     }
 
     private static Widget find(Widget widget, String id) {
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         if (id.equals(widget.id())) return widget;
         for (Widget child : widget.children()) {
             Widget found = find(child, id);
@@ -82,6 +85,23 @@ final class ShaderGraphEditorTest {
         // Палитра: встроенные значения цели, но без второго выхода.
         assertTrue(graph().paletteEntries().stream().anyMatch(entry -> entry.type().equals("Input.Time")));
         assertTrue(graph().paletteEntries().stream().noneMatch(entry -> entry.type().equals("Output")));
+    }
+
+    @Test
+    void onlyAnimatedShaderPreviewsRequestAnotherFrame() {
+        ShaderGraphPanel graph = graph();
+        Widget root = EditorPanes.pane(shell, UiEditor.SHADER_PREVIEW).content();
+        Widget canvas = find(UiEditor.SHADER_PREVIEW, "shader.preview.view");
+        var frame = new FrameContext(1, 0.016f, 0, FramePhase.ANIMATION);
+        canvas.clearInvalidation(InvalidationFlags.ALL);
+        root.tick(frame);
+        assertEquals(InvalidationFlags.NONE, canvas.invalidationFlags());
+
+        String time = graph.spawn("Input.Time", 0, 0).orElseThrow();
+        assertTrue(graph.connect(time + ".value", "Output.Color"));
+        canvas.clearInvalidation(InvalidationFlags.ALL);
+        root.tick(frame);
+        assertTrue(InvalidationFlags.has(canvas.invalidationFlags(), InvalidationFlags.VISUAL));
     }
 
     @Test
@@ -203,7 +223,7 @@ final class ShaderGraphEditorTest {
     }
 
     private static dev.sixik.unigui.widgets.graph.NodePalette openPalette(Widget widget) {
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         if (widget instanceof dev.sixik.unigui.widgets.graph.NodePalette palette && palette.opened()) return palette;
         for (Widget child : widget.children()) {
             var found = openPalette(child);

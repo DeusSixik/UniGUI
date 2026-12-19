@@ -162,7 +162,9 @@ public final class UiPacks {
         }
         for (ModPacks.Found pack : found) {
             try {
-                MOD_PACKS.add(pack.pack().install());
+                PackInstallation installation = pack.pack().install();
+                MOD_PACKS.add(installation);
+                for (String problem : installation.problems()) problems.add(pack.source() + ": " + problem);
             } catch (RuntimeException failure) {
                 problems.add(pack.source() + ": " + failure.getMessage());
             }
@@ -250,6 +252,48 @@ public final class UiPacks {
         if (installed == null || installed.clean()) return;
         var logger = UniGuiRuntime.logger(UiPacks.class);
         for (String problem : installed.problems()) logger.warn("UI pack: {}", problem);
+    }
+
+    /**
+     * Повторяет регистрацию отложенных компонентов во всех установленных паках, начиная с верхних
+     * слоёв каждого пространства имён. При загрузке экрана вызывается автоматически.
+     *
+     * @return число компонентов, зарегистрированных при этом вызове
+     */
+    public static int retryPending() {
+        int added = 0;
+        for (PackInstallation installation : pendingInstallations()) added += installation.retryPending();
+        if (added > 0) changed();
+        return added;
+    }
+
+    /**
+     * Ищет причину, по которой компонент пака пока не зарегистрирован.
+     *
+     * @param name идентификатор регистрации или имя тега из {@code x:Name}
+     * @return путь файла и последняя ошибка чтения или регистрации, если она известна
+     */
+    public static Optional<String> componentProblem(String name) {
+        synchronized (INSTALLED) {
+            for (Deque<PackInstallation> layers : INSTALLED.values()) {
+                for (PackInstallation layer : layers) {
+                    Optional<String> problem = layer.componentProblem(name);
+                    if (problem.isPresent()) return problem;
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static List<PackInstallation> pendingInstallations() {
+        // Вызовы реестров и обработчиков выполняются за пределами блокировки списка паков.
+        synchronized (INSTALLED) {
+            List<PackInstallation> pending = new ArrayList<>();
+            for (Deque<PackInstallation> layers : INSTALLED.values()) {
+                for (PackInstallation layer : layers) if (layer.hasPending()) pending.add(layer);
+            }
+            return pending;
+        }
     }
 
     /**
@@ -344,6 +388,7 @@ public final class UiPacks {
         }
         String namespace = id.substring(0, colon);
         refresh();
+        retryPending();
         AssetPack pack = pack(namespace).orElseThrow(() -> new XamlLoadException("No pack with the namespace '"
                 + namespace + "' is installed. Packs: " + namespaces() + "."));
         LoadOptions effective = options == null ? LoadOptions.DEFAULT : options;

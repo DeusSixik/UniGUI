@@ -263,7 +263,8 @@ final class HierarchyPane<T> extends LinearBox {
      */
     private TreeView.TreeRowButton rowAt(float y) {
         for (TreeViewNode node : hierarchy.tree().visibleNodes()) {
-            if (node.rowButton() instanceof TreeView.TreeRowButton row) {
+            var row = node.rowButton();
+            if (row != null) {
                 RectView bounds = row.layoutBounds();
                 if (y >= bounds.y() && y < bounds.y() + bounds.height()) return row;
             }

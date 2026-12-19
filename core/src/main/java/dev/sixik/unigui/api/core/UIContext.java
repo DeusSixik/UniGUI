@@ -231,15 +231,15 @@ public interface UIContext {
     }
 
     /**
-     * Invalidates visual state across an entire subtree after style changes.
+     * Invalidates layout and visual state across an entire subtree after style changes.
      *
      * @param root subtree root that should re-read style/theme data
      */
     @AiDoc(section = "Styling", sectionOrder = 40, order = 30,
-            summary = "Recursively marks a widget subtree with `InvalidationFlags.VISUAL` after theme changes.")
+            summary = "Invalidates layout and visuals in a widget subtree after a theme change.")
     default void invalidateStyles(Widget root) {
         if (root == null) return;
-        root.invalidate(InvalidationFlags.VISUAL);
+        root.invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         for (Widget child : root.children()) {
             invalidateStyles(child);
         }

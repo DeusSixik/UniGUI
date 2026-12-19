@@ -8,13 +8,13 @@ import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
 
+import java.util.List;
+
 /**
  * Удобная строка настройки: подпись слева и control/parameter widget справа.
  *
- * <p>{@code SettingRow} специализирует {@link PanelRowWidget}: слева всегда
- * живёт {@link Label}, а справа — один управляемый виджет. Label автоматически
- * получает focus target control'а, поэтому клики/навигация по подписи могут
- * переводить фокус на соответствующий control.</p>
+ * <p>Слева находится встроенная подпись {@link Label}. Справа можно разместить
+ * один виджет. Нажатие на подпись переводит фокус на этот виджет.</p>
  *
  * <p>Если на любой стороне нужно несколько произвольных виджетов, используй
  * {@link PanelRowWidget} напрямую.</p>
@@ -57,26 +57,33 @@ import dev.sixik.unigui.xaml.XamlWidget;
 @WikiLink(label = "VBox", target = "page:vbox")
 @WikiLink(label = "Box", target = "page:box")
 @XamlWidget("SettingRow")
-public class SettingRow extends PanelRowWidget {
+public class SettingRow extends RowLayout<SettingRow> {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.SETTING_ROW;
 
-    /**
-     * Дефолтная высота строки настроек.
-     */
-    public static final float DEFAULT_ROW_HEIGHT = PanelRowWidget.DEFAULT_ROW_HEIGHT;
-    /**
-     * Дефолтное расстояние между подписью и control'ом.
-     */
-    public static final float DEFAULT_GAP = PanelRowWidget.DEFAULT_GAP;
-
     private final Label label = new Label();
-    private Widget control;
+    private final List<Widget> labels = List.of(label);
+    private List<Widget> controls = List.of();
+
+    @Override
+    protected SettingRow self() {
+        return this;
+    }
+
+    @Override
+    protected List<Widget> leftWidgets() {
+        return labels;
+    }
+
+    @Override
+    protected List<Widget> rightWidgets() {
+        return controls;
+    }
 
     /**
      * Создаёт пустую строку настройки с готовым label слева.
      */
     public SettingRow() {
-        left(label);
+        replacePart(null, label);
     }
 
     /**
@@ -165,7 +172,7 @@ public class SettingRow extends PanelRowWidget {
      * @return текущий control или {@code null}
      */
     public Widget control() {
-        return control;
+        return controls.isEmpty() ? null : controls.get(0);
     }
 
     /**
@@ -178,25 +185,18 @@ public class SettingRow extends PanelRowWidget {
     @WikiReturn("<key:widget.base.method.fluent.return>")
     @AiDoc(section = "Components", sectionOrder = 10, order = 30, summary = "Sets right-side control widget and wires focus redirection.")
     public SettingRow control(@WikiParameter(description = "<key:setting.row.param.control>") Widget control) {
-        if (this.control == control) return this;
-        this.control = control;
+        if (control() == control) return this;
+        replacePart(control(), control);
+        controls = control == null ? List.of() : List.of(control);
         label.focusTarget(control);
-        right(control);
         return this;
     }
 
     @Override
-    @XamlProperty(value = "rowHeight", category = "Layout", defaultValue = "24", description = "Preferred row height or auto.")
-    public SettingRow rowHeight(float rowHeight) {
-        super.rowHeight(rowHeight);
-        return this;
-    }
-
-    @Override
-    @XamlProperty(value = "gap", category = "Layout", defaultValue = "8", description = "Gap between label and control groups.")
-    public SettingRow gap(float gap) {
-        super.gap(gap);
-        return this;
+    public void dispose() {
+        label.focusTarget(null);
+        controls = List.of();
+        super.dispose();
     }
 
     /**
@@ -231,34 +231,6 @@ public class SettingRow extends PanelRowWidget {
      */
     public SettingRow parameterWidth(float width) {
         return controlWidth(width);
-    }
-
-    @Override
-    @XamlProperty(value = "rightWidth", category = "Layout", defaultValue = "auto", description = "Preferred width of the right widget group.")
-    public SettingRow rightWidth(float rightWidth) {
-        super.rightWidth(rightWidth);
-        return this;
-    }
-
-    @Override
-    @XamlProperty(value = "leftWidth", category = "Layout", defaultValue = "auto", description = "Preferred width of the label group.")
-    public SettingRow leftWidth(float leftWidth) {
-        super.leftWidth(leftWidth);
-        return this;
-    }
-
-    @Override
-    @XamlProperty(value = "leftGap", category = "Layout", defaultValue = "8", description = "Gap between widgets in the label group.")
-    public SettingRow leftGap(float leftGap) {
-        super.leftGap(leftGap);
-        return this;
-    }
-
-    @Override
-    @XamlProperty(value = "rightGap", category = "Layout", defaultValue = "8", description = "Gap between widgets in the control group.")
-    public SettingRow rightGap(float rightGap) {
-        super.rightGap(rightGap);
-        return this;
     }
 
     /**

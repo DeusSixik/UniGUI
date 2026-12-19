@@ -1,29 +1,31 @@
 package dev.sixik.unigui.widgets.feedback;
 
-
 import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.core.UIContext;
 import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.event.*;
+import dev.sixik.unigui.api.input.HitTestChildren;
 import dev.sixik.unigui.api.input.MouseCursor;
 import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.layout.*;
+import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.render.UiIcon;
 import dev.sixik.unigui.api.style.Style;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.layout.AbsoluteLayoutEngine;
+import dev.sixik.unigui.impl.layout.ZOrder;
 import dev.sixik.unigui.impl.text.TextEngine;
+import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.WidgetStyles;
-import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.containers.ScrollView;
 import dev.sixik.unigui.widgets.containers.StackPanel;
+import dev.sixik.unigui.widgets.containers.SurfacePanel;
 import dev.sixik.unigui.widgets.data.VirtualTableView;
 import dev.sixik.unigui.widgets.display.TextWidget;
 import dev.sixik.unigui.widgets.docking.*;
@@ -32,6 +34,7 @@ import dev.sixik.unigui.widgets.navigation.TreeView;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -69,7 +72,7 @@ import java.util.Objects;
         description = "<key:docking.root.summary>"
 )
 @XamlWidget("WindowWidget")
-public class WindowWidget extends Box implements OverlayHostAware {
+public class WindowWidget extends SurfacePanel<WindowWidget> implements OverlayHostAware, HitTestChildren {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.WINDOW_WIDGET;
 
     private static final float DEFAULT_WIDTH = 220.0f;
@@ -111,7 +114,6 @@ public class WindowWidget extends Box implements OverlayHostAware {
     private float compactFullHeight;
     private float compactWidth;
     private DockingRoot dockingRoot;
-    private int dockPaneSeq;
     private boolean draggable = true;
     private boolean dragging;
     private boolean resizable = true;
@@ -166,8 +168,8 @@ public class WindowWidget extends Box implements OverlayHostAware {
             DockChrome.paintCollapseButton(draw, theme(), b.x() + (b.width() - size) * 0.5f,
                     b.y() + (b.height() - size) * 0.5f, size, widget.hovered(), collapsed);
         });
-        addChild(collapseButton);
-        addChild(closeButton);
+        addPart(collapseButton);
+        addPart(closeButton);
         headerColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         headerSeparatorColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         titleColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
@@ -289,17 +291,16 @@ public class WindowWidget extends Box implements OverlayHostAware {
             Widget content
     ) {
         if (this.content == content) return this;
-        if (this.content != null) {
-            removeChild(this.content);
-        }
+        Widget previous = this.content;
+        parts.replacePart(previous, content);
         this.content = content;
-        if (content != null) {
-            if (collapsed && content instanceof dev.sixik.unigui.impl.widget.WidgetBase base) {
-                base.visibility(Visibility.COLLAPSED);
+        if (collapsed) {
+            if (previous instanceof WidgetBase old) old.visibility(contentVisibilityBeforeCollapse);
+            if (content instanceof WidgetBase next) {
+                contentVisibilityBeforeCollapse = next.visibility();
+                next.visibility(Visibility.COLLAPSED);
             }
-            addChild(content);
         }
-        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
     }
 
@@ -326,7 +327,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
     ) {
         if (this.collapsed == collapsed) return this;
         this.collapsed = collapsed;
-        if (content instanceof dev.sixik.unigui.impl.widget.WidgetBase base) {
+        if (content instanceof WidgetBase base) {
             if (collapsed) {
                 contentVisibilityBeforeCollapse = base.visibility();
                 base.visibility(Visibility.COLLAPSED);
@@ -471,6 +472,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
             DockTheme theme
     ) {
         this.theme = theme;
+        if (dockingRoot != null) dockingRoot.theme(theme);
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
     }
@@ -941,6 +943,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
                 : DockPane.tool(dockSourceId(), richTitle, current);
         pane.closable(closeButtonVisible);
         pane.icon(icon);
+        content(null);
         dockingRoot.addPane(pane);
         content(dockingRoot);
     }
@@ -1477,7 +1480,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
             RectView bounds
     ) {
         if (!open || visibility() == Visibility.COLLAPSED) {
-            mutableLayoutBounds().set(bounds.x(), bounds.y(), 0.0f, 0.0f);
+            commitLayoutBounds(bounds.x(), bounds.y(), 0.0f, 0.0f);
             return;
         }
 
@@ -1512,7 +1515,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
             y = resolvedY;
             layout(style -> style.left(resolvedX).top(resolvedY));
         }
-        mutableLayoutBounds().set(constrained);
+        commitLayoutBounds(constrained);
 
         if (closeShown) {
             float buttonWidth = Math.min(18.0f, Math.max(0.0f, width - padding.horizontal()));
@@ -1546,10 +1549,44 @@ public class WindowWidget extends Box implements OverlayHostAware {
         }
     }
 
+    private void cancelGesture() {
+        stopDragging();
+        stopResizing();
+        leaveCompactDrag();
+    }
+
+    @Override
+    public WindowWidget enabled(boolean enabled) {
+        if (!enabled) cancelGesture();
+        super.enabled(enabled);
+        return this;
+    }
+
+    @Override
+    public WindowWidget visibility(Visibility visibility) {
+        if (visibility != null && visibility != Visibility.VISIBLE) cancelGesture();
+        super.visibility(visibility);
+        return this;
+    }
+
+    @Override
+    public void setUiContextInternal(UIContext context) {
+        if (context != uiContext()) cancelGesture();
+        super.setUiContextInternal(context);
+    }
+
     @Override
     public void handle(Event event) {
         if (visibility() != Visibility.VISIBLE || !enabled()) return;
-        if (event instanceof PointerPressedEvent capture
+        if (event instanceof PointerEvent pointer) {
+            int owner = dragging ? dragPointerId : resizePointerId;
+            if (owner >= 0 && (pointer.pointerId() != owner || event instanceof PointerPressedEvent)) return;
+            if (event instanceof PointerPressedEvent && (pointer.target() == closeButton || pointer.target() == collapseButton)) {
+                super.handle(event);
+                return;
+            }
+        }
+        if (!event.isCancelled() && event instanceof PointerPressedEvent capture
                 && capture.phase() == EventPhase.CAPTURE
                 && capture.button() == PointerButton.PRIMARY
                 && effectiveResizable()
@@ -1565,7 +1602,10 @@ public class WindowWidget extends Box implements OverlayHostAware {
             return;
         }
         super.handle(event);
-        if (event.isCancelled()) return;
+        if (event.isCancelled()) {
+            if (event instanceof PointerReleasedEvent release && release.button() == PointerButton.PRIMARY) cancelGesture();
+            return;
+        }
         if (event instanceof PointerEvent pointerEvent && pointerEvent.phase() == EventPhase.CAPTURE) return;
         if (event instanceof PointerMovedEvent moved) {
             gripHovered = gripEnabled() && inGrip(moved.rootX(), moved.rootY());
@@ -1756,33 +1796,24 @@ public class WindowWidget extends Box implements OverlayHostAware {
     }
 
     @Override
-    protected void renderSurface(RenderContext context) {
+    protected void paintSurface(DrawScope draw) {
+        if (compactDrag) return;
         DockTheme theme = theme();
         RectView bounds = layoutBounds();
         if (theme.windowShadowSize() > 0.0f && bounds.width() > 0.0f && bounds.height() > 0.0f) {
-            DrawScope shadow = new DrawScope(context, transform(), bounds);
-            DockChrome.paintShadow(shadow, bounds.x(), bounds.y(), bounds.width(), bounds.height(),
+            DockChrome.paintShadow(draw, bounds.x(), bounds.y(), bounds.width(), bounds.height(),
                     theme.windowRadius(), theme.windowShadowSize(), theme.color(DockColor.WINDOW_SHADOW));
         }
-        super.renderSurface(context);
+        super.paintSurface(draw);
     }
 
     @Override
-    protected void renderContent(RenderContext context) {
-        applyTheme();
-        DrawScope draw = new DrawScope(context, transform(), layoutBounds());
-        if (renderCustomVisual(draw)) {
-            super.renderContent(context);
-            return;
-        }
+    protected void paintContent(DrawScope draw) {
         float x = layoutBounds().x();
         float y = layoutBounds().y();
         float width = layoutBounds().width();
         float height = layoutBounds().height();
-        if (width <= 0.0f || height <= 0.0f) {
-            super.renderContent(context);
-            return;
-        }
+        if (width <= 0.0f || height <= 0.0f) return;
         DockTheme theme = theme();
         boolean captionless = captionless();
         if (compactDrag) {
@@ -1791,8 +1822,8 @@ public class WindowWidget extends Box implements OverlayHostAware {
             draw.roundedRectFilled(x, y, width, height, theme.windowRadius(), theme.color(DockColor.GHOST_FILL));
             DockChrome.paintCaption(draw, theme, x, y, width, Math.min(headerHeight, height), icon, richTitle,
                     true, true, padding.left(), padding.right(), null, null, null);
-            draw.roundedRectStroke(x, y, width, height, theme.windowRadius(),
-                    theme.color(DockColor.WINDOW_BORDER_ACTIVE), 1.0f);
+            draw.roundedRectStroke(layoutBounds().x(), layoutBounds().y(), layoutBounds().width(),
+                    layoutBounds().height(), theme.windowRadius(), theme.color(DockColor.WINDOW_BORDER_ACTIVE), 1.0f);
             return;
         }
         if (!captionless) {
@@ -1805,12 +1836,28 @@ public class WindowWidget extends Box implements OverlayHostAware {
                     headerSeparatorColor.a() > 0.0f ? headerSeparatorColor : null,
                     titleColor.a() > 0.0f ? titleColor : null);
         }
-        super.renderContent(context);
-        if (active || dragging) {
-            draw.roundedRectStroke(x, y, width, height, theme.windowRadius(),
-                    theme.color(DockColor.WINDOW_BORDER_ACTIVE), 1.0f);
-        }
+    }
+
+    @Override
+    public List<Widget> hitTestChildren(float x, float y) {
+        return compactDrag || !open ? List.of() : ZOrder.paintOrder(children());
+    }
+
+    @Override
+    protected void paintChildren(DrawScope draw, boolean custom) {
+        if (!compactDrag) super.paintChildren(draw, custom);
+    }
+
+    @Override
+    protected void paintForeground(DrawScope draw, boolean custom) {
+        if (custom || compactDrag || layoutBounds().width() <= 0 || layoutBounds().height() <= 0) return;
+        DockTheme theme = theme();
         paintResizeGrip(draw, theme);
+    }
+
+    @Override
+    protected ColorView effectiveBorderColor() {
+        return active || dragging ? theme().color(DockColor.WINDOW_BORDER_ACTIVE) : super.effectiveBorderColor();
     }
 
     private boolean focused() {
@@ -2100,6 +2147,7 @@ public class WindowWidget extends Box implements OverlayHostAware {
 
     @Override
     public void dispose() {
+        cancelGesture();
         DockingRoot.clearForeignWindowDropPreview(this);
         super.dispose();
     }

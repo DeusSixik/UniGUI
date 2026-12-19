@@ -69,7 +69,7 @@ final class CodePopup {
         if (layer != target) {
             detach();
             layer = target;
-            if (target != null) target.addOverlay(popup);
+            if (target != null) target.addTransientOverlay(popup);
         }
         popup.open(target != null);
     }
@@ -93,7 +93,7 @@ final class CodePopup {
         private void update(float x, float y, float nextWidth, float nextHeight) {
             width = Math.max(1.0f, nextWidth);
             height = Math.max(1.0f, nextHeight);
-            mutableLayoutBounds().set(x, y, width, height);
+            commitLayoutBounds(x, y, width, height);
             setDesiredSize(width, height);
         }
 
@@ -104,7 +104,7 @@ final class CodePopup {
 
         @Override
         public void arrange(RectView bounds) {
-            mutableLayoutBounds().set(bounds);
+            commitLayoutBounds(bounds);
         }
     }
 }

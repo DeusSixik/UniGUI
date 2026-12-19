@@ -1,5 +1,6 @@
 package dev.sixik.unigui.editor.ui;
 
+import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
@@ -12,7 +13,8 @@ import dev.sixik.unigui.editor.EditorContext;
 import dev.sixik.unigui.editor.style.EditorIcons;
 import dev.sixik.unigui.editor.style.EditorStyles;
 import dev.sixik.unigui.editorkit.EditorWorkspace;
-import dev.sixik.unigui.widgets.containers.VBox;
+import dev.sixik.unigui.widgets.containers.LinearBox;
+import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.display.CanvasWidget;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.interaction.CodeEditor;
@@ -48,6 +50,7 @@ final class ShaderPreviewPanel extends SessionPanel {
     private ShaderHandle shader;
     private ShaderUniforms uniforms = ShaderUniforms.empty();
     private GeneratedShader generated;
+    private boolean animated;
 
     private static Integer fallback(UiNode root) {
         String text = ShaderGraphEdits.setting(root, "Fallback").orElse("").trim();
@@ -88,15 +91,19 @@ final class ShaderPreviewPanel extends SessionPanel {
 
     @Override
     protected Widget build(EditorContext editorContext) {
-        VBox root = new VBox();
+        LinearBox root = new LinearBox(Orientation.VERTICAL) {
+            @Override
+            public void tick(FrameContext frame) {
+                super.tick(frame);
+                // После отрисовки бэкенд сбрасывает флаги. Запрашиваем следующий кадр во время обновления.
+                if (animated) canvas.redraw();
+            }
+        };
         root.spacing(4.0f);
         root.layout(style -> style.sizePercent(100.0f, 100.0f).padding(6.0f));
         canvas.id("shader.preview.view");
         canvas.layout(style -> style.widthPercent(100.0f).height(180.0f).flexShrink(0.0f));
-        canvas.onDraw(context -> {
-            paint(EditorStyles.scope(context, canvas));
-            canvas.redraw(); // Time идёт и без правок
-        });
+        canvas.onDraw(context -> paint(EditorStyles.scope(context, canvas)));
         status.id("shader.preview.status");
         status.layout(style -> style.flexShrink(0.0f));
         code.id("shader.preview.code");
@@ -129,6 +136,7 @@ final class ShaderPreviewPanel extends SessionPanel {
         UiNode root = session().map(session -> session.document().root()).orElse(null);
         shader = null;
         generated = null;
+        animated = false;
         if (!ShaderGraphEdits.isShaderGraph(root)) {
             status.text(root == null ? "No document" : "Not a shader graph");
             code.text("");
@@ -137,6 +145,8 @@ final class ShaderPreviewPanel extends SessionPanel {
         String name = context().document().map(document -> document.title()).orElse("shader");
         ShaderGraphCompiler.Report report = ShaderGraphEdits.analyze(name, root);
         generated = report.shader();
+        // UiBackgroundTarget объявляет Time только для подключённого входа.
+        animated = generated != null && generated.fragment().contains("uniform float Time;");
         uniforms = uniforms(ShaderGraphEdits.parameters(root));
         String id = "editor-preview/" + name;
         ShaderSource source = null;

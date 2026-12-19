@@ -1,5 +1,6 @@
 package dev.sixik.unigui.impl.input;
 
+import dev.sixik.unigui.api.input.HitTestChildren;
 import dev.sixik.unigui.api.input.HitTestChildrenOnly;
 import dev.sixik.unigui.api.input.HitTestCoordinateMapper;
 import dev.sixik.unigui.api.input.HitTestResult;
@@ -134,11 +135,12 @@ public final class TransformHitTester implements HitTester {
         float[] untransformed = untransformedInto(widget, x, y);
         float ux = untransformed == null ? x : untransformed[0];
         float uy = untransformed == null ? y : untransformed[1];
-        if (!contains(bounds, ux, uy)) {
+        if (bounds.width() == 0 || bounds.height() == 0 || !contains(bounds, ux, uy)) {
             return Optional.empty();
         }
 
-        List<Widget> children = ZOrder.paintOrder(widget.children());
+        List<Widget> children = widget instanceof HitTestChildren owner
+                ? owner.hitTestChildren(ux, uy) : ZOrder.paintOrder(widget.children());
         for (int index = children.size() - 1; index >= 0; index--) {
             Widget child = children.get(index);
             float[] mapped = mapPointForChildInto(widget, child, ux, uy);

@@ -15,16 +15,11 @@ import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.style.Style;
-import dev.sixik.unigui.api.style.StyleKeys;
-import dev.sixik.unigui.api.style.WidgetState;
-import dev.sixik.unigui.api.text.FontFace;
 import dev.sixik.unigui.api.text.RichText;
-import dev.sixik.unigui.api.text.TextRun;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.text.TextEngine;
 import dev.sixik.unigui.widgets.WidgetStyles;
-import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
 
@@ -59,7 +54,7 @@ import java.util.*;
 @WikiLink(label = "TextInput", target = "page:text-input")
 @WikiLink(label = "CodeEditor", target = "page:code-editor")
 @XamlWidget("TextArea")
-public class TextArea extends Box {
+public class TextArea extends EditableText<TextArea> {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.TEXT_AREA;
     /**
      * Команда отмены последнего действия (по умолчанию Ctrl+Z).
@@ -84,7 +79,6 @@ public class TextArea extends Box {
      * На сколько полоса под указателем толще обычной и насколько шире её область нажатия со стороны текста.
      */
     private static final float SCROLLBAR_GROWTH = 2.0f;
-    private static final float CARET_BLINK_PERIOD_SECONDS = 1.0f;
     private static final long MULTI_CLICK_NANOS = 400_000_000L;
     private static final float MULTI_CLICK_DISTANCE = 4.0f;
     /**
@@ -94,26 +88,17 @@ public class TextArea extends Box {
     private static final int SELECT_CHARS = 0;
     private static final int SELECT_WORDS = 1;
     private static final int SELECT_LINES = 2;
-    private final TextEditorModel editor = new TextEditorModel();
-    private final MutableColor textColor = new MutableColor(1.0f, 1.0f, 1.0f, 1.0f);
-    private final MutableColor placeholderColor = new MutableColor(0.65f, 0.65f, 0.65f, 0.9f);
-    private final MutableColor caretColor = new MutableColor(0.25f, 0.78f, 1.0f, 1.0f);
-    private final MutableColor selectionColor = new MutableColor(0.29f, 0.62f, 1.0f, 0.35f);
     private final TextHistory history = new TextHistory();
     private final CommandManager editorCommands = new CommandManager();
     private final TextLineIndex ownLines = new TextLineIndex();
     private final ArrayList<LineLayout> lineLayouts = new ArrayList<>();
     private final GlyphWidths glyphWidths = new GlyphWidths();
     private String placeholder = "";
-    private FontFace font;
-    private float pixelSize = TextRun.DEFAULT_PIXEL_SIZE;
     private float explicitLineHeight;
     private int visibleLines = 6;
     private float scrollStep = 16.0f;
     private int editDepth;
     private boolean applyingHistory;
-    private float caretTime;
-    private boolean caretVisible = true;
     private long lastClickNanos;
     private int clickCount;
     private float lastClickX;
@@ -122,8 +107,6 @@ public class TextArea extends Box {
     private int pointerSelectionAnchorEnd;
     private float lastPointerLocalX;
     private float lastPointerLocalY;
-    private boolean focused;
-    private boolean selectingWithPointer;
     private int pointerSelectionAnchor;
     private float horizontalScrollPixels;
     private float verticalScrollPixels;
@@ -143,7 +126,6 @@ public class TextArea extends Box {
     private boolean usingOwnLines;
     private String ownDisplayText = "";
     private float measuredTextWidth;
-    private boolean visualOnlyTextChanges;
     private boolean readOnly;
     private boolean overlayScrollBars = true;
     private boolean followCaretRequested = true;
@@ -153,23 +135,12 @@ public class TextArea extends Box {
     private float scrollDragPointerOffsetPixels;
 
     public TextArea() {
-        mouseCursor(MouseCursor.TEXT);
-        boxVisualEnabled(false);
-        focusable(true);
         editor.onEdit(this::applyEdit);
         editorCommands.register(COMMAND_UNDO, "Undo", this::undo).enabledWhen(this::canUndo);
         editorCommands.register(COMMAND_REDO, "Redo", this::redo).enabledWhen(this::canRedo);
         editorCommands.bind(COMMAND_UNDO, KeyBinding.ctrl(KeyCodes.Z));
         editorCommands.bind(COMMAND_REDO, KeyBinding.ctrl(KeyCodes.Y));
         editorCommands.bind(COMMAND_REDO, KeyBinding.of(KeyCodes.Z, KeyModifiers.CONTROL | KeyModifiers.SHIFT));
-        editor.onChanged((oldText, newText) -> {
-            invalidate(visualOnlyTextChanges ? InvalidationFlags.VISUAL : InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
-            emit(new TextChangedEvent(this, oldText, newText));
-        });
-        textColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
-        placeholderColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
-        caretColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
-        selectionColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         applyComponentStyleDefaults(WidgetStyles.TextArea.DEFAULT);
     }
 
@@ -214,14 +185,6 @@ public class TextArea extends Box {
         return WidgetStyles.TextArea.DEFAULT;
     }
 
-    public TextEditorModel editorModel() {
-        return editor;
-    }
-
-    public String text() {
-        return editor.text();
-    }
-
     @XamlProperty(value = "text", category = "Content", defaultValue = "", description = "Editable multiline text value.")
     public TextArea text(String text) {
         editor.text(normalizeEditableText(text));
@@ -237,29 +200,6 @@ public class TextArea extends Box {
         String normalized = normalizeEditableText(placeholder);
         if (Objects.equals(this.placeholder, normalized)) return this;
         this.placeholder = normalized;
-        clearLineMetrics();
-        invalidate(InvalidationFlags.VISUAL);
-        return this;
-    }
-
-    public FontFace fontFace() {
-        return font;
-    }
-
-    public float fontSize() {
-        return pixelSize;
-    }
-
-    @XamlProperty(value = "fontSize", category = "Appearance", defaultValue = "9", description = "Default text size in UI pixels.")
-    public TextArea fontSize(float pixelSize) {
-        return font(font, pixelSize);
-    }
-
-    public TextArea font(FontFace font, float pixelSize) {
-        float normalizedSize = Float.isFinite(pixelSize) ? Math.max(1.0f, pixelSize) : TextRun.DEFAULT_PIXEL_SIZE;
-        if (this.font == font && this.pixelSize == normalizedSize) return this;
-        this.font = font;
-        this.pixelSize = normalizedSize;
         clearLineMetrics();
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
@@ -298,10 +238,6 @@ public class TextArea extends Box {
         return this;
     }
 
-    public int cursorIndex() {
-        return editor.cursorIndex();
-    }
-
     @XamlProperty(value = "cursorIndex", category = "Behavior", defaultValue = "0", description = "Initial cursor position in the editable text.")
     public TextArea cursorIndex(int cursorIndex) {
         history.seal();
@@ -311,22 +247,6 @@ public class TextArea extends Box {
             invalidate(InvalidationFlags.VISUAL);
         }
         return this;
-    }
-
-    public int selectionStart() {
-        return editor.selectionStart();
-    }
-
-    public int selectionEnd() {
-        return editor.selectionEnd();
-    }
-
-    public boolean hasSelection() {
-        return editor.hasSelection();
-    }
-
-    public String selectedText() {
-        return editor.selectedText();
     }
 
     public TextArea select(int start, int end) {
@@ -380,10 +300,6 @@ public class TextArea extends Box {
         return !readOnly;
     }
 
-    public boolean focused() {
-        return focused;
-    }
-
     public float scrollX() {
         return horizontalScrollPixels;
     }
@@ -426,36 +342,6 @@ public class TextArea extends Box {
 
     public TextArea scrollBy(float dx, float dy) {
         return scrollTo(horizontalScrollPixels + dx, verticalScrollPixels + dy);
-    }
-
-    public MutableColor textColor() {
-        return textColor;
-    }
-
-    public MutableColor placeholderColor() {
-        return placeholderColor;
-    }
-
-    public MutableColor caretColor() {
-        return caretColor;
-    }
-
-    /**
-     * @return заливка выделенного текста; полупрозрачная, чтобы текст под ней читался
-     */
-    public MutableColor selectionColor() {
-        return selectionColor;
-    }
-
-    public boolean visualOnlyTextChanges() {
-        return visualOnlyTextChanges;
-    }
-
-    @XamlProperty(value = "visualOnlyTextChanges", category = "Behavior", defaultValue = "false", description = "Whether text changes invalidate visuals only instead of layout.")
-    public TextArea visualOnlyTextChanges(boolean visualOnlyTextChanges) {
-        if (this.visualOnlyTextChanges == visualOnlyTextChanges) return this;
-        this.visualOnlyTextChanges = visualOnlyTextChanges;
-        return this;
     }
 
     /**
@@ -501,7 +387,7 @@ public class TextArea extends Box {
     @Override
     public MouseCursor mouseCursorAt(float localX, float localY) {
         MouseCursor cursor = super.mouseCursorAt(localX, localY);
-        if (cursor != MouseCursor.TEXT || selectingWithPointer) return cursor;
+        if (cursor != MouseCursor.TEXT || selectingWithPointer()) return cursor;
         return draggingScrollAxis != ScrollDragAxis.NONE || hitScrollBar(localX, localY) != ScrollDragAxis.NONE
                 ? MouseCursor.DEFAULT : cursor;
     }
@@ -520,16 +406,13 @@ public class TextArea extends Box {
         return overlayScrollBars ? 0.0f : SCROLLBAR_LANE;
     }
 
-    public EventSubscription onTextChanged(EventListener<? super TextChangedEvent> listener) {
-        return on(TextChangedEvent.TYPE, listener);
-    }
-
     @Override
     public void measure(LayoutContext context) {
         if (visibility() == Visibility.COLLAPSED) {
             setDesiredSize(0.0f, 0.0f);
             return;
         }
+        refreshTextMetrics();
         updateLineMetrics(null);
         float width = Math.max(120.0f, measuredTextWidth + leftTextPadding() + rightTextPadding());
         float height = effectiveLineHeight() * visibleLines + topTextPadding() + bottomTextPadding();
@@ -537,45 +420,28 @@ public class TextArea extends Box {
     }
 
     @Override
-    protected void applyTheme() {
-        super.applyTheme();
-        textColor.set(styleValue(StyleKeys.TEXT_COLOR, textColor));
-        placeholderColor.set(styleValue(StyleKeys.PLACEHOLDER_COLOR, placeholderColor));
-        caretColor.set(styleValue(StyleKeys.ACCENT_COLOR, caretColor));
-    }
-
-    @Override
-    protected WidgetState styleState() {
-        if (!enabled()) return super.styleState();
-        return focused ? WidgetState.FOCUSED : super.styleState();
+    protected void textMetricsChanged() {
+        clearLineMetrics();
+        requestCursorFollow();
     }
 
     @Override
     public void handle(Event event) {
-        if (visibility() != Visibility.VISIBLE || !enabled()) return;
-        super.handle(event);
-        if (event.isCancelled() || fromChild(event)) return;
+        if (!dispatchInput(event) || fromChild(event)) return;
 
         if (event instanceof FocusGainedEvent) {
             setFocused(true);
             return;
         }
         if (event instanceof FocusLostEvent) {
-            selectingWithPointer = false;
-            draggingScrollAxis = ScrollDragAxis.NONE;
-            UIContext context = uiContext();
-            if (context != null) {
-                context.releasePointer(0, this);
-            }
             if (!selectionKeptWithoutFocus) clearSelection();
             setFocused(false);
             return;
         }
-        if (event instanceof PointerEvent pointerEvent && pointerEvent.phase() == EventPhase.CAPTURE) return;
 
         if (event instanceof PointerExitedEvent) {
             hoverScrollBar(ScrollDragAxis.NONE);
-        } else if (event instanceof PointerMovedEvent pointer && !selectingWithPointer) {
+        } else if (event instanceof PointerMovedEvent pointer && !selectingWithPointer()) {
             hoverScrollBar(hitScrollBar(localXFromRoot(pointer.rootX()), localYFromRoot(pointer.rootY())));
         }
 
@@ -586,17 +452,17 @@ public class TextArea extends Box {
         }
 
         if (event instanceof PointerReleasedEvent pointer && pointer.button() == PointerButton.PRIMARY && draggingScrollAxis != ScrollDragAxis.NONE) {
-            updateScrollBarDrag(pointer.rootX(), pointer.rootY());
-            draggingScrollAxis = ScrollDragAxis.NONE;
-            UIContext context = uiContext();
-            if (context != null) {
-                context.releasePointer(pointer.pointerId(), this);
+            try {
+                updateScrollBarDrag(pointer.rootX(), pointer.rootY());
+            } finally {
+                endPointer();
             }
             event.cancel();
             return;
         }
 
         if (event instanceof PointerPressedEvent pointer && pointer.button() == PointerButton.PRIMARY) {
+            if (!beginPointer(pointer)) return;
             ScrollDragAxis scrollAxis = hitScrollBar(localXFromRoot(pointer.rootX()), localYFromRoot(pointer.rootY()));
             if (scrollAxis != ScrollDragAxis.NONE) {
                 beginScrollBarDrag(pointer, scrollAxis);
@@ -604,12 +470,6 @@ public class TextArea extends Box {
                 return;
             }
 
-            UIContext context = uiContext();
-            if (context != null) {
-                context.focusManager().requestFocus(this);
-            } else {
-                setFocused(true);
-            }
             float localX = localXFromRoot(pointer.rootX());
             float localY = localYFromRoot(pointer.rootY());
             long now = System.nanoTime();
@@ -642,15 +502,11 @@ public class TextArea extends Box {
                 pointerSelectionAnchor = cursor;
                 pointerSelectionAnchorEnd = cursor;
             }
-            selectingWithPointer = true;
-            if (context != null) {
-                context.capturePointer(pointer.pointerId(), this);
-            }
             event.cancel();
             return;
         }
 
-        if (event instanceof PointerMovedEvent pointer && selectingWithPointer) {
+        if (event instanceof PointerMovedEvent pointer && selectingWithPointer()) {
             lastPointerLocalX = localXFromRoot(pointer.rootX());
             lastPointerLocalY = localYFromRoot(pointer.rootY());
             extendPointerSelection();
@@ -658,12 +514,8 @@ public class TextArea extends Box {
             return;
         }
 
-        if (event instanceof PointerReleasedEvent pointer && selectingWithPointer) {
-            selectingWithPointer = false;
-            UIContext context = uiContext();
-            if (context != null) {
-                context.releasePointer(pointer.pointerId(), this);
-            }
+        if (event instanceof PointerReleasedEvent pointer && pointer.button() == PointerButton.PRIMARY && pointerActive()) {
+            endPointer();
             event.cancel();
             return;
         }
@@ -707,31 +559,12 @@ public class TextArea extends Box {
     }
 
     @Override
-    protected void renderContent(RenderContext context) {
-        applyTheme();
-        renderTextArea(context);
-        super.renderContent(context);
-    }
-
-    protected void renderTextArea(RenderContext context) {
+    protected void paintContent(DrawScope draw) {
+        RenderContext context = draw.context();
         updateLineMetrics(context);
         if (followCaretRequested) {
             ensureCursorVisible();
             followCaretRequested = false;
-        }
-        DrawScope draw = new DrawScope(context, transform(), layoutBounds());
-        if (renderCustomVisual(draw)) {
-            return;
-        }
-        if (backgroundVisible()) {
-            draw.roundedRect(layoutBounds().x(), layoutBounds().y(),
-                    layoutBounds().width(), layoutBounds().height(), radius(),
-                    Paint.fill(background()));
-        }
-        if (borderVisible() && borderWidth() > 0.0f) {
-            draw.roundedRect(layoutBounds().x(), layoutBounds().y(),
-                    layoutBounds().width(), layoutBounds().height(), radius(),
-                    Paint.stroke(borderColor(), borderWidth()));
         }
         renderTextBackground(draw);
         float viewportX = textViewportX();
@@ -739,6 +572,7 @@ public class TextArea extends Box {
         float viewportWidth = textViewportWidth();
         float viewportHeight = textViewportHeight();
         float lineHeight = effectiveLineHeight();
+        if (viewportWidth <= 0 || viewportHeight <= 0) return;
         float textHeight = Math.max(1.0f, lineHeight - 2.0f);
         boolean showingPlaceholder = isShowingPlaceholder();
         draw.pushTextClip(viewportX, viewportY, viewportWidth, viewportHeight);
@@ -757,7 +591,7 @@ public class TextArea extends Box {
                         textHeight,
                         showingPlaceholder);
             }
-            if (focused && caretVisible) {
+            if (focused && caretVisible()) {
                 int caretLine = displayLineOf(cursorIndex());
                 int localCursor = Math.max(0, Math.min(lineLength(caretLine), cursorIndex() - lineStartOf(caretLine)));
                 float caretX = viewportX + prefixWidth(caretLine, localCursor) - horizontalScrollPixels;
@@ -766,7 +600,7 @@ public class TextArea extends Box {
                         caretY,
                         1.0f,
                         lineHeight,
-                        Paint.fill(caretColor));
+                        Paint.fill(caretColor()));
             }
         } finally {
             draw.popClip();
@@ -810,7 +644,7 @@ public class TextArea extends Box {
                     lineY,
                     Math.max(1.0f, selectionEndX - selectionX),
                     lineHeight,
-                    Paint.fill(selectionColor));
+                    Paint.fill(selectionColor()));
         }
     }
 
@@ -880,7 +714,7 @@ public class TextArea extends Box {
         RichText richText = lineRichText(line);
         if (richText.isEmpty()) return;
         TextEngine.drawInline(draw, richText, x, y, width, height,
-                Paint.fill(placeholder ? placeholderColor : textColor));
+                textStyle.fill(placeholder ? placeholderColor() : textColor()));
     }
 
     /**
@@ -1151,6 +985,7 @@ public class TextArea extends Box {
         float width = 0.0f;
         for (int i = start; i < end; ) {
             int codePoint = value.codePointAt(i);
+            if (i > start) width += textStyle.trackingAdvance();
             width += glyphWidth(codePoint);
             i += Character.charCount(codePoint);
         }
@@ -1175,7 +1010,7 @@ public class TextArea extends Box {
     }
 
     private float glyphWidth(int codePoint) {
-        if (codePoint == '\t') return glyphWidth(' ') * tabColumns();
+        if (codePoint == '\t') return glyphWidth(' ') * tabColumns() + textStyle.trackingAdvance() * (tabColumns() - 1);
         float cached = glyphWidths.get(codePoint);
         if (!Float.isNaN(cached)) return cached;
         float width = TextEngine.measureLineWidth(metricsContext, richText(new String(Character.toChars(codePoint))));
@@ -1245,6 +1080,7 @@ public class TextArea extends Box {
         for (int i = start; i < end; ) {
             int codePoint = value.codePointAt(i);
             int next = i + Character.charCount(codePoint);
+            if (i > start) width += textStyle.trackingAdvance();
             width += glyphWidth(codePoint);
             for (int fill = i + 1; fill <= next; fill++) {
                 prefix[fill - start] = width;
@@ -1352,15 +1188,18 @@ public class TextArea extends Box {
         return ScrollDragAxis.NONE;
     }
 
+    @Override
+    protected void endPointer() {
+        draggingScrollAxis = ScrollDragAxis.NONE;
+        super.endPointer();
+    }
+
+    @Override
+    protected boolean selectingWithPointer() {
+        return pointerActive() && draggingScrollAxis == ScrollDragAxis.NONE;
+    }
+
     private void beginScrollBarDrag(PointerEvent pointer, ScrollDragAxis axis) {
-        UIContext context = uiContext();
-        if (context != null) {
-            context.focusManager().requestFocus(this);
-            context.capturePointer(pointer.pointerId(), this);
-        } else {
-            setFocused(true);
-        }
-        selectingWithPointer = false;
         draggingScrollAxis = axis;
         scrollDragPointerOffsetPixels = scrollBarPointerOffset(axis,
                 localXFromRoot(pointer.rootX()),
@@ -1922,15 +1761,7 @@ public class TextArea extends Box {
         super.tick(frame);
         float delta = frame == null ? 1.0f / 60.0f : frame.deltaSeconds();
         if (!Float.isFinite(delta) || delta <= 0.0f) delta = 1.0f / 60.0f;
-        if (selectingWithPointer) autoScrollSelection(delta);
-        if (!focused) return;
-        caretTime += delta;
-        // Мигание 50/50: перерисовка только на смене фазы.
-        boolean visible = (caretTime % CARET_BLINK_PERIOD_SECONDS) < CARET_BLINK_PERIOD_SECONDS * 0.5f;
-        if (visible != caretVisible) {
-            caretVisible = visible;
-            invalidate(InvalidationFlags.VISUAL);
-        }
+        if (selectingWithPointer()) autoScrollSelection(delta);
     }
 
     /**
@@ -1948,13 +1779,6 @@ public class TextArea extends Box {
         if (dx == 0.0f && dy == 0.0f) return;
         scrollBy(dx * AUTO_SCROLL_SPEED * delta, dy * AUTO_SCROLL_SPEED * delta);
         extendPointerSelection();
-    }
-
-    /**
-     * @return {@code true}, если каретка в текущей фазе мигания видна
-     */
-    public boolean caretVisible() {
-        return caretVisible;
     }
 
     protected float textIndexX(int index) {
@@ -2012,8 +1836,7 @@ public class TextArea extends Box {
 
     protected void requestCursorFollow() {
         followCaretRequested = true;
-        caretTime = 0.0f;
-        caretVisible = true;
+        resetCaret();
     }
 
     protected float contentHeight() {
@@ -2026,17 +1849,6 @@ public class TextArea extends Box {
 
     protected float maxScrollY() {
         return Math.max(0.0f, contentHeight() - textViewportHeight());
-    }
-
-    protected RichText richText(String text) {
-        return RichText.of(text, font, pixelSize);
-    }
-
-    private void setFocused(boolean focused) {
-        if (this.focused == focused) return;
-        this.focused = focused;
-        applyTheme();
-        invalidate(InvalidationFlags.VISUAL);
     }
 
     protected void resetDesiredCursorX() {

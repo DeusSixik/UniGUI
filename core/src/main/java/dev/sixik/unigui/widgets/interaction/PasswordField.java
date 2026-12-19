@@ -66,7 +66,7 @@ public class PasswordField extends TextInput {
     @WikiReturn("<key:widget.base.method.fluent.return>")
     public PasswordField mask(@WikiParameter(description = "<key:password.field.param.mask>") char mask) {
         this.mask = mask == 0 ? '\u2022' : mask;
-        invalidate(InvalidationFlags.VISUAL);
+        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
     }
 
@@ -103,6 +103,16 @@ public class PasswordField extends TextInput {
             return super.displayText();
         }
         return String.valueOf(mask).repeat(text().codePointCount(0, text().length()));
+    }
+
+    @Override
+    protected int sourceIndex(int displayIndex) {
+        return text().offsetByCodePoints(0, displayIndex);
+    }
+
+    @Override
+    protected float prefixWidth(int index) {
+        return super.prefixWidth(text().codePointCount(0, Math.min(index, text().length())));
     }
 
     @Override

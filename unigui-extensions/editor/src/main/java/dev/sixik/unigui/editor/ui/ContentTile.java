@@ -1,7 +1,6 @@
 package dev.sixik.unigui.editor.ui;
 
 import dev.sixik.unigui.api.layout.Alignment;
-import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.DrawScope;
@@ -13,6 +12,7 @@ import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.data.VirtualListView;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.interaction.Button;
+import dev.sixik.unigui.widgets.interaction.CompositeButton;
 
 import java.util.function.BooleanSupplier;
 
@@ -20,7 +20,7 @@ import java.util.function.BooleanSupplier;
  * Ячейка обозревателя: в сетке большая картинка с подписью под ней, в списке строка со значком слева. Подпись, которая не
  * поместилась, кончается многоточием, а целиком её показывает подсказка.
  */
-final class ContentTile extends Button {
+final class ContentTile extends CompositeButton {
     /**
      * Высота подписи под картинкой.
      */
@@ -73,9 +73,8 @@ final class ContentTile extends Button {
         layout(style -> style.sizePercent(100.0f, 100.0f));
         // Щелчок по картинке — щелчок по ячейке: выключенный виджет указатель не ловит.
         if (picture instanceof WidgetBase base) base.enabled(false);
-        addChild(picture);
-        addChild(this.caption);
-        applyQueuedMutations();
+        replacePart(null, picture);
+        replacePart(null, this.caption);
     }
 
     private static Label label(String text, boolean list) {
@@ -96,14 +95,14 @@ final class ContentTile extends Button {
      * @return эта ячейка
      */
     ContentTile mark(String text, dev.sixik.unigui.api.math.ColorView color) {
+        Label previous = mark;
         mark = new Label(text);
         mark.wrap(false);
         mark.color(EditorStyles.TEXT_BOLD);
         mark.enabled(false);
         mark.id("mark");
         markColor = color;
-        addChild(mark);
-        applyQueuedMutations();
+        replacePart(previous, mark);
         return this;
     }
 
@@ -122,16 +121,7 @@ final class ContentTile extends Button {
     }
 
     @Override
-    public void measure(LayoutContext context) {
-        super.measure(context);
-        picture.measure(context);
-        caption.measure(context);
-        if (mark != null) mark.measure(context);
-    }
-
-    @Override
-    public void arrange(RectView bounds) {
-        super.arrange(bounds);
+    protected void arrangeParts(RectView bounds) {
         float x = bounds.x();
         float y = bounds.y();
         float w = bounds.width();

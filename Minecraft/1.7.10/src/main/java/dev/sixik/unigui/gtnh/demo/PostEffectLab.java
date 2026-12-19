@@ -5,12 +5,11 @@ import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.posteffect.UiPostEffects;
+import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.screen.UniRenderLayer;
 import dev.sixik.unigui.api.screen.UniRenderLayerRegistration;
 import dev.sixik.unigui.api.screen.UniScreenOverlayRender;
-import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.gtnh.backend.GtnhClientTasks;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 
@@ -68,8 +67,7 @@ public final class PostEffectLab {
         }
 
         @Override
-        public void render(RenderContext context) {
-            if (visibility() != Visibility.VISIBLE || context == null) return;
+        protected void paintContent(DrawScope draw) {
             float x = layoutBounds().x();
             float y = layoutBounds().y();
             float w = layoutBounds().width();
@@ -79,17 +77,17 @@ public final class PostEffectLab {
             int bands = 24;
             for (int i = 0; i < bands; i++) {
                 float t = i / (float) (bands - 1);
-                context.rect(x, y + h * i / bands, w, h / bands + 1.0f,
+                draw.rect(x, y + h * i / bands, w, h / bands + 1.0f,
                         Paint.fill(MutableColor.rgba(0.1f + 0.5f * t, 0.25f, 0.8f - 0.5f * t, 0.55f)));
             }
-            context.rect(x + 8.0f, y + 8.0f, w - 16.0f, h - 16.0f,
+            draw.rect(x + 8.0f, y + 8.0f, w - 16.0f, h - 16.0f,
                     Paint.stroke(MutableColor.rgba(1.0f, 1.0f, 1.0f, 1.0f), 2.0f));
-            context.line(x, y, x + w, y + h, Paint.stroke(MutableColor.rgba(1.0f, 0.9f, 0.2f, 1.0f), 1.0f));
+            draw.line(x, y, x + w, y + h, Paint.stroke(MutableColor.rgba(1.0f, 0.9f, 0.2f, 1.0f), 1.0f));
             float cx = x + w * 0.5f;
             float cy = y + h * 0.5f;
-            context.line(cx, cy, cx + (float) Math.cos(phase) * 80.0f, cy + (float) Math.sin(phase) * 80.0f,
+            draw.line(cx, cy, cx + (float) Math.cos(phase) * 80.0f, cy + (float) Math.sin(phase) * 80.0f,
                     Paint.stroke(MutableColor.rgba(0.3f, 1.0f, 0.5f, 1.0f), 3.0f));
-            context.text("POST EFFECT LAB", cx - 80.0f, cy + 90.0f, 160.0f, 14.0f,
+            draw.text("POST EFFECT LAB", cx - 80.0f, cy + 90.0f, 160.0f, 14.0f,
                     Paint.fill(MutableColor.rgba(1.0f, 1.0f, 1.0f, 1.0f)));
         }
     }

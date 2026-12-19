@@ -9,13 +9,13 @@ import dev.sixik.unigui.api.layout.LayoutSize;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderContext;
-import dev.sixik.unigui.api.style.Style;
+import dev.sixik.unigui.api.style.StyleIds;
+import dev.sixik.unigui.api.style.StyleKey;
 import dev.sixik.unigui.api.style.StyleKeys;
+import dev.sixik.unigui.api.style.WidgetState;
 import dev.sixik.unigui.api.widget.Visibility;
-import dev.sixik.unigui.widgets.WidgetStyles;
-import dev.sixik.unigui.widgets.containers.Box;
+import dev.sixik.unigui.widgets.TrackWidget;
+import dev.sixik.unigui.widgets.display.OverridableColor;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
 
@@ -53,25 +53,26 @@ import dev.sixik.unigui.xaml.XamlWidget;
         description = "<key:progress.bar.summary>"
 )
 @XamlWidget("LoadingIndicator")
-public class LoadingIndicator extends Box {
-    public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.LOADING_INDICATOR;
+public class LoadingIndicator extends TrackWidget<LoadingIndicator> {
+    public static final String STYLE_TYPE = StyleIds.Widget.LOADING_INDICATOR;
 
     public static final float DEFAULT_PREFERRED_SIZE = 24.0f;
     public static final float DEFAULT_BAR_PREFERRED_WIDTH = 96.0f;
     public static final float DEFAULT_BAR_PREFERRED_HEIGHT = 8.0f;
     private static final float TAU = (float) (Math.PI * 2.0);
     private static final float PI = (float) Math.PI;
-    private final MutableColor accentColor = new MutableColor(0.25f, 0.78f, 1.0f, 1.0f);
+    private final OverridableColor accentColor = partColor(0.25f, 0.78f, 1.0f, 1.0f);
     private final MutableColor secondaryColor = new MutableColor(1.0f, 1.0f, 1.0f, 0.95f);
-    private final MutableColor trackColor = new MutableColor(0.16f, 0.17f, 0.19f, 0.75f);
     private Mode mode = Mode.SPINNER;
     private Spinner.Style spinnerStyle = Spinner.Style.DEFAULT;
     private boolean running = true;
-    private float phase;
-    private float elapsedSeconds;
+    // Several spinner styles span more than one cycle. Changing speed must not rewind them.
+    private double cycles;
+    private ColorView accent;
+    private final MutableColor fadedColor = new MutableColor();
     private float speed = 1.0f;
     private int segments = 8;
-    private int dots = 8;
+    private int dots;
     private int activeDots = 4;
     private int arcs = 3;
     private float thickness = 3.0f;
@@ -83,11 +84,8 @@ public class LoadingIndicator extends Box {
     @AiDoc(summary = "Constructs a LoadingIndicator initialized with SPINNER mode and default styling.")
     @WikiMethod(summary = "<key:loading.indicator.method.ctorDefault>")
     public LoadingIndicator() {
-        boxVisualEnabled(false);
-        applyComponentStyleDefaults(WidgetStyles.Surface.UNSURFACED);
-        accentColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
+        super(0.16f, 0.17f, 0.19f, 0.75f);
         secondaryColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
-        trackColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
     }
 
     private static float positiveOr(float value, float fallback) {
@@ -143,19 +141,6 @@ public class LoadingIndicator extends Box {
         return value;
     }
 
-    private static boolean isInActiveWindow(int i, float nextDot, int active, int dots) {
-        float end = nextDot + active;
-        if (end < dots) {
-            return i > nextDot && i < end;
-        }
-        return i > nextDot || i < (end % dots);
-    }
-
-    private static int autoSegments(float radius, int requested) {
-        if (requested > 0) return Math.max(8, Math.min(96, requested));
-        return Math.max(12, Math.min(64, Math.round(radius * 1.6f)));
-    }
-
     private static float wrapRadians(float value) {
         float wrapped = value % TAU;
         return wrapped < 0.0f ? wrapped + TAU : wrapped;
@@ -169,8 +154,8 @@ public class LoadingIndicator extends Box {
         return (float) Math.cos(value);
     }
 
-    private static MutableColor colorWithAlpha(ColorView source, float alphaMultiplier) {
-        return new MutableColor(source.r(), source.g(), source.b(), source.a() * clamp01(alphaMultiplier));
+    private MutableColor colorWithAlpha(ColorView source, float alphaMultiplier) {
+        return fadedColor.set(source.r(), source.g(), source.b(), source.a() * clamp01(alphaMultiplier));
     }
 
     private static float clamp01(float value) {
@@ -178,17 +163,7 @@ public class LoadingIndicator extends Box {
         return Math.max(0.0f, Math.min(1.0f, value));
     }
 
-    /**
-     * Возвращает стандартный стиль для индикатора загрузки, целиком рисуемого самим элементом.
-     *
-     * @return стандартные значения без фоновой поверхности и рамки
-     */
-    @Override
-    protected Style defaultStyle() {
-        return WidgetStyles.Surface.UNSURFACED;
-    }
-
-    @AiDoc(summary = "Returns the active display mode (SPINNER, BAR, PULSE, DOTS, etc.).")
+    @AiDoc(summary = "Returns the active display mode (SPINNER, BAR, DOTS).")
     @WikiMethod(summary = "<key:loading.indicator.method.modeGet>")
     @WikiReturn("<key:loading.indicator.return.mode>")
     public Mode mode() {
@@ -249,7 +224,7 @@ public class LoadingIndicator extends Box {
     @WikiMethod(summary = "<key:loading.indicator.method.phaseGet>")
     @WikiReturn("<key:loading.indicator.return.phase>")
     public float phase() {
-        return phase;
+        return wrap01((float) (cycles % 1.0));
     }
 
     @XamlProperty(value = "phase", category = "Behavior", defaultValue = "0", description = "Initial animation phase in the 0..1 range.")
@@ -261,9 +236,8 @@ public class LoadingIndicator extends Box {
             float phase
     ) {
         float normalized = wrap01(phase);
-        if (this.phase == normalized) return this;
-        this.phase = normalized;
-        elapsedSeconds = speed > 0.0f ? normalized / speed : normalized;
+        if (cycles == normalized) return this;
+        cycles = normalized;
         invalidate(InvalidationFlags.VISUAL);
         return this;
     }
@@ -330,7 +304,6 @@ public class LoadingIndicator extends Box {
         Spinner.Style normalized = spinnerStyle == null ? Spinner.Style.DEFAULT : spinnerStyle;
         if (this.spinnerStyle == normalized) return this;
         this.spinnerStyle = normalized;
-        mode(Mode.SPINNER);
         invalidate(InvalidationFlags.VISUAL);
         return this;
     }
@@ -339,7 +312,7 @@ public class LoadingIndicator extends Box {
     @WikiMethod(summary = "<key:loading.indicator.method.dotsGet>")
     @WikiReturn("<key:loading.indicator.return.dots>")
     public int dots() {
-        return dots;
+        return dots > 0 ? dots : mode == Mode.DOTS ? 3 : 8;
     }
 
     @XamlProperty(value = "dots", category = "Appearance", defaultValue = "8", description = "Dot count for dotted loading styles.")
@@ -549,7 +522,7 @@ public class LoadingIndicator extends Box {
     @WikiMethod(summary = "<key:loading.indicator.method.accentColor>")
     @WikiReturn("<key:loading.indicator.return.accentColor>")
     public MutableColor accentColor() {
-        return accentColor;
+        return accentColor.value();
     }
 
     @AiDoc(summary = "Returns the secondary highlight color.")
@@ -557,13 +530,6 @@ public class LoadingIndicator extends Box {
     @WikiReturn("<key:loading.indicator.return.secondaryColor>")
     public MutableColor secondaryColor() {
         return secondaryColor;
-    }
-
-    @AiDoc(summary = "Returns the background track color.")
-    @WikiMethod(summary = "<key:loading.indicator.method.trackColor>")
-    @WikiReturn("<key:loading.indicator.return.trackColor>")
-    public MutableColor trackColor() {
-        return trackColor;
     }
 
     @Override
@@ -579,33 +545,31 @@ public class LoadingIndicator extends Box {
     public void tick(FrameContext frame) {
         super.tick(frame);
         if (!running || visibility() != Visibility.VISIBLE || speed <= 0.0f) return;
-        float deltaSeconds = frame == null || frame.deltaSeconds() <= 0.0f ? 1.0f / 60.0f : frame.deltaSeconds();
-        elapsedSeconds += deltaSeconds;
-        phase = wrap01(elapsedSeconds * speed);
+        float deltaSeconds = frame == null ? 1.0f / 60.0f : frame.deltaSeconds();
+        if (!Float.isFinite(deltaSeconds) || deltaSeconds <= 0) return;
+        cycles += (double) deltaSeconds * speed;
         invalidate(InvalidationFlags.VISUAL);
     }
 
     @Override
-    protected void applyTheme() {
-        super.applyTheme();
-        accentColor.set(styleValue(StyleKeys.ACCENT_COLOR, accentColor));
-        trackColor.set(styleValue(StyleKeys.TRACK_COLOR, trackColor));
+    protected <S> S instanceStyleValue(StyleKey<S> key, WidgetState state) {
+        if (StyleKeys.ACCENT_COLOR.equals(key) && accentColor.overridden()) return key.type().cast(accentColor());
+        return super.instanceStyleValue(key, state);
+    }
+
+    public final ColorView renderedAccentColor() {
+        return styleValue(StyleKeys.ACCENT_COLOR, accentColor());
     }
 
     @Override
-    protected void renderContent(RenderContext context) {
-        applyTheme();
-        DrawScope draw = new DrawScope(context, transform(), layoutBounds());
-        if (renderCustomVisual(draw)) {
-            super.renderContent(context);
-            return;
-        }
+    protected void paintContent(DrawScope draw) {
+        if (layoutBounds().width() <= 0 || layoutBounds().height() <= 0) return;
+        accent = renderedAccentColor();
         switch (mode) {
             case SPINNER -> renderSpinner(draw);
             case DOTS -> renderDots(draw);
             case BAR -> renderBar(draw);
         }
-        super.renderContent(context);
     }
 
     private void renderSpinner(DrawScope draw) {
@@ -616,63 +580,66 @@ public class LoadingIndicator extends Box {
 
         float size = Math.max(1.0f, Math.min(layoutBounds().width(), layoutBounds().height()));
         float dotSize = Math.max(2.0f, Math.min(size * 0.20f, thickness * 1.6f));
-        float radius = Math.max(0.0f, size * 0.5f - dotSize * 0.5f);
+        float orbit = radius > 0 ? radius : Math.max(0, size * 0.5f - dotSize * 0.5f);
         float centerX = layoutBounds().x() + layoutBounds().width() * 0.5f;
         float centerY = layoutBounds().y() + layoutBounds().height() * 0.5f;
 
         for (int i = 0; i < segments; i++) {
-            float angle = ((i / (float) segments) + phase + 0.125f) * TAU - (float) Math.PI * 0.5f;
+            float angle = ((i / (float) segments) + phase() + 0.125f) * TAU - (float) Math.PI * 0.5f;
             float fade = (i + 1.0f) / segments;
-            MutableColor color = colorWithAlpha(accentColor, 0.18f + fade * 0.82f);
-            draw.circle(
-                    centerX + (float) Math.cos(angle) * radius - dotSize * 0.5f,
-                    centerY + (float) Math.sin(angle) * radius - dotSize * 0.5f,
+            MutableColor color = colorWithAlpha(accent, 0.18f + fade * 0.82f);
+            draw.circleFilled(
+                    centerX + (float) Math.cos(angle) * orbit - dotSize * 0.5f,
+                    centerY + (float) Math.sin(angle) * orbit - dotSize * 0.5f,
                     dotSize,
                     dotSize,
-                    Paint.fill(color));
+                    color);
         }
     }
 
     private void renderDots(DrawScope draw) {
-        float width = Math.max(1.0f, layoutBounds().width());
-        float height = Math.max(1.0f, layoutBounds().height());
-        float dotSize = Math.max(2.0f, Math.min(height, width / 5.0f));
+        float width = layoutBounds().width();
+        float height = layoutBounds().height();
+        int count = dots();
+        float dotSize = Math.min(height, width / (count * 1.65f));
         float gap = dotSize * 0.65f;
-        float totalWidth = dotSize * 3.0f + gap * 2.0f;
+        float totalWidth = dotSize * count + gap * (count - 1);
         float startX = layoutBounds().x() + (width - totalWidth) * 0.5f;
         float centerY = layoutBounds().y() + height * 0.5f;
 
-        for (int i = 0; i < 3; i++) {
-            float wave = (float) Math.sin((phase + i / 3.0f) * TAU);
+        for (int i = 0; i < count; i++) {
+            float wave = (float) Math.sin((phase() + i / (float) count) * TAU);
             float scale = 0.72f + (wave + 1.0f) * 0.14f;
             float alpha = 0.35f + (wave + 1.0f) * 0.325f;
             float actualSize = dotSize * scale;
-            draw.circle(
+            draw.circleFilled(
                     startX + i * (dotSize + gap) + (dotSize - actualSize) * 0.5f,
                     centerY - actualSize * 0.5f,
                     actualSize,
                     actualSize,
-                    Paint.fill(colorWithAlpha(accentColor, alpha)));
+                    colorWithAlpha(accent, alpha));
         }
     }
 
     private void renderBar(DrawScope draw) {
         float x = layoutBounds().x();
         float y = layoutBounds().y();
-        float width = Math.max(1.0f, layoutBounds().width());
-        float height = Math.max(1.0f, layoutBounds().height());
+        float width = layoutBounds().width();
+        float height = layoutBounds().height();
+        float track = trackThickness(height, height);
+        y += (height - track) * 0.5f;
+        height = track;
         float radius = height * 0.5f;
-        float thumbWidth = Math.max(height, width * 0.35f);
+        float thumbWidth = Math.min(width, Math.max(height, width * 0.35f));
         float travel = Math.max(0.0f, width - thumbWidth);
+        float phase = phase();
         float pingPong = phase < 0.5f ? phase * 2.0f : (1.0f - phase) * 2.0f;
 
-        draw.roundedRect(x, y, width, height, radius, Paint.fill(trackColor));
-        draw.roundedRect(x + travel * pingPong, y, thumbWidth, height, radius,
-                Paint.fill(accentColor));
+        draw.roundedRectFilled(x, y, width, height, radius, renderedTrackColor());
+        draw.roundedRectFilled(x + travel * pingPong, y, thumbWidth, height, radius, accent);
     }
 
     private void renderStyledSpinner(DrawScope draw) {
-        if (layoutBounds().width() <= 0.0f || layoutBounds().height() <= 0.0f) return;
         switch (spinnerStyle) {
             case ARC_SWEEP -> arcSweep(draw);
             case RING_ARC -> ringArc(draw);
@@ -693,7 +660,7 @@ public class LoadingIndicator extends Box {
     }
 
     private void arcSweep(DrawScope draw) {
-        int segs = autoSegments(effectiveRadius(), segments);
+        int segs = Math.max(8, segments);
         float time = time();
         float minSweep = TAU * 0.15f;
         float maxSweep = TAU * 0.85f;
@@ -701,79 +668,80 @@ public class LoadingIndicator extends Box {
         float arcStart = time - sweepAngle * 0.5f + sin(time * 0.5f) * 0.4f;
         float arcEnd = arcStart + sweepAngle;
         strokeArc(draw, centerX(), centerY(), effectiveRadius(),
-                arcStart, arcEnd, segs, accentColor, thickness);
+                arcStart, arcEnd, segs, accent, thickness);
     }
 
     private void ringArc(DrawScope draw) {
-        int segs = autoSegments(effectiveRadius(), segments);
+        int segs = Math.max(8, segments);
         float start = time();
-        strokeCircle(draw, centerX(), centerY(), effectiveRadius(), segs, trackColor, thickness);
+        strokeCircle(draw, centerX(), centerY(), effectiveRadius(), segs, renderedTrackColor(), thickness);
         strokeArc(draw, centerX(), centerY(), effectiveRadius(), start, start + angle,
-                segs, accentColor, thickness);
+                segs, accent, thickness);
     }
 
     private void dottedTrail(DrawScope draw) {
-        int dotCount = Math.min(32, Math.max(3, dots));
+        int dotCount = dots();
         float start = time();
         float offset = TAU / dotCount;
         float dotRadius = Math.max(1.0f, thickness * 0.5f);
-        for (int i = 0; i <= dotCount; i++) {
+        ColorView track = renderedTrackColor();
+        for (int i = 0; i < dotCount; i++) {
             float a = wrapRadians(start + i * offset);
             draw.addCircleFilled(
                     centerX() + cos(-a) * effectiveRadius(),
                     centerY() + sin(-a) * effectiveRadius(),
                     dotRadius,
-                    trackColor,
+                    track,
                     8);
         }
         strokeArc(draw, centerX(), centerY(), effectiveRadius(), start, start + activeDotAngle(),
-                dotCount, accentColor, thickness);
+                dotCount, accent, thickness);
     }
 
     private void dottedPulse(DrawScope draw) {
-        int dotCount = Math.min(32, Math.max(3, dots));
+        int dotCount = dots();
         int active = Math.max(1, Math.min(dotCount, activeDots));
         float start = time();
         float offset = TAU / dotCount;
-        float nextDot = (time() / TAU * dotCount) % dotCount;
+        float nextDot = phase() * dotCount;
         float minRadius = Math.max(1.0f, thickness * 0.5f);
 
-        for (int i = 0; i <= dotCount; i++) {
+        for (int i = 0; i < dotCount; i++) {
             float a = wrapRadians(start + i * offset);
             float dotRadius = minRadius;
-            if (isInActiveWindow(i, nextDot, active, dotCount)) {
-                float wave = (i - nextDot) / active;
-                if (wave < 0.0f) wave += 1.0f;
+            float distance = (i - nextDot + dotCount) % dotCount;
+            if (distance < active) {
+                float wave = distance / active;
                 dotRadius = Math.max(minRadius, sin(wave * PI) * thickness);
             }
             draw.addCircleFilled(
                     centerX() + cos(-a) * effectiveRadius(),
                     centerY() + sin(-a) * effectiveRadius(),
                     dotRadius,
-                    accentColor,
+                    accent,
                     8);
         }
     }
 
     private void discreteFade(DrawScope draw) {
-        int dotCount = Math.min(32, Math.max(3, dots));
+        int dotCount = dots();
         float start = time();
-        float step = PI / dotCount;
+        float step = PI / (dotCount - 1);
         start -= start % step;
-        for (int i = 0; i <= dotCount; i++) {
-            float alpha = Math.max(0.1f, i / (float) dotCount);
+        for (int i = 0; i < dotCount; i++) {
+            float alpha = Math.max(0.1f, i / (float) (dotCount - 1));
             float a = start + i * step;
             draw.addCircleFilled(
                     centerX() + cos(a) * effectiveRadius(),
                     centerY() + sin(a) * effectiveRadius(),
                     thickness,
-                    colorWithAlpha(accentColor, alpha),
+                    colorWithAlpha(accent, alpha),
                     8);
         }
     }
 
     private void dotsY(DrawScope draw) {
-        int dotCount = Math.max(2, dots);
+        int dotCount = dots();
         float start = time();
         float spacing = linearSpacing(dotCount);
         float offset = PI / Math.max(1, dotCount - 1);
@@ -783,12 +751,12 @@ public class LoadingIndicator extends Box {
             float a = start + (PI - i * offset);
             float y = centerY + sin(a * 1.35f) * thickness * 2.0f;
             if (y > centerY) y = centerY;
-            draw.addCircleFilled(startX + i * spacing, y, thickness, accentColor, 8);
+            draw.addCircleFilled(startX + i * spacing, y, thickness, accent, 8);
         }
     }
 
     private void dotsFade(DrawScope draw) {
-        int dotCount = Math.max(2, dots);
+        int dotCount = dots();
         float start = time();
         float spacing = linearSpacing(dotCount);
         float offset = PI / Math.max(1, dotCount - 1);
@@ -796,27 +764,27 @@ public class LoadingIndicator extends Box {
         for (int i = 0; i < dotCount; i++) {
             float alpha = Math.max(0.1f, sin((start + (PI - i * offset)) * 1.35f));
             draw.addCircleFilled(startX + i * spacing, centerY(),
-                    thickness, colorWithAlpha(accentColor, alpha), 8);
+                    thickness, colorWithAlpha(accent, alpha), 8);
         }
     }
 
     private void dotsRadius(DrawScope draw) {
-        int dotCount = Math.max(2, dots);
+        int dotCount = dots();
         float start = time();
         float spacing = linearSpacing(dotCount);
         float offset = PI / Math.max(1, dotCount - 1);
         float startX = layoutBounds().x() + (layoutBounds().width() - spacing * (dotCount - 1)) * 0.5f;
-        MutableColor faded = colorWithAlpha(accentColor, 0.10f);
+        MutableColor faded = colorWithAlpha(accent, 0.10f);
         for (int i = 0; i < dotCount; i++) {
             float dotRadius = Math.max(0.0f, thickness * sin((start + (PI - i * offset)) * 1.35f));
             float x = startX + i * spacing;
             draw.addCircleFilled(x, centerY(), thickness, faded, 8);
-            draw.addCircleFilled(x, centerY(), dotRadius, accentColor, 8);
+            draw.addCircleFilled(x, centerY(), dotRadius, accent, 8);
         }
     }
 
     private void dotsMoving(DrawScope draw) {
-        int dotCount = Math.max(2, dots);
+        int dotCount = dots();
         float start = time();
         float innerWidth = Math.max(1.0f, layoutBounds().width() - thickness * 2.0f);
         for (int i = 0; i < dotCount; i++) {
@@ -825,12 +793,12 @@ public class LoadingIndicator extends Box {
             if (offset < dotRadius) dotRadius = offset;
             if (offset > innerWidth - dotRadius) dotRadius = innerWidth - offset;
             draw.addCircleFilled(layoutBounds().x() + thickness + offset, centerY(),
-                    Math.max(0.0f, dotRadius), accentColor, 8);
+                    Math.max(0.0f, dotRadius), accent, 8);
         }
     }
 
     private void gradientArc(DrawScope draw) {
-        int segs = autoSegments(effectiveRadius(), segments);
+        int segs = Math.max(8, segments);
         float start = time();
         float angleOffset = angle / segs;
         float thicknessStep = Math.max(0.25f, thickness / segs);
@@ -842,34 +810,34 @@ public class LoadingIndicator extends Box {
                     centerY() + sin(a0) * effectiveRadius(),
                     centerX() + cos(a1) * effectiveRadius(),
                     centerY() + sin(a1) * effectiveRadius(),
-                    accentColor,
+                    accent,
                     thicknessStep * i);
         }
     }
 
     private void multiArc(DrawScope draw) {
-        int segs = autoSegments(effectiveRadius(), segments);
+        int segs = Math.max(8, segments);
         int arcCount = Math.max(1, arcs);
         float time = time();
         strokeCircle(draw, centerX(), centerY(), effectiveRadius(),
-                segs, trackColor, thickness);
+                segs, renderedTrackColor(), thickness);
         float sweepAngle = angle > 0.0f ? angle : TAU / arcCount * 0.5f;
         for (int arc = 0; arc < arcCount; arc++) {
             float arcStart = TAU * arc / arcCount + time;
             strokeArc(draw, centerX(), centerY(), effectiveRadius(),
                     arcStart, arcStart + sweepAngle,
-                    segs, accentColor, thickness);
+                    segs, accent, thickness);
         }
     }
 
     private void growingArcs(DrawScope draw) {
-        int segs = autoSegments(effectiveRadius(), segments);
+        int segs = Math.max(8, segments);
         float start = time();
         float grow = (0.18f + 0.82f * Math.abs(sin(start * 0.7f))) * PI;
         strokeArc(draw, centerX(), centerY(), effectiveRadius(), start, start + grow * 2.0f,
                 segs * 2, secondaryColor, thickness);
         strokeArc(draw, centerX(), centerY(), Math.max(0.0f, effectiveRadius() - thickness * 1.6f),
-                start, start + grow, segs, accentColor, thickness);
+                start, start + grow, segs, accent, thickness);
     }
 
     private void sectionFade(DrawScope draw) {
@@ -877,7 +845,7 @@ public class LoadingIndicator extends Box {
         int segs = Math.max(3, Math.max(12, segments) / arcCount);
         float arcAngle = TAU / arcCount;
         float angleOffset = arcAngle / segs;
-        float start = (elapsedSeconds * speed * TAU) % (TAU * 2.0f);
+        float start = (float) ((cycles % 2) * TAU);
         for (int arc = 0; arc < arcCount; arc++) {
             draw.pathClear();
             for (int i = 0; i <= segs + 1; i++) {
@@ -888,7 +856,16 @@ public class LoadingIndicator extends Box {
             float alpha = start < TAU
                     ? sectionFillAlpha(start, a, arcAngle)
                     : sectionFadeAlpha(start - TAU, a, arcAngle);
-            draw.pathStroke(colorWithAlpha(accentColor, Math.max(0.05f, alpha)), false, thickness);
+            draw.pathStroke(colorWithAlpha(accent, Math.max(0.05f, alpha)), false, thickness);
+        }
+    }
+
+    public static final class StyleProperties {
+        public static final String ACCENT_COLOR = StyleIds.Key.ACCENT_COLOR;
+        public static final String TRACK_COLOR = StyleIds.Key.TRACK_COLOR;
+        public static final String TRACK_THICKNESS = StyleIds.Key.TRACK_THICKNESS;
+
+        private StyleProperties() {
         }
     }
 
@@ -901,12 +878,12 @@ public class LoadingIndicator extends Box {
     }
 
     private float time() {
-        return elapsedSeconds * speed * TAU;
+        return (float) (cycles * TAU);
     }
 
     private float activeDotAngle() {
-        int dotCount = Math.max(1, dots);
-        return Math.max(1, activeDots) / (float) dotCount * TAU;
+        int dotCount = dots();
+        return Math.min(activeDots, dotCount) / (float) dotCount * TAU;
     }
 
     private float linearSpacing(int dotCount) {

@@ -4,6 +4,7 @@ import dev.sixik.unigui.api.input.HitTestChildrenOnly;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.layout.LayoutSize;
 import dev.sixik.unigui.api.math.RectView;
+import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.DrawList;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.widget.Visibility;
@@ -55,7 +56,7 @@ public final class MinecraftZLayer extends PanelWidget implements OverlayHostAwa
 
     @Override
     public void arrangeInHost(RectView bounds) {
-        mutableLayoutBounds().set(bounds);
+        commitLayoutBounds(bounds);
         if (visibility() == Visibility.COLLAPSED) return;
         applyQueuedMutations();
         for (Widget child : children()) {
@@ -69,25 +70,17 @@ public final class MinecraftZLayer extends PanelWidget implements OverlayHostAwa
     }
 
     @Override
-    public void render(RenderContext context) {
-        if (visibility() != Visibility.VISIBLE) return;
+    protected void paintChildren(DrawScope draw, boolean custom) {
+        RenderContext context = draw.context();
         prepareChildrenForRender();
         if (!(context.backend() instanceof CleanroomGuiRenderBackend)) {
-            super.render(context);
+            super.paintChildren(draw, custom);
             return;
         }
 
         DrawList nestedDrawList = new DrawList();
-        DefaultRenderContext nestedContext = new DefaultRenderContext(nestedDrawList)
-                .backend(context.backend());
-        nestedContext.pushOpacity(context.opacityMultiplier());
-        pushOpacity(nestedContext);
-        try {
-            renderChildren(nestedContext);
-        } finally {
-            popOpacity(nestedContext);
-            nestedContext.popOpacity();
-        }
+        DefaultRenderContext nestedContext = DefaultRenderContext.nested(nestedDrawList, context);
+        renderChildren(nestedContext);
         if (nestedDrawList.size() == 0) return;
 
         context.custom((MinecraftScaledCustomDraw) (backend, scale) -> {

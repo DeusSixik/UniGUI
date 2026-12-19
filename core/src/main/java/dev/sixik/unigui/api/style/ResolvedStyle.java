@@ -74,6 +74,14 @@ public record ResolvedStyle(List<Style> layers) implements Style {
     }
 
     @Override
+    public boolean hasStatefulLayout() {
+        for (int i = 0; i < layers.size(); i++) {
+            if (layers.get(i).hasStatefulLayout()) return true;
+        }
+        return false;
+    }
+
+    @Override
     public long version() {
         long version = 0L;
         for (Style layer : layers) {
@@ -94,17 +102,37 @@ public record ResolvedStyle(List<Style> layers) implements Style {
     @Override
     public Map<WidgetState, Map<StyleKey<?>, Object>> values() {
         if (layers.isEmpty()) return Map.of();
-        EnumMap<WidgetState, Map<StyleKey<?>, Object>> merged = new EnumMap<>(WidgetState.class);
+        if (layers.size() == 1) return layers.get(0).values();
+        // В одном слое более конкретное правило сильнее. Между слоями сильнее
+        // верхний слой даже при меньшей специфичности. При экспорте добавляем
+        // правило на пересечении только если простое объединение изменило бы результат.
+        var merged = new HashMap<WidgetState, Map<StyleKey<?>, Object>>();
+        var keys = new HashSet<StyleKey<?>>();
         for (Style layer : layers) {
-            for (Map.Entry<WidgetState, Map<StyleKey<?>, Object>> stateEntry : layer.values().entrySet()) {
-                merged.computeIfAbsent(stateEntry.getKey(), ignored -> new LinkedHashMap<>())
-                        .putAll(stateEntry.getValue());
+            var snapshot = layer.values();
+            var normal = snapshot.get(WidgetState.NORMAL);
+            if (normal != null) {
+                // Полностью перекрытые правила не должны делать метрики зависимыми от состояния.
+                for (var entry : merged.entrySet()) {
+                    if (entry.getKey() != WidgetState.NORMAL) entry.getValue().keySet().removeAll(normal.keySet());
+                }
+                keys.removeAll(normal.keySet());
+            }
+            snapshot.forEach((state, declarations) -> {
+                merged.computeIfAbsent(state, ignored -> new HashMap<>()).putAll(declarations);
+                if (state != WidgetState.NORMAL) keys.addAll(declarations.keySet());
+            });
+        }
+        for (WidgetState state : WidgetState.values()) {
+            if (state == WidgetState.NORMAL) continue;
+            for (var key : keys) {
+                Object expected = get(key, state, null);
+                if (expected == null || Objects.equals(expected, state.lookup(merged, key))) continue;
+                merged.computeIfAbsent(state, ignored -> new HashMap<>()).put(key, expected);
             }
         }
-        EnumMap<WidgetState, Map<StyleKey<?>, Object>> snapshot = new EnumMap<>(WidgetState.class);
-        for (Map.Entry<WidgetState, Map<StyleKey<?>, Object>> entry : merged.entrySet()) {
-            snapshot.put(entry.getKey(), Map.copyOf(entry.getValue()));
-        }
-        return Map.copyOf(snapshot);
+        merged.values().removeIf(Map::isEmpty);
+        merged.replaceAll((state, declarations) -> Map.copyOf(declarations));
+        return Map.copyOf(merged);
     }
 }

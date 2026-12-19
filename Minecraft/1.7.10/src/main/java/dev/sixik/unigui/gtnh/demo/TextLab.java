@@ -4,6 +4,7 @@ import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.layout.Alignment;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableColor;
+import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.screen.UniScreen;
@@ -11,7 +12,6 @@ import dev.sixik.unigui.api.text.FontFace;
 import dev.sixik.unigui.api.text.FontMetrics;
 import dev.sixik.unigui.api.text.LinearGradientTextBrush;
 import dev.sixik.unigui.api.text.RichText;
-import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.gtnh.backend.GtnhClientTasks;
 import dev.sixik.unigui.gtnh.backend.GtnhFonts;
 import dev.sixik.unigui.gtnh.backend.MinecraftFonts;
@@ -147,30 +147,35 @@ public final class TextLab {
         }
 
         @Override
-        public void render(RenderContext context) {
-            if (visibility() != Visibility.VISIBLE || context == null) return;
-            var bounds = layoutBounds();
-            context.rect(bounds.x(), bounds.y(), bounds.width(), bounds.height(),
-                    Paint.fill(MutableColor.rgba(0.07f, 0.08f, 0.11f, 1.0f)));
-            float x = bounds.x() + 6.0f;
-            float y = bounds.y() + 6.0f;
-            float limit = bounds.y() + bounds.height() - 6.0f;
-            for (Row row : rows) {
-                float needed = 12.0f + row.height() + 4.0f;
-                if (y + needed > limit) {
-                    x += COLUMN_WIDTH + 6.0f;
-                    y = bounds.y() + 6.0f;
+        protected void paintContent(DrawScope draw) {
+            RenderContext context = draw.context();
+            context.pushTransform(layoutBounds(), transform());
+            try {
+                var bounds = layoutBounds();
+                context.rect(bounds.x(), bounds.y(), bounds.width(), bounds.height(),
+                        Paint.fill(MutableColor.rgba(0.07f, 0.08f, 0.11f, 1.0f)));
+                float x = bounds.x() + 6.0f;
+                float y = bounds.y() + 6.0f;
+                float limit = bounds.y() + bounds.height() - 6.0f;
+                for (Row row : rows) {
+                    float needed = 12.0f + row.height() + 4.0f;
+                    if (y + needed > limit) {
+                        x += COLUMN_WIDTH + 6.0f;
+                        y = bounds.y() + 6.0f;
+                    }
+                    context.text(row.caption(), x, y, COLUMN_WIDTH - 8.0f, 10.0f, Paint.fill(GRAY));
+                    try {
+                        row.sample().draw(context, x, y + 11.0f);
+                    } catch (RuntimeException | LinkageError e) {
+                        context.text("error: " + e, x, y + 11.0f, COLUMN_WIDTH - 8.0f, 10.0f,
+                                Paint.fill(MutableColor.rgba(1.0f, 0.3f, 0.3f, 1.0f)));
+                    }
+                    y += needed;
                 }
-                context.text(row.caption(), x, y, COLUMN_WIDTH - 8.0f, 10.0f, Paint.fill(GRAY));
-                try {
-                    row.sample().draw(context, x, y + 11.0f);
-                } catch (RuntimeException | LinkageError e) {
-                    context.text("error: " + e, x, y + 11.0f, COLUMN_WIDTH - 8.0f, 10.0f,
-                            Paint.fill(MutableColor.rgba(1.0f, 0.3f, 0.3f, 1.0f)));
-                }
-                y += needed;
+                invalidate(InvalidationFlags.VISUAL);
+            } finally {
+                context.popTransform();
             }
-            invalidate(InvalidationFlags.VISUAL);
         }
     }
 }

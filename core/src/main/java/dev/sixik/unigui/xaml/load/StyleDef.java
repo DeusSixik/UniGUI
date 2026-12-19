@@ -133,5 +133,8 @@ public record StyleDef(String key, UiName targetType, String basedOn, List<Sette
      * @param location позиция в документе
      */
     public record Setter(String name, UiValue value, SourceLocation location) {
+        UiProperty asAttribute() {
+            return new UiProperty(UiName.of(name), null, value, UiProperty.Form.ATTRIBUTE, location);
+        }
     }
 }

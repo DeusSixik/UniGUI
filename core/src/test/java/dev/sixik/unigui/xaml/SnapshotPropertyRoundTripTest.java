@@ -65,7 +65,7 @@ final class SnapshotPropertyRoundTripTest {
         for (TypeInfo type : SCHEMA.types()) {
             Widget fresh = type.create();
             // Загрузчик применяет отложенные мутации после добавления детей; в таком виде виджет и попадает в снимок.
-            if (fresh instanceof dev.sixik.unigui.widgets.containers.PanelWidget panel) panel.applyQueuedMutations();
+            if (fresh instanceof dev.sixik.unigui.widgets.containers.ChildContainer panel) panel.applyQueuedMutations();
             Snapshotter.Result result = SNAPSHOTTER.snapshot(fresh);
             int exported = result.document().root().children().size();
             if (exported > 0) offenders.add(type.name().local() + " exports " + exported + " children by default");

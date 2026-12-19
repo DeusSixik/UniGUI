@@ -2,6 +2,9 @@ package dev.sixik.unigui.api.style;
 
 import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.math.MutableColor;
+import dev.sixik.unigui.api.math.MutableRect;
+import dev.sixik.unigui.api.render.TextureGroup;
+import dev.sixik.unigui.api.render.shaders.ShaderDrawOptions;
 
 import java.util.*;
 
@@ -26,7 +29,7 @@ import java.util.*;
         },
         criticalRules = {
                 "Use `Style.from` for a single `<Style>`; use `StylePack.from` for a full `<StylePack>` document.",
-                "Later matching definitions override earlier ones regardless of selector specificity.",
+                "Later matching selectors override earlier ones. An explicit style id has the highest priority.",
                 "`bind(widgetType, styleId)` supplies a base definition; matching selector rules can still layer over it.",
                 "`resolveStyleFor` layers tokens, fallback, and matching definitions in that order.",
                 "Adding or removing rules increments the pack version; returned maps and definition lists are snapshots."
@@ -142,7 +145,10 @@ public final class StylePack implements Theme {
                                        StyleKey<?> key,
                                        WidgetState state,
                                        Object value) {
-        Object copiedValue = value instanceof MutableColor color ? color.copy() : value;
+        Object copiedValue = value;
+        if (value instanceof MutableColor color) copiedValue = color.copy();
+        else if (value instanceof MutableRect rect) copiedValue = rect.copy();
+        else if (value instanceof ShaderDrawOptions || value instanceof TextureGroup) copiedValue = BoxStyle.snapshot(value);
         target.put((StyleKey) key, state, copiedValue);
     }
 
@@ -535,8 +541,7 @@ public final class StylePack implements Theme {
      * @param widgetType    widget type id
      * @param widgetStyleId explicit widget style id
      * @param styleClasses  widget style classes
-     * @return definitions ordered from lowest to highest priority; later rules override earlier
-     * ones regardless of selector specificity
+     * @return definitions from lowest to highest priority, with an explicit style id last
      */
     public List<StyleDefinition> matchingDefinitions(String widgetType, String widgetStyleId, Collection<String> styleClasses) {
         String normalizedWidgetType = normalizeOptional(widgetType, "");
@@ -544,15 +549,16 @@ public final class StylePack implements Theme {
         List<StyleDefinition> result = new ArrayList<>();
         Set<String> added = new LinkedHashSet<>();
 
-        addUnique(result, added, definitionByBindingOrType(normalizedWidgetType).orElse(null));
-
+        StyleDefinition explicit = normalizedStyleId.isEmpty() ? null : styles.get(normalizedStyleId);
+        StyleDefinition base = definitionByBindingOrType(normalizedWidgetType).orElse(null);
+        if (base != explicit) addUnique(result, added, base);
         for (StyleDefinition definition : styles.values()) {
-            boolean explicitStyle = !normalizedStyleId.isEmpty()
-                    && definition.id().equals(normalizedStyleId);
-            if (explicitStyle || definition.selector().matches(normalizedWidgetType, normalizedStyleId, styleClasses)) {
+            if (definition != explicit
+                    && definition.selector().matches(normalizedWidgetType, normalizedStyleId, styleClasses)) {
                 addUnique(result, added, definition);
             }
         }
+        addUnique(result, added, explicit);
         return List.copyOf(result);
     }
 

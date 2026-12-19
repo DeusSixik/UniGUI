@@ -6,7 +6,6 @@ import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
-import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.containers.PanelWidget;
@@ -130,15 +129,17 @@ public final class InventoryItemWidget extends PanelWidget {
     }
 
     @Override
-    public void render(RenderContext context) {
-        DrawScope draw = new DrawScope(context, transform(), layoutBounds());
+    protected void paintContent(DrawScope draw) {
         InventoryItemVisual custom = visual(presentation);
         if (custom != null) {
             custom.render(this, draw);
         } else if (drawDefaultVisual) {
             drawDefault(draw);
         }
-        renderChildren(context);
+    }
+
+    @Override
+    protected void paintForeground(DrawScope draw, boolean custom) {
         if (stack.count() > 1) drawCount(draw);
     }
 

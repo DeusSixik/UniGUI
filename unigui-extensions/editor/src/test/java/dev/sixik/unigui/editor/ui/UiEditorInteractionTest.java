@@ -4,6 +4,7 @@ import dev.sixik.unigui.api.input.InputHandle;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.KeyModifiers;
 import dev.sixik.unigui.api.input.PointerButton;
+import dev.sixik.unigui.widgets.navigation.TreeView.TreeRowButton;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
@@ -12,7 +13,7 @@ import dev.sixik.unigui.editor.DocumentEditor;
 import dev.sixik.unigui.editor.XamlEditorDocument;
 import dev.sixik.unigui.impl.core.DefaultUIContext;
 import dev.sixik.unigui.widgets.containers.HBox;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.interaction.ComboBox;
 import dev.sixik.unigui.widgets.interaction.TextField;
@@ -71,7 +72,7 @@ final class UiEditorInteractionTest {
     }
 
     private static void applyAll(Widget widget) {
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         for (Widget child : widget.children()) applyAll(child);
     }
 
@@ -352,8 +353,7 @@ final class UiEditorInteractionTest {
     void hoveringARowInTheHierarchyHighlightsItsWidgetInThePreview() {
         applyAll(EditorPanes.pane(shell, UiEditor.HIERARCHY).content());
         layout();
-        dev.sixik.unigui.widgets.interaction.Button row = all(EditorPanes.pane(shell, UiEditor.HIERARCHY).content(),
-                dev.sixik.unigui.widgets.interaction.Button.class).stream()
+        TreeRowButton row = all(EditorPanes.pane(shell, UiEditor.HIERARCHY).content(), TreeRowButton.class).stream()
                 .filter(button -> button.text().contains("#title")).findFirst().orElseThrow();
         RectView bounds = row.layoutBounds();
         input.pointerMoved(bounds.x() + bounds.width() / 2.0f, bounds.y() + bounds.height() / 2.0f, 0);
@@ -379,9 +379,9 @@ final class UiEditorInteractionTest {
         input.pointerReleased(toX, toY, 0, PointerButton.PRIMARY);
     }
 
-    private dev.sixik.unigui.widgets.interaction.Button hierarchyRow(String text) {
+    private TreeRowButton hierarchyRow(String text) {
         applyAll(EditorPanes.pane(shell, UiEditor.HIERARCHY).content());
-        return all(EditorPanes.pane(shell, UiEditor.HIERARCHY).content(), dev.sixik.unigui.widgets.interaction.Button.class)
+        return all(EditorPanes.pane(shell, UiEditor.HIERARCHY).content(), TreeRowButton.class)
                 .stream().filter(button -> button.text().contains(text)).findFirst().orElseThrow();
     }
 
@@ -392,7 +392,7 @@ final class UiEditorInteractionTest {
                 .get(0).text(name);
         applyAll(EditorPanes.pane(shell, UiEditor.PALETTE).content());
         layout();
-        return all(EditorPanes.pane(shell, UiEditor.PALETTE).content(), dev.sixik.unigui.widgets.interaction.Button.class)
+        return all(EditorPanes.pane(shell, UiEditor.PALETTE).content(), TreeRowButton.class)
                 .stream().filter(button -> name.equals(button.text())).findFirst().orElseThrow();
     }
 
@@ -432,7 +432,10 @@ final class UiEditorInteractionTest {
     void thePreviewIsLaidOutInsideAFixedScreenFrame() {
         ViewportPanel viewport = (ViewportPanel) shell.panel(UiEditor.VIEWPORT).orElseThrow();
         layout();
-        assertTrue(viewport.previewRoot().layoutBounds().width() < 1280.0f, "by default the preview fills the panel");
+        assertEquals("Canvas", viewport.title());
+        assertEquals("1920x1080", combo("viewport.screen").selectedItem());
+        assertEquals("GUI Auto: 4", combo("viewport.guiScale").headerButton().text());
+        assertEquals(480f, viewport.previewRoot().layoutBounds().width(), 0.5f);
         viewport.guiScale(1);
         viewport.screen("1280x720");
         layout();
@@ -456,7 +459,9 @@ final class UiEditorInteractionTest {
     @Test
     void thePreviewFollowsGuiScale() {
         ViewportPanel viewport = (ViewportPanel) shell.panel(UiEditor.VIEWPORT).orElseThrow();
+        viewport.screen("Free");
         assertFalse(combo("viewport.guiScale").enabled(), "without a window there is nothing to scale");
+        assertFalse(combo("viewport.uiScale").enabled());
         viewport.screen("1920x1080");
         layout();
         assertEquals(480.0f, viewport.previewRoot().layoutBounds().width(), 0.5f, "Auto is 4 here");
@@ -484,6 +489,157 @@ final class UiEditorInteractionTest {
         session.replaceText("<Screen uiScale=\"2\" scaleWithMinecraftGui=\"false\"><VBox/></Screen>");
         layout();
         assertEquals(960.0f, viewport.previewRoot().layoutBounds().width(), 0.5f);
+        assertFalse(combo("viewport.guiScale").enabled());
+        assertEquals("GUI Off", combo("viewport.guiScale").selectedItem());
+        assertEquals("GUI Off", combo("viewport.guiScale").headerButton().text());
+        var ui = combo("viewport.uiScale");
+        ui.selectedIndex(ui.items().indexOf("UI 1.25x"));
+        layout();
+        assertEquals(1536f, viewport.previewRoot().layoutBounds().width(), 0.5f);
+        session.replaceText("<VBox/>");
+        layout();
+        assertTrue(combo("viewport.guiScale").enabled());
+        assertEquals(384f, viewport.previewRoot().layoutBounds().width(), 0.5f);
+    }
+
+    @Test
+    void uiScaleIsSeparateFromCameraZoomAndDoesNotRewriteTheDocument() {
+        var viewport = (ViewportPanel) shell.panel(UiEditor.VIEWPORT).orElseThrow();
+        session.replaceText("<Screen uiScale='2'><VBox/></Screen>");
+        String xml = session.text();
+        int edits = session.undoCount();
+        viewport.guiScale(3);
+        layout();
+        assertEquals(320, viewport.previewRoot().layoutBounds().width(), 0.1f);
+        var modes = combo("viewport.uiScale");
+        modes.selectedIndex(modes.items().indexOf("UI 1.5x"));
+        layout();
+        assertEquals(640f / 1.5f, viewport.previewRoot().layoutBounds().width(), 0.1f);
+        assertEquals(240f, viewport.previewRoot().layoutBounds().height(), 0.1f);
+        viewport.zoom(2);
+        layout();
+        assertEquals(240f, viewport.previewRoot().layoutBounds().height(), 0.1f);
+        assertEquals(480f, viewport.onScreen(viewport.previewRoot().layoutBounds()).height(), 0.1f);
+        modes.selectedIndex(0);
+        layout();
+        assertEquals(320, viewport.previewRoot().layoutBounds().width(), 0.1f);
+        assertEquals(xml, session.text());
+        assertEquals(edits, session.undoCount());
+    }
+
+    @Test
+    void wheelKeepsTheCursorAnchorAndMiddleDragPansWithoutEditing() {
+        var viewport = (ViewportPanel) shell.panel(UiEditor.VIEWPORT).orElseThrow();
+        RectView child = find(viewport.previewRoot(), "ok").layoutBounds();
+        var before = viewport.onScreen(child);
+        float x = before.x() + before.width() * 0.25f;
+        float y = before.y() + before.height() * 0.5f;
+        input.pointerMoved(x, y, 0);
+        assertTrue(input.pointerScrolled(x, y, 0, 1, 0, 0));
+        layout();
+        var zoomed = viewport.onScreen(child);
+        assertTrue(zoomed.width() > before.width());
+        assertEquals(x, zoomed.x() + zoomed.width() * 0.25f, 0.1f);
+        assertEquals(y, zoomed.y() + zoomed.height() * 0.5f, 0.1f);
+        input.pointerPressed(x, y, 0, PointerButton.MIDDLE);
+        input.pointerMoved(x + 24, y + 18, 0);
+        input.pointerReleased(x + 24, y + 18, 0, PointerButton.MIDDLE);
+        layout();
+        var moved = viewport.onScreen(child);
+        assertEquals(zoomed.x() + 24, moved.x(), 0.1f);
+        assertEquals(zoomed.y() + 18, moved.y(), 0.1f);
+        assertTrue(session.selected().isEmpty());
+        assertEquals(0, session.undoCount());
+        assertEquals(SOURCE, session.text());
+        click(find(viewport.previewRoot(), "ok"));
+        assertSame(node("ok"), session.selected().orElseThrow());
+        combo("viewport.zoom").selectedIndex(0);
+        layout();
+        assertEquals(before.x(), viewport.onScreen(child).x(), 0.1f);
+        assertEquals(before.y(), viewport.onScreen(child).y(), 0.1f);
+    }
+
+    @Test
+    void canvasWarnsAboutOverflowAndSelectsTheOffendingWidget() {
+        session.replaceText("<StackPanel><Label id='lost' position='absolute' left='470' width='70' text='Outside'/></StackPanel>");
+        layout();
+        var info = (Label) find(shell.root(), "viewport.info");
+        assertTrue(info.text().contains("#lost"), info.text());
+        click(info);
+        assertSame(node("lost"), session.selected().orElseThrow());
+        combo("viewport.guiScale").selectedIndex(2);
+        layout();
+        assertFalse(info.text().contains("#lost"), info.text());
+    }
+
+    @Test
+    void canvasChecksFixedStyleSizesInNamedSlotsButSkipsScrollableContent() {
+        session.replaceText("""
+                <StackPanel xmlns:x="https://unigui.dev/xaml">
+                    <StackPanel.Resources>
+                        <Style x:Key="Wide"><Setter Property="width" Value="520"/></Style>
+                    </StackPanel.Resources>
+                    <StackPanel.Children><Box Style="Wide" id="shop" height="80"/></StackPanel.Children>
+                </StackPanel>
+                """);
+        layout();
+        var info = (Label) find(shell.root(), "viewport.info");
+        assertTrue(info.text().contains("#shop"), info.text());
+        var scales = combo("viewport.uiScale");
+        scales.selectedIndex(scales.items().indexOf("UI 0.75x"));
+        layout();
+        assertFalse(info.text().contains("does not fit"), info.text());
+        session.replaceText("<ScrollView><VBox height='1500'/></ScrollView>");
+        layout();
+        assertFalse(info.text().contains("does not fit"), info.text());
+    }
+
+    @Test
+    void spaceDragMovesCanvasAndPlayUsesTheSameTransformedBounds() {
+        var viewport = (ViewportPanel) shell.panel(UiEditor.VIEWPORT).orElseThrow();
+        var child = find(viewport.previewRoot(), "ok");
+        var old = viewport.onScreen(child.layoutBounds());
+        float x = old.x() + old.width() / 2;
+        float y = old.y() + old.height() / 2;
+        input.keyPressed(KeyCodes.SPACE, 0, 0);
+        drag(x, y, x - 20, y + 20);
+        input.keyReleased(KeyCodes.SPACE, 0, 0);
+        layout();
+        assertEquals(old.x() - 20, viewport.onScreen(child.layoutBounds()).x(), 0.1f);
+        assertTrue(session.selected().isEmpty());
+        viewport.playing(true);
+        layout();
+        var copy = (dev.sixik.unigui.widgets.interaction.Button) find(viewport.playRoot(), "ok");
+        boolean[] clicked = {false};
+        copy.onClick(event -> clicked[0] = true);
+        var bounds = viewport.onScreen(copy.layoutBounds());
+        x = bounds.x() + bounds.width() / 2;
+        y = bounds.y() + bounds.height() / 2;
+        input.pointerPressed(x, y, 0, PointerButton.PRIMARY);
+        input.pointerReleased(x, y, 0, PointerButton.PRIMARY);
+        assertTrue(clicked[0]);
+        input.pointerScrolled(x, y, 0, 1, 0, 0);
+        assertEquals(bounds.width(), viewport.onScreen(copy.layoutBounds()).width(), 0.01f);
+        viewport.playing(false);
+        assertEquals(SOURCE, session.text());
+    }
+
+    @Test
+    void canvasStateSurvivesRoundTripAndOldSettingsKeepDocumentScale() {
+        var view = new DocumentView();
+        EditorState.decode("screen=1280x720|gui=2|zoom=1.5", view);
+        assertEquals(0, view.uiScale);
+        view.panX = -47;
+        view.panY = 18;
+        view.uiScale = 1.25f;
+        var restored = new DocumentView();
+        EditorState.decode(EditorState.encode(view), restored);
+        assertEquals("1280x720", restored.screen);
+        assertEquals(2, restored.guiScale);
+        assertEquals(1.25f, restored.uiScale);
+        assertEquals(1.5f, restored.zoom);
+        assertEquals(-47, restored.panX);
+        assertEquals(18, restored.panY);
     }
 
     @Test
@@ -501,6 +657,8 @@ final class UiEditorInteractionTest {
 
         float x = onScreen.x() + onScreen.width() / 2.0f;
         float y = onScreen.y() + onScreen.height() / 2.0f;
+        var area = find(shell.root(), "viewport.surface").layoutBounds();
+        assertTrue(area.contains(x, y), "The point being clicked is inside the canvas");
         input.pointerMoved(x, y, 0);
         input.pointerPressed(x, y, 0, PointerButton.PRIMARY);
         input.pointerReleased(x, y, 0, PointerButton.PRIMARY);
@@ -556,7 +714,7 @@ final class UiEditorInteractionTest {
         layout();
 
         assertTrue(hierarchy.revealSelected(), "the scroll was done when the layout was known");
-        RectView row = all(EditorPanes.pane(shell, UiEditor.HIERARCHY).content(), dev.sixik.unigui.widgets.interaction.Button.class)
+        RectView row = all(EditorPanes.pane(shell, UiEditor.HIERARCHY).content(), TreeRowButton.class)
                 .stream().filter(button -> button.text().contains("#extra59")).findFirst().orElseThrow().layoutBounds();
         RectView panel = EditorPanes.pane(shell, UiEditor.HIERARCHY).content().layoutBounds();
         assertTrue(row.y() >= panel.y() && row.y() + row.height() <= panel.y() + panel.height() + 1.0f,
@@ -589,6 +747,7 @@ final class UiEditorInteractionTest {
         layout();
         // Дорожек ещё нет, поэтому шкалы тоже нет: первый ключ ставится в начале.
         ViewportPanel viewport = (ViewportPanel) shell.panel(UiEditor.VIEWPORT).orElseThrow();
+        viewport.zoom(1);
         RectView ok = viewport.onScreen(viewport.selectedWidget().layoutBounds());
         float okX = ok.x() + ok.width() / 2.0f;
         float okY = ok.y() + ok.height() / 2.0f;

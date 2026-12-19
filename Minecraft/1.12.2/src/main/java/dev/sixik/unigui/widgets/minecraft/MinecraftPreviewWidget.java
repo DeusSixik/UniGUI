@@ -7,6 +7,7 @@ import dev.sixik.unigui.api.layout.LayoutSize;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.RenderBackend;
+import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.render.TextureHandle;
 import dev.sixik.unigui.api.style.Style;
@@ -125,7 +126,8 @@ public abstract class MinecraftPreviewWidget extends Box {
     }
 
     @Override
-    protected void renderContent(RenderContext context) {
+    protected void paintContent(DrawScope draw) {
+        RenderContext context = draw.context();
         float squareSize = Math.min(previewSize,
                 Math.max(0.0f, Math.min(layoutBounds().width() - PADDING * 2.0f, layoutBounds().height() - PADDING * 2.0f)));
         float previewX = layoutBounds().x() + Math.max(PADDING, (layoutBounds().width() - squareSize) * 0.5f);
@@ -166,7 +168,6 @@ public abstract class MinecraftPreviewWidget extends Box {
                     Alignment.CENTER);
         }
 
-        super.renderContent(context);
     }
 
     /**

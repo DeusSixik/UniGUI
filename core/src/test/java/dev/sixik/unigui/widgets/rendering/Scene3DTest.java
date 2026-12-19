@@ -25,6 +25,27 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class Scene3DTest {
+    @Test
+    void liveChildrenKeepContentBeforeAnchorsAcrossReplacementAndDetach() {
+        var scene = new Scene3D();
+        var children = scene.children();
+        var anchor = scene.addAnchor(new Button("anchor"), new MutableVec3());
+        assertEquals(List.of(anchor), children);
+        var first = new Button("first");
+        scene.content(first);
+        assertEquals(List.of(first, anchor), children);
+        var next = new Button("next");
+        scene.content(next);
+        assertNull(first.parent());
+        assertEquals(List.of(next, anchor), children);
+        assertThrows(UnsupportedOperationException.class, () -> children.remove(0));
+        scene.content(null);
+        assertEquals(List.of(anchor), children);
+        scene.removeAnchor(anchor);
+        assertTrue(children.isEmpty());
+        scene.dispose();
+    }
+
     // Допуск учитывает вычисление UV и координат раскладки в float.
     private static final float EPS = 1e-4f;
     private static final FrameContext FRAME = new FrameContext(1, 0.016f, 0.375f, FramePhase.ANIMATION);
@@ -887,6 +908,47 @@ class Scene3DTest {
             out.set(movement);
             movement.set(0);
         }
+    }
+
+    @Test
+    void customDisplayKeepsTheRawSceneOverlayAndAnchorsUnderOneOpacity() {
+        Harness h = new Harness();
+        var order = new ArrayList<String>();
+        h.scene.opacity(0.5f);
+        h.scene.camera().setOrthographic(6, 0.1f, 20);
+        h.scene.renderer((draw, widget) -> {
+            assertNotNull(h.scene.texture());
+            order.add("display");
+        });
+        h.scene.canvasOverlay((ctx, width, height) -> {
+            assertEquals(0.5f, ctx.opacityMultiplier(), EPS);
+            order.add("overlay");
+        });
+        var anchor = new Button("Anchor");
+        anchor.renderCachingEnabled(false).renderer((draw, widget) -> {
+            assertEquals(0.5f, draw.context().opacityMultiplier(), EPS);
+            order.add("anchor");
+        });
+        h.scene.addAnchor(anchor, h.node, new MutableVec3(1, 1, 0));
+        h.render();
+        assertEquals(List.of("display", "overlay", "anchor"), order);
+        assertTrue(h.backend.passes.contains("3D"));
+        assertEquals(1, h.context.opacityMultiplier(), EPS);
+        assertTrue(h.context.transformStack().isEmpty());
+    }
+
+    @Test
+    void failedScreenOverlayRestoresClipTransformAndOpacityForNextFrame() {
+        Harness h = new Harness();
+        h.scene.opacity(0.4f);
+        h.scene.canvasOverlay((ctx, w, height) -> { throw new IllegalStateException(); });
+        assertThrows(IllegalStateException.class, h::render);
+        assertEquals(1, h.context.opacityMultiplier(), EPS);
+        assertTrue(h.context.transformStack().isEmpty());
+        assertEquals(DrawCommandType.POP_CLIP, h.screen.commands().get(h.screen.size() - 1).type());
+        h.scene.canvasOverlay(null);
+        h.render();
+        assertEquals(DrawCommandType.TEXTURE, h.screen.commands().get(0).type());
     }
 
     private static final class Harness {

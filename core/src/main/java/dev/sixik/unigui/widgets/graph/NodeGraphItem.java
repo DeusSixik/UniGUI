@@ -789,6 +789,7 @@ public class NodeGraphItem {
     public NodeGraphItem visible(@WikiParameter(name = "visible", description = "<key:node.graph.item.param.visible>") boolean visible) {
         if (this.visible == visible) return this;
         this.visible = visible;
+        if (owner != null) owner.itemHostedChanged();
         invalidateOwner(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
     }

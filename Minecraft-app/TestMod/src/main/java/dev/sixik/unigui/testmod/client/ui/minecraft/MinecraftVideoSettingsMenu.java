@@ -630,7 +630,7 @@ public final class MinecraftVideoSettingsMenu {
         @Override
         public void arrangeInHost(RectView hostBounds) {
             if (visibility() == Visibility.COLLAPSED || anchor() == null || hostBounds == null) {
-                mutableLayoutBounds().set(0.0f, 0.0f, 0.0f, 0.0f);
+                commitLayoutBounds(0.0f, 0.0f, 0.0f, 0.0f);
                 return;
             }
 
@@ -649,7 +649,7 @@ public final class MinecraftVideoSettingsMenu {
 
             float maxX = Math.max(hostBounds.x(), hostBounds.x() + hostBounds.width() - width);
             float maxY = Math.max(hostBounds.y(), hostBounds.y() + hostBounds.height() - height);
-            mutableLayoutBounds().set(
+            commitLayoutBounds(
                     clamp(x, hostBounds.x(), maxX),
                     clamp(y, hostBounds.y(), maxY),
                     width,

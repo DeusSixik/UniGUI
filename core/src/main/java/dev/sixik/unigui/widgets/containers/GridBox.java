@@ -5,8 +5,6 @@ import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.layout.*;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Visibility;
-import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.impl.layout.SlotLayout;
 import dev.sixik.unigui.impl.layout.engine.GridLayoutAdapter;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
@@ -72,14 +70,8 @@ public final class GridBox extends PanelWidget {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.GRID_BOX;
 
     private int columns = 1;
-    private float horizontalSpacing;
-    private float verticalSpacing;
     private float minColumnWidth;
     private int maxColumns;
-
-    private static void arrangeChild(Widget child, float cellX, float cellY, float cellWidth, float cellHeight) {
-        SlotLayout.arrangeChild(child, cellX, cellY, cellWidth, cellHeight);
-    }
 
     /**
      * Чистая формула адаптивного режима, см. {@link #minColumnWidth(float)}.
@@ -204,7 +196,7 @@ public final class GridBox extends PanelWidget {
      * @return эффективное число колонок, минимум {@code 1}
      */
     public int resolveColumns(float contentWidth) {
-        return resolveAutoFillColumns(columns, minColumnWidth, maxColumns, horizontalSpacing, contentWidth);
+        return resolveAutoFillColumns(columns, minColumnWidth, maxColumns, horizontalSpacing(), contentWidth);
     }
 
     /**
@@ -253,7 +245,7 @@ public final class GridBox extends PanelWidget {
      * @return расстояние между колонками в пикселях UI-пространства
      */
     public float horizontalSpacing() {
-        return horizontalSpacing;
+        return layoutStyle().columnGap();
     }
 
     /**
@@ -267,9 +259,7 @@ public final class GridBox extends PanelWidget {
     @WikiReturn("<key:widget.base.method.fluent.return>")
     @AiDoc(section = "Layout", sectionOrder = 10, order = 30, summary = "Sets horizontal gap between columns.")
     public GridBox horizontalSpacing(@WikiParameter(description = "<key:grid.box.method.horizontal_spacing.param>") float horizontalSpacing) {
-        if (this.horizontalSpacing == horizontalSpacing) return this;
-        this.horizontalSpacing = horizontalSpacing;
-        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
+        layoutStyle().columnGap(horizontalSpacing);
         return this;
     }
 
@@ -279,7 +269,7 @@ public final class GridBox extends PanelWidget {
      * @return расстояние между строками в пикселях UI-пространства
      */
     public float verticalSpacing() {
-        return verticalSpacing;
+        return layoutStyle().rowGap();
     }
 
     /**
@@ -293,9 +283,7 @@ public final class GridBox extends PanelWidget {
     @WikiReturn("<key:widget.base.method.fluent.return>")
     @AiDoc(section = "Layout", sectionOrder = 10, order = 40, summary = "Sets vertical gap between rows.")
     public GridBox verticalSpacing(@WikiParameter(description = "<key:grid.box.method.vertical_spacing.param>") float verticalSpacing) {
-        if (this.verticalSpacing == verticalSpacing) return this;
-        this.verticalSpacing = verticalSpacing;
-        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
+        layoutStyle().rowGap(verticalSpacing);
         return this;
     }
 
@@ -322,16 +310,16 @@ public final class GridBox extends PanelWidget {
 
         float available = context == null ? Float.POSITIVE_INFINITY : context.availableWidth();
         LayoutSize measured = GridLayoutAdapter.measure(
-                children(), effectiveColumns(available), horizontalSpacing, verticalSpacing, context, layoutStyle());
+                children(), effectiveColumns(available), horizontalSpacing(), verticalSpacing(), context, layoutStyle());
         setDesiredSize(resolveDesiredSize(context, measured.width(), measured.height()));
     }
 
     @Override
     public void arrange(RectView bounds) {
-        mutableLayoutBounds().set(bounds);
+        commitLayoutBounds(bounds);
         if (visibility() == Visibility.COLLAPSED) return;
         applyQueuedMutations();
-        GridLayoutAdapter.arrange(children(), effectiveColumns(bounds.width()), horizontalSpacing, verticalSpacing, bounds, layoutStyle());
+        GridLayoutAdapter.arrange(children(), effectiveColumns(bounds.width()), horizontalSpacing(), verticalSpacing(), bounds, layoutStyle());
     }
 
     private int effectiveColumns(float outerWidth) {

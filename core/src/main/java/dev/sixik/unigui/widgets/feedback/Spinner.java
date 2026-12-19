@@ -66,6 +66,7 @@ public final class Spinner extends LoadingIndicator {
             @WikiParameter(description = "<key:spinner.param.style>")
             Style style
     ) {
+        mode(Mode.SPINNER);
         spinnerStyle(style);
         return this;
     }

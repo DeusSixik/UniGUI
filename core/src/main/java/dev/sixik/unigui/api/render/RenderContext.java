@@ -330,6 +330,11 @@ public interface RenderContext {
      */
     DrawList drawList();
 
+    /** Returns the per-context stack for nested paint callbacks, or null for independent scopes. */
+    default DrawScope.Stack drawScopes() {
+        return null;
+    }
+
     /**
      * Returns the active backend if available to this context.
      *

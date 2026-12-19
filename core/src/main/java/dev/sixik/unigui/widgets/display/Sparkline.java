@@ -431,6 +431,19 @@ public class Sparkline extends WidgetBase {
         return tooltipBorder.value();
     }
 
+    /** Returns the local fill setting, with the default used for snapshots before styling. */
+    public boolean fillVisible() {
+        return fillVisibleOverride == null || fillVisibleOverride;
+    }
+
+    public boolean pointLabelsVisible() {
+        return pointLabelsVisible;
+    }
+
+    public PointLabelPlacement pointLabelPlacement() {
+        return pointLabelPlacement;
+    }
+
     /**
      * Включает или выключает заливку под линией; явное значение приоритетнее стиля {@code plot.fill.visible}.
      *
@@ -742,19 +755,21 @@ public class Sparkline extends WidgetBase {
     }
 
     @Override
-    public void render(RenderContext context) {
-        if (visibility() != Visibility.VISIBLE) return;
+    protected void paintSurface(DrawScope draw) {
         RectView bounds = layoutBounds();
         if (bounds.width() <= 0.0f || bounds.height() <= 0.0f) return;
-        DrawScope draw = new DrawScope(context, transform(), bounds);
-        if (renderCustomVisual(draw)) return;
         resolveStyle();
         PlotPalette p = palette;
         PlotSupport.drawSurface(draw, bounds,
                 p.backgroundVisible ? p.background : null,
                 p.borderVisible ? p.border : null,
                 p.borderWidth, p.radius);
-        prepareLayout(context);
+    }
+
+    @Override
+    protected void paintContent(DrawScope draw) {
+        if (layoutBounds().width() <= 0 || layoutBounds().height() <= 0) return;
+        prepareLayout(draw.context());
         renderPlot(draw);
     }
 

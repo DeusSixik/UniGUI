@@ -190,7 +190,7 @@ final class AssetPicker extends Box implements OverlayHostAware, OverlayDismissa
         float h = desiredSize().height();
         float x = Math.max(host.x(), Math.min(left, host.x() + host.width() - w));
         float y = Math.max(host.y(), Math.min(top, host.y() + host.height() - h));
-        mutableLayoutBounds().set(x, y, w, h);
+        commitLayoutBounds(x, y, w, h);
         search.arrange(new MutableRect(x + PAD, y + PAD, w - PAD * 2.0f, ROW));
         list.arrange(new MutableRect(x + PAD, y + PAD * 2.0f + ROW, w - PAD * 2.0f, h - PAD * 3.0f - ROW));
     }

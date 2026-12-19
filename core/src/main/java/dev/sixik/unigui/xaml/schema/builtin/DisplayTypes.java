@@ -6,6 +6,7 @@ import dev.sixik.unigui.api.render.RenderTargetOptions;
 import dev.sixik.unigui.api.render.TextureFilter;
 import dev.sixik.unigui.widgets.caching.CachedSubtreeWidget;
 import dev.sixik.unigui.widgets.core.Orientation;
+import dev.sixik.unigui.widgets.containers.Border;
 import dev.sixik.unigui.widgets.display.*;
 import dev.sixik.unigui.widgets.rendering.RenderToTexture;
 import dev.sixik.unigui.widgets.rendering.Scene3D;
@@ -27,12 +28,24 @@ final class DisplayTypes {
         schema.define("TextWidget", () -> type("TextWidget", TextWidget.class, TextWidget::new).build());
         schema.define("Text", () -> type("Text", Text.class, Text::new).build());
         schema.define("TextBlock", () -> type("TextBlock", TextBlock.class, TextBlock::new).build());
+        schema.defineAnnotated(RichTextView.class);
         schema.define("Label", () -> type("Label", Label.class, Label::new).build());
         schema.define("TextureWidget", () -> type("TextureWidget", TextureWidget.class, TextureWidget::new).build());
         schema.define("ImageView", () -> type("ImageView", ImageView.class, ImageView::new).build());
 
+        // Border is the established alias for the Box container.
+        schema.define("Outline", () -> type("Outline", Border.class, Border::new)
+                .describe("Outline", "Display", "Standalone rectangular stroke without children.")
+                .property("color", Converters.COLOR, (widget, color) -> widget.color().set(color))
+                .property("thickness", Converters.FLOAT, Border::thickness)
+                .property("radius", Converters.FLOAT, Border::radius)
+                .reads("color", Border::color)
+                .reads("thickness", Border::thickness)
+                .reads("radius", Border::radius)
+                .build());
         schema.define("Separator", () -> type("Separator", Separator.class, Separator::new)
                 .property("color", Converters.COLOR, (widget, color) -> widget.color().set(color))
+                .reads("color", Separator::color)
                 .property("orientation", Converters.enumOf(Orientation.class), Separator::orientation)
                 .property("thickness", Converters.FLOAT, Separator::thickness)
                 .build());
@@ -58,6 +71,8 @@ final class DisplayTypes {
                                 .description("Limited SVG-like path data with absolute M/L/Q/C/Z commands, for example 'M 0 0 L 1 0 L 1 1 Z'."))
                 .property("color", Converters.COLOR, (widget, color) -> widget.color().set(color),
                         Meta.category("Appearance").defaultValue("#FFFFFFFF").description("Path stroke or fill color."))
+                .reads("color", Path::color)
+                .reads("data", widget -> PathData.format(widget.path()))
                 .property("stroke", Converters.BOOLEAN, Path::stroke,
                         Meta.category("Appearance").defaultValue("true").description("Whether the path is rendered as a stroke."))
                 .property("strokeWidth", Converters.FLOAT, Path::strokeWidth,

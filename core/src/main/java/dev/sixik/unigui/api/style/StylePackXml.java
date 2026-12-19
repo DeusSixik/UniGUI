@@ -147,6 +147,11 @@ public final class StylePackXml {
      * @return XML string
      */
     public static String toXmlString(StylePack pack) {
+        return toXmlString(pack, StyleKeyRegistry.builtIns());
+    }
+
+    /** Serializes with the same property codecs used to load custom keys. */
+    public static String toXmlString(StylePack pack, StyleKeyRegistry registry) {
         StylePack source = pack == null ? StylePack.create("style-pack") : pack;
         StringBuilder xml = new StringBuilder();
         xml.append("<StylePack id=\"").append(escape(source.id())).append("\">\n");
@@ -156,7 +161,7 @@ public final class StylePackXml {
 
         Map<String, List<String>> targetsByStyle = targetsByStyle(source);
         for (StyleDefinition definition : source.styles().values()) {
-            writeStyle(xml, definition, targetsByStyle.getOrDefault(definition.id(), List.of()), 1);
+            writeStyle(xml, definition, targetsByStyle.getOrDefault(definition.id(), List.of()), 1, registry);
         }
 
         for (Map.Entry<String, String> binding : source.widgetBindings().entrySet()) {
@@ -241,8 +246,10 @@ public final class StylePackXml {
                                    StyleKeyRegistry registry,
                                    List<UiDiagnostic> diagnostics) {
         String name = element.attributeText("name", "").trim();
-        WidgetState state = parseEnum(WidgetState.class, name);
-        if (state == null) {
+        WidgetState state;
+        try {
+            state = WidgetState.valueOf(name);
+        } catch (IllegalArgumentException invalid) {
             diagnostics.add(diagnostic(element, "Unknown widget state '" + name + "'."));
             return;
         }
@@ -406,7 +413,7 @@ public final class StylePackXml {
         indent(xml, level).append("</Animation>\n");
     }
 
-    private static void writeStyle(StringBuilder xml, StyleDefinition definition, List<String> targets, int level) {
+    private static void writeStyle(StringBuilder xml, StyleDefinition definition, List<String> targets, int level, StyleKeyRegistry registry) {
         indent(xml, level).append("<Style id=\"").append(escape(definition.id())).append("\"");
         String target = definition.selector().target().isEmpty()
                 ? targets.isEmpty() ? "" : targets.get(0)
@@ -420,19 +427,23 @@ public final class StylePackXml {
         if (!definition.selector().widgetId().isEmpty()) {
             xml.append(" widgetId=\"").append(escape(definition.selector().widgetId())).append("\"");
         }
-        if (definition.customRenderer()) {
-            xml.append(" renderer=\"").append(escape(definition.rendererId())).append("\"");
+        Map<WidgetState, Map<StyleKey<?>, Object>> values = definition.style().values();
+        Map<StyleKey<?>, Object> normal = values.getOrDefault(WidgetState.NORMAL, Map.of());
+        Object renderer = normal.getOrDefault(StyleKeys.RENDERER, definition.rendererId());
+        if (!(renderer instanceof String id)) {
+            throw new IllegalArgumentException("Style '" + definition.id() + "' needs a renderer id for XML export");
+        }
+        if (!id.isEmpty()) {
+            xml.append(" renderer=\"").append(escape(id)).append("\"");
         }
         xml.append(">\n");
-
-        Map<WidgetState, Map<StyleKey<?>, Object>> values = definition.style().values();
-        writeSetters(xml, values.getOrDefault(WidgetState.NORMAL, Map.of()), WidgetState.NORMAL, level + 1);
+        writeSetters(xml, normal, WidgetState.NORMAL, level + 1, registry);
         for (WidgetState state : WidgetState.values()) {
             if (state == WidgetState.NORMAL) continue;
             Map<StyleKey<?>, Object> stateValues = values.get(state);
             if (stateValues == null || stateValues.isEmpty()) continue;
             indent(xml, level + 1).append("<State name=\"").append(state.name()).append("\">\n");
-            writeSetters(xml, stateValues, state, level + 2);
+            writeSetters(xml, stateValues, state, level + 2, registry);
             indent(xml, level + 1).append("</State>\n");
         }
         for (Map.Entry<String, String> event : definition.eventAnimations().entrySet()) {
@@ -447,13 +458,14 @@ public final class StylePackXml {
     private static void writeSetters(StringBuilder xml,
                                      Map<StyleKey<?>, Object> values,
                                      WidgetState state,
-                                     int level) {
+                                     int level, StyleKeyRegistry registry) {
         List<Map.Entry<StyleKey<?>, Object>> entries = new ArrayList<>(values.entrySet());
         entries.sort(Comparator.comparing(entry -> entry.getKey().id()));
-        StyleKeyRegistry registry = StyleKeyRegistry.builtIns();
         for (Map.Entry<StyleKey<?>, Object> entry : entries) {
-            StylePropertyDescriptor<?> descriptor = registry.descriptor(entry.getKey().id()).orElse(null);
-            if (descriptor == null) continue;
+            if (state == WidgetState.NORMAL && StyleKeys.RENDERER.equals(entry.getKey())) continue;
+            StylePropertyDescriptor<?> descriptor = registry.descriptor(entry.getKey()).orElseThrow(() ->
+                    new IllegalArgumentException("No XML codec for style property '" + entry.getKey().id()
+                            + "' in state " + state));
             String value = descriptor.format(entry.getValue());
             indent(xml, level)
                     .append("<Setter property=\"").append(escape(entry.getKey().id()))

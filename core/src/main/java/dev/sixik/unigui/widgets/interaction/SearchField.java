@@ -133,7 +133,6 @@ public class SearchField extends TextInput {
         return super.rightTextPadding() + (text().isEmpty() ? 0.0f : CLEAR_ZONE_WIDTH);
     }
 
-    @Override
     protected boolean clearButtonHovered() {
         return clearButtonHovered;
     }
@@ -149,6 +148,7 @@ public class SearchField extends TextInput {
 
     @Override
     public void handle(Event event) {
+        if (!acceptsInput(event)) return;
         if (event instanceof PointerEnteredEvent || event instanceof PointerMovedEvent) {
             if (event instanceof PointerEvent pointer) {
                 updateClearButtonHover(pointer.rootX(), pointer.rootY());
@@ -160,10 +160,12 @@ public class SearchField extends TextInput {
             }
         }
         if (event instanceof PointerEvent pointerEvent && pointerEvent.phase() == EventPhase.CAPTURE) return;
-        if (event instanceof PointerPressedEvent pointer
+        if (!event.isCancelled() && event instanceof PointerPressedEvent pointer
                 && pointer.button() == PointerButton.PRIMARY
                 && !text().isEmpty()
-                && pointer.localX() >= Math.max(0.0f, layoutBounds().width() - CLEAR_ZONE_WIDTH)) {
+                && pointer.localX() >= Math.max(0.0f, layoutBounds().width() - CLEAR_ZONE_WIDTH)
+                && pointer.localX() <= layoutBounds().width()
+                && pointer.localY() >= 0 && pointer.localY() <= layoutBounds().height()) {
             clear();
             event.cancel();
             return;
@@ -252,27 +254,22 @@ public class SearchField extends TextInput {
         draw.line(centerX + half, centerY - half, centerX - half, centerY + half, paint);
     }
 
-    @Override
     protected boolean clearButtonVisible() {
         return !text().isEmpty();
     }
 
-    @Override
     protected float clearButtonX() {
         return layoutBounds().x() + layoutBounds().width() - CLEAR_ZONE_WIDTH + 3.0f;
     }
 
-    @Override
     protected float clearButtonY() {
         return textContentY(clearButtonHeight());
     }
 
-    @Override
     protected float clearButtonWidth() {
         return CLEAR_ZONE_WIDTH - 4.0f;
     }
 
-    @Override
     protected float clearButtonHeight() {
         return TextEngine.LINE_HEIGHT;
     }

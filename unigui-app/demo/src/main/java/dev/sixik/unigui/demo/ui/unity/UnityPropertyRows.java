@@ -275,13 +275,8 @@ public final class UnityPropertyRows {
         // Eyedropper button
         Button pickerBtn = new Button();
         pickerBtn.themeEnabled(false);
-        pickerBtn.backgroundVisible(true);
-        pickerBtn.background().set(UnityStyles.BG_INPUT);
-        pickerBtn.borderVisible(true);
-        pickerBtn.borderColor().set(UnityStyles.BORDER_INPUT);
-        pickerBtn.radius(2.0f);
+        pickerBtn.renderer(UnityStyles.EYEDROPPER_RENDERER);
         pickerBtn.layout(style -> style.size(18.0f, UnityStyles.ROW_HEIGHT).flexGrow(0.0f).flexShrink(0.0f));
-        pickerBtn.addChild(UnityIcons.eyedropperIcon(14.0f));
 
         // Cycle through common Unity Camera background colors on click (White -> Blue -> Dark -> Gray)
         MutableColor[] presets = new MutableColor[]{
@@ -438,7 +433,7 @@ public final class UnityPropertyRows {
 
         Button targetBtn = new Button();
         targetBtn.themeEnabled(false);
-        targetBtn.boxVisualEnabled(false);
+        targetBtn.backgroundVisible(false).borderVisible(false);
         targetBtn.focusRingVisible(false);
         targetBtn.focusable(false);
         targetBtn.renderer(UnityStyles.TARGET_PICKER_RENDERER);
@@ -544,7 +539,7 @@ public final class UnityPropertyRows {
 
                 Button minusBtn = new Button("-");
                 minusBtn.themeEnabled(false);
-                minusBtn.boxVisualEnabled(false);
+                minusBtn.backgroundVisible(false).borderVisible(false);
                 minusBtn.focusRingVisible(false);
                 minusBtn.focusable(false);
                 minusBtn.textColor().set(UnityStyles.TEXT_MUTED);

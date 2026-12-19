@@ -8,7 +8,6 @@ import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.layout.flex.FlexSolver;
 import dev.sixik.unigui.impl.layout.flex.FlexStyleViews;
-import dev.sixik.unigui.impl.widget.WidgetBase;
 
 import java.util.Objects;
 
@@ -22,9 +21,7 @@ public final class LayoutTreeBuilder {
 
     private LayoutNode build(Widget widget, String path) {
         Objects.requireNonNull(widget, "widget");
-        LayoutStyleSnapshot snapshot = widget instanceof WidgetBase base
-                ? LayoutStyleMapper.from(base.layoutStyle())
-                : LayoutStyleMapper.from(widget.layoutConstraints());
+        LayoutStyleSnapshot snapshot = LayoutStyleMapper.from(widget.layoutStyle());
         LayoutNode.Builder builder = LayoutNode.builder(LayoutNodeId.of(path))
                 .debugName(widget.getClass().getSimpleName())
                 .style(snapshot)

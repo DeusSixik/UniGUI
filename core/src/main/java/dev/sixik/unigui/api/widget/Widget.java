@@ -7,7 +7,7 @@ import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.event.Event;
 import dev.sixik.unigui.api.event.EventEmitter;
 import dev.sixik.unigui.api.input.MouseCursor;
-import dev.sixik.unigui.api.layout.LayoutConstraints;
+import dev.sixik.unigui.api.layout.LayoutStyle;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.layout.LayoutSize;
 import dev.sixik.unigui.api.math.RectView;
@@ -16,6 +16,7 @@ import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.schema.WidgetSchema;
 import dev.sixik.unigui.api.style.MutableStyle;
 import dev.sixik.unigui.api.style.Style;
+import dev.sixik.unigui.api.style.WidgetState;
 import dev.sixik.unigui.widgets.rendering.RenderToTexture;
 import dev.sixik.unigui.xaml.UiDiagnostic;
 import org.jetbrains.annotations.NotNull;
@@ -69,7 +70,7 @@ import java.util.function.Consumer;
                 @AiDoc.Example(
                         title = "Custom widget skeleton",
                         order = 20,
-                        code = "public class MyWidget extends WidgetBase {\n    @Override\n    public void measure(LayoutContext ctx) {\n        setDesiredSize(100, 50);\n    }\n\n    @Override\n    public void render(RenderContext ctx) {\n        ctx.fillRect(layoutBounds(), 0xFFAABBCC);\n    }\n}")
+                        code = "public class MyWidget extends WidgetBase {\n    @Override\n    public void measure(LayoutContext ctx) {\n        setDesiredSize(100, 50);\n    }\n\n    @Override\n    protected void paintContent(DrawScope draw) {\n        var b = layoutBounds();\n        draw.rectFilled(b.x(), b.y(), b.width(), b.height(), MutableColor.fromArgb(0xFFAABBCC));\n    }\n}")
         })
 @WikiPage(
         title = "<key:widget.title>",
@@ -134,9 +135,7 @@ public interface Widget extends EventEmitter {
             title = "<key:widget.method.get_id.title>", summary = "<key:widget.method.get_id.summary>")
     @WikiReturn("<key:widget.method.get_id.return>")
     @AiDoc(section = "Identity", sectionOrder = 10, order = 12, summary = "Returns widget identifier string.")
-    default String id() {
-        return "";
-    }
+    String id();
 
     /**
      * Sets the runtime/editor id of the widget within the UI tree.
@@ -148,9 +147,7 @@ public interface Widget extends EventEmitter {
             title = "<key:widget.method.id.title>", summary = "<key:widget.method.id.summary>")
     @WikiReturn("<key:widget.base.method.fluent.return>")
     @AiDoc(section = "Identity", sectionOrder = 10, order = 10, summary = "Sets runtime identifier for hierarchy lookups and debugging.")
-    default Widget id(@WikiParameter(description = "<key:widget.method.id.param.id>") String id) {
-        return this;
-    }
+    Widget id(@WikiParameter(description = "<key:widget.method.id.param.id>") String id);
 
     /**
      * Returns the explicit style id assigned to the widget via the {@code style} attribute.
@@ -161,9 +158,7 @@ public interface Widget extends EventEmitter {
             title = "<key:widget.method.get_style_id.title>", summary = "<key:widget.method.get_style_id.summary>")
     @WikiReturn("<key:widget.method.get_style_id.return>")
     @AiDoc(section = "Styling", sectionOrder = 20, order = 22, summary = "Returns style pack id assigned to this widget.")
-    default String styleId() {
-        return "";
-    }
+    String styleId();
 
     /**
      * Sets the explicit style id assigned to the widget via the {@code style} attribute.
@@ -175,9 +170,7 @@ public interface Widget extends EventEmitter {
             title = "<key:widget.method.style_id.title>", summary = "<key:widget.method.style_id.summary>")
     @WikiReturn("<key:widget.base.method.fluent.return>")
     @AiDoc(section = "Styling", sectionOrder = 20, order = 20, summary = "Sets style pack id for Theme resolution.")
-    default Widget styleId(@WikiParameter(description = "<key:widget.method.style_id.param.style_id>") String styleId) {
-        return this;
-    }
+    Widget styleId(@WikiParameter(description = "<key:widget.method.style_id.param.style_id>") String styleId);
 
     /**
      * Returns the widget's style classes in assignment order.
@@ -188,9 +181,7 @@ public interface Widget extends EventEmitter {
             title = "<key:widget.method.get_style_classes.title>", summary = "<key:widget.method.get_style_classes.summary>")
     @WikiReturn("<key:widget.method.get_style_classes.return>")
     @AiDoc(section = "Styling", sectionOrder = 20, order = 32, summary = "Returns list of assigned style classes.")
-    default List<String> styleClasses() {
-        return List.of();
-    }
+    List<String> styleClasses();
 
     /**
      * Sets style classes using a single string separated by spaces or commas.
@@ -202,9 +193,7 @@ public interface Widget extends EventEmitter {
             title = "<key:widget.method.style_class.title>", summary = "<key:widget.method.style_class.summary>")
     @WikiReturn("<key:widget.base.method.fluent.return>")
     @AiDoc(section = "Styling", sectionOrder = 20, order = 30, summary = "Sets space/comma separated style classes.")
-    default Widget styleClass(@WikiParameter(description = "<key:widget.method.style_class.param.style_classes>") String styleClasses) {
-        return this;
-    }
+    Widget styleClass(@WikiParameter(description = "<key:widget.method.style_class.param.style_classes>") String styleClasses);
 
     /**
      * Alias for {@link #styleClass(String)} where the plural name reads more naturally.
@@ -226,9 +215,7 @@ public interface Widget extends EventEmitter {
             title = "<key:widget.method.add_style_class.title>", summary = "<key:widget.method.add_style_class.summary>")
     @WikiReturn("<key:widget.base.method.fluent.return>")
     @AiDoc(section = "Styling", sectionOrder = 20, order = 34, summary = "Adds a style class.")
-    default Widget addStyleClass(@WikiParameter(description = "<key:widget.method.add_style_class.param.style_class>") String styleClass) {
-        return this;
-    }
+    Widget addStyleClass(@WikiParameter(description = "<key:widget.method.add_style_class.param.style_class>") String styleClass);
 
     /**
      * Removes a single style class.
@@ -240,9 +227,7 @@ public interface Widget extends EventEmitter {
             title = "<key:widget.method.remove_style_class.title>", summary = "<key:widget.method.remove_style_class.summary>")
     @WikiReturn("<key:widget.base.method.fluent.return>")
     @AiDoc(section = "Styling", sectionOrder = 20, order = 36, summary = "Removes a style class.")
-    default Widget removeStyleClass(@WikiParameter(description = "<key:widget.method.remove_style_class.param.style_class>") String styleClass) {
-        return this;
-    }
+    Widget removeStyleClass(@WikiParameter(description = "<key:widget.method.remove_style_class.param.style_class>") String styleClass);
 
     /**
      * Checks whether a style class is present.
@@ -250,9 +235,7 @@ public interface Widget extends EventEmitter {
      * @param styleClass class id to check
      * @return {@code true} if the class is assigned to the widget
      */
-    default boolean hasStyleClass(String styleClass) {
-        return false;
-    }
+    boolean hasStyleClass(String styleClass);
 
     /**
      * Appends inline visual style declarations to this widget.
@@ -264,9 +247,7 @@ public interface Widget extends EventEmitter {
      * @param declarations style declarations, e.g. {@code "background: #7a1f1f; radius: 8;"}
      * @return this widget
      */
-    default Widget style(String declarations) {
-        return this;
-    }
+    Widget style(String declarations);
 
     /**
      * Mutates the same inline style set with compile-time checked typed keys.
@@ -274,9 +255,7 @@ public interface Widget extends EventEmitter {
      * @param update style configuration callback
      * @return this widget
      */
-    default Widget style(Consumer<MutableStyle> update) {
-        return this;
-    }
+    Widget style(Consumer<MutableStyle> update);
 
     /**
      * Clears inline declarations added via {@link #style(String)} and {@link #style(Consumer)}.
@@ -284,16 +263,12 @@ public interface Widget extends EventEmitter {
      *
      * @return this widget
      */
-    default Widget styleClear() {
-        return this;
-    }
+    Widget styleClear();
 
     /**
      * @return diagnostics collected while parsing inline style declarations
      */
-    default List<UiDiagnostic> styleDiagnostics() {
-        return List.of();
-    }
+    List<UiDiagnostic> styleDiagnostics();
 
     /**
      * Returns the current widget bounds after layout.
@@ -348,7 +323,7 @@ public interface Widget extends EventEmitter {
     /**
      * Measures the maximum content size (without line wrapping or shrinking).
      *
-     * <p>Calling this overwrites {@link #desiredSize()}, so a regular {@code measure} pass is
+     * <p>The default implementation overwrites {@link #desiredSize()}, so a regular {@code measure} pass is
      * required afterwards.</p>
      *
      * @return maximum content size
@@ -402,13 +377,12 @@ public interface Widget extends EventEmitter {
     int invalidationFlags();
 
     /**
-     * Returns the widget's legacy layout constraints.
+     * Returns the live layout style used for measurement and placement.
+     * Implementations must invalidate layout when this style changes.
      *
-     * @return constraints, or {@link LayoutConstraints#DEFAULT}
+     * @return the widget's persistent, non-null style
      */
-    default LayoutConstraints layoutConstraints() {
-        return LayoutConstraints.DEFAULT;
-    }
+    LayoutStyle layoutStyle();
 
     /**
      * Returns the widget's visibility mode.
@@ -448,6 +422,9 @@ public interface Widget extends EventEmitter {
     default boolean enabled() {
         return true;
     }
+
+    /** Полный набор активных состояний для стилей и пользовательского renderer. */
+    WidgetState activeState();
 
     /**
      * Checks whether the pointer is currently over the widget.
@@ -551,9 +528,7 @@ public interface Widget extends EventEmitter {
      *
      * @return inline style, or {@link Style#EMPTY}
      */
-    default Style inlineStyle() {
-        return Style.EMPTY;
-    }
+    Style inlineStyle();
 
     /**
      * Returns the aggregated invalidation flags of this widget and its descendants.
