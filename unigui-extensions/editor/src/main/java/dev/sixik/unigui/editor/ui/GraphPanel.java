@@ -766,7 +766,7 @@ final class GraphPanel extends SessionPanel {
                 graph.addItem(item(contract, definition, node, errors));
             }
             for (GraphDefinition.Comment comment : definition.comments()) {
-                graph.addRegion(comment.id(), comment.text(), comment.x(), comment.y(),
+                graph.addRegion(comment.id(), GraphComments.display(comment.text()), comment.x(), comment.y(),
                         Math.max(NodeGraphRegion.MIN_WIDTH, comment.width()),
                         Math.max(NodeGraphRegion.MIN_HEIGHT, comment.height()));
                 graph.region(comment.id()).color(COMMENT_COLOR);
@@ -1217,7 +1217,9 @@ final class GraphPanel extends SessionPanel {
         for (GraphDefinition.Comment comment : definition.comments()) {
             var region = graph.region(comment.id());
             if (region == null) continue;
-            GraphDefinition.Comment now = new GraphDefinition.Comment(comment.id(), region.title(), region.x(),
+            // Ключ перевода остаётся в документе, пока показанный текст не меняли.
+            GraphDefinition.Comment now = new GraphDefinition.Comment(comment.id(),
+                    GraphComments.stored(comment.text(), region.title()), region.x(),
                     region.y(), region.width(), region.height());
             if (!now.equals(comment)) comments.add(now);
         }
