@@ -548,14 +548,16 @@ class EditorSnapshotsTest {
         Widget buy = byId(surface.parent(), "buy");
         Widget sell = byId(surface.parent(), "sell");
         assertTrue(buy != null && sell != null, "the preview is in the tree");
-        float x = buy.layoutBounds().x();
-        float y = buy.layoutBounds().y();
+        Widget frame = byId(root, "viewport.frame");
+        float zoom = frame.transform().scale().x();
+        float x = canvasBounds(buy).x();
+        float y = canvasBounds(buy).y();
         input.pointerPressed(x - 12.0f, y - 12.0f, 0, left);
         input.pointerMoved(x + 60.0f, y + 40.0f, 0);
-        input.pointerMoved(x + 130.0f, y + 92.0f, 0);
+        input.pointerMoved(x + 130.0f * zoom, y + 92.0f * zoom, 0);
         renderer.settle(2);
         renderer.write(OUT.resolve("several-marquee.png"));
-        input.pointerReleased(x + 130.0f, y + 92.0f, 0, left);
+        input.pointerReleased(x + 130.0f * zoom, y + 92.0f * zoom, 0, left);
         assertEquals(2, session.selection().size());
         renderer.settle(3);
         renderer.write(OUT.resolve("several-selected.png"));
@@ -563,8 +565,9 @@ class EditorSnapshotsTest {
         session.select(session.document().root().children().get(2));
         renderer.settle(3);
         Widget price = byId(surface.parent(), "price");
-        x = price.layoutBounds().x() + 10.0f;
-        y = price.layoutBounds().y() + price.layoutBounds().height() * 0.5f;
+        var priceBounds = canvasBounds(price);
+        x = priceBounds.x() + 10.0f;
+        y = priceBounds.y() + priceBounds.height() * 0.5f;
         input.pointerPressed(x, y, 0, left);
         input.pointerMoved(x + 2.0f, y + 30.0f, 0);
         renderer.settle(3);
@@ -575,14 +578,15 @@ class EditorSnapshotsTest {
 
         session.select(session.document().root().children().get(0));
         renderer.settle(3);
-        float right = buy.layoutBounds().x() + buy.layoutBounds().width();
-        float bottom = buy.layoutBounds().y() + buy.layoutBounds().height();
+        var buyBounds = canvasBounds(byId(surface.parent(), "buy"));
+        float right = buyBounds.right();
+        float bottom = buyBounds.bottom();
         input.pointerMoved(right, bottom, 0);
         input.pointerPressed(right, bottom, 0, left);
-        input.pointerMoved(right + 40.0f, bottom + 12.0f, 0);
+        input.pointerMoved(right + 40.0f * zoom, bottom + 12.0f * zoom, 0);
         renderer.settle(3);
         renderer.write(OUT.resolve("resize-widget.png"));
-        input.pointerReleased(right + 40.0f, bottom + 12.0f, 0, left);
+        input.pointerReleased(right + 40.0f * zoom, bottom + 12.0f * zoom, 0, left);
         assertEquals("130", session.document().root().children().get(0).attributeText("width", ""));
         renderer.settle(3);
 
@@ -601,10 +605,21 @@ class EditorSnapshotsTest {
         return widget instanceof dev.sixik.unigui.widgets.interaction.Button button && text.equals(button.text()) ? widget : null;
     }
 
+    private static dev.sixik.unigui.api.math.RectView canvasBounds(Widget target) {
+        for (Widget owner = target; owner != null; owner = owner.parent()) {
+            if ("viewport.frame".equals(owner.id())) {
+                return dev.sixik.unigui.api.math.TransformGeometry.transformedBounds(
+                        target.layoutBounds(), owner.layoutBounds(), owner.transform());
+            }
+        }
+        return target.layoutBounds();
+    }
+
     private static void press(Widget root, SnapshotRenderer renderer, Widget target, dev.sixik.unigui.api.input.PointerButton button) {
         var input = new dev.sixik.unigui.api.input.InputHandle(root, renderer.context());
-        float x = target.layoutBounds().x() + target.layoutBounds().width() * 0.5f;
-        float y = target.layoutBounds().y() + target.layoutBounds().height() * 0.5f;
+        var bounds = canvasBounds(target);
+        float x = bounds.x() + bounds.width() * 0.5f;
+        float y = bounds.y() + bounds.height() * 0.5f;
         input.pointerMoved(x, y, 0);
         input.pointerPressed(x, y, 0, button);
         input.pointerReleased(x, y, 0, button);
@@ -660,7 +675,8 @@ class EditorSnapshotsTest {
         Widget root = UiEditor.shell(new XamlEditorDocument("s", "S", session)).root();
         SnapshotRenderer renderer = new SnapshotRenderer(root, WIDTH, HEIGHT, SCALE);
         renderer.settle(3);
-        ((dev.sixik.unigui.widgets.interaction.ComboBox) byId(root, "viewport.screen")).selectedIndex(4);
+        var screens = (dev.sixik.unigui.widgets.interaction.ComboBox) byId(root, "viewport.screen");
+        screens.selectedIndex(screens.items().indexOf("1920x1080"));
         var scales = (dev.sixik.unigui.widgets.interaction.ComboBox) byId(root, "viewport.guiScale");
         scales.selectedIndex(2);
         renderer.settle(4);

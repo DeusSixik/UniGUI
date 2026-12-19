@@ -33,6 +33,7 @@ class SeveralWidgetsTest {
     void setUp() {
         session = EditorSession.open(DocumentSource.memory("s", "S", SOURCE));
         shell = UiEditor.shell(new XamlEditorDocument("s", "S", session));
+        viewport().zoom(1.0f); // These tests express snap distances and pointer deltas in layout units.
         frame();
     }
 

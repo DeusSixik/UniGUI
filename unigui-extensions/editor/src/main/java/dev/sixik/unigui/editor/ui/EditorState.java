@@ -132,6 +132,9 @@ final class EditorState {
         if (view.mode != null) parts.add("mode=" + view.mode.name());
         parts.add("screen=" + view.screen);
         parts.add("gui=" + view.guiScale);
+        parts.add("ui=" + view.uiScale);
+        parts.add("panX=" + view.panX);
+        parts.add("panY=" + view.panY);
         parts.add("zoom=" + view.zoom);
         parts.add("graph=" + view.graph);
         for (Map.Entry<String, DocumentView.GraphCamera> camera : new java.util.TreeMap<>(view.cameras).entrySet()) {
@@ -139,6 +142,11 @@ final class EditorState {
             parts.add("cam." + camera.getKey() + "=" + c.x() + "," + c.y() + "," + c.zoom());
         }
         return String.join("|", parts);
+    }
+
+    private static float finite(String text) {
+        float value = Float.parseFloat(text);
+        return Float.isFinite(value) ? value : 0.0f;
     }
 
     static void decode(String text, DocumentView view) {
@@ -151,8 +159,11 @@ final class EditorState {
                 switch (key) {
                     case "mode" -> view.mode = DocumentModes.Mode.valueOf(value);
                     case "screen" -> view.screen = value;
-                    case "gui" -> view.guiScale = Integer.parseInt(value);
-                    case "zoom" -> view.zoom = Float.parseFloat(value);
+                    case "gui" -> view.guiScale = Math.max(0, Integer.parseInt(value));
+                    case "ui" -> view.uiScale = finite(value);
+                    case "panX" -> view.panX = finite(value);
+                    case "panY" -> view.panY = finite(value);
+                    case "zoom" -> view.zoom = Math.max(0.0f, finite(value));
                     case "graph" -> view.graph = value;
                     default -> {
                         if (!key.startsWith("cam.")) break;
