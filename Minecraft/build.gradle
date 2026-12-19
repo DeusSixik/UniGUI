@@ -108,7 +108,9 @@ gradle.projectsEvaluated {
     def commonTransformTasks = allprojects.findAll { candidate ->
         candidate.path.startsWith(':minecraft:') && candidate.name == 'common'
     }.collectMany { candidate ->
-        candidate.tasks.names.findAll { it.startsWith('transformProduction') }.collect { candidate.tasks.named(it) }
+        // Keep Loom tasks lazy because realizing them resolves genSources configurations outside Gradle's lock.
+        candidate.tasks.names.findAll { it.startsWith('transformProduction') }
+                .collect { candidate.tasks.named(it) }
     }
     commonTransformTasks.eachWithIndex { task, index ->
         if (index > 0) {

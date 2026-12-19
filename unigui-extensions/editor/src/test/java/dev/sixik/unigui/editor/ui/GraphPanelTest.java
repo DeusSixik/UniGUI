@@ -246,6 +246,32 @@ final class GraphPanelTest {
     }
 
     @Test
+    void aCommentKeyIsShownTranslatedAndKeptInTheDocument() {
+        dev.sixik.unigui.xaml.logic.GraphComments.translator(text -> text.equals("card.comment") ? "Translated" : text);
+        try {
+            String source = SOURCE.replace("</Component.Graph>",
+                    "  <Comment Id=\"note\" Text=\"card.comment\" X=\"-20\" Y=\"-40\" Width=\"400\" Height=\"200\"/>\n"
+                            + "              </Component.Graph>");
+            session = EditorSession.open(DocumentSource.memory("card", "Card", source));
+            document = new XamlEditorDocument("card", "Card", session);
+            shell = UiEditor.shell(document);
+            assertEquals("Translated", graph().regions().get(0).title(), "the canvas shows the translation");
+            assertEquals("card.comment", definition().comments().get(0).text(), "the document keeps the key");
+
+            // Moving a node rewrites positions and comments; the key must not turn into its translation.
+            NodeGraphItem set = graph().item("set");
+            set.position(320.0f, 40.0f);
+            dispatch(new NodeGraphItemMoveEndedEvent(graph(), "set", 200.0f, 0.0f, 320.0f, 40.0f, 0));
+            assertEquals("card.comment", definition().comments().get(0).text());
+
+            graph().renameRegion(graph().regions().get(0), "Plain text");
+            assertEquals("Plain text", definition().comments().get(0).text(), "a renamed comment stores the new text");
+        } finally {
+            dev.sixik.unigui.xaml.logic.GraphComments.translator(null);
+        }
+    }
+
+    @Test
     void copiedNodesArePastedIntoAnotherGraph() {
         graph().selectItem("set");
         String text = panel().selectionText();

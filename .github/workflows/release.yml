@@ -3,7 +3,12 @@ name: Build and Release
 on:
   push:
   workflow_dispatch:
-
+    inputs:
+      force_release:
+        description: "Force a release on main even when mod_version has not changed"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -48,11 +53,15 @@ jobs:
 
           echo "old=$OLD new=$NEW ref=${{ github.ref }}"
 
-          # Release only on main, and only when mod_version actually changed.
-          # A manual run or a push without a version diff never publishes a tag.
+          # Pushes release only after a version change. Manual force releases are limited to main.
+          FORCE_RELEASE="${{ inputs.force_release }}"
           RELEASE=false
-          if [ "${{ github.ref }}" = "refs/heads/main" ] && [ -n "$OLD" ] && [ "$OLD" != "$NEW" ]; then
-            RELEASE=true
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            if [ -n "$OLD" ] && [ "$OLD" != "$NEW" ]; then
+              RELEASE=true
+            elif [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$FORCE_RELEASE" = "true" ]; then
+              RELEASE=true
+            fi
           fi
 
           if [ "$RELEASE" = "true" ] && git ls-remote --exit-code --tags origin "refs/tags/v$NEW" >/dev/null 2>&1; then
