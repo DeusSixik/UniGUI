@@ -10,10 +10,7 @@ import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
 
 /**
- * Plain multiline paragraph widget.
- *
- * <p>TextBlock intentionally flattens RichText input to plain text. Use
- * {@link RichTextView} when segment-level font/style runs must be preserved.</p>
+ * Многострочный текст с сохранением оформления отдельных фрагментов.
  */
 @AiDoc(
         summary = "Multiline paragraph text display widget supporting line wrapping, line height, and text alignments.",
@@ -55,7 +52,7 @@ public final class TextBlock extends TextWidget {
     }
 
     public TextBlock(RichText text) {
-        text(text == null ? "" : text.plainText());
+        richText(text);
         wrap(true);
     }
 
@@ -68,7 +65,7 @@ public final class TextBlock extends TextWidget {
 
     @Override
     public TextBlock richText(RichText richText) {
-        super.text(richText == null ? "" : richText.plainText());
+        super.richText(richText);
         return this;
     }
 

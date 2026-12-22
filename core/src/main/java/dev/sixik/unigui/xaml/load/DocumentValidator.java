@@ -277,7 +277,7 @@ public final class DocumentValidator {
                 if (isIdProperty(property)) continue;
                 if (isElementForm(property)) {
                     if (assigned == null) assigned = new HashSet<>();
-                    checkElementProperty(property, type, scope, assigned);
+                    checkElementProperty(node, property, type, scope, assigned);
                 } else {
                     checkAttribute(node, property, type, scope);
                 }
@@ -489,7 +489,7 @@ public final class DocumentValidator {
             }
         }
 
-        private <T extends Widget> void checkElementProperty(UiProperty property, TypeInfo<T> type, ResourceScope scope, Set<String> assigned) {
+        private <T extends Widget> void checkElementProperty(UiNode node, UiProperty property, TypeInfo<T> type, ResourceScope scope, Set<String> assigned) {
             String member = property.name().local();
             String shown = (property.owner() != null ? property.owner().qualified() : type.name().local()) + "." + member;
             if (property.owner() != null && schema.type(property.owner()).orElse(null) != type) {
@@ -499,6 +499,24 @@ public final class DocumentValidator {
                 return;
             }
             if (member.equals("Resources")) return;
+            if (member.equals(TextRuns.MEMBER) && TextRuns.supported(type.javaType())) {
+                if (!assigned.add(member)) add(property.location(), "Duplicate " + shown);
+                try {
+                    var runs = TextRuns.parse(node, property);
+                    for (var run : runs.runs()) {
+                        if (!run.dynamic()) continue;
+                        if (extensions.find(run.source().name()).isEmpty()) {
+                            add(property.location(), shown + ": unknown Run expression '" + run.kind() + "'.");
+                        } else if (contract != null && !run.kind().equals("Binding")) {
+                            checkComponentUse(run.kind(), run.source(), type.property("text").orElseThrow(),
+                                    property, shown + ": ");
+                        }
+                    }
+                } catch (IllegalArgumentException error) {
+                    add(property.location(), shown + ": " + error.getMessage());
+                }
+                return;
+            }
 
             SlotInfo<T> slot = type.slot(member).orElse(null);
             if (slot != null) {

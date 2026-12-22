@@ -278,6 +278,8 @@ Button category=Controls children=false
   @flexWrap:ENUM default=nowrap category=Layout
   @focusRingColor:COLOR default= category=Appearance
   @focusRingVisible:BOOLEAN default=false category=Appearance
+  @font:RESOURCE_ID default= category=Typography
+  @fontSize:NUMBER default=9 category=Appearance
   @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
@@ -669,6 +671,8 @@ Checkbox category=Controls children=false
   @flexWrap:ENUM default=nowrap category=Layout
   @focusRingColor:COLOR default= category=Appearance
   @focusRingVisible:BOOLEAN default=false category=Appearance
+  @font:RESOURCE_ID default= category=Typography
+  @fontSize:NUMBER default=9 category=Appearance
   @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
@@ -786,6 +790,7 @@ CodeEditor category=Controls children=false
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @font:RESOURCE_ID default= category=Typography
   @fontSize:NUMBER default=9 category=Appearance
   @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
@@ -849,6 +854,7 @@ CodeEditor category=Controls children=false
   @tabSize:NUMBER default=4 category=Behavior
   @tabStorageMode:ENUM default=PRESERVE category=Behavior
   @text:STRING default= category=Content
+  @textColor:COLOR default=#FFFFFFFF category=Appearance
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
   @transformOrigin:ENUM default=custom category=Appearance
@@ -1846,6 +1852,8 @@ IconButton category=Controls children=false
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
   @focusRingVisible:BOOLEAN default=false category=Appearance
+  @font:RESOURCE_ID default= category=Typography
+  @fontSize:NUMBER default=9 category=Appearance
   @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
@@ -2084,6 +2092,7 @@ Label category=Display children=false
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @font:RESOURCE_ID default= category=Typography
   @fontSize:NUMBER default=9 category=Appearance
   @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
@@ -2527,6 +2536,7 @@ NumberField category=Controls children=false
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @font:RESOURCE_ID default= category=Typography
   @fontSize:NUMBER default=9 category=Appearance
   @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
@@ -2576,6 +2586,7 @@ NumberField category=Controls children=false
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
   @text:STRING default= category=Content
+  @textColor:COLOR default=#FFFFFFFF category=Appearance
   @textPaddingLeft:NUMBER default=8 category=Layout
   @textPaddingRight:NUMBER default=8 category=Layout
   @textPaddingX:NUMBER default=8 category=Layout
@@ -2877,6 +2888,7 @@ PasswordField category=Controls children=false
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @font:RESOURCE_ID default= category=Typography
   @fontSize:NUMBER default=9 category=Appearance
   @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
@@ -2924,6 +2936,7 @@ PasswordField category=Controls children=false
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
   @text:STRING default= category=Content
+  @textColor:COLOR default=#FFFFFFFF category=Appearance
   @textPaddingLeft:NUMBER default=8 category=Layout
   @textPaddingRight:NUMBER default=8 category=Layout
   @textPaddingX:NUMBER default=8 category=Layout
@@ -3267,6 +3280,8 @@ RadioButton category=Controls children=false
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
   @focusRingVisible:BOOLEAN default=false category=Appearance
+  @font:RESOURCE_ID default= category=Typography
+  @fontSize:NUMBER default=9 category=Appearance
   @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
@@ -3445,6 +3460,7 @@ RichTextView category=Display children=false
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @font:RESOURCE_ID default= category=Typography
   @fontSize:NUMBER default=9 category=Appearance
   @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
@@ -3765,6 +3781,7 @@ SearchField category=Controls children=false
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @font:RESOURCE_ID default= category=Typography
   @fontSize:NUMBER default=9 category=Appearance
   @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
@@ -3812,6 +3829,7 @@ SearchField category=Controls children=false
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
   @text:STRING default= category=Content
+  @textColor:COLOR default=#FFFFFFFF category=Appearance
   @textPaddingLeft:NUMBER default=8 category=Layout
   @textPaddingRight:NUMBER default=8 category=Layout
   @textPaddingX:NUMBER default=8 category=Layout
@@ -4561,6 +4579,7 @@ Text category=Display children=false
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @font:RESOURCE_ID default= category=Typography
   @fontSize:NUMBER default=9 category=Appearance
   @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
@@ -4656,6 +4675,7 @@ TextArea category=Controls children=false
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @font:RESOURCE_ID default= category=Typography
   @fontSize:NUMBER default=9 category=Appearance
   @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
@@ -4707,6 +4727,7 @@ TextArea category=Controls children=false
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
   @text:STRING default= category=Content
+  @textColor:COLOR default=#FFFFFFFF category=Appearance
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
   @transformOrigin:ENUM default=custom category=Appearance
@@ -4756,6 +4777,7 @@ TextBlock category=Display children=false
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @font:RESOURCE_ID default= category=Typography
   @fontSize:NUMBER default=9 category=Appearance
   @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
@@ -4851,6 +4873,7 @@ TextField category=Widgets children=false
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @font:RESOURCE_ID default= category=Typography
   @fontSize:NUMBER default=9 category=Appearance
   @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
@@ -4897,6 +4920,7 @@ TextField category=Widgets children=false
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
   @text:STRING default= category=Content
+  @textColor:COLOR default=#FFFFFFFF category=Appearance
   @textPaddingLeft:NUMBER default=8 category=Layout
   @textPaddingRight:NUMBER default=8 category=Layout
   @textPaddingX:NUMBER default=8 category=Layout
@@ -4948,6 +4972,7 @@ TextInput category=Controls children=false
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @font:RESOURCE_ID default= category=Typography
   @fontSize:NUMBER default=9 category=Appearance
   @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
@@ -4994,6 +5019,7 @@ TextInput category=Controls children=false
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
   @text:STRING default= category=Content
+  @textColor:COLOR default=#FFFFFFFF category=Appearance
   @textPaddingLeft:NUMBER default=8 category=Layout
   @textPaddingRight:NUMBER default=8 category=Layout
   @textPaddingX:NUMBER default=8 category=Layout
@@ -5045,6 +5071,7 @@ TextWidget category=Display children=false
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @font:RESOURCE_ID default= category=Typography
   @fontSize:NUMBER default=9 category=Appearance
   @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
@@ -5212,6 +5239,7 @@ TimeSpanField category=Controls children=false
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @font:RESOURCE_ID default= category=Typography
   @fontSize:NUMBER default=9 category=Appearance
   @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
@@ -5258,6 +5286,7 @@ TimeSpanField category=Controls children=false
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
   @text:STRING default= category=Content
+  @textColor:COLOR default=#FFFFFFFF category=Appearance
   @textPaddingLeft:NUMBER default=8 category=Layout
   @textPaddingRight:NUMBER default=8 category=Layout
   @textPaddingX:NUMBER default=8 category=Layout
@@ -5404,6 +5433,8 @@ ToggleButton category=Controls children=false
   @flexWrap:ENUM default=nowrap category=Layout
   @focusRingColor:COLOR default= category=Appearance
   @focusRingVisible:BOOLEAN default=false category=Appearance
+  @font:RESOURCE_ID default= category=Typography
+  @fontSize:NUMBER default=9 category=Appearance
   @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
@@ -5510,6 +5541,8 @@ ToggleSwitch category=Controls children=false
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
   @focusRingVisible:BOOLEAN default=false category=Appearance
+  @font:RESOURCE_ID default= category=Typography
+  @fontSize:NUMBER default=9 category=Appearance
   @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
@@ -5623,6 +5656,8 @@ ToggleToolButton category=Controls children=false
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
   @focusRingVisible:BOOLEAN default=false category=Appearance
+  @font:RESOURCE_ID default= category=Typography
+  @fontSize:NUMBER default=9 category=Appearance
   @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
@@ -5821,6 +5856,8 @@ ToolButton category=Controls children=false
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
   @focusRingVisible:BOOLEAN default=false category=Appearance
+  @font:RESOURCE_ID default= category=Typography
+  @fontSize:NUMBER default=9 category=Appearance
   @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
@@ -6741,6 +6778,7 @@ XmlCodeEditor category=Controls children=false
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @font:RESOURCE_ID default= category=Typography
   @fontSize:NUMBER default=9 category=Appearance
   @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
@@ -6804,6 +6842,7 @@ XmlCodeEditor category=Controls children=false
   @tabSize:NUMBER default=4 category=Behavior
   @tabStorageMode:ENUM default=PRESERVE category=Behavior
   @text:STRING default= category=Content
+  @textColor:COLOR default=#FFFFFFFF category=Appearance
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
   @transformOrigin:ENUM default=custom category=Appearance

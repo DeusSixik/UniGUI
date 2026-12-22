@@ -37,6 +37,11 @@ import java.util.TreeSet;
  * entities of the registries.
  */
 final class GtnhGameAssets implements GameAssets {
+    @Override
+    public String translate(String key) {
+        return net.minecraft.client.resources.I18n.format(key, new Object[0]);
+    }
+
     private final Map<Kind, List<String>> registries = new EnumMap<>(Kind.class);
     private final Map<String, ImageSize> sizes = new HashMap<>();
     private List<String> textures = List.of();

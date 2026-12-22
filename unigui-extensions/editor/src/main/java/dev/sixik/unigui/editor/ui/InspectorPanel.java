@@ -7,6 +7,7 @@ import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.ContextMenus;
 import dev.sixik.unigui.editor.EditorContext;
+import dev.sixik.unigui.editor.DocumentEditor;
 import dev.sixik.unigui.editor.style.*;
 import dev.sixik.unigui.editorkit.EditorWorkspace;
 import dev.sixik.unigui.impl.widget.WidgetBase;
@@ -22,12 +23,15 @@ import dev.sixik.unigui.widgets.interaction.TextField;
 import dev.sixik.unigui.xaml.UiNode;
 import dev.sixik.unigui.xaml.UiProperty;
 import dev.sixik.unigui.xaml.UiValue;
+import dev.sixik.unigui.xaml.TextRuns;
 import dev.sixik.unigui.xaml.animation.AnimationEdits;
 import dev.sixik.unigui.xaml.component.ParamType;
 import dev.sixik.unigui.xaml.component.Promotions;
 import dev.sixik.unigui.xaml.component.Renames;
 import dev.sixik.unigui.xaml.component.WidgetVariables;
 import dev.sixik.unigui.xaml.edit.*;
+import dev.sixik.unigui.xaml.pack.PackFonts;
+import dev.sixik.unigui.xaml.project.Project;
 import dev.sixik.unigui.xaml.schema.PropertyInfo;
 import dev.sixik.unigui.xaml.schema.ShaderParameterProperties;
 import dev.sixik.unigui.xaml.schema.ValueKind;
@@ -58,6 +62,9 @@ final class InspectorPanel extends SessionPanel {
      * Группа содержимого: текст, подсказка, значок.
      */
     private static final String MAIN = "Content";
+    private static final String TYPOGRAPHY = "Typography";
+    private static final List<String> TEXT_PROPERTIES = List.of("font", "fontSize", "color", "textColor",
+            "textBrush", "lineHeight", "wrap", "overflowMode", "marqueeSpeed", "marqueeGap");
     /**
      * Фон: набор строк зависит от того, цвет это, картинка или шейдер.
      */
@@ -242,6 +249,9 @@ final class InspectorPanel extends SessionPanel {
         root.addChild(EditorStyles.searchBar(search));
         root.addChild(scroll);
         root.applyQueuedMutations();
+        editorContext.events().on(PalettePanel.TypesChanged.class, change -> {
+            if (combos.containsKey("font") && !applying) rebuild();
+        });
         componentView.onEntry(this::rebuild);
         componentView.subscribe(partPreview::refresh);
         componentView.animation().subscribe(this::animation);
@@ -406,6 +416,11 @@ final class InspectorPanel extends SessionPanel {
             List<Inspector.PropertyView> actions = several() ? List.of() : actions(inspection);
             List<Inspector.PropertyView> main = groups.remove(MAIN);
             if (main != null) addGroup(session, MAIN, main);
+            var typography = groups.remove(TYPOGRAPHY);
+            if (typography != null) {
+                typography.sort(Comparator.comparingInt(property -> TEXT_PROPERTIES.indexOf(property.name())));
+                addGroup(session, TYPOGRAPHY, typography);
+            }
             if (!actions.isEmpty()) addGroup(session, EVENTS, actions);
             if (partPreview.available()) content.addChild(partPreview.controls());
             // Не разделяем обычный фон и его состояния другими частями кнопки.
@@ -470,6 +485,7 @@ final class InspectorPanel extends SessionPanel {
         List<Inspector.PropertyView> properties = new ArrayList<>();
         for (Inspector.PropertyView property : main.properties()) {
             String name = property.name();
+            if (name.equals("text") && group.stream().anyMatch(node -> TextRuns.property(node) != null)) continue;
             if (name.equals("id") || group.stream().anyMatch(node -> Promotions.binding(node, name).isPresent() || dataBound(node, name)))
                 continue;
             boolean everywhere = true;
@@ -540,13 +556,33 @@ final class InspectorPanel extends SessionPanel {
      */
     private Map<String, List<Inspector.PropertyView>> groups(Inspector.Inspection inspection) {
         Map<String, List<Inspector.PropertyView>> groups = new LinkedHashMap<>();
-        boolean background = BackgroundRows.supported(names(inspection));
-        boolean border = BorderRows.supported(names(inspection));
+        Set<String> names = names(inspection);
+        boolean background = BackgroundRows.supported(names);
+        boolean border = BorderRows.supported(names);
+        boolean text = names.contains("font");
+        boolean aliases = text && names.contains("color") && names.contains("textColor");
         String gridLayout = partPreview.parts().contains(StylePart.GRAPH_GRID) ? "Grid layout" : "Grid";
         for (Map.Entry<String, List<Inspector.PropertyView>> category : inspection.byCategory().entrySet()) {
             for (Inspector.PropertyView property : category.getValue()) {
                 // Имя виджета стоит в заголовке, а действия собраны в своей группе.
                 if (property.name().equals("id") || action(property)) continue;
+                if (text && TEXT_PROPERTIES.contains(property.name())) {
+                    if (property.name().startsWith("marquee") && !several()
+                            && !shown.attributeText("overflowMode", "").replace('-', '_').equalsIgnoreCase("marquee_on_hover"))
+                        continue;
+                    // У кнопок color — старое имя textColor. Сохраняем используемое в документе написание.
+                    if (aliases && property.name().equals(shown.property("color").isPresent()
+                            && shown.property("textColor").isEmpty() ? "textColor" : "color")) continue;
+                    String title = switch (property.name()) {
+                        case "fontSize" -> "Size";
+                        case "textColor" -> "Color";
+                        case "textBrush" -> "Brush";
+                        case "overflowMode" -> "Overflow";
+                        default -> property.displayName();
+                    };
+                    groups.computeIfAbsent(TYPOGRAPHY, ignored -> new ArrayList<>()).add(titled(property, title));
+                    continue;
+                }
                 String part = partPreview.group(property.name());
                 if (property.name().equals("focusRingVisible")) part = partPreview.group("focusRingColor");
                 String group = part != null ? part
@@ -927,6 +963,8 @@ final class InspectorPanel extends SessionPanel {
         });
         content.addChild(header);
         if (first != null) body.addChild(first);
+        if (category.equals(TYPOGRAPHY))
+            context().service(ContentBrowser.class).ifPresent(browser -> fontPreview(session, body, browser));
         Map<String, Inspector.PropertyView> byName = new LinkedHashMap<>();
         // При выборе фона по умолчанию редактор скрывает поля, но их источники остаются полезны.
         if (category.equals(BACKGROUND) && partPreview.available()) {
@@ -957,6 +995,48 @@ final class InspectorPanel extends SessionPanel {
         body.applyQueuedMutations();
         content.addChild(body);
         sections.put(category, List.of(header, body));
+    }
+
+    private void fontPreview(EditorSession session, VBox body, ContentBrowser browser) {
+        var line = propertyRow();
+        var sample = new Label("Aa Яя 0123");
+        sample.id("inspector.font.sample");
+        sample.wrap(false);
+        sample.layout(s -> s.width(10).minWidth(0).flexGrow(1).height(22));
+        sample.fontSize(14);
+        String id = shown.attributeText("font", "");
+        if (!id.isBlank() && !id.startsWith("{")) {
+            try {
+                var face = context().require(Project.class).font(id);
+                if (face == null) face = dev.sixik.unigui.api.text.Fonts.global().find(id);
+                if (face == null && session.previewWidget(shown) instanceof dev.sixik.unigui.api.text.FontTarget target)
+                    face = target.fontFace();
+                sample.fontFace(face);
+                if (face instanceof dev.sixik.unigui.impl.text.AwtFontFace awt
+                        && awt.source().canDisplayUpTo("АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя") >= 0) {
+                    sample.text("Aa 0123");
+                    var hint = EditorStyles.caption("Some Cyrillic letters are missing.").wrap(true);
+                    hint.id("inspector.font.coverage");
+                    hint.color(EditorStyles.WARNING_YELLOW);
+                    body.addChild(hint);
+                    searchable.put(hint, "typography font cyrillic");
+                }
+                if (face == null) sample.text("Missing font").color(EditorStyles.ERROR_RED);
+            } catch (IllegalArgumentException invalid) {
+                sample.text("Invalid font").color(EditorStyles.ERROR_RED);
+            }
+        }
+        line.addChild(sample);
+        var add = new ToolButton(EditorIcons.PLUS, "Import font", ToolButton.Variant.SOLID);
+        add.id("inspector.font.import");
+        add.onClick(event -> {
+            context().commands().run(DocumentEditor.OPEN_PANEL + UiEditor.CONTENT, context());
+            browser.show(PackFonts.FOLDER);
+        });
+        line.addChild(add);
+        line.applyQueuedMutations();
+        body.addChild(line);
+        searchable.put(line, "typography font import");
     }
 
     private boolean bound(Pair pair) {
@@ -1019,6 +1099,36 @@ final class InspectorPanel extends SessionPanel {
     }
 
     private void addRow(EditorSession session, Inspector.PropertyView property, VBox into) {
+        if (property.name().equals("text") && !several() && session.schema().type(shown.type())
+                .map(type -> TextRuns.supported(type.javaType())).orElse(false)) {
+            var node = shown;
+            var plain = RichTextDraft.plainProperty(node);
+            var rich = TextRuns.property(node);
+            if (rich != null || plain == null || plain.value() instanceof UiValue.Literal) {
+                String fallback = Objects.toString(property.styleValue(), "");
+                var button = new ToolButton(EditorIcons.STYLE, "Edit rich text", ToolButton.Variant.SOLID);
+                button.id("inspector.richText");
+                button.layout(s -> s.widthPercent(100));
+                if (rich != null) {
+                    try {
+                        var runs = TextRuns.parse(node, rich);
+                        String text = runs.text().replace('\n', ' ');
+                        var summary = StyleFields.hint(text.codePointCount(0, text.length()) <= 80
+                                ? text : text.substring(0, text.offsetByCodePoints(0, 80)) + "…");
+                        summary.id("inspector.richText.summary");
+                        into.addChild(summary);
+                        searchable.put(summary, "text rich text");
+                    } catch (IllegalArgumentException invalid) {
+                        button.text("Fix RichText in XAML");
+                        button.enabled(false);
+                    }
+                }
+                button.onClick(click -> RichTextEditor.open(context(), session, node, fallback, componentView));
+                into.addChild(button);
+                searchable.put(button, "text rich text font color");
+                if (rich != null) return;
+            }
+        }
         HBox row = propertyRow();
         row.addChild(rowLabel(property.displayName(), property.valueText() != null));
         boolean bindable = !several();
@@ -1121,7 +1231,7 @@ final class InspectorPanel extends SessionPanel {
         String bound = shown == null ? null : Promotions.binding(shown, property.name()).orElse(null);
         if (bound != null) return boundEditor(session, property, row, bound);
         boolean linkedResource = resourceReference(shown, property.name());
-        if (linkedResource || (partPreview.group(property.name()) != null || StateBackgroundRows.owner(property.name()) != null)
+        if (linkedResource || (property.name().equals("text") || partPreview.group(property.name()) != null || StateBackgroundRows.owner(property.name()) != null)
                 && dataBound(shown, property.name())) {
             // Значение приходит из модели. Изменение каналов RGBA не должно заменять привязку литералом.
             var link = new ToolButton(EditorIcons.CODE, property.valueText(), ToolButton.Variant.SOLID).alignStart();
@@ -1148,6 +1258,20 @@ final class InspectorPanel extends SessionPanel {
                 combo.silentSelectedIndex(0);
                 commit(session, property.name(), "");
             };
+        } else if (property.name().equals("font") && spec instanceof ValueEditing.Resource resource) {
+            var fonts = new LinkedHashSet<String>();
+            for (String id : resource.candidates()) if (PackFonts.supported(id)) fonts.add(id);
+            fonts.addAll(dev.sixik.unigui.impl.text.DefaultFontRegistry.global().faces().keySet());
+            if (property.set() && !property.valueText().startsWith("{")) fonts.add(property.valueText());
+            ComboBox combo = choice(session, property, List.copyOf(fonts));
+            combo.id("inspector.resource.font");
+            combos.put("font", combo);
+            DropController.attach(combo).accepts(DropActions.FONT_TYPE).onDrop(event -> {
+                if (event.payload().data() instanceof String id && fonts.contains(id))
+                    combo.selectedIndex(combo.items().indexOf(id));
+            });
+            editor = combo;
+            clear = () -> commit(session, "font", "");
         } else if (ValueEditing.assetOf(property.name(), spec).isPresent()) {
             AssetField asset = new AssetField(context(), "inspector.resource." + property.name(),
                     ValueEditing.assetOf(property.name(), spec).get(), property.valueText(),
@@ -1658,7 +1782,8 @@ final class InspectorPanel extends SessionPanel {
         }
         // Rebuild for choices that change the set of applicable controls. Keep text fields focused while typing.
         boolean layoutChoice = name.equals("position") || name.equals("viewMode");
-        if (layoutChoice || (BackgroundRows.structural(name) && combos.containsKey(name))
+        if (layoutChoice || name.equals("font") || name.equals("overflowMode")
+                || (BackgroundRows.structural(name) && combos.containsKey(name))
                 || name.equals(BackgroundRows.property(BackgroundRows.Type.SHADER))) rebuild();
         else refreshProblems();
     }

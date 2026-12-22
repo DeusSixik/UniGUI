@@ -68,6 +68,7 @@ public final class Project {
      */
     private final Map<String, String> savedFolderColors = new TreeMap<>();
     private final Map<String, byte[]> files = new TreeMap<>();
+    private final PackFonts fonts = new PackFonts(files::get);
     private final Map<String, EditorSession> sessions = new LinkedHashMap<>();
     private final List<Runnable> listeners = new ArrayList<>();
     private final java.util.ArrayDeque<Snapshot> undoStack = new java.util.ArrayDeque<>();
@@ -1921,6 +1922,11 @@ public final class Project {
                 .map(path -> path.substring(folder.length())).toList();
     }
 
+    /** Ищет шрифт предпросмотра в текущей версии проекта. */
+    public dev.sixik.unigui.api.text.FontFace font(String id) {
+        return fonts.find(manifest.id(), id);
+    }
+
     /**
      * Проверяет все документы проекта. Сначала проект ставится в рантайм, чтобы компоненты и структуры видели друг
      * друга, затем каждый документ проходит {@link DocumentValidator}.
@@ -1965,7 +1971,7 @@ public final class Project {
                 for (var diagnostic : result.diagnostics()) {
                     problems.add(new Problem(entry.path(), diagnostic.toString()));
                 }
-                if (result.diagnostics().isEmpty()) checkShaderParameters(entry, graphs, problems);
+                if (result.diagnostics().isEmpty()) checkWidgetResources(entry, graphs, problems);
             }
         } finally {
             installed.close();
@@ -1996,10 +2002,9 @@ public final class Project {
     }
 
     /**
-     * Значения {@code Shader.<имя>} у виджетов сверяются с параметрами графа: юниформа другого типа в игре молча
-     * не задастся.
+     * Проверяет ссылки на файлы шрифтов и параметры шейдеров виджетов.
      */
-    private void checkShaderParameters(Entry entry, Map<String, List<dev.sixik.unigui.xaml.shader.ShaderParameter>> graphs,
+    private void checkWidgetResources(Entry entry, Map<String, List<dev.sixik.unigui.xaml.shader.ShaderParameter>> graphs,
                                        List<Problem> problems) {
         UiNode root;
         try {
@@ -2012,6 +2017,19 @@ public final class Project {
         while (!nodes.isEmpty()) {
             UiNode node = nodes.poll();
             nodes.addAll(node.children());
+            var rich = TextRuns.property(node);
+            if (rich != null && rich.value() instanceof UiValue.Elements elements) {
+                for (var item : elements.content()) if (item instanceof UiNode run) nodes.add(run);
+            }
+            String fontId = node.attributeText("font", "").trim();
+            if (PackFonts.supported(fontId)) {
+                try {
+                    if (font(fontId) == null && dev.sixik.unigui.api.text.Fonts.global().find(fontId) == null)
+                        problems.add(new Problem(entry.path(), "Missing font '" + fontId + "' on " + node.type().local()));
+                } catch (IllegalArgumentException invalid) {
+                    problems.add(new Problem(entry.path(), invalid.getMessage()));
+                }
+            }
             String shader = node.attributeText("backgroundShader", "").trim();
             if (shader.isEmpty()) continue;
             List<dev.sixik.unigui.xaml.shader.ShaderParameter> declared = graphs.computeIfAbsent(shader, this::graphParameters);

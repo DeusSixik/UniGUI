@@ -19,6 +19,7 @@ import java.util.Locale;
  * @param brush     text fill brush, or {@code null} for regular solid paint/run color
  * @param tracking  extra spacing between glyphs in UI pixels
  * @param transform text transform applied before storing the run
+ * @param explicitSize сохранять ли размер фрагмента при наследовании стиля виджета
  */
 @AiDoc(
         summary = "Homogeneously styled contiguous substring within a RichText instance.",
@@ -27,7 +28,13 @@ import java.util.Locale;
         related = {"RichText", "RichTextSpan", "FontFace", "TextBrush"}
 )
 public record TextRun(String text, FontFace font, float pixelSize, ColorView color, TextBrush brush,
-                      float tracking, TextTransform transform) implements RichTextSpan {
+                      float tracking, TextTransform transform, boolean explicitSize) implements RichTextSpan {
+
+    /** Обычный фрагмент наследует размер текста при применении стиля виджета. */
+    public TextRun(String text, FontFace font, float pixelSize, ColorView color, TextBrush brush,
+                   float tracking, TextTransform transform) {
+        this(text, font, pixelSize, color, brush, tracking, transform, false);
+    }
     /**
      * Standard text size for plain widgets and fallback measurements.
      *
@@ -113,7 +120,7 @@ public record TextRun(String text, FontFace font, float pixelSize, ColorView col
      */
     public boolean hasSameStyle(TextRun other) {
         return other != null
-                && font == other.font
+                && font == other.font && explicitSize == other.explicitSize
                 && Float.compare(pixelSize, other.pixelSize) == 0
                 && Float.compare(tracking, other.tracking) == 0
                 && transform == other.transform
@@ -128,7 +135,7 @@ public record TextRun(String text, FontFace font, float pixelSize, ColorView col
     public TextRun withText(String text) {
         String normalized = text == null ? "" : text;
         if (normalized.equals(this.text)) return this;
-        return new TextRun(normalized, font, pixelSize, color, brush, tracking, transform);
+        return new TextRun(normalized, font, pixelSize, color, brush, tracking, transform, explicitSize);
     }
 
     /**
@@ -137,7 +144,7 @@ public record TextRun(String text, FontFace font, float pixelSize, ColorView col
      */
     public TextRun withFont(FontFace font) {
         if (font == this.font) return this;
-        return new TextRun(text, font, pixelSize, color, brush, tracking, transform);
+        return new TextRun(text, font, pixelSize, color, brush, tracking, transform, explicitSize);
     }
 
     /**
@@ -146,6 +153,6 @@ public record TextRun(String text, FontFace font, float pixelSize, ColorView col
      */
     public TextRun withPixelSize(float pixelSize) {
         if (Float.compare(pixelSize, this.pixelSize) == 0) return this;
-        return new TextRun(text, font, pixelSize, color, brush, tracking, transform);
+        return new TextRun(text, font, pixelSize, color, brush, tracking, transform, explicitSize);
     }
 }

@@ -19,6 +19,9 @@ import dev.sixik.unigui.api.render.shaders.ShaderHandle;
 import dev.sixik.unigui.api.render.shaders.ShaderUniforms;
 import dev.sixik.unigui.api.style.*;
 import dev.sixik.unigui.api.text.RichText;
+import dev.sixik.unigui.api.text.FontFace;
+import dev.sixik.unigui.api.text.FontTarget;
+import dev.sixik.unigui.api.text.TextRun;
 import dev.sixik.unigui.impl.widget.TextStyle;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.render.WidgetRole;
@@ -36,7 +39,7 @@ import java.util.Objects;
  *
  * @param <T> тип контрола для цепочек вызовов
  */
-public abstract class ButtonBase<T extends ButtonBase<T>> extends SurfaceWidget<T> {
+public abstract class ButtonBase<T extends ButtonBase<T>> extends SurfaceWidget<T> implements FontTarget {
     protected static final float DEFAULT_TEXT_PADDING_X = ControlMetrics.CONTROL_PADDING_X;
     protected static final float DEFAULT_HEIGHT = ControlMetrics.CONTROL_HEIGHT;
     protected static final float DEFAULT_TEXT_PADDING_Y = (DEFAULT_HEIGHT - TextEngine.LINE_HEIGHT) * 0.5f;
@@ -58,6 +61,8 @@ public abstract class ButtonBase<T extends ButtonBase<T>> extends SurfaceWidget<
     private RichText richText = RichText.plain("");
     private RichText styledRichText = richText;
     private RichText styledTextSource;
+    private FontFace fontFace;
+    private Float declaredSize;
     private final TextStyle textStyle = new TextStyle();
     private RichText fittedTextSource;
     private RichText fittedRichText;
@@ -192,6 +197,32 @@ public abstract class ButtonBase<T extends ButtonBase<T>> extends SurfaceWidget<
         return self();
     }
 
+    @Override
+    public FontFace fontFace() {
+        return fontFace;
+    }
+
+    @Override
+    public void fontFace(FontFace face) {
+        if (fontFace == face) return;
+        fontFace = face;
+        styledTextSource = null;
+        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
+    }
+
+    /** Размер подписи без временных переопределений темы. */
+    public float fontSize() {
+        return declaredSize == null ? TextRun.DEFAULT_PIXEL_SIZE : declaredSize;
+    }
+
+    @XamlProperty(value = "fontSize", category = "Appearance", defaultValue = "9", description = "Button label size in UI pixels.")
+    public T fontSize(float size) {
+        declaredSize = Float.isFinite(size) ? Math.max(1, size) : TextRun.DEFAULT_PIXEL_SIZE;
+        invalidateSurfaceStyle();
+        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
+        return self();
+    }
+
     public RichText richText() {
         return richText;
     }
@@ -295,6 +326,7 @@ public abstract class ButtonBase<T extends ButtonBase<T>> extends SurfaceWidget<
 
     @Override
     protected <S> S instanceStyleValue(StyleKey<S> key, WidgetState state) {
+        if (StyleKeys.TEXT_SIZE.equals(key)) return key.type().cast(declaredSize);
         if (StyleKeys.TEXT_COLOR.equals(key)) return key.type().cast(declaredTextColor);
         if (StyleKeys.FOCUS_RING_COLOR.equals(key)) return key.type().cast(focusRingColor.declared());
         return super.instanceStyleValue(key, state);
@@ -963,7 +995,8 @@ public abstract class ButtonBase<T extends ButtonBase<T>> extends SurfaceWidget<
         boolean metricsChanged = styleChanged && textStyle.resolve(this);
         if (metricsChanged || styledTextSource != richText) {
             styledTextSource = richText;
-            styledRichText = textStyle.apply(richText);
+            styledRichText = textStyle.apply(fontFace == null ? richText :
+                    richText.mapTextRuns(run -> run.font() == null ? run.withFont(fontFace) : run));
         }
     }
 

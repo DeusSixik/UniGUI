@@ -146,6 +146,8 @@ public final class Inspector {
             boolean style = property.owner() == null && property.name().namespace().isEmpty()
                     && property.name().local().equals("Style") && property.form() == UiProperty.Form.ATTRIBUTE;
             if (idAlias || style || property.name().local().equals("Resources")) continue;
+            if (property.name().local().equals(dev.sixik.unigui.xaml.TextRuns.MEMBER)
+                    && dev.sixik.unigui.xaml.TextRuns.supported(type.javaType()) && property.value() instanceof UiValue.Elements) continue;
             boolean known = property.owner() == null && property.name().namespace().isEmpty()
                     && described.contains(property.name().local());
             boolean slot = property.value() instanceof UiValue.Elements && described.contains(property.name().local());

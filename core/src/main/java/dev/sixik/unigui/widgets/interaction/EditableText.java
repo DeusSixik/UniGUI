@@ -25,7 +25,7 @@ import java.util.List;
  *
  * @param <T> конкретный тип поля
  */
-public abstract class EditableText<T extends EditableText<T>> extends SurfaceWidget<T> {
+public abstract class EditableText<T extends EditableText<T>> extends SurfaceWidget<T> implements FontTarget {
     protected final TextEditorModel editor = new TextEditorModel();
     protected final TextStyle textStyle = new TextStyle();
     private final StateColor textColor = new StateColor(this, 1, 1, 1, 1);
@@ -78,11 +78,29 @@ public abstract class EditableText<T extends EditableText<T>> extends SurfaceWid
     public boolean focused() { return focused; }
 
     public MutableColor textColor() { return textColor.value; }
+
+    /** Локальный цвет без подстановки значения из темы. */
+    public ColorView declaredTextColor() { return textColor.declared(); }
+
+    @XamlProperty(value = "textColor", category = "Appearance", defaultValue = "#FFFFFFFF", description = "Text color.")
+    public T declaredTextColor(ColorView color) {
+        textColor.declare(color);
+        return self();
+    }
     public MutableColor placeholderColor() { return placeholderColor.value; }
     public MutableColor caretColor() { return caretColor.value; }
     public MutableColor selectionColor() { return selectionColor.value; }
 
+    @Override
     public FontFace fontFace() { return font; }
+
+    @Override
+    public void fontFace(FontFace face) {
+        if (font == face) return;
+        font = face;
+        textMetricsChanged();
+        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
+    }
 
     /** Размер, заданный на экземпляре. Стили состояний не изменяют это значение. */
     public float fontSize() {
@@ -107,6 +125,7 @@ public abstract class EditableText<T extends EditableText<T>> extends SurfaceWid
 
     @Override
     protected <S> S instanceStyleValue(StyleKey<S> key, WidgetState state) {
+        if (key.equals(StyleKeys.TEXT_COLOR)) return key.type().cast(textColor.declared());
         if (key.equals(StyleKeys.TEXT_SIZE)) return key.type().cast(declaredSize);
         return super.instanceStyleValue(key, state);
     }

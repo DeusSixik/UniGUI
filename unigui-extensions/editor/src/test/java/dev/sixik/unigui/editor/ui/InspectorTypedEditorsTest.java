@@ -414,7 +414,8 @@ final class InspectorTypedEditorsTest {
         session.replaceText("<VBox><Checkbox text='Save' background='#FF9900' focusRingVisible='true'/></VBox>");
         session.select(label());
         assertNotNull(find("inspector.group.Indicator"));
-        assertNotNull(find("inspector.group.Label"));
+        assertNotNull(find("inspector.group.Typography"));
+        assertNotNull(find("inspector.color.textColor"));
         assertNotNull(find("inspector.group.FocusRing"));
         assertNotNull(find("inspector.background.type"));
         assertNotNull(find("inspector.source.background"));

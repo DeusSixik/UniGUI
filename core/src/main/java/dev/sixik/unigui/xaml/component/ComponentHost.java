@@ -135,7 +135,7 @@ public final class ComponentHost extends PanelWidget {
         // Экран мода в редакторе: самого мода нет, поэтому показываются образцы данных из его контракта.
         host.arguments = options.arguments() != null ? options.arguments()
                 : options.contract() == null ? samples(definition.contract()) : null;
-        host.build(new LoadContext(options.textureResolver(), options.commands(), options.print()));
+        host.build(new LoadContext(options.textureResolver(), options.commands(), options.print(), options.fontResolver()));
         XamlBindingSession session = new XamlBindingSession().onClose(() -> {
             host.instance.dispose();
             host.body.close();
@@ -323,6 +323,7 @@ public final class ComponentHost extends PanelWidget {
                     .replace("Raise", raiseExtension());
             LoadOptions options = base
                     .textureResolver(context.textures())
+                    .fontResolver(context.fontResolver())
                     .commands(commandsFor(context.commands()))
                     .extensions(extensions)
                     .print(context.print())

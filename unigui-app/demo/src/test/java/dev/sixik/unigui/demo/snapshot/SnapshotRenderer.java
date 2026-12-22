@@ -409,22 +409,28 @@ public final class SnapshotRenderer implements RenderBackend {
         float y = command.bounds().y();
         if (rich == null) {
             if (command.text() == null) return;
-            drawRun(command, command.text(), baseFont, TextRun.DEFAULT_PIXEL_SIZE, command.paint().color(), x, y);
+            drawRun(command, command.text(), face, TextRun.DEFAULT_PIXEL_SIZE, command.paint().color(), x,
+                    y + face.metrics(TextRun.DEFAULT_PIXEL_SIZE).ascent());
             return;
         }
+        // Как в игровом рендерере, фрагменты строки разделяют базовую линию, но имеют свои метрики.
+        float ascent = 0;
         for (TextRun run : rich.textRuns()) {
-            Font font = run.font() instanceof AwtFontFace awt ? awt.source() : baseFont;
+            FontFace current = run.font() == null ? face : run.font();
+            ascent = Math.max(ascent, current.metrics(run.pixelSize()).ascent());
+        }
+        for (TextRun run : rich.textRuns()) {
+            FontFace current = run.font() == null ? face : run.font();
             ColorView color = run.color() != null ? run.color() : command.paint().color();
-            x += drawRun(command, run.text(), font, run.pixelSize(), color, x, y);
+            x += drawRun(command, run.text(), current, run.pixelSize(), color, x, y + ascent);
         }
     }
 
-    private float drawRun(DrawCommand command, String text, Font font, float size, ColorView color, float x, float y) {
+    private float drawRun(DrawCommand command, String text, FontFace current, float size, ColorView color, float x, float baseline) {
         if (text == null || text.isEmpty()) return 0.0f;
         prepare(command, color);
+        Font font = current instanceof AwtFontFace awt ? awt.source() : baseFont;
         Font sized = font.deriveFont(size);
-        var metrics = graphics.getFontMetrics(sized);
-        float baseline = y + face.metrics(size).ascent();
         float cursor = x;
         // Логический шрифт сам подставляет глифы, которых нет в физическом: иконочные символы рисуются как в игре.
         Font fallback = new Font(Font.DIALOG, Font.PLAIN, 10).deriveFont(size);
@@ -435,7 +441,7 @@ public final class SnapshotRenderer implements RenderBackend {
             Font using = sized.canDisplay(codePoint) ? sized : fallback;
             graphics.setFont(using);
             graphics.drawString(glyph, cursor, baseline);
-            cursor += face.advance(codePoint, size);
+            cursor += current.advance(codePoint, size);
             i += count;
         }
         return cursor - x;

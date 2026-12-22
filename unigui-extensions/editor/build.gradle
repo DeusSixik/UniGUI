@@ -39,6 +39,12 @@ tasks.withType(Test).configureEach {
     useJUnitPlatform()
 }
 
+tasks.named('processTestResources') {
+    from(rootProject.file('unigui-app/demo/src/main/resources/assets')) {
+        include 'unigui/fonts/Cuprum-Bold.ttf', 'fonts/Neue Haas Grotesk Display Pro 55 Roman.otf'
+    }
+}
+
 tasks.withType(JavaCompile).configureEach {
     options.release = 17
     options.compilerArgs << '-parameters'

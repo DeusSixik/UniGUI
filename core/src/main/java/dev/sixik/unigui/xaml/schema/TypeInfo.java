@@ -2,6 +2,7 @@ package dev.sixik.unigui.xaml.schema;
 
 import dev.sixik.unigui.api.style.StylePart;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.api.text.FontTarget;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.xaml.UiName;
@@ -598,6 +599,16 @@ public final class TypeInfo<T extends Widget> {
                 }
             }
             if (scan) {
+                if (FontTarget.class.isAssignableFrom(javaType)) {
+                    // В документе и при проверке схемы достаточно идентификатора. Файл нужен только при загрузке.
+                    all.put("font", new PropertyInfo<T, String>("font", Converters.STRING,
+                            (widget, id, context) -> ((FontTarget) widget).fontFace(context.font(id)),
+                            widget -> {
+                                var face = ((FontTarget) widget).fontFace();
+                                return face == null ? null : face.id();
+                            }, null, Meta.category("Typography").kind(ValueKind.RESOURCE_ID)
+                            .description("Font file in fonts/ or a registered font ID.")));
+                }
                 for (PropertyInfo<Widget, ?> property : AnnotationScanner.scan(javaType)) {
                     putOverriding(all, property);
                 }

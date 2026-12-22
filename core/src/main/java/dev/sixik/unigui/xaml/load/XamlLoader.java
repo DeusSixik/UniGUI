@@ -180,7 +180,7 @@ public final class XamlLoader {
         /**
          * Не final: параметризованная команда подменяет реестр команд на слой с привязанными копиями.
          */
-        private LoadContext load = new LoadContext(options.textureResolver(), options.commands(), options.print());
+        private LoadContext load = new LoadContext(options.textureResolver(), options.commands(), options.print(), options.fontResolver());
         private XamlCommandRegistry commandLayer;
         private int boundCommands;
 
@@ -419,6 +419,19 @@ public final class XamlLoader {
                             + type.name().local() + ".");
                 }
                 if (member.equals("Resources")) continue;
+                if (member.equals(TextRuns.MEMBER) && TextRuns.supported(type.javaType())) {
+                    if (assigned == null) assigned = new HashSet<>();
+                    if (!assigned.add(member)) throw fail(property.location(), "Duplicate " + shown);
+                    try {
+                        var runs = TextRuns.parse(node, property);
+                        RunTarget.install(widget, runs, load, extensions, new ExtensionContext(scope, bindings, session, new Host(scope)));
+                        if (runs.runs().stream().anyMatch(run -> run.source() != null))
+                            XamlSources.record(widget, TextRuns.MEMBER, runs.elements());
+                    } catch (IllegalArgumentException error) {
+                        throw fail(property.location(), shown + ": " + error.getMessage(), error);
+                    }
+                    continue;
+                }
 
                 SlotInfo<T> slot = type.slot(member).orElse(null);
                 if (slot != null) {
@@ -754,7 +767,7 @@ public final class XamlLoader {
                         layer.register(name, load.commands().command(name).orElseThrow());
                     }
                     commandLayer = layer;
-                    load = new LoadContext(options.textureResolver(), layer, options.print());
+                    load = new LoadContext(options.textureResolver(), layer, options.print(), options.fontResolver());
                 }
                 String bound = command + "#" + (++boundCommands);
                 commandLayer.register(bound, (source, event) -> withParameter.execute(source, event, parameter));

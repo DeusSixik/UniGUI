@@ -71,6 +71,17 @@ class XamlAssistTest {
     // ------------------------------------------------------------------ разбор
 
     @Test
+    void richTextSuggestsRunsAndTheirAttributesOnlyInTextWidgets() {
+        assertTrue(labels("<Label><|").contains("Label.RichText"));
+        assertFalse(labels("<TextField><|").contains("TextField.RichText"));
+        assertFalse(labels("<Button text='Hi'><|").contains("Button.RichText"));
+        assertEquals(List.of("Run"), labels("<Label><Label.RichText><|"));
+        assertTrue(labels("<Button><Button.RichText><Run |").containsAll(List.of("color", "text", "font", "fontSize")));
+        var sources = labels(COMPONENT.formatted("<Label><Label.RichText><Run text='|'/></Label.RichText></Label>"));
+        assertTrue(sources.containsAll(List.of("{Param Title}", "{Param Open}", "{Binding }", "{Translate }", "{Icon }")), sources.toString());
+    }
+
+    @Test
     void unfinishedTagDoesNotSwallowTheRest() {
         XamlText text = XamlText.scan("<VBox>\n  <Button te\n  <Label text=\"a\"/>\n</VBox>");
         assertEquals(List.of("VBox", "Button", "Label"), text.elements().stream().map(XamlText.Element::name).toList());

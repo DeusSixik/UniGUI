@@ -271,7 +271,11 @@ public final class UiEditor {
         Assets assets = new Assets(project);
         assets.shareShaders();
         // Пак проекта ещё не собран, поэтому картинки для предпросмотра берутся прямо из его файлов.
-        LoadOptions options = previewOptions.textureResolver(assets.resolver(previewOptions.textureResolver()));
+        LoadOptions options = previewOptions.textureResolver(assets.resolver(previewOptions.textureResolver()))
+                .fontResolver(id -> {
+                    var face = project.font(id);
+                    return face == null && previewOptions.fontResolver() != null ? previewOptions.fontResolver().apply(id) : face;
+                });
         ContentBrowser content = new ContentBrowser(project, saveFolder, exportFor);
         EditorContext context = new EditorContext();
         // Панели ищут эти службы уже при создании.
@@ -314,6 +318,7 @@ public final class UiEditor {
      */
     private static DocumentEditor.Builder common(EditorContext context, String title, LoadOptions previewOptions,
                                                  EditorTheme theme, ComponentView view) {
+        context.provide(LoadOptions.class, previewOptions);
         var viewport = new ViewportPanel(previewOptions, view);
         DocumentEditor.Builder builder = DocumentEditor.builder(context)
                 .theme(theme)

@@ -38,7 +38,7 @@ public final class TextStyle {
     }
 
     public RichText apply(RichText source) {
-        return source.withTextStyle(size, tracking, transform);
+        return source.inheritTextStyle(size, tracking, transform);
     }
 
     public float pixelSize() {

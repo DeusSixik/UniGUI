@@ -28,6 +28,15 @@ final class SchemaEquivalenceTest {
      * Атрибуты, которых не было в прежнем реестре из-за неполной ручной регистрации; список проверен вручную.
      */
     private static final Set<String> NEWLY_EXPOSED = Set.of(
+            "NumberField.textColor", "PasswordField.textColor", "SearchField.textColor", "TextArea.textColor",
+            "TextField.textColor", "TextInput.textColor", "TimeSpanField.textColor", "CodeEditor.textColor", "XmlCodeEditor.textColor",
+            "Label.font", "Text.font", "TextBlock.font", "TextWidget.font",
+            "TextArea.font", "TextInput.font", "TextField.font", "SearchField.font", "PasswordField.font",
+            "NumberField.font", "TimeSpanField.font", "CodeEditor.font", "XmlCodeEditor.font",
+            "Button.font", "Button.fontSize", "Checkbox.font", "Checkbox.fontSize",
+            "IconButton.font", "IconButton.fontSize", "RadioButton.font", "RadioButton.fontSize",
+            "ToggleButton.font", "ToggleButton.fontSize", "ToggleSwitch.font", "ToggleSwitch.fontSize",
+            "ToggleToolButton.font", "ToggleToolButton.fontSize", "ToolButton.font", "ToolButton.fontSize",
             "ComboBox.arrowColor", "ComboBox.headerBackground", "ComboBox.headerTextColor",
             "ComboBox.optionBackground", "ComboBox.optionTextColor", "ComboBox.popupBackground",
             "TreeView.disabledTextColor", "TreeView.expanderColor", "TreeView.expanderShape",

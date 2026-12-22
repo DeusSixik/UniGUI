@@ -75,11 +75,13 @@ public final class AssetPack {
     public static final String SCREENS = "screens/";
     private final PackManifest manifest;
     private final Map<String, byte[]> files;
+    private final PackFonts fonts;
     private final Set<String> folders;
 
     private AssetPack(PackManifest manifest, Map<String, byte[]> files, Set<String> folders) {
         this.manifest = manifest;
         this.files = Collections.unmodifiableMap(files);
+        this.fonts = new PackFonts(this.files::get);
         this.folders = Collections.unmodifiableSet(folders);
     }
 
@@ -422,8 +424,13 @@ public final class AssetPack {
         }
         LoadOptions effective = options == null ? LoadOptions.DEFAULT : options;
         if (style != null && effective.resources() == ResourceScope.EMPTY) effective = effective.resources(style.resources());
-        return Xaml.loadScreen(files.get(path),
-                effective.textureResolver(textureResolver(decoder, effective.textureResolver())));
+        var fallback = effective.fontResolver();
+        return Xaml.loadScreen(files.get(path), effective
+                .textureResolver(textureResolver(decoder, effective.textureResolver()))
+                .fontResolver(id -> {
+                    var face = fonts.find(namespace(), id);
+                    return face == null && fallback != null ? fallback.apply(id) : face;
+                }));
     }
 
     /**
