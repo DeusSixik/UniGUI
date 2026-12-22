@@ -1,5 +1,6 @@
 package dev.sixik.unigui.api.render;
 
+import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.docs.AiDoc;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
@@ -26,6 +27,26 @@ import java.util.List;
         related = {"DrawVertex", "RibbonMesh", "DrawScope", "DrawCommand"}
 )
 public final class DrawMesh {
+    private record OpacityVariant(float opacity, DrawMesh mesh) {}
+    private volatile OpacityVariant faded;
+
+    /** При воспроизведении кэша вершинный цвет умножается на прозрачность предков. */
+    DrawMesh withOpacity(float opacity) {
+        OpacityVariant cached = faded;
+        if (cached != null && opacity == cached.opacity()) return cached.mesh();
+        var result = new DrawMesh(null);
+        result.vertices.ensureCapacity(vertices.size());
+        var tint = new MutableColor();
+        for (int i = 0; i < vertices.size(); i++) {
+            DrawVertex v = vertices.get(i);
+            var c = v.color();
+            tint.set(c.r(), c.g(), c.b(), c.a() * opacity);
+            result.vertices.add(new DrawVertex(v.x(), v.y(), v.u(), v.v(), tint));
+        }
+        faded = new OpacityVariant(opacity, result);
+        return result;
+    }
+
     private final ObjectArrayList<DrawVertex> vertices = new ObjectArrayList<>();
     private final List<DrawVertex> verticesView = Collections.unmodifiableList(vertices);
 

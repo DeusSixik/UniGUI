@@ -5,6 +5,7 @@ Accordion category=Navigation children=true
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -33,6 +34,7 @@ Accordion category=Navigation children=true
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -70,6 +72,7 @@ Accordion category=Navigation children=true
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @singleOpen:BOOLEAN default=true category=Behavior
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @spacing:NUMBER default=0 category=Layout
@@ -155,6 +158,7 @@ Box category=Containers children=true
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -183,6 +187,7 @@ Box category=Containers children=true
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -219,6 +224,7 @@ Box category=Containers children=true
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
@@ -240,6 +246,7 @@ Button category=Controls children=false
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -269,7 +276,9 @@ Button category=Controls children=false
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @focusRingColor:COLOR default= category=Appearance
   @focusRingVisible:BOOLEAN default=false category=Appearance
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -315,6 +324,7 @@ Button category=Controls children=false
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
@@ -332,6 +342,7 @@ Button category=Controls children=false
   @x:NUMBER default=0 category=Layout
   @y:NUMBER default=0 category=Layout
   @zIndex:NUMBER default=0 category=Layout
+  .Template single=true
 CachedSubtreeWidget category=Performance children=true
   @align:ENUM default=stretch category=Layout
   @alignContent:ENUM default=stretch category=Layout
@@ -462,6 +473,7 @@ Carousel category=Navigation children=true
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -490,6 +502,7 @@ Carousel category=Navigation children=true
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -528,6 +541,7 @@ Carousel category=Navigation children=true
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
   @selectedIndex:NUMBER default=0 category=Behavior
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @spacing:NUMBER default=0 category=Layout
   @style:STRING default= category=Common
@@ -619,6 +633,7 @@ Checkbox category=Controls children=false
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -652,7 +667,9 @@ Checkbox category=Controls children=false
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @focusRingColor:COLOR default= category=Appearance
   @focusRingVisible:BOOLEAN default=false category=Appearance
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -675,6 +692,7 @@ Checkbox category=Controls children=false
   @left:SIZE_VALUE default=auto category=Layout
   @margin:INSETS default=0 category=Layout
   @marginAuto:STRING default=none category=Layout
+  @markShape:ENUM default= category=Appearance
   @maxHeight:SIZE_VALUE default=auto category=Layout
   @maxWidth:SIZE_VALUE default=auto category=Layout
   @minHeight:SIZE_VALUE default=0 category=Layout
@@ -700,6 +718,7 @@ Checkbox category=Controls children=false
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @state:ENUM default=unchecked category=Behavior
   @style:STRING default= category=Common
@@ -731,6 +750,7 @@ CodeEditor category=Controls children=false
   @autoIndent:BOOLEAN default=true category=Behavior
   @autoValidate:BOOLEAN default=true category=Behavior
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -751,8 +771,13 @@ CodeEditor category=Controls children=false
   @borderVisible:BOOLEAN default=false category=Appearance
   @borderWidth:NUMBER default=1 category=Appearance
   @bottom:SIZE_VALUE default=auto category=Layout
+  @caretColor:COLOR default= category=Appearance
   @class:STRING default= category=Common
   @columnGap:NUMBER default=0 category=Layout
+  @completionBackground:COLOR default= category=Appearance
+  @completionDetailColor:COLOR default= category=Appearance
+  @completionMatchColor:COLOR default= category=Appearance
+  @completionTextColor:COLOR default= category=Appearance
   @cursorIndex:NUMBER default=0 category=Behavior
   @dirty:BOOLEAN default=false category=State
   @enabled:BOOLEAN default=true category=Behavior
@@ -762,6 +787,7 @@ CodeEditor category=Controls children=false
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
   @fontSize:NUMBER default=9 category=Appearance
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -771,6 +797,7 @@ CodeEditor category=Controls children=false
   @gridRowSpan:NUMBER default=1 category=Layout
   @gridTemplateColumns:STRING default= category=Layout
   @gridTemplateRows:STRING default= category=Layout
+  @gutterColor:COLOR default= category=Appearance
   @height:SIZE_VALUE default=auto category=Layout
   @horizontalAlignment:ENUM default=stretch category=Layout
   @id:STRING default= category=Common
@@ -781,6 +808,7 @@ CodeEditor category=Controls children=false
   @layoutTransitionsEnabled:BOOLEAN default=false category=Animation
   @left:SIZE_VALUE default=auto category=Layout
   @lineHeight:NUMBER default=0 category=Appearance
+  @lineNumberColor:COLOR default= category=Appearance
   @lineNumbers:BOOLEAN default=true category=Appearance
   @margin:INSETS default=0 category=Layout
   @marginAuto:STRING default=none category=Layout
@@ -799,6 +827,7 @@ CodeEditor category=Controls children=false
   @overlayTextures:STRING default= category=Assets
   @padding:INSETS default=0 category=Layout
   @placeholder:STRING default=Code... category=Content
+  @popupSelectionColor:COLOR default= category=Appearance
   @position:ENUM default=relative category=Layout
   @radius:NUMBER default=0 category=Appearance
   @readOnly:BOOLEAN default=false category=Behavior
@@ -811,6 +840,8 @@ CodeEditor category=Controls children=false
   @scrollStep:NUMBER default=16 category=Behavior
   @scrollX:NUMBER default=0 category=Behavior
   @scrollY:NUMBER default=0 category=Behavior
+  @selectionColor:COLOR default= category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
@@ -839,6 +870,7 @@ ColorPicker category=Controls children=false
   @argb:NUMBER default=-1 category=Appearance
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -868,6 +900,7 @@ ColorPicker category=Controls children=false
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -905,6 +938,7 @@ ColorPicker category=Controls children=false
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @spacing:NUMBER default=0 category=Layout
   @style:STRING default= category=Common
@@ -925,8 +959,10 @@ ComboBox category=Controls children=false
   @alignContent:ENUM default=stretch category=Layout
   @alignItems:ENUM default=stretch category=Layout
   @alignSelf:ENUM default=auto category=Layout
+  @arrowColor:COLOR default= category=Appearance
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -958,6 +994,7 @@ ComboBox category=Controls children=false
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -967,6 +1004,8 @@ ComboBox category=Controls children=false
   @gridRowSpan:NUMBER default=1 category=Layout
   @gridTemplateColumns:STRING default= category=Layout
   @gridTemplateRows:STRING default= category=Layout
+  @headerBackground:COLOR default= category=Appearance
+  @headerTextColor:COLOR default= category=Appearance
   @height:SIZE_VALUE default=auto category=Layout
   @horizontalAlignment:ENUM default=stretch category=Layout
   @id:STRING default= category=Common
@@ -984,10 +1023,12 @@ ComboBox category=Controls children=false
   @onSelectionChanged:BINDING_OR_ACTION default= category=Behavior
   @opacity:NUMBER default=1 category=Appearance
   @opened:BOOLEAN default=false category=Behavior
+  @optionBackground:COLOR default= category=Appearance
   @optionHoverBackground:COLOR default=#3D4759EB category=Appearance
   @optionHoverShader:RESOURCE_ID default= category=Assets
   @optionHoverTexture:RESOURCE_ID default= category=Assets
   @optionRowHeight:NUMBER default=18 category=Layout
+  @optionTextColor:COLOR default= category=Appearance
   @order:NUMBER default=0 category=Layout
   @orientation:ENUM default=vertical category=Layout
   @overflow:ENUM default=visible category=Layout
@@ -996,6 +1037,7 @@ ComboBox category=Controls children=false
   @overlayTextures:STRING default= category=Assets
   @padding:INSETS default=0 category=Layout
   @placeholder:STRING default=Select... category=Content
+  @popupBackground:COLOR default= category=Appearance
   @position:ENUM default=relative category=Layout
   @radius:NUMBER default=0 category=Appearance
   @right:SIZE_VALUE default=auto category=Layout
@@ -1005,6 +1047,7 @@ ComboBox category=Controls children=false
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
   @selectedIndex:NUMBER default=-1 category=Behavior
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @spacing:NUMBER default=0 category=Layout
   @style:STRING default= category=Common
@@ -1026,6 +1069,7 @@ ContextMenu category=Feedback children=true
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -1055,6 +1099,7 @@ ContextMenu category=Feedback children=true
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -1093,6 +1138,7 @@ ContextMenu category=Feedback children=true
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
   @selectedItem:NUMBER default=0 category=Behavior
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
@@ -1114,6 +1160,7 @@ DatePicker category=Controls children=false
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -1142,6 +1189,7 @@ DatePicker category=Controls children=false
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -1179,6 +1227,7 @@ DatePicker category=Controls children=false
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @spacing:NUMBER default=0 category=Layout
   @style:STRING default= category=Common
@@ -1202,6 +1251,7 @@ DockingRoot category=Containers children=true
   @allowFloatingOutsideHost:BOOLEAN default=false category=Behavior
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -1231,6 +1281,7 @@ DockingRoot category=Containers children=true
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
   @floatingWindowsRedockLocked:BOOLEAN default=false category=Behavior
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -1267,6 +1318,7 @@ DockingRoot category=Containers children=true
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @splitHandleStyle:ENUM default=block category=Appearance
   @splitHandleThickness:NUMBER default=5 category=Layout
@@ -1293,6 +1345,7 @@ DropDownBox category=Controls children=true
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -1324,6 +1377,7 @@ DropDownBox category=Controls children=true
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -1364,6 +1418,7 @@ DropDownBox category=Controls children=true
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @spacing:NUMBER default=0 category=Layout
   @style:STRING default= category=Common
@@ -1448,6 +1503,7 @@ ExpandablePanel category=Navigation children=true
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -1477,6 +1533,7 @@ ExpandablePanel category=Navigation children=true
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -1514,6 +1571,7 @@ ExpandablePanel category=Navigation children=true
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @spacing:NUMBER default=0 category=Layout
   @style:STRING default= category=Common
@@ -1664,6 +1722,7 @@ HBox category=Containers children=true
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -1692,6 +1751,7 @@ HBox category=Containers children=true
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -1729,6 +1789,7 @@ HBox category=Containers children=true
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @spacing:NUMBER default=0 category=Layout
   @style:STRING default= category=Common
@@ -1751,6 +1812,7 @@ IconButton category=Controls children=false
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -1784,6 +1846,7 @@ IconButton category=Controls children=false
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
   @focusRingVisible:BOOLEAN default=false category=Appearance
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -1831,6 +1894,7 @@ IconButton category=Controls children=false
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
@@ -1990,6 +2054,7 @@ Label category=Display children=false
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -2020,6 +2085,7 @@ Label category=Display children=false
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
   @fontSize:NUMBER default=9 category=Appearance
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -2059,6 +2125,7 @@ Label category=Display children=false
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
@@ -2160,6 +2227,7 @@ MenuBar category=Navigation children=false
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -2188,6 +2256,7 @@ MenuBar category=Navigation children=false
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -2225,6 +2294,7 @@ MenuBar category=Navigation children=false
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @spacing:NUMBER default=0 category=Layout
   @style:STRING default= category=Common
@@ -2239,6 +2309,94 @@ MenuBar category=Navigation children=false
   @x:NUMBER default=0 category=Layout
   @y:NUMBER default=0 category=Layout
   @zIndex:NUMBER default=0 category=Layout
+NodeGraph category=Data children=false
+  @align:ENUM default=stretch category=Layout
+  @alignContent:ENUM default=stretch category=Layout
+  @alignItems:ENUM default=stretch category=Layout
+  @alignSelf:ENUM default=auto category=Layout
+  @aspectRatio:NUMBER default= category=Layout
+  @bottom:SIZE_VALUE default=auto category=Layout
+  @bringToFrontOnSelect:BOOLEAN default=true category=Behavior
+  @canvasColor:COLOR default= category=Appearance
+  @class:STRING default= category=Common
+  @clippingEnabled:BOOLEAN default=true category=Behavior
+  @columnGap:NUMBER default=0 category=Layout
+  @consumeWheelWhileHovered:BOOLEAN default=true category=Behavior
+  @enabled:BOOLEAN default=true category=Behavior
+  @flexBasis:SIZE_VALUE default=auto category=Layout
+  @flexDirection:ENUM default=column category=Layout
+  @flexGrow:NUMBER default=0 category=Layout
+  @flexShrink:NUMBER default=0 category=Layout
+  @flexWrap:ENUM default=nowrap category=Layout
+  @gridAutoColumns:STRING default= category=Layout
+  @gridAutoFlow:ENUM default=row category=Layout
+  @gridAutoRows:STRING default= category=Layout
+  @gridColor:COLOR default= category=Appearance
+  @gridColumn:NUMBER default=0 category=Layout
+  @gridColumnSpan:NUMBER default=1 category=Layout
+  @gridRow:NUMBER default=0 category=Layout
+  @gridRowSpan:NUMBER default=1 category=Layout
+  @gridSize:NUMBER default=24 category=Appearance
+  @gridTemplateColumns:STRING default= category=Layout
+  @gridTemplateRows:STRING default= category=Layout
+  @height:SIZE_VALUE default=auto category=Layout
+  @horizontalAlignment:ENUM default=stretch category=Layout
+  @id:STRING default= category=Common
+  @itemContentPadding:NUMBER default=0 category=Layout
+  @itemDraggingEnabled:BOOLEAN default=true category=Behavior
+  @justifyContent:ENUM default=start category=Layout
+  @keyboardEditingEnabled:BOOLEAN default=true category=Behavior
+  @lassoSelectionEnabled:BOOLEAN default=true category=Behavior
+  @layoutTransitionsEnabled:BOOLEAN default=false category=Animation
+  @left:SIZE_VALUE default=auto category=Layout
+  @majorGridColor:COLOR default= category=Appearance
+  @margin:INSETS default=0 category=Layout
+  @marginAuto:STRING default=none category=Layout
+  @maxHeight:SIZE_VALUE default=auto category=Layout
+  @maxWidth:SIZE_VALUE default=auto category=Layout
+  @minHeight:SIZE_VALUE default=0 category=Layout
+  @minWidth:SIZE_VALUE default=0 category=Layout
+  @nodeBackground:COLOR default= category=Appearance
+  @nodeBorderColor:COLOR default= category=Appearance
+  @nodeShadowColor:COLOR default= category=Appearance
+  @opacity:NUMBER default=1 category=Appearance
+  @order:NUMBER default=0 category=Layout
+  @overflow:ENUM default=visible category=Layout
+  @overflowX:ENUM default=visible category=Layout
+  @overflowY:ENUM default=visible category=Layout
+  @padding:INSETS default=0 category=Layout
+  @panningEnabled:BOOLEAN default=true category=Behavior
+  @portColor:COLOR default= category=Appearance
+  @position:ENUM default=relative category=Layout
+  @preferredHeight:NUMBER default=200 category=Layout
+  @preferredWidth:NUMBER default=320 category=Layout
+  @resizeEnabled:BOOLEAN default=true category=Behavior
+  @right:SIZE_VALUE default=auto category=Layout
+  @rotation:NUMBER default=0 category=Appearance
+  @rowGap:NUMBER default=0 category=Layout
+  @scale:NUMBER default=1 category=Appearance
+  @scaleContentWithZoom:BOOLEAN default=true category=Behavior
+  @scaleX:NUMBER default=1 category=Appearance
+  @scaleY:NUMBER default=1 category=Appearance
+  @selectionBoxBorderColor:COLOR default= category=Appearance
+  @selectionBoxFillColor:COLOR default= category=Appearance
+  @selectionMode:ENUM default=single category=Behavior
+  @style:STRING default= category=Common
+  @styleClass:STRING default= category=Common
+  @top:SIZE_VALUE default=auto category=Layout
+  @transformOrigin:ENUM default=custom category=Appearance
+  @verticalAlignment:ENUM default=stretch category=Layout
+  @visibility:ENUM default=visible category=Behavior
+  @visible:BOOLEAN default=true category=Behavior
+  @wheelPanStep:NUMBER default=32 category=Behavior
+  @wheelPanningEnabled:BOOLEAN default=true category=Behavior
+  @width:SIZE_VALUE default=auto category=Layout
+  @wireColor:COLOR default= category=Appearance
+  @wireWidth:NUMBER default= category=Appearance
+  @x:NUMBER default=0 category=Layout
+  @y:NUMBER default=0 category=Layout
+  @zIndex:NUMBER default=0 category=Layout
+  @zoomEnabled:BOOLEAN default=true category=Behavior
 NotificationView category=Feedback children=false
   @align:ENUM default=stretch category=Layout
   @alignContent:ENUM default=stretch category=Layout
@@ -2246,6 +2404,7 @@ NotificationView category=Feedback children=false
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -2275,6 +2434,7 @@ NotificationView category=Feedback children=false
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -2314,6 +2474,7 @@ NotificationView category=Feedback children=false
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @spacing:NUMBER default=8 category=Layout
   @style:STRING default= category=Common
@@ -2336,6 +2497,7 @@ NumberField category=Controls children=false
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -2366,6 +2528,7 @@ NumberField category=Controls children=false
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
   @fontSize:NUMBER default=9 category=Appearance
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -2407,6 +2570,7 @@ NumberField category=Controls children=false
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @step:NUMBER default=1 category=Behavior
   @style:STRING default= category=Common
@@ -2683,6 +2847,7 @@ PasswordField category=Controls children=false
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -2713,6 +2878,7 @@ PasswordField category=Controls children=false
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
   @fontSize:NUMBER default=9 category=Appearance
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -2753,6 +2919,7 @@ PasswordField category=Controls children=false
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
@@ -2842,6 +3009,7 @@ Popup category=Feedback children=true
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -2871,6 +3039,7 @@ Popup category=Feedback children=true
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -2909,6 +3078,7 @@ Popup category=Feedback children=true
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
@@ -3048,6 +3218,7 @@ ProgressBar category=Controls children=false
   @themeEnabled:BOOLEAN default=true category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
   @trackColor:COLOR default= category=Appearance
+  @trackThickness:NUMBER default= category=Appearance
   @transformOrigin:ENUM default=custom category=Appearance
   @value:NUMBER default=0 category=Behavior
   @verticalAlignment:ENUM default=stretch category=Layout
@@ -3064,6 +3235,7 @@ RadioButton category=Controls children=false
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -3095,6 +3267,7 @@ RadioButton category=Controls children=false
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
   @focusRingVisible:BOOLEAN default=false category=Appearance
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -3143,6 +3316,7 @@ RadioButton category=Controls children=false
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
@@ -3241,6 +3415,7 @@ RichTextView category=Display children=false
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -3271,6 +3446,7 @@ RichTextView category=Display children=false
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
   @fontSize:NUMBER default=9 category=Appearance
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -3310,6 +3486,7 @@ RichTextView category=Display children=false
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
@@ -3465,8 +3642,10 @@ ScrollBar category=Controls children=false
   @themeEnabled:BOOLEAN default=true category=Appearance
   @thumbColor:COLOR default= category=Appearance
   @thumbHoverColor:COLOR default= category=Appearance
+  @thumbRadius:NUMBER default= category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
   @trackColor:COLOR default= category=Appearance
+  @trackThickness:NUMBER default= category=Appearance
   @transformOrigin:ENUM default=custom category=Appearance
   @value:NUMBER default=0 category=Behavior
   @verticalAlignment:ENUM default=stretch category=Layout
@@ -3556,6 +3735,7 @@ SearchField category=Controls children=false
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -3586,6 +3766,7 @@ SearchField category=Controls children=false
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
   @fontSize:NUMBER default=9 category=Appearance
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -3626,6 +3807,7 @@ SearchField category=Controls children=false
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
   @searchChangeDebounceSeconds:NUMBER default=0.25 category=Behavior
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
@@ -3900,8 +4082,11 @@ Slider category=Controls children=false
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
   @themeEnabled:BOOLEAN default=true category=Appearance
+  @thumbRadius:NUMBER default= category=Appearance
+  @thumbThickness:NUMBER default= category=Appearance
   @top:SIZE_VALUE default=auto category=Layout
   @trackColor:COLOR default= category=Appearance
+  @trackThickness:NUMBER default= category=Appearance
   @transformOrigin:ENUM default=custom category=Appearance
   @value:NUMBER default=0 category=Behavior
   @verticalAlignment:ENUM default=stretch category=Layout
@@ -3911,6 +4096,7 @@ Slider category=Controls children=false
   @x:NUMBER default=0 category=Layout
   @y:NUMBER default=0 category=Layout
   @zIndex:NUMBER default=0 category=Layout
+  .Template single=true
 Sparkline category=Widgets children=false
   @align:ENUM default=stretch category=Layout
   @alignContent:ENUM default=stretch category=Layout
@@ -4254,6 +4440,7 @@ TabControl category=Navigation children=true
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -4282,6 +4469,7 @@ TabControl category=Navigation children=true
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -4320,6 +4508,7 @@ TabControl category=Navigation children=true
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
   @selectedIndex:NUMBER default=-1 category=Behavior
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @spacing:NUMBER default=0 category=Layout
   @style:STRING default= category=Common
@@ -4342,6 +4531,7 @@ Text category=Display children=false
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -4372,6 +4562,7 @@ Text category=Display children=false
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
   @fontSize:NUMBER default=9 category=Appearance
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -4411,6 +4602,7 @@ Text category=Display children=false
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
@@ -4434,6 +4626,7 @@ TextArea category=Controls children=false
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -4464,6 +4657,7 @@ TextArea category=Controls children=false
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
   @fontSize:NUMBER default=9 category=Appearance
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -4508,6 +4702,7 @@ TextArea category=Controls children=false
   @scrollStep:NUMBER default=16 category=Behavior
   @scrollX:NUMBER default=0 category=Behavior
   @scrollY:NUMBER default=0 category=Behavior
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
@@ -4531,6 +4726,7 @@ TextBlock category=Display children=false
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -4561,6 +4757,7 @@ TextBlock category=Display children=false
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
   @fontSize:NUMBER default=9 category=Appearance
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -4600,6 +4797,7 @@ TextBlock category=Display children=false
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
@@ -4623,6 +4821,7 @@ TextField category=Widgets children=false
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -4653,6 +4852,7 @@ TextField category=Widgets children=false
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
   @fontSize:NUMBER default=9 category=Appearance
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -4692,6 +4892,7 @@ TextField category=Widgets children=false
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
@@ -4717,6 +4918,7 @@ TextInput category=Controls children=false
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -4747,6 +4949,7 @@ TextInput category=Controls children=false
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
   @fontSize:NUMBER default=9 category=Appearance
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -4786,6 +4989,7 @@ TextInput category=Controls children=false
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
@@ -4811,6 +5015,7 @@ TextWidget category=Display children=false
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -4841,6 +5046,7 @@ TextWidget category=Display children=false
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
   @fontSize:NUMBER default=9 category=Appearance
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -4880,6 +5086,7 @@ TextWidget category=Display children=false
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
@@ -4975,6 +5182,7 @@ TimeSpanField category=Controls children=false
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -5005,6 +5213,7 @@ TimeSpanField category=Controls children=false
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
   @fontSize:NUMBER default=9 category=Appearance
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -5044,6 +5253,7 @@ TimeSpanField category=Controls children=false
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
@@ -5070,6 +5280,7 @@ Toast category=Feedback children=false
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -5099,6 +5310,7 @@ Toast category=Feedback children=false
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -5136,6 +5348,7 @@ Toast category=Feedback children=false
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
@@ -5157,6 +5370,7 @@ ToggleButton category=Controls children=false
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -5188,7 +5402,9 @@ ToggleButton category=Controls children=false
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @focusRingColor:COLOR default= category=Appearance
   @focusRingVisible:BOOLEAN default=false category=Appearance
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -5235,6 +5451,7 @@ ToggleButton category=Controls children=false
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
@@ -5260,6 +5477,7 @@ ToggleSwitch category=Controls children=false
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -5292,6 +5510,7 @@ ToggleSwitch category=Controls children=false
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
   @focusRingVisible:BOOLEAN default=false category=Appearance
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -5340,6 +5559,7 @@ ToggleSwitch category=Controls children=false
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
@@ -5369,6 +5589,7 @@ ToggleToolButton category=Controls children=false
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -5402,6 +5623,7 @@ ToggleToolButton category=Controls children=false
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
   @focusRingVisible:BOOLEAN default=false category=Appearance
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -5449,6 +5671,7 @@ ToggleToolButton category=Controls children=false
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
@@ -5474,6 +5697,7 @@ ToolBar category=Controls children=true
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -5502,6 +5726,7 @@ ToolBar category=Controls children=true
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -5539,6 +5764,7 @@ ToolBar category=Controls children=true
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @spacing:NUMBER default=0 category=Layout
   @style:STRING default= category=Common
@@ -5561,6 +5787,7 @@ ToolButton category=Controls children=false
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -5594,6 +5821,7 @@ ToolButton category=Controls children=false
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
   @focusRingVisible:BOOLEAN default=false category=Appearance
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -5641,6 +5869,7 @@ ToolButton category=Controls children=false
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
@@ -5666,6 +5895,7 @@ Tooltip category=Feedback children=false
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -5694,6 +5924,7 @@ Tooltip category=Feedback children=false
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -5730,6 +5961,7 @@ Tooltip category=Feedback children=false
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
@@ -5751,6 +5983,7 @@ TreeList category=Navigation children=false
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -5779,6 +6012,7 @@ TreeList category=Navigation children=false
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -5819,6 +6053,7 @@ TreeList category=Navigation children=false
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @spacing:NUMBER default=0 category=Layout
   @style:STRING default= category=Common
@@ -5840,6 +6075,7 @@ TreeListPicker category=Controls children=false
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -5871,6 +6107,7 @@ TreeListPicker category=Controls children=false
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -5917,6 +6154,7 @@ TreeListPicker category=Controls children=false
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
   @selectedIndex:NUMBER default=-1 category=Behavior
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @spacing:NUMBER default=0 category=Layout
   @style:STRING default= category=Common
@@ -5938,6 +6176,7 @@ TreeView category=Navigation children=false
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -5960,12 +6199,16 @@ TreeView category=Navigation children=false
   @bottom:SIZE_VALUE default=auto category=Layout
   @class:STRING default= category=Common
   @columnGap:NUMBER default=0 category=Layout
+  @disabledTextColor:COLOR default= category=Appearance
   @enabled:BOOLEAN default=true category=Behavior
+  @expanderColor:COLOR default= category=Appearance
+  @expanderShape:ENUM default= category=Appearance
   @flexBasis:SIZE_VALUE default=auto category=Layout
   @flexDirection:ENUM default=column category=Layout
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -6002,10 +6245,17 @@ TreeView category=Navigation children=false
   @right:SIZE_VALUE default=auto category=Layout
   @rotation:NUMBER default=0 category=Appearance
   @rowGap:NUMBER default=0 category=Layout
+  @rowHoverColor:COLOR default= category=Appearance
+  @rowIconColor:COLOR default= category=Appearance
+  @rowRadius:NUMBER default= category=Appearance
+  @rowSelectedColor:COLOR default= category=Appearance
+  @rowTextColor:COLOR default= category=Appearance
   @rowTextHoverScrollSpeed:NUMBER default=24 category=Behavior
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @selectedTextColor:COLOR default= category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @spacing:NUMBER default=0 category=Layout
   @style:STRING default= category=Common
@@ -6027,6 +6277,7 @@ VBox category=Containers children=true
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -6055,6 +6306,7 @@ VBox category=Containers children=true
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -6092,6 +6344,7 @@ VBox category=Containers children=true
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @spacing:NUMBER default=0 category=Layout
   @style:STRING default= category=Common
@@ -6162,11 +6415,14 @@ VirtualListView category=Data children=false
   @position:ENUM default=relative category=Layout
   @right:SIZE_VALUE default=auto category=Layout
   @rotation:NUMBER default=0 category=Appearance
+  @rowBackground:COLOR default= category=Appearance
+  @rowFocusColor:COLOR default= category=Appearance
   @rowGap:NUMBER default=0 category=Layout
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
   @scrollStep:NUMBER default=16 category=Behavior
+  @selectionColor:COLOR default= category=Appearance
   @selectionMode:ENUM default=single category=Behavior
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
@@ -6186,8 +6442,12 @@ VirtualTableView category=Data children=false
   @alignContent:ENUM default=stretch category=Layout
   @alignItems:ENUM default=stretch category=Layout
   @alignSelf:ENUM default=auto category=Layout
+  @alternateRowBackground:COLOR default= category=Appearance
   @aspectRatio:NUMBER default= category=Layout
   @bottom:SIZE_VALUE default=auto category=Layout
+  @cellBackground:COLOR default= category=Appearance
+  @cellFocusColor:COLOR default= category=Appearance
+  @cellTextColor:COLOR default= category=Appearance
   @class:STRING default= category=Common
   @columnGap:NUMBER default=0 category=Layout
   @columnReorderEnabled:BOOLEAN default=true category=Behavior
@@ -6210,7 +6470,10 @@ VirtualTableView category=Data children=false
   @gridRowSpan:NUMBER default=1 category=Layout
   @gridTemplateColumns:STRING default= category=Layout
   @gridTemplateRows:STRING default= category=Layout
+  @headerBackground:COLOR default= category=Appearance
   @headerHeight:NUMBER default=18 category=Layout
+  @headerHoverColor:COLOR default= category=Appearance
+  @headerTextColor:COLOR default= category=Appearance
   @height:SIZE_VALUE default=auto category=Layout
   @horizontalAlignment:ENUM default=stretch category=Layout
   @id:STRING default= category=Common
@@ -6234,14 +6497,19 @@ VirtualTableView category=Data children=false
   @position:ENUM default=relative category=Layout
   @right:SIZE_VALUE default=auto category=Layout
   @rotation:NUMBER default=0 category=Appearance
+  @rowBackground:COLOR default= category=Appearance
   @rowCount:NUMBER default=0 category=Data
   @rowGap:NUMBER default=0 category=Layout
   @rowHeight:NUMBER default=18 category=Layout
+  @rowHoverColor:COLOR default= category=Appearance
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
   @scrollStep:NUMBER default=16 category=Behavior
+  @selectionColor:COLOR default= category=Appearance
   @selectionMode:ENUM default=single category=Behavior
+  @sortIndicatorColor:COLOR default= category=Appearance
+  @sortIndicatorShape:ENUM default= category=Appearance
   @sortingEnabled:BOOLEAN default=true category=Behavior
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
@@ -6261,6 +6529,7 @@ WindowWidget category=Feedback children=true
   @alignSelf:ENUM default=auto category=Layout
   @aspectRatio:NUMBER default= category=Layout
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -6302,6 +6571,7 @@ WindowWidget category=Feedback children=true
   @flexGrow:NUMBER default=0 category=Layout
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -6343,6 +6613,7 @@ WindowWidget category=Feedback children=true
   @scale:NUMBER default=1 category=Appearance
   @scaleX:NUMBER default=1 category=Appearance
   @scaleY:NUMBER default=1 category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common
@@ -6434,6 +6705,7 @@ XmlCodeEditor category=Controls children=false
   @autoIndent:BOOLEAN default=true category=Behavior
   @autoValidate:BOOLEAN default=true category=Behavior
   @background:COLOR default=#00000000 category=Appearance
+  @backgroundGradient:STRING default= category=Effects
   @backgroundKind:ENUM default= category=Appearance
   @backgroundShader:RESOURCE_ID default= category=Appearance
   @backgroundShaderOptions:STRING default= category=Shader
@@ -6454,8 +6726,13 @@ XmlCodeEditor category=Controls children=false
   @borderVisible:BOOLEAN default=false category=Appearance
   @borderWidth:NUMBER default=1 category=Appearance
   @bottom:SIZE_VALUE default=auto category=Layout
+  @caretColor:COLOR default= category=Appearance
   @class:STRING default= category=Common
   @columnGap:NUMBER default=0 category=Layout
+  @completionBackground:COLOR default= category=Appearance
+  @completionDetailColor:COLOR default= category=Appearance
+  @completionMatchColor:COLOR default= category=Appearance
+  @completionTextColor:COLOR default= category=Appearance
   @cursorIndex:NUMBER default=0 category=Behavior
   @dirty:BOOLEAN default=false category=State
   @enabled:BOOLEAN default=true category=Behavior
@@ -6465,6 +6742,7 @@ XmlCodeEditor category=Controls children=false
   @flexShrink:NUMBER default=0 category=Layout
   @flexWrap:ENUM default=nowrap category=Layout
   @fontSize:NUMBER default=9 category=Appearance
+  @glow:STRING default= category=Effects
   @gridAutoColumns:STRING default= category=Layout
   @gridAutoFlow:ENUM default=row category=Layout
   @gridAutoRows:STRING default= category=Layout
@@ -6474,6 +6752,7 @@ XmlCodeEditor category=Controls children=false
   @gridRowSpan:NUMBER default=1 category=Layout
   @gridTemplateColumns:STRING default= category=Layout
   @gridTemplateRows:STRING default= category=Layout
+  @gutterColor:COLOR default= category=Appearance
   @height:SIZE_VALUE default=auto category=Layout
   @horizontalAlignment:ENUM default=stretch category=Layout
   @id:STRING default= category=Common
@@ -6484,6 +6763,7 @@ XmlCodeEditor category=Controls children=false
   @layoutTransitionsEnabled:BOOLEAN default=false category=Animation
   @left:SIZE_VALUE default=auto category=Layout
   @lineHeight:NUMBER default=0 category=Appearance
+  @lineNumberColor:COLOR default= category=Appearance
   @lineNumbers:BOOLEAN default=true category=Appearance
   @margin:INSETS default=0 category=Layout
   @marginAuto:STRING default=none category=Layout
@@ -6502,6 +6782,7 @@ XmlCodeEditor category=Controls children=false
   @overlayTextures:STRING default= category=Assets
   @padding:INSETS default=0 category=Layout
   @placeholder:STRING default=Code... category=Content
+  @popupSelectionColor:COLOR default= category=Appearance
   @position:ENUM default=relative category=Layout
   @radius:NUMBER default=0 category=Appearance
   @readOnly:BOOLEAN default=false category=Behavior
@@ -6514,6 +6795,8 @@ XmlCodeEditor category=Controls children=false
   @scrollStep:NUMBER default=16 category=Behavior
   @scrollX:NUMBER default=0 category=Behavior
   @scrollY:NUMBER default=0 category=Behavior
+  @selectionColor:COLOR default= category=Appearance
+  @shadow:STRING default= category=Effects
   @sliceBorders:INSETS default=0 0 0 0 category=Assets
   @style:STRING default= category=Common
   @styleClass:STRING default= category=Common

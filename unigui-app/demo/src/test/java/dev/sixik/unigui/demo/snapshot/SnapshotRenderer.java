@@ -333,6 +333,7 @@ public final class SnapshotRenderer implements RenderBackend {
     private void mesh(DrawCommand command) {
         DrawMesh mesh = command.mesh();
         if (mesh == null) return;
+        if (linearGradient(command, mesh)) return;
         Object[] vertices = mesh.vertexElements();
         for (int i = 0; i + 2 < mesh.vertexCount(); i += 3) {
             DrawVertex a = (DrawVertex) vertices[i];
@@ -352,6 +353,36 @@ public final class SnapshotRenderer implements RenderBackend {
             graphics.setPaint(meshPaint != null ? meshPaint : plain);
             graphics.fill(triangle);
         }
+    }
+
+    /** У непрерывного градиента сглаживается только внешний контур, без швов между треугольниками. */
+    private boolean linearGradient(DrawCommand command, DrawMesh mesh) {
+        if (mesh.vertexCount() < 6 || mesh.vertexCount() % 6 != 0) return false;
+        var vertices = mesh.vertices();
+        var first = vertices.get(0);
+        var last = vertices.get(mesh.vertexCount() - 1);
+        boolean vertical = first.x() == last.x();
+        float length = vertical ? last.y() - first.y() : last.x() - first.x();
+        if (!(length > 0) || !vertical && first.y() != last.y()) return false;
+        ColorView a = first.color(), b = last.color();
+        if (awt(a).equals(awt(b))) return false;
+        Path2D.Float contour = new Path2D.Float();
+        for (int i = 0; i < mesh.vertexCount(); i++) {
+            var v = vertices.get(i);
+            float t = (vertical ? v.y() - first.y() : v.x() - first.x()) / length;
+            ColorView c = v.color();
+            if (t < 0 || t > 1 || Math.abs(c.r() - (a.r() + t * (b.r() - a.r()))) > 0.0001f
+                    || Math.abs(c.g() - (a.g() + t * (b.g() - a.g()))) > 0.0001f
+                    || Math.abs(c.b() - (a.b() + t * (b.b() - a.b()))) > 0.0001f
+                    || Math.abs(c.a() - (a.a() + t * (b.a() - a.a()))) > 0.0001f) return false;
+            if (i % 3 == 0) contour.moveTo(v.x(), v.y());
+            else contour.lineTo(v.x(), v.y());
+            if (i % 3 == 2) contour.closePath();
+        }
+        prepare(command, a);
+        graphics.setPaint(new java.awt.GradientPaint(first.x(), first.y(), awt(a), last.x(), last.y(), awt(b)));
+        graphics.fill(contour);
+        return true;
     }
 
     /** Линейный переход, если у ребра {@code ab} один цвет, а у вершины {@code c} другой. */

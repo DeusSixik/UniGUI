@@ -16,7 +16,9 @@ import dev.sixik.unigui.api.render.TextureHandle;
 import dev.sixik.unigui.api.render.shaders.ShaderDrawOptions;
 import dev.sixik.unigui.api.render.shaders.ShaderHandle;
 import dev.sixik.unigui.api.render.shaders.ShaderUniforms;
+import dev.sixik.unigui.api.style.StyleKey;
 import dev.sixik.unigui.api.style.StyleKeys;
+import dev.sixik.unigui.api.style.StylePart;
 import dev.sixik.unigui.api.style.WidgetState;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.utils.reactive.BindingData;
@@ -25,10 +27,11 @@ import dev.sixik.unigui.api.utils.reactive.IntegerSignal;
 import dev.sixik.unigui.api.utils.reactive.SignalSubscription;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.ControlMetrics;
 import dev.sixik.unigui.widgets.WidgetStyles;
 import dev.sixik.unigui.widgets.containers.Box;
-import dev.sixik.unigui.widgets.containers.LinearLayout;
+import dev.sixik.unigui.widgets.containers.CompositeControl;
 import dev.sixik.unigui.widgets.containers.ScrollView;
 import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.core.Orientation;
@@ -69,7 +72,7 @@ import java.util.Objects;
         code = "<key:combo.box.example.basic.code>",
         order = 10)
 @XamlWidget("ComboBox")
-public class ComboBox extends LinearLayout<ComboBox> {
+public class ComboBox extends CompositeControl<ComboBox> {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.COMBO_BOX;
 
     private static final float HEADER_HEIGHT = ControlMetrics.CONTROL_HEIGHT;
@@ -81,7 +84,7 @@ public class ComboBox extends LinearLayout<ComboBox> {
      */
     private static final float OPTION_SIDE_MARGIN = 4.0f;
 
-    private final Button headerButton = new Button();
+    private final Button headerButton = new ComboHeader();
     private final Box optionsHost = new ComboBoxOptionsHost();
     private final VBox optionsList = new VBox();
     private final ScrollView optionsScroll = new ScrollView(optionsList);
@@ -123,9 +126,12 @@ public class ComboBox extends LinearLayout<ComboBox> {
     private float optionRowHeight = OPTION_HEIGHT;
     private int maxVisibleOptions = DEFAULT_MAX_VISIBLE_OPTIONS;
     private boolean syncingPopup;
+    private boolean previewList;
+    private float savedScrollY;
+    private int previewOption = -1;
 
     public ComboBox() {
-        super(Orientation.VERTICAL);
+        super(Orientation.VERTICAL, StylePart.COMBO_BOX);
         optionHoverBackground.onChanged(() -> {
             customOptionHoverBackground = true;
             syncOptionHoverAppearance();
@@ -444,7 +450,7 @@ public class ComboBox extends LinearLayout<ComboBox> {
     }
 
     public OverlayLayer overlayLayer() {
-        return explicitOverlayLayer != null ? explicitOverlayLayer : findTopmostOverlayLayer();
+        return explicitOverlayLayer != null ? explicitOverlayLayer : OverlayLayer.topmost(this);
     }
 
     public ComboBox overlayLayer(OverlayLayer overlayLayer) {
@@ -723,6 +729,7 @@ public class ComboBox extends LinearLayout<ComboBox> {
             optionButtons.add(option);
             optionsList.addChild(option);
         }
+        if (customOptionHoverBackground) syncOptionHoverAppearance();
         optionsScroll.scrollTo(0.0f, 0.0f);
         syncDropDownSize();
     }
@@ -781,7 +788,7 @@ public class ComboBox extends LinearLayout<ComboBox> {
         }
         headerButton.chevronVisible(true);
         headerButton.richText(value);
-        headerButton.chevronUp(opened);
+        headerButton.chevronUp(opened || previewList);
     }
 
     private void addItemInternal(RichText item) {
@@ -792,7 +799,7 @@ public class ComboBox extends LinearLayout<ComboBox> {
 
     private void syncDropDownAttachment() {
         syncDropDownSize();
-        if (dropDownMode == DropDownMode.INLINE) {
+        if (dropDownMode == DropDownMode.INLINE || (previewList && overlayLayer() == null)) {
             detachFromOverlay();
             clearPopupContent();
             if (optionsHost.parent() != this) {
@@ -821,7 +828,9 @@ public class ComboBox extends LinearLayout<ComboBox> {
 
     private void syncDropDownVisibility() {
         syncDropDownSize();
-        if (dropDownMode == DropDownMode.OVERLAY) {
+        boolean overlay = dropDownMode == DropDownMode.OVERLAY && !(previewList && attachedOverlayLayer == null);
+        dropDownPopup.previewVisible(previewList && overlay && attachedOverlayLayer != null);
+        if (overlay) {
             optionsHost.visibility(attachedOverlayLayer != null ? Visibility.VISIBLE : Visibility.COLLAPSED);
             syncingPopup = true;
             try {
@@ -836,7 +845,7 @@ public class ComboBox extends LinearLayout<ComboBox> {
             } finally {
                 syncingPopup = false;
             }
-            optionsHost.visibility(opened ? Visibility.VISIBLE : Visibility.COLLAPSED);
+            optionsHost.visibility(opened || previewList ? Visibility.VISIBLE : Visibility.COLLAPSED);
         }
     }
 
@@ -921,24 +930,131 @@ public class ComboBox extends LinearLayout<ComboBox> {
         return 0.0f;
     }
 
-    private OverlayLayer findTopmostOverlayLayer() {
-        OverlayLayer result = null;
-        Widget current = this;
-        while (current != null) {
-            if (current instanceof OverlayLayer layer) {
-                result = layer;
-            }
-            current = current.parent();
-        }
-        return result;
-    }
-
     public enum DropDownMode {
         INLINE,
         OVERLAY
     }
 
-    private static final class ComboBoxOptionButton extends ToggleButton {
+    @Override
+    public int partCount(StylePart part) {
+        if (StylePart.COMBO_OPTION.equals(part)) return optionButtons.size();
+        return StylePart.COMBO_BOX.contains(part) ? 1 : 0;
+    }
+
+    @Override
+    public WidgetBase partWidget(StylePart part, int index) {
+        if (index < 0 || index >= partCount(part)) return null;
+        if (StylePart.COMBO_OPTION.equals(part)) return optionButtons.get(index);
+        if (StylePart.COMBO_POPUP.equals(part)) return optionsHost;
+        return headerButton;
+    }
+
+    @Override
+    public List<StyleSource> explainPart(StyleKey<?> key, WidgetBase child) {
+        WidgetState state = child.activeState();
+        if (StyleKeys.COMBO_OPTION_BACKGROUND.equals(key) && customOptionHoverBackground
+                && state.contains(WidgetState.HOVERED) && !state.contains(WidgetState.PRESSED)) {
+            return List.of(new StyleSource("Local optionHoverBackground", this, WidgetState.HOVERED, optionHoverBackground));
+        }
+        var owner = super.explainPart(key, child);
+        if (StyleKeys.COMBO_ARROW_COLOR.equals(key)) {
+            return owner.isEmpty() ? explainPart(StyleKeys.COMBO_HEADER_TEXT_COLOR, headerButton) : owner;
+        }
+        boolean text = StyleKeys.COMBO_HEADER_TEXT_COLOR.equals(key) || StyleKeys.COMBO_OPTION_TEXT_COLOR.equals(key);
+        var direct = child.explainStyle(text ? StyleKeys.TEXT_COLOR : StyleKeys.BACKGROUND_COLOR, state);
+        if (owner.isEmpty()) return direct;
+        // Дочерний контрол получает значение владельца через instanceStyleValue.
+        // Сохраняем собственные объявления кнопки и раскрываем источник переданного значения.
+        var result = new java.util.ArrayList<StyleSource>();
+        for (var source : direct) {
+            if ("Instance".equals(source.layer())) {
+                if (source.value() != owner.get(0).value()) result.add(source);
+                result.addAll(owner);
+            } else {
+                result.add(source);
+            }
+        }
+        return result;
+    }
+
+    private void previewList(boolean preview) {
+        if (previewList == preview) return;
+        if (preview) savedScrollY = optionsScroll.scrollY();
+        else {
+            previewOption = -1;
+            optionsScroll.scrollTo(optionsScroll.scrollX(), savedScrollY);
+        }
+        previewList = preview;
+        syncDropDownAttachment();
+        syncDropDownVisibility();
+        updateHeaderText();
+        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
+    }
+
+    private final class ComboHeader extends Button {
+        @Override
+        protected WidgetState styleState() {
+            WidgetState state = super.styleState();
+            return previewingState() || ComboBox.this.enabled() ? state : state.and(WidgetState.DISABLED);
+        }
+
+        @Override
+        protected String styleType() {
+            return Button.STYLE_TYPE;
+        }
+
+        @Override
+        protected ColorView chevronColor() {
+            return ComboBox.this.styleValue(StyleKeys.COMBO_ARROW_COLOR, styleState(), textColor());
+        }
+
+        @Override
+        protected <S> S instanceStyleValue(StyleKey<S> key, WidgetState state) {
+            S own = super.instanceStyleValue(key, state);
+            if (own != null) return own;
+            if (StyleKeys.BACKGROUND_COLOR.equals(key)) return key.type().cast(
+                    ComboBox.this.styleValue(StyleKeys.COMBO_HEADER_BACKGROUND, state, null));
+            if (StyleKeys.TEXT_COLOR.equals(key)) return key.type().cast(
+                    ComboBox.this.styleValue(StyleKeys.COMBO_HEADER_TEXT_COLOR, state, null));
+            return null;
+        }
+
+        @Override
+        public long currentRenderStyleVersion() {
+            return super.currentRenderStyleVersion() * 31 + ComboBox.this.currentRenderStyleVersion();
+        }
+    }
+
+    private final class ComboBoxOptionButton extends ToggleButton {
+        @Override
+        protected WidgetState styleState() {
+            WidgetState state = super.styleState();
+            return previewingState() || ComboBox.this.enabled() ? state : state.and(WidgetState.DISABLED);
+        }
+
+        @Override
+        public void previewStyleState(WidgetState state) {
+            super.previewStyleState(state);
+            previewOption = state == null ? -1 : optionButtons.indexOf(this);
+            previewList(state != null);
+        }
+
+        @Override
+        protected <S> S instanceStyleValue(StyleKey<S> key, WidgetState state) {
+            S own = super.instanceStyleValue(key, state);
+            if (own != null) return own;
+            if (StyleKeys.BACKGROUND_COLOR.equals(key)) return key.type().cast(
+                    ComboBox.this.styleValue(StyleKeys.COMBO_OPTION_BACKGROUND, state, null));
+            if (StyleKeys.TEXT_COLOR.equals(key)) return key.type().cast(
+                    ComboBox.this.styleValue(StyleKeys.COMBO_OPTION_TEXT_COLOR, state, null));
+            return null;
+        }
+
+        @Override
+        public long currentRenderStyleVersion() {
+            return super.currentRenderStyleVersion() * 31 + ComboBox.this.currentRenderStyleVersion();
+        }
+
         private ComboBoxOptionButton(RichText text) {
             super(text);
             addStyleClass(dev.sixik.unigui.api.style.StyleIds.Part.COMBO_BOX_OPTION);
@@ -956,7 +1072,51 @@ public class ComboBox extends LinearLayout<ComboBox> {
         }
     }
 
-    private static final class ComboBoxOptionsHost extends Box {
+    private final class ComboBoxOptionsHost extends Box implements StylePart.Preview {
+        private WidgetState preview;
+
+        @Override
+        public void previewStyleState(WidgetState state) {
+            if (state != null && !StylePart.COMBO_POPUP.states().contains(state)) {
+                throw new IllegalArgumentException("Unsupported Popup state " + state);
+            }
+            preview = state;
+            previewList(state != null);
+            invalidateStyleState();
+        }
+
+        @Override
+        protected WidgetState styleState() {
+            if (preview != null) return preview;
+            return ComboBox.this.enabled() ? super.styleState() : WidgetState.DISABLED;
+        }
+
+        @Override
+        protected <S> S instanceStyleValue(StyleKey<S> key, WidgetState state) {
+            S own = super.instanceStyleValue(key, state);
+            if (own != null || !StyleKeys.BACKGROUND_COLOR.equals(key)) return own;
+            return key.type().cast(ComboBox.this.styleValue(StyleKeys.COMBO_POPUP_BACKGROUND, state, null));
+        }
+
+        @Override
+        public long currentRenderStyleVersion() {
+            return super.currentRenderStyleVersion() * 31 + ComboBox.this.currentRenderStyleVersion();
+        }
+
+        @Override
+        public void arrange(RectView bounds) {
+            super.arrange(bounds);
+            if (previewOption < 0 || previewOption >= optionButtons.size()) return;
+            // Размер области прокрутки известен только после раскладки содержимого.
+            float top = previewOption * (optionRowHeight + optionsList.spacing());
+            float bottom = top + optionRowHeight;
+            float height = optionsScroll.layoutBounds().height();
+            float y = optionsScroll.scrollY();
+            if (height > 0 && (top < y || bottom > y + height)) {
+                optionsScroll.scrollTo(optionsScroll.scrollX(), top < y ? top : bottom - height);
+            }
+        }
+
         private ComboBoxOptionsHost() {
             applyComponentStyleDefaults(WidgetStyles.Selection.DROPDOWN_HOST);
         }

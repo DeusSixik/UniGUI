@@ -9,6 +9,8 @@ import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
 import dev.sixik.unigui.api.render.RenderContext;
+import dev.sixik.unigui.api.style.StyleKeys;
+import dev.sixik.unigui.api.style.WidgetState;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.impl.text.TextEngine;
 import dev.sixik.unigui.impl.widget.WidgetBase;
@@ -20,6 +22,7 @@ import java.util.function.IntConsumer;
  * Список подсказок: строки с выделенными буквами и пояснение к выбранной под ними.
  */
 final class CodeCompletionList extends WidgetBase {
+    static final int SAMPLE_SIZE = 3;
     private static final float MIN_WIDTH = 150.0f;
     private static final float MAX_WIDTH = 300.0f;
     private static final float MARKER = 4.0f;
@@ -35,11 +38,49 @@ final class CodeCompletionList extends WidgetBase {
     private int selected;
     private int first;
     private int pointed = -1;
+    private int savedFirst = -1;
     private float width = MIN_WIDTH;
 
     CodeCompletionList(CodeEditor editor, IntConsumer accept) {
         this.editor = editor;
         this.accept = accept;
+    }
+
+    /** Отдельный список для Designer. Не запрашивает подсказки у провайдера документа. */
+    static CodeCompletionList sample(CodeEditor editor) {
+        var list = new CodeCompletionList(editor, ignored -> {});
+        list.show(List.of(
+                CodeMatcher.match(new CompletionItem("content", "content", "property", 0, 0), "co"),
+                CodeMatcher.match(new CompletionItem("color", "color", "property", 0, 0), "co"),
+                CodeMatcher.match(new CompletionItem("columns", "columns", "property", 0, 0), "co")
+        ), 0, SAMPLE_SIZE);
+        return list;
+    }
+
+    void paintSample(DrawScope draw, float left, float top, float w, float h, float cursorX, float cursorY) {
+        if (w <= 0 || h <= 0) return;
+        float height = Math.min(h, visibleRows * CodePopup.ROW_HEIGHT);
+        float x = Math.max(left, Math.min(left + w - width, cursorX));
+        float y = Math.max(top, Math.min(top + h - height, cursorY));
+        commitLayoutBounds(x, y, Math.min(w, width), height);
+        draw.pushClip(x, y, layoutBounds().width(), height);
+        try {
+            ColorView fallback = editor.completionPopup().background();
+            draw.rectFilled(x, y, layoutBounds().width(), height, fallback);
+            paintContent(draw);
+        } finally {
+            draw.popClip();
+        }
+    }
+
+    WidgetState rowState(int index) {
+        WidgetState state = index == selected ? WidgetState.SELECTED : WidgetState.NORMAL;
+        return index == pointed ? state.and(WidgetState.HOVERED) : state;
+    }
+
+    @Override
+    public long currentRenderStyleVersion() {
+        return super.currentRenderStyleVersion() * 31 + editor.currentRenderStyleVersion();
     }
 
     static ColorView faded(ColorView color) {
@@ -51,6 +92,7 @@ final class CodeCompletionList extends WidgetBase {
     }
 
     void show(List<CodeMatcher.Match> matches, int selectedRow, int maxRows) {
+        savedFirst = -1;
         rows = matches;
         visibleRows = Math.min(maxRows, rows.size());
         first = 0;
@@ -63,6 +105,18 @@ final class CodeCompletionList extends WidgetBase {
         }
         width = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, TEXT_X + widest + CodePopup.PADDING + 3.0f));
         select(selectedRow);
+    }
+
+    /** Прокручивает список к образцу без смены выбранного варианта или описания. */
+    void previewRow(int index) {
+        if (savedFirst < 0) savedFirst = first;
+        first = Math.max(0, Math.min(Math.max(first, index - visibleRows + 1), index));
+    }
+
+    void restoreRows() {
+        if (savedFirst < 0) return;
+        first = savedFirst;
+        savedFirst = -1;
     }
 
     void select(int row) {
@@ -130,21 +184,27 @@ final class CodeCompletionList extends WidgetBase {
         for (int i = 0; i < visibleRows && first + i < rows.size(); i++) {
             int row = first + i;
             float y = bounds.y() + i * CodePopup.ROW_HEIGHT;
-            if (row == selected || row == pointed) {
-                ColorView color = editor.popupSelectionColor();
-                draw.roundedRect(bounds.x(), y, bounds.width(), CodePopup.ROW_HEIGHT, 2.0f,
-                        Paint.fill(row == selected ? color : faded(color)));
+            WidgetState state = editor.completionState(row);
+            boolean selectedRow = state.contains(WidgetState.SELECTED);
+            ColorView bg = editor.completionColor(StyleKeys.CODE_COMPLETION_BACKGROUND, state, null);
+            if (bg != null) draw.rectFilled(bounds.x(), y, bounds.width(), CodePopup.ROW_HEIGHT, bg);
+            if (selectedRow || state.contains(WidgetState.HOVERED)) {
+                ColorView color = editor.completionColor(StyleKeys.CODE_COMPLETION_SELECTION, state, null);
+                if (color == null) color = selectedRow ? editor.popupSelectionColor() : faded(editor.popupSelectionColor());
+                draw.roundedRectFilled(bounds.x(), y, bounds.width(), CodePopup.ROW_HEIGHT, 2.0f, color);
             }
+            ColorView labelColor = editor.completionColor(StyleKeys.CODE_COMPLETION_TEXT, state, editor.textColor());
+            ColorView detailColor = editor.completionColor(StyleKeys.CODE_COMPLETION_DETAIL, state, editor.lineNumberColor());
             CompletionItem item = rows.get(row).item();
-            ColorView marker = item.kind().isEmpty() ? editor.lineNumberColor() : editor.tokenColor(item.kind());
+            ColorView marker = item.kind().isEmpty() ? detailColor : editor.tokenColor(item.kind());
             draw.roundedRect(bounds.x() + CodePopup.PADDING, y + (CodePopup.ROW_HEIGHT - MARKER) * 0.5f, MARKER, MARKER,
                     1.0f, Paint.fill(marker));
             float x = bounds.x() + TEXT_X;
             float detail = item.detail().isEmpty() ? 0.0f
                     : Math.min(TextEngine.measureLineWidth(draw.context(), item.detail()), (right - x) * 0.5f);
-            CodePopup.text(draw, item.detail(), right - detail, y, detail, CodePopup.ROW_HEIGHT, editor.lineNumberColor());
-            CodePopup.text(draw, label(rows.get(row)), x, y, right - detail - (detail > 0.0f ? 4.0f : 0.0f) - x,
-                    CodePopup.ROW_HEIGHT, editor.textColor());
+            CodePopup.text(draw, item.detail(), right - detail, y, detail, CodePopup.ROW_HEIGHT, detailColor);
+            CodePopup.text(draw, label(rows.get(row), state, labelColor), x, y,
+                    right - detail - (detail > 0.0f ? 4.0f : 0.0f) - x, CodePopup.ROW_HEIGHT, labelColor);
         }
         if (scrollable) {
             float track = visibleRows * CodePopup.ROW_HEIGHT;
@@ -155,11 +215,15 @@ final class CodeCompletionList extends WidgetBase {
         }
         if (description.isEmpty()) return;
         float y = bounds.y() + visibleRows * CodePopup.ROW_HEIGHT;
-        draw.rect(bounds.x(), y + 2.0f, bounds.width(), 1.0f, Paint.fill(faded(editor.lineNumberColor(), 0.3f)));
+        WidgetState state = editor.completionState(selected);
+        ColorView background = editor.completionColor(StyleKeys.CODE_COMPLETION_BACKGROUND, state, null);
+        if (background != null) draw.rectFilled(bounds.x(), y, bounds.width(), descriptionHeight(), background);
+        ColorView detail = editor.completionColor(StyleKeys.CODE_COMPLETION_DETAIL, state, editor.lineNumberColor());
+        draw.rect(bounds.x(), y + 2.0f, bounds.width(), 1.0f, Paint.fill(faded(detail, 0.3f)));
         y += CodePopup.PADDING + 1.0f;
         for (RichText line : description) {
             CodePopup.text(draw, line, bounds.x() + CodePopup.PADDING, y, bounds.width() - CodePopup.PADDING * 2.0f,
-                    TextEngine.LINE_HEIGHT, editor.lineNumberColor());
+                    TextEngine.LINE_HEIGHT, detail);
             y += TextEngine.LINE_HEIGHT;
         }
     }
@@ -167,21 +231,21 @@ final class CodeCompletionList extends WidgetBase {
     /**
      * Подсвечивает совпавшие буквы; у подписи со своим оформлением оставляет его.
      */
-    private RichText label(CodeMatcher.Match match) {
+    private RichText label(CodeMatcher.Match match, WidgetState state, ColorView labelColor) {
         String text = match.item().labelPlainText();
         if (match.positions().length == 0 || match.item().label().runs().size() > 1) return match.item().label();
         RichText.Builder builder = RichText.builder();
-        ColorView accent = editor.infoColor();
+        ColorView accent = editor.completionColor(StyleKeys.CODE_COMPLETION_MATCH, state, editor.infoColor());
         int at = 0;
         for (int i = 0; i < match.positions().length; ) {
             int start = match.positions()[i];
             int end = start + 1;
             while (++i < match.positions().length && match.positions()[i] == end) end++;
-            if (start > at) builder.append(text.substring(at, start), part -> part.color(editor.textColor()));
+            if (start > at) builder.append(text.substring(at, start), part -> part.color(labelColor));
             builder.append(text.substring(start, end), part -> part.color(accent));
             at = end;
         }
-        if (at < text.length()) builder.append(text.substring(at), part -> part.color(editor.textColor()));
+        if (at < text.length()) builder.append(text.substring(at), part -> part.color(labelColor));
         return builder.build();
     }
 }

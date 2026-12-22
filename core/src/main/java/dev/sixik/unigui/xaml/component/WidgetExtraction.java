@@ -4,6 +4,7 @@ import dev.sixik.unigui.xaml.*;
 import dev.sixik.unigui.xaml.animation.AnimationDefinition;
 import dev.sixik.unigui.xaml.animation.AnimationEdits;
 import dev.sixik.unigui.xaml.edit.*;
+import dev.sixik.unigui.xaml.format.MarkupExtensions;
 import dev.sixik.unigui.xaml.format.XamlFormat;
 import dev.sixik.unigui.xaml.load.MarkupExtensionRegistry;
 import dev.sixik.unigui.xaml.load.StyleDef;
@@ -260,6 +261,14 @@ public final class WidgetExtraction {
                     if (item instanceof UiNode entry) key(entry).ifPresent(keys::add);
             }
         }
+        if (XamlNamespaces.isLanguage(at.type().namespace()) && Set.of("Color", "Size", "Resource").contains(at.type().local())
+                && MarkupExtensions.isExtension(at.text())) {
+            try {
+                if (MarkupExtensions.parse(at.text(), null) instanceof UiValue.Extension use) needResource(use, keys);
+            } catch (IllegalArgumentException invalid) {
+                obstacles.add(new Obstacle(invalid.getMessage(), null));
+            }
+        }
         for (UiProperty property : List.copyOf(at.properties())) {
             if (property.value() instanceof UiValue.Elements matchedElements4) {
                 boolean outer = template;
@@ -297,7 +306,7 @@ public final class WidgetExtraction {
                 return named(binding(use, at, property), "Param", value);
             }
             case "StaticResource" -> {
-                need(StyleDef.keyOf(use), keys);
+                needResource(use, keys);
                 return value;
             }
             default -> {
@@ -394,6 +403,11 @@ public final class WidgetExtraction {
     /**
      * Копирует ресурс ближайшего предка, если сам выносимый виджет его не объявляет.
      */
+    private void needResource(UiValue.Extension use, Set<String> keys) {
+        need(StyleDef.keyOf(use), keys);
+        if (use.named().get("Fallback") instanceof UiValue.Extension fallback) needResource(fallback, keys);
+    }
+
     private void need(String key, Set<String> keys) {
         if (key == null || keys.contains(key) || resources.containsKey(key)) return;
         for (UiNode at = node; at != null; at = Hierarchy.parentOf(session.document(), at).orElse(null)) {

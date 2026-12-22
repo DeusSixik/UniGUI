@@ -19,6 +19,7 @@ import dev.sixik.unigui.xaml.XamlProperty;
  */
 public abstract class TrackWidget<T extends TrackWidget<T>> extends WidgetBase {
     private final OverridableColor track;
+    private Float trackThickness;
     private boolean themeEnabled = true;
 
     protected TrackWidget(float r, float g, float b, float a) {
@@ -58,6 +59,18 @@ public abstract class TrackWidget<T extends TrackWidget<T>> extends WidgetBase {
         return new OverridableColor(new MutableColor(r, g, b, a), () -> invalidate(InvalidationFlags.VISUAL));
     }
 
+    /** Локальная толщина дорожки. Значение null оставляет выбор стилю. */
+    public Float trackThickness() {
+        return trackThickness;
+    }
+
+    /** Задаёт толщину дорожки без изменения размера контрола. */
+    public T trackThickness(Float value) {
+        trackThickness = value;
+        invalidate(InvalidationFlags.VISUAL);
+        return self();
+    }
+
     public MutableColor trackColor() {
         return track.value();
     }
@@ -68,6 +81,7 @@ public abstract class TrackWidget<T extends TrackWidget<T>> extends WidgetBase {
 
     @Override
     protected <S> S instanceStyleValue(StyleKey<S> key, WidgetState state) {
+        if (StyleKeys.TRACK_THICKNESS.equals(key)) return key.type().cast(trackThickness);
         if (StyleKeys.TRACK_COLOR.equals(key) && track.overridden()) return key.type().cast(track.value());
         return super.instanceStyleValue(key, state);
     }

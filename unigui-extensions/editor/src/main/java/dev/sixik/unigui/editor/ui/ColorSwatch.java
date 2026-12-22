@@ -5,6 +5,7 @@ import dev.sixik.unigui.editor.style.EditorStyles;
 import dev.sixik.unigui.widgets.interaction.ColorPicker;
 import dev.sixik.unigui.widgets.interaction.TextField;
 import dev.sixik.unigui.xaml.edit.ValueEditing;
+import dev.sixik.unigui.xaml.load.ResourceScope;
 
 /**
  * Образец цвета рядом с текстовым полем. Щелчок по образцу открывает палитру, а выбранный в ней цвет пишется в поле,
@@ -13,7 +14,8 @@ import dev.sixik.unigui.xaml.edit.ValueEditing;
 final class ColorSwatch {
     private final ColorPicker picker = new ColorPicker();
     private final TextField field;
-    private final ValueEditing.ColorValue fallback;
+    private ValueEditing.ColorValue fallback;
+    private ResourceScope resources;
     private boolean picking;
 
     /**
@@ -47,6 +49,11 @@ final class ColorSwatch {
         return picker;
     }
 
+    void fallback(ValueEditing.ColorValue value) {
+        fallback = value;
+        sync();
+    }
+
     private void pick() {
         int argb = picker.argb();
         picking = true; // палитра уже показывает этот цвет: обратная запись сбила бы оттенок от округления
@@ -57,9 +64,19 @@ final class ColorSwatch {
         }
     }
 
+    void resources(ResourceScope resources) {
+        this.resources = resources;
+        sync();
+    }
+
     private void sync() {
         if (picking) return;
-        ValueEditing.ColorValue color = field.text().isBlank() ? fallback : parse(field.text());
+        String text = field.text().trim();
+        if (resources != null && text.startsWith("{StaticResource ") && text.endsWith("}")) {
+            String key = text.substring("{StaticResource ".length(), text.length() - 1).trim();
+            text = resources.find(key).orElse("");
+        }
+        ValueEditing.ColorValue color = text.isBlank() ? fallback : parse(text);
         if (color != null) picker.rgba255(color.red(), color.green(), color.blue(), color.alpha());
         else picker.preview().background().set(EditorStyles.BG_INPUT); // привязка или недописанный цвет
     }

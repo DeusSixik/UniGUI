@@ -1,19 +1,32 @@
 package dev.sixik.unigui.widgets.interaction;
 
+import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.core.UIContext;
 import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.input.HitTestChildren;
 import dev.sixik.unigui.api.layout.Alignment;
 import dev.sixik.unigui.api.layout.EdgeInsets;
 import dev.sixik.unigui.api.layout.LayoutContext;
+import dev.sixik.unigui.api.math.ColorView;
+import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.*;
 import dev.sixik.unigui.api.style.*;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.widget.Visibility;
+import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.api.widget.visual.BackgroundKind;
+import dev.sixik.unigui.impl.layout.ZOrder;
 import dev.sixik.unigui.impl.text.TextEngine;
+import dev.sixik.unigui.impl.widget.ChildSlot;
 import dev.sixik.unigui.widgets.WidgetStyles;
 import dev.sixik.unigui.widgets.containers.SurfaceWidget;
+import dev.sixik.unigui.xaml.Xaml;
 import dev.sixik.unigui.xaml.XamlWidget;
+import dev.sixik.unigui.xaml.load.ButtonTemplate;
+import dev.sixik.unigui.xaml.load.XamlLoader;
+import dev.sixik.unigui.xaml.schema.Template;
+import java.util.List;
 
 /**
  * Интерактивная кнопка с композируемой поверхностью и текстовым контентом.
@@ -58,7 +71,7 @@ import dev.sixik.unigui.xaml.XamlWidget;
 @WikiLink(label = "HoldButton", target = "page:hold-button")
 @WikiLink(label = "ToggleButton", target = "page:toggle-button")
 @XamlWidget("Button")
-public class Button extends ButtonBase<Button> {
+public class Button extends ButtonBase<Button> implements StylePart.Preview, HitTestChildren {
     public static final String STYLE_TYPE = StyleIds.Widget.BUTTON;
     /**
      * Ширина слота trailing-шеврона: глиф 12px + отступ 12px от правого края.
@@ -69,6 +82,13 @@ public class Button extends ButtonBase<Button> {
      * Размер глифа шеврона в UI-пикселях.
      */
     public static final float CHEVRON_GLYPH_SIZE = 9.0f;
+    private Template template;
+    private ControlVisual visual;
+    private ButtonTemplate themeTemplate;
+    private XamlLoader templateLoader;
+    private String templateProblem;
+    private boolean templateClosed;
+    private float layoutScale = 1f;
     private boolean chevronVisible;
     private boolean chevronUp;
     private Alignment textAlignment =
@@ -170,22 +190,211 @@ public class Button extends ButtonBase<Button> {
         return this;
     }
 
+    /** Цвет стандартной стрелки. Составные контролы могут оформить её отдельно от текста. */
+    protected ColorView chevronColor() {
+        return textColor();
+    }
+
+    @Override
+    public void previewStyleState(WidgetState state) {
+        previewState(state, StylePart.INTERACTION_STATES);
+    }
+
+    /** Локальная декларация для XAML и BAML. Общий шаблон темы не сохраняется на экземпляре. */
+    public Template template() {
+        return template;
+    }
+
+    /** Устанавливает локальное оформление. При ошибке сохраняет последнее рабочее дерево. */
+    public Button template(Template next) {
+        if (getClass() != Button.class) throw new IllegalStateException("Only Button supports Button.Template.");
+        if (templateClosed) throw new IllegalStateException("Button template session is closed.");
+        if (template == next) return this;
+        if (next == null) {
+            template = null;
+            themeTemplate = null;
+            if (themeDefinition() == null) replaceVisual(null);
+            else refreshTemplate();
+        } else {
+            replaceVisual(new ControlVisual(this, next));
+            template = next;
+            themeTemplate = null;
+        }
+        return this;
+    }
+
+    /** Передаёт загрузчик экрана для разрешения текстур и привязок шаблона темы. */
+    public void templateLoader(XamlLoader loader) {
+        templateLoader = loader;
+    }
+
+    /** Причина отказа последнего шаблона темы либо null при успешной загрузке. */
+    public String templateProblem() {
+        return templateProblem;
+    }
+
+    private ButtonTemplate themeDefinition() {
+        return themeEnabled() && uiContext() != null && uiContext().theme() instanceof StylePack pack
+                ? pack.buttonTemplate() : null;
+    }
+
+    private void refreshTemplate() {
+        if (getClass() != Button.class || template != null || templateClosed) return;
+        var next = themeDefinition();
+        if (themeTemplate == next) return;
+        themeTemplate = next;
+        if (next == null) {
+            replaceVisual(null);
+            return;
+        }
+        // Вложенный составной виджет может создать служебную кнопку вне декларации.
+        for (Widget parent = parent(); parent != null; parent = parent.parent()) {
+            if (parent.getClass() == Button.class) {
+                if (visual != null) replaceVisual(null);
+                return;
+            }
+        }
+        try {
+            var loader = templateLoader != null ? templateLoader : new XamlLoader(Xaml.defaultSchema(), null);
+            replaceVisual(new ControlVisual(this, loader.buttonTemplate(next)));
+        } catch (RuntimeException failure) {
+            templateProblem = failure.getMessage();
+            System.getLogger(Button.class.getName()).log(System.Logger.Level.WARNING,
+                    "Button ''{0}'' rejected ControlTemplate: {1}", id(), templateProblem);
+        }
+    }
+
+    private void replaceVisual(ControlVisual next) {
+        if (next != null) {
+            try {
+                ChildSlot.attach(this, next.root);
+                next.arrange(layoutBounds(), layoutScale);
+            } catch (RuntimeException failure) {
+                ChildSlot.detach(next.root);
+                next.close();
+                throw failure;
+            }
+        }
+        ControlVisual previous = visual;
+        visual = next;
+        templateProblem = null;
+        if (previous != null) {
+            ChildSlot.detach(previous.root);
+            previous.close();
+        }
+        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
+    }
+
+    @Override
+    public List<Widget> children() {
+        return visual == null ? List.of() : visual.children;
+    }
+
+    /** События декоративного дерева получает кнопка. Составные наследники сохраняют обычный обход. */
+    @Override
+    public List<Widget> hitTestChildren(float x, float y) {
+        return visual == null ? ZOrder.paintOrder(children()) : List.of();
+    }
+
+    @Override
+    public void setUiContextInternal(UIContext context) {
+        super.setUiContextInternal(context);
+        if (visual != null) visual.root.setUiContextInternal(context);
+        refreshTemplate();
+    }
+
+    @Override
+    public Button text(String text) {
+        super.text(text);
+        if (visual != null) visual.update(this);
+        return this;
+    }
+
+    @Override
+    public Button richText(RichText text) {
+        super.richText(text);
+        if (visual != null) visual.update(this);
+        return this;
+    }
+
+    @Override
+    public Button enabled(boolean enabled) {
+        super.enabled(enabled);
+        if (visual != null) visual.update(this);
+        return this;
+    }
+
+    @Override
+    public void tick(FrameContext frame) {
+        super.tick(frame);
+        refreshTemplate();
+        if (visual != null) visual.root.tick(frame);
+    }
+
+    @Override
+    public void arrange(RectView bounds) {
+        super.arrange(bounds);
+        ControlVisual previous = visual;
+        refreshTemplate();
+        if (visual != null && visual == previous) {
+            visual.update(this);
+            visual.arrange(layoutBounds(), layoutScale);
+        }
+    }
+
+    @Override
+    protected boolean preparePaint(RenderContext context) {
+        if (!super.preparePaint(context)) return false;
+        refreshTemplate();
+        if (visual != null) visual.update(this);
+        return true;
+    }
+
+    /** Закрывает подписки и освобождает виджеты вместе с сессией экрана. */
+    public void closeTemplate() {
+        templateClosed = true;
+        templateLoader = null;
+        themeTemplate = null;
+        if (visual != null) replaceVisual(null);
+    }
+
+    @Override
+    public void dispose() {
+        closeTemplate();
+        super.dispose();
+    }
+
+    @Override
+    protected void paintSurface(DrawScope draw) {
+        if (visual == null) super.paintSurface(draw);
+    }
+
     @Override
     public void measure(LayoutContext context) {
         if (visibility() == Visibility.COLLAPSED) {
             setDesiredSize(0.0f, 0.0f);
             return;
         }
+        layoutScale = context.scale();
         applyTheme();
+        refreshTemplate();
         float textWidth = TextEngine.measureLineWidth(preparedLabel());
         float textHeight = intrinsicTextHeight();
         float trailingSlot = chevronVisible ? CHEVRON_SLOT_WIDTH : 0.0f;
         measurePaddedContent(context, textWidth + trailingSlot, textHeight);
+        if (visual != null) {
+            visual.update(this);
+            visual.root.measureCached(context);
+            var size = visual.root.desiredSize();
+            setDesiredSize(resolveDesiredSize(context, Math.max(size.width(), desiredSize().width()),
+                    Math.max(size.height(), desiredSize().height())));
+        }
     }
 
     @Override
     protected void paintContent(DrawScope draw) {
-        renderButtonText(draw);
+        if (visual == null) renderButtonText(draw);
+        else renderChildWithInheritedTransform(draw.context(), visual.root);
     }
 
     /**
@@ -260,7 +469,7 @@ public class Button extends ButtonBase<Button> {
         float centerY = y + padding.top() + (height - padding.vertical()) * 0.5f;
         float half = CHEVRON_GLYPH_SIZE * 0.5f - 1.0f;
         float rise = CHEVRON_GLYPH_SIZE * 0.25f;
-        Paint paint = Paint.stroke(textColor(), 1.25f);
+        Paint paint = Paint.stroke(chevronColor(), 1.25f);
         if (chevronUp) {
             draw.line(centerX - half, centerY + rise, centerX, centerY - rise, paint);
             draw.line(centerX, centerY - rise, centerX + half, centerY + rise, paint);

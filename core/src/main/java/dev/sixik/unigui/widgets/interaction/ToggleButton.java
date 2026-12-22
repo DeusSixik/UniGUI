@@ -8,6 +8,7 @@ import dev.sixik.unigui.api.style.StyleAnimationIds;
 import dev.sixik.unigui.api.style.StyleIds;
 import dev.sixik.unigui.api.style.StyleKey;
 import dev.sixik.unigui.api.style.StyleKeys;
+import dev.sixik.unigui.api.style.StylePart;
 import dev.sixik.unigui.api.style.WidgetState;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.utils.reactive.BindingData;
@@ -110,8 +111,14 @@ public class ToggleButton extends Button implements ToggleControl {
     }
 
     @Override
+    public void previewStyleState(WidgetState state) {
+        previewState(state, StylePart.TOGGLE_STATES);
+    }
+
+    @Override
     protected WidgetState styleState() {
         WidgetState state = super.styleState();
+        if (previewingState()) return state;
         if (checked) state = state.and(WidgetState.CHECKED);
         return state;
     }

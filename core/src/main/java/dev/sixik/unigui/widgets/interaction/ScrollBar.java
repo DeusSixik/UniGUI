@@ -264,7 +264,9 @@ public class ScrollBar extends RangeControl<ScrollBar> {
      * @return визуальная толщина в пикселях UI-пространства
      */
     public float visualThickness() {
-        return visualThickness;
+        if (!previewingState()) return visualThickness;
+        WidgetState state = styleState();
+        return resolvedThickness(state, thumbActive(state));
     }
 
     /**
@@ -400,7 +402,7 @@ public class ScrollBar extends RangeControl<ScrollBar> {
 
     @Override
     protected <S> S instanceStyleValue(StyleKey<S> key, WidgetState state) {
-        boolean active = state.contains(WidgetState.HOVERED) || state.contains(WidgetState.PRESSED);
+        boolean active = thumbActive(state);
         if (StyleKeys.THUMB_COLOR.equals(key)) {
             OverridableColor color = active ? thumbHoverColor : thumbColor;
             if (color.overridden()) return key.type().cast(color.value());
@@ -426,17 +428,26 @@ public class ScrollBar extends RangeControl<ScrollBar> {
      * значения. Layout не трогаем: анимируется только отрисовка.</p>
      */
     private void syncHoverVisuals() {
+        if (previewingState()) return;
         WidgetState state = styleState();
-        boolean active = state.contains(WidgetState.HOVERED) || state.contains(WidgetState.PRESSED);
-        Float configured = styleValue(StyleKeys.THUMB_THICKNESS, state, null);
-        float targetThickness = configured == null || !Float.isFinite(configured)
-                ? (active ? DEFAULT_HOVER_THICKNESS : DEFAULT_IDLE_THICKNESS)
-                : Math.max(1, configured);
+        boolean active = thumbActive(state);
+        float targetThickness = resolvedThickness(state, active);
         TransitionSpec transition = visualsInitialized ? hoverAnimation : TransitionSpec.INSTANT;
         visualsInitialized = true;
         animateParameterFrom(THICKNESS_ANIMATION_KEY, visualThickness, thicknessWriter, targetThickness, transition);
         ColorView target = styleValue(StyleKeys.THUMB_COLOR, state, active ? thumbHoverColor() : thumbColor());
         animateColor(renderThumbColor, target, transition);
+    }
+
+    private static boolean thumbActive(WidgetState state) {
+        return state.contains(WidgetState.HOVERED) || state.contains(WidgetState.PRESSED);
+    }
+
+    private float resolvedThickness(WidgetState state, boolean active) {
+        Float configured = styleValue(StyleKeys.THUMB_THICKNESS, state, null);
+        return configured == null || !Float.isFinite(configured)
+                ? (active ? DEFAULT_HOVER_THICKNESS : DEFAULT_IDLE_THICKNESS)
+                : Math.max(1, configured);
     }
 
     @Override
@@ -458,7 +469,10 @@ public class ScrollBar extends RangeControl<ScrollBar> {
 
     /** Current thumb color, including any in-flight transition. */
     public ColorView renderedThumbColor() {
-        return renderThumbColor;
+        if (!previewingState()) return renderThumbColor;
+        WidgetState state = styleState();
+        boolean active = thumbActive(state);
+        return styleValue(StyleKeys.THUMB_COLOR, state, active ? thumbHoverColor() : thumbColor());
     }
 
     @Override
@@ -471,7 +485,7 @@ public class ScrollBar extends RangeControl<ScrollBar> {
         boolean vertical = orientation == Orientation.VERTICAL;
         float cross = vertical ? width : height;
         float length = vertical ? height : width;
-        float thickness = Math.min(visualThickness, cross);
+        float thickness = Math.min(visualThickness(), cross);
         float track = trackThickness(cross, cross);
         Float styledRadius = styleValue(StyleKeys.THUMB_RADIUS, null);
         float radius = styledRadius == null || !Float.isFinite(styledRadius)
@@ -481,10 +495,10 @@ public class ScrollBar extends RangeControl<ScrollBar> {
         // Keep the outer edge fixed while the thumb expands inward.
         if (vertical) {
             draw.roundedRectFilled(x + width - track, y, track, height, track * 0.5f, renderedTrackColor());
-            draw.roundedRectFilled(x + width - thickness, y + offset, thickness, thumb, radius, renderThumbColor);
+            draw.roundedRectFilled(x + width - thickness, y + offset, thickness, thumb, radius, renderedThumbColor());
         } else {
             draw.roundedRectFilled(x, y + height - track, width, track, track * 0.5f, renderedTrackColor());
-            draw.roundedRectFilled(x + offset, y + height - thickness, thumb, thickness, radius, renderThumbColor);
+            draw.roundedRectFilled(x + offset, y + height - thickness, thumb, thickness, radius, renderedThumbColor());
         }
     }
 

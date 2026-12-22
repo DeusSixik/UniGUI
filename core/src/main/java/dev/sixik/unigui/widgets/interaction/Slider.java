@@ -1,30 +1,44 @@
 package dev.sixik.unigui.widgets.interaction;
 
+import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
+import dev.sixik.unigui.api.core.UIContext;
 import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.event.*;
+import dev.sixik.unigui.api.input.HitTestChildren;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
+import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.DrawScope;
+import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.style.Style;
 import dev.sixik.unigui.api.style.StyleAnimationIds;
 import dev.sixik.unigui.api.style.StyleIds;
 import dev.sixik.unigui.api.style.StyleKey;
 import dev.sixik.unigui.api.style.StyleKeys;
+import dev.sixik.unigui.api.style.StylePack;
 import dev.sixik.unigui.api.style.WidgetState;
 import dev.sixik.unigui.api.utils.reactive.BindingData;
 import dev.sixik.unigui.api.utils.reactive.BindingKeys;
 import dev.sixik.unigui.api.utils.reactive.FloatSignal;
 import dev.sixik.unigui.api.utils.reactive.SignalSubscription;
 import dev.sixik.unigui.api.widget.Visibility;
+import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.api.widget.render.WidgetRole;
+import dev.sixik.unigui.impl.widget.ChildSlot;
 import dev.sixik.unigui.widgets.WidgetStyles;
 import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.display.OverridableColor;
+import dev.sixik.unigui.xaml.Xaml;
 import dev.sixik.unigui.xaml.XamlProperty;
 import dev.sixik.unigui.xaml.XamlWidget;
+import dev.sixik.unigui.xaml.load.SliderTemplate;
+import dev.sixik.unigui.xaml.load.XamlLoader;
+import dev.sixik.unigui.xaml.schema.Template;
+
+import java.util.List;
 
 @AiDoc(
         summary = "Range slider control allowing continuous or stepped value adjustment with draggable thumb.",
@@ -53,13 +67,22 @@ import dev.sixik.unigui.xaml.XamlWidget;
         code = "<key:slider.example.basic.code>",
         order = 10)
 @XamlWidget("Slider")
-public class Slider extends RangeControl<Slider> {
+public class Slider extends RangeControl<Slider> implements HitTestChildren {
+    private Template template;
+    private SliderVisual visual;
+    private SliderTemplate themeTemplate;
+    private XamlLoader templateLoader;
+    private String templateProblem;
+    private boolean templateClosed;
+    private float layoutScale = 1f;
+
     public static final String STYLE_TYPE = StyleIds.Widget.SLIDER;
     public static final float DEFAULT_PREFERRED_WIDTH = 120.0f;
     public static final float DEFAULT_PREFERRED_HEIGHT = 18.0f;
     private static final float DEFAULT_KNOB_WIDTH = 8.0f;
     private final OverridableColor fillColor = partColor(0.25f, 0.78f, 1.0f, 1.0f);
     private final OverridableColor knobColor = partColor(0.95f, 0.95f, 0.95f, 1.0f);
+    private Float thumbThickness;
     private float preferredWidth = DEFAULT_PREFERRED_WIDTH;
     private float preferredHeight = DEFAULT_PREFERRED_HEIGHT;
     private float min;
@@ -126,6 +149,7 @@ public class Slider extends RangeControl<Slider> {
         this.min = min;
         this.max = max;
         value(value);
+        if (visual != null) visual.update(this);
         invalidate(InvalidationFlags.VISUAL);
         return this;
     }
@@ -156,6 +180,7 @@ public class Slider extends RangeControl<Slider> {
         if (this.step == next) return this;
         this.step = next;
         setValue(value, false);
+        if (visual != null) visual.update(this);
         return this;
     }
 
@@ -203,6 +228,18 @@ public class Slider extends RangeControl<Slider> {
             summary = "<key:slider.method.knob_color.summary>")
     public MutableColor knobColor() {
         return knobColor.value();
+    }
+
+    /** Локальная ширина бегунка вдоль оси ползунка. */
+    public Float thumbThickness() {
+        return thumbThickness;
+    }
+
+    /** Задаёт ширину бегунка. Значение null возвращает размер из стиля. */
+    public Slider thumbThickness(Float value) {
+        thumbThickness = value;
+        invalidate(InvalidationFlags.VISUAL);
+        return this;
     }
 
     @WikiMethod(
@@ -268,8 +305,152 @@ public class Slider extends RangeControl<Slider> {
         return super.createBinding(key, signal);
     }
 
+    /** Локальная декларация для XAML и BAML. Общий шаблон темы не сохраняется на экземпляре. */
+    public Template template() {
+        return template;
+    }
+
+    /** Устанавливает локальное оформление. При ошибке сохраняет последнее рабочее дерево. */
+    public Slider template(Template next) {
+        if (templateClosed) throw new IllegalStateException("Slider template session is closed.");
+        if (template == next) return this;
+        if (next == null) {
+            template = null;
+            themeTemplate = null;
+            if (themeDefinition() == null) replaceVisual(null);
+            else refreshTemplate();
+        } else {
+            replaceVisual(new SliderVisual(this, next));
+            template = next;
+            themeTemplate = null;
+        }
+        return this;
+    }
+
+    /** Передаёт загрузчик экрана для разрешения текстур и привязок шаблона темы. */
+    public void templateLoader(XamlLoader loader) {
+        templateLoader = loader;
+    }
+
+    /** Причина отказа последнего шаблона темы либо null при успешной загрузке. */
+    public String templateProblem() {
+        return templateProblem;
+    }
+
+    private SliderTemplate themeDefinition() {
+        return themeEnabled() && uiContext() != null && uiContext().theme() instanceof StylePack pack
+                ? pack.sliderTemplate() : null;
+    }
+
+    private void refreshTemplate() {
+        if (template != null || templateClosed) return;
+        var next = themeDefinition();
+        if (themeTemplate == next) return;
+        themeTemplate = next;
+        if (next == null) {
+            replaceVisual(null);
+            return;
+        }
+        try {
+            var loader = templateLoader != null ? templateLoader : new XamlLoader(Xaml.defaultSchema(), null);
+            replaceVisual(new SliderVisual(this, loader.sliderTemplate(next)));
+        } catch (RuntimeException failure) {
+            templateProblem = failure.getMessage();
+            System.getLogger(Slider.class.getName()).log(System.Logger.Level.WARNING,
+                    "Slider ''{0}'' rejected ControlTemplate: {1}", id(), templateProblem);
+        }
+    }
+
+    private void replaceVisual(SliderVisual next) {
+        if (next != null) {
+            try {
+                ChildSlot.attach(this, next.root);
+                next.arrange(layoutBounds(), layoutScale);
+                positionTemplate(next);
+            } catch (RuntimeException failure) {
+                ChildSlot.detach(next.root);
+                next.close();
+                throw failure;
+            }
+        }
+        SliderVisual previous = visual;
+        visual = next;
+        templateProblem = null;
+        cancelDrag();
+        if (previous != null) {
+            ChildSlot.detach(previous.root);
+            previous.close();
+        }
+        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
+    }
+
+    @Override
+    public List<Widget> children() {
+        return visual == null ? List.of() : visual.children;
+    }
+
+    /** Жест принадлежит ползунку даже над текстом и вложенными элементами бегунка. */
+    @Override
+    public List<Widget> hitTestChildren(float x, float y) {
+        return List.of();
+    }
+
+    @Override
+    public void setUiContextInternal(UIContext context) {
+        super.setUiContextInternal(context);
+        if (visual != null) visual.root.setUiContextInternal(context);
+        refreshTemplate();
+    }
+
+    @Override
+    public Slider enabled(boolean enabled) {
+        super.enabled(enabled);
+        if (visual != null) visual.update(this);
+        return this;
+    }
+
+    @Override
+    public void tick(FrameContext frame) {
+        super.tick(frame);
+        refreshTemplate();
+        if (visual != null) visual.root.tick(frame);
+    }
+
+    @Override
+    public void arrange(RectView bounds) {
+        super.arrange(bounds);
+        SliderVisual previous = visual;
+        refreshTemplate();
+        if (visual != null && visual == previous) {
+            visual.arrange(layoutBounds(), layoutScale);
+            positionTemplate(visual);
+        }
+    }
+
+    @Override
+    protected boolean preparePaint(RenderContext context) {
+        refreshTemplate();
+        if (visual != null) visual.update(this);
+        return true;
+    }
+
+    /** Закрывает подписки и освобождает виджеты вместе с сессией экрана. */
+    public void closeTemplate() {
+        templateClosed = true;
+        templateLoader = null;
+        themeTemplate = null;
+        if (visual != null) replaceVisual(null);
+    }
+
+    @Override
+    public void dispose() {
+        closeTemplate();
+        super.dispose();
+    }
+
     @Override
     public void measure(LayoutContext context) {
+        layoutScale = context.scale();
         if (visibility() == Visibility.COLLAPSED) {
             setDesiredSize(0.0f, 0.0f);
             return;
@@ -281,6 +462,7 @@ public class Slider extends RangeControl<Slider> {
     protected <S> S instanceStyleValue(StyleKey<S> key, WidgetState state) {
         if (StyleKeys.ACCENT_COLOR.equals(key) && fillColor.overridden()) return key.type().cast(fillColor());
         if (StyleKeys.THUMB_COLOR.equals(key) && knobColor.overridden()) return key.type().cast(knobColor());
+        if (StyleKeys.THUMB_THICKNESS.equals(key)) return key.type().cast(thumbThickness);
         return super.instanceStyleValue(key, state);
     }
 
@@ -309,6 +491,22 @@ public class Slider extends RangeControl<Slider> {
         return styleValue(StyleKeys.THUMB_COLOR, knobColor());
     }
 
+    float trackSize(float cross) {
+        return trackThickness(cross, clamp(cross * 0.25f, 2, 4));
+    }
+
+    float knobSize() {
+        Float thickness = styleValue(StyleKeys.THUMB_THICKNESS, null);
+        return thickness == null || !Float.isFinite(thickness) ? DEFAULT_KNOB_WIDTH : Math.max(1, thickness);
+    }
+
+    private void positionTemplate(SliderVisual target) {
+        boolean vertical = orientation == Orientation.VERTICAL;
+        var bounds = layoutBounds();
+        float length = (vertical ? bounds.height() : bounds.width()) * normalizedValue();
+        target.position(this, vertical, length);
+    }
+
     @Override
     protected void paintContent(DrawScope draw) {
         float x = layoutBounds().x();
@@ -316,13 +514,18 @@ public class Slider extends RangeControl<Slider> {
         float width = layoutBounds().width();
         float height = layoutBounds().height();
         if (width <= 0 || height <= 0) return;
+        if (visual != null) {
+            // Перетаскивание и анимация меняют значение между проходами layout.
+            positionTemplate(visual);
+            renderChildWithInheritedTransform(draw.context(), visual.root);
+            return;
+        }
         boolean vertical = orientation == Orientation.VERTICAL;
         float cross = vertical ? width : height;
-        float track = trackThickness(cross, clamp(cross * 0.25f, 2, 4));
+        float track = trackSize(cross);
         float inset = (cross - track) * 0.5f;
         float fill = (vertical ? height : width) * normalizedValue();
-        Float thickness = styleValue(StyleKeys.THUMB_THICKNESS, null);
-        float knob = thickness == null || !Float.isFinite(thickness) ? DEFAULT_KNOB_WIDTH : Math.max(1, thickness);
+        float knob = knobSize();
         Float rounding = styleValue(StyleKeys.THUMB_RADIUS, null);
         float radius = rounding == null || !Float.isFinite(rounding) ? 2 : Math.max(0, rounding);
         float pad = Math.min(2, Math.max(0, (cross - 1) * 0.5f));
@@ -388,6 +591,7 @@ public class Slider extends RangeControl<Slider> {
         if (this.value == normalized) return;
         float oldValue = this.value;
         this.value = normalized;
+        if (visual != null) visual.update(this);
         invalidate(InvalidationFlags.VISUAL);
         if (emitChange) {
             emit(new SliderValueChangedEvent(this, oldValue, this.value));

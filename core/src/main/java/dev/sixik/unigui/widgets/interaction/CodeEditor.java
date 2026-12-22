@@ -16,13 +16,18 @@ import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
+import dev.sixik.unigui.api.style.StyleKey;
 import dev.sixik.unigui.api.style.StyleKeys;
+import dev.sixik.unigui.api.style.StylePart;
+import dev.sixik.unigui.api.style.WidgetState;
 import dev.sixik.unigui.api.text.FontFace;
 import dev.sixik.unigui.api.text.RichText;
 import dev.sixik.unigui.api.text.TextRun;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.text.TextEngine;
 import dev.sixik.unigui.impl.widget.ChildSlot;
+import dev.sixik.unigui.widgets.IndexedParts;
+import dev.sixik.unigui.widgets.PartValues;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.feedback.Popup;
 import dev.sixik.unigui.xaml.XamlProperty;
@@ -63,7 +68,7 @@ import java.util.function.IntConsumer;
         code = "<key:code.editor.example.basic.code>",
         order = 10)
 @XamlWidget("CodeEditor")
-public class CodeEditor extends TextArea {
+public class CodeEditor extends TextArea implements IndexedParts.Preview {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.CODE_EDITOR;
     /**
      * Переключает строчный (или блочный) комментарий у выделенных строк. Ctrl+/.
@@ -124,16 +129,20 @@ public class CodeEditor extends TextArea {
     /**
      * Сворачивает все блоки. Ctrl+Alt+[.
      */
-    public static final String COMMAND_FOLD_ALL = "code.foldAll";    private final CodeCompletionList completionList = new CodeCompletionList(this, this::acceptRow);
+    public static final String COMMAND_FOLD_ALL = "code.foldAll";
+    private final CodeCompletionList completionList = new CodeCompletionList(this, this::acceptRow);
     /**
      * Разворачивает все блоки. Ctrl+Alt+].
      */
-    public static final String COMMAND_UNFOLD_ALL = "code.unfoldAll";    private final CodePopup completionPopup = new CodePopup(completionList);
+    public static final String COMMAND_UNFOLD_ALL = "code.unfoldAll";
+    private final CodePopup completionPopup = new CodePopup(completionList);
     /**
      * Задержка автопроверки по умолчанию после последней правки, мс.
      */
-    public static final int DEFAULT_VALIDATION_DELAY_MS = 300;    private final CodeHintView hintView = new CodeHintView(this, this::applyAction);
-    private static final float GUTTER_PADDING = 6.0f;    private final CodePopup hintPopup = new CodePopup(hintView);
+    public static final int DEFAULT_VALIDATION_DELAY_MS = 300;
+    private final CodeHintView hintView = new CodeHintView(this, this::applyAction);
+    private static final float GUTTER_PADDING = 6.0f;
+    private final CodePopup hintPopup = new CodePopup(hintView);
     private static final float GUTTER_MIN_WIDTH = 28.0f;
     private static final float GUTTER_MARK = 2.0f;
     private static final float DIAGNOSTIC_UNDERLINE_MIN_WIDTH = 4.0f;
@@ -163,13 +172,13 @@ public class CodeEditor extends TextArea {
      */
     private static final int BRACKET_SCAN_LIMIT = 20_000;
     private static final UniGuiLogger LOG = UniGuiRuntime.logger(CodeEditor.class);
-    private final MutableColor lineNumberColor = new MutableColor(0.50f, 0.56f, 0.66f, 0.95f);
-    private final MutableColor gutterColor = new MutableColor(0.02f, 0.025f, 0.035f, 0.70f);
+    private final StateColor lineNumberColor = new StateColor(this, 0.50f, 0.56f, 0.66f, 0.95f);
+    private final StateColor gutterColor = new StateColor(this, 0.02f, 0.025f, 0.035f, 0.70f);
     private final MutableColor diagnosticRowColor = new MutableColor(0.95f, 0.18f, 0.18f, 0.16f);
     private final MutableColor errorColor = new MutableColor(1.0f, 0.25f, 0.25f, 0.92f);
     private final MutableColor warningColor = new MutableColor(1.0f, 0.72f, 0.20f, 0.90f);
     private final MutableColor infoColor = new MutableColor(0.32f, 0.68f, 1.0f, 0.85f);
-    private final MutableColor popupSelectionColor = new MutableColor(0.11f, 0.24f, 0.34f, 0.96f);
+    private final StateColor popupSelectionColor = new StateColor(this, 0.11f, 0.24f, 0.34f, 0.96f);
     /**
      * Самое серьёзное замечание каждой строки: им красятся строка и отметка у номера.
      */
@@ -305,6 +314,14 @@ public class CodeEditor extends TextArea {
      */
     private boolean steppingOverFolds;
     private boolean gutterHovered;
+    private final PartValues partValues = new PartValues(StylePart.CODE_EDITOR);
+    private StylePart previewPart;
+    private WidgetState previewState;
+    private int previewIndex;
+    private float savedScrollY;
+    private boolean revealPreviewLine;
+    private CodeCompletionList previewCompletions;
+
     public CodeEditor() {
         initializeCodeEditor();
     }
@@ -312,6 +329,181 @@ public class CodeEditor extends TextArea {
         super(text);
         cleanText = text();
         initializeCodeEditor();
+    }
+
+    List<StylePart> editorParts() {
+        return StylePart.CODE_EDITOR;
+    }
+
+    private StateColor localColor(StyleKey<?> key) {
+        if (StyleKeys.CODE_GUTTER_COLOR.equals(key)) return gutterColor;
+        if (StyleKeys.CODE_LINE_NUMBER_COLOR.equals(key)) return lineNumberColor;
+        if (StyleKeys.CODE_SELECTION_COLOR.equals(key)) return selectionColor;
+        if (StyleKeys.CARET_COLOR.equals(key)) return caretColor;
+        if (StyleKeys.CODE_COMPLETION_SELECTION.equals(key)) return popupSelectionColor;
+        return null;
+    }
+
+    @Override
+    public <V> V partValue(StyleKey<V> key) {
+        StateColor local = localColor(key);
+        return local == null ? partValues.get(key) : key.type().cast(local.declared());
+    }
+
+    @Override
+    public <V> CodeEditor partValue(StyleKey<V> key, V value) {
+        StateColor local = localColor(key);
+        if (local == null) partValues.set(key, value);
+        else {
+            local.declare((ColorView) key.type().cast(value));
+            if (value == null) local.resolve(null);
+        }
+        invalidate(InvalidationFlags.VISUAL);
+        completionList.invalidate(InvalidationFlags.VISUAL);
+        return this;
+    }
+
+    @Override
+    protected <V> V instanceStyleValue(StyleKey<V> key, WidgetState state) {
+        V local = partValue(key);
+        return local != null ? local : super.instanceStyleValue(key, state);
+    }
+
+    @Override
+    public long currentRenderStyleVersion() {
+        long version = partValues.version(super.currentRenderStyleVersion());
+        version = version * 31 + lineNumberColor.revision();
+        version = version * 31 + gutterColor.revision();
+        version = version * 31 + selectionColor.revision();
+        version = version * 31 + caretColor.revision();
+        return version * 31 + popupSelectionColor.revision();
+    }
+
+    @Override
+    protected StyleSource explainStyleFallback(StyleKey<?> key, WidgetState state) {
+        if (key.equals(StyleKeys.CARET_COLOR)) {
+            var accent = styleValue(StyleKeys.ACCENT_COLOR, state, null);
+            if (accent != null) return new StyleSource("Accent", this, null, accent);
+        }
+        StateColor local = localColor(key);
+        if (local != null) {
+            ColorView color = local.value;
+            if (key.equals(StyleKeys.CODE_COMPLETION_SELECTION) && state.contains(WidgetState.HOVERED)
+                    && !state.contains(WidgetState.SELECTED)) color = CodeCompletionList.faded(color);
+            return new StyleSource("Default", this, null, color);
+        }
+        if (key.equals(StyleKeys.CODE_COMPLETION_BACKGROUND)) {
+            var sources = completionPopup().explainStyle(StyleKeys.BACKGROUND_COLOR, completionPopup().activeState());
+            if (!sources.isEmpty()) return sources.get(0);
+        }
+        if (key.equals(StyleKeys.CODE_COMPLETION_TEXT)) {
+            return new StyleSource("Editor text", this, null, styleValue(StyleKeys.TEXT_COLOR, textColor()));
+        }
+        if (key.equals(StyleKeys.CODE_COMPLETION_DETAIL)) return new StyleSource("Default", this, null, lineNumberColor());
+        if (key.equals(StyleKeys.CODE_COMPLETION_MATCH)) return new StyleSource("Default", this, null, infoColor());
+        return super.explainStyleFallback(key, state);
+    }
+
+    @Override
+    public int partCount(StylePart part) {
+        if (!editorParts().contains(part)) return 0;
+        return switch (part.name()) {
+            case "Gutter" -> lineNumbersVisible ? 1 : 0;
+            case "LineNumbers" -> lineNumbersVisible ? lineCount() : 0;
+            case "CompletionPopup" -> completionPopupOpened() ? activeCompletionItems.size() : CodeCompletionList.SAMPLE_SIZE;
+            default -> 1;
+        };
+    }
+
+    @Override
+    public void previewPart(StylePart part, int index, int column, WidgetState state) {
+        if (state == null) {
+            clearPartPreview();
+            return;
+        }
+        if (column != 0 || index < 0 || index >= partCount(part) || !part.states().contains(state)) {
+            throw new IllegalArgumentException("Invalid " + part.name() + " preview at " + index);
+        }
+        if (previewPart != part) clearPartPreview();
+        if (previewPart == null) savedScrollY = scrollY();
+        revealPreviewLine |= part.name().equals("LineNumbers") && (previewPart == null || previewIndex != index);
+        if (part.name().equals("CompletionPopup") && completionPopupOpened()) completionList.previewRow(index);
+        previewPart = part;
+        previewIndex = index;
+        previewState = state;
+        invalidate(InvalidationFlags.VISUAL);
+        completionList.invalidate(InvalidationFlags.VISUAL);
+    }
+
+    @Override
+    public void clearPartPreview() {
+        if (previewPart == null) return;
+        boolean restore = previews("LineNumbers");
+        if (previews("CompletionPopup")) completionList.restoreRows();
+        previewPart = null;
+        previewState = null;
+        revealPreviewLine = false;
+        if (restore && savedScrollY != scrollY()) scrollTo(scrollX(), savedScrollY);
+        invalidate(InvalidationFlags.VISUAL);
+        completionList.invalidate(InvalidationFlags.VISUAL);
+    }
+
+    @Override
+    public boolean previewingPart() {
+        return previewPart != null;
+    }
+
+    private boolean previews(String name) {
+        return previewPart != null && previewPart.name().equals(name);
+    }
+
+    private WidgetState editorState() {
+        WidgetState state = enabled() ? WidgetState.NORMAL : WidgetState.DISABLED;
+        return focused() ? state.and(WidgetState.FOCUSED) : state;
+    }
+
+    private int hoveredLine() {
+        if (!gutterHovered || pointerY < textViewportY() || pointerY >= textViewportY() + textViewportHeight()) return -1;
+        int row = (int) Math.floor((pointerY - textViewportY() + scrollY()) / Math.max(1, effectiveLineHeight()));
+        return row >= 0 && row < rowCount() ? lineOfRow(row) : -1;
+    }
+
+    private WidgetState lineState(int index, int cursorLine, int hoverLine) {
+        if (previews("LineNumbers") && index == previewIndex) return previewState;
+        WidgetState state = enabled() ? WidgetState.NORMAL : WidgetState.DISABLED;
+        if (index == cursorLine && focused()) state = state.and(WidgetState.FOCUSED);
+        return index == hoverLine ? state.and(WidgetState.HOVERED) : state;
+    }
+
+    private WidgetState gutterState() {
+        if (previews("Gutter")) return previewState;
+        return gutterHovered ? editorState().and(WidgetState.HOVERED) : editorState();
+    }
+
+    private WidgetState selectionState() {
+        if (previews("Selection")) return previewState;
+        return hasSelection() ? editorState().and(WidgetState.SELECTED) : editorState();
+    }
+
+    WidgetState completionState(int index) {
+        if (previews("CompletionPopup") && index == previewIndex) return previewState;
+        return completionPopupOpened() ? completionList.rowState(index) : WidgetState.NORMAL;
+    }
+
+    ColorView completionColor(StyleKey<ColorView> key, WidgetState state, ColorView fallback) {
+        return styleValue(key, state, fallback);
+    }
+
+    @Override
+    public WidgetState partState(StylePart part, int index, int column) {
+        return switch (part.name()) {
+            case "Gutter" -> gutterState();
+            case "LineNumbers" -> lineState(index, editorModel().lines().lineOf(cursorIndex()), hoveredLine());
+            case "Selection" -> selectionState();
+            case "Caret" -> previews("Caret") ? previewState : styleState();
+            case "CompletionPopup" -> completionState(index);
+            default -> throw new IllegalArgumentException("Unknown editor part " + part.name());
+        };
     }
 
     private static CodeTokenizer documentTokenizer(CodeLineTokenizer lineTokenizer) {
@@ -436,8 +628,6 @@ public class CodeEditor extends TextArea {
         currentLineColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         bracketMatchColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         onTextChanged(event -> updateDirty(event.newText()));
-        lineNumberColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
-        gutterColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         diagnosticRowColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         errorColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
         warningColor.onChanged(() -> invalidate(InvalidationFlags.VISUAL));
@@ -808,7 +998,7 @@ public class CodeEditor extends TextArea {
     }
 
     public OverlayLayer completionOverlayLayer() {
-        return explicitCompletionOverlayLayer == null ? findTopmostOverlayLayer() : explicitCompletionOverlayLayer;
+        return explicitCompletionOverlayLayer == null ? OverlayLayer.topmost(this) : explicitCompletionOverlayLayer;
     }
 
     public CodeEditor completionOverlayLayer(OverlayLayer overlayLayer) {
@@ -1064,7 +1254,7 @@ public class CodeEditor extends TextArea {
      * @return цвет выбранной строки в списке подсказок и исправлений
      */
     public MutableColor popupSelectionColor() {
-        return popupSelectionColor;
+        return popupSelectionColor.value;
     }
 
     /**
@@ -1333,6 +1523,7 @@ public class CodeEditor extends TextArea {
         super.handle(event);
         if (fromChild(event)) return;
         if (event instanceof PointerMovedEvent moved) {
+            if (gutterHovered && pointerY != moved.rootY()) invalidate(InvalidationFlags.VISUAL);
             setGutterHovered(lineNumbersVisible && moved.rootX() >= layoutBounds().x()
                     && moved.rootX() < layoutBounds().x() + leftTextPadding());
         } else if (event instanceof PointerExitedEvent) {
@@ -1460,6 +1651,7 @@ public class CodeEditor extends TextArea {
 
     @Override
     public void dispose() {
+        if (previewCompletions != null) previewCompletions.dispose();
         barSlot.set(null);
         if (searchBar != null) searchBar.root().dispose();
         if (goToBar != null) goToBar.root().dispose();
@@ -1957,10 +2149,10 @@ public class CodeEditor extends TextArea {
         invalidate(InvalidationFlags.VISUAL);
     }
 
-    private void renderFoldArrow(DrawScope draw, float x, float y, boolean folded) {
+    private void renderFoldArrow(DrawScope draw, float x, float y, boolean folded, ColorView color) {
         float cx = x + FOLD_COLUMN * 0.5f;
         float cy = y + effectiveLineHeight() * 0.5f;
-        Paint paint = Paint.stroke(lineNumberColor, 1.0f);
+        Paint paint = Paint.stroke(color, 1.0f);
         if (folded) {
             draw.line(cx - 1.5f, cy - 3.0f, cx + 1.5f, cy, paint);
             draw.line(cx + 1.5f, cy, cx - 1.5f, cy + 3.0f, paint);
@@ -1985,7 +2177,7 @@ public class CodeEditor extends TextArea {
                 float x = foldMarkerX(line);
                 float y = lineY(line + 1);
                 draw.roundedRectFilled(x, y + 1.0f, width, lineHeight - 2.0f, 2.0f, foldMarkerColor);
-                draw.text(RichText.plain("..."), x + 3.0f, y, width - 6.0f, lineHeight, Paint.fill(lineNumberColor));
+                draw.text(RichText.plain("..."), x + 3.0f, y, width - 6.0f, lineHeight, Paint.fill(lineNumberColor()));
             }
         } finally {
             draw.popClip();
@@ -2336,11 +2528,11 @@ public class CodeEditor extends TextArea {
     }
 
     public MutableColor lineNumberColor() {
-        return lineNumberColor;
+        return lineNumberColor.value;
     }
 
     public MutableColor gutterColor() {
-        return gutterColor;
+        return gutterColor.value;
     }
 
     public MutableColor diagnosticRowColor() {
@@ -2894,16 +3086,58 @@ public class CodeEditor extends TextArea {
 
     @Override
     protected void paintContent(DrawScope draw) {
+        if (previewPart != null && previewIndex >= partCount(previewPart)) clearPartPreview();
         updateCompletionAnchorIfOpen();
         if (hintPopup.opened()) updateHintAnchor();
         super.paintContent(draw);
+        if (previews("CompletionPopup") && !completionPopupOpened()) {
+            if (previewCompletions == null) previewCompletions = CodeCompletionList.sample(this);
+            previewCompletions.paintSample(draw, textViewportX(), textViewportY(), textViewportWidth(),
+                    textViewportHeight(), textIndexX(cursorIndex()), textIndexY(cursorIndex()) + effectiveLineHeight());
+        }
         if (barSlot.get() == null) return;
         RectView b = layoutBounds();
         draw.rect(b.x(), b.y(), b.width(), openBarHeight(), Paint.fill(searchPanelColor));
     }
 
     @Override
+    protected ColorView visibleCaretColor() {
+        if (!previews("Caret")) return super.visibleCaretColor();
+        return styleValue(StyleKeys.CARET_COLOR, previewState,
+                styleValue(StyleKeys.ACCENT_COLOR, previewState, caretColor()));
+    }
+
+    @Override
+    protected void paintSelection(DrawScope draw, float viewportX, float viewportY, float lineHeight) {
+        int start = selectionStart();
+        int end = selectionEnd();
+        if (previews("Selection")) {
+            if (!hasSelection()) {
+                // Временный фрагмент находится в видимой области и не попадает в историю правок.
+                var lines = editorModel().lines();
+                for (int row = firstVisibleRow(), last = lastVisibleRow(); row <= last; row++) {
+                    if ((row + 1) * lineHeight <= scrollY()) continue;
+                    int line = lineOfRow(row);
+                    start = lines.lineStart(line);
+                    end = lines.lineEnd(line);
+                    if (end > start) break;
+                }
+                if (start == end) return;
+            }
+        } else if (!hasSelection() || (!focused() && !selectionKeptWithoutFocus())) return;
+        ColorView color = styleValue(StyleKeys.CODE_SELECTION_COLOR, selectionState(), selectionColor());
+        renderTextSelection(draw, viewportX, viewportY, lineHeight, start, end, color);
+    }
+
+    @Override
     protected void renderTextBackground(DrawScope draw) {
+        if (revealPreviewLine && textViewportHeight() > 0) {
+            revealPreviewLine = false;
+            float top = rowOfLine(previewIndex) * effectiveLineHeight();
+            float bottom = top + effectiveLineHeight();
+            if (top < scrollY()) scrollTo(scrollX(), top);
+            else if (bottom > scrollY() + textViewportHeight()) scrollTo(scrollX(), bottom - textViewportHeight());
+        }
         renderCodeDecorations(draw);
     }
 
@@ -2994,18 +3228,26 @@ public class CodeEditor extends TextArea {
     private void renderLineNumbers(DrawScope draw) {
         float lineHeight = effectiveLineHeight();
         float gutterRight = layoutBounds().x() + leftTextPadding() - GUTTER_PADDING - foldColumn();
-        draw.rect(layoutBounds().x(), textViewportY(), gutterWidth(), textViewportHeight(), Paint.fill(gutterColor));
+        ColorView gutter = styleValue(StyleKeys.CODE_GUTTER_COLOR, gutterState(), gutterColor());
+        draw.rectFilled(layoutBounds().x(), textViewportY(), gutterWidth(), textViewportHeight(), gutter);
         int[] ends = foldEnds();
+        int cursorLine = editorModel().lines().lineOf(cursorIndex());
+        int hoverLine = hoveredLine();
+        WidgetState base = enabled() ? WidgetState.NORMAL : WidgetState.DISABLED;
+        ColorView normal = styleValue(StyleKeys.CODE_LINE_NUMBER_COLOR, base, lineNumberColor());
+        Paint numberPaint = Paint.fill(normal);
         for (int row = firstVisibleRow(), lastRow = lastVisibleRow(); row <= lastRow; row++) {
             int index = lineOfRow(row);
             int line = index + 1;
+            WidgetState state = lineState(index, cursorLine, hoverLine);
+            ColorView color = state == base ? normal : styleValue(StyleKeys.CODE_LINE_NUMBER_COLOR, state, normal);
             if (index < ends.length && ends[index] >= 0 && (gutterHovered || collapsed.contains(index))) {
-                renderFoldArrow(draw, gutterRight + 1.0f, lineY(line), collapsed.contains(index));
+                renderFoldArrow(draw, gutterRight + 1.0f, lineY(line), collapsed.contains(index), color);
             }
             String number = Integer.toString(line);
             float textWidth = TextEngine.measureLineWidth(number);
             float x = gutterRight - textWidth;
-            draw.text(RichText.plain(number), x, lineY(line), textWidth, lineHeight, Paint.fill(lineNumberColor));
+            draw.text(RichText.plain(number), x, lineY(line), textWidth, lineHeight, numberPaint.color(color));
             Diagnostic problem = worstByLine.get(line);
             if (problem != null) {
                 draw.rect(layoutBounds().x(), lineY(line), GUTTER_MARK, lineHeight, Paint.fill(diagnosticColor(problem)));
@@ -3279,18 +3521,6 @@ public class CodeEditor extends TextArea {
         updateLineMetrics(null);
         int cursor = cursorIndex();
         completionPopup.anchor(textIndexX(cursor), textIndexY(cursor), 1.0f, effectiveLineHeight());
-    }
-
-    private OverlayLayer findTopmostOverlayLayer() {
-        OverlayLayer result = null;
-        Widget current = this;
-        while (current != null) {
-            if (current instanceof OverlayLayer layer) {
-                result = layer;
-            }
-            current = current.parent();
-        }
-        return result;
     }
 
     private void clearSyntaxCache() {

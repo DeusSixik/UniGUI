@@ -93,9 +93,12 @@ record LayoutPlacement(EditorSession session, UiNode node, ContentLayout declare
     }
 
     private String text(UiValue value) {
-        if (value instanceof UiValue.Extension) {
-            String key = StyleDef.keyOf(value);
-            if (key != null) return resources.find(key).orElseGet(() -> MarkupExtensions.write(value));
+        if (value instanceof UiValue.Extension use && use.name().local().equals("StaticResource")) {
+            try {
+                return resources.resolve(use, Object.class);
+            } catch (IllegalArgumentException invalid) {
+                // Ошибку показывает валидатор. В поле остаётся исходная ссылка.
+            }
         }
         return MarkupExtensions.write(value);
     }

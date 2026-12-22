@@ -1,14 +1,19 @@
 package dev.sixik.unigui.xaml.load;
 
+import dev.sixik.unigui.api.style.ThemeTokens;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.xaml.*;
+import dev.sixik.unigui.xaml.format.MarkupExtensions;
 import dev.sixik.unigui.xaml.schema.Schema;
 import dev.sixik.unigui.xaml.schema.TypeInfo;
 
+import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static dev.sixik.unigui.xaml.load.XamlLoader.fail;
 
@@ -22,27 +27,106 @@ public final class ResourceScope {
     /**
      * Пустая область без ресурсов; корень цепочки.
      */
-    public static final ResourceScope EMPTY = new ResourceScope(null, Map.of());
+    public static final ResourceScope EMPTY = new ResourceScope(null, Map.of(), Map.of(), ThemeTokens.EMPTY);
 
     private final ResourceScope parent;
-    private final Map<String, String> entries;
+    private final Map<String, StyleVariable> declarations;
+    private final Map<String, StyleVariable> entries = new LinkedHashMap<>();
     private final Map<String, StyleDef> styles;
+    private final ThemeTokens tokens;
 
-    ResourceScope(ResourceScope parent, Map<String, String> entries) {
-        this(parent, entries, Map.of());
+    ResourceScope(ResourceScope parent, Map<String, StyleVariable> declarations, Map<String, StyleDef> styles) {
+        this(parent, declarations, styles, parent.tokens);
     }
 
-    ResourceScope(ResourceScope parent, Map<String, String> entries, Map<String, StyleDef> styles) {
+    private ResourceScope(ResourceScope parent, Map<String, StyleVariable> declarations,
+                          Map<String, StyleDef> styles, ThemeTokens tokens) {
         this.parent = parent;
-        this.entries = Map.copyOf(entries);
+        this.declarations = Collections.unmodifiableMap(new LinkedHashMap<>(declarations));
         this.styles = Map.copyOf(styles);
+        this.tokens = tokens;
+        // Вычисляем граф ссылок один раз, в области объявления, включая ссылки вперёд.
+        var path = new LinkedHashSet<String>();
+        for (String key : declarations.keySet()) lookup(key, path);
+    }
+
+    /** Исходные объявления текущего словаря, включая ссылки на другие ключи. */
+    public Map<String, StyleVariable> declarations() {
+        return declarations;
+    }
+
+    /** Собирает новый снимок с той же разметкой и другим набором токенов темы. */
+    public ResourceScope withTokens(ThemeTokens tokens) {
+        if (this.tokens == tokens) return this;
+        return new ResourceScope(parent == null ? null : parent.withTokens(tokens), declarations, styles, tokens);
+    }
+
+    /** Меняет одно объявление с проверкой всех зависящих от него ресурсов. */
+    public ResourceScope withValue(String key, String value) {
+        var original = declarations.get(key);
+        if (original == null) throw new IllegalArgumentException("Unknown resource '" + key + "'");
+        var next = new LinkedHashMap<>(declarations);
+        next.put(key, new StyleVariable(original.type(), value.trim()));
+        return new ResourceScope(parent, next, styles, tokens);
+    }
+
+    private StyleVariable lookup(String key, Set<String> path) {
+        StyleVariable result = entries.get(key);
+        if (result != null) return result;
+        StyleVariable declaration = declarations.get(key);
+        if (declaration == null) {
+            if (parent != null) return parent.lookup(key, path);
+            return StyleVariable.token(tokens, key);
+        }
+        if (path.size() >= 128) throw new IllegalArgumentException("Resource chain too deep at '" + key + "'");
+        if (!path.add(key)) throw new IllegalArgumentException("Resource cycle: " + String.join(" -> ", path) + " -> " + key);
+        String text = declaration.text();
+        if (declaration.typed() && MarkupExtensions.isExtension(text)) {
+            var reference = (UiValue.Extension) MarkupExtensions.parse(text, null);
+            var source = resolve(reference, path);
+            if (source.typed() && !declaration.type().equals(source.type())) {
+                throw source.mismatch(key, declaration.type());
+            }
+            text = source.text();
+        }
+        result = new StyleVariable(declaration.type(), text);
+        result.validate(key);
+        entries.put(key, result);
+        path.remove(key);
+        return result;
+    }
+
+    private static String key(UiValue.Extension use) {
+        if (!use.name().local().equals("StaticResource")
+                || !(use.argument("ResourceKey", 0) instanceof UiValue.Literal name) || name.text().isBlank()
+                || use.positional().size() + use.named().size() != (use.named().containsKey("Fallback") ? 2 : 1)) {
+            throw new IllegalArgumentException("StaticResource requires a key and optional Fallback");
+        }
+        return name.text().trim();
+    }
+
+    private StyleVariable resolve(UiValue.Extension use, Set<String> path) {
+        String name = key(use);
+        StyleVariable result = lookup(name, path);
+        if (result != null) return result;
+        var fallback = use.named().get("Fallback");
+        if (fallback instanceof UiValue.Literal literal) return new StyleVariable("String", literal.text());
+        if (fallback instanceof UiValue.Extension other) return resolve(other, path);
+        throw new IllegalArgumentException("Resource '" + name + "' was not found");
+    }
+
+    /** Проверяет тип ссылки перед разбором значения штатным конвертером свойства. */
+    public String resolve(UiValue.Extension use, Class<?> target) {
+        var value = resolve(use, Set.of());
+        if (target != Object.class && !value.accepts(target)) throw value.mismatch(key(use), target.getSimpleName());
+        return value.text();
     }
 
     /** Adds resources declared on the node, preserving lookup in enclosing scopes. */
     public ResourceScope withResources(UiNode node) {
         for (UiProperty property : node.properties()) {
             if (!XamlLoader.isElementForm(property) || !property.name().local().equals("Resources")) continue;
-            Map<String, String> entries = new LinkedHashMap<>();
+            Map<String, StyleVariable> entries = new LinkedHashMap<>();
             Map<String, StyleDef> styles = new LinkedHashMap<>();
             if (property.value() instanceof UiValue.Elements matchedElements6) {
                 for (UiContent item : matchedElements6.content()) {
@@ -54,12 +138,16 @@ public final class ResourceScope {
             } else if (!(property.value() instanceof UiValue.Literal matchedLiteral7) || !matchedLiteral7.text().isBlank()) {
                 throw fail(property.location(), "Property element 'Resources' cannot contain text content.");
             }
-            return entries.isEmpty() && styles.isEmpty() ? this : new ResourceScope(this, entries, styles);
+            try {
+                return entries.isEmpty() && styles.isEmpty() ? this : new ResourceScope(this, entries, styles);
+            } catch (IllegalArgumentException failure) {
+                throw fail(property.location(), failure.getMessage());
+            }
         }
         return this;
     }
 
-    private static void readResource(UiNode entry, Map<String, String> entries, Map<String, StyleDef> styles) {
+    private static void readResource(UiNode entry, Map<String, StyleVariable> entries, Map<String, StyleDef> styles) {
         if (entry.type().local().equals("Style") && (entry.type().namespace().isEmpty()
                 || entry.type().namespace().equals(Schema.UI_NAMESPACE))) {
             StyleDef style = StyleDef.read(entry, XamlLoader::fail);
@@ -83,7 +171,7 @@ public final class ResourceScope {
         if (key == null || key.isEmpty()) {
             throw fail(entry.location(), "Resource entry <" + entry.type().qualified() + "> requires x:Key.");
         }
-        if (entries.putIfAbsent(key, entry.text().trim()) != null) {
+        if (entries.putIfAbsent(key, new StyleVariable(entry.type().local(), entry.text().trim())) != null) {
             throw fail(entry.location(), "Duplicate resource key '" + key + "'.");
         }
     }
@@ -157,10 +245,6 @@ public final class ResourceScope {
      * @return текст ресурса, если он найден в этой области или в одной из внешних
      */
     public Optional<String> find(String key) {
-        for (ResourceScope scope = this; scope != null; scope = scope.parent) {
-            String value = scope.entries.get(key);
-            if (value != null) return Optional.of(value);
-        }
-        return Optional.empty();
+        return Optional.ofNullable(lookup(key, Set.of())).map(StyleVariable::text);
     }
 }

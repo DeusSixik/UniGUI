@@ -14,6 +14,7 @@ import dev.sixik.unigui.api.render.shaders.ShaderDrawOptions;
 import dev.sixik.unigui.api.render.shaders.ShaderInputs;
 import dev.sixik.unigui.api.render.shaders.ShaderUniforms;
 import dev.sixik.unigui.api.style.StyleKeyRegistry;
+import dev.sixik.unigui.api.style.SurfaceEffects;
 import dev.sixik.unigui.api.style.StyleKeys;
 import dev.sixik.unigui.api.style.StylePropertyDescriptor;
 
@@ -57,6 +58,16 @@ public final class Converters {
                     return inputs == ShaderInputs.EMPTY ? ShaderUniforms.create() : inputs.uniforms();
                 }, value -> INPUTS.format(ShaderInputs.EMPTY.withUniforms((ShaderUniforms) value)));
     }
+
+    private static final ValueConverter<SurfaceEffects.Gradient> GRADIENT = ValueConverter.of(
+            SurfaceEffects.Gradient.class, ValueKind.STRING, SurfaceEffects.Gradient::parse,
+            value -> ((SurfaceEffects.Gradient) value).format());
+    private static final ValueConverter<SurfaceEffects.Shadow> SHADOW = ValueConverter.of(
+            SurfaceEffects.Shadow.class, ValueKind.STRING, SurfaceEffects.Shadow::parse,
+            value -> ((SurfaceEffects.Shadow) value).format());
+    private static final ValueConverter<SurfaceEffects.Glow> GLOW = ValueConverter.of(
+            SurfaceEffects.Glow.class, ValueKind.STRING, SurfaceEffects.Glow::parse,
+            value -> ((SurfaceEffects.Glow) value).format());
 
     public static final ValueConverter<String> STRING =
             ValueConverter.of(String.class, ValueKind.STRING, value -> value == null ? "" : value, Object::toString);
@@ -163,6 +174,9 @@ public final class Converters {
         if (type == MutableRect.class || type == RectView.class) return RECT;
         if (type == TextureHandle.class) return TEXTURE;
         if (type == ShaderHandle.class) return SHADER;
+        if (type == SurfaceEffects.Gradient.class) return GRADIENT;
+        if (type == SurfaceEffects.Shadow.class) return SHADOW;
+        if (type == SurfaceEffects.Glow.class) return GLOW;
         if (type == ShaderDrawOptions.class) return SurfaceValues.DRAW_OPTIONS;
         if (type == ShaderUniforms.class) return SurfaceValues.UNIFORMS;
         if (type == TextureGroup.class) return SurfaceValues.OVERLAYS;

@@ -38,6 +38,8 @@ final class NodeGraphWires {
     private static final float SEGMENT_LENGTH = 4.0f;
     private static final float DEGREES_PER_SEGMENT = 3.0f;
     private static final float MIN_POINT_DISTANCE = 0.75f;
+    static final float MAX_WIDTH = 12.0f;
+    static final float MAX_WIDTH_SCALE = 1.6f;
     private static final float STUB = 14.0f;
     private static final float MAX_TANGENT = 160.0f;
     private static final float MIN_TANGENT = 24.0f;
@@ -87,10 +89,13 @@ final class NodeGraphWires {
         count = add(out, count, x0, y0);
         count = add(out, count, ax, ay);
         if (along >= 0.0f) {
+            // Далёкие провода отсекаем до вычисления длины, используя верхнюю границу касательной.
+            float limit = MAX_TANGENT * zoom;
+            if (clip != null && outside(clip, x0, y0, x1, y1, stub + limit)) return 0;
             float distance = (float) Math.hypot(gapX, gapY);
             // Цель впереди: касательная растёт с расстоянием вдоль выхода и остаётся малой у близких нод.
             float tangent = Math.max(along * 0.5f, Math.min(distance * 0.3f, MIN_TANGENT * zoom));
-            tangent = Math.min(tangent, MAX_TANGENT * zoom);
+            tangent = Math.min(tangent, limit);
             if (clip != null && outside(clip, x0, y0, x1, y1, stub + tangent)) return 0;
             count = cubic(out, count, ax, ay,
                     ax + d0x * tangent, ay + d0y * tangent,
@@ -139,7 +144,7 @@ final class NodeGraphWires {
 
     private static boolean outside(RectView clip, float x0, float y0, float x1, float y1, float reach) {
         // Кубик лежит внутри выпуклой оболочки опорных точек. Оставляем запас на толщину и сглаживание.
-        float pad = reach + 4.0f;
+        float pad = reach + MAX_WIDTH * MAX_WIDTH_SCALE * 0.5f + 1.0f;
         return Math.max(x0, x1) < clip.x() - pad || Math.min(x0, x1) > clip.x() + clip.width() + pad
                 || Math.max(y0, y1) < clip.y() - pad || Math.min(y0, y1) > clip.y() + clip.height() + pad;
     }

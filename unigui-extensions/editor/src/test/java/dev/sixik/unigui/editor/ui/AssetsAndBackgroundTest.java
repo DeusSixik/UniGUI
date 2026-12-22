@@ -6,8 +6,10 @@ import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.DocumentEditor;
 import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.dnd.DragPayload;
+import dev.sixik.unigui.widgets.dnd.DropHarness;
 import dev.sixik.unigui.widgets.interaction.Button;
 import dev.sixik.unigui.widgets.interaction.ComboBox;
+import dev.sixik.unigui.widgets.interaction.TextField;
 import dev.sixik.unigui.xaml.UiNode;
 import dev.sixik.unigui.xaml.edit.EditorSession;
 import dev.sixik.unigui.xaml.edit.GameAssets;
@@ -236,6 +238,124 @@ final class AssetsAndBackgroundTest {
         assertEquals("color", node(1).attributeText("backgroundKind", ""));
         assertEquals(STONE, node(1).attributeText("backgroundTexture", ""));
         assertEquals(PLASMA, node(1).attributeText("backgroundShader", ""));
+    }
+
+    private ComboBox interaction(String control) {
+        return (ComboBox) inInspector("inspector.stateBackground." + control);
+    }
+
+    private void selectInteraction(String control, String value) {
+        ComboBox choice = interaction(control);
+        assertTrue(choice.items().contains(value), value);
+        choice.selectedIndex(choice.items().indexOf(value));
+    }
+
+    @Test
+    void buttonInteractionBackgroundsAreEditedByStateAndExclusiveType() {
+        body("hoverBackground='#112233' hoverTexture='textures/old.png' hoverShader='old.fsh' pressedBackground='#445566'");
+        assertEquals(List.of("Hover", "Pressed"), List.copyOf(interaction("state").items()));
+        assertEquals("Shader", interaction("type").selectedItem());
+        assertNotNull(inInspector("inspector.resource.hoverShader"));
+        assertNull(inInspector("inspector.resource.hoverTexture"));
+        assertNull(inInspector("inspector.color.hoverBackground"));
+        assertNull(inInspector("inspector.group.Assets"));
+
+        int before = session.undoCount();
+        selectInteraction("type", "Color");
+        assertEquals(before, session.undoCount());
+        assertNull(inInspector("inspector.resource.hoverShader"));
+        var color = (TextField) inInspector("inspector.color.hoverBackground");
+        color.text("#778899");
+        assertTrue(node(0).property("hoverTexture").isEmpty());
+        assertTrue(node(0).property("hoverShader").isEmpty());
+        assertEquals(before + 1, session.undoCount());
+        session.undo();
+        assertEquals("Shader", interaction("type").selectedItem());
+        assertEquals("textures/old.png", node(0).attributeText("hoverTexture", ""));
+        assertEquals("#112233", node(0).attributeText("hoverBackground", ""));
+        session.redo();
+        assertEquals("Color", interaction("type").selectedItem());
+
+        selectInteraction("state", "Pressed");
+        assertEquals(List.of("Default", "Color", "Texture"), List.copyOf(interaction("type").items()));
+        selectInteraction("type", "Texture");
+        assertNull(inInspector("inspector.color.pressedBackground"));
+        assertEquals("#445566", node(0).attributeText("pressedBackground", ""));
+        DropHarness.drop(inInspector("inspector.resource.pressedTexture"),
+                new Assets.Ref(GameAssets.Kind.TEXTURE, STONE).payload());
+        assertEquals(STONE, node(0).attributeText("pressedTexture", ""));
+        assertTrue(node(0).property("pressedBackground").isEmpty());
+        assertTrue(node(0).property("hoverBackground").isPresent());
+        session.undo();
+        assertEquals("#445566", node(0).attributeText("pressedBackground", ""));
+        assertEquals("Pressed", interaction("state").selectedItem());
+        assertEquals("Color", interaction("type").selectedItem());
+        assertNotNull(inInspector("inspector.color.pressedBackground"));
+        selectInteraction("type", "Default");
+        assertTrue(node(0).property("pressedBackground").isEmpty());
+        assertNull(inInspector("inspector.color.pressedBackground"));
+    }
+
+    @Test
+    void optionHoverUsesTheSameSelectorAndChangingWidgetsDropsAnUnfinishedChoice() {
+        session.replaceText("<VBox><ComboBox optionHoverTexture='old.png'/><Button/><Label/></VBox>");
+        session.select(node(0));
+        inspector();
+        assertNull(interaction("state"));
+        assertEquals("Texture", interaction("type").selectedItem());
+        assertNull(inInspector("inspector.color.optionHoverBackground"));
+        assertNotNull(inInspector("inspector.resource.optionHoverTexture"));
+        selectInteraction("type", "Shader");
+        assertNotNull(inInspector("inspector.resource.optionHoverShader"));
+        assertNull(inInspector("inspector.resource.optionHoverTexture"));
+        session.select(node(1));
+        assertEquals("Default", interaction("type").selectedItem());
+        assertEquals("old.png", node(0).attributeText("optionHoverTexture", ""));
+        session.select(node(2));
+        assertNull(interaction("type"));
+    }
+
+    @Test
+    void defaultClearsAFreshlyTypedColorWithoutChangingTheOtherState() {
+        body("pressedBackground='#123456'");
+        selectInteraction("type", "Color");
+        ((TextField) inInspector("inspector.color.hoverBackground")).text("#998877");
+        assertTrue(node(0).property("hoverBackground").isPresent());
+        selectInteraction("type", "Default");
+        assertTrue(node(0).property("hoverBackground").isEmpty());
+        assertEquals("#123456", node(0).attributeText("pressedBackground", ""));
+        assertEquals("Default", interaction("type").selectedItem());
+        session.undo();
+        assertEquals("Color", interaction("type").selectedItem());
+    }
+
+    @Test
+    void searchingForAnInactiveFieldKeepsTheSelectorsVisibleAndBindingsIntact() {
+        body("hoverBackground='{Binding accent}'");
+        assertEquals(List.of("Color"), List.copyOf(interaction("type").items()));
+        assertNotNull(inInspector("inspector.binding.hoverBackground"));
+        ((TextField) inInspector("inspector.search")).text("pressedTexture");
+        assertEquals(dev.sixik.unigui.api.widget.Visibility.VISIBLE,
+                inInspector("inspector.group.Interaction background").visibility());
+        selectInteraction("state", "Pressed");
+        selectInteraction("type", "Texture");
+        assertNotNull(inInspector("inspector.resource.pressedTexture"));
+        assertEquals("{Binding accent}", node(0).attributeText("hoverBackground", ""));
+    }
+
+    @Test
+    void mixedInteractionTypesCanBeResetAndRestoredTogether() {
+        session.replaceText("<VBox><Button hoverTexture='one.png'/><Checkbox hoverBackground='#334455'/></VBox>");
+        session.selectAll(List.of(node(0), node(1)));
+        inspector();
+        assertEquals("Multiple values", interaction("type").selectedItem());
+        selectInteraction("type", "Default");
+        assertTrue(node(0).property("hoverTexture").isEmpty());
+        assertTrue(node(1).property("hoverBackground").isEmpty());
+        session.undo();
+        assertEquals("Multiple values", interaction("type").selectedItem());
+        assertEquals("one.png", node(0).attributeText("hoverTexture", ""));
+        assertEquals("#334455", node(1).attributeText("hoverBackground", ""));
     }
 
     // ------------------------------------------------------------------ рамка

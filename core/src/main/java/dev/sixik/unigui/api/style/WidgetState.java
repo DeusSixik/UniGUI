@@ -137,6 +137,16 @@ public final class WidgetState {
         return BY_MASK[bits];
     }
 
+    /** Условие, которое дало значение ключу. Используется в диагностике каскада. */
+    public WidgetState matchingRule(Style style, StyleKey<?> key) {
+        var declarations = style.values();
+        for (int candidate : matches) {
+            var values = declarations.get(BY_MASK[candidate]);
+            if (values != null && values.get(key) != null) return BY_MASK[candidate];
+        }
+        return null;
+    }
+
     Object lookup(Map<WidgetState, Map<StyleKey<?>, Object>> declarations, StyleKey<?> key) {
         for (int candidate : matches) {
             var values = declarations.get(BY_MASK[candidate]);

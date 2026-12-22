@@ -297,7 +297,7 @@ public class DropDownBox extends LinearBox {
     }
 
     public OverlayLayer overlayLayer() {
-        return explicitOverlayLayer != null ? explicitOverlayLayer : findTopmostOverlayLayer();
+        return explicitOverlayLayer != null ? explicitOverlayLayer : OverlayLayer.topmost(this);
     }
 
     public DropDownBox overlayLayer(OverlayLayer overlayLayer) {
@@ -601,15 +601,4 @@ public class DropDownBox extends LinearBox {
         return 0.0f;
     }
 
-    private OverlayLayer findTopmostOverlayLayer() {
-        OverlayLayer result = null;
-        Widget current = this;
-        while (current != null) {
-            if (current instanceof OverlayLayer layer) {
-                result = layer;
-            }
-            current = current.parent();
-        }
-        return result;
-    }
 }

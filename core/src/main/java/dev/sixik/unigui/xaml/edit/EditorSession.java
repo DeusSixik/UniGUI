@@ -4,6 +4,7 @@ import dev.sixik.unigui.api.event.EventSubscription;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.xaml.*;
 import dev.sixik.unigui.xaml.bind.XamlBindingContext;
+import dev.sixik.unigui.xaml.bind.XamlObservableValue;
 import dev.sixik.unigui.xaml.format.XamlFormat;
 import dev.sixik.unigui.xaml.load.DocumentValidator;
 import dev.sixik.unigui.xaml.load.XamlLoadException;
@@ -202,13 +203,18 @@ public final class EditorSession {
         previewBindings = null;
     }
 
+    /** Источник данных текущего предпросмотра для диагностики привязок в Inspector. */
+    public Optional<XamlObservableValue<?>> previewBinding(String path) {
+        return previewBindings == null || path.isBlank() ? Optional.empty() : previewBindings.value(path);
+    }
+
     boolean hasPreviewBinding(String path, Class<?> type) {
-        if (previewBindings == null || path.isBlank()) return false;
-        var source = previewBindings.value(path).orElse(null);
+        var source = previewBinding(path).orElse(null);
         return source != null && type.isAssignableFrom(source.valueType());
     }
 
-    Widget previewWidget(UiNode node) {
+    /** Текущий экземпляр на холсте или null, если узел не представлен в предпросмотре. */
+    public Widget previewWidget(UiNode node) {
         return layoutPreview == null ? null : layoutPreview.apply(node);
     }
 

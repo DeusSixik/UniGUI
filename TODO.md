@@ -5,12 +5,12 @@
 - [ ] Rework the library's base visual style to look more modern
 
 # Widgets API
-- [ ] Split widget behavior, painting and child ownership, and fix style resolution. See the [API audit](docs/widget-api-audit/README.md) and [migration plan](docs/widget-api-plan.md).
+- [x] Separate widget behavior, painting and child ownership. See the [API review](docs/widget-api-review/README.md) and [migration guide](docs/widget-api-reference.md).
 - [ ] Add Signal support for widgets
 - [ ] In-world widget rendering
 - [ ] 3D widget rendering (like [Noesis GUI](https://www.noesisengine.com/xamltoy/8ab948fb3b5a3edaaee5bb6cd7017a8b))
 - [ ] Support for rendering 3D elements inside UI
-- [ ] Better style pack & style API. It should allow building most things without writing custom render code for a widget
+- [ ] Let UI packs customize widget parts, states and templates without custom Java rendering. Follow the [widget customization plan](docs/widget-customization-plan.md).
 - [x] Bring the XAML API out of its Legacy state: own parser, lazy schema, markup extensions (`{Binding}`, `{StaticResource}`, `{Command}`), `x:Name`, resources, diagnostics with source positions
 - [x] Finish XAML action bindings: command parameters (`{Command name, Parameter=...}`) and TwoWay bindings (`Mode=TwoWay` for text, checked, slider value)
 

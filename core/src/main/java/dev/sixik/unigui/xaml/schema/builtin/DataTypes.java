@@ -1,8 +1,10 @@
 package dev.sixik.unigui.xaml.schema.builtin;
 
+import dev.sixik.unigui.api.style.StylePart;
 import dev.sixik.unigui.widgets.data.VirtualListView;
 import dev.sixik.unigui.widgets.data.VirtualTableColumn;
 import dev.sixik.unigui.widgets.data.VirtualTableView;
+import dev.sixik.unigui.widgets.graph.NodeGraph;
 import dev.sixik.unigui.xaml.schema.*;
 
 import java.util.ArrayList;
@@ -27,7 +29,11 @@ final class DataTypes {
     }
 
     static void register(Schema schema) {
-        schema.define("VirtualListView", () -> type("VirtualListView", VirtualListView.class, VirtualListView::new)
+        schema.define("NodeGraph", () -> Types.composite(type("NodeGraph", NodeGraph.class, NodeGraph::new), StylePart.NODE_GRAPH)
+                .describe("Node Graph", "Data", "Interactive graph canvas. Nodes and connections are supplied by the host.")
+                .exportsChildren(graph -> List.of())
+                .build());
+        schema.define("VirtualListView", () -> Types.composite(type("VirtualListView", VirtualListView.class, VirtualListView::new), StylePart.VIRTUAL_LIST)
                 .describe("Virtual List View", "Data", "Virtualized list or responsive grid for large item sets.")
                 .reads("gridColumns", VirtualListView::configuredGridColumns)
                 .property("items", ITEMS, (view, list) -> VirtualItems.of(view).source(list),
@@ -49,7 +55,7 @@ final class DataTypes {
                 // Показанные строки порождены шаблоном и в документ не пишутся: сохраняется сам шаблон.
                 .exportsChildren(view -> List.of())
                 .build());
-        schema.define("VirtualTableView", () -> type("VirtualTableView", VirtualTableView.class, VirtualTableView::new)
+        schema.define("VirtualTableView", () -> Types.composite(type("VirtualTableView", VirtualTableView.class, VirtualTableView::new), StylePart.VIRTUAL_TABLE)
                 .describe("Virtual Table View", "Data", "Virtualized table for property grids, diagnostics and data views.")
                 .property("columns", Converters.STRING, DataTypes::columns,
                         Meta.category("Data").description(

@@ -1,0 +1,9 @@
+<StylePack id="ember">
+  <ControlTemplate Target="Slider">
+    <StackPanel>
+      <Box Part="Track" height="14" background="#402E42" radius="2"/>
+      <Box Part="Fill" height="14" background="#F7634B" radius="2"/>
+      <Box Part="Thumb" width="10" height="28" background="#FFE6B1" radius="2"/>
+    </StackPanel>
+  </ControlTemplate>
+</StylePack>

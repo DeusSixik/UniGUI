@@ -22,6 +22,34 @@ import java.util.*;
  */
 public final class StyleKeyRegistry {
     private final Map<String, StylePropertyDescriptor<?>> descriptors = new LinkedHashMap<>();
+    private final Map<String, Map<String, StylePart>> parts = new LinkedHashMap<>();
+
+    /** Регистрирует части внешнего типа в том же реестре, что и кодеки его свойств. */
+    public StyleKeyRegistry registerParts(Collection<StylePart> definitions) {
+        for (StylePart part : definitions) {
+            var byName = parts.computeIfAbsent(part.target(), ignored -> new LinkedHashMap<>());
+            for (StylePart.Property property : part.properties()) {
+                if (descriptor(property.key()).isEmpty()) {
+                    throw new IllegalArgumentException("Missing codec for " + property.key().id());
+                }
+                for (var other : byName.values()) {
+                    if (other.properties().stream().anyMatch(p -> p.key().equals(property.key()))) {
+                        throw new IllegalArgumentException("Key " + property.key().id() + " already belongs to "
+                                + other.target() + "." + other.name());
+                    }
+                }
+            }
+            if (byName.putIfAbsent(part.name(), part) != null) {
+                throw new IllegalArgumentException("Duplicate part " + part.target() + "." + part.name());
+            }
+        }
+        return this;
+    }
+
+    /** Возвращает доступные части целевого типа в порядке регистрации. */
+    public Collection<StylePart> parts(String target) {
+        return Collections.unmodifiableCollection(parts.getOrDefault(target, Map.of()).values());
+    }
 
     /**
      * Creates an empty registry.
@@ -80,6 +108,15 @@ public final class StyleKeyRegistry {
                 value -> value == null || value.isBlank() ? null : ShaderHandle.resource(value.trim()),
                 value -> value == null ? "" : value.id());
         return empty()
+                .register(new StylePropertyDescriptor<>(StyleKeys.BACKGROUND_GRADIENT, "Gradient", "Effects", null,
+                        StyleValueCodec.of(SurfaceEffects.Gradient::parse, SurfaceEffects.Gradient::format),
+                        "horizontal|vertical #start #end, or none."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.SHADOW, "Shadow", "Effects", null,
+                        StyleValueCodec.of(SurfaceEffects.Shadow::parse, SurfaceEffects.Shadow::format),
+                        "X Y radius #color, or none."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.GLOW, "Glow", "Effects", null,
+                        StyleValueCodec.of(SurfaceEffects.Glow::parse, SurfaceEffects.Glow::format),
+                        "Radius #color [pulse period in seconds], or none."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.BACKGROUND_KIND, "Background kind", "Background", null, backgroundKind, "Background source: none, color, texture or shader."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.BACKGROUND_COLOR, "Background color", "Background", null, color, "Main fill color."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.BACKGROUND_VISIBLE, "Background visible", "Background", false, bool, "Whether the surface background is rendered."))
@@ -119,6 +156,12 @@ public final class StyleKeyRegistry {
                 .register(new StylePropertyDescriptor<>(StyleKeys.VIRTUAL_LIST_OFFSCREEN_CACHE_SIZE, "Offscreen cache size", "VirtualListView", 0, integer, "Maximum number of offscreen item widgets retained by index."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.VIRTUAL_LIST_SCROLL_STEP, "Scroll step", "VirtualListView", 16.0f, number, "UI pixels scrolled per wheel delta unit."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.VIRTUAL_LIST_CONSUME_WHEEL_AT_BOUNDS, "Consume wheel at bounds", "VirtualListView", true, bool, "Whether the view retains wheel ownership at scroll bounds."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.COMBO_HEADER_BACKGROUND, "Header background", "ComboBox", null, color, "Header background of the combo box."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.COMBO_HEADER_TEXT_COLOR, "Header text", "ComboBox", null, color, "Header text of the combo box."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.COMBO_ARROW_COLOR, "Arrow color", "ComboBox", null, color, "Arrow color of the combo box."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.COMBO_POPUP_BACKGROUND, "Popup background", "ComboBox", null, color, "Popup background of the combo box."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.COMBO_OPTION_BACKGROUND, "Option background", "ComboBox", null, color, "Option background of the combo box."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.COMBO_OPTION_TEXT_COLOR, "Option text", "ComboBox", null, color, "Option text of the combo box."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.TREE_ROW_HEIGHT, "Tree row height", "TreeView", 18.0f, number, "Height of each visible tree row in logical pixels."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.TREE_ROW_STYLE, "Tree row style", "TreeView", TreeRowStyle.PILL, treeRowStyle, "Whether row highlight is inset or full-width."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.TREE_DISCLOSURE_STYLE, "Tree disclosure style", "TreeView", TreeDisclosureStyle.CHEVRON, treeDisclosureStyle, "Shape of the branch expansion marker."))
@@ -134,6 +177,8 @@ public final class StyleKeyRegistry {
                 .register(new StylePropertyDescriptor<>(StyleKeys.TREE_DISABLED_TEXT_COLOR, "Tree disabled text color", "TreeView", null, color, "Text color of a non-selectable tree row."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.TREE_DISCLOSURE_COLOR, "Tree disclosure color", "TreeView", null, color, "Color of branch expansion markers."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.TREE_ICON_COLOR, "Tree icon color", "TreeView", null, color, "Color of built-in folder and file icons."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.VIRTUAL_LIST_ROW_COLOR, "List row background", "VirtualListView", null, color, "Background behind each realized item and its selection."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.TABLE_CELL_COLOR, "Table cell background", "VirtualTableView", null, color, "Fill drawn between the row background and cell text."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.TABLE_HEADER_COLOR, "Table header color", "VirtualTableView", null, color, "Background color of the table header."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.TABLE_HEADER_HOVER_COLOR, "Table header hover color", "VirtualTableView", null, color, "Background color of a hovered or dragged column header."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.TABLE_HEADER_TEXT_COLOR, "Table header text color", "VirtualTableView", null, color, "Text color of column headers; falls back to the text color."))
@@ -222,6 +267,13 @@ public final class StyleKeyRegistry {
                         "Border color of the hover tooltip."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.PLOT_TOOLTIP_TEXT_COLOR, "Plot tooltip text", "Plot", null, color,
                         "Text color of the hover tooltip."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.GRAPH_GRID_BACKGROUND, "Canvas background", "NodeGraph", null, color, "Canvas background in the node graph."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.GRAPH_GRID_COLOR, "Minor grid lines", "NodeGraph", null, color, "Minor grid lines in the node graph."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.GRAPH_GRID_MAJOR_COLOR, "Major grid lines", "NodeGraph", null, color, "Major grid lines in the node graph."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.GRAPH_NODE_SHADOW, "Node shadow", "NodeGraph", null, color, "Node shadow in the node graph."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.GRAPH_PORT_COLOR, "Port marker", "NodeGraph", null, color, "Port marker in the node graph."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.GRAPH_SELECTION_FILL, "Selection rectangle fill", "NodeGraph", null, color, "Selection rectangle fill in the node graph."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.GRAPH_SELECTION_BORDER, "Selection rectangle border", "NodeGraph", null, color, "Selection rectangle border in the node graph."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.GRAPH_NODE_COLOR, "Graph node color", "GraphView", null, color,
                         "Node fill color of GraphView."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.GRAPH_NODE_HOVER_COLOR, "Graph node hover color", "GraphView", null, color,
@@ -240,6 +292,14 @@ public final class StyleKeyRegistry {
                         "Arrowhead length of directed edges in logical pixels."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.TRANSITION_DURATION, "Transition duration", "Animation", 0.0f, number, "Automatic style transition duration in seconds."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.TRANSITION_EASING, "Transition easing", "Animation", AnimationEasing.EASE_OUT, easing, "Automatic style transition easing curve."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.CODE_GUTTER_COLOR, "Gutter background", "Code", null, color, "Gutter background in the code editor."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.CODE_LINE_NUMBER_COLOR, "Line numbers", "Code", null, color, "Line numbers in the code editor."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.CODE_SELECTION_COLOR, "Selection background", "Code", null, color, "Selection background in the code editor."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.CODE_COMPLETION_BACKGROUND, "Completion panel background", "Code", null, color, "Completion panel background in the code editor."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.CODE_COMPLETION_SELECTION, "Highlighted suggestion", "Code", null, color, "Highlighted suggestion in the code editor."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.CODE_COMPLETION_TEXT, "Suggestion label", "Code", null, color, "Suggestion label in the code editor."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.CODE_COMPLETION_DETAIL, "Suggestion details", "Code", null, color, "Suggestion details in the code editor."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.CODE_COMPLETION_MATCH, "Matching characters", "Code", null, color, "Matching characters in the code editor."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.CODE_TOKEN_KEYWORD, "Code keyword color", "Code", null, color, "Syntax highlight color of keyword tokens in CodeEditor."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.CODE_TOKEN_STRING, "Code string color", "Code", null, color, "Syntax highlight color of string tokens in CodeEditor."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.CODE_TOKEN_NUMBER, "Code number color", "Code", null, color, "Syntax highlight color of number tokens in CodeEditor."))
@@ -252,7 +312,20 @@ public final class StyleKeyRegistry {
                 .register(new StylePropertyDescriptor<>(StyleKeys.CODE_TOKEN_PROPERTY, "Code property color", "Code", null, color, "Syntax highlight color of property tokens in CodeEditor."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.CODE_TOKEN_ENTITY, "Code entity color", "Code", null, color, "Syntax highlight color of entity tokens in CodeEditor."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.CODE_TOKEN_TYPE, "Code type color", "Code", null, color, "Syntax highlight color of type tokens in CodeEditor."))
-                .register(new StylePropertyDescriptor<>(StyleKeys.CODE_TOKEN_FUNCTION, "Code function color", "Code", null, color, "Syntax highlight color of function tokens in CodeEditor."));
+                .register(new StylePropertyDescriptor<>(StyleKeys.CODE_TOKEN_FUNCTION, "Code function color", "Code", null, color, "Syntax highlight color of function tokens in CodeEditor."))
+                .registerParts(StylePart.SLIDER)
+                .registerParts(StylePart.SCROLL_BAR)
+                .registerParts(StylePart.PROGRESS_BAR)
+                .registerParts(StylePart.BUTTON)
+                .registerParts(StylePart.TOGGLE_BUTTON)
+                .registerParts(StylePart.CHECKBOX)
+                .registerParts(StylePart.COMBO_BOX)
+                .registerParts(StylePart.TREE_VIEW)
+                .registerParts(StylePart.VIRTUAL_LIST)
+                .registerParts(StylePart.VIRTUAL_TABLE)
+                .registerParts(StylePart.CODE_EDITOR)
+                .registerParts(StylePart.XML_CODE_EDITOR)
+                .registerParts(StylePart.NODE_GRAPH);
     }
 
     private static String normalize(String value) {

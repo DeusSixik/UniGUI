@@ -83,6 +83,8 @@ public final class Project {
      * Содержимое файлов на диске, каким его видел проект: по нему узнаются несохранённые правки.
      */
     private final Map<String, String> savedTexts = new TreeMap<>();
+    // Байты в files заменяются целиком. В проверке доступности Save достаточно сравнить снимки.
+    private final Map<String, byte[]> savedStyles = new TreeMap<>();
     /**
      * Пак мода под проектом; без явного задания ищется среди паков модов.
      */
@@ -130,6 +132,7 @@ public final class Project {
                 continue;
             }
             project.files.put(name, pack.bytes(name).orElseThrow());
+            if (isStylePack(name)) project.rememberSaved(name);
         }
         project.folders.addAll(pack.folders());
         return project;
@@ -605,11 +608,22 @@ public final class Project {
         changed();
     }
 
-    /**
-     * Тексты нужны только документам: картинки и звуки в проекте не правятся.
-     */
+    /** Путь персонального оформления для файла screens/name.xaml или screens/name.baml. */
+    public static String screenStylePath(String path) {
+        if (!path.startsWith(AssetPack.SCREENS) || !AssetPack.isDocument(path)) {
+            throw new IllegalArgumentException("Expected a screen file: " + path);
+        }
+        return AssetPack.screenStylePath(path.substring(AssetPack.SCREENS.length(), path.lastIndexOf('.')));
+    }
+
+    /** Пакет оформления хранится в проекте отдельно от экранов и компонентов. */
+    public static boolean isStylePack(String path) {
+        return path.startsWith("styles/") && path.endsWith(".xml");
+    }
+
     private void rememberSaved(String path) {
-        if (isDocument(path)) savedTexts.put(path, new String(files.get(path), StandardCharsets.UTF_8));
+        if (isStylePack(path)) savedStyles.put(path, files.get(path));
+        else if (isDocument(path)) savedTexts.put(path, new String(files.get(path), StandardCharsets.UTF_8));
     }
 
     /**
@@ -639,6 +653,7 @@ public final class Project {
      * @return {@code true}, если на диске другой текст или файла там ещё нет
      */
     public boolean unsaved(String path) {
+        if (isStylePack(path)) return files.containsKey(path) && !java.util.Arrays.equals(files.get(path), savedStyles.get(path));
         return files.containsKey(path) && !text(path).orElse("").equals(savedTexts.get(path));
     }
 
@@ -649,7 +664,7 @@ public final class Project {
      */
     public boolean unsaved() {
         if (structureDirty) return true;
-        for (String path : files.keySet()) if (isDocument(path) && unsaved(path)) return true;
+        for (String path : files.keySet()) if ((isDocument(path) || isStylePack(path)) && unsaved(path)) return true;
         return false;
     }
 
@@ -670,6 +685,11 @@ public final class Project {
      * @param path путь документа
      */
     public void revert(String path) {
+        if (isStylePack(path) && savedStyles.containsKey(path) && unsaved(path)) {
+            files.put(path, savedStyles.get(path));
+            changed();
+            return;
+        }
         String saved = savedTexts.get(path);
         if (saved != null && files.containsKey(path)) files.put(path, saved.getBytes(StandardCharsets.UTF_8));
         EditorSession session = sessions.get(path);
@@ -712,6 +732,7 @@ public final class Project {
         knownPaths.clear();
         knownPaths.addAll(files.keySet());
         savedTexts.clear();
+        savedStyles.clear();
         files.keySet().forEach(this::rememberSaved);
         structureDirty = false;
         lastSignature = signatureOf(folder);
@@ -838,6 +859,7 @@ public final class Project {
      * @return {@code true}, если у открытого документа есть несохранённые правки
      */
     public boolean dirty(String path) {
+        if (isStylePack(path)) return unsaved(path);
         EditorSession session = sessions.get(path);
         return session != null && session.dirty();
     }
@@ -1005,6 +1027,7 @@ public final class Project {
     public boolean dirty() {
         if (structureDirty) return true;
         for (EditorSession session : sessions.values()) if (session.dirty()) return true;
+        for (String path : files.keySet()) if (isStylePack(path) && unsaved(path)) return true;
         return false;
     }
 
@@ -1043,9 +1066,10 @@ public final class Project {
                     rememberSaved(name);
                     added.add(name);
                 } else if (!java.util.Arrays.equals(known, data)) {
-                    EditorSession open = sessions.get(name);
-                    if (open != null && open.dirty()) {
-                        conflicts.add(name);
+                    if (dirty(name)) {
+                        if (!isStylePack(name) || !java.util.Arrays.equals(data, savedStyles.get(name))) {
+                            conflicts.add(name);
+                        }
                     } else {
                         files.put(name, data);
                         rememberSaved(name);
@@ -1057,9 +1081,8 @@ public final class Project {
         }
         for (String name : new ArrayList<>(files.keySet())) {
             if (onDisk.contains(name)) continue;
-            EditorSession open = sessions.get(name);
-            if (open != null && open.dirty()) {
-                conflicts.add(name);
+            if (dirty(name)) {
+                if (!isStylePack(name) || savedStyles.containsKey(name)) conflicts.add(name);
                 continue;
             }
             files.remove(name);
@@ -1195,6 +1218,19 @@ public final class Project {
         structureDirty = true;
         changed();
         return entry(normalized);
+    }
+
+    /**
+     * Сохраняет правку существующего ресурса из редактора со своей историей.
+     * Структура проекта и сессии соседних документов остаются на месте.
+     */
+    public void editStylePack(String path, byte[] data) {
+        if (!files.containsKey(path) || !isStylePack(path)) {
+            throw new IllegalArgumentException("Expected an existing resource: " + path);
+        }
+        if (java.util.Arrays.equals(files.get(path), data)) return;
+        files.put(path, data.clone());
+        changed();
     }
 
     private Entry create(Kind kind, String name, String text) {
@@ -1904,14 +1940,28 @@ public final class Project {
             DocumentValidator validator = new DocumentValidator(Xaml.defaultSchema());
             Map<String, List<dev.sixik.unigui.xaml.shader.ShaderParameter>> graphs = new HashMap<>();
             for (Entry entry : entries()) {
+                if (isStylePack(entry.path())) {
+                    var result = dev.sixik.unigui.api.style.StylePackXml.parseEditor(text(entry.path()).orElseThrow());
+                    for (var error : result.diagnostics()) problems.add(new Problem(entry.path(), error.message()));
+                    continue;
+                }
                 if (isShaderGraph(entry.path())) {
                     checkShaderGraph(entry, problems);
                     continue;
                 }
                 if (entry.kind() != Kind.SCREEN && entry.kind() != Kind.COMPONENT) continue;
                 Optional<UiDocument> modScreen = modScreen(entry.path());
-                var result = modScreen.isPresent() ? validator.validate(modScreen.get())
-                        : validator.validate(text(entry.path()).orElse(""));
+                DocumentValidator current = validator;
+                if (entry.kind() == Kind.SCREEN) {
+                    String path = screenStylePath(entry.path());
+                    if (has(path)) {
+                        var style = dev.sixik.unigui.api.style.StylePackXml.parseEditor(text(path).orElseThrow());
+                        if (style.valid()) current = new DocumentValidator(Xaml.defaultSchema(),
+                                dev.sixik.unigui.xaml.load.LoadOptions.DEFAULT.resources(style.pack().resources()));
+                    }
+                }
+                var result = modScreen.isPresent() ? current.validate(modScreen.get())
+                        : current.validate(text(entry.path()).orElse(""));
                 for (var diagnostic : result.diagnostics()) {
                     problems.add(new Problem(entry.path(), diagnostic.toString()));
                 }

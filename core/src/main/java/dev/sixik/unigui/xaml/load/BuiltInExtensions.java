@@ -17,13 +17,7 @@ final class BuiltInExtensions {
      * {@code {StaticResource Key}}: подставляет текст ресурса и разбирает его конвертером свойства.
      */
     static final MarkupExtension STATIC_RESOURCE = (context, use, target) -> {
-        String key = literal(use.argument("ResourceKey", 0), "StaticResource key");
-        if (key == null || key.isBlank()) {
-            throw new IllegalArgumentException("StaticResource requires a key, for example {StaticResource Accent}");
-        }
-        String value = context.resources().find(key.trim())
-                .orElseThrow(() -> new IllegalArgumentException("Resource '" + key.trim() + "' was not found"));
-        target.setText(value);
+        target.setText(context.resources().resolve(use, target.valueType()));
     };
     /**
      * {@code {Item}} вне шаблона: расширение известно (валидатор его принимает), но значения у него нет. Внутри

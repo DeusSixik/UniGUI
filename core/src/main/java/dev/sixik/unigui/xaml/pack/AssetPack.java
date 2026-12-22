@@ -6,6 +6,8 @@ import dev.sixik.unigui.api.render.TextureOptions;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.xaml.Xaml;
 import dev.sixik.unigui.xaml.format.Baml;
+import dev.sixik.unigui.api.style.StylePack;
+import dev.sixik.unigui.xaml.load.ResourceScope;
 import dev.sixik.unigui.xaml.load.LoadOptions;
 import dev.sixik.unigui.xaml.load.LoadedScreen;
 import dev.sixik.unigui.xaml.load.XamlLoadException;
@@ -390,12 +392,36 @@ public final class AssetPack {
      * @throws XamlLoadException если экрана нет или он неверен
      */
     public LoadedScreen<Widget> screen(String name, LoadOptions options, TextureDecoder decoder) {
+        return screen(name, options, decoder, screenStyle(name).orElse(null));
+    }
+
+    /** Путь явного оформления экрана внутри пака. Имя экрана указывается без пространства и расширения. */
+    public static String screenStylePath(String localName) {
+        return "styles/screens/" + localName + ".xml";
+    }
+
+    /** Загружает оформление только для выбранного экрана. Прочие файлы styles остаются библиотекой редактора. */
+    public Optional<StylePack> screenStyle(String name) {
+        String local = localName(name);
+        if (local == null) return Optional.empty();
+        String path = screenStylePath(local);
+        return text(path).map(xml -> {
+            try {
+                return StylePack.from(xml);
+            } catch (XamlLoadException invalid) {
+                throw new XamlLoadException(path + ": " + invalid.getMessage());
+            }
+        });
+    }
+
+    LoadedScreen<Widget> screen(String name, LoadOptions options, TextureDecoder decoder, StylePack style) {
         String path = screenPath(name);
         if (path == null) {
             throw new XamlLoadException("The pack " + manifest.id() + " has no screen '" + name + "'. Screens: "
                     + screens() + ".");
         }
         LoadOptions effective = options == null ? LoadOptions.DEFAULT : options;
+        if (style != null && effective.resources() == ResourceScope.EMPTY) effective = effective.resources(style.resources());
         return Xaml.loadScreen(files.get(path),
                 effective.textureResolver(textureResolver(decoder, effective.textureResolver())));
     }

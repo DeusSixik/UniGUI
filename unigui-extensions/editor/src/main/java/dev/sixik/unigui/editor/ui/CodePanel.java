@@ -91,6 +91,15 @@ final class CodePanel extends SessionPanel {
         editor.on(FocusLostEvent.TYPE, event -> flush());
         context.events().on(DocumentModes.Changed.class, event -> flush());
         context.events().on(Reveal.class, event -> reveal(event.line(), event.column()));
+        context.events().on(Declaration.class, event -> {
+            var session = session().orElse(null);
+            if (session == null || !shows(session)) return;
+            var attribute = assist.scan(editor.text()).find(event.node())
+                    .flatMap(element -> element.attribute(event.attribute())).orElse(null);
+            if (attribute == null) return;
+            editor.revealIndex(attribute.start());
+            if (editor.uiContext() != null) editor.uiContext().focusManager().requestFocus(editor);
+        });
         return editor;
     }
 
@@ -194,6 +203,9 @@ final class CodePanel extends SessionPanel {
             syncing = false;
         }
     }
+
+    /** Переход к атрибуту в текущем тексте, в том числе после структурных правок. */
+    record Declaration(NodePath node, String attribute) {}
 
     /**
      * Просьба показать место в тексте; отправляется, когда открыт режим XAML.

@@ -381,6 +381,10 @@ public final class UiPacks {
      * @throws XamlLoadException если пака или экрана нет, или документ неверен
      */
     public static LoadedScreen<Widget> load(String id, LoadOptions options) {
+        return load(id, options, null);
+    }
+
+    private static LoadedScreen<Widget> load(String id, LoadOptions options, DefaultUIContext context) {
         int colon = id == null ? -1 : id.indexOf(':');
         if (colon <= 0 || colon == id.length() - 1) {
             throw new XamlLoadException("Screen id '" + id + "' must be namespace:name, for example shop:main. Screens: "
@@ -394,7 +398,9 @@ public final class UiPacks {
         LoadOptions effective = options == null ? LoadOptions.DEFAULT : options;
         // Экран мода всегда получает контракт мода: замена разметки паком игрока не теряет того, что ждёт Java.
         if (effective.contract() == null) effective = effective.contract(UiMods.contract(id).orElse(null));
-        return pack.screen(id, effective.textureResolver(textures(effective.textureResolver())), textureDecoder());
+        var style = pack.screenStyle(id).orElse(null);
+        if (context != null && style != null) context.theme(style);
+        return pack.screen(id, effective.textureResolver(textures(effective.textureResolver())), textureDecoder(), style);
     }
 
     /**
@@ -415,8 +421,8 @@ public final class UiPacks {
      * @return окно; откройте его {@link UniScreen#openGui()}
      */
     public static UniScreen screen(String id, LoadOptions options) {
-        LoadedScreen<Widget> loaded = load(id, options);
         DefaultUIContext context = new DefaultUIContext(UniGuiRuntime.clipboard());
+        LoadedScreen<Widget> loaded = load(id, options, context);
         if (loaded.scaleProvider() != UIScaleProvider.IDENTITY) context.scaleProvider(loaded.scaleProvider());
         return new UniScreen(id, loaded.root(), context)
                 .scaleWithGameGui(loaded.scaleWithMinecraftGui())

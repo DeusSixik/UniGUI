@@ -43,7 +43,7 @@ class AiMarkdownGeneratorTest {
     void renderType_virtualListView_includesStructuredRulesMethodsDefaultsAndExample() {
         String markdown = AiMarkdownGenerator.renderType(VirtualListView.class);
 
-        assertTrue(markdown.contains("# `VirtualListView` (extends `WidgetBase`, implements `HitTestChildren`)"));
+        assertTrue(markdown.contains("# `VirtualListView` (extends `VirtualView`, implements `HitTestChildren`)"));
         assertTrue(markdown.contains("### CRITICAL RULES & GOTCHAS:"));
         assertTrue(markdown.contains("absolute data-item index"));
         assertTrue(markdown.contains("### CORE CONFIGURATION & BUILDER METHODS"));

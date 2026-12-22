@@ -580,7 +580,8 @@ final class ContentBrowser implements EditorPanel {
         Project.Entry entry = item.file();
         if (entry == null) return assetCell(item);
         String file = entry.path();
-        boolean unsaved = entry.document() && (folder == null ? project.dirty(file) : project.unsaved(file));
+        boolean unsaved = (entry.document() || Project.isStylePack(file))
+                && (folder == null ? project.dirty(file) : project.unsaved(file));
         Widget picture = item.asset() != null ? assets().preview(item.asset(), pictureSize())
                 : Picture.icon(iconOf(entry.kind()), colorOf(entry.kind()), listed() ? 0.9f : 0.62f);
         ContentTile tile = tile((unsaved ? "• " : "") + item.title(), picture,
@@ -1191,6 +1192,19 @@ final class ContentBrowser implements EditorPanel {
         Project.Entry entry = entry(path);
         if (entry != null && entry.document()) {
             context.document(opened(path).orElseGet(() -> new ProjectDocument(project, path, folder, this::fail)));
+        } else if (entry != null && Project.isStylePack(path)) {
+            if (!DocumentModes.available(UiEditor.sessionOf(context)).contains(DocumentModes.Mode.STYLES)) {
+                var screen = project.entries().stream().filter(file -> file.kind() == Project.Kind.SCREEN
+                        || file.kind() == Project.Kind.COMPONENT).findFirst();
+                if (screen.isEmpty()) {
+                    fail("Create a screen or component to preview this style pack.");
+                    return;
+                }
+                open(screen.get().path());
+                choose(path);
+            }
+            context.require(DocumentModes.class).show(DocumentModes.Mode.STYLES);
+            context.require(StylePackPanel.class).open(path);
         }
         refreshFiles();
     }
@@ -1286,7 +1300,7 @@ final class ContentBrowser implements EditorPanel {
         boolean many = chosen.size() > 1;
         String folder = entry.path().substring(0, entry.path().lastIndexOf('/') + 1);
         List<ContextMenus.Entry> entries = new java.util.ArrayList<>();
-        entries.add(ContextMenus.Entry.of("Open", document && !many, () -> open(entry.path())));
+        entries.add(ContextMenus.Entry.of("Open", (document || Project.isStylePack(entry.path())) && !many, () -> open(entry.path())));
         entries.add(ContextMenus.Entry.of("Edit styles", widget && !many, () -> {
             open(entry.path());
             context.service(DocumentModes.class).ifPresent(modes -> modes.show(DocumentModes.Mode.STYLES));
@@ -1486,9 +1500,23 @@ final class ContentBrowser implements EditorPanel {
         problems.applyQueuedMutations();
     }
 
-    /**
-     * Записывает весь проект: документы, ресурсы и паспорт.
-     */
+    boolean hasFolder() {
+        return folder != null;
+    }
+
+    boolean saveStylePack(String path) {
+        try {
+            project.save(folder, path);
+            say("Saved " + path);
+            refreshFiles();
+            return true;
+        } catch (IOException failure) {
+            fail("Cannot save " + path + ": " + failure.getMessage());
+            return false;
+        }
+    }
+
+    /** Записывает весь проект, включая документы, ресурсы и паспорт. */
     void saveAll() {
         if (folder == null) {
             fail("This project has no folder to save to.");

@@ -20,7 +20,9 @@ import dev.sixik.unigui.api.selection.IndexSelectionModel;
 import dev.sixik.unigui.api.selection.SelectionMode;
 import dev.sixik.unigui.api.sort.SortDirection;
 import dev.sixik.unigui.api.style.Style;
+import dev.sixik.unigui.api.style.StyleKey;
 import dev.sixik.unigui.api.style.StyleKeys;
+import dev.sixik.unigui.api.style.StylePart;
 import dev.sixik.unigui.api.style.TableGridLines;
 import dev.sixik.unigui.api.style.TableSortIndicatorStyle;
 import dev.sixik.unigui.api.style.WidgetState;
@@ -33,7 +35,6 @@ import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.api.widget.render.WidgetRender;
 import dev.sixik.unigui.impl.text.TextEngine;
 import dev.sixik.unigui.impl.widget.ChildSlot;
-import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.WidgetStyles;
 import dev.sixik.unigui.widgets.containers.StackPanel;
 import dev.sixik.unigui.widgets.core.Orientation;
@@ -89,7 +90,7 @@ import java.util.function.Consumer;
         title = "<key:virtual.table.view.example.basic.title>",
         code = "<key:virtual.table.view.example.basic.code>",
         order = 10)
-public class VirtualTableView extends WidgetBase implements HitTestChildren {
+public class VirtualTableView extends VirtualView<VirtualTableView> implements HitTestChildren {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.VIRTUAL_TABLE_VIEW;
 
     // ── scrollbar geometry ────────────────────────────────────────────────
@@ -146,8 +147,11 @@ public class VirtualTableView extends WidgetBase implements HitTestChildren {
     private WidgetRender rowsRenderer;
     // ── hover / selection state ───────────────────────────────────────────
     private int activeRow = -1;
+    private boolean pendingActiveReveal;
     private int activeColumn = -1;
     private int hoverRow = -1;     // visual (display) row under pointer, -1 = none
+    private int hoverColumn = -1;
+    private float savedScrollX, savedScrollY;
     private int hoverHeaderCol = -1;   // column header under pointer, -1 = none
     private float lastPointerRootX = Float.NaN;
     private float lastPointerRootY = Float.NaN;
@@ -189,6 +193,7 @@ public class VirtualTableView extends WidgetBase implements HitTestChildren {
 
     // ──────────────────────────────────────────────────────────────────────
     public VirtualTableView() {
+        super(StylePart.VIRTUAL_TABLE);
         focusable(true);
 
         verticalScrollBar.setParentInternal(this);
@@ -280,6 +285,7 @@ public class VirtualTableView extends WidgetBase implements HitTestChildren {
     public VirtualTableView rowCount(@WikiParameter(name = "rowCount", description = "New row count; negative values are normalized to zero.") int rowCount) {
         if (virtualizer.itemCount() == Math.max(0, rowCount)) return this;
         List<Integer> oldSelection = selection.selectedIndices();
+        resetPreviewFrom(Math.max(0, rowCount));
         virtualizer.itemCount(rowCount);
         if (rowCount <= 0) visibleText.clear();
         activeRow = clampRowOrNone(activeRow);
@@ -288,6 +294,7 @@ public class VirtualTableView extends WidgetBase implements HitTestChildren {
         emitSelectionChangeIfChanged(oldSelection, selection.retainWithin(virtualizer.itemCount()));
         scrollTo(virtualizer.scrollOffset());
         hoverRow = -1;
+        hoverColumn = -1;
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         return this;
     }
@@ -310,6 +317,7 @@ public class VirtualTableView extends WidgetBase implements HitTestChildren {
         int clampedIndex = Math.max(0, Math.min(index, virtualizer.itemCount()));
         List<Integer> oldSelection = selection.selectedIndices();
 
+        resetPreviewFrom(clampedIndex);
         virtualizer.itemCount(virtualizer.itemCount() + count);
         boolean selChanged = selection.shiftForInsert(clampedIndex, count);
 
@@ -318,6 +326,7 @@ public class VirtualTableView extends WidgetBase implements HitTestChildren {
             cancelEdit();
         }
         hoverRow = -1;
+        hoverColumn = -1;
         sortDirty = true;
         scrollTo(virtualizer.scrollOffset());
         emitSelectionChangeIfChanged(oldSelection, selChanged);
@@ -352,6 +361,7 @@ public class VirtualTableView extends WidgetBase implements HitTestChildren {
         int clampedIndex = Math.max(0, Math.min(index, virtualizer.itemCount() - 1));
         int clampedCount = Math.min(count, virtualizer.itemCount() - clampedIndex);
         if (clampedCount <= 0) return this;
+        resetPreviewFrom(clampedIndex);
 
         List<Integer> oldSelection = selection.selectedIndices();
 
@@ -373,6 +383,7 @@ public class VirtualTableView extends WidgetBase implements HitTestChildren {
         virtualizer.itemCount(virtualizer.itemCount() - clampedCount);
         activeRow = clampRowOrNone(activeRow);
         hoverRow = -1;
+        hoverColumn = -1;
         sortDirty = true;
         scrollTo(virtualizer.scrollOffset());
         emitSelectionChangeIfChanged(oldSelection, selChanged);
@@ -402,6 +413,7 @@ public class VirtualTableView extends WidgetBase implements HitTestChildren {
     @WikiReturn("This table for fluent configuration.")
     public VirtualTableView columns(@WikiParameter(name = "columns", description = "Columns in display order; null clears all columns and null entries are skipped.") List<VirtualTableColumn> columns) {
         cancelHeaderGesture();
+        resetColumnPreviewFrom(0);
         this.columns.clear();
         nextModelIndex = 0;
         if (columns != null) {
@@ -441,6 +453,7 @@ public class VirtualTableView extends WidgetBase implements HitTestChildren {
         if (col == null) return this;
         int clampedIndex = Math.max(0, Math.min(index, columns.size()));
         VirtualTableColumn adopted = adoptColumn(col);
+        resetColumnPreviewFrom(clampedIndex);
         columns.add(clampedIndex, adopted);
 
         // shift state indices that sit at or past insertion point
@@ -470,6 +483,7 @@ public class VirtualTableView extends WidgetBase implements HitTestChildren {
         int removedModelIndex = removed.modelIndex();
 
         if (editing() && editingColumn == normalized) cancelEdit();
+        resetColumnPreviewFrom(normalized);
         columns.remove(normalized);
         columnComparators.remove(removedModelIndex);
 
@@ -562,6 +576,7 @@ public class VirtualTableView extends WidgetBase implements HitTestChildren {
         int to = normalizeColumnIndex(newIndex);
         if (from < 0 || to < 0 || from == to) return this;
 
+        resetColumnPreviewFrom(Math.min(from, to));
         VirtualTableColumn col = columns.remove(from);
         columns.add(to, col);
         activeColumn = remapColumnIndex(activeColumn, from, to);
@@ -672,6 +687,7 @@ public class VirtualTableView extends WidgetBase implements HitTestChildren {
         sortColumnIndex = normalizedColumn;
         sortDirection = normalizedDirection;
         sortDirty = true;
+        requestPreviewReveal();
         scrollTo(0.0f);
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
         emit(new TableSortChangedEvent(this, oldColumn, oldDir, sortColumnIndex, sortDirection));
@@ -1170,6 +1186,11 @@ public class VirtualTableView extends WidgetBase implements HitTestChildren {
         updateVirtualizerViewport();
         virtualizer.scrollOffset(virtualizer.scrollOffset());
         scrollXTo(scrollX);
+        if (pendingActiveReveal) {
+            ensureActiveVisible();
+            if (previewingPart()) saveScroll();
+        }
+        arrangePreview();
         arrangeCellEditor();
         arrangeScrollBars();
         refreshHover();
@@ -1182,6 +1203,98 @@ public class VirtualTableView extends WidgetBase implements HitTestChildren {
         if (hasVerticalScrollBar()) verticalScrollBar.tick(frame);
         if (hasHorizontalScrollBar()) horizontalScrollBar.tick(frame);
         if (editing()) cellEditor.tick(frame);
+    }
+
+    /** Не переносим предпросмотр на другую запись при сдвиге индексов модели. */
+    private void resetPreviewFrom(int firstChangedRow) {
+        if (previewIndex() >= firstChangedRow && !previews(StylePart.TABLE_HEADER)) clearPartPreview();
+    }
+
+    private void resetColumnPreviewFrom(int firstChangedColumn) {
+        if (previews(StylePart.TABLE_HEADER) && previewIndex() >= firstChangedColumn
+                || previews(StylePart.TABLE_CELL) && previewColumn() >= firstChangedColumn) clearPartPreview();
+    }
+
+    @Override
+    public int partCount(StylePart part) {
+        if (part == StylePart.TABLE_HEADER) return headerHeight > 0 ? columns.size() : 0;
+        if (part == StylePart.TABLE_CELL && columns.isEmpty()) return 0;
+        return StylePart.VIRTUAL_TABLE.contains(part) ? rowCount() : 0;
+    }
+
+    @Override
+    public int partColumns(StylePart part) {
+        return part == StylePart.TABLE_CELL ? columns.size() : 0;
+    }
+
+    @Override
+    protected void saveScroll() {
+        savedScrollX = scrollX;
+        savedScrollY = scrollY();
+    }
+
+    @Override
+    protected void restoreScroll() {
+        scrollTo(savedScrollY);
+        scrollXTo(savedScrollX);
+    }
+
+    @Override
+    protected void revealPart(StylePart part, int index, int column) {
+        if (part == StylePart.TABLE_HEADER) {
+            revealColumn(index);
+        } else {
+            scrollToRow(index);
+            if (part == StylePart.TABLE_CELL) revealColumn(column);
+        }
+    }
+
+    @Override
+    public WidgetState partState(StylePart part, int index, int column) {
+        if (part == StylePart.TABLE_HEADER) return headerState(index);
+        boolean hovered = hoverRow >= 0 && sourceRowAt(hoverRow) == index;
+        WidgetState row = rowState(index, hovered, isFocused());
+        return part == StylePart.TABLE_CELL ? cellState(row, index, column) : row;
+    }
+
+    private WidgetState baseState() {
+        return enabled() ? WidgetState.NORMAL : WidgetState.DISABLED;
+    }
+
+    private WidgetState headerState(int column) {
+        if (previews(StylePart.TABLE_HEADER) && previewState(column) != null) return previewState(column);
+        boolean hovered = column == (headerDragActive ? draggingHeaderCol : hoverHeaderCol);
+        return hovered ? baseState().and(WidgetState.HOVERED) : baseState();
+    }
+
+    private WidgetState rowState(int source, boolean hovered, boolean focused) {
+        WidgetState forced = previewState(source);
+        if (forced != null && (previews(StylePart.TABLE_ROW) || previews(StylePart.TABLE_SELECTION))) return forced;
+        WidgetState state = baseState();
+        if (selection.isSelected(source)) state = state.and(WidgetState.SELECTED);
+        if (hovered) state = state.and(WidgetState.HOVERED);
+        if (focused && activeRow == source) state = state.and(WidgetState.FOCUSED);
+        return state;
+    }
+
+    private WidgetState cellState(WidgetState row, int source, int column) {
+        if (column == previewColumn() && previews(StylePart.TABLE_CELL) && previewState(source) != null) {
+            return previewState(source);
+        }
+        if (column != hoverColumn) row = row.without(WidgetState.HOVERED);
+        if (column != activeColumn) row = row.without(WidgetState.FOCUSED);
+        return row;
+    }
+
+    @Override
+    protected StyleSource explainStyleFallback(StyleKey<?> key, WidgetState state) {
+        if (key.equals(StyleKeys.TABLE_HEADER_TEXT_COLOR)) {
+            return new StyleSource("Cell text", this, null, resolveTextColor(state));
+        }
+        if (key.equals(StyleKeys.TABLE_SORT_INDICATOR_COLOR)) {
+            return new StyleSource("Header text", this, null, resolveHeaderTextColor(state));
+        }
+        return super.explainStyleFallback(key, state);
     }
 
     @Override
@@ -1348,12 +1461,12 @@ public class VirtualTableView extends WidgetBase implements HitTestChildren {
         if (hh <= 0.0f) return;
 
         // header background
-        ColorView headerBg = styleValue(StyleKeys.TABLE_HEADER_COLOR,
-                new MutableColor(0.10f, 0.10f, 0.10f, 1.0f));
+        WidgetState base = baseState();
+        ColorView headerBg = styleValue(StyleKeys.TABLE_HEADER_COLOR, base, null);
         draw.rectFilled(x, y, vw, hh, headerBg);
 
-        ColorView textColor = resolveHeaderTextColor();
-        Paint textPaint = Paint.fill(textColor);
+        ColorView headerText = resolveHeaderTextColor(base);
+        Paint textPaint = Paint.fill(headerText);
         ColorView gridColor = resolveGridColor();
         TableGridLines gridLines = styleValue(StyleKeys.TABLE_GRID_LINES, TableGridLines.BOTH);
         float padding = Math.max(0.0f, styleValue(StyleKeys.TABLE_CELL_PADDING, 3.0f));
@@ -1374,13 +1487,13 @@ public class VirtualTableView extends WidgetBase implements HitTestChildren {
             float drawLeft = Math.max(colLeft, x);
             float drawWidth = Math.min(colRight, x + vw) - drawLeft;
 
-            // hover highlight
-            boolean colHovered = (ci == hoverHeaderCol && !headerDragActive) ||
-                    (headerDragActive && ci == draggingHeaderCol);
-            if (colHovered) {
-                ColorView hoverBg = styleValue(StyleKeys.TABLE_HEADER_HOVER_COLOR,
-                        new MutableColor(0.17f, 0.17f, 0.18f, 1.0f));
-                draw.rectFilled(drawLeft, y, drawWidth, hh, hoverBg);
+            WidgetState state = headerState(ci);
+            ColorView textColor = state == base ? headerText : resolveHeaderTextColor(state);
+            if (state.contains(WidgetState.HOVERED)) {
+                ColorView hover = styleValue(StyleKeys.TABLE_HEADER_HOVER_COLOR, state, headerBg);
+                draw.rectFilled(drawLeft, y, drawWidth, hh, hover);
+            } else if (state != base) {
+                draw.rectFilled(drawLeft, y, drawWidth, hh, styleValue(StyleKeys.TABLE_HEADER_COLOR, state, headerBg));
             }
 
             // sort indicator slot
@@ -1395,7 +1508,7 @@ public class VirtualTableView extends WidgetBase implements HitTestChildren {
                 draw.pushTextClip(drawLeft, y, drawWidth, hh);
                 try {
                     drawCellText(draw, headerTxt, col, colLeft + padding, y, textWidth, hh,
-                            Alignment.START, textPaint);
+                            Alignment.START, textPaint.color(textColor));
                 } finally {
                     draw.popClip();
                 }
@@ -1410,7 +1523,7 @@ public class VirtualTableView extends WidgetBase implements HitTestChildren {
                 if (clipW > 0.0f) {
                     draw.pushClip(clipLeft, y, clipW, hh);
                     try {
-                        renderSortIndicator(draw, indicatorX, y, indicatorW, hh, textColor);
+                        renderSortIndicator(draw, indicatorX, y, indicatorW, hh, textColor, state);
                     } finally {
                         draw.popClip();
                     }
@@ -1438,15 +1551,15 @@ public class VirtualTableView extends WidgetBase implements HitTestChildren {
     }
 
     private void renderSortIndicator(DrawScope draw, float x, float y, float w, float h,
-                                     ColorView fallback) {
-        ColorView indicatorColor = styleValue(StyleKeys.TABLE_SORT_INDICATOR_COLOR, fallback);
+                                     ColorView fallback, WidgetState state) {
+        ColorView indicatorColor = styleValue(StyleKeys.TABLE_SORT_INDICATOR_COLOR, state, fallback);
         if (indicatorColor == null) indicatorColor = fallback;
 
         float cx = x + w * 0.5f;
         float cy = y + h * 0.5f;
         boolean ascending = sortDirection == SortDirection.ASCENDING;
 
-        TableSortIndicatorStyle style = styleValue(StyleKeys.TABLE_SORT_INDICATOR_STYLE,
+        TableSortIndicatorStyle style = styleValue(StyleKeys.TABLE_SORT_INDICATOR_STYLE, state,
                 TableSortIndicatorStyle.CHEVRON);
 
         if (style == TableSortIndicatorStyle.TRIANGLE) {
@@ -1506,23 +1619,17 @@ public class VirtualTableView extends WidgetBase implements HitTestChildren {
         float tableX = layoutBounds().x();
         float tableW = viewportWidth();
         float rvY = rowViewportY();
-        float rvH = rowViewportHeight();
 
-        Paint textPaint = Paint.fill(resolveTextColor());
+        WidgetState base = baseState();
+        ColorView textColor = resolveTextColor(base);
+        ColorView cellBg = styleValue(StyleKeys.TABLE_CELL_COLOR, base, null);
+        Paint textPaint = Paint.fill(textColor);
+        WidgetState paintedState = base;
+        ColorView fill = cellBg;
         Paint gridPaint = Paint.stroke(resolveGridColor(), 1.0f);
         int textIndex = 0;
-        WidgetState rows = styleState().without(WidgetState.HOVERED);
-        WidgetState selected = rows.and(WidgetState.SELECTED);
-        ColorView selectedBg = styleValue(StyleKeys.TABLE_SELECTED_COLOR, selected,
-                new MutableColor(0.18f, 0.45f, 0.75f, 0.42f));
-        ColorView rowBg = styleValue(StyleKeys.TABLE_ROW_COLOR, rows,
-                new MutableColor(0.04f, 0.04f, 0.04f, 0.35f));
-        ColorView altRowBg = styleValue(StyleKeys.TABLE_ALTERNATE_ROW_COLOR, rows,
-                new MutableColor(0.08f, 0.08f, 0.08f, 0.35f));
-        ColorView hoverBg = styleValue(StyleKeys.TABLE_HOVER_COLOR, rows.and(WidgetState.HOVERED),
-                new MutableColor(1.0f, 1.0f, 1.0f, 0.07f));
-        ColorView activeColor = styleValue(StyleKeys.TABLE_ACTIVE_CELL_COLOR,
-                new MutableColor(1.0f, 1.0f, 1.0f, 0.72f));
+        ColorView rowBg = styleValue(StyleKeys.TABLE_ROW_COLOR, base, null);
+        ColorView altRowBg = styleValue(StyleKeys.TABLE_ALTERNATE_ROW_COLOR, base, rowBg);
         TableGridLines gridLines = styleValue(StyleKeys.TABLE_GRID_LINES, TableGridLines.BOTH);
         float padding = Math.max(0.0f, styleValue(StyleKeys.TABLE_CELL_PADDING, 3.0f));
 
@@ -1531,23 +1638,23 @@ public class VirtualTableView extends WidgetBase implements HitTestChildren {
             float rowY = rvY + virtualizer.itemOffset(vr);
             float rowH = rowHeight();
 
-            // row background
-            ColorView bg;
-            if (selection.isSelected(srcRow)) {
-                bg = vr == hoverRow
-                        ? styleValue(StyleKeys.TABLE_SELECTED_COLOR, selected.and(WidgetState.HOVERED), selectedBg)
-                        : selectedBg;
-            } else {
-                bg = ((vr & 1) == 0) ? rowBg : altRowBg;
+            WidgetState row = rowState(srcRow, vr == hoverRow, focused);
+            boolean selected = row.contains(WidgetState.SELECTED);
+            boolean even = (vr & 1) == 0;
+            ColorView bg = even ? rowBg : altRowBg;
+            if (selected) {
+                bg = styleValue(StyleKeys.TABLE_SELECTED_COLOR, row, bg);
+            } else if (row != base) {
+                bg = styleValue(even ? StyleKeys.TABLE_ROW_COLOR : StyleKeys.TABLE_ALTERNATE_ROW_COLOR, row, bg);
             }
             draw.rectFilled(tableX, rowY, tableW, rowH, bg);
-
-            // hover overlay
-            if (vr == hoverRow && !selection.isSelected(srcRow)) {
-                draw.rectFilled(tableX, rowY, tableW, rowH, hoverBg);
+            if (!selected && row.contains(WidgetState.HOVERED)) {
+                draw.rectFilled(tableX, rowY, tableW, rowH, styleValue(StyleKeys.TABLE_HOVER_COLOR, row, null));
             }
 
-            // cells
+            // Обычные ячейки имеют общее состояние. Каскад перечитываем только на границе состояний.
+            boolean individual = row.contains(WidgetState.HOVERED) || row.contains(WidgetState.FOCUSED)
+                    || (previews(StylePart.TABLE_CELL) && srcRow == previewIndex());
             float columnX = tableX - scrollX;
             Object[] raw = columns.elements();
             for (int ci = 0, size = columns.size(); ci < size; ci++) {
@@ -1562,6 +1669,13 @@ public class VirtualTableView extends WidgetBase implements HitTestChildren {
                 float drawLeft = Math.max(columnX, tableX);
                 float drawWidth = Math.min(colRight, tableX + tableW) - drawLeft;
 
+                WidgetState cell = individual ? cellState(row, srcRow, ci) : row;
+                if (cell != paintedState) {
+                    paintedState = cell;
+                    fill = cell == base ? cellBg : styleValue(StyleKeys.TABLE_CELL_COLOR, cell, null);
+                    textPaint.color(cell == base ? textColor : resolveTextColor(cell));
+                }
+                if (fill != null && fill.a() > 0) draw.rectFilled(drawLeft, rowY, drawWidth, rowH, fill);
                 boolean editingCell = editing() && srcRow == editingRow && ci == editingColumn;
 
                 if (!editingCell) {
@@ -1588,8 +1702,8 @@ public class VirtualTableView extends WidgetBase implements HitTestChildren {
                 }
 
                 // active cell outline
-                boolean active = srcRow == activeRow && ci == activeColumn;
-                if (focused && active && !editingCell) {
+                if (cell.contains(WidgetState.FOCUSED) && !editingCell) {
+                    ColorView activeColor = styleValue(StyleKeys.TABLE_ACTIVE_CELL_COLOR, cell, null);
                     draw.rect(drawLeft, rowY, drawWidth, rowH, Paint.stroke(activeColor, 1.0f));
                 }
 
@@ -1784,6 +1898,7 @@ public class VirtualTableView extends WidgetBase implements HitTestChildren {
         lastPointerRootY = Float.NaN;
         boolean changed = hoverRow >= 0 || hoverHeaderCol >= 0;
         hoverRow = -1;
+        hoverColumn = -1;
         hoverHeaderCol = -1;
         if (changed) invalidate(InvalidationFlags.VISUAL);
     }
@@ -1799,15 +1914,17 @@ public class VirtualTableView extends WidgetBase implements HitTestChildren {
         }
         float lx = lastPointerRootX - layoutBounds().x();
         float ly = lastPointerRootY - layoutBounds().y();
-        int newHoverRow = -1, newHoverHeaderCol = -1;
+        int newHoverRow = -1, newHoverHeaderCol = -1, newHoverColumn = -1;
         if (lx >= 0 && lx < viewportWidth() && ly >= 0 && ly < effectiveHeaderHeight() + rowViewportHeight()) {
             if (isHeaderLocalY(ly)) {
                 newHoverHeaderCol = columnAt(lx);
             } else {
                 newHoverRow = rowAt(ly);
+                if (newHoverRow >= 0) newHoverColumn = columnAt(lx);
             }
         }
-        if (newHoverRow != hoverRow || newHoverHeaderCol != hoverHeaderCol) {
+        if (newHoverRow != hoverRow || newHoverHeaderCol != hoverHeaderCol || newHoverColumn != hoverColumn) {
+            hoverColumn = newHoverColumn;
             hoverRow = newHoverRow;
             hoverHeaderCol = newHoverHeaderCol;
             invalidate(InvalidationFlags.VISUAL);
@@ -1891,7 +2008,7 @@ public class VirtualTableView extends WidgetBase implements HitTestChildren {
         if (norm < 0) return;
         if (activeRow < 0) activeRow = sourceRowAt(navigationBaseVisualRow());
         activeColumn = norm;
-        ensureActiveVisibleHorizontal();
+        revealColumn(activeColumn);
         invalidate(InvalidationFlags.VISUAL);
     }
 
@@ -1912,28 +2029,18 @@ public class VirtualTableView extends WidgetBase implements HitTestChildren {
     }
 
     private void ensureActiveVisible() {
-        ensureActiveVisibleVertical();
-        ensureActiveVisibleHorizontal();
-    }
-
-    private void ensureActiveVisibleVertical() {
-        int vr = visualRowOfSource(activeRow);
-        if (vr < 0) return;
-        updateVirtualizerViewport();
-        float top = vr * virtualizer.itemExtent();
-        float bottom = top + virtualizer.itemExtent();
-        float vtop = virtualizer.scrollOffset();
-        float vbot = vtop + rowViewportHeight();
-        if (top < vtop) scrollTo(top);
-        else if (bottom > vbot) scrollTo(bottom - rowViewportHeight());
+        // До первой раскладки нулевая высота сдвинула бы выбранную строку за верхнюю границу окна.
+        pendingActiveReveal = rowViewportHeight() <= 0 || viewportWidth() <= 0;
+        if (pendingActiveReveal) return;
+        scrollToRow(activeRow);
+        revealColumn(activeColumn);
     }
 
     // ══════════════════════════════════════════════════════════════════════
     // Column resize internals
     // ══════════════════════════════════════════════════════════════════════
 
-    private void ensureActiveVisibleHorizontal() {
-        int col = activeColumn;
+    private void revealColumn(int col) {
         if (col < 0 || col >= columns.size()) return;
         float vw = viewportWidth();
         float left = 0.0f;
@@ -2346,13 +2453,13 @@ public class VirtualTableView extends WidgetBase implements HitTestChildren {
         return p.rootY() - layoutBounds().y();
     }
 
-    private ColorView resolveTextColor() {
-        return styleValue(StyleKeys.TEXT_COLOR, new MutableColor(1.0f, 1.0f, 1.0f, 1.0f));
+    private ColorView resolveTextColor(WidgetState state) {
+        return styleValue(StyleKeys.TEXT_COLOR, state, null);
     }
 
-    private ColorView resolveHeaderTextColor() {
-        ColorView c = styleValue(StyleKeys.TABLE_HEADER_TEXT_COLOR, null);
-        return c != null ? c : resolveTextColor();
+    private ColorView resolveHeaderTextColor(WidgetState state) {
+        ColorView color = styleValue(StyleKeys.TABLE_HEADER_TEXT_COLOR, state, null);
+        return color != null ? color : resolveTextColor(state);
     }
 
     private ColorView resolveGridColor() {

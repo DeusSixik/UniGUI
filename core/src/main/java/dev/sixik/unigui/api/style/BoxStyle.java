@@ -20,6 +20,7 @@ import java.util.Set;
 public final class BoxStyle implements Style {
     public static final BoxStyle EMPTY = new BoxStyle(Map.of());
     private static final Set<StyleKey<?>> KEYS = Set.of(
+            StyleKeys.BACKGROUND_GRADIENT, StyleKeys.SHADOW, StyleKeys.GLOW,
             StyleKeys.BACKGROUND_KIND, StyleKeys.BACKGROUND_COLOR, StyleKeys.BACKGROUND_VISIBLE,
             StyleKeys.BACKGROUND_TEXTURE, StyleKeys.BACKGROUND_TEXTURE_GROUP,
             StyleKeys.BACKGROUND_TEXTURE_SOURCE, StyleKeys.OVERLAY_TEXTURES,

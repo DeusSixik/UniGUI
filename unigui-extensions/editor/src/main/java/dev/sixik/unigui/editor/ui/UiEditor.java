@@ -314,6 +314,7 @@ public final class UiEditor {
      */
     private static DocumentEditor.Builder common(EditorContext context, String title, LoadOptions previewOptions,
                                                  EditorTheme theme, ComponentView view) {
+        var viewport = new ViewportPanel(previewOptions, view);
         DocumentEditor.Builder builder = DocumentEditor.builder(context)
                 .theme(theme)
                 .menus("File", "Edit", "View", "Window")
@@ -343,6 +344,7 @@ public final class UiEditor {
                 .command(EditorCommand.builder("view.reset").title("Reset Layout").menu("View").order(100)
                         .action(ctx -> ctx.service(DocumentModes.class).ifPresent(DocumentModes::reset)).build())
                 .frame(frame -> frame.title(title)
+                        .shortcutScope(viewport::allowsEditorShortcuts)
                         .menuBarLeading(shell -> EditorChrome.logo())
                         .documentBar(shell -> new DocumentTabs(context))
                         .toolbar(EditorShell.Toolbar.LEFT, shell -> EditorChrome.documentActions(context))
@@ -352,7 +354,7 @@ public final class UiEditor {
                 .panel(new HierarchyPanel(view))
                 .panel(new PalettePanel())
                 .panel(new InspectorPanel(view))
-                .panel(new ViewportPanel(previewOptions, view))
+                .panel(viewport)
                 .panel(new CodePanel())
                 .panel(new DiagnosticsPanel())
                 .panel(new ContractPanel(view))

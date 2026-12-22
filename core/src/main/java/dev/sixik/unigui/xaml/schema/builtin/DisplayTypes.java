@@ -5,13 +5,12 @@ import dev.sixik.unigui.api.render.ImageFit;
 import dev.sixik.unigui.api.render.RenderTargetOptions;
 import dev.sixik.unigui.api.render.TextureFilter;
 import dev.sixik.unigui.widgets.caching.CachedSubtreeWidget;
-import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.containers.Border;
+import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.display.*;
 import dev.sixik.unigui.widgets.rendering.RenderToTexture;
 import dev.sixik.unigui.widgets.rendering.Scene3D;
 import dev.sixik.unigui.xaml.schema.*;
-
 import java.util.Locale;
 
 import static dev.sixik.unigui.xaml.schema.builtin.Types.singleContent;

@@ -269,7 +269,7 @@ final class SchemaTest {
     @Test
     void everyBuiltInTypeBuildsAndCreatesAnInstance() {
         Schema schema = Schema.builtIns();
-        assertEquals(79, schema.types().size());
+        assertEquals(80, schema.types().size());
         for (TypeInfo<?> type : schema.types()) {
             Widget widget = type.create();
             assertNotNull(widget, type.name().local());

@@ -1,5 +1,7 @@
 package dev.sixik.unigui.editor.ui;
 
+import dev.sixik.unigui.api.event.EventPhase;
+import dev.sixik.unigui.api.event.KeyPressedEvent;
 import dev.sixik.unigui.api.event.PointerPressedEvent;
 import dev.sixik.unigui.api.event.ScrollEvent;
 import dev.sixik.unigui.api.input.KeyCodes;
@@ -7,6 +9,7 @@ import dev.sixik.unigui.api.input.MouseCursor;
 import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.layout.SizeValue;
 import dev.sixik.unigui.api.math.MutableColor;
+import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.viewport.Viewport2D;
 import dev.sixik.unigui.api.widget.Visibility;
@@ -17,16 +20,21 @@ import dev.sixik.unigui.editor.style.EditorIcons;
 import dev.sixik.unigui.editor.style.EditorStyles;
 import dev.sixik.unigui.editor.style.ToolButton;
 import dev.sixik.unigui.editorkit.EditorWorkspace;
+import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.containers.HBox;
+import dev.sixik.unigui.widgets.containers.PanelWidget;
 import dev.sixik.unigui.widgets.containers.StackPanel;
 import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.display.CanvasWidget;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.dnd.DropController;
+import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.interaction.ComboBox;
 import dev.sixik.unigui.xaml.UiDocument;
 import dev.sixik.unigui.xaml.UiNode;
+import dev.sixik.unigui.xaml.Xaml;
+import dev.sixik.unigui.xaml.format.Baml;
 import dev.sixik.unigui.xaml.component.WidgetRoot;
 import dev.sixik.unigui.xaml.edit.EditorSession;
 import dev.sixik.unigui.xaml.edit.Resizing;
@@ -73,13 +81,18 @@ final class ViewportPanel extends SessionPanel {
     private static final MutableColor MARQUEE = MutableColor.rgba255(77, 139, 255, 40);
     private static final MutableColor FRAME_BORDER = EditorStyles.BORDER_BUTTON;
     private static final MutableColor STAGE = EditorStyles.BG_STAGE;
-    private final LoadOptions previewOptions;
+    private final LoadOptions originalOptions;
+    private LoadOptions previewOptions;
     private final ComponentView componentView;
+    private final StackPanel dockSlot = new StackPanel();
+    private final VBox canvas = new VBox();
+    private final HBox statusBar = new HBox();
+    private OverlayLayer fullScreenLayer;
+    private float playZoom;
     private final StackPanel holder = new StackPanel();
     private final Label status = new Label("");
-    private final Box frame = new Box();
+    private final PreviewFrame frame = new PreviewFrame();
     private final StackPanel frameContent = new StackPanel();
-    private final VBox frameColumn = new VBox();
     private final Label info = new Label("");
     private final Label help = EditorStyles.caption("Wheel zoom  ·  MMB pan");
     /**
@@ -87,6 +100,8 @@ final class ViewportPanel extends SessionPanel {
      */
     private final ToolButton frameBadge = new ToolButton(EditorIcons.ANIMATION, "", ToolButton.Variant.SOLID);
     private final ToolButton play = new ToolButton(EditorIcons.PLAY, "Play", ToolButton.Variant.RUN);
+    private final ToolButton expand = new ToolButton(EditorIcons.FULL_SCREEN, "Play full screen");
+    private final ToolButton restore = new ToolButton(EditorIcons.EXIT_FULL_SCREEN, "Exit full screen", ToolButton.Variant.GHOST);
     private final ComboBox screenChoice = new ComboBox();
     private final ComboBox guiChoice = new ComboBox();
     private final ComboBox uiChoice = new ComboBox();
@@ -98,6 +113,8 @@ final class ViewportPanel extends SessionPanel {
     private UiNode overflowNode;
     private final ToolButton snapButton = new ToolButton(EditorIcons.MAGNET, "Snap to the edges and centers of other widgets. Hold Ctrl to move freely");
     private final StackPanel playHolder = new StackPanel();
+    private final StackPanel templateHolder = new StackPanel();
+    private boolean templateMode;
     private final Box stage = new Box() {
         @Override
         public void arrange(RectView bounds) {
@@ -109,6 +126,10 @@ final class ViewportPanel extends SessionPanel {
         public void tick(dev.sixik.unigui.api.core.FrameContext frame) {
             super.tick(frame);
             if (outlineLayer != null) followLayout();
+            // Кнопки снимают фокус после клика. При пустом фокусе Esc получает рамка запуска.
+            if (fullScreenLayer != null && uiContext() != null && uiContext().focusManager().focusedWidget() == null) {
+                uiContext().focusManager().requestFocus(fullScreenLayer);
+            }
         }
     };
     /**
@@ -173,8 +194,17 @@ final class ViewportPanel extends SessionPanel {
     private Recorded recorded;
 
     ViewportPanel(LoadOptions previewOptions, ComponentView componentView) {
-        this.previewOptions = previewOptions;
+        this.originalOptions = this.previewOptions = previewOptions;
         this.componentView = componentView;
+    }
+
+    /** У верхнего края холста ярлык не должен закрывать индикатор выбранного контрола. */
+    static float selectionTagY(RectView area, RectView bounds, float height) {
+        float above = bounds.y() - height - 3.0f;
+        if (above >= area.y()) return above;
+        float below = bounds.bottom() + 3.0f;
+        if (below >= area.y() && below + height <= area.bottom()) return below;
+        return Math.max(area.y(), bounds.y()) + 4.0f;
     }
 
     private static String tagOf(UiNode node) {
@@ -250,8 +280,9 @@ final class ViewportPanel extends SessionPanel {
     @Override
     protected Widget build(EditorContext context) {
         settingsContext = context;
-        VBox root = new VBox();
-        root.layout(style -> style.sizePercent(100.0f, 100.0f));
+        context.events().on(StylePackPanel.Selected.class, this::selection);
+        dockSlot.layout(style -> style.sizePercent(100, 100));
+        canvas.layout(style -> style.sizePercent(100, 100));
         holder.layout(style -> style.sizePercent(100.0f, 100.0f));
 
         CanvasWidget outline = new CanvasWidget();
@@ -329,8 +360,8 @@ final class ViewportPanel extends SessionPanel {
             if (target != null) drawSelection(EditorStyles.scope(draw, outline), onScreen(target.layoutBounds()));
             for (dev.sixik.unigui.xaml.edit.Snapping.Guide guide : guides()) {
                 float length = guide.to() - guide.from();
-                RectView line = onScreen(guide.vertical() ? new dev.sixik.unigui.api.math.MutableRect(guide.at(), guide.from(), 0.0f, length)
-                        : new dev.sixik.unigui.api.math.MutableRect(guide.from(), guide.at(), length, 0.0f));
+                RectView line = onScreen(guide.vertical() ? new MutableRect(guide.at(), guide.from(), 0.0f, length)
+                        : new MutableRect(guide.from(), guide.at(), length, 0.0f));
                 draw.addRectFilled(line.x() - 0.5f, line.y() - 0.5f, line.width() + 1.0f, line.height() + 1.0f, GUIDE);
             }
             if (marquee != null && marquee.moved) {
@@ -360,6 +391,9 @@ final class ViewportPanel extends SessionPanel {
         playHolder.visibility(Visibility.COLLAPSED);
         frameContent.addChild(holder);
         frameContent.addChild(playHolder);
+        templateHolder.layout(style -> style.sizePercent(100, 100));
+        templateHolder.visibility(Visibility.COLLAPSED);
+        frameContent.addChild(templateHolder);
         frameContent.addChild(status);
         frameContent.applyQueuedMutations();
         frame.addChild(frameContent);
@@ -373,23 +407,30 @@ final class ViewportPanel extends SessionPanel {
                 .overflow(dev.sixik.unigui.api.layout.Overflow.HIDDEN));
         StackPanel stageContent = new StackPanel();
         stageContent.layout(style -> style.sizePercent(100.0f, 100.0f));
-        // Рамка лежит в строке flex: стек растягивает детей по своему размеру, а строка уважает фиксированную ширину.
-        HBox frameRow = new HBox();
-        frameRow.layout(style -> style.sizePercent(100.0f, 100.0f).alignItems(dev.sixik.unigui.api.layout.Align.START)
-                .padding(STAGE_MARGIN, STAGE_MARGIN + 4.0f, STAGE_MARGIN, STAGE_MARGIN));
-        // Фиксированная высота держится в колонке (главная ось), фиксированная ширина — в строке: поперёк оси flex
-        // ребёнка ужимает до контейнера, вдоль оси размер сохраняется.
-        frameColumn.layout(style -> style.sizePercent(100.0f, 100.0f).flexShrink(0.0f));
-        frameColumn.addChild(frame);
-        frameColumn.applyQueuedMutations();
-        frameRow.addChild(frameColumn);
-        frameRow.applyQueuedMutations();
+        // Предок рамки должен принимать ввод по всей области камеры, включая места,
+        // куда рамка переместилась после масштабирования или панорамирования.
+        var screenHost = new PanelWidget() {
+            private final MutableRect slot = new MutableRect();
+
+            @Override
+            public void arrange(RectView bounds) {
+                commitLayoutBounds(bounds);
+                float margin = fullScreenLayer == null ? STAGE_MARGIN : 0;
+                float top = fullScreenLayer == null ? STAGE_MARGIN + 4 : 0;
+                float width = screenWidth > 0 ? screenWidth : Math.max(0, bounds.width() - 2 * margin);
+                float height = screenHeight > 0 ? screenHeight : Math.max(0, bounds.height() - top - margin);
+                frame.arrange(slot.set(bounds.x() + margin, bounds.y() + top, width, height));
+            }
+        };
+        screenHost.layout(style -> style.sizePercent(100, 100));
+        screenHost.addChild(frame);
+        screenHost.applyQueuedMutations();
         // Точечная сетка и тень лежат под рамкой экрана: рамка читается как лист на рабочем столе.
         backdrop = new CanvasWidget();
         backdrop.layout(style -> style.sizePercent(100.0f, 100.0f));
         backdrop.onDraw(draw -> drawBackdrop(EditorStyles.scope(draw, backdrop)));
         stageContent.addChild(backdrop);
-        stageContent.addChild(frameRow);
+        stageContent.addChild(screenHost);
         // Порядок важен для щелчков: самым верхним должен быть слой выбора.
         stageContent.addChild(outline);
         stageContent.applyQueuedMutations();
@@ -397,11 +438,14 @@ final class ViewportPanel extends SessionPanel {
         stage.applyQueuedMutations();
         applyScreen();
 
-        root.addChild(toolbar());
-        root.addChild(stage);
-        root.addChild(canvasStatus());
-        root.applyQueuedMutations();
-        return root;
+        canvas.addChild(toolbar());
+        canvas.addChild(stage);
+        canvas.addChild(canvasStatus());
+        canvas.applyQueuedMutations();
+        dockSlot.addChild(canvas);
+        dockSlot.applyQueuedMutations();
+        context.service(StylePackPanel.class).ifPresent(styles -> selection(styles.selection()));
+        return dockSlot;
     }
 
     /**
@@ -415,6 +459,11 @@ final class ViewportPanel extends SessionPanel {
         play.id("viewport.play");
         play.layout(style -> style.width(54.0f));
         play.onClick(click -> playing(!playing));
+        expand.id("viewport.fullscreen");
+        expand.onClick(click -> fullScreen(true));
+        restore.id("viewport.restore");
+        restore.visibility(Visibility.COLLAPSED);
+        restore.onClick(click -> fullScreen(false));
 
         screenChoice.id("viewport.screen");
         screenChoice.items(SCREENS);
@@ -452,7 +501,7 @@ final class ViewportPanel extends SessionPanel {
         zoomChoice.onSelectionChanged(event -> {
             int index = zoomChoice.selectedIndex();
             if (index >= 0 && index < ZOOMS.size()) zoom(zoomAt(index));
-            touchSettings();
+            if (!playing) touchSettings();
         });
 
         snapButton.id("viewport.snap");
@@ -465,6 +514,8 @@ final class ViewportPanel extends SessionPanel {
         showBadge();
 
         bar.addChild(play);
+        bar.addChild(expand);
+        bar.addChild(restore);
         bar.addChild(EditorChrome.divider());
         bar.addChild(screenChoice);
         bar.addChild(guiChoice);
@@ -477,7 +528,7 @@ final class ViewportPanel extends SessionPanel {
     }
 
     private Widget canvasStatus() {
-        HBox bar = new HBox();
+        HBox bar = statusBar;
         bar.layout(style -> style.widthPercent(100).height(18).padding(6, 0).flexShrink(0)
                 .alignItems(dev.sixik.unigui.api.layout.Align.CENTER));
         info.id("viewport.info");
@@ -584,8 +635,7 @@ final class ViewportPanel extends SessionPanel {
         float width = dev.sixik.unigui.impl.text.TextEngine.measureLineWidth(draw.context(), text) + 10.0f;
         float height = 14.0f;
         float textHeight = dev.sixik.unigui.impl.text.TextEngine.measureTextHeight(draw.context(), text);
-        float tagY = y - height - 3.0f;
-        if (tagY < stage.layoutBounds().y()) tagY = y + 4.0f;
+        float tagY = selectionTagY(stage.layoutBounds(), bounds, height);
         draw.addRectFilled(x, tagY, width, height, 2.0f, OUTLINE);
         draw.text(text, x + 5.0f, tagY + (height - textHeight) * 0.5f, width, textHeight,
                 dev.sixik.unigui.api.render.Paint.fill(EditorStyles.TEXT_BOLD));
@@ -700,15 +750,20 @@ final class ViewportPanel extends SessionPanel {
      * @param value {@code 0} — вписать в панель, иначе множитель
      */
     void zoom(float value) {
-        var view = documentView();
-        view.zoom = value > 0 ? Math.max(camera.minZoom(), Math.min(camera.maxZoom(), value)) : 0;
-        view.panX = view.panY = 0;
+        float zoom = value > 0 ? Math.max(camera.minZoom(), Math.min(camera.maxZoom(), value)) : 0;
+        if (playing) {
+            playZoom = zoom;
+        } else {
+            var view = documentView();
+            view.zoom = zoom;
+            view.panX = view.panY = 0;
+        }
         syncZoomChoice();
         followLayout();
     }
 
     private void syncZoomChoice() {
-        float value = documentView().zoom;
+        float value = playing ? playZoom : documentView().zoom;
         int index = zoomIndex(value);
         if (value > 0 && index == 0) {
             String percent = Math.round(value * 100) + "%";
@@ -744,16 +799,60 @@ final class ViewportPanel extends SessionPanel {
         outlineLayer.mouseCursor(MouseCursor.DEFAULT);
     }
 
+    /** Команды редактора не должны менять документ, пока ввод получает запущенная копия. */
+    boolean allowsEditorShortcuts(Widget widget) {
+        return widget != playHolder && widget != fullScreenLayer;
+    }
+
+    /** Переносит тот же Canvas вместе с панелью управления, сохраняя запущенную копию. */
+    private void fullScreen(boolean value) {
+        if (value == (fullScreenLayer != null) || (value && templateMode)) return;
+        var overlay = context().require(OverlayLayer.class);
+        var workspace = (WidgetBase) overlay.content();
+        if (value) {
+            fullScreenLayer = OverlayLayer.isolated(canvas);
+            fullScreenLayer.layout(style -> style.sizePercent(100, 100));
+            fullScreenLayer.focusable(true).focusScope(true);
+            fullScreenLayer.on(KeyPressedEvent.TYPE, event -> {
+                if (event.phase() != EventPhase.CAPTURE && event.keyCode() == KeyCodes.ESCAPE) {
+                    event.cancel();
+                    fullScreen(false);
+                }
+            });
+            overlay.addTransientOverlay(fullScreenLayer);
+            workspace.visibility(Visibility.COLLAPSED);
+            if (!playing) playing(true);
+            if (overlay.uiContext() != null) overlay.uiContext().focusManager().requestFocus(fullScreenLayer);
+        } else {
+            workspace.visibility(Visibility.VISIBLE);
+            fullScreenLayer.content(null);
+            overlay.removeOverlay(fullScreenLayer);
+            fullScreenLayer.dispose();
+            fullScreenLayer = null;
+            dockSlot.addChild(canvas);
+            dockSlot.applyQueuedMutations();
+        }
+        expand.visibility(value ? Visibility.COLLAPSED : Visibility.VISIBLE);
+        restore.visibility(value ? Visibility.VISIBLE : Visibility.COLLAPSED);
+        statusBar.visibility(value ? Visibility.COLLAPSED : Visibility.VISIBLE);
+        backdrop.visibility(value ? Visibility.COLLAPSED : Visibility.VISIBLE);
+        snapButton.visibility(value ? Visibility.COLLAPSED : Visibility.VISIBLE);
+        zoom(0);
+    }
+
     /**
      * Включает режим запуска: интерфейс живёт (кнопки нажимаются, граф исполняется), выбор и рамки скрыты.
      *
      * @param value {@code true} — Play
      */
     void playing(boolean value) {
-        if (value == playing) return;
+        if (value == playing || value && templateMode) return;
         endPan();
         release();
+        if (!value) fullScreen(false);
         playing = value;
+        playZoom = 0;
+        syncZoomChoice();
         play.text(value ? "Stop" : "Play");
         play.icon(value ? EditorIcons.STOP : EditorIcons.PLAY);
         play.variant(value ? ToolButton.Variant.SOLID : ToolButton.Variant.RUN);
@@ -772,9 +871,9 @@ final class ViewportPanel extends SessionPanel {
             overflowNode = null;
             info.mouseCursor(MouseCursor.DEFAULT);
         }
-        if (!value) applyView();
+        applyView();
         showBadge();
-        if (value && context() != null) {
+        if (value && fullScreenLayer == null && context() != null) {
             // Отправлять события есть куда, только если компонент их принимает; журнал нужен всегда и стоит впереди.
             if (acceptsEvents()) context().commands().run(DocumentEditor.OPEN_PANEL + RunPanel.ID, context());
             context().commands().run(DocumentEditor.OPEN_PANEL + OutputLogPanel.ID, context());
@@ -822,7 +921,7 @@ final class ViewportPanel extends SessionPanel {
             if (!result.shown()) failed(log, source, result.message());
         }
         if (playRootWidget != null) {
-            playHolder.addChild(playRootWidget);
+            playHolder.addChild(OverlayLayer.isolated(playRootWidget));
             playHolder.applyQueuedMutations();
         }
     }
@@ -837,7 +936,7 @@ final class ViewportPanel extends SessionPanel {
      * На экране только отметка об ошибке: причина бывает длинной и целиком лежит в журнале.
      */
     private void showStatus() {
-        boolean failed = playing ? playFailed : !previewError.isEmpty();
+        boolean failed = !templateMode && (playing ? playFailed : !previewError.isEmpty());
         status.text(failed ? "ERROR: see Output Log" : "");
         // Пустая подпись лежала бы поверх предпросмотра и перехватывала щелчки в режиме Play.
         status.visibility(failed ? Visibility.VISIBLE : Visibility.COLLAPSED);
@@ -878,13 +977,10 @@ final class ViewportPanel extends SessionPanel {
             frame.layout(style -> style.sizePercent(100.0f, 100.0f).minSize(0.0f, 0.0f).flexShrink(1.0f));
             frameContent.layout(style -> style.sizePercent(100.0f, 100.0f));
             holder.layout(style -> style.sizePercent(100.0f, 100.0f));
-            frameColumn.layout(style -> style.sizePercent(100.0f, 100.0f).minWidth(0.0f).flexShrink(1.0f));
         } else {
             float w = screenWidth;
             float h = screenHeight;
             // Проценты внутри рамки считаются от размера содержимого, поэтому внутренним слоям размер задан явно.
-            frameColumn.layout(style -> style.width(w).minWidth(w).heightPercent(100.0f).flexShrink(0.0f)
-                    .flexGrow(0.0f));
             frameContent.layout(style -> style.width(w).height(h));
             holder.layout(style -> style.width(w).height(h));
             frame.layout(style -> style.width(w).height(h).minSize(w, h).flexShrink(0.0f).flexGrow(0.0f)
@@ -901,14 +997,17 @@ final class ViewportPanel extends SessionPanel {
         RectView at = frame.layoutBounds();
         if (at.width() <= 0 || at.height() <= 0 || area.width() <= 0 || area.height() <= 0) return;
         var view = documentView();
-        float fit = window == null ? 1f : Math.min(4f, Math.min((area.width() - 24f) / at.width(),
-                (area.height() - 24f) / at.height()));
-        camera.set(view.panX, view.panY, view.zoom > 0 ? view.zoom : Math.max(camera.minZoom(), fit));
+        float inset = fullScreenLayer == null ? 24f : 0;
+        float fit = window == null ? 1f : Math.min((area.width() - inset) / at.width(),
+                (area.height() - inset) / at.height());
+        if (fullScreenLayer == null) fit = Math.min(4f, fit);
+        float zoom = playing ? playZoom : view.zoom;
+        camera.set(playing ? 0 : view.panX, playing ? 0 : view.panY, zoom > 0 ? zoom : Math.max(camera.minZoom(), fit));
         float z = camera.zoom();
         frame.transform().scale().set(z, z);
         frame.transform().position().set(area.x() + (area.width() - at.width() * z) / 2.0f - at.x() + camera.x(),
                 area.y() + (area.height() - at.height() * z) / 2.0f - at.y() + camera.y());
-        if (playing) return;
+        if (playing || templateMode) return;
         UiNode lost = unfit().orElse(null);
         if (lost != overflowNode) {
             overflowNode = lost;
@@ -1206,7 +1305,7 @@ final class ViewportPanel extends SessionPanel {
         }
         if (!resize && nodes.size() == 1 && mode == dev.sixik.unigui.xaml.edit.Anchoring.Mode.SLOT) {
             // У растянутого виджета вслед за указателем идёт только левая или верхняя сторона.
-            box = new dev.sixik.unigui.api.math.MutableRect(box.x(), box.y(), stretched(session, first, true) ? 0.0f : box.width(),
+            box = new MutableRect(box.x(), box.y(), stretched(session, first, true) ? 0.0f : box.width(),
                     stretched(session, first, false) ? 0.0f : box.height());
         }
         snapping = new dev.sixik.unigui.xaml.edit.Snapping(
@@ -1239,7 +1338,7 @@ final class ViewportPanel extends SessionPanel {
             right = Math.max(right, box.x() + box.width());
             bottom = Math.max(bottom, box.y() + box.height());
         }
-        return nodes.isEmpty() ? null : new dev.sixik.unigui.api.math.MutableRect(left, top, right - left, bottom - top);
+        return nodes.isEmpty() ? null : new MutableRect(left, top, right - left, bottom - top);
     }
 
     private float snapReach() {
@@ -1345,6 +1444,62 @@ final class ViewportPanel extends SessionPanel {
      */
     Widget previewRoot() {
         return preview == null ? null : preview.root();
+    }
+
+    private static final String SAMPLES = """
+            <VBox id="template.samples" padding="24 32" spacing="12" background="#151E30">
+              <Label text="Slider" color="#F0F5FF" fontSize="18"/>
+              <Label text="Sample A" color="#B5C5E1"/>
+              <Slider id="template.low" height="36" min="0" max="100" step="5" value="25"/>
+              <Label text="Sample B" color="#B5C5E1"/>
+              <Slider id="template.high" height="36" min="0" max="100" step="5" value="75"/>
+            </VBox>""";
+
+    private static final String BUTTON_SAMPLES = """
+            <VBox id="template.samples" padding="24 32" spacing="12" background="#151E30">
+              <Label text="Button" color="#F0F5FF" fontSize="18"/>
+              <Button id="template.primary" height="40" text="Add to cart"/>
+              <Button id="template.secondary" height="40" text="Continue shopping"/>
+            </VBox>""";
+
+    /** Образцы не попадают в документ, историю экрана и его таблицу имён. */
+    private void selection(StylePackPanel.Selected selection) {
+        if (selection.template()) playing(false);
+        boolean switched = templateMode != selection.template();
+        templateMode = selection.template();
+        if (switched) {
+            play.enabled(!templateMode);
+            expand.enabled(!templateMode);
+            holder.visibility(templateMode ? Visibility.COLLAPSED : Visibility.VISIBLE);
+            templateHolder.visibility(templateMode ? Visibility.VISIBLE : Visibility.COLLAPSED);
+            outlineLayer.visibility(templateMode ? Visibility.COLLAPSED : Visibility.VISIBLE);
+            help.visibility(templateMode ? Visibility.COLLAPSED : Visibility.VISIBLE);
+            overflowNode = null;
+            showStatus();
+        }
+        applyPack(selection.pack());
+        var old = templateHolder.children().isEmpty() ? null : templateHolder.children().get(0);
+        templateHolder.clearChildren();
+        templateHolder.applyQueuedMutations();
+        if (old != null) old.dispose();
+        if (templateMode) {
+            boolean buttons = selection.owner().equals("Button");
+            String samples = buttons ? BUTTON_SAMPLES : SAMPLES;
+            Widget examples = selection.binary() ? Xaml.load(Baml.compile(samples), previewOptions)
+                    : Xaml.load(samples, previewOptions);
+            templateHolder.addChild(OverlayLayer.isolated(examples));
+            templateHolder.applyQueuedMutations();
+            info.text(selection.owner() + " template  /  " + (selection.binary() ? "BAML" : "XAML")
+                    + (buttons ? "  /  Press either button" : "  /  Drag either thumb"));
+        } else {
+            closePreview();
+            reload();
+        }
+    }
+
+    private void applyPack(dev.sixik.unigui.api.style.StylePack pack) {
+        frame.showPack(pack);
+        previewOptions = pack == null ? originalOptions : originalOptions.resources(pack.resources());
     }
 
     private void closePreview() {
@@ -1460,7 +1615,10 @@ final class ViewportPanel extends SessionPanel {
         if (result.shown()) {
             Shown current = preview;
             session.layoutPreview(node -> current.widgetOf(node).orElse(null), previewOptions.bindingContext());
-        } else session.clearLayoutPreview();
+        } else {
+            // У неудачного кадра нет виджетов, но инспектору нужны типы источников для диагностики.
+            session.layoutPreview(node -> null, previewOptions.bindingContext());
+        }
         String error = result.shown() ? "" : result.message();
         // Предпросмотр пересобирается на каждую правку: одна и та же ошибка пишется один раз.
         if (!error.isEmpty() && !error.equals(previewError)) {
@@ -1474,7 +1632,7 @@ final class ViewportPanel extends SessionPanel {
         Widget root = preview.root();
         if (root != shown) {
             holder.clearChildren();
-            if (root != null) holder.addChild(root);
+            if (root != null) holder.addChild(OverlayLayer.isolated(root));
             holder.applyQueuedMutations();
             shown = root;
         }
@@ -1544,7 +1702,7 @@ final class ViewportPanel extends SessionPanel {
         }
 
         private RectView area() {
-            return new dev.sixik.unigui.api.math.MutableRect(Math.min(startX, x), Math.min(startY, y),
+            return new MutableRect(Math.min(startX, x), Math.min(startY, y),
                     Math.abs(x - startX), Math.abs(y - startY));
         }
     }

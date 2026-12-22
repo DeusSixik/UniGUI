@@ -1,0 +1,20 @@
+<StylePack id="palette" xmlns:x="https://unigui.dev/xaml">
+  <StylePack.Resources>
+    <x:Color x:Key="Accent">#41DCC0</x:Color>
+    <x:Color x:Key="Track">#334560</x:Color>
+    <x:Color x:Key="Ink">#10253A</x:Color>
+    <x:Size x:Key="Thickness">8</x:Size>
+    <x:Size x:Key="Corner">{StaticResource Theme.shapes.radiusMd}</x:Size>
+  </StylePack.Resources>
+  <ControlTemplate Target="Slider">
+    <StackPanel>
+      <Box Part="Track" height="{StaticResource Thickness}" radius="4" background="{StaticResource Track}"/>
+      <Box Part="Fill" height="{StaticResource Thickness}" radius="4" background="{StaticResource Accent}"/>
+      <Box Part="Thumb" width="42" height="26" radius="{StaticResource Corner}"
+           background="{StaticResource Accent}" shadow="0 3 6 #000000A0">
+        <Label text="{TemplateBinding value}" fontSize="13" color="{StaticResource Ink}"
+               horizontalAlignment="center" verticalAlignment="center"/>
+      </Box>
+    </StackPanel>
+  </ControlTemplate>
+</StylePack>

@@ -52,6 +52,7 @@ public final class Popup extends SurfacePanel<Popup> implements OverlayHostAware
     private Widget anchor;
     private Widget content;
     private boolean open;
+    private boolean previewVisible;
     private boolean closeOnOutsideClick = true;
     private Placement placement = Placement.BELOW;
     private float offsetX;
@@ -209,7 +210,7 @@ public final class Popup extends SurfacePanel<Popup> implements OverlayHostAware
     ) {
         if (this.open == open) return this;
         this.open = open;
-        visible(open);
+        visible(open || previewVisible);
         if (!open && onDismiss != null) onDismiss.run();
         if (open && parent() instanceof OverlayLayer layer) {
             layer.bringOverlayToFront(this);
@@ -306,9 +307,17 @@ public final class Popup extends SurfacePanel<Popup> implements OverlayHostAware
         return this;
     }
 
+    /** Показывает попап в Designer без смены открытого состояния и событий открытия или закрытия. */
+    public void previewVisible(boolean preview) {
+        if (previewVisible == preview) return;
+        previewVisible = preview;
+        visible(open || previewVisible);
+        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
+    }
+
     @Override
     public void measure(LayoutContext context) {
-        if (visibility() == Visibility.COLLAPSED || !open) {
+        if (visibility() == Visibility.COLLAPSED || (!open && !previewVisible)) {
             setDesiredSize(LayoutSize.ZERO);
             return;
         }
@@ -340,9 +349,9 @@ public final class Popup extends SurfacePanel<Popup> implements OverlayHostAware
      */
     @Override
     protected boolean preparePaint(RenderContext context) {
-        if (!open || anchor == null) return false;
+        if ((!open && !previewVisible) || anchor == null) return false;
         if (parent() != null) arrangeInHost(parent().layoutBounds());
-        return open && super.preparePaint(context);
+        return (open || previewVisible) && super.preparePaint(context);
     }
 
     @Override
@@ -352,7 +361,7 @@ public final class Popup extends SurfacePanel<Popup> implements OverlayHostAware
             @WikiParameter(description = "<key:popup.param.bounds>")
             RectView bounds
     ) {
-        if (!open || visibility() == Visibility.COLLAPSED || anchor == null) {
+        if ((!open && !previewVisible) || visibility() == Visibility.COLLAPSED || anchor == null) {
             commitLayoutBounds(bounds.x(), bounds.y(), 0.0f, 0.0f);
             return;
         }

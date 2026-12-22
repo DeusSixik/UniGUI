@@ -74,6 +74,7 @@ public final class OverlayLayer extends WidgetBase implements HitTestChildren {
     private final MutableColor modalScrimColor = new MutableColor(0.0f, 0.0f, 0.0f, 0.48f);
     private Widget content;
     private WidgetRender modalScrimRenderer;
+    private boolean isolated;
     private int nextOverlayZ = 1;
 
     @AiDoc(summary = "Constructs an empty OverlayLayer.")
@@ -91,6 +92,28 @@ public final class OverlayLayer extends WidgetBase implements HitTestChildren {
         this();
         content(content);
         applyQueuedMutations();
+    }
+
+    /**
+     * Создаёт слой для вложенного экрана с собственной системой координат.
+     * Всплывающие списки внутри экрана остаются в нём при наличии внешнего слоя.
+     */
+    public static OverlayLayer isolated(Widget content) {
+        var layer = new OverlayLayer();
+        layer.isolated = true;
+        return layer.content(content);
+    }
+
+    /** Находит самый верхний слой до границы вложенного экрана включительно. */
+    public static OverlayLayer topmost(Widget owner) {
+        OverlayLayer result = null;
+        for (Widget current = owner; current != null; current = current.parent()) {
+            if (current instanceof OverlayLayer layer) {
+                result = layer;
+                if (layer.isolated) break;
+            }
+        }
+        return result;
     }
 
     private static boolean isDescendantOrSelf(Widget widget, Widget ancestor) {

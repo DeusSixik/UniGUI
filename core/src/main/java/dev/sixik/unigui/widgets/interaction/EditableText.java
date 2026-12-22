@@ -30,9 +30,8 @@ public abstract class EditableText<T extends EditableText<T>> extends SurfaceWid
     protected final TextStyle textStyle = new TextStyle();
     private final StateColor textColor = new StateColor(this, 1, 1, 1, 1);
     private final StateColor placeholderColor = new StateColor(this, 0.65f, 0.65f, 0.65f, 0.9f);
-    private final StateColor caretColor = new StateColor(this, 0.25f, 0.78f, 1, 1);
-    private final MutableColor selectionColor = new MutableColor(0.29f, 0.62f, 1, 0.35f)
-            .onChanged(() -> invalidate(InvalidationFlags.VISUAL));
+    final StateColor caretColor = new StateColor(this, 0.25f, 0.78f, 1, 1);
+    final StateColor selectionColor = new StateColor(this, 0.29f, 0.62f, 1, 0.35f);
     private FontFace font;
     private Float declaredSize;
     protected boolean focused;
@@ -81,7 +80,7 @@ public abstract class EditableText<T extends EditableText<T>> extends SurfaceWid
     public MutableColor textColor() { return textColor.value; }
     public MutableColor placeholderColor() { return placeholderColor.value; }
     public MutableColor caretColor() { return caretColor.value; }
-    public MutableColor selectionColor() { return selectionColor; }
+    public MutableColor selectionColor() { return selectionColor.value; }
 
     public FontFace fontFace() { return font; }
 

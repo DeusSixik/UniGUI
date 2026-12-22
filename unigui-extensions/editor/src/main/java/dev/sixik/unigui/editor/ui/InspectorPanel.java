@@ -2,6 +2,7 @@ package dev.sixik.unigui.editor.ui;
 
 import dev.sixik.unigui.api.layout.Align;
 import dev.sixik.unigui.api.render.UiIcon;
+import dev.sixik.unigui.api.style.StylePart;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.ContextMenus;
@@ -20,6 +21,7 @@ import dev.sixik.unigui.widgets.interaction.ComboBox;
 import dev.sixik.unigui.widgets.interaction.TextField;
 import dev.sixik.unigui.xaml.UiNode;
 import dev.sixik.unigui.xaml.UiProperty;
+import dev.sixik.unigui.xaml.UiValue;
 import dev.sixik.unigui.xaml.animation.AnimationEdits;
 import dev.sixik.unigui.xaml.component.ParamType;
 import dev.sixik.unigui.xaml.component.Promotions;
@@ -60,6 +62,7 @@ final class InspectorPanel extends SessionPanel {
      * Фон: набор строк зависит от того, цвет это, картинка или шейдер.
      */
     private static final String BACKGROUND = "Background";
+    private static final String INTERACTION = "Interaction background";
     private static final String BORDER = "Border";
     /**
      * Подпись пустого поля, когда у выбранных виджетов значения разные.
@@ -78,8 +81,9 @@ final class InspectorPanel extends SessionPanel {
     /**
      * Группа Grid нужна редко и длинная, поэтому изначально свёрнута.
      */
-    private final Set<String> collapsed = new HashSet<>(List.of("Grid"));
+    private final Set<String> collapsed = new HashSet<>(List.of("Grid layout"));
     private final TextField search = EditorStyles.searchField();
+    private final PartPreview partPreview = new PartPreview();
     /**
      * Строки свойств с текстом, по которому их ищет поле поиска.
      */
@@ -115,6 +119,9 @@ final class InspectorPanel extends SessionPanel {
      * Вид фона, который выбран, но в документе ещё не виден: картинка пока не поставлена.
      */
     private BackgroundRows.Type pendingBackground;
+    private StateBackgroundRows interaction = StateBackgroundRows.HOVER;
+    private BackgroundRows.Type pendingInteraction;
+    private List<BackgroundRows.Type> interactionTypes = List.of();
     private ContractDetails details;
     private boolean syncing;
     private boolean applying;
@@ -212,6 +219,7 @@ final class InspectorPanel extends SessionPanel {
             @Override
             public void tick(dev.sixik.unigui.api.core.FrameContext frame) {
                 super.tick(frame);
+                partPreview.updateState();
                 for (int index = 0; index < layoutChecks.size(); index++) {
                     if (layoutChecks.get(index).getAsBoolean()) {
                         // A partially typed column count can switch between auto-fit and fixed.
@@ -235,8 +243,14 @@ final class InspectorPanel extends SessionPanel {
         root.addChild(scroll);
         root.applyQueuedMutations();
         componentView.onEntry(this::rebuild);
+        componentView.subscribe(partPreview::refresh);
         componentView.animation().subscribe(this::animation);
         return root;
+    }
+
+    @Override
+    protected void leaving(DocumentView previous) {
+        partPreview.clear();
     }
 
     @Override
@@ -248,18 +262,25 @@ final class InspectorPanel extends SessionPanel {
     protected void changed(EditorSession current, SessionChange change) {
         switch (change.kind()) {
             case SELECTION_CHANGED -> {
+                pendingInteraction = null;
                 // Инспектор показывает либо узел, либо запись контракта.
                 if (current.selected().isPresent() && componentView.entry().isPresent()) componentView.entry(null);
                 else rebuild();
             }
-            case REVERTED -> rebuild();
+            case REVERTED -> {
+                pendingInteraction = null;
+                rebuild();
+            }
             case DOCUMENT_CHANGED -> {
                 // Свои же правки поля не пересобирают: иначе поле теряло бы фокус на каждой букве.
                 if (details != null && details.applying()) return;
                 if (applying) {
                     refreshProblems();
                     refreshKeys();
-                } else rebuild();
+                } else {
+                    pendingInteraction = null;
+                    rebuild();
+                }
             }
             default -> {
             }
@@ -347,9 +368,12 @@ final class InspectorPanel extends SessionPanel {
         details = null;
         EditorSession session = session().orElse(null);
         UiNode selected = session == null ? null : session.selected().orElse(null);
+        partPreview.bind(session, selected, selected != null && session.selection().size() == 1);
         if (selected != shown) {
             commands.clear();
             pendingBackground = null;
+            pendingInteraction = null;
+            interaction = StateBackgroundRows.HOVER;
         }
         shown = selected;
         group = selected == null ? List.of() : session.selection();
@@ -383,11 +407,21 @@ final class InspectorPanel extends SessionPanel {
             List<Inspector.PropertyView> main = groups.remove(MAIN);
             if (main != null) addGroup(session, MAIN, main);
             if (!actions.isEmpty()) addGroup(session, EVENTS, actions);
-            for (Map.Entry<String, List<Inspector.PropertyView>> category : groups.entrySet()) {
-                if (category.getKey().equals(BACKGROUND)) addBackground(session, category.getValue());
-                else if (category.getKey().equals(BORDER)) addBorder(session, category.getValue());
-                else addGroup(session, category.getKey(), category.getValue());
+            if (partPreview.available()) content.addChild(partPreview.controls());
+            // Не разделяем обычный фон и его состояния другими частями кнопки.
+            Set<String> order = new LinkedHashSet<>();
+            if (groups.containsKey(INTERACTION)) {
+                order.add(BACKGROUND);
+                order.add(INTERACTION);
             }
+            for (StylePart part : partPreview.parts()) order.add(part.name());
+            order.addAll(List.of(BACKGROUND, BORDER, "Effects"));
+            order.addAll(groups.keySet());
+            for (String name : order) {
+                var fields = groups.get(name);
+                if (fields != null) addCategory(session, name, fields);
+            }
+            partPreview.refresh();
         } finally {
             syncing = false;
         }
@@ -436,7 +470,7 @@ final class InspectorPanel extends SessionPanel {
         List<Inspector.PropertyView> properties = new ArrayList<>();
         for (Inspector.PropertyView property : main.properties()) {
             String name = property.name();
-            if (name.equals("id") || group.stream().anyMatch(node -> Promotions.binding(node, name).isPresent()))
+            if (name.equals("id") || group.stream().anyMatch(node -> Promotions.binding(node, name).isPresent() || dataBound(node, name)))
                 continue;
             boolean everywhere = true;
             boolean same = true;
@@ -508,17 +542,88 @@ final class InspectorPanel extends SessionPanel {
         Map<String, List<Inspector.PropertyView>> groups = new LinkedHashMap<>();
         boolean background = BackgroundRows.supported(names(inspection));
         boolean border = BorderRows.supported(names(inspection));
+        String gridLayout = partPreview.parts().contains(StylePart.GRAPH_GRID) ? "Grid layout" : "Grid";
         for (Map.Entry<String, List<Inspector.PropertyView>> category : inspection.byCategory().entrySet()) {
             for (Inspector.PropertyView property : category.getValue()) {
                 // Имя виджета стоит в заголовке, а действия собраны в своей группе.
                 if (property.name().equals("id") || action(property)) continue;
-                String group = category.getKey().equals("Layout") && property.name().toLowerCase().startsWith("grid")
-                        ? "Grid" : background && BackgroundRows.owns(property.name()) ? BACKGROUND
+                String part = partPreview.group(property.name());
+                if (property.name().equals("focusRingVisible")) part = partPreview.group("focusRingColor");
+                String group = part != null ? part
+                        : category.getKey().equals("Layout") && property.name().toLowerCase().startsWith("grid")
+                        ? gridLayout : background && BackgroundRows.owns(property.name()) ? BACKGROUND
+                        : StateBackgroundRows.owner(property.name()) != null ? INTERACTION
                         : border && BorderRows.owns(property.name()) ? BORDER : category.getKey();
                 groups.computeIfAbsent(group, ignored -> new ArrayList<>()).add(property);
             }
         }
         return groups;
+    }
+
+    private void addCategory(EditorSession session, String name, List<Inspector.PropertyView> properties) {
+        if (name.equals(BACKGROUND)) addBackground(session, properties);
+        else if (name.equals(INTERACTION)) addStateBackground(session, properties);
+        else if (name.equals(BORDER)) addBorder(session, properties);
+        else addGroup(session, name, properties);
+    }
+
+    /** Показывает оформление одного интерактивного состояния и только выбранный для него тип фона. */
+    private void addStateBackground(EditorSession session, List<Inspector.PropertyView> properties) {
+        Set<String> names = new LinkedHashSet<>();
+        for (Inspector.PropertyView property : properties) names.add(property.name());
+        var states = Arrays.stream(StateBackgroundRows.values()).filter(state -> !state.types(names).isEmpty()).toList();
+        if (states.isEmpty()) return;
+        if (!states.contains(interaction)) interaction = states.get(0);
+        var state = interaction;
+        var types = state.types(names);
+        // Привязки снимают явно в меню поля. Смена вида не должна обрывать контракт компонента.
+        var linked = types.stream().filter(type -> group.stream().anyMatch(node ->
+                dataBound(node, state.property(type)) || Promotions.binding(node, state.property(type)).isPresent())).toList();
+        interactionTypes = linked.isEmpty() ? types : List.of();
+        var controls = new VBox();
+        controls.layout(style -> style.widthPercent(100).flexShrink(0));
+        controls.spacing(3);
+        if (states.size() > 1) {
+            controls.addChild(selector("stateBackground.state", "State", states.stream().map(s -> s.title).toList(),
+                    states.indexOf(state), index -> {
+                        interaction = states.get(index);
+                        pendingInteraction = null;
+                        rebuild();
+                    }));
+        }
+        var editable = linked.isEmpty() ? types : linked;
+        var current = state.of(shown, editable);
+        boolean mixed = several() && group.stream().anyMatch(node -> state.of(node, editable) != current);
+        var selected = mixed ? null : current;
+        if (pendingInteraction != null && editable.contains(pendingInteraction)) selected = pendingInteraction;
+        var choices = new ArrayList<BackgroundRows.Type>();
+        if (mixed) choices.add(null);
+        if (linked.isEmpty()) choices.add(BackgroundRows.Type.DEFAULT);
+        choices.addAll(editable);
+        var titles = choices.stream().map(type -> type == null ? MIXED : type.title()).toList();
+        controls.addChild(selector("stateBackground.type", states.size() > 1 ? "Type" : state.title, titles,
+                choices.indexOf(selected), i -> {
+                    var choice = choices.get(i);
+                    pendingInteraction = choice == BackgroundRows.Type.DEFAULT ? null : choice;
+                    // Ввод цвета сохраняет фокус, поэтому значение могло измениться после построения списка.
+                    if (choice == BackgroundRows.Type.DEFAULT
+                            && group.stream().anyMatch(node -> state.of(node, types) != BackgroundRows.Type.DEFAULT)) {
+                        session.apply(forAll(node -> state.replace(node, null, null, types)));
+                    } else rebuild();
+                }));
+        if (!linked.isEmpty()) controls.addChild(EditorStyles.caption("Unlink the value to change its type.").wrap(true));
+        controls.applyQueuedMutations();
+
+        List<Inspector.PropertyView> visible = new ArrayList<>();
+        for (var property : properties) {
+            if (property.name().equals(state.property(selected))) visible.add(titled(property, selected.title()));
+        }
+        addGroup(session, INTERACTION, visible, controls);
+        String keywords = (INTERACTION + " state type " + String.join(" ", names) + " " + String.join(" ", titles)
+                + " " + String.join(" ", properties.stream().map(Inspector.PropertyView::displayName).toList()))
+                .toLowerCase(Locale.ROOT);
+        Widget body = sections.get(INTERACTION).get(1);
+        for (Widget row : body.children()) searchable.put(row, keywords);
     }
 
     /**
@@ -532,8 +637,12 @@ final class InspectorPanel extends SessionPanel {
         BackgroundRows.Type type = pendingBackground != null ? pendingBackground : BackgroundRows.of(node);
         List<Inspector.PropertyView> visible = new ArrayList<>();
         for (Inspector.PropertyView property : properties) {
-            if (!BackgroundRows.shows(property.name(), type, node)) continue;
-            visible.add(titled(property, BackgroundRows.title(property.name(), property.displayName())));
+            if (!BackgroundRows.shows(property.name(), type, node)
+                    && !(resourceReference(node, property.name()) && (property.name().equals("backgroundVisible")
+                    || property.name().equals("backgroundKind")))) continue;
+            String title = type == BackgroundRows.Type.TEXTURE && property.name().equals("background")
+                    ? "Underlay color" : BackgroundRows.title(property.name(), property.displayName());
+            visible.add(titled(property, title));
         }
         visible.sort(Comparator.comparingInt(property -> BackgroundRows.rank(property.name())));
         if (type == BackgroundRows.Type.SHADER && !several()) {
@@ -560,8 +669,14 @@ final class InspectorPanel extends SessionPanel {
      * Строка Type в начале группы: от вида зависит, какие поля стоят под ней. Первый вид — «не задано».
      */
     private Widget typeRow(String group, List<String> titles, int selected, IntConsumer chosen) {
+        Widget row = selector(group + ".type", "Type", titles, selected, chosen);
+        searchable.put(row, group + " type");
+        return row;
+    }
+
+    private Widget selector(String id, String label, List<String> titles, int selected, IntConsumer chosen) {
         ComboBox choice = new ComboBox();
-        choice.id("inspector." + group + ".type");
+        choice.id("inspector." + id);
         choice.items(titles);
         choice.silentSelectedIndex(Math.max(0, selected));
         choice.layout(style -> style.flexGrow(1.0f).flexShrink(1.0f).width(10.0f).minWidth(0.0f));
@@ -569,10 +684,9 @@ final class InspectorPanel extends SessionPanel {
             if (!syncing && choice.selectedIndex() >= 0) chosen.accept(choice.selectedIndex());
         });
         HBox row = propertyRow();
-        row.addChild(rowLabel("Type", selected > 0));
+        row.addChild(rowLabel(label, selected > 0));
         row.addChild(choice);
         row.applyQueuedMutations();
-        searchable.put(row, group + " type");
         return row;
     }
 
@@ -584,7 +698,7 @@ final class InspectorPanel extends SessionPanel {
         BorderRows.Type type = BorderRows.of(node);
         List<Inspector.PropertyView> visible = new ArrayList<>();
         for (Inspector.PropertyView property : properties) {
-            if (BorderRows.shows(property.name(), type, node)) {
+            if (BorderRows.shows(property.name(), type, node) || resourceReference(node, property.name())) {
                 visible.add(titled(property, BorderRows.title(property.name(), property.displayName(), node)));
             }
         }
@@ -669,7 +783,13 @@ final class InspectorPanel extends SessionPanel {
                 if (size.height() != 16) edits.add(Edits.setProperty(node, height, Integer.toString(size.height())));
             });
         }
-        return edits.size() == 1 ? edits.get(0) : Edits.group("Set " + property, edits);
+        Edit set = edits.size() == 1 ? edits.get(0) : Edits.group("Set " + property, edits);
+        return exclusiveBackground(node, property, set);
+    }
+
+    private Edit exclusiveBackground(UiNode node, String name, Edit set) {
+        return StateBackgroundRows.owner(name) == interaction
+                ? interaction.replace(node, name, set, interactionTypes) : set;
     }
 
     /**
@@ -776,7 +896,7 @@ final class InspectorPanel extends SessionPanel {
             boolean found = query.isEmpty() || searchable.entrySet().stream()
                     .anyMatch(row -> row.getKey().parent() == body && row.getValue().contains(query));
             show(parts.get(0), found);
-            show(body, found && (!query.isEmpty() || !collapsed.contains(name))); // найденное видно и в свёрнутой группе
+            show(body, found && (!query.isEmpty() || !collapsed.contains(collapseKey(name)))); // найденное видно и в свёрнутой группе
         });
     }
 
@@ -787,21 +907,37 @@ final class InspectorPanel extends SessionPanel {
         addGroup(session, category, properties, null);
     }
 
+    private String collapseKey(String category) {
+        // Раскладка Grid и одноимённая часть графа сворачиваются независимо.
+        return category.equals("Grid") && !partPreview.parts().contains(StylePart.GRAPH_GRID) ? "Grid layout" : category;
+    }
+
     private void addGroup(EditorSession session, String category, List<Inspector.PropertyView> properties, Widget first) {
         VBox body = new VBox();
         body.spacing(3.0f);
         body.layout(style -> style.widthPercent(100.0f).flexShrink(0.0f).padding(0.0f, 1.0f, 0.0f, 6.0f));
-        SectionHeader header = new SectionHeader((collapsed.contains(category) ? "▸ " : "▾ ") + category);
+        String key = collapseKey(category);
+        SectionHeader header = new SectionHeader((collapsed.contains(key) ? "▸ " : "▾ ") + category);
         header.id("inspector.group." + category);
         header.onClick(click -> {
-            boolean now = collapsed.add(category);
-            if (!now) collapsed.remove(category);
+            boolean now = collapsed.add(key);
+            if (!now) collapsed.remove(key);
             header.text((now ? "▸ " : "▾ ") + category);
             body.visibility(now ? Visibility.COLLAPSED : Visibility.VISIBLE);
         });
         content.addChild(header);
         if (first != null) body.addChild(first);
         Map<String, Inspector.PropertyView> byName = new LinkedHashMap<>();
+        // При выборе фона по умолчанию редактор скрывает поля, но их источники остаются полезны.
+        if (category.equals(BACKGROUND) && partPreview.available()) {
+            for (String name : List.of("backgroundVisible", "background")) {
+                if (properties.stream().anyMatch(p -> p.name().equals(name))) continue;
+                Label source = sourceLabel(name);
+                if (source == null) continue;
+                body.addChild(source);
+                searchable.put(source, name.toLowerCase());
+            }
+        }
         for (Inspector.PropertyView property : properties) byName.put(property.name(), property);
         Set<String> done = new HashSet<>();
         for (Inspector.PropertyView property : properties) {
@@ -817,15 +953,69 @@ final class InspectorPanel extends SessionPanel {
                 addPair(session, pair, property, byName.get(pair.second()), body);
             }
         }
-        body.visibility(collapsed.contains(category) ? Visibility.COLLAPSED : Visibility.VISIBLE);
+        body.visibility(collapsed.contains(key) ? Visibility.COLLAPSED : Visibility.VISIBLE);
         body.applyQueuedMutations();
         content.addChild(body);
         sections.put(category, List.of(header, body));
     }
 
     private boolean bound(Pair pair) {
-        return shown != null && (Promotions.binding(shown, pair.first()).isPresent()
+        return shown != null && (resourceReference(shown, pair.first()) || resourceReference(shown, pair.second())
+                || Promotions.binding(shown, pair.first()).isPresent()
                 || Promotions.binding(shown, pair.second()).isPresent());
+    }
+
+    private static boolean resourceReference(UiNode node, String name) {
+        return node != null && node.property(name).map(property -> property.value() instanceof UiValue.Extension use
+                && use.name().local().equals("StaticResource")).orElse(false);
+    }
+
+    private static boolean dataBound(UiNode node, String name) {
+        return node != null && node.property(name).map(property -> property.value() instanceof UiValue.Extension use
+                && use.name().local().equals("Binding")).orElse(false);
+    }
+
+    /** Удаление атрибута отдельно от набора текста. Унаследованный Setter снова применяется загрузчиком. */
+    static boolean resetPart(EditorSession session, UiNode node, String name) {
+        if (node == null || node.property(name).isEmpty() || dataBound(node, name)
+                || Promotions.binding(node, name).isPresent()) return false;
+        return session.apply(Edits.removeProperty(node, name));
+    }
+
+    private Label sourceLabel(String name) {
+        Label source = partPreview.source(name);
+        if (source != null) ContextMenus.onSecondaryClick(source, context(), () -> declarations(name));
+        return source;
+    }
+
+    List<ContextMenus.Entry> declarations(String name) {
+        List<ContextMenus.Entry> entries = new ArrayList<>();
+        UiNode node = shown;
+        if (node == null) return entries;
+        if (node.property(name).isPresent()) {
+            entries.add(ContextMenus.Entry.of("Go to " + name, () -> revealDeclaration(node, name)));
+        }
+        if (name.equals("backgroundVisible") && node.property("backgroundKind").isPresent()) {
+            entries.add(ContextMenus.Entry.of("Go to backgroundKind", () -> revealDeclaration(node, "backgroundKind")));
+        }
+        for (String selector : List.of("style", "class", "styleClass")) {
+            if (node.property(selector).isPresent()) {
+                entries.add(ContextMenus.Entry.of("Go to " + selector, () -> revealDeclaration(node, selector)));
+            }
+        }
+        var setter = partPreview.setter(name);
+        if (setter != null) {
+            entries.add(ContextMenus.Entry.of("Go to Style " + setter.style(),
+                    () -> revealDeclaration(setter.setter(), "Value")));
+        }
+        return entries;
+    }
+
+    private void revealDeclaration(UiNode node, String name) {
+        session().flatMap(session -> NodePath.find(session.document(), node)).ifPresent(path -> {
+            context().service(DocumentModes.class).ifPresent(modes -> modes.show(DocumentModes.Mode.XAML));
+            context().events().post(new CodePanel.Declaration(path, name));
+        });
     }
 
     private void addRow(EditorSession session, Inspector.PropertyView property, VBox into) {
@@ -845,6 +1035,11 @@ final class InspectorPanel extends SessionPanel {
         into.addChild(row);
         // Имя свойства ищется тоже: в группе фона строки названы коротко.
         searchable.put(row, (property.displayName() + " " + property.name()).toLowerCase());
+        Label source = sourceLabel(property.name());
+        if (source != null) {
+            into.addChild(source);
+            searchable.put(source, searchable.get(row));
+        }
         into.addChild(problemLabel(property));
     }
 
@@ -925,6 +1120,19 @@ final class InspectorPanel extends SessionPanel {
     private Widget editor(EditorSession session, Inspector.PropertyView property, HBox row) {
         String bound = shown == null ? null : Promotions.binding(shown, property.name()).orElse(null);
         if (bound != null) return boundEditor(session, property, row, bound);
+        boolean linkedResource = resourceReference(shown, property.name());
+        if (linkedResource || (partPreview.group(property.name()) != null || StateBackgroundRows.owner(property.name()) != null)
+                && dataBound(shown, property.name())) {
+            // Значение приходит из модели. Изменение каналов RGBA не должно заменять привязку литералом.
+            var link = new ToolButton(EditorIcons.CODE, property.valueText(), ToolButton.Variant.SOLID).alignStart();
+            link.id("inspector.binding." + property.name());
+            link.layout(s -> s.width(10).flexGrow(1).minWidth(0).height(EditorStyles.ROW_HEIGHT));
+            link.onClick(event -> revealDeclaration(shown, property.name()));
+            ContextMenus.onSecondaryClick(row, context(), () -> linkedResource
+                    ? rowMenu(session, property, () -> resetPart(session, shown, property.name()))
+                    : declarations(property.name()));
+            return link;
+        }
         ValueEditing.Editor spec = ValueEditing.editorFor(property,
                 context().service(ResourceCatalog.class).orElse(ResourceCatalog.NONE));
         Widget editor;
@@ -971,6 +1179,7 @@ final class InspectorPanel extends SessionPanel {
             TextField field = new TextField(property.valueText() == null ? "" : property.valueText());
             boolean narrow = spec instanceof ValueEditing.Number && MIXED.equals(property.defaultValue());
             field.placeholder(narrow ? MIXED_SHORT : property.fallbackValue());
+            if (partPreview.group(property.name()) != null) partPreview.onDefault(property.name(), field::placeholder);
             field.layout(style -> style.flexGrow(1.0f).flexShrink(1.0f).width(10.0f).minWidth(0.0f));
             field.onTextChanged(event -> {
                 if (!syncing) commitTyped(session, property, spec, field.text());
@@ -1004,7 +1213,10 @@ final class InspectorPanel extends SessionPanel {
             UiNode node = shown;
             entries.add(ContextMenus.Entry.of(here ? "Remove Key" : "Add Key", () -> recorder.toggle(node, property.name())));
         } else {
-            entries.add(ContextMenus.Entry.of("Clear", shown != null && shown.attributeText(property.name()).isPresent(), clear));
+            boolean part = partPreview.group(property.name()) != null;
+            entries.add(ContextMenus.Entry.of("Clear", shown != null && shown.attributeText(property.name()).isPresent(),
+                    part ? () -> resetPart(session, shown, property.name()) : clear));
+            if (part) entries.addAll(declarations(property.name()));
         }
         List<ContextMenus.Entry> binding = action(property) ? List.of() : bindMenu(property.name());
         if (!binding.isEmpty()) {
@@ -1210,6 +1422,19 @@ final class InspectorPanel extends SessionPanel {
         return combo;
     }
 
+    private void syncChannels(TextField[] fields, ValueEditing.ColorValue color) {
+        boolean wasSyncing = syncing;
+        syncing = true;
+        try {
+            fields[0].text(Integer.toString(color.red()));
+            fields[1].text(Integer.toString(color.green()));
+            fields[2].text(Integer.toString(color.blue()));
+            fields[3].text(Integer.toString(color.alpha()));
+        } finally {
+            syncing = wasSyncing;
+        }
+    }
+
     /**
      * Цвет: образец, который открывает палитру, шестнадцатеричная запись и четыре канала 0–255.
      */
@@ -1225,7 +1450,6 @@ final class InspectorPanel extends SessionPanel {
         } catch (IllegalArgumentException notAColor) {
             start = null; // привязка или нестандартная запись: редактируется как текст
         }
-        ValueEditing.ColorValue initial = start;
         TextField hex = new TextField(property.valueText() == null ? "" : property.valueText());
         hex.id("inspector.color." + property.name());
         hex.placeholder(property.fallbackValue());
@@ -1248,20 +1472,20 @@ final class InspectorPanel extends SessionPanel {
         }
         channels.applyQueuedMutations();
 
+        if (partPreview.group(property.name()) != null) {
+            partPreview.onDefault(property.name(), value -> {
+                if (!hex.text().isBlank() || value.isBlank()) return;
+                var color = ValueEditing.ColorValue.parse(value);
+                hex.placeholder(value);
+                swatch.fallback(color);
+                syncChannels(fieldsRgba, color);
+            });
+        }
         hex.onTextChanged(event -> {
             if (syncing) return;
             commitTyped(session, property, spec, hex.text());
             try {
-                ValueEditing.ColorValue parsed = ValueEditing.ColorValue.parse(hex.text());
-                syncing = true;
-                try {
-                    fieldsRgba[0].text(Integer.toString(parsed.red()));
-                    fieldsRgba[1].text(Integer.toString(parsed.green()));
-                    fieldsRgba[2].text(Integer.toString(parsed.blue()));
-                    fieldsRgba[3].text(Integer.toString(parsed.alpha()));
-                } finally {
-                    syncing = false;
-                }
+                syncChannels(fieldsRgba, ValueEditing.ColorValue.parse(hex.text()));
             } catch (IllegalArgumentException invalid) {
                 // каналы ждут, пока цвет допишут
             }
@@ -1279,8 +1503,7 @@ final class InspectorPanel extends SessionPanel {
                 }
                 ValueEditing.ColorValue base;
                 try {
-                    base = !hex.text().isBlank() ? ValueEditing.ColorValue.parse(hex.text())
-                            : initial != null ? initial : ValueEditing.ColorValue.parse("#000000");
+                    base = ValueEditing.ColorValue.parse(hex.text().isBlank() ? hex.placeholder() : hex.text());
                 } catch (IllegalArgumentException failure) {
                     base = ValueEditing.ColorValue.parse("#000000");
                 }
@@ -1412,7 +1635,7 @@ final class InspectorPanel extends SessionPanel {
         }
         if (text.isBlank() && group.stream().allMatch(each -> each.attributeText(name).isEmpty())) return;
         apply(session, name, forAll(each -> text.isBlank() ? Edits.removeProperty(each, name)
-                : Edits.setProperty(each, name, text)), several() && !text.isBlank());
+                : exclusiveBackground(each, name, Edits.setProperty(each, name, text))), several() && !text.isBlank());
     }
 
     /**

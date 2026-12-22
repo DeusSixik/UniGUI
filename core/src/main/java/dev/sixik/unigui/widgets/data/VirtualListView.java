@@ -22,7 +22,9 @@ import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.selection.IndexSelectionModel;
 import dev.sixik.unigui.api.selection.SelectionMode;
 import dev.sixik.unigui.api.style.MutableStyle;
+import dev.sixik.unigui.api.style.StyleKey;
 import dev.sixik.unigui.api.style.StyleKeys;
+import dev.sixik.unigui.api.style.StylePart;
 import dev.sixik.unigui.api.style.VirtualListViewMode;
 import dev.sixik.unigui.api.style.WidgetState;
 import dev.sixik.unigui.api.virtualization.FixedRowVirtualizer;
@@ -126,7 +128,7 @@ import java.util.function.IntFunction;
                                 .columnGap(8.0f)
                                 .rowGap(12.0f));
                         """))
-public class VirtualListView extends WidgetBase implements HitTestChildren {
+public class VirtualListView extends VirtualView<VirtualListView> implements HitTestChildren {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.VIRTUAL_LIST_VIEW;
     private static final float SCROLLBAR_WIDTH = ScrollBar.DEFAULT_SIZE;
     private static final float SCROLLBAR_GAP = ScrollBar.DEFAULT_GAP;
@@ -148,6 +150,7 @@ public class VirtualListView extends WidgetBase implements HitTestChildren {
     private WidgetRender foregroundRenderer;
     private int gridColumns = 1;
     private int activeIndex = -1;
+    private float savedScroll;
     private int pendingActiveIndex = -1;
     private int itemCount;
     /**
@@ -156,6 +159,7 @@ public class VirtualListView extends WidgetBase implements HitTestChildren {
     private LayoutContext measuredWith;
 
     public VirtualListView() {
+        super(StylePart.VIRTUAL_LIST);
         focusable(true);
         verticalScrollBar.setParentInternal(this);
         verticalScrollBar.onValueChanged(event -> scrollTo(event.newValue()));
@@ -287,6 +291,7 @@ public class VirtualListView extends WidgetBase implements HitTestChildren {
         int normalizedCount = Math.max(0, itemCount);
         if (this.itemCount == normalizedCount) return this;
         List<Integer> oldSelection = selection.selectedIndices();
+        if (previewIndex() >= normalizedCount) clearPartPreview();
         this.itemCount = normalizedCount;
         syncVirtualizerConfiguration();
         activeIndex = clampIndexOrNone(pendingActiveIndex >= 0 ? pendingActiveIndex : activeIndex);
@@ -308,7 +313,7 @@ public class VirtualListView extends WidgetBase implements HitTestChildren {
             virtualizer.itemCount(itemCount == 0 ? 0 : (itemCount - 1) / gridColumns + 1);
         } else {
             gridColumns = 1;
-            virtualizer.itemExtent(rowExtent());
+            virtualizer.itemExtent(itemHeight() + effectiveRowGap());
             virtualizer.itemCount(itemCount);
         }
     }
@@ -396,6 +401,7 @@ public class VirtualListView extends WidgetBase implements HitTestChildren {
     public VirtualListView itemFactory(
             @WikiParameter(name = "itemFactory", description = "<key:virtual.list.view.item.factory.parameter>")
             IntFunction<? extends Widget> itemFactory) {
+        clearPartPreview();
         this.itemFactory = itemFactory == null ? index -> new Label(String.valueOf(index)) : itemFactory;
         clearRealized();
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
@@ -449,7 +455,7 @@ public class VirtualListView extends WidgetBase implements HitTestChildren {
     public float contentHeight() {
         syncVirtualizerConfiguration();
         int rows = rowCount();
-        return Math.max(0.0f, rows * rowExtent() - (rows > 0 ? effectiveRowGap() : 0.0f));
+        return Math.max(0.0f, rows * virtualizer.itemExtent() - (rows > 0 ? effectiveRowGap() : 0.0f));
     }
 
     public float maxScrollY() {
@@ -663,7 +669,7 @@ public class VirtualListView extends WidgetBase implements HitTestChildren {
             desiredWidth = Math.max(desiredWidth, StackPanel.preferredWidth(item, 0.0f));
         }
         EdgeInsets padding = effectivePadding();
-        float desiredHeight = Math.min(contentHeight(), Math.max(0.0f, rowExtent() * 8.0f));
+        float desiredHeight = Math.min(contentHeight(), Math.max(0.0f, virtualizer.itemExtent() * 8.0f));
         setDesiredSize(resolveDesiredSize(context,
                 desiredWidth + padding.horizontal(), desiredHeight + padding.vertical()));
     }
@@ -676,6 +682,7 @@ public class VirtualListView extends WidgetBase implements HitTestChildren {
         updateVirtualizerViewport();
         virtualizer.scrollOffset(Math.min(virtualizer.scrollOffset(), maxScrollY()));
         if (pendingActiveIndex >= 0 && activeIndex >= 0) ensureActiveVisible();
+        arrangePreview();
         updateRealizedWindow();
         arrangeItems();
         arrangeScrollBar();
@@ -734,31 +741,74 @@ public class VirtualListView extends WidgetBase implements HitTestChildren {
         if (hasVerticalScrollBar()) renderChildWithInheritedTransform(draw.context(), verticalScrollBar);
     }
 
+    @Override
+    public int partCount(StylePart part) {
+        return StylePart.VIRTUAL_LIST.contains(part) ? itemCount : 0;
+    }
+
+    @Override
+    public WidgetState partState(StylePart part, int index, int column) {
+        return rowState(index, realized.get(index), isFocused());
+    }
+
+    private WidgetState rowState(int index, Widget item, boolean focused) {
+        WidgetState forced = previewState(index);
+        if (forced != null) return forced;
+        WidgetState state = enabled() && (item == null || item.enabled()) ? WidgetState.NORMAL : WidgetState.DISABLED;
+        if (selection.isSelected(index)) state = state.and(WidgetState.SELECTED);
+        if (item != null && item.hovered()) state = state.and(WidgetState.HOVERED);
+        if (focused && index == activeIndex) state = state.and(WidgetState.FOCUSED);
+        return state;
+    }
+
+    @Override
+    protected void saveScroll() {
+        savedScroll = scrollY();
+    }
+
+    @Override
+    protected void restoreScroll() {
+        updateScrollOffset(savedScroll);
+    }
+
+    @Override
+    protected void revealPart(StylePart part, int index, int column) {
+        revealItem(index, layoutBounds().height() - effectivePadding().vertical());
+    }
+
+    @Override
+    protected StyleSource explainStyleFallback(StyleKey<?> key, WidgetState state) {
+        if (key.equals(StyleKeys.ACCENT_COLOR)) return new StyleSource("Default", this, null, SELECTED_ROW_COLOR);
+        if (key.equals(StyleKeys.FOCUS_RING_COLOR)) return new StyleSource("Default", this, null, ACTIVE_ROW_COLOR);
+        return super.explainStyleFallback(key, state);
+    }
+
     private void paintRowHighlights(DrawScope draw, boolean foreground) {
-        ensureRealizedSnapshot();
         boolean focused = isFocused();
+        if (foreground && !focused && !previewingPart()) return;
+        ensureRealizedSnapshot();
+        WidgetState base = enabled() ? WidgetState.NORMAL : WidgetState.DISABLED;
+        ColorView background = foreground ? null : styleValue(StyleKeys.VIRTUAL_LIST_ROW_COLOR, base, null);
         for (int i = 0; i < realizedWidgetSnapshot.length; i++) {
             int index = realizedIndexSnapshot[i];
             Widget item = realizedWidgetSnapshot[i];
             if (item.visibility() != Visibility.VISIBLE) continue;
-            boolean selected = selection.isSelected(index);
-            boolean active = index == activeIndex;
-            WidgetState state = enabled() && item.enabled() ? WidgetState.NORMAL : WidgetState.DISABLED;
-            if (selected) state = state.and(WidgetState.SELECTED);
-            if (item.hovered()) state = state.and(WidgetState.HOVERED);
-            if (focused && active) state = state.and(WidgetState.FOCUSED);
-            if (!foreground && selected) {
-                ColorView selectedColor = styleValue(
-                        StyleKeys.ACCENT_COLOR, state, SELECTED_ROW_COLOR);
-                draw.rect(item.layoutBounds().x(), item.layoutBounds().y(),
-                        item.layoutBounds().width(), item.layoutBounds().height(),
-                        Paint.fill(selectedColor));
-            } else if (foreground && focused && active) {
-                ColorView activeColor = styleValue(
-                        StyleKeys.FOCUS_RING_COLOR, state, ACTIVE_ROW_COLOR);
-                draw.rect(item.layoutBounds().x(), item.layoutBounds().y(),
-                        item.layoutBounds().width(), item.layoutBounds().height(),
-                        Paint.stroke(activeColor, 1.0f));
+            WidgetState state = rowState(index, item, focused);
+            var bounds = item.layoutBounds();
+            if (foreground) {
+                if (state.contains(WidgetState.FOCUSED)) {
+                    ColorView color = styleValue(StyleKeys.FOCUS_RING_COLOR, state, ACTIVE_ROW_COLOR);
+                    draw.rect(bounds.x(), bounds.y(), bounds.width(), bounds.height(), Paint.stroke(color, 1.0f));
+                }
+                continue;
+            }
+            ColorView fill = state == base ? background : styleValue(StyleKeys.VIRTUAL_LIST_ROW_COLOR, state, null);
+            if (fill != null && fill.a() > 0) {
+                draw.rectFilled(bounds.x(), bounds.y(), bounds.width(), bounds.height(), fill);
+            }
+            if (state.contains(WidgetState.SELECTED)) {
+                ColorView color = styleValue(StyleKeys.ACCENT_COLOR, state, SELECTED_ROW_COLOR);
+                draw.rectFilled(bounds.x(), bounds.y(), bounds.width(), bounds.height(), color);
             }
         }
     }
@@ -872,20 +922,18 @@ public class VirtualListView extends WidgetBase implements HitTestChildren {
         EdgeInsets padding = effectivePadding();
         float x = layoutBounds().x() + padding.left();
         float width = viewportWidth();
+        boolean grid = viewMode() == ViewMode.GRID;
+        int columns = grid ? gridColumns : 1;
+        float gap = grid ? effectiveColumnGap() : 0.0f;
+        float cellWidth = Math.max(0.0f, (width - (columns - 1) * gap) / columns);
+        float height = grid ? gridCellHeight() : itemHeight();
         ensureRealizedSnapshot();
         for (int i = 0; i < realizedWidgetSnapshot.length; i++) {
             int index = realizedIndexSnapshot[i];
-            Widget item = realizedWidgetSnapshot[i];
-            int row = viewMode() == ViewMode.GRID ? index / gridColumns : index;
-            int column = viewMode() == ViewMode.GRID ? index % gridColumns : 0;
+            int row = grid ? index / columns : index;
+            int column = grid ? index % columns : 0;
             float y = layoutBounds().y() + padding.top() + virtualizer.itemOffset(row);
-            if (viewMode() == ViewMode.GRID) {
-                float gap = effectiveColumnGap();
-                float cellWidth = Math.max(0.0f, (width - Math.max(0, gridColumns - 1) * gap) / gridColumns);
-                StackPanel.arrangeChild(item, x + column * (cellWidth + gap), y, cellWidth, gridCellHeight());
-            } else {
-                StackPanel.arrangeChild(item, x, y, width, itemHeight());
-            }
+            StackPanel.arrangeChild(realizedWidgetSnapshot[i], x + column * (cellWidth + gap), y, cellWidth, height);
         }
     }
 
@@ -1131,15 +1179,19 @@ public class VirtualListView extends WidgetBase implements HitTestChildren {
         pendingActiveIndex = -1;
         syncVirtualizerConfiguration();
         updateVirtualizerViewport();
-        int row = viewMode() == ViewMode.GRID ? activeIndex / gridColumns : activeIndex;
+        revealItem(activeIndex, height);
+    }
+
+    private void revealItem(int index, float height) {
+        int row = viewMode() == ViewMode.GRID ? index / gridColumns : index;
         float itemTop = row * rowExtent();
         float itemBottom = itemTop + rowExtent() - effectiveRowGap();
         float viewportTop = virtualizer.scrollOffset();
         float viewportBottom = viewportTop + height;
         if (itemTop < viewportTop) {
-            scrollTo(itemTop);
+            updateScrollOffset(itemTop);
         } else if (itemBottom > viewportBottom) {
-            scrollTo(itemBottom - height);
+            updateScrollOffset(itemBottom - height);
         }
     }
 

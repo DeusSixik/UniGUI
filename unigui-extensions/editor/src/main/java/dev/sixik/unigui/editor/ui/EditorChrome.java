@@ -114,7 +114,7 @@ final class EditorChrome {
             EditorSession session = UiEditor.sessionOf(context);
             List<UiDiagnostic> found = session == null ? List.of() : session.allDiagnostics();
             problems.show(found.size());
-            boolean dirty = context.document().map(document -> document.dirty()).orElse(false);
+            boolean dirty = context.commandTarget().map(document -> document.dirty()).orElse(false);
             state.text(session == null ? "" : dirty ? "Modified" : "Saved");
         });
         return group;
@@ -209,6 +209,7 @@ final class EditorChrome {
                 refresh.run();
             });
             context.events().on(EditorContext.DocumentEdited.class, event -> refresh.run());
+            context.events().on(DocumentModes.Changed.class, event -> refresh.run());
             refresh.run();
         }
     }

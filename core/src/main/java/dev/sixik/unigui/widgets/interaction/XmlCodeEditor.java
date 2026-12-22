@@ -1,6 +1,7 @@
 package dev.sixik.unigui.widgets.interaction;
 
 import dev.sixik.unigui.api.docs.*;
+import dev.sixik.unigui.api.style.StylePart;
 import dev.sixik.unigui.xaml.*;
 import dev.sixik.unigui.xaml.edit.ResourceCatalog;
 import dev.sixik.unigui.xaml.format.UiFormat;
@@ -60,6 +61,11 @@ public class XmlCodeEditor extends CodeEditor {
         return XamlAssist.locate(context.text(), result.diagnostics());
     };
     private final XamlAssist assist = new XamlAssist(this::schema, () -> parsed, () -> ResourceCatalog.NONE);
+
+    @Override
+    List<StylePart> editorParts() {
+        return StylePart.XML_CODE_EDITOR;
+    }
 
     public XmlCodeEditor() {
         languagePreset(CodeLanguagePreset.XAML);

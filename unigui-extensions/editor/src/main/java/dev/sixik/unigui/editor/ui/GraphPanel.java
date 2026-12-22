@@ -1998,6 +1998,11 @@ final class GraphPanel extends SessionPanel {
         private final Label errorLabel = new Label("ERROR!").textAlignment(Alignment.CENTER);
         private NodePalette actions;
 
+        @Override
+        protected String styleType() {
+            return NodeGraph.STYLE_TYPE;
+        }
+
         DocumentGraph() {
             watermark.richText(watermark.richText().withTextStyle(34.0f, null, null));
             watermark.color(MutableColor.rgba255(255, 255, 255, 18));

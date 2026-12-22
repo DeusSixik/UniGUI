@@ -22,7 +22,7 @@ import dev.sixik.unigui.impl.text.TextEngine;
 import dev.sixik.unigui.impl.widget.ChildSlot;
 import dev.sixik.unigui.widgets.ControlMetrics;
 import dev.sixik.unigui.widgets.WidgetStyles;
-import dev.sixik.unigui.widgets.containers.LinearLayout;
+import dev.sixik.unigui.widgets.containers.CompositeControl;
 import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.interaction.ButtonBase;
@@ -60,7 +60,7 @@ import java.util.function.Consumer;
         description = "<key:tree.list.summary>"
 )
 @XamlWidget("TreeView")
-public class TreeView extends LinearLayout<TreeView> {
+public class TreeView extends CompositeControl<TreeView> {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.TREE_VIEW;
 
     private static final float ROW_HEIGHT = ControlMetrics.ROW_HEIGHT;
@@ -101,8 +101,7 @@ public class TreeView extends LinearLayout<TreeView> {
     @AiDoc(summary = "Constructs an empty TreeView container.")
     @WikiMethod(summary = "<key:tree.view.method.ctorDefault>")
     public TreeView() {
-        super(Orientation.VERTICAL);
-        themeEnabled(true);
+        super(Orientation.VERTICAL, StylePart.TREE_VIEW);
         spacing(1.0f);
         focusable(true);
 
@@ -250,6 +249,16 @@ public class TreeView extends LinearLayout<TreeView> {
     }
 
     @Override
+    public int partCount(StylePart part) {
+        return StylePart.TREE_VIEW.contains(part) ? visibleNodes.size() : 0;
+    }
+
+    @Override
+    public TreeRowButton partWidget(StylePart part, int index) {
+        return index >= 0 && index < partCount(part) ? visibleNodes.get(index).rowButton() : null;
+    }
+
+    @Override
     protected Style defaultStyle() {
         return WidgetStyles.Navigation.TREE_VIEW;
     }
@@ -291,10 +300,10 @@ public class TreeView extends LinearLayout<TreeView> {
      */
     protected ColorView styledTextColor(TreeViewNode node) {
         WidgetState state = node.rowButton() != null ? node.rowButton().activeState() : styleState();
-        if (!node.selectable()) {
+        if (!node.selectable() || state.contains(WidgetState.DISABLED)) {
             return styleValue(StyleKeys.TREE_DISABLED_TEXT_COLOR, state.and(WidgetState.DISABLED), null);
         }
-        return shownSelected(node)
+        return state.contains(WidgetState.SELECTED)
                 ? styleValue(StyleKeys.TREE_SELECTED_TEXT_COLOR, state.and(WidgetState.SELECTED), null)
                 : styleValue(StyleKeys.TREE_TEXT_COLOR, state, null);
     }
@@ -303,10 +312,6 @@ public class TreeView extends LinearLayout<TreeView> {
         return selected
                 ? styleValue(StyleKeys.TREE_SELECTED_COLOR, state, null)
                 : styleValue(StyleKeys.TREE_HOVER_COLOR, state, null);
-    }
-
-    private ColorView styledIconColor() {
-        return styleValue(StyleKeys.TREE_ICON_COLOR, null);
     }
 
     @AiDoc(summary = "Registers a listener invoked whenever a row button is instantiated or re-bound.")
@@ -929,7 +934,7 @@ public class TreeView extends LinearLayout<TreeView> {
     }
 
     @AiDoc(summary = "Row button component rendering an individual tree node line.")
-    public static final class TreeRowButton extends ButtonBase<TreeRowButton> {
+    public static final class TreeRowButton extends ButtonBase<TreeRowButton> implements StylePart.Preview {
         private final ChildSlot editor = new ChildSlot(this);
         private final TreeView tree;
         private final TreeViewNode node;
@@ -956,9 +961,20 @@ public class TreeView extends LinearLayout<TreeView> {
         }
 
         @Override
+        public void previewStyleState(WidgetState state) {
+            previewState(state, StylePart.ROW_STATES);
+        }
+
+        @Override
+        public long currentRenderStyleVersion() {
+            long version = super.currentRenderStyleVersion();
+            return tree == null ? version : version * 31 + tree.currentRenderStyleVersion();
+        }
+
+        @Override
         protected WidgetState styleState() {
             WidgetState state = super.styleState();
-            if (tree == null) return state;
+            if (tree == null || previewingState()) return state;
             if (!tree.enabled()) state = state.and(WidgetState.DISABLED);
             if (tree.shownSelected(node)) state = state.and(WidgetState.SELECTED);
             if (tree.selectedNode == node && tree.activeState().contains(WidgetState.FOCUSED)) {
@@ -1088,10 +1104,11 @@ public class TreeView extends LinearLayout<TreeView> {
          * @param height высота строки в пикселях
          */
         private void renderRowPill(DrawScope draw, float x, float y, float width, float height) {
-            boolean selected = tree.shownSelected(node);
-            if (!selected && !hovered()) return;
+            WidgetState state = styleState();
+            boolean selected = state.contains(WidgetState.SELECTED);
+            if (!selected && !state.contains(WidgetState.HOVERED) && !state.contains(WidgetState.PRESSED)) return;
             if (tree.styleValue(StyleKeys.TREE_ROW_STYLE, TreeRowStyle.PILL) == TreeRowStyle.FULL_WIDTH) {
-                draw.rectFilled(x, y, width, height, tree.styledRowColor(selected, styleState()));
+                draw.rectFilled(x, y, width, height, tree.styledRowColor(selected, state));
                 return;
             }
             float insetX = Math.max(0.0f, tree.styleValue(StyleKeys.TREE_ROW_INSET_X, ROW_INSET_X));
@@ -1101,8 +1118,8 @@ public class TreeView extends LinearLayout<TreeView> {
             float pillWidth = Math.max(0.0f, width - insetX * 2.0f);
             float pillHeight = Math.max(0.0f, height - insetY * 2.0f);
             if (pillWidth <= 0.0f || pillHeight <= 0.0f) return;
-            float radius = Math.max(0.0f, tree.styleValue(StyleKeys.TREE_ROW_RADIUS, ROW_RADIUS));
-            draw.roundedRectFilled(pillX, pillY, pillWidth, pillHeight, radius, tree.styledRowColor(selected, styleState()));
+            float radius = Math.max(0.0f, tree.styleValue(StyleKeys.TREE_ROW_RADIUS, state, ROW_RADIUS));
+            draw.roundedRectFilled(pillX, pillY, pillWidth, pillHeight, radius, tree.styledRowColor(selected, state));
         }
 
         /**
@@ -1137,8 +1154,8 @@ public class TreeView extends LinearLayout<TreeView> {
         private void renderDisclosureGlyph(DrawScope draw, float cursor, float y, float height) {
             float centerX = cursor + DISCLOSURE_SLOT * 0.5f;
             float centerY = y + height * 0.5f;
-            ColorView disclosureColor = tree.styleValue(StyleKeys.TREE_DISCLOSURE_COLOR, null);
-            if (tree.styleValue(StyleKeys.TREE_DISCLOSURE_STYLE, TreeDisclosureStyle.CHEVRON)
+            ColorView disclosureColor = tree.styleValue(StyleKeys.TREE_DISCLOSURE_COLOR, styleState(), null);
+            if (tree.styleValue(StyleKeys.TREE_DISCLOSURE_STYLE, styleState(), TreeDisclosureStyle.CHEVRON)
                     == TreeDisclosureStyle.TRIANGLE) {
                 float half = 3.5f;
                 draw.pathClear();
@@ -1187,7 +1204,7 @@ public class TreeView extends LinearLayout<TreeView> {
             } else {
                 TextureHandle icon = node.icon();
                 if (icon != null) {
-                    draw.texture(icon, cursor, iconY, ICON_SLOT, ICON_SLOT, Paint.fill(tree.styledIconColor()));
+                    draw.texture(icon, cursor, iconY, ICON_SLOT, ICON_SLOT, Paint.fill(tree.styleValue(StyleKeys.TREE_ICON_COLOR, styleState(), null)));
                 } else if (node.folder()) {
                     renderFolderGlyph(draw, cursor, iconY);
                 } else {
@@ -1241,7 +1258,7 @@ public class TreeView extends LinearLayout<TreeView> {
                 }
                 return;
             }
-            Paint paint = Paint.stroke(tree.styledIconColor(), ICON_STROKE);
+            Paint paint = Paint.stroke(tree.styleValue(StyleKeys.TREE_ICON_COLOR, styleState(), null), ICON_STROKE);
             x += OUTLINE_GLYPH_INSET;
             y += OUTLINE_GLYPH_INSET;
             float tabWidth = OUTLINE_GLYPH_SIZE * 0.45f;
@@ -1266,7 +1283,7 @@ public class TreeView extends LinearLayout<TreeView> {
          * @param y    Y слота в пикселях
          */
         private void renderFileGlyph(DrawScope draw, float x, float y) {
-            Paint paint = Paint.stroke(tree.styledIconColor(), ICON_STROKE);
+            Paint paint = Paint.stroke(tree.styleValue(StyleKeys.TREE_ICON_COLOR, styleState(), null), ICON_STROKE);
             x += OUTLINE_GLYPH_INSET;
             y += OUTLINE_GLYPH_INSET;
             float left = x + 1.5f;

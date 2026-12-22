@@ -55,6 +55,21 @@ public final class ZOrder {
         return paintOrder(Arrays.asList(children));
     }
 
+    /** Возвращает исходный снимок, если порядок уже верен. При сортировке сохраняет порядок равных индексов. */
+    public static Widget[] paintSnapshot(Widget[] children) {
+        int previous = Integer.MIN_VALUE;
+        for (Widget child : children) {
+            int index = of(child);
+            if (index < previous) {
+                Widget[] sorted = children.clone();
+                Arrays.sort(sorted, (a, b) -> Integer.compare(of(a), of(b)));
+                return sorted;
+            }
+            previous = index;
+        }
+        return children;
+    }
+
     private static boolean allZero(List<Widget> children) {
         for (Widget child : children) {
             if (of(child) != 0) {

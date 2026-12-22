@@ -5,6 +5,8 @@ import dev.sixik.unigui.widgets.interaction.TokenKind;
 import dev.sixik.unigui.xaml.XamlNamespaces;
 import dev.sixik.unigui.xaml.animation.AnimationTracks;
 import dev.sixik.unigui.xaml.animation.Curves;
+import dev.sixik.unigui.xaml.format.MarkupExtensions;
+import dev.sixik.unigui.xaml.load.StyleVariable;
 import dev.sixik.unigui.xaml.logic.GraphCompiler;
 import dev.sixik.unigui.xaml.logic.NodeCatalog;
 import dev.sixik.unigui.xaml.schema.PropertyInfo;
@@ -136,8 +138,8 @@ final class XamlCompletion {
         if (tag != null) {
             for (String child : tag.children()) {
                 if (child.contains(".") && present(around, child)) continue;
-                String name = tag.name().equals("Resources") && child.equals("String")
-                        ? scope.prefix(around, XamlNamespaces.LANGUAGE).orElse("x") + ":String" : child;
+                String name = tag.name().equals("Resources") && !child.equals("Style")
+                        ? scope.prefix(around, XamlNamespaces.LANGUAGE).orElse("x") + ":" + child : child;
                 add(name, open + name, "", TokenKind.KEYWORD,
                         XamlVocabulary.find(child).map(XamlVocabulary.Tag::description).orElse(""));
             }
@@ -197,7 +199,7 @@ final class XamlCompletion {
      * Имя и ключ ресурса пишутся с префиксом языка, если он объявлен.
      */
     private String languageName(XamlText.Element element, XamlVocabulary.Tag tag, String name) {
-        boolean language = name.equals("Key") && Set.of("Style", "String").contains(tag.name())
+        boolean language = name.equals("Key") && Set.of("Style", "String", "Color", "Size", "Resource").contains(tag.name())
                 || name.equals("Name") && Set.of("Component", "Struct").contains(tag.name());
         if (!language) return name;
         Optional<String> prefix = scope.prefix(element, XamlNamespaces.LANGUAGE);
@@ -295,7 +297,11 @@ final class XamlCompletion {
         scope.keys(element, false).forEach((key, entry) -> {
             String value = entry.closeStart() < 0 ? "" : text.text().substring(entry.tagEnd(), entry.closeStart()).trim();
             try {
-                property.convert(value, dev.sixik.unigui.xaml.schema.LoadContext.DEFAULT);
+                var variable = new StyleVariable(entry.local(), value);
+                if (!variable.accepts(property.valueType())) return;
+                if (!MarkupExtensions.isExtension(value)) {
+                    property.convert(value, dev.sixik.unigui.xaml.schema.LoadContext.DEFAULT);
+                }
                 result.add(new Value("{StaticResource " + key + "}", value, "Value from the resources above."));
             } catch (RuntimeException unfit) {
                 // ресурс другого вида этому свойству не подходит

@@ -106,6 +106,18 @@ public final class Snapshotter {
             String id = widget.id();
             if (id != null && !id.isBlank()) node.set("id", id);
 
+            if (XamlSources.find(widget, "Resources").orElse(null) instanceof UiValue.Elements resources) {
+                List<UiContent> entries = new ArrayList<>();
+                for (var item : resources.content()) {
+                    if (item instanceof UiNode entry) {
+                        noteNamespaces(entry);
+                        for (var property : entry.properties()) noteNamespace(property.name());
+                        entries.add(entry.copy());
+                    }
+                }
+                node.set(new UiProperty(UiName.of("Resources"), type.name(),
+                        new UiValue.Elements(entries), UiProperty.Form.ELEMENT, null));
+            }
             Map<String, String> defaultTexts = defaultsOf(type);
             for (PropertyInfo<? super T, ?> property : type.properties()) {
                 // Выражение привязки или команды, которым свойство было задано, важнее его текущего значения.

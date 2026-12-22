@@ -1,5 +1,6 @@
 package dev.sixik.unigui.xaml.schema.builtin;
 
+import dev.sixik.unigui.api.style.StylePart;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.navigation.*;
@@ -29,7 +30,7 @@ final class NavigationTypes {
         schema.define("Accordion", NavigationTypes::accordion);
         schema.define("ExpandablePanel", NavigationTypes::expandablePanel);
         schema.define("Carousel", NavigationTypes::carousel);
-        schema.define("TreeView", () -> treeView(type("TreeView", TreeView.class, TreeView::new))
+        schema.define("TreeView", () -> Types.composite(treeView(type("TreeView", TreeView.class, TreeView::new)), StylePart.TREE_VIEW)
                 .describe("Tree View", "Navigation", "Hierarchical tree view. Use nodes for simple path-based XML data.")
                 .build());
         schema.define("TreeList", () -> treeView(type("TreeList", TreeList.class, TreeList::new))
