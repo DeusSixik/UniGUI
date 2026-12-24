@@ -450,6 +450,8 @@ public abstract class WidgetBase implements Widget {
         if (this.parent == parent) return;
         Widget oldParent = this.parent;
         this.parent = parent;
+        // После отсоединения строка может попасть в кэш раньше события выхода указателя.
+        if (parent == null) setHovered(false);
         renderCacheDirty = true;
 
         recomputeSubtreeInvalidation(oldParent);
@@ -533,7 +535,7 @@ public abstract class WidgetBase implements Widget {
             title = "<key:widget.base.method.get_style_classes.title>", summary = "<key:widget.base.method.get_style_classes.summary>")
     @WikiReturn("<key:widget.base.method.get_style_classes.return>")
     public List<String> styleClasses() {
-        return List.copyOf(styleClasses);
+        return styleClasses.isEmpty() ? List.of() : List.copyOf(styleClasses);
     }
 
     /**
@@ -1983,7 +1985,7 @@ public abstract class WidgetBase implements Widget {
         if ((value == null || value.equals("")) && theme instanceof StylePack stylePack) {
             value = stylePack.rendererIdFor(type, styleId(), styleClasses());
         }
-        Object override = localStyleValue(type, StyleKeys.RENDERER, WidgetState.NORMAL);
+        Object override = localStyleValue(type, StyleKeys.RENDERER, WidgetState.NORMAL, null);
         if (override != null) value = override;
         WidgetRender resolved = WidgetRenderRegistry.global().resolve(role, value, null);
         cachedStyleRendererStyleVersion = styleVersion;
@@ -2023,7 +2025,7 @@ public abstract class WidgetBase implements Widget {
                                WidgetState state,
                                S fallback) {
         String type = styleType();
-        S local = localStyleValue(type, key, state);
+        S local = localStyleValue(type, key, state, null);
         if (local != null) return local;
         S value = defaultStyle().get(key, state, fallback);
         Theme theme = includeTheme() && uiContext != null ? uiContext.theme() : Theme.EMPTY;
@@ -2048,23 +2050,88 @@ public abstract class WidgetBase implements Widget {
         return null;
     }
 
-    private <S> S localStyleValue(String type, StyleKey<S> key, WidgetState state) {
-        S value = inlineStyle().get(key, state, null);
-        if (value != null) return value;
-        value = instanceStyleValue(key, state);
-        if (value != null) return value;
+    /** Источник значения. Для свойства экземпляра условие состояния отсутствует. */
+    public record StyleSource(String layer, Widget owner, WidgetState rule, Object value) {
+    }
+
+    /**
+     * Собирает подходящие объявления для Inspector от самого приоритетного до стандартного.
+     * Если список пуст, контрол использует собственное резервное значение.
+     */
+    public final List<StyleSource> explainStyle(StyleKey<?> key, WidgetState state) {
+        return List.copyOf(collectStyle(key, state, false).sources);
+    }
+
+    /** По запросу редактора дополнительно объясняет неподходящие условия и границы наследования. */
+    public final StyleTrace traceStyle(StyleKey<?> key, WidgetState state) {
+        var trace = collectStyle(key, state, true);
+        return new StyleTrace(trace.sources, trace.skipped);
+    }
+
+    private StyleTrace.Builder collectStyle(StyleKey<?> key, WidgetState state, boolean details) {
+        if (state == null) state = WidgetState.NORMAL;
+        var trace = new StyleTrace.Builder(key, state, details);
+        String type = styleType();
+        localStyleValue(type, key, state, trace);
+        Theme theme = includeTheme() && uiContext != null ? uiContext.theme() : Theme.EMPTY;
+        if (theme instanceof StylePack pack) {
+            var rules = pack.matchingDefinitions(type, styleId(), styleClasses());
+            for (int i = rules.size() - 1; i >= 0; i--) {
+                var rule = rules.get(i);
+                trace.layer("Theme " + rule.id(), this, rule.style());
+            }
+            if (details) trace.selectors(pack, rules, this, type);
+            trace.layer("Theme fallback", this, pack.fallback());
+            trace.layer("Theme tokens", this, pack.tokens().asStyle());
+        } else if (theme != Theme.EMPTY) {
+            trace.layer("Theme", this, theme.styleFor(type, styleId(), styleClasses()));
+        }
+        trace.layer("Default", this, defaultStyle());
+        if (trace.sources.isEmpty()) {
+            StyleSource fallback = explainStyleFallback(key, state);
+            if (fallback != null) trace.sources.add(fallback);
+        }
+        return trace;
+    }
+
+    /** Резервное значение, вычисляемое самим контролом при отсутствии объявлений. */
+    protected StyleSource explainStyleFallback(StyleKey<?> key, WidgetState state) {
+        return null;
+    }
+
+    private <S> S localStyleValue(String type, StyleKey<S> key, WidgetState state, StyleTrace.Builder trace) {
+        if (trace == null) {
+            S inline = inlineStyle().get(key, state, null);
+            if (inline != null) return inline;
+        } else trace.layer("Inline", this, inlineStyle());
+        S value = instanceStyleValue(key, state);
+        if (value != null) {
+            if (trace == null) return value;
+            trace.sources.add(new StyleSource("Instance", this, null, value));
+        }
 
         // Ближайшее объявление побеждает. Для каждого ключа проверяем тип, затем *.
         for (Widget node = this; node != null; node = node.parent()) {
             Style exact = node.localStyle(type);
-            value = exact.get(key, state, null);
-            if (value != null) return value;
-            Style wildcard = node.localStyle(Theme.WILDCARD);
-            if (wildcard != exact) {
-                value = wildcard.get(key, state, null);
+            if (trace == null) {
+                value = exact.get(key, state, null);
                 if (value != null) return value;
             }
-            if (node.styleScope()) break;
+            Style wildcard = node.localStyle(Theme.WILDCARD);
+            if (trace == null) {
+                if (wildcard != exact) {
+                    value = wildcard.get(key, state, null);
+                    if (value != null) return value;
+                }
+            } else {
+                String layer = node == this ? "Local " : "Parent ";
+                if (exact != wildcard) trace.layer(layer + type, node, exact);
+                trace.layer(layer + "*", node, wildcard);
+            }
+            if (node.styleScope()) {
+                if (trace != null && trace.skipped != null) trace.outsideScope(node, type);
+                break;
+            }
         }
         return null;
     }
@@ -2581,7 +2648,7 @@ public abstract class WidgetBase implements Widget {
     }
 
     /** Версия стилей текущего узла с учётом границы наследования и замены локальных таблиц. */
-    protected final long currentRenderStyleVersion() {
+    public long currentRenderStyleVersion() {
         return styleVersion(false);
     }
 

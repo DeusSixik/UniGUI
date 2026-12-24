@@ -15,6 +15,10 @@ import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.layout.LayoutSize;
 import dev.sixik.unigui.api.math.*;
 import dev.sixik.unigui.api.render.*;
+import dev.sixik.unigui.api.style.StyleKey;
+import dev.sixik.unigui.api.style.StyleKeys;
+import dev.sixik.unigui.api.style.StylePart;
+import dev.sixik.unigui.api.style.WidgetState;
 import dev.sixik.unigui.api.viewport.Viewport2D;
 import dev.sixik.unigui.api.widget.RenderedBoundsMapper;
 import dev.sixik.unigui.api.widget.Visibility;
@@ -22,6 +26,8 @@ import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.api.widget.render.WidgetRender;
 import dev.sixik.unigui.impl.widget.ChildSlot;
 import dev.sixik.unigui.impl.widget.WidgetBase;
+import dev.sixik.unigui.widgets.IndexedParts;
+import dev.sixik.unigui.widgets.PartValues;
 import dev.sixik.unigui.widgets.containers.StackPanel;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.feedback.ContextMenu;
@@ -71,7 +77,7 @@ import java.util.function.LongSupplier;
         description = "<key:node.graph.connection.summary>"
 )
 @XamlWidget("NodeGraph")
-public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, RenderedBoundsMapper, HitTestChildren {
+public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, RenderedBoundsMapper, HitTestChildren, IndexedParts.Preview {
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.NODE_GRAPH;
 
     public static final float DEFAULT_PREFERRED_WIDTH = 320.0f;
@@ -113,6 +119,16 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     private final ObjectArrayList<NodeGraphConnection> connections = new ObjectArrayList<>();
     private final List<NodeGraphItem> itemsView = Collections.unmodifiableList(items);
     private final List<NodeGraphConnection> connectionsView = Collections.unmodifiableList(connections);
+    private final PartValues partValues = new PartValues(StylePart.NODE_GRAPH);
+    private final Map<WidgetState, PartPaint> paints = new IdentityHashMap<>();
+    private long paintVersion;
+    private WidgetState gridPaintState;
+    private ColorView canvasPaint, gridPaint, majorGridPaint;
+    private StylePart previewPart;
+    private WidgetState previewState;
+    private Object previewTarget;
+    private NodeGraph sample;
+    private static final ColorView DISABLED_WIRE = new MutableColor(0.5f, 0.5f, 0.5f, 0.35f);
     private final MutableColor backgroundColor = new MutableColor(0.055f, 0.065f, 0.082f, 1.0f);
     private final MutableColor gridColor = new MutableColor(0.20f, 0.25f, 0.33f, 0.45f);
     private final MutableColor majorGridColor = new MutableColor(0.27f, 0.35f, 0.47f, 0.55f);
@@ -418,6 +434,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         }
         for (Widget widget : item.allWidgets()) ChildSlot.validate(this, widget);
         items.add(item);
+        if (sample != null && sample.previewingPart()) clearPartPreview();
         logicalItems.add(item);
         markItemsDirty();
         markLogicalItemsDirty();
@@ -433,6 +450,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     @WikiReturn("<key:node.graph.return.self>")
     public NodeGraph removeItem(@WikiParameter(name = "item", description = "<key:node.graph.param.item>") NodeGraphItem item) {
         if (item == null || !items.remove(item)) return this;
+        if (previewTarget instanceof NodeGraphItem || previewTarget instanceof NodeGraphPort) clearPartPreview();
         logicalItems.remove(item);
         markItemsDirty();
         markLogicalItemsDirty();
@@ -458,6 +476,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     @WikiMethod(summary = "<key:node.graph.method.clearItems>")
     @WikiReturn("<key:node.graph.return.self>")
     public NodeGraph clearItems() {
+        clearPartPreview();
         // Шаги истории держат ссылки на уничтожаемые ноды и провода, поэтому после очистки они бесполезны.
         history.clear();
         for (NodeGraphItem item : itemSnapshot()) {
@@ -591,6 +610,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     @WikiReturn("<key:node.graph.return.self>")
     public NodeGraph removeConnection(@WikiParameter(name = "connection", description = "<key:node.graph.param.connection>") NodeGraphConnection connection) {
         if (connection == null || !connections.remove(connection)) return this;
+        if (previewTarget instanceof NodeGraphConnection) clearPartPreview();
         markConnectionsDirty();
         detach(connection);
         invalidate(InvalidationFlags.VISUAL);
@@ -2595,8 +2615,277 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     }
 
     @Override
+    public <V> V partValue(StyleKey<V> key) {
+        return partValues.get(key);
+    }
+
+    @Override
+    public <V> NodeGraph partValue(StyleKey<V> key, V value) {
+        partValues.set(key, value);
+        invalidate(InvalidationFlags.VISUAL);
+        return this;
+    }
+
+    @Override
+    protected <V> V instanceStyleValue(StyleKey<V> key, WidgetState state) {
+        V value = partValues.get(key);
+        return value == null ? super.instanceStyleValue(key, state) : value;
+    }
+
+    @Override
+    public long currentRenderStyleVersion() {
+        return partValues.version(super.currentRenderStyleVersion());
+    }
+
+    /** Кэшируем только правила владельца. Цвета типов портов и стили самих нод остаются индивидуальными. */
+    private record PartPaint(ColorView body, ColorView border, ColorView shadow, ColorView port,
+                             ColorView wire, Float width) {}
+
+    private PartPaint paintFor(WidgetState state) {
+        PartPaint paint = paints.get(state);
+        if (paint == null) {
+            paint = new PartPaint(styleValue(StyleKeys.GRAPH_NODE_COLOR, state, null),
+                    styleValue(StyleKeys.GRAPH_NODE_BORDER_COLOR, state, null),
+                    styleValue(StyleKeys.GRAPH_NODE_SHADOW, state, null),
+                    styleValue(StyleKeys.GRAPH_PORT_COLOR, state, null),
+                    styleValue(StyleKeys.GRAPH_EDGE_COLOR, state, null),
+                    styleValue(StyleKeys.GRAPH_EDGE_WIDTH, state, null));
+            paints.put(state, paint);
+        }
+        return paint;
+    }
+
+    private WidgetState baseState() {
+        return enabled() ? WidgetState.NORMAL : WidgetState.DISABLED;
+    }
+
+    private void resolveGrid() {
+        WidgetState state = previewPart == StylePart.GRAPH_GRID ? previewState : baseState();
+        if (gridPaintState == state) return;
+        canvasPaint = styleValue(StyleKeys.GRAPH_GRID_BACKGROUND, state, backgroundColor);
+        gridPaint = styleValue(StyleKeys.GRAPH_GRID_COLOR, state, gridColor);
+        majorGridPaint = styleValue(StyleKeys.GRAPH_GRID_MAJOR_COLOR, state, majorGridColor);
+        gridPaintState = state;
+    }
+
+    private ColorView nodeBorder(NodeGraphItem item, WidgetState state, ColorView override, ColorView issue) {
+        if (state.contains(WidgetState.SELECTED)) return override != null ? override : selectedItemBorderColor;
+        if (state.contains(WidgetState.HOVERED) || state.contains(WidgetState.PRESSED)) {
+            return override != null ? override : hoveredItemBorderColor;
+        }
+        if (issue != null) return issue;
+        if (override != null) return override;
+        return item.modular() ? item.style().border() : itemBorderColor;
+    }
+
+    private ColorView wireColor(WidgetState state, String effectiveType, PortType type) {
+        if (state.contains(WidgetState.DISABLED)) return DISABLED_WIRE;
+        if (state.contains(WidgetState.SELECTED)) return selectedConnectionColor;
+        if (effectiveType.isEmpty()) return connectionColor;
+        return state.contains(WidgetState.HOVERED) ? brighter(type.color()) : type.color();
+    }
+
+    private float wireWidth(WidgetState state, PortType type, Float override) {
+        return wireWidth(state, type, override, Math.max(unreal() ? 0.4f : 0.7f, Math.min(NodeGraphWires.MAX_WIDTH_SCALE, zoom())));
+    }
+
+    private float wireWidth(WidgetState state, PortType type, Float override, float scale) {
+        float width = type.flow() ? unreal() ? 3.0f : 2.5f : unreal() ? 1.75f : 2.0f;
+        if (override != null && Float.isFinite(override) && override > 0) return Math.min(NodeGraphWires.MAX_WIDTH, override) * scale;
+        boolean highlighted = state.contains(WidgetState.SELECTED) || state.contains(WidgetState.HOVERED);
+        return width * scale + (highlighted ? 1.0f : 0.0f);
+    }
+
+    private WidgetState nodeState(NodeGraphItem item) {
+        if (previewTarget == item) return previewState;
+        WidgetState state = baseState();
+        if (item.selected()) state = state.and(WidgetState.SELECTED);
+        if (hoveredItemId.equals(item.id())) state = state.and(WidgetState.HOVERED);
+        if (dragState != null && dragState.kind == DragKind.ITEM && dragState.item == item) {
+            state = state.and(WidgetState.PRESSED);
+        }
+        return state;
+    }
+
+    private WidgetState portState(NodeGraphItem item, NodeGraphPort port) {
+        if (previewTarget == port) return previewState;
+        if (!enabled() || !port.enabled()) return WidgetState.DISABLED;
+        return hoveredPort.itemId().equals(item.id()) && hoveredPort.portId().equals(port.id())
+                ? WidgetState.HOVERED : WidgetState.NORMAL;
+    }
+
+    private WidgetState wireState(NodeGraphConnection connection) {
+        if (previewTarget == connection) return previewState;
+        WidgetState state = connection.enabled() ? baseState() : WidgetState.DISABLED;
+        if (connection.selected()) state = state.and(WidgetState.SELECTED);
+        if (hoveredConnectionId.equals(connection.id()) || unreal() && !hoveredPort.empty()
+                && (connection.from().equals(hoveredPort) || connection.to().equals(hoveredPort))) {
+            state = state.and(WidgetState.HOVERED);
+        }
+        return state;
+    }
+
+    @Override
+    public int partCount(StylePart part) {
+        if (part == StylePart.GRAPH_GRID || part == StylePart.GRAPH_SELECTION) return 1;
+        if (part == StylePart.GRAPH_NODE || part == StylePart.GRAPH_PORT) {
+            return logicalItems.isEmpty() ? 2 : logicalItems.size();
+        }
+        if (part == StylePart.GRAPH_WIRE) return logicalItems.isEmpty() ? 1 : connections.size();
+        return 0;
+    }
+
+    @Override
+    public int partColumns(StylePart part, int index) {
+        if (part != StylePart.GRAPH_PORT || index < 0 || index >= partCount(part)) return 0;
+        return logicalItems.isEmpty() ? 1 : logicalItems.get(index).rawPorts().size();
+    }
+
+    void portRemoved(NodeGraphItem item) {
+        if (previewTarget instanceof NodeGraphPort port && port.owner() == item) clearPartPreview();
+    }
+
+    @Override
+    public Object partFallback(StyleKey<?> key, int index, int column, WidgetState state) {
+        if (key.equals(StyleKeys.GRAPH_GRID_BACKGROUND)) return backgroundColor;
+        if (key.equals(StyleKeys.GRAPH_GRID_COLOR)) return gridColor;
+        if (key.equals(StyleKeys.GRAPH_GRID_MAJOR_COLOR)) return majorGridColor;
+        if (key.equals(StyleKeys.GRAPH_SELECTION_FILL)) return selectionBoxFillColor;
+        if (key.equals(StyleKeys.GRAPH_SELECTION_BORDER)) return selectionBoxBorderColor;
+        if (logicalItems.isEmpty()) return sampleGraph().partFallback(key, index, column, state);
+        if (key.equals(StyleKeys.GRAPH_EDGE_COLOR) || key.equals(StyleKeys.GRAPH_EDGE_WIDTH)) {
+            if (index < 0 || index >= connections.size()) return null;
+            NodeGraphPort source = port(connections.get(index).from());
+            if (source == null) return null;
+            String type = NodeGraphEditing.effectiveType(this, source);
+            PortType kind = portTypes.get(type);
+            return key.equals(StyleKeys.GRAPH_EDGE_COLOR) ? wireColor(state, type, kind) : wireWidth(state, kind, null, 1.0f);
+        }
+        if (index < 0 || index >= logicalItems.size()) return null;
+        NodeGraphItem item = logicalItems.get(index);
+        if (key.equals(StyleKeys.GRAPH_NODE_COLOR)) return item.modular() ? item.style().body() : null;
+        if (key.equals(StyleKeys.GRAPH_NODE_SHADOW)) return item.modular() && !knot(item) ? shadowColor : null;
+        if (key.equals(StyleKeys.GRAPH_NODE_BORDER_COLOR)) {
+            return nodeBorder(item, state, null, item.modular() ? issueColor(item) : null);
+        }
+        if (key.equals(StyleKeys.GRAPH_PORT_COLOR) && column >= 0 && column < item.rawPorts().size()) {
+            boolean hovered = state.contains(WidgetState.HOVERED);
+            if (!item.modular()) return hovered ? hoveredPortColor : portColor;
+            NodeGraphPort port = item.rawPorts().get(column);
+            ColorView color = portTypes.get(NodeGraphEditing.effectiveType(this, port)).color();
+            return hovered ? brighter(color) : color;
+        }
+        return null;
+    }
+
+    private Object partTarget(StylePart part, int index, int column) {
+        if (index < 0 || index >= partCount(part) || column < 0) return null;
+        if (part == StylePart.GRAPH_PORT) {
+            if (column >= partColumns(part, index)) return null;
+            return logicalItems.get(index).rawPorts().get(column);
+        }
+        if (column != 0) return null;
+        if (part == StylePart.GRAPH_NODE) return logicalItems.get(index);
+        if (part == StylePart.GRAPH_WIRE) return connections.get(index);
+        return this;
+    }
+
+    @Override
+    public WidgetState partState(StylePart part, int index, int column) {
+        if (logicalItems.isEmpty() && part != StylePart.GRAPH_GRID && part != StylePart.GRAPH_SELECTION) {
+            return sample == null || !sample.previewingPart() ? baseState() : sample.partState(part, index, column);
+        }
+        Object target = partTarget(part, index, column);
+        if (target instanceof NodeGraphItem item) return nodeState(item);
+        if (target instanceof NodeGraphPort port) return portState(logicalItems.get(index), port);
+        if (target instanceof NodeGraphConnection connection) return wireState(connection);
+        if (previewPart == part) return previewState;
+        return part == StylePart.GRAPH_SELECTION ? WidgetState.NORMAL : baseState();
+    }
+
+    @Override
+    public void previewPart(StylePart part, int index, int column, WidgetState state) {
+        if (state == null) {
+            clearPartPreview();
+            return;
+        }
+        if (!part.states().contains(state) || partCount(part) == 0) {
+            throw new IllegalArgumentException("Unsupported NodeGraph preview " + part.name() + " " + state);
+        }
+        boolean example = logicalItems.isEmpty() && part != StylePart.GRAPH_GRID && part != StylePart.GRAPH_SELECTION;
+        NodeGraph owner = example ? sampleGraph() : this;
+        Object target = owner.partTarget(part, index, column);
+        if (target == null) throw new IllegalArgumentException("Invalid " + part.name() + " index " + index + "/" + column);
+        clearPartPreview();
+        previewPart = part;
+        previewTarget = target;
+        previewState = state;
+        if (example) {
+            sample.enabled(enabled());
+            sample.previewPart(part, index, column, state);
+        }
+        invalidate(InvalidationFlags.VISUAL);
+    }
+
+    @Override
+    public boolean previewingPart() {
+        return previewPart != null;
+    }
+
+    @Override
+    public void clearPartPreview() {
+        if (previewPart == null) return;
+        if (sample != null) sample.clearPartPreview();
+        previewPart = null;
+        previewTarget = null;
+        previewState = null;
+        invalidate(InvalidationFlags.VISUAL);
+    }
+
+    /** Образец существует только при просмотре пустого холста и не входит в его модель. */
+    private NodeGraph sampleGraph() {
+        if (sample == null) {
+            sample = new NodeGraph() {
+                @Override
+                protected <V> V styleValue(StyleKey<V> key, WidgetState state, V fallback) {
+                    return NodeGraph.this.styleValue(key, state, fallback);
+                }
+            };
+            sample.addItem(NodeBuilder.node("source").at(16, 20).header("Value")
+                    .output("value", "Number", "int").build());
+            sample.addItem(NodeBuilder.node("target").at(230, 65).header("Display")
+                    .input("value", "Number", "int").build());
+            sample.addConnection("example", "source", "value", "target", "value");
+        }
+        return sample;
+    }
+
+    private void paintSample(DrawScope draw) {
+        if (sample == null || !sample.previewingPart() || !logicalItems.isEmpty()) return;
+        sample.enabled(enabled());
+        var bounds = layoutBounds();
+        float scale = Math.min(1.0f, Math.min(bounds.width() / 390f, bounds.height() / 145f));
+        sample.viewport.set(0, 0, scale);
+        sample.measure(new LayoutContext(bounds.width(), bounds.height()));
+        sample.arrange(bounds);
+        sample.updatePaintVersion(paintVersion);
+        sample.renderConnections(draw);
+        sample.paintChildren(draw, false);
+    }
+
+    private void updatePaintVersion(long version) {
+        if (paintVersion != version) {
+            paints.clear();
+            gridPaintState = null;
+            paintVersion = version;
+        }
+    }
+
+    @Override
     protected boolean preparePaint(RenderContext context) {
-        return layoutBounds().width() > 0 && layoutBounds().height() > 0;
+        if (layoutBounds().width() <= 0 || layoutBounds().height() <= 0) return false;
+        updatePaintVersion(currentRenderStyleVersion());
+        return true;
     }
 
     @Override
@@ -2609,6 +2898,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         renderBackground(draw);
         renderRegions(draw.context(), draw);
         renderConnections(draw);
+        paintSample(draw);
     }
 
     @Override
@@ -2628,6 +2918,11 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
             }
             Widget content = item.content();
             if (content.visibility() != Visibility.VISIBLE) continue;
+            ColorView body = paintFor(nodeState(item)).body;
+            if (!custom && body != null) {
+                draw.roundedRectFilled(worldToRootX(item.x()), worldToRootY(item.y()),
+                        itemScreenWidth(item), itemScreenHeight(item), 4.0f, body);
+            }
             if (scaleContentWithZoom && zoom() != 1.0f) {
                 final float sx = worldToRootX(item.x());
                 final float sy = worldToRootY(item.y());
@@ -2694,6 +2989,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     @Override
     public void dispose() {
         if (palette != null) palette.close();
+        if (sample != null) sample.dispose();
         clearItems();
         clearRegions();
         super.dispose();
@@ -4698,7 +4994,8 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         float width = layoutBounds().width();
         float height = layoutBounds().height();
         if (width <= 0.0f || height <= 0.0f) return;
-        draw.rect(x, y, width, height, graphFill.color(backgroundColor));
+        resolveGrid();
+        draw.rect(x, y, width, height, graphFill.color(canvasPaint));
         drawGraphGrid(draw, x, y, width, height);
     }
 
@@ -4805,13 +5102,12 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
      */
     protected void renderConnections(DrawScope draw) {
         Object[] raw = connections.elements();
+        RectView clip = clippingEnabled ? layoutBounds() : null;
         for (int i = 0, size = connections.size(); i < size; i++) {
             NodeGraphConnection connection = (NodeGraphConnection) raw[i];
-            NodeGraphPort fromPort = wireCurve(connection, clippingEnabled ? layoutBounds() : null);
+            NodeGraphPort fromPort = wireCurve(connection, clip);
             if (fromPort == null) continue;
-            boolean highlighted = connection.selected() || Objects.equals(hoveredConnectionId, connection.id())
-                    || unreal() && !hoveredPort.empty()
-                    && (connection.from().equals(hoveredPort) || connection.to().equals(hoveredPort));
+            WidgetState state = wireState(connection);
             if (connectionDragState != null && connectionDragState.moving
                     && (connection.from().equals(connectionDragState.from())
                     || connection.to().equals(connectionDragState.from()))) {
@@ -4819,20 +5115,9 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
             }
             String effectiveType = NodeGraphEditing.effectiveType(this, fromPort);
             PortType type = portTypes.get(effectiveType);
-            ColorView color;
-            if (!connection.enabled()) {
-                color = new MutableColor(0.5f, 0.5f, 0.5f, 0.35f);
-            } else if (connection.selected()) {
-                color = selectedConnectionColor;
-            } else if (effectiveType.isEmpty()) {
-                color = connectionColor;
-            } else if (highlighted) {
-                color = brighter(type.color());
-            } else {
-                color = type.color();
-            }
-            float thickness = (type.flow() ? unreal() ? 3.0f : 2.5f : unreal() ? 1.75f : 2.0f) * Math.max(unreal() ? 0.4f : 0.7f, Math.min(1.6f, zoom()));
-            if (highlighted) thickness += 1.0f;
+            PartPaint paint = paintFor(state);
+            ColorView color = paint.wire != null ? paint.wire : wireColor(state, effectiveType, type);
+            float thickness = wireWidth(state, type, paint.width);
             NodeGraphWires.stroke(draw, wirePoints, wireCount, color, thickness);
         }
     }
@@ -4881,10 +5166,14 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         float height = item.arrangedHeight() * z;
         NodeStyle style = item.style();
         float radius = style.cornerRadius() * z;
-        boolean hovered = Objects.equals(hoveredItemId, item.id());
-        boolean dragging = dragState != null && dragState.kind == DragKind.ITEM && dragState.item == item;
-        if (!knot(item)) draw.roundedRect(x + 2.0f * z, y + 3.0f * z, width, height, radius, Paint.fill(shadowColor));
-        draw.roundedRect(x, y, width, height, radius, Paint.fill(style.body()));
+        WidgetState state = nodeState(item);
+        PartPaint paint = paintFor(state);
+        boolean hovered = state.contains(WidgetState.HOVERED);
+        boolean dragging = state.contains(WidgetState.PRESSED);
+        boolean selected = state.contains(WidgetState.SELECTED);
+        if (!knot(item)) draw.roundedRectFilled(x + 2.0f * z, y + 3.0f * z, width, height, radius,
+                paint.shadow != null ? paint.shadow : shadowColor);
+        draw.roundedRectFilled(x, y, width, height, radius, paint.body != null ? paint.body : style.body());
 
         itemPaint.bind(draw, item, x, y, hovered || dragging);
         for (int i = 0, count = item.moduleCount(); i < count; i++) {
@@ -4901,25 +5190,24 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         if (z != 1.0f) applyContentZoom(drawList.commands(), sizeBefore, x, y, z);
 
         ColorView issue = issueColor(item);
-        ColorView border = item.selected() ? selectedItemBorderColor
-                : hovered || dragging ? hoveredItemBorderColor
-                : issue != null ? issue : style.border();
-        boolean emphasized = item.selected() || dragging || issue != null;
-        if (unreal() && item.selected()) {
+        ColorView border = nodeBorder(item, state, paint.border, issue);
+        boolean emphasized = selected || dragging || issue != null;
+        if (unreal() && selected) {
             // Рамка выделения лежит снаружи ноды и светится, поэтому группу видно и при сильном отдалении.
-            draw.roundedRect(x - 3.0f, y - 3.0f, width + 6.0f, height + 6.0f, radius + 3.0f,
-                    Paint.stroke(new MutableColor(border.r(), border.g(), border.b(), 0.35f), 2.0f));
-            draw.roundedRect(x - 1.0f, y - 1.0f, width + 2.0f, height + 2.0f, radius + 1.0f, Paint.stroke(border, 2.0f));
+            draw.roundedRectStroke(x - 3.0f, y - 3.0f, width + 6.0f, height + 6.0f, radius + 3.0f,
+                    new MutableColor(border.r(), border.g(), border.b(), 0.35f * border.a()), 2.0f);
+            draw.roundedRectStroke(x - 1.0f, y - 1.0f, width + 2.0f, height + 2.0f, radius + 1.0f, border, 2.0f);
         } else {
-            draw.roundedRect(x, y, width, height, radius, Paint.stroke(border, emphasized ? 2.0f : 1.0f));
+            draw.roundedRectStroke(x, y, width, height, radius, border, emphasized ? 2.0f : 1.0f);
         }
 
-        NodeGraphPortRef hoveredRef = hoveredPort;
-        for (NodeGraphPort port : item.ports()) {
+        var ports = item.rawPorts();
+        for (int i = 0; i < ports.size(); i++) {
+            NodeGraphPort port = ports.get(i);
             if (!item.portShown(port)) continue;
             PortPoint point = portPoint(item, port);
             drawPort(draw, item, port, point.x(), point.y(),
-                    hoveredRef.itemId().equals(item.id()) && hoveredRef.portId().equals(port.id()));
+                    portState(item, port).contains(WidgetState.HOVERED));
         }
     }
 
@@ -5001,8 +5289,10 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
     protected void drawPort(DrawScope draw, NodeGraphItem item, NodeGraphPort port, float x, float y, boolean hovered) {
         PortType type = portTypes.get(NodeGraphEditing.effectiveType(this, port));
         float radius = screenPortRadius() * (hovered ? 1.25f : 1.0f);
-        ColorView color = hovered ? brighter(type.color()) : type.color();
-        ColorView hole = item.modular() ? item.style().body() : backgroundColor;
+        ColorView color = paintFor(portState(item, port)).port;
+        if (color == null) color = hovered ? brighter(type.color()) : type.color();
+        ColorView body = paintFor(nodeState(item)).body;
+        ColorView hole = body != null ? body : item.modular() ? item.style().body() : backgroundColor;
         boolean filled = port.connected();
         if (knot(item)) {
             // Точка на проводе: один кружок посередине закрывает стык входа и выхода.
@@ -5015,10 +5305,10 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         switch (type.shape()) {
             case SQUARE -> {
                 if (filled) {
-                    draw.rect(x - radius, y - radius, radius * 2.0f, radius * 2.0f, Paint.fill(color));
+                    draw.rectFilled(x - radius, y - radius, radius * 2.0f, radius * 2.0f, color);
                 } else {
-                    draw.rect(x - radius, y - radius, radius * 2.0f, radius * 2.0f, Paint.fill(hole));
-                    draw.rect(x - radius, y - radius, radius * 2.0f, radius * 2.0f, Paint.stroke(color, 1.5f));
+                    draw.rectFilled(x - radius, y - radius, radius * 2.0f, radius * 2.0f, hole);
+                    draw.rectStroke(x - radius, y - radius, radius * 2.0f, radius * 2.0f, color, 1.5f);
                 }
             }
             case EXEC -> {
@@ -5057,8 +5347,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
                 for (int i = 0; i < 9; i++) {
                     float cx = x + (i % 3 - 1) * pitch;
                     float cy = y + (i / 3 - 1) * pitch;
-                    draw.rect(cx - cell * 0.5f, cy - cell * 0.5f, cell, cell,
-                            Paint.fill(filled || i == 4 ? color : empty));
+                    draw.rectFilled(cx - cell * 0.5f, cy - cell * 0.5f, cell, cell, filled || i == 4 ? color : empty);
                 }
             }
             case BRACES -> {
@@ -5168,22 +5457,18 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         float width = layoutBounds().width();
         float height = layoutBounds().height();
         if (width <= 0.0f || height <= 0.0f) return;
-        for (NodeGraphItem item : items) {
+        for (NodeGraphItem item : itemSnapshot()) {
             if (!item.visible() || item.modular() || outsideViewport(item)) continue;
             float itemX = worldToRootX(item.x());
             float itemY = worldToRootY(item.y());
             float itemWidth = itemScreenWidth(item);
             float itemHeight = itemScreenHeight(item);
-            boolean draggingItem = dragState != null && dragState.kind == DragKind.ITEM && dragState.item == item;
-            boolean hoveredItem = Objects.equals(hoveredItemId, item.id());
-            ColorView color = item.selected()
-                    ? selectedItemBorderColor
-                    : hoveredItem || draggingItem
-                    ? hoveredItemBorderColor
-                    : itemBorderColor;
-            draw.roundedRect(itemX, itemY, itemWidth, itemHeight, 4.0f,
-                    Paint.stroke(color, item.selected() || draggingItem ? 2.0f : 1.0f));
-            if (item.selected() && item.resizable()) {
+            WidgetState state = nodeState(item);
+            boolean selected = state.contains(WidgetState.SELECTED);
+            ColorView color = nodeBorder(item, state, paintFor(state).border, null);
+            draw.roundedRectStroke(itemX, itemY, itemWidth, itemHeight, 4.0f,
+                    color, selected || state.contains(WidgetState.PRESSED) ? 2.0f : 1.0f);
+            if (selected && item.resizable()) {
                 float handle = 8.0f;
                 draw.rect(itemX + itemWidth - handle, itemY + itemHeight - handle,
                         handle, handle, Paint.fill(resizeHandleColor));
@@ -5211,7 +5496,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
                     connectionDragState.valid ? 2.5f : 2.0f);
         }
         float portRadius = screenPortRadius();
-        for (NodeGraphItem item : items) {
+        for (NodeGraphItem item : itemSnapshot()) {
             if (!item.visible() || item.modular() || outsideViewport(item)) continue;
             ObjectArrayList<NodeGraphPort> ports = item.rawPorts();
             Object[] rawPorts = ports.elements();
@@ -5219,8 +5504,10 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
                 NodeGraphPort port = (NodeGraphPort) rawPorts[portIndex];
                 if (!port.visible()) continue;
                 PortPoint point = portPoint(item, port);
-                boolean hoveredPort = hoveredPort().equals(new NodeGraphPortRef(item.id(), port.id()));
-                ColorView color = hoveredPort ? hoveredPortColor : portColor;
+                WidgetState state = portState(item, port);
+                boolean hoveredPort = state.contains(WidgetState.HOVERED);
+                ColorView color = paintFor(state).port;
+                if (color == null) color = hoveredPort ? hoveredPortColor : portColor;
                 draw.addCircleFilled(point.x(), point.y(), portRadius, color, 12);
                 // Зазор кольца масштабируется вместе с портом, иначе при отдалении порт «толстеет» относительно ноды.
                 draw.addCircle(point.x(), point.y(), portRadius + nodeContentScale(),
@@ -5229,12 +5516,14 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
                         hoveredPort ? 1.5f : 1.0f);
             }
         }
-        if (lassoState != null) {
-            Rect rect = lassoRect();
-            draw.rect(rect.x(), rect.y(), rect.width(), rect.height(),
-                    Paint.fill(selectionBoxFillColor));
-            draw.rect(rect.x(), rect.y(), rect.width(), rect.height(),
-                    Paint.stroke(selectionBoxBorderColor, 1.0f));
+        if (lassoState != null || previewPart == StylePart.GRAPH_SELECTION) {
+            Rect rect = lassoState != null ? lassoRect()
+                    : new Rect(layoutBounds().x() + width * 0.15f, layoutBounds().y() + height * 0.2f,
+                            width * 0.55f, height * 0.6f);
+            draw.rectFilled(rect.x(), rect.y(), rect.width(), rect.height(),
+                    styleValue(StyleKeys.GRAPH_SELECTION_FILL, WidgetState.NORMAL, selectionBoxFillColor));
+            draw.rectStroke(rect.x(), rect.y(), rect.width(), rect.height(),
+                    styleValue(StyleKeys.GRAPH_SELECTION_BORDER, WidgetState.NORMAL, selectionBoxBorderColor), 1.0f);
         }
         renderMinimap(draw);
     }
@@ -5247,7 +5536,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
         float startX = x + positiveModulo(viewportX(), step);
         float startY = y + positiveModulo(viewportY(), step);
 
-        gridStroke.color(gridColor);
+        gridStroke.color(gridPaint);
         for (float gx = startX; gx <= x + width; gx += step) {
             draw.line(gx, y, gx, y + height, gridStroke);
         }
@@ -5257,7 +5546,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
 
         float majorStartX = x + positiveModulo(viewportX(), majorStep);
         float majorStartY = y + positiveModulo(viewportY(), majorStep);
-        majorGridStroke.color(majorGridColor);
+        majorGridStroke.color(majorGridPaint);
         for (float gx = majorStartX; gx <= x + width; gx += majorStep) {
             draw.line(gx, y, gx, y + height, majorGridStroke);
         }
@@ -5581,7 +5870,7 @@ public class NodeGraph extends WidgetBase implements HitTestCoordinateMapper, Re
 
         @Override
         public boolean selected() {
-            return item.selected();
+            return nodeState(item).contains(WidgetState.SELECTED);
         }
 
         @Override

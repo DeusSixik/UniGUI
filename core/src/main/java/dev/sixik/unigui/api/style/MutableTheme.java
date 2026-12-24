@@ -29,6 +29,8 @@ public final class MutableTheme implements Theme {
     private final Map<String, Style> styles = new HashMap<>();
     private Style fallback = Style.EMPTY;
     private ThemeTokens tokens = ThemeTokens.EMPTY;
+    // При замене слоя переносим его накопленную версию сюда, иначе удаление
+    // единственной декларации может погасить прибавку за изменение самой темы.
     private long version;
 
     /**
@@ -60,6 +62,7 @@ public final class MutableTheme implements Theme {
      * @return this theme for fluent configuration
      */
     public MutableTheme fallback(Style fallback) {
+        version += this.fallback.version();
         this.fallback = fallback == null ? Style.EMPTY : fallback;
         version++;
         return this;
@@ -76,14 +79,16 @@ public final class MutableTheme implements Theme {
         if (widgetType == null || widgetType.isEmpty()) {
             return fallback(style);
         }
-        styles.put(widgetType, style == null ? Style.EMPTY : style);
+        Style previous = styles.put(widgetType, style == null ? Style.EMPTY : style);
+        if (previous != null) version += previous.version();
         version++;
         return this;
     }
 
     @Override
     public long version() {
-        long result = version + tokens.version() + fallback.version();
+        // Токены неизменяемы, их замена уже учтена в tokens(...).
+        long result = version + fallback.version();
         for (Style style : styles.values()) {
             result += style.version();
         }

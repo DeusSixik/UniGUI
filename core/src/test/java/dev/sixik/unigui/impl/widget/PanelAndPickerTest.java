@@ -17,6 +17,7 @@ import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.core.DefaultUIContext;
 import dev.sixik.unigui.impl.input.TransformHitTester;
+import dev.sixik.unigui.impl.layout.ZOrder;
 import dev.sixik.unigui.impl.render.DefaultRenderContext;
 import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.containers.ChildContainer;
@@ -49,6 +50,18 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PanelAndPickerTest {
+    @Test
+    void renderOrderIsStableAndNeverMutatesTheTree() {
+        var first = new Box();
+        var second = new Box();
+        var back = new Box();
+        Widget[] tree = {first, second, back};
+        assertSame(tree, ZOrder.paintSnapshot(tree));
+        back.layoutStyle().zIndex(-1);
+        assertArrayEquals(new Widget[]{back, first, second}, ZOrder.paintSnapshot(tree));
+        assertArrayEquals(new Widget[]{first, second, back}, tree);
+    }
+
     private final DefaultUIContext ui = new DefaultUIContext();
     private final TransformHitTester hitTester = new TransformHitTester();
 

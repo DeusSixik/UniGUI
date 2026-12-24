@@ -7,6 +7,8 @@ import dev.sixik.unigui.api.text.InlineContentResolvers;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.containers.SurfaceWidget;
 import dev.sixik.unigui.widgets.display.TextWidget;
+import dev.sixik.unigui.widgets.interaction.Slider;
+import dev.sixik.unigui.widgets.interaction.Button;
 import dev.sixik.unigui.widgets.interaction.ButtonBase;
 import dev.sixik.unigui.xaml.*;
 import dev.sixik.unigui.xaml.bind.*;
@@ -45,6 +47,35 @@ public final class XamlLoader {
         if (schema == null) throw new IllegalArgumentException("schema must not be null");
         this.schema = schema;
         this.options = options == null ? LoadOptions.DEFAULT : options;
+    }
+
+    /** Создаёт фабрику с теми же ресурсами, расширениями и контекстом данных, что и у экрана. */
+    public Template sliderTemplate(SliderTemplate definition) {
+        return controlTemplate(definition, definition.resources(), options.extensions());
+    }
+
+    /** Создаёт фабрику оформления кнопки с ресурсами и расширениями экрана. */
+    public Template buttonTemplate(ButtonTemplate definition) {
+        return controlTemplate(definition, definition.resources(), options.extensions());
+    }
+
+    private Template controlTemplate(ControlTemplate definition, ResourceScope scope, MarkupExtensionRegistry extensions) {
+        UiNode source = definition.declaration();
+        // Внешний наблюдатель имён видит только узлы документа владельца.
+        var loader = new XamlLoader(schema, options.nodeObserver(null));
+        return new Template(source, source.location(), overrides -> {
+            MarkupExtensionRegistry registry = extensions.copy();
+            overrides.forEach(registry::replace);
+            Run run = loader.new Run(registry);
+            var instance = run.instantiate(definition.visual().copy(), scope);
+            var errors = run.session.diagnostics();
+            if (!errors.isEmpty()) {
+                instance.close();
+                instance.widget().dispose();
+                throw fail(source.location(), source.attributeText("Target", "") + " template: " + errors.get(0).summary());
+            }
+            return instance;
+        });
     }
 
     static XamlLoadException fail(SourceLocation at, String message) {
@@ -149,7 +180,7 @@ public final class XamlLoader {
         /**
          * Не final: параметризованная команда подменяет реестр команд на слой с привязанными копиями.
          */
-        private LoadContext load = new LoadContext(options.textureResolver(), options.commands(), options.print());
+        private LoadContext load = new LoadContext(options.textureResolver(), options.commands(), options.print(), options.fontResolver());
         private XamlCommandRegistry commandLayer;
         private int boundCommands;
 
@@ -187,7 +218,7 @@ public final class XamlLoader {
                     return ComponentHost.screen(ComponentDefinition.parse("screen", UiDocument.of(wrapped),
                             contract), schema, options);
                 }
-                Widget widget = readNode(root, ResourceScope.EMPTY, 0);
+                Widget widget = readNode(root, options.resources(), 0);
                 return new LoadedScreen<>(widget, UIScaleProvider.IDENTITY, true, session);
             } catch (RuntimeException failure) {
                 session.close();
@@ -210,8 +241,25 @@ public final class XamlLoader {
 
         private <T extends Widget> T build(UiNode node, TypeInfo<T> type, ResourceScope parentScope, int depth) {
             T widget = type.create();
+            if (widget instanceof dev.sixik.unigui.api.text.FontTarget target && options.fontResolver() != null) {
+                target.styleFontResolver(options.fontResolver());
+            }
+            if (widget instanceof Slider || widget.getClass() == Button.class) {
+                // В строке ItemTemplate реестр содержит расширение Item именно этой строки.
+                XamlLoader loader = extensions == options.extensions() && options.nodeObserver() == null
+                        ? XamlLoader.this : new XamlLoader(schema, options.extensions(extensions).nodeObserver(null));
+                if (widget instanceof Slider slider) {
+                    slider.templateLoader(loader);
+                    session.onClose(slider::closeTemplate);
+                } else {
+                    Button button = (Button) widget;
+                    button.templateLoader(loader);
+                    session.onClose(button::closeTemplate);
+                }
+            }
             if (options.nodeObserver() != null) options.nodeObserver().created(node, widget);
             ResourceScope scope = parentScope.withResources(node);
+            if (scope != parentScope) XamlSources.recordResources(widget, node);
 
             String id = idOf(node);
             if (!id.isEmpty()) {
@@ -374,6 +422,19 @@ public final class XamlLoader {
                             + type.name().local() + ".");
                 }
                 if (member.equals("Resources")) continue;
+                if (member.equals(TextRuns.MEMBER) && TextRuns.supported(type.javaType())) {
+                    if (assigned == null) assigned = new HashSet<>();
+                    if (!assigned.add(member)) throw fail(property.location(), "Duplicate " + shown);
+                    try {
+                        var runs = TextRuns.parse(node, property);
+                        RunTarget.install(widget, runs, load, extensions, new ExtensionContext(scope, bindings, session, new Host(scope)));
+                        if (runs.runs().stream().anyMatch(run -> run.source() != null))
+                            XamlSources.record(widget, TextRuns.MEMBER, runs.elements());
+                    } catch (IllegalArgumentException error) {
+                        throw fail(property.location(), shown + ": " + error.getMessage(), error);
+                    }
+                    continue;
+                }
 
                 SlotInfo<T> slot = type.slot(member).orElse(null);
                 if (slot != null) {
@@ -450,6 +511,18 @@ public final class XamlLoader {
                 throw fail(property.location(), "Property element '" + shown + "' takes exactly one element.");
             }
             final UiNode node = templateNode;
+            if ((widget instanceof Slider || widget.getClass() == Button.class) && slot.name().equals("Template")) {
+                ControlTemplate definition = widget instanceof Slider
+                        ? new SliderTemplate(node, schema) : new ButtonTemplate(node, schema);
+                try {
+                    slot.template().accept(widget, controlTemplate(definition, scope, extensions));
+                } catch (XamlLoadException failure) {
+                    throw failure;
+                } catch (RuntimeException failure) {
+                    throw fail(node.location(), "Cannot install " + node.attributeText("Target", "") + " template: " + failure.getMessage(), failure);
+                }
+                return;
+            }
             Template template = new Template(node, property.location(), overrides -> {
                 MarkupExtensionRegistry registry = extensions.copy();
                 overrides.forEach(registry::replace);
@@ -504,7 +577,7 @@ public final class XamlLoader {
         }
 
         private LoadedScreen<Widget> readScreen(UiNode node) {
-            ResourceScope scope = ResourceScope.EMPTY.withResources(node);
+            ResourceScope scope = options.resources().withResources(node);
             ScreenConfig config = ScreenConfig.read(screenAttributes(node.properties(), node.type().local(), true));
 
             if (!node.text().isBlank()) {
@@ -530,6 +603,7 @@ public final class XamlLoader {
                 root = readNode(child, scope, 0);
             }
             if (root == null) throw fail(node.location(), "Screen element must contain exactly one root widget.");
+            if (scope != options.resources()) XamlSources.recordResources(root, node);
             return new LoadedScreen<>(root, config.scaleProvider(), config.scaleWithMinecraftGui(), session);
         }
 
@@ -696,7 +770,7 @@ public final class XamlLoader {
                         layer.register(name, load.commands().command(name).orElseThrow());
                     }
                     commandLayer = layer;
-                    load = new LoadContext(options.textureResolver(), layer, options.print());
+                    load = new LoadContext(options.textureResolver(), layer, options.print(), options.fontResolver());
                 }
                 String bound = command + "#" + (++boundCommands);
                 commandLayer.register(bound, (source, event) -> withParameter.execute(source, event, parameter));

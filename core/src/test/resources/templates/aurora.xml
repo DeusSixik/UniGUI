@@ -1,0 +1,11 @@
+<StylePack id="aurora">
+  <ControlTemplate Target="Slider">
+    <StackPanel>
+      <Box Part="Track" height="8" radius="4" background="#334560"/>
+      <Box Part="Fill" height="8" radius="4" background="#33D5BC" backgroundGradient="horizontal #247BFA #2DE1B7" glow="6 #17EACA72"/>
+      <Box Part="Thumb" width="42" height="26" background="#DCFFF8" radius="8" shadow="0 4 6 #000000B0" glow="8 #33FFD587" backgroundGradient="vertical #FFFFFF #8CF8E5">
+        <Label text="{TemplateBinding value}" fontSize="13" color="#0D4940" horizontalAlignment="center" verticalAlignment="center"/>
+      </Box>
+    </StackPanel>
+  </ControlTemplate>
+</StylePack>

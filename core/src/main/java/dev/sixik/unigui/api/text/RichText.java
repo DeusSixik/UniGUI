@@ -365,7 +365,7 @@ public final class RichText {
                 run.color(),
                 run.brush(),
                 run.tracking(),
-                run.transform());
+                run.transform(), run.explicitSize());
     }
 
     /**
@@ -531,7 +531,7 @@ public final class RichText {
                         run.color(),
                         brush,
                         run.tracking(),
-                        run.transform()));
+                        run.transform(), run.explicitSize()));
             } else {
                 updated.add(span);
             }
@@ -561,6 +561,15 @@ public final class RichText {
             Float tracking,
             @WikiParameter(name = "transform", description = "<key:rich.text.method.with_text_style.transform>")
             TextTransform transform) {
+        return restyle(pixelSize, tracking, transform, false);
+    }
+
+    /** Каскад виджета сохраняет размеры, явно заданные отдельным фрагментам. */
+    public RichText inheritTextStyle(Float pixelSize, Float tracking, TextTransform transform) {
+        return restyle(pixelSize, tracking, transform, true);
+    }
+
+    private RichText restyle(Float pixelSize, Float tracking, TextTransform transform, boolean inherit) {
         if (spans.isEmpty() || (pixelSize == null && tracking == null && transform == null)) return this;
         ObjectArrayList<RichTextSpan> updated = new ObjectArrayList<>(spans.size());
         for (RichTextSpan span : spans) {
@@ -568,11 +577,11 @@ public final class RichText {
                 updated.add(new TextRun(
                         matchedTextRun1.text(),
                         matchedTextRun1.font(),
-                        pixelSize == null ? matchedTextRun1.pixelSize() : pixelSize,
+                        pixelSize == null || inherit && matchedTextRun1.explicitSize() ? matchedTextRun1.pixelSize() : pixelSize,
                         matchedTextRun1.color(),
                         matchedTextRun1.brush(),
                         tracking == null ? matchedTextRun1.tracking() : tracking,
-                        transform == null ? matchedTextRun1.transform() : transform));
+                        transform == null ? matchedTextRun1.transform() : transform, matchedTextRun1.explicitSize()));
             } else if (pixelSize != null && span instanceof InlineContentSpan inline) {
                 updated.add(inline.withTextSize(pixelSize));
             } else {

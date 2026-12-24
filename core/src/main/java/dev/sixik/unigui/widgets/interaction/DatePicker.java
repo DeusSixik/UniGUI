@@ -183,7 +183,7 @@ public final class DatePicker extends LinearLayout<DatePicker> {
     }
 
     public OverlayLayer overlayLayer() {
-        return explicitOverlayLayer != null ? explicitOverlayLayer : findTopmostOverlayLayer();
+        return explicitOverlayLayer != null ? explicitOverlayLayer : OverlayLayer.topmost(this);
     }
 
     public DatePicker overlayLayer(OverlayLayer overlayLayer) {
@@ -251,18 +251,6 @@ public final class DatePicker extends LinearLayout<DatePicker> {
             attachedOverlayLayer.removeOverlay(popup);
             attachedOverlayLayer = null;
         }
-    }
-
-    private OverlayLayer findTopmostOverlayLayer() {
-        OverlayLayer result = null;
-        Widget current = this;
-        while (current != null) {
-            if (current instanceof OverlayLayer layer) {
-                result = layer;
-            }
-            current = current.parent();
-        }
-        return result;
     }
 
     private void syncField() {

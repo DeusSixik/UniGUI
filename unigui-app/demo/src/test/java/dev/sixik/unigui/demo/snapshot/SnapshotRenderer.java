@@ -150,7 +150,11 @@ public final class SnapshotRenderer implements RenderBackend {
         return total;
     }
 
-    /** Как рендереры игры: размер каждого куска текста учитывается. */
+    @Override
+    public boolean usesGlyphAdvances() {
+        return true;
+    }
+
     @Override
     public float measureTextWidth(RichText text) {
         return dev.sixik.unigui.impl.text.TextEngine.measureLineWidth(text, face);
@@ -333,6 +337,7 @@ public final class SnapshotRenderer implements RenderBackend {
     private void mesh(DrawCommand command) {
         DrawMesh mesh = command.mesh();
         if (mesh == null) return;
+        if (linearGradient(command, mesh)) return;
         Object[] vertices = mesh.vertexElements();
         for (int i = 0; i + 2 < mesh.vertexCount(); i += 3) {
             DrawVertex a = (DrawVertex) vertices[i];
@@ -352,6 +357,36 @@ public final class SnapshotRenderer implements RenderBackend {
             graphics.setPaint(meshPaint != null ? meshPaint : plain);
             graphics.fill(triangle);
         }
+    }
+
+    /** У непрерывного градиента сглаживается только внешний контур, без швов между треугольниками. */
+    private boolean linearGradient(DrawCommand command, DrawMesh mesh) {
+        if (mesh.vertexCount() < 6 || mesh.vertexCount() % 6 != 0) return false;
+        var vertices = mesh.vertices();
+        var first = vertices.get(0);
+        var last = vertices.get(mesh.vertexCount() - 1);
+        boolean vertical = first.x() == last.x();
+        float length = vertical ? last.y() - first.y() : last.x() - first.x();
+        if (!(length > 0) || !vertical && first.y() != last.y()) return false;
+        ColorView a = first.color(), b = last.color();
+        if (awt(a).equals(awt(b))) return false;
+        Path2D.Float contour = new Path2D.Float();
+        for (int i = 0; i < mesh.vertexCount(); i++) {
+            var v = vertices.get(i);
+            float t = (vertical ? v.y() - first.y() : v.x() - first.x()) / length;
+            ColorView c = v.color();
+            if (t < 0 || t > 1 || Math.abs(c.r() - (a.r() + t * (b.r() - a.r()))) > 0.0001f
+                    || Math.abs(c.g() - (a.g() + t * (b.g() - a.g()))) > 0.0001f
+                    || Math.abs(c.b() - (a.b() + t * (b.b() - a.b()))) > 0.0001f
+                    || Math.abs(c.a() - (a.a() + t * (b.a() - a.a()))) > 0.0001f) return false;
+            if (i % 3 == 0) contour.moveTo(v.x(), v.y());
+            else contour.lineTo(v.x(), v.y());
+            if (i % 3 == 2) contour.closePath();
+        }
+        prepare(command, a);
+        graphics.setPaint(new java.awt.GradientPaint(first.x(), first.y(), awt(a), last.x(), last.y(), awt(b)));
+        graphics.fill(contour);
+        return true;
     }
 
     /** Линейный переход, если у ребра {@code ab} один цвет, а у вершины {@code c} другой. */
@@ -378,22 +413,33 @@ public final class SnapshotRenderer implements RenderBackend {
         float y = command.bounds().y();
         if (rich == null) {
             if (command.text() == null) return;
-            drawRun(command, command.text(), baseFont, TextRun.DEFAULT_PIXEL_SIZE, command.paint().color(), x, y);
+            drawRun(command, command.text(), face, TextRun.DEFAULT_PIXEL_SIZE, 0, command.paint().color(), x,
+                    y + face.metrics(TextRun.DEFAULT_PIXEL_SIZE).ascent());
             return;
         }
+        // Как в игровом рендерере, фрагменты строки разделяют базовую линию, но имеют свои метрики.
+        float ascent = 0;
         for (TextRun run : rich.textRuns()) {
-            Font font = run.font() instanceof AwtFontFace awt ? awt.source() : baseFont;
+            FontFace current = run.font() == null ? face : run.font();
+            ascent = Math.max(ascent, current.metrics(run.pixelSize()).ascent());
+        }
+        boolean hasGlyph = false;
+        for (TextRun run : rich.textRuns()) {
+            if (run.text().isEmpty()) continue;
+            FontFace current = run.font() == null ? face : run.font();
             ColorView color = run.color() != null ? run.color() : command.paint().color();
-            x += drawRun(command, run.text(), font, run.pixelSize(), color, x, y);
+            if (hasGlyph) x += run.trackingAdvance();
+            x += drawRun(command, run.text(), current, run.pixelSize(), run.trackingAdvance(), color, x, y + ascent);
+            hasGlyph = true;
         }
     }
 
-    private float drawRun(DrawCommand command, String text, Font font, float size, ColorView color, float x, float y) {
+    private float drawRun(DrawCommand command, String text, FontFace current, float size, float spacing,
+                          ColorView color, float x, float baseline) {
         if (text == null || text.isEmpty()) return 0.0f;
         prepare(command, color);
+        Font font = current instanceof AwtFontFace awt ? awt.source() : baseFont;
         Font sized = font.deriveFont(size);
-        var metrics = graphics.getFontMetrics(sized);
-        float baseline = y + face.metrics(size).ascent();
         float cursor = x;
         // Логический шрифт сам подставляет глифы, которых нет в физическом: иконочные символы рисуются как в игре.
         Font fallback = new Font(Font.DIALOG, Font.PLAIN, 10).deriveFont(size);
@@ -401,10 +447,11 @@ public final class SnapshotRenderer implements RenderBackend {
             int codePoint = text.codePointAt(i);
             int count = Character.charCount(codePoint);
             String glyph = text.substring(i, i + count);
+            if (i > 0) cursor += spacing;
             Font using = sized.canDisplay(codePoint) ? sized : fallback;
             graphics.setFont(using);
             graphics.drawString(glyph, cursor, baseline);
-            cursor += face.advance(codePoint, size);
+            cursor += current.advance(codePoint, size);
             i += count;
         }
         return cursor - x;

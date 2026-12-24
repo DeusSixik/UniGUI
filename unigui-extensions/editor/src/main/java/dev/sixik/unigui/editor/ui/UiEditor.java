@@ -271,7 +271,11 @@ public final class UiEditor {
         Assets assets = new Assets(project);
         assets.shareShaders();
         // Пак проекта ещё не собран, поэтому картинки для предпросмотра берутся прямо из его файлов.
-        LoadOptions options = previewOptions.textureResolver(assets.resolver(previewOptions.textureResolver()));
+        LoadOptions options = previewOptions.textureResolver(assets.resolver(previewOptions.textureResolver()))
+                .fontResolver(id -> {
+                    var face = project.font(id);
+                    return face == null && previewOptions.fontResolver() != null ? previewOptions.fontResolver().apply(id) : face;
+                });
         ContentBrowser content = new ContentBrowser(project, saveFolder, exportFor);
         EditorContext context = new EditorContext();
         // Панели ищут эти службы уже при создании.
@@ -314,6 +318,8 @@ public final class UiEditor {
      */
     private static DocumentEditor.Builder common(EditorContext context, String title, LoadOptions previewOptions,
                                                  EditorTheme theme, ComponentView view) {
+        context.provide(LoadOptions.class, previewOptions);
+        var viewport = new ViewportPanel(previewOptions, view);
         DocumentEditor.Builder builder = DocumentEditor.builder(context)
                 .theme(theme)
                 .menus("File", "Edit", "View", "Window")
@@ -343,6 +349,7 @@ public final class UiEditor {
                 .command(EditorCommand.builder("view.reset").title("Reset Layout").menu("View").order(100)
                         .action(ctx -> ctx.service(DocumentModes.class).ifPresent(DocumentModes::reset)).build())
                 .frame(frame -> frame.title(title)
+                        .shortcutScope(viewport::allowsEditorShortcuts)
                         .menuBarLeading(shell -> EditorChrome.logo())
                         .documentBar(shell -> new DocumentTabs(context))
                         .toolbar(EditorShell.Toolbar.LEFT, shell -> EditorChrome.documentActions(context))
@@ -352,7 +359,7 @@ public final class UiEditor {
                 .panel(new HierarchyPanel(view))
                 .panel(new PalettePanel())
                 .panel(new InspectorPanel(view))
-                .panel(new ViewportPanel(previewOptions, view))
+                .panel(viewport)
                 .panel(new CodePanel())
                 .panel(new DiagnosticsPanel())
                 .panel(new ContractPanel(view))

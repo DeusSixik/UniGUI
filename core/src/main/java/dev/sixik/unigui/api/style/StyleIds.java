@@ -22,6 +22,9 @@ public final class StyleIds {
      */
     public static final class Key {
         public static final String RENDERER = "renderer";
+        public static final String BACKGROUND_GRADIENT = "background.gradient";
+        public static final String SHADOW = "surface.shadow";
+        public static final String GLOW = "surface.glow";
         public static final String BACKGROUND_KIND = "background.kind";
         public static final String BACKGROUND_COLOR = "background.color";
         public static final String BACKGROUND_TEXTURE = "background.texture";
@@ -38,6 +41,7 @@ public final class StyleIds {
         public static final String BORDER_COLOR = "border.color";
         public static final String BORDER_VISIBLE = "border.visible";
         public static final String TEXT_COLOR = "text.color";
+        public static final String TEXT_FONT = "text.font";
         public static final String TEXT_SIZE = "text.size";
         public static final String TEXT_TRACKING = "text.tracking";
         public static final String TEXT_TRANSFORM = "text.transform";
@@ -80,6 +84,12 @@ public final class StyleIds {
         public static final String VIRTUAL_LIST_OFFSCREEN_CACHE_SIZE = "virtual-list.offscreen-cache-size";
         public static final String VIRTUAL_LIST_SCROLL_STEP = "virtual-list.scroll-step";
         public static final String VIRTUAL_LIST_CONSUME_WHEEL_AT_BOUNDS = "virtual-list.consume-wheel-at-bounds";
+        public static final String COMBO_HEADER_BACKGROUND = "combo.header.background";
+        public static final String COMBO_HEADER_TEXT_COLOR = "combo.header.text.color";
+        public static final String COMBO_ARROW_COLOR = "combo.arrow.color";
+        public static final String COMBO_POPUP_BACKGROUND = "combo.popup.background";
+        public static final String COMBO_OPTION_BACKGROUND = "combo.option.background";
+        public static final String COMBO_OPTION_TEXT_COLOR = "combo.option.text.color";
         public static final String TREE_ROW_HEIGHT = "tree.row.height";
         public static final String TREE_ROW_STYLE = "tree.row.style";
         public static final String TREE_DISCLOSURE_STYLE = "tree.disclosure.style";
@@ -95,6 +105,8 @@ public final class StyleIds {
         public static final String TREE_DISABLED_TEXT_COLOR = "tree.disabled.text-color";
         public static final String TREE_DISCLOSURE_COLOR = "tree.disclosure.color";
         public static final String TREE_ICON_COLOR = "tree.icon.color";
+        public static final String VIRTUAL_LIST_ROW_COLOR = "virtual-list.row.color";
+        public static final String TABLE_CELL_COLOR = "table.cell.color";
         public static final String TABLE_HEADER_COLOR = "table.header.color";
         public static final String TABLE_HEADER_HOVER_COLOR = "table.header.hover-color";
         public static final String TABLE_HEADER_TEXT_COLOR = "table.header.text-color";
@@ -125,6 +137,13 @@ public final class StyleIds {
         public static final String PLOT_TOOLTIP_BACKGROUND_COLOR = "plot.tooltip.background-color";
         public static final String PLOT_TOOLTIP_BORDER_COLOR = "plot.tooltip.border-color";
         public static final String PLOT_TOOLTIP_TEXT_COLOR = "plot.tooltip.text-color";
+        public static final String GRAPH_GRID_BACKGROUND = "graph.grid.background";
+        public static final String GRAPH_GRID_COLOR = "graph.grid.color";
+        public static final String GRAPH_GRID_MAJOR_COLOR = "graph.grid.major-color";
+        public static final String GRAPH_NODE_SHADOW = "graph.node.shadow";
+        public static final String GRAPH_PORT_COLOR = "graph.port.color";
+        public static final String GRAPH_SELECTION_FILL = "graph.selection.fill";
+        public static final String GRAPH_SELECTION_BORDER = "graph.selection.border";
         public static final String GRAPH_NODE_COLOR = "graph.node.color";
         public static final String GRAPH_NODE_HOVER_COLOR = "graph.node.hover-color";
         public static final String GRAPH_NODE_BORDER_COLOR = "graph.node.border-color";
@@ -138,6 +157,14 @@ public final class StyleIds {
         /**
          * Цвета подсветки кода по видам токенов: {@code code.token.<вид>}.
          */
+        public static final String CODE_GUTTER_COLOR = "code.gutter.color";
+        public static final String CODE_LINE_NUMBER_COLOR = "code.line-number.color";
+        public static final String CODE_SELECTION_COLOR = "code.selection.color";
+        public static final String CODE_COMPLETION_BACKGROUND = "code.completion.background";
+        public static final String CODE_COMPLETION_SELECTION = "code.completion.selection";
+        public static final String CODE_COMPLETION_TEXT = "code.completion.text";
+        public static final String CODE_COMPLETION_DETAIL = "code.completion.detail";
+        public static final String CODE_COMPLETION_MATCH = "code.completion.match";
         public static final String CODE_TOKEN_KEYWORD = "code.token.keyword";
         public static final String CODE_TOKEN_STRING = "code.token.string";
         public static final String CODE_TOKEN_NUMBER = "code.token.number";

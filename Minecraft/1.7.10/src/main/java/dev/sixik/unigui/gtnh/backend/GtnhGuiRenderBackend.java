@@ -116,6 +116,11 @@ public final class GtnhGuiRenderBackend implements RenderBackend, UiPostEffectBa
     }
 
     @Override
+    public boolean usesGlyphAdvances() {
+        return true;
+    }
+
+    @Override
     public float measureTextWidth(RichText text) {
         if (text == null || text.isEmpty()) return 0.0f;
         return TextEngine.measureLineWidth(withDefaultFont(text));

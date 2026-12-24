@@ -1,6 +1,8 @@
 package dev.sixik.unigui.xaml.schema.builtin;
 
 import dev.sixik.unigui.api.event.*;
+import dev.sixik.unigui.api.style.CheckboxMarkShape;
+import dev.sixik.unigui.api.style.StylePart;
 import dev.sixik.unigui.api.widget.CheckboxState;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.display.Separator;
@@ -22,15 +24,30 @@ final class ControlTypes {
     }
 
     static void register(Schema schema) {
-        schema.define("Button", () -> button(type("Button", Button.class, Button::new)).build());
-        schema.define("ToggleButton", () -> toggleButton(type("ToggleButton", ToggleButton.class, ToggleButton::new)).build());
+        schema.define("Button", () -> buttonParts(button(type("Button", Button.class, Button::new)),
+                StylePart.BUTTON)
+                .slot(SlotInfo.template("Template", new TemplateSlot<Button>() {
+                    @Override
+                    public void accept(Button parent, Template template) {
+                        parent.template(template);
+                    }
+
+                    @Override
+                    public Template current(Button parent) {
+                        return parent.template();
+                    }
+                }, "Button visuals. Use a ControlTemplate with optional Background and Label."))
+                .exportsChildren(button -> java.util.List.of())
+                .build());
+        schema.define("ToggleButton", () -> buttonParts(toggleButton(type("ToggleButton", ToggleButton.class, ToggleButton::new)),
+                StylePart.TOGGLE_BUTTON).build());
         schema.define("ToggleSwitch", () -> toggleButton(type("ToggleSwitch", ToggleSwitch.class, ToggleSwitch::new))
                 .describe("Toggle Switch", "Controls", "Switch-style checked/unchecked control.").build());
         schema.define("Checkbox", ControlTypes::checkbox);
         schema.define("RadioButton", () -> button(type("RadioButton", RadioButton.class, RadioButton::new))
                 .describe("Radio Button", "Controls",
                         "Single radio option; group membership is currently wired by Java hosts.").build());
-        schema.define("ComboBox", () -> type("ComboBox", ComboBox.class, ComboBox::new)
+        schema.define("ComboBox", () -> Types.composite(type("ComboBox", ComboBox.class, ComboBox::new), StylePart.COMBO_BOX)
                 .describe("Combo Box", "Controls",
                         "Selectable dropdown list. Use the items attribute for simple string options.")
                 .reads("items", combo -> String.join("|", combo.items()))
@@ -51,7 +68,11 @@ final class ControlTypes {
                         "Color selection control with HSV and ARGB editing modes.").build());
         schema.define("Slider", ControlTypes::slider);
         schema.define("ProgressBar", ControlTypes::progressBar);
-        schema.define("ScrollBar", () -> type("ScrollBar", ScrollBar.class, ScrollBar::new)
+        schema.define("ScrollBar", () -> Types.bindableParts(type("ScrollBar", ScrollBar.class, ScrollBar::new), StylePart.SCROLL_BAR)
+                .property("trackThickness", Converters.FLOAT, ScrollBar::trackThickness, Meta.category("Appearance"))
+                .reads("trackThickness", ScrollBar::trackThickness)
+                .property("thumbRadius", Converters.FLOAT, ScrollBar::thumbRadius, Meta.category("Appearance"))
+                .reads("thumbRadius", ScrollBar::thumbRadius)
                 .describe("Scroll Bar", "Controls", "Scroll position with a thumb sized by pageSize.")
                 .property("trackColor", Converters.COLOR, (bar, color) -> bar.trackColor().set(color))
                 .property("thumbColor", Converters.COLOR, (bar, color) -> bar.thumbColor().set(color))
@@ -94,9 +115,9 @@ final class ControlTypes {
                 })).build());
         schema.define("TextArea", () -> type("TextArea", TextArea.class, TextArea::new)
                 .describe("Text Area", "Controls", "Multiline editable text control.").build());
-        schema.define("CodeEditor", () -> type("CodeEditor", CodeEditor.class, CodeEditor::new)
+        schema.define("CodeEditor", () -> Types.composite(type("CodeEditor", CodeEditor.class, CodeEditor::new), StylePart.CODE_EDITOR)
                 .describe("Code Editor", "Controls", "Line-numbered source editor.").build());
-        schema.define("XmlCodeEditor", () -> type("XmlCodeEditor", XmlCodeEditor.class, XmlCodeEditor::new)
+        schema.define("XmlCodeEditor", () -> Types.composite(type("XmlCodeEditor", XmlCodeEditor.class, XmlCodeEditor::new), StylePart.XML_CODE_EDITOR)
                 .describe("XML Code Editor", "Controls", "XML-aware source editor.").build());
 
         schema.define("MenuBar", () -> type("MenuBar", MenuBar.class, MenuBar::new)
@@ -109,6 +130,13 @@ final class ControlTypes {
                 .describe("Icon Button", "Controls", "Icon-only toolbar button.")).build());
         schema.define("ToggleToolButton", () -> toolButton(type("ToggleToolButton", ToggleToolButton.class, ToggleToolButton::new)
                 .describe("Toggle Tool Button", "Controls", "Toolbar button with checked active state.")).build());
+    }
+
+    private static <T extends ButtonBase<?>> TypeInfo.Builder<T> buttonParts(
+            TypeInfo.Builder<T> builder, java.util.List<StylePart> parts) {
+        return Types.bindableParts(builder, parts)
+                .property("focusRingColor", Converters.COLOR, ButtonBase::focusRingColor)
+                .reads("focusRingColor", ButtonBase::declaredFocusRingColor);
     }
 
     private static <T extends ButtonBase<?>> TypeInfo.Builder<T> button(TypeInfo.Builder<T> builder) {
@@ -189,7 +217,10 @@ final class ControlTypes {
     }
 
     private static TypeInfo<Checkbox> checkbox() {
-        return toggleButton(type("Checkbox", Checkbox.class, Checkbox::new))
+        return buttonParts(toggleButton(type("Checkbox", Checkbox.class, Checkbox::new)),
+                StylePart.CHECKBOX)
+                .property("markShape", Converters.enumOf(CheckboxMarkShape.class), Checkbox::markShape, Meta.category("Appearance"))
+                .reads("markShape", Checkbox::markShape)
                 .property("state", Converters.enumOf(CheckboxState.class), Checkbox::silentState)
                 .property("checked", Converters.BOOLEAN, Checkbox::silentChecked)
                 .property("triState", Converters.BOOLEAN, Checkbox::triState)
@@ -258,16 +289,34 @@ final class ControlTypes {
     }
 
     private static TypeInfo<Slider> slider() {
-        return type("Slider", Slider.class, Slider::new)
+        return Types.bindableParts(type("Slider", Slider.class, Slider::new), StylePart.SLIDER)
                 .property("min", Converters.FLOAT, (widget, value) -> widget.range(value, widget.max()))
                 .property("max", Converters.FLOAT, (widget, value) -> widget.range(widget.min(), value))
                 .property("value", Converters.FLOAT, Slider::value)
                 .property("step", Converters.FLOAT, Slider::step)
+                .slot(SlotInfo.template("Template", new TemplateSlot<Slider>() {
+                    @Override
+                    public void accept(Slider parent, Template template) {
+                        parent.template(template);
+                    }
+
+                    @Override
+                    public Template current(Slider parent) {
+                        return parent.template();
+                    }
+                }, "Slider visuals. Use a ControlTemplate with Track, optional Fill and Thumb."))
+                .exportsChildren(slider -> java.util.List.of())
                 .property("preferredWidth", Converters.FLOAT, Slider::preferredWidth)
                 .property("preferredHeight", Converters.FLOAT, Slider::preferredHeight)
                 .property("trackColor", Converters.COLOR, (widget, color) -> widget.trackColor().set(color))
                 .property("fillColor", Converters.COLOR, (widget, color) -> widget.fillColor().set(color))
                 .property("knobColor", Converters.COLOR, (widget, color) -> widget.knobColor().set(color))
+                .property("trackThickness", Converters.FLOAT, Slider::trackThickness, Meta.category("Appearance"))
+                .property("thumbThickness", Converters.FLOAT, Slider::thumbThickness, Meta.category("Appearance"))
+                .property("thumbRadius", Converters.FLOAT, Slider::thumbRadius, Meta.category("Appearance"))
+                .reads("trackThickness", Slider::trackThickness)
+                .reads("thumbThickness", Slider::thumbThickness)
+                .reads("thumbRadius", Slider::thumbRadius)
                 .bindable("value")
                 .notifies("value", (widget, onChange) ->
                         widget.on(SliderValueChangedEvent.TYPE, event -> onChange.accept(widget.value())))
@@ -282,7 +331,9 @@ final class ControlTypes {
     }
 
     private static TypeInfo<ProgressBar> progressBar() {
-        return type("ProgressBar", ProgressBar.class, ProgressBar::new)
+        return Types.bindableParts(type("ProgressBar", ProgressBar.class, ProgressBar::new), StylePart.PROGRESS_BAR)
+                .property("trackThickness", Converters.FLOAT, ProgressBar::trackThickness, Meta.category("Appearance"))
+                .reads("trackThickness", ProgressBar::trackThickness)
                 .property("min", Converters.FLOAT, (widget, value) -> widget.range(value, widget.max()))
                 .property("max", Converters.FLOAT, (widget, value) -> widget.range(widget.min(), value))
                 .property("value", Converters.FLOAT, ProgressBar::value)

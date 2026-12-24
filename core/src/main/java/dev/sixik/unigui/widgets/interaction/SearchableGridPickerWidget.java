@@ -251,7 +251,7 @@ public abstract class SearchableGridPickerWidget<T> extends LinearLayout<Searcha
     }
 
     public OverlayLayer overlayLayer() {
-        return explicitOverlayLayer != null ? explicitOverlayLayer : findTopmostOverlayLayer();
+        return explicitOverlayLayer != null ? explicitOverlayLayer : OverlayLayer.topmost(this);
     }
 
     public SearchableGridPickerWidget<T> overlayLayer(OverlayLayer overlayLayer) {
@@ -559,18 +559,6 @@ public abstract class SearchableGridPickerWidget<T> extends LinearLayout<Searcha
             attachedOverlayLayer.removeOverlay(dialog);
             attachedOverlayLayer = null;
         }
-    }
-
-    private OverlayLayer findTopmostOverlayLayer() {
-        OverlayLayer result = null;
-        Widget current = this;
-        while (current != null) {
-            if (current instanceof OverlayLayer layer) {
-                result = layer;
-            }
-            current = current.parent();
-        }
-        return result;
     }
 
     private boolean matches(T entry, String query) {

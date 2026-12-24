@@ -65,7 +65,7 @@ public final class Component {
         LoadOptions effective = options == null ? LoadOptions.DEFAULT : options;
         ComponentHost host = new ComponentHost(definition, Xaml.defaultSchema());
         host.instance().set(args == null ? Args.empty() : args);
-        host.build(new LoadContext(effective.textureResolver(), effective.commands(), effective.print()));
+        host.build(new LoadContext(effective.textureResolver(), effective.commands(), effective.print(), effective.fontResolver()));
         return host.instance();
     }
 }

@@ -237,7 +237,8 @@ public final class Edits {
             previous = node.property(owner, name).orElse(null);
             UiProperty next = previous != null
                     ? new UiProperty(previous.name(), previous.owner(), value, previous.form(), previous.location())
-                    : new UiProperty(name, owner, value, UiProperty.Form.ATTRIBUTE, null);
+                    : new UiProperty(name, owner, value, value instanceof UiValue.Elements
+                    ? UiProperty.Form.ELEMENT : UiProperty.Form.ATTRIBUTE, null);
             node.set(next);
         }
 

@@ -16,6 +16,7 @@ import dev.sixik.unigui.impl.layout.AbsoluteLayoutEngine;
 import dev.sixik.unigui.impl.layout.SlotLayout;
 import dev.sixik.unigui.impl.layout.ZOrder;
 import dev.sixik.unigui.widgets.containers.StackPanel;
+import dev.sixik.unigui.widgets.containers.SurfaceWidget;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 import java.util.Collections;
@@ -96,6 +97,11 @@ public final class PanelChildren {
         float right = Math.min(first.x() + first.width(), second.x() + second.width());
         float bottom = Math.min(first.y() + first.height(), second.y() + second.height());
         return new MutableRect(left, top, Math.max(0.0f, right - left), Math.max(0.0f, bottom - top));
+    }
+
+    private static boolean visibleIn(Widget child, RectView clip) {
+        return intersects(child.layoutBounds(), clip)
+                || child instanceof SurfaceWidget<?> surface && surface.effectsIntersect(clip);
     }
 
     private static boolean intersects(RectView bounds, RectView cullBounds) {
@@ -231,9 +237,10 @@ public final class PanelChildren {
         }
         try {
             RectView cullBounds = RENDER_CULL_BOUNDS.get();
-            for (Widget child : ZOrder.paintOrder(childSnapshot())) {
-                if (cullBounds != null && !intersects(child.layoutBounds(), cullBounds)) continue;
-                if (child.visibility() == Visibility.VISIBLE) child.renderCached(context);
+            for (Widget child : ZOrder.paintSnapshot(childSnapshot())) {
+                if (child.visibility() != Visibility.VISIBLE) continue;
+                if (cullBounds != null && !visibleIn(child, cullBounds)) continue;
+                child.renderCached(context);
             }
         } finally {
             if (clipsChildren) {
@@ -247,7 +254,7 @@ public final class PanelChildren {
         RectView cullBounds = TICK_CULL_BOUNDS.get();
         for (Widget child : childSnapshot()) {
             if (child.visibility() == Visibility.VISIBLE) {
-                if (cullBounds != null && !intersects(child.layoutBounds(), cullBounds)) continue;
+                if (cullBounds != null && !visibleIn(child, cullBounds)) continue;
                 child.tick(frame);
             }
         }

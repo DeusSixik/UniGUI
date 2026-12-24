@@ -5,6 +5,8 @@ import dev.sixik.unigui.widgets.interaction.TokenKind;
 import dev.sixik.unigui.xaml.XamlNamespaces;
 import dev.sixik.unigui.xaml.animation.AnimationTracks;
 import dev.sixik.unigui.xaml.animation.Curves;
+import dev.sixik.unigui.xaml.format.MarkupExtensions;
+import dev.sixik.unigui.xaml.load.StyleVariable;
 import dev.sixik.unigui.xaml.logic.GraphCompiler;
 import dev.sixik.unigui.xaml.logic.NodeCatalog;
 import dev.sixik.unigui.xaml.schema.PropertyInfo;
@@ -136,8 +138,8 @@ final class XamlCompletion {
         if (tag != null) {
             for (String child : tag.children()) {
                 if (child.contains(".") && present(around, child)) continue;
-                String name = tag.name().equals("Resources") && child.equals("String")
-                        ? scope.prefix(around, XamlNamespaces.LANGUAGE).orElse("x") + ":String" : child;
+                String name = tag.name().equals("Resources") && !child.equals("Style")
+                        ? scope.prefix(around, XamlNamespaces.LANGUAGE).orElse("x") + ":" + child : child;
                 add(name, open + name, "", TokenKind.KEYWORD,
                         XamlVocabulary.find(child).map(XamlVocabulary.Tag::description).orElse(""));
             }
@@ -159,6 +161,11 @@ final class XamlCompletion {
             if (!present(around, name)) add(name, open + name, "slot", TokenKind.PROPERTY, slot.description());
         }
         String resources = around.name() + ".Resources";
+        String rich = around.name() + ".RichText";
+        if (dev.sixik.unigui.xaml.TextRuns.supported(type.javaType()) && !present(around, rich)
+                && around.attributes().stream().noneMatch(a -> a.local().equals("text"))) {
+            add(rich, open + rich, "", TokenKind.KEYWORD, "Formatted text made of Run elements.");
+        }
         if (!present(around, resources)) {
             add(resources, open + resources, "", TokenKind.KEYWORD,
                     XamlVocabulary.find("Resources").map(XamlVocabulary.Tag::description).orElse(""));
@@ -185,6 +192,7 @@ final class XamlCompletion {
         properties.sort(Comparator.comparingInt(XamlCompletion::rank));
         for (PropertyInfo<?, ?> property : properties) {
             if (used.contains(property.name())) continue;
+            if (property.name().equals("text") && present(element, element.name() + ".RichText")) continue;
             attribute(property.name(), assigned, kind(property), describe(property, scope),
                     !values(element, property).isEmpty());
         }
@@ -197,7 +205,7 @@ final class XamlCompletion {
      * Имя и ключ ресурса пишутся с префиксом языка, если он объявлен.
      */
     private String languageName(XamlText.Element element, XamlVocabulary.Tag tag, String name) {
-        boolean language = name.equals("Key") && Set.of("Style", "String").contains(tag.name())
+        boolean language = name.equals("Key") && Set.of("Style", "String", "Color", "Size", "Resource").contains(tag.name())
                 || name.equals("Name") && Set.of("Component", "Struct").contains(tag.name());
         if (!language) return name;
         Optional<String> prefix = scope.prefix(element, XamlNamespaces.LANGUAGE);
@@ -238,6 +246,16 @@ final class XamlCompletion {
         XamlVocabulary.Tag tag = XamlVocabulary.of(element).orElse(null);
         if (tag != null) {
             for (Value value : valuesOf(element, tag, attribute.local())) add(value);
+            if (tag.name().equals("Run") && attribute.local().equals("text")) {
+                for (String kind : List.of("Binding", "Translate", "Icon")) {
+                    String expression = "{" + kind + " }";
+                    items.add(item(expression, expression, "text", TokenKind.FUNCTION, switch (kind) {
+                        case "Translate" -> "Translation key, e.g. {Translate shop.buy}.";
+                        case "Icon" -> "Inline texture, e.g. {Icon icons/coin.png}.";
+                        default -> "Value provided by Java, e.g. {Binding shop.price}.";
+                    }).caret(expression.length() - 1, false));
+                }
+            }
             return;
         }
         if (attribute.name().equals("Style")) {
@@ -295,7 +313,11 @@ final class XamlCompletion {
         scope.keys(element, false).forEach((key, entry) -> {
             String value = entry.closeStart() < 0 ? "" : text.text().substring(entry.tagEnd(), entry.closeStart()).trim();
             try {
-                property.convert(value, dev.sixik.unigui.xaml.schema.LoadContext.DEFAULT);
+                var variable = new StyleVariable(entry.local(), value);
+                if (!variable.accepts(property.valueType())) return;
+                if (!MarkupExtensions.isExtension(value)) {
+                    property.convert(value, dev.sixik.unigui.xaml.schema.LoadContext.DEFAULT);
+                }
                 result.add(new Value("{StaticResource " + key + "}", value, "Value from the resources above."));
             } catch (RuntimeException unfit) {
                 // ресурс другого вида этому свойству не подходит
@@ -306,6 +328,16 @@ final class XamlCompletion {
 
     private List<Value> valuesOf(XamlText.Element element, XamlVocabulary.Tag tag, String attribute) {
         return switch (tag.name() + "." + attribute) {
+            case "Run.text" -> {
+                List<Value> sources = new ArrayList<>();
+                for (String kind : List.of("Param", "Var")) {
+                    for (var member : scope.declared(kind)) {
+                        sources.add(new Value("{" + kind + " " + member.name() + "}", member.attribute("Type"),
+                                member.attribute("Description")));
+                    }
+                }
+                yield sources;
+            }
             case "Param.Type", "Var.Type", "Field.Type" -> plain(scope.paramTypes());
             case "Event.Direction" -> List.of(new Value("Out", "", "Sent to the parent."),
                     new Value("In", "", "Called from outside."));

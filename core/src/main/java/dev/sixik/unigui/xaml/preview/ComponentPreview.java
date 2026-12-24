@@ -78,7 +78,7 @@ public final class ComponentPreview implements AutoCloseable {
         this.debugger = debugger;
         LoadOptions effective = options == null ? LoadOptions.DEFAULT : options;
         this.options = effective.print(line -> log(LogKind.PRINT, line));
-        this.context = new LoadContext(effective.textureResolver(), effective.commands(), line -> log(LogKind.PRINT, line));
+        this.context = new LoadContext(effective.textureResolver(), effective.commands(), line -> log(LogKind.PRINT, line), effective.fontResolver());
         trace.onChange(this::logFailure);
     }
 

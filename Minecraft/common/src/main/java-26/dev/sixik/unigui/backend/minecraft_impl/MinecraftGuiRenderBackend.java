@@ -550,6 +550,11 @@ public final class MinecraftGuiRenderBackend implements RenderBackend, UiPostEff
     }
 
     @Override
+    public boolean usesGlyphAdvances() {
+        return true;
+    }
+
+    @Override
     public float measureTextWidth(RichText text) {
         if (text == null || text.isEmpty()) return 0.0f;
         return TextEngine.measureLineWidth(resolveDefaultFont(text));

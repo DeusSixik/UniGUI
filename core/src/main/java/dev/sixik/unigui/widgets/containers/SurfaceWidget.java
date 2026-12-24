@@ -112,12 +112,65 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends WidgetBase {
      */
     private List<TextureLayer> overlayTextures;
     private Runnable overlayListener;
+    private SurfacePainter effects;
+    // Отсечённый ребёнок может ни разу не дойти до applyTheme().
+    private long cullStyleVersion = Long.MIN_VALUE;
+    private SurfaceEffects.Shadow cullShadow;
+    private SurfaceEffects.Glow cullGlow;
     private TextureGroup resolvedOverlays;
 
     /**
      * Создаёт виджет с пустой композируемой поверхностью.
      */
     protected SurfaceWidget() {
+    }
+
+    /** Локальный градиент. Null снимает объявление, NONE выключает градиент темы. */
+    public SurfaceEffects.Gradient backgroundGradient() {
+        return boxStyle().get(StyleKeys.BACKGROUND_GRADIENT, WidgetState.NORMAL, null);
+    }
+
+    @XamlProperty(value = "backgroundGradient", category = "Effects", description = "horizontal|vertical #start #end, or none.")
+    public T backgroundGradient(SurfaceEffects.Gradient gradient) {
+        return boxStyle(gradient == null ? boxStyle().without(StyleKeys.BACKGROUND_GRADIENT)
+                : boxStyle().copyWith(StyleKeys.BACKGROUND_GRADIENT, gradient));
+    }
+
+    /** Локальное смещение, радиус и цвет тени. */
+    public SurfaceEffects.Shadow shadow() {
+        return boxStyle().get(StyleKeys.SHADOW, WidgetState.NORMAL, null);
+    }
+
+    @XamlProperty(value = "shadow", category = "Effects", description = "X Y radius #color, or none.")
+    public T shadow(SurfaceEffects.Shadow shadow) {
+        return boxStyle(shadow == null ? boxStyle().without(StyleKeys.SHADOW) : boxStyle().copyWith(StyleKeys.SHADOW, shadow));
+    }
+
+    /** Локальное свечение, включая период пульсации. */
+    public SurfaceEffects.Glow glow() {
+        return boxStyle().get(StyleKeys.GLOW, WidgetState.NORMAL, null);
+    }
+
+    @XamlProperty(value = "glow", category = "Effects", description = "Radius #color [pulse period in seconds], or none.")
+    public T glow(SurfaceEffects.Glow glow) {
+        return boxStyle(glow == null ? boxStyle().without(StyleKeys.GLOW) : boxStyle().copyWith(StyleKeys.GLOW, glow));
+    }
+
+    /** Проверка выступающей части рисунка при отсечении. Не меняет границу ввода. */
+    public final boolean effectsIntersect(RectView clip) {
+        WidgetState state = styleState();
+        long version = currentRenderStyleVersion();
+        if (!surfaceDirty && state == transitionState && transitionStyleVersion == version) {
+            return effects != null && surface.backgroundVisible() && surface.effectiveKind() != BackgroundKind.NONE
+                    && effects.intersects(layoutBounds(), clip);
+        }
+        long key = version * 128 + state.mask();
+        if (cullStyleVersion != key || cullShadow == null) {
+            cullShadow = styleValue(StyleKeys.SHADOW, state, SurfaceEffects.Shadow.NONE);
+            cullGlow = styleValue(StyleKeys.GLOW, state, SurfaceEffects.Glow.NONE);
+            cullStyleVersion = key;
+        }
+        return SurfacePainter.intersects(layoutBounds(), clip, cullShadow, cullGlow);
     }
 
     /** Локальные параметры оформления без значений темы, предков и анимаций. */
@@ -937,6 +990,7 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends WidgetBase {
     public T themeEnabled(@WikiParameter(description = "<key:surface.widget.method.theme_enabled.param>") boolean themeEnabled) {
         if (this.themeEnabled == themeEnabled) return self();
         this.themeEnabled = themeEnabled;
+        cullShadow = null;
         transitionState = null;
         transitionStyleVersion = Long.MIN_VALUE;
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
@@ -948,6 +1002,7 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends WidgetBase {
         surface.themeUpdating(true);
         try {
             super.tick(frame);
+            if (effects != null && effects.advance(frame.deltaSeconds())) invalidate(InvalidationFlags.VISUAL);
         } finally {
             surface.themeUpdating(false);
         }
@@ -955,13 +1010,17 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends WidgetBase {
 
     /** Пересчитывает поверхность после изменения параметров конкретного контрола. */
     protected final void invalidateSurfaceStyle() {
-        if (!surface.themeUpdating()) surfaceDirty = true;
+        if (!surface.themeUpdating()) {
+            cullShadow = null;
+            surfaceDirty = true;
+        }
         invalidate(InvalidationFlags.VISUAL);
     }
 
     @Override
     protected boolean preparePaint(RenderContext context) {
         applyTheme();
+        if (effects != null) effects.stopPulse();
         return true;
     }
 
@@ -975,11 +1034,17 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends WidgetBase {
         float radius = surface.radius();
         if (surface.backgroundVisible()) {
             BackgroundKind kind = surface.effectiveKind();
+            boolean gradient = effects != null && effects.hasGradient() && width > 0 && height > 0;
+            if (effects != null && kind != BackgroundKind.NONE && width > 0 && height > 0) {
+                effects.behind(draw, bounds, radius);
+                if (gradient) effects.fill(draw, bounds, radius);
+            }
             switch (kind) {
-                case COLOR -> draw.roundedRectFilled(x, y, width, height, radius,
-                        surface.background());
+                case COLOR -> {
+                    if (!gradient) draw.roundedRectFilled(x, y, width, height, radius, surface.background());
+                }
                 case TEXTURE -> {
-                    if (surface.background().a() > 0.0f) {
+                    if (!gradient && surface.background().a() > 0.0f) {
                         draw.roundedRectFilled(x, y, width, height, radius,
                                 surface.background());
                     }
@@ -1016,9 +1081,8 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends WidgetBase {
                         } finally {
                             draw.popClip();
                         }
-                    } else {
-                        draw.roundedRectFilled(x, y, width, height, radius,
-                                surface.background());
+                    } else if (!gradient) {
+                        draw.roundedRectFilled(x, y, width, height, radius, surface.background());
                     }
                 }
                 case NONE -> {
@@ -1112,6 +1176,16 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends WidgetBase {
         updateStyleTransition(version, state);
         textureGroup = styleValue(StyleKeys.BACKGROUND_TEXTURE_GROUP, state, null);
         resolvedOverlays = styleValue(StyleKeys.OVERLAY_TEXTURES, state, null);
+        var gradient = styleValue(StyleKeys.BACKGROUND_GRADIENT, state, SurfaceEffects.Gradient.NONE);
+        var shadow = styleValue(StyleKeys.SHADOW, state, SurfaceEffects.Shadow.NONE);
+        var glow = styleValue(StyleKeys.GLOW, state, SurfaceEffects.Glow.NONE);
+        if (!gradient.enabled() && shadow.equals(SurfaceEffects.Shadow.NONE)
+                && glow.equals(SurfaceEffects.Glow.NONE)) {
+            effects = null;
+        } else {
+            if (effects == null) effects = new SurfacePainter();
+            effects.configure(gradient, shadow, glow);
+        }
         BackgroundKind kind = styleValue(StyleKeys.BACKGROUND_KIND, state, null);
         surface.themeUpdating(true);
         try {
@@ -1125,7 +1199,7 @@ public class SurfaceWidget<T extends SurfaceWidget<T>> extends WidgetBase {
             if (source == null) surface.backgroundTextureSource(0, 0, 1, 1);
             else surface.backgroundTextureSource().set(source);
             surface.sliceBorders(styleValue(StyleKeys.SLICE_BORDERS, state, SliceBorders.ZERO));
-            surface.backgroundVisible(styleValue(StyleKeys.BACKGROUND_VISIBLE, state, false));
+            surface.backgroundVisible(styleValue(StyleKeys.BACKGROUND_VISIBLE, state, effects != null));
             surface.borderVisible(styleValue(StyleKeys.BORDER_VISIBLE, state, false));
             animateColor(surface.background(), styleValue(StyleKeys.BACKGROUND_COLOR, state, TRANSPARENT), styleTransition);
             animateColor(surface.backgroundTextureTint(),

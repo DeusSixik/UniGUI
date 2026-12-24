@@ -19,6 +19,18 @@ public final class EditorContext {
     private List<Object> announced = List.of();
     private EditorDocument document;
     private EventSubscription documentSubscription;
+    private Optional<EditorDocument> commandOverride = Optional.empty();
+
+    /** Документ активной панели для команд Save, Undo и Redo. */
+    public Optional<EditorDocument> commandTarget() {
+        return commandOverride.isPresent() ? commandOverride : document();
+    }
+
+    /** Передача null возвращает команды открытой вкладке. */
+    public void commandTarget(EditorDocument override) {
+        commandOverride = Optional.ofNullable(override);
+    }
+
     /**
      * Создаёт пустой контекст.
      */

@@ -249,6 +249,28 @@ final class StructAndStylePanelsTest {
     }
 
     @Test
+    void namedStyleCanBeAppliedDirectlyToTheSelectedWidgetAndUndone() {
+        projectPanel.open("screens/main.xaml");
+        var session = project.session("screens/main.xaml");
+        field(StructPanelAccess.STYLES, "style.key").text("Primary");
+        field(StructPanelAccess.STYLES, "style.target").text("Button");
+        button(StructPanelAccess.STYLES, "style.add").click();
+        field(StructPanelAccess.STYLES, "style.Primary.property").text("text");
+        field(StructPanelAccess.STYLES, "style.Primary.value").text("Confirm");
+        button(StructPanelAccess.STYLES, "style.Primary.add").click();
+        session.select(session.document().root());
+        button(StructPanelAccess.STYLES, "style.Primary.assign").click();
+        assertFalse(session.text().contains("{StaticResource Primary}"));
+        session.select(session.document().root().children().get(0));
+        button(StructPanelAccess.STYLES, "style.Primary.assign").click();
+        assertTrue(session.text().contains("{StaticResource Primary}"));
+        Widget root = dev.sixik.unigui.xaml.Xaml.load(session.text());
+        assertEquals("Confirm", ((Button) root.children().get(0)).text());
+        assertTrue(session.undo());
+        assertFalse(session.text().contains("{StaticResource Primary}"));
+    }
+
+    @Test
     void anUnknownSetterPropertyIsRefusedWithAReason() {
         projectPanel.open("screens/main.xaml");
         field(StructPanelAccess.STYLES, "style.key").text("Primary");

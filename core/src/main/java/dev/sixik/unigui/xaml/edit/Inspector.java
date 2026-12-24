@@ -56,6 +56,41 @@ public final class Inspector {
         return placement == null ? null : placement.inherited(name);
     }
 
+    /** Исходный Setter стиля документа. Нужен для перехода к объявлению после правок текста. */
+    public record StyleSetter(String style, UiNode setter) {}
+
+    /**
+     * Возвращает действующие объявления именованного стиля до наложения локальных атрибутов.
+     * Берёт результат разрешения BasedOn у загрузчика, включая затенение ресурсов во вложенных областях.
+     */
+    public static Map<String, StyleSetter> styleSetters(EditorSession session, UiNode node) {
+        if (node.property("Style").isEmpty()) return Map.of();
+        var placement = LayoutPlacement.find(session, node);
+        if (placement == null || placement.setters().isEmpty()) return Map.of();
+        Map<String, UiValue> effective = new HashMap<>();
+        for (var setter : placement.setters()) effective.put(setter.name(), setter.value());
+        Map<String, StyleSetter> result = new LinkedHashMap<>();
+        var path = NodePath.find(session.document(), node).orElseThrow();
+        while (true) {
+            UiNode owner = path.resolve(session.document()).orElseThrow();
+            for (var entry : NodePath.nodesAt(owner, "Resources")) {
+                if (!entry.type().local().equals("Style")) continue;
+                String key = entry.properties().stream().filter(p -> p.name().local().equals("Key"))
+                        .map(p -> MarkupExtensions.write(p.value())).findFirst().orElse("");
+                for (var setter : entry.children()) {
+                    var value = setter.property("Value").orElse(null);
+                    if (value == null) continue;
+                    String name = setter.attributeText("Property", "").trim();
+                    // StyleDef сохраняет исходный UiValue. Одинаковый текст в другом стиле не совпадёт.
+                    if (effective.get(name) == value.value()) result.put(name, new StyleSetter(key, setter));
+                }
+            }
+            if (path.isRoot() || result.size() == placement.setters().size()) break;
+            path = path.parent();
+        }
+        return Map.copyOf(result);
+    }
+
     private static Inspection inspect(Schema schema, UiNode node, LayoutPlacement placement, Consumer<BooleanSupplier> watch) {
         TypeInfo<?> type = schema.type(node.type()).orElse(null);
         if (type == null) {
@@ -111,6 +146,8 @@ public final class Inspector {
             boolean style = property.owner() == null && property.name().namespace().isEmpty()
                     && property.name().local().equals("Style") && property.form() == UiProperty.Form.ATTRIBUTE;
             if (idAlias || style || property.name().local().equals("Resources")) continue;
+            if (property.name().local().equals(dev.sixik.unigui.xaml.TextRuns.MEMBER)
+                    && dev.sixik.unigui.xaml.TextRuns.supported(type.javaType()) && property.value() instanceof UiValue.Elements) continue;
             boolean known = property.owner() == null && property.name().namespace().isEmpty()
                     && described.contains(property.name().local());
             boolean slot = property.value() instanceof UiValue.Elements && described.contains(property.name().local());

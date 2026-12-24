@@ -481,6 +481,7 @@ public interface RenderContext {
 
         float opacity = clamp01(opacityMultiplier());
         if (opacity < 0.999f) {
+            if (command.mesh() != null) command.meshOwned(command.mesh().withOpacity(opacity));
             Paint paint = command.paint();
             paint.color().set(
                     paint.color().r(),

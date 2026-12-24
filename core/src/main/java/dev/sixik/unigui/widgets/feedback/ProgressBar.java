@@ -12,6 +12,7 @@ import dev.sixik.unigui.api.style.StyleAnimationIds;
 import dev.sixik.unigui.api.style.StyleIds;
 import dev.sixik.unigui.api.style.StyleKey;
 import dev.sixik.unigui.api.style.StyleKeys;
+import dev.sixik.unigui.api.style.StylePart;
 import dev.sixik.unigui.api.style.WidgetState;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.widgets.TrackWidget;
@@ -50,7 +51,8 @@ import dev.sixik.unigui.xaml.XamlWidget;
         description = "<key:loading.indicator.summary>"
 )
 @XamlWidget("ProgressBar")
-public class ProgressBar extends TrackWidget<ProgressBar> {
+public class ProgressBar extends TrackWidget<ProgressBar> implements StylePart.Preview {
+    private WidgetState previewState;
     public static final String STYLE_TYPE = StyleIds.Widget.PROGRESS_BAR;
     public static final float DEFAULT_PREFERRED_WIDTH = 120.0f;
     public static final float DEFAULT_PREFERRED_HEIGHT = 12.0f;
@@ -188,7 +190,7 @@ public class ProgressBar extends TrackWidget<ProgressBar> {
     ) {
         if (this.indeterminate == indeterminate) return this;
         this.indeterminate = indeterminate;
-        invalidate(InvalidationFlags.VISUAL);
+        invalidateStyleState();
         return this;
     }
 
@@ -284,6 +286,23 @@ public class ProgressBar extends TrackWidget<ProgressBar> {
     }
 
     @Override
+    public void previewStyleState(WidgetState state) {
+        if (state == previewState) return;
+        if (state != null && !StylePart.PROGRESS_STATES.contains(state)) {
+            throw new IllegalArgumentException("Unsupported ProgressBar state " + state);
+        }
+        previewState = state;
+        invalidateStyleState();
+    }
+
+    @Override
+    protected WidgetState styleState() {
+        if (previewState != null) return previewState;
+        WidgetState state = super.styleState();
+        return indeterminate ? state.and(WidgetState.INDETERMINATE) : state;
+    }
+
+    @Override
     protected <S> S instanceStyleValue(StyleKey<S> key, WidgetState state) {
         if (StyleKeys.ACCENT_COLOR.equals(key) && fillColor.overridden()) return key.type().cast(fillColor());
         return super.instanceStyleValue(key, state);
@@ -312,15 +331,18 @@ public class ProgressBar extends TrackWidget<ProgressBar> {
         }
         draw.rectFilled(x, y, width, height, renderedTrackColor());
         float length = vertical ? height : width;
-        float fill = indeterminate ? Math.max(8, length * 0.32f) : length * progress();
+        boolean moving = styleState().contains(WidgetState.INDETERMINATE);
+        float fill = moving ? Math.max(8, length * 0.32f) : length * progress();
         if (fill <= 0) return;
-        float end = indeterminate ? indeterminateOffset * (length + fill) : fill;
-        if (indeterminate) draw.pushClip(x, y, width, height);
+        // В Designer показываем сегмент по центру, сохраняя фазу реальной анимации.
+        float offset = previewState == null ? indeterminateOffset : 0.5f;
+        float end = moving ? offset * (length + fill) : fill;
+        if (moving) draw.pushClip(x, y, width, height);
         try {
             if (vertical) draw.rectFilled(x, y + height - end, width, fill, renderedFillColor());
             else draw.rectFilled(x + end - fill, y, fill, height, renderedFillColor());
         } finally {
-            if (indeterminate) draw.popClip();
+            if (moving) draw.popClip();
         }
     }
 

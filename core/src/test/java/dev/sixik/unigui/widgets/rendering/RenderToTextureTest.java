@@ -147,6 +147,26 @@ class RenderToTextureTest {
     }
 
     @Test
+    void pulsingGlowRefreshesTheTextureUntilItIsReplacedWithStaticGlow() {
+        Harness h = new Harness(1.5f);
+        var content = new Box().glow(dev.sixik.unigui.api.style.SurfaceEffects.Glow.parse("4 #00CCFF 1"));
+        var rtt = new RenderToTexture(content).updateMode(RenderToTexture.UpdateMode.ON_CHANGE);
+        rtt.arrange(new MutableRect(0, 0, 40, 20));
+        h.render(rtt);
+        var first = h.backend.offscreenCommands.get(0).paint().color().a();
+        rtt.tick(new FrameContext(1, 0.5f, 0, FramePhase.ANIMATION));
+        h.render(rtt);
+        assertTrue(h.backend.offscreenCommands.get(0).paint().color().a() < first);
+        assertEquals(2, h.backend.renderCalls);
+        content.glow(dev.sixik.unigui.api.style.SurfaceEffects.Glow.parse("4 #00CCFF"));
+        h.render(rtt);
+        assertEquals(3, h.backend.renderCalls);
+        rtt.tick(new FrameContext(2, 0.25f, 0, FramePhase.ANIMATION));
+        h.render(rtt);
+        assertEquals(3, h.backend.renderCalls);
+    }
+
+    @Test
     void onChange_reusesTextureUntilChildChanges() {
         Harness h = new Harness(1.0f);
         Box content = new Box().backgroundVisible(true);

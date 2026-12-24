@@ -10,6 +10,7 @@ import dev.sixik.unigui.api.event.KeyPressedEvent;
 import dev.sixik.unigui.api.event.TextInputEvent;
 import dev.sixik.unigui.api.input.KeyCodes;
 import dev.sixik.unigui.api.input.KeyModifiers;
+import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.DocumentEditor;
 import dev.sixik.unigui.editor.XamlEditorDocument;
@@ -266,6 +267,16 @@ final class UiEditorTest {
     }
 
     // ------------------------------------------------------------------ предпросмотр
+
+    @Test
+    void selectionTagClearsTheFirstRowOfTheCanvas() {
+        var area = new MutableRect(20, 50, 300, 200);
+        var first = new MutableRect(20, 52, 300, 18);
+        var last = new MutableRect(20, 230, 300, 18);
+        assertTrue(ViewportPanel.selectionTagY(area, first, 14) > first.bottom());
+        assertTrue(ViewportPanel.selectionTagY(area, last, 14) + 14 < last.y());
+        assertEquals(54f, ViewportPanel.selectionTagY(area, area, 14));
+    }
 
     private ViewportPanel viewport() {
         return (ViewportPanel) shell.panel(UiEditor.VIEWPORT).orElseThrow();

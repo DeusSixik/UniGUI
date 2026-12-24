@@ -2,6 +2,7 @@ package dev.sixik.unigui.editor.ui;
 
 import dev.sixik.unigui.xaml.UiNode;
 import dev.sixik.unigui.xaml.UiProperty;
+import dev.sixik.unigui.xaml.UiValue;
 import dev.sixik.unigui.xaml.edit.Edit;
 import dev.sixik.unigui.xaml.edit.Edits;
 
@@ -166,7 +167,9 @@ final class BackgroundRows {
         List<Edit> edits = new ArrayList<>();
         if (type == Type.DEFAULT) {
             for (UiProperty property : node.properties()) {
-                if (property.owner() == null && owns(property.name().local())) {
+                if (property.owner() == null && owns(property.name().local())
+                        && !(property.value() instanceof UiValue.Extension use
+                        && Set.of("Binding", "Param", "Var", "Function", "StaticResource").contains(use.name().local()))) {
                     edits.add(Edits.removeProperty(node, property.name().local()));
                 }
             }

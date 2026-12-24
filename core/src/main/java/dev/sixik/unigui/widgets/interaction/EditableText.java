@@ -25,14 +25,22 @@ import java.util.List;
  *
  * @param <T> конкретный тип поля
  */
-public abstract class EditableText<T extends EditableText<T>> extends SurfaceWidget<T> {
+public abstract class EditableText<T extends EditableText<T>> extends SurfaceWidget<T> implements FontTarget, StylePart.Preview {
+    private WidgetState previewState;
+
+    @Override
+    public void previewStyleState(WidgetState state) {
+        if (previewState == state) return;
+        previewState = state;
+        invalidateStyleState();
+    }
+
     protected final TextEditorModel editor = new TextEditorModel();
     protected final TextStyle textStyle = new TextStyle();
     private final StateColor textColor = new StateColor(this, 1, 1, 1, 1);
     private final StateColor placeholderColor = new StateColor(this, 0.65f, 0.65f, 0.65f, 0.9f);
-    private final StateColor caretColor = new StateColor(this, 0.25f, 0.78f, 1, 1);
-    private final MutableColor selectionColor = new MutableColor(0.29f, 0.62f, 1, 0.35f)
-            .onChanged(() -> invalidate(InvalidationFlags.VISUAL));
+    final StateColor caretColor = new StateColor(this, 0.25f, 0.78f, 1, 1);
+    final StateColor selectionColor = new StateColor(this, 0.29f, 0.62f, 1, 0.35f);
     private FontFace font;
     private Float declaredSize;
     protected boolean focused;
@@ -79,11 +87,37 @@ public abstract class EditableText<T extends EditableText<T>> extends SurfaceWid
     public boolean focused() { return focused; }
 
     public MutableColor textColor() { return textColor.value; }
+
+    /** Локальный цвет без подстановки значения из темы. */
+    public ColorView declaredTextColor() { return textColor.declared(); }
+
+    @XamlProperty(value = "textColor", category = "Appearance", defaultValue = "#FFFFFFFF", description = "Text color.")
+    public T declaredTextColor(ColorView color) {
+        textColor.declare(color);
+        return self();
+    }
     public MutableColor placeholderColor() { return placeholderColor.value; }
     public MutableColor caretColor() { return caretColor.value; }
-    public MutableColor selectionColor() { return selectionColor; }
+    public MutableColor selectionColor() { return selectionColor.value; }
 
+    @Override
     public FontFace fontFace() { return font; }
+
+    @Override
+    public void styleFontResolver(java.util.function.Function<String, FontFace> resolver) {
+        textStyle.fontResolver(resolver);
+        invalidateSurfaceStyle();
+        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
+    }
+
+    @Override
+    public void fontFace(FontFace face) {
+        if (font == face) return;
+        font = face;
+        invalidateSurfaceStyle();
+        textMetricsChanged();
+        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
+    }
 
     /** Размер, заданный на экземпляре. Стили состояний не изменяют это значение. */
     public float fontSize() {
@@ -108,12 +142,15 @@ public abstract class EditableText<T extends EditableText<T>> extends SurfaceWid
 
     @Override
     protected <S> S instanceStyleValue(StyleKey<S> key, WidgetState state) {
+        if (key.equals(StyleKeys.TEXT_FONT) && font != null) return key.type().cast(font.id());
+        if (key.equals(StyleKeys.TEXT_COLOR)) return key.type().cast(textColor.declared());
         if (key.equals(StyleKeys.TEXT_SIZE)) return key.type().cast(declaredSize);
         return super.instanceStyleValue(key, state);
     }
 
     @Override
     protected WidgetState styleState() {
+        if (previewState != null) return previewState;
         WidgetState state = super.styleState();
         return focused ? state.and(WidgetState.FOCUSED) : state;
     }
@@ -239,6 +276,6 @@ public abstract class EditableText<T extends EditableText<T>> extends SurfaceWid
     }
 
     protected RichText richText(String text) {
-        return text.isEmpty() ? RichText.EMPTY : RichText.ofSpans(List.of(textStyle.run(text, font, null)));
+        return text.isEmpty() ? RichText.EMPTY : RichText.ofSpans(List.of(textStyle.run(text, null, null)));
     }
 }

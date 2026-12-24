@@ -41,6 +41,11 @@ public final class StyleKeys {
      */
     public static final StyleKey<Object> RENDERER = StyleKey.of(StyleIds.Key.RENDERER, Object.class);
 
+    /** Заливка, тень и свечение изменяют только отрисовку поверхности. */
+    public static final StyleKey<SurfaceEffects.Gradient> BACKGROUND_GRADIENT = StyleKey.of(StyleIds.Key.BACKGROUND_GRADIENT, SurfaceEffects.Gradient.class);
+    public static final StyleKey<SurfaceEffects.Shadow> SHADOW = StyleKey.of(StyleIds.Key.SHADOW, SurfaceEffects.Shadow.class);
+    public static final StyleKey<SurfaceEffects.Glow> GLOW = StyleKey.of(StyleIds.Key.GLOW, SurfaceEffects.Glow.class);
+
     /**
      * Surface background source: none, color, texture, or shader.
      */
@@ -117,13 +122,16 @@ public final class StyleKeys {
      */
     public static final StyleKey<ColorView> TEXT_COLOR = StyleKey.of(StyleIds.Key.TEXT_COLOR, ColorView.class);
 
+    /** Идентификатор шрифта. Файл ищется в пакете того виджета, к которому применён стиль. */
+    public static final StyleKey<String> TEXT_FONT = StyleKey.of(StyleIds.Key.TEXT_FONT, String.class);
+
     /**
      * Text size in logical UI pixels for text controls.
      */
     public static final StyleKey<Float> TEXT_SIZE = StyleKey.of(StyleIds.Key.TEXT_SIZE, Float.class);
 
     /**
-     * Additional character spacing (tracking) in logical UI pixels.
+     * Межбуквенный интервал в долях размера шрифта.
      */
     public static final StyleKey<Float> TEXT_TRACKING = StyleKey.of(StyleIds.Key.TEXT_TRACKING, Float.class);
 
@@ -333,6 +341,21 @@ public final class StyleKeys {
      */
     public static final StyleKey<Boolean> VIRTUAL_LIST_CONSUME_WHEEL_AT_BOUNDS =
             StyleKey.of(StyleIds.Key.VIRTUAL_LIST_CONSUME_WHEEL_AT_BOUNDS, Boolean.class);
+
+    /** Цвета составных частей ComboBox, включая вынесенный в оверлей список. */
+    public static final StyleKey<ColorView> COMBO_HEADER_BACKGROUND = StyleKey.of(StyleIds.Key.COMBO_HEADER_BACKGROUND, ColorView.class);
+    public static final StyleKey<ColorView> COMBO_HEADER_TEXT_COLOR = StyleKey.of(StyleIds.Key.COMBO_HEADER_TEXT_COLOR, ColorView.class);
+    public static final StyleKey<ColorView> COMBO_ARROW_COLOR = StyleKey.of(StyleIds.Key.COMBO_ARROW_COLOR, ColorView.class);
+    public static final StyleKey<ColorView> COMBO_POPUP_BACKGROUND = StyleKey.of(StyleIds.Key.COMBO_POPUP_BACKGROUND, ColorView.class);
+    public static final StyleKey<ColorView> COMBO_OPTION_BACKGROUND = StyleKey.of(StyleIds.Key.COMBO_OPTION_BACKGROUND, ColorView.class);
+    public static final StyleKey<ColorView> COMBO_OPTION_TEXT_COLOR = StyleKey.of(StyleIds.Key.COMBO_OPTION_TEXT_COLOR, ColorView.class);
+
+    /** Фон элемента виртуального списка под выделением и содержимым шаблона. */
+    public static final StyleKey<ColorView> VIRTUAL_LIST_ROW_COLOR =
+            StyleKey.of(StyleIds.Key.VIRTUAL_LIST_ROW_COLOR, ColorView.class);
+    /** Заливка отдельной ячейки поверх фона строки и под текстом. */
+    public static final StyleKey<ColorView> TABLE_CELL_COLOR =
+            StyleKey.of(StyleIds.Key.TABLE_CELL_COLOR, ColorView.class);
 
     /**
      * Row height of {@code TreeView}.
@@ -551,6 +574,15 @@ public final class StyleKeys {
      */
     public static final StyleKey<ColorView> PLOT_TOOLTIP_TEXT_COLOR = StyleKey.of(StyleIds.Key.PLOT_TOOLTIP_TEXT_COLOR, ColorView.class);
 
+    /** Сетка, порты и рамка выделения редактора нод. */
+    public static final StyleKey<ColorView> GRAPH_GRID_BACKGROUND = StyleKey.of(StyleIds.Key.GRAPH_GRID_BACKGROUND, ColorView.class);
+    public static final StyleKey<ColorView> GRAPH_GRID_COLOR = StyleKey.of(StyleIds.Key.GRAPH_GRID_COLOR, ColorView.class);
+    public static final StyleKey<ColorView> GRAPH_GRID_MAJOR_COLOR = StyleKey.of(StyleIds.Key.GRAPH_GRID_MAJOR_COLOR, ColorView.class);
+    public static final StyleKey<ColorView> GRAPH_NODE_SHADOW = StyleKey.of(StyleIds.Key.GRAPH_NODE_SHADOW, ColorView.class);
+    public static final StyleKey<ColorView> GRAPH_PORT_COLOR = StyleKey.of(StyleIds.Key.GRAPH_PORT_COLOR, ColorView.class);
+    public static final StyleKey<ColorView> GRAPH_SELECTION_FILL = StyleKey.of(StyleIds.Key.GRAPH_SELECTION_FILL, ColorView.class);
+    public static final StyleKey<ColorView> GRAPH_SELECTION_BORDER = StyleKey.of(StyleIds.Key.GRAPH_SELECTION_BORDER, ColorView.class);
+
     /**
      * Node fill color of {@code GraphView}.
      */
@@ -602,6 +634,16 @@ public final class StyleKeys {
     public static final StyleKey<AnimationEasing> TRANSITION_EASING =
             StyleKey.of(StyleIds.Key.TRANSITION_EASING, AnimationEasing.class);
 
+    /** Цвета частей редактора и его списка автодополнения. */
+    public static final StyleKey<ColorView> CODE_GUTTER_COLOR = StyleKey.of(StyleIds.Key.CODE_GUTTER_COLOR, ColorView.class);
+    public static final StyleKey<ColorView> CODE_LINE_NUMBER_COLOR = StyleKey.of(StyleIds.Key.CODE_LINE_NUMBER_COLOR, ColorView.class);
+    public static final StyleKey<ColorView> CODE_SELECTION_COLOR = StyleKey.of(StyleIds.Key.CODE_SELECTION_COLOR, ColorView.class);
+    public static final StyleKey<ColorView> CODE_COMPLETION_BACKGROUND = StyleKey.of(StyleIds.Key.CODE_COMPLETION_BACKGROUND, ColorView.class);
+    public static final StyleKey<ColorView> CODE_COMPLETION_SELECTION = StyleKey.of(StyleIds.Key.CODE_COMPLETION_SELECTION, ColorView.class);
+    public static final StyleKey<ColorView> CODE_COMPLETION_TEXT = StyleKey.of(StyleIds.Key.CODE_COMPLETION_TEXT, ColorView.class);
+    public static final StyleKey<ColorView> CODE_COMPLETION_DETAIL = StyleKey.of(StyleIds.Key.CODE_COMPLETION_DETAIL, ColorView.class);
+    public static final StyleKey<ColorView> CODE_COMPLETION_MATCH = StyleKey.of(StyleIds.Key.CODE_COMPLETION_MATCH, ColorView.class);
+
     /*
      * Цвета подсветки CodeEditor по видам токенов (TokenKind). Значение по умолчанию берётся из CodeTheme.DARK.
      */
@@ -635,7 +677,7 @@ public final class StyleKeys {
             java.util.Map.entry("function", CODE_TOKEN_FUNCTION));
 
     private static final java.util.Set<StyleKey<?>> LAYOUT_KEYS = java.util.Set.of(
-            TEXT_SIZE, TEXT_TRACKING, TEXT_TRANSFORM, RADIO_OUTER_SIZE, RADIO_TEXT_GAP,
+            TEXT_FONT, TEXT_SIZE, TEXT_TRACKING, TEXT_TRANSFORM, RADIO_OUTER_SIZE, RADIO_TEXT_GAP,
             TREE_ROW_HEIGHT, TREE_INDENT_WIDTH, TREE_ROW_STYLE, VIRTUAL_LIST_VIEW_MODE,
             VIRTUAL_LIST_ITEM_HEIGHT, VIRTUAL_LIST_GRID_CELL_WIDTH, VIRTUAL_LIST_GRID_CELL_HEIGHT,
             VIRTUAL_LIST_GRID_COLUMNS, VIRTUAL_LIST_ROW_GAP, VIRTUAL_LIST_COLUMN_GAP,

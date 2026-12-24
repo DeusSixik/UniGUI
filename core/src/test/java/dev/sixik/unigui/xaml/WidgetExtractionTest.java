@@ -97,6 +97,21 @@ final class WidgetExtractionTest {
     }
 
     @Test
+    void extractionCopiesTransitiveVariablesAndFallbackReferences() {
+        EditorSession session = open(component("", "", """
+                <VBox id="root"><VBox.Resources>
+                  <x:Color x:Key="Accent">#226699</x:Color>
+                  <x:Color x:Key="Ink">{StaticResource Optional, Fallback={StaticResource Accent}}</x:Color>
+                  <x:Size x:Key="Unused">8</x:Size>
+                </VBox.Resources><HBox id="row"><Label text="Hi" color="{StaticResource Ink}"/></HBox></VBox>"""));
+        assertEquals("", of(session, "row").extract(project, "Row"));
+        assertEquals(List.of(), project.check());
+        String row = project.text("components/row.xaml").orElseThrow();
+        assertTrue(row.contains("#226699") && row.contains("{StaticResource Accent}"), row);
+        assertFalse(row.contains("Unused"), row);
+    }
+
+    @Test
     void stylesAndResourcesOfTheParentsAreCopied() {
         EditorSession session = open(component("", "", """
                 <VBox id="root"><VBox.Resources><x:String x:Key="ink">#FF0000</x:String><x:String x:Key="other">1</x:String>

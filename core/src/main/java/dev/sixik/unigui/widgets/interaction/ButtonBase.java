@@ -19,6 +19,9 @@ import dev.sixik.unigui.api.render.shaders.ShaderHandle;
 import dev.sixik.unigui.api.render.shaders.ShaderUniforms;
 import dev.sixik.unigui.api.style.*;
 import dev.sixik.unigui.api.text.RichText;
+import dev.sixik.unigui.api.text.FontFace;
+import dev.sixik.unigui.api.text.FontTarget;
+import dev.sixik.unigui.api.text.TextRun;
 import dev.sixik.unigui.impl.widget.TextStyle;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.render.WidgetRole;
@@ -36,7 +39,7 @@ import java.util.Objects;
  *
  * @param <T> тип контрола для цепочек вызовов
  */
-public abstract class ButtonBase<T extends ButtonBase<T>> extends SurfaceWidget<T> {
+public abstract class ButtonBase<T extends ButtonBase<T>> extends SurfaceWidget<T> implements FontTarget {
     protected static final float DEFAULT_TEXT_PADDING_X = ControlMetrics.CONTROL_PADDING_X;
     protected static final float DEFAULT_HEIGHT = ControlMetrics.CONTROL_HEIGHT;
     protected static final float DEFAULT_TEXT_PADDING_Y = (DEFAULT_HEIGHT - TextEngine.LINE_HEIGHT) * 0.5f;
@@ -50,11 +53,16 @@ public abstract class ButtonBase<T extends ButtonBase<T>> extends SurfaceWidget<
     protected static final float FOCUS_RING_WIDTH = 2.0f;
     private final Paint labelPaint = new Paint();
     private final MutableColor textColor = labelPaint.color();
-    private final StateColor focusRingColor = new StateColor(this, 0.29f, 0.62f, 1.0f, 0.30f);
+    private static final float FOCUS_RING_ALPHA = 0.30f;
+    private static final ColorView DEFAULT_FOCUS_RING = new MutableColor(0.29f, 0.62f, 1.0f, FOCUS_RING_ALPHA);
+    private final StateColor focusRingColor = new StateColor(this, DEFAULT_FOCUS_RING.r(), DEFAULT_FOCUS_RING.g(),
+            DEFAULT_FOCUS_RING.b(), FOCUS_RING_ALPHA);
     private String text = "";
     private RichText richText = RichText.plain("");
     private RichText styledRichText = richText;
     private RichText styledTextSource;
+    private FontFace fontFace;
+    private Float declaredSize;
     private final TextStyle textStyle = new TextStyle();
     private RichText fittedTextSource;
     private RichText fittedRichText;
@@ -67,6 +75,7 @@ public abstract class ButtonBase<T extends ButtonBase<T>> extends SurfaceWidget<
     private boolean pressed;
     private boolean focused;
     private boolean focusRingVisible;
+    private WidgetState previewState;
     private boolean interactionTransitions;
     private TransitionSpec interactionTransition = TransitionSpec.of(0.10f, AnimationEasing.EASE_OUT);
     private float normalScale = 1.0f;
@@ -188,6 +197,40 @@ public abstract class ButtonBase<T extends ButtonBase<T>> extends SurfaceWidget<
         return self();
     }
 
+    @Override
+    public FontFace fontFace() {
+        return fontFace;
+    }
+
+    @Override
+    public void styleFontResolver(java.util.function.Function<String, FontFace> resolver) {
+        textStyle.fontResolver(resolver);
+        invalidateSurfaceStyle();
+        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
+    }
+
+    @Override
+    public void fontFace(FontFace face) {
+        if (fontFace == face) return;
+        fontFace = face;
+        invalidateSurfaceStyle();
+        styledTextSource = null;
+        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
+    }
+
+    /** Размер подписи без временных переопределений темы. */
+    public float fontSize() {
+        return declaredSize == null ? TextRun.DEFAULT_PIXEL_SIZE : declaredSize;
+    }
+
+    @XamlProperty(value = "fontSize", category = "Appearance", defaultValue = "9", description = "Button label size in UI pixels.")
+    public T fontSize(float size) {
+        declaredSize = Float.isFinite(size) ? Math.max(1, size) : TextRun.DEFAULT_PIXEL_SIZE;
+        invalidateSurfaceStyle();
+        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
+        return self();
+    }
+
     public RichText richText() {
         return richText;
     }
@@ -291,7 +334,10 @@ public abstract class ButtonBase<T extends ButtonBase<T>> extends SurfaceWidget<
 
     @Override
     protected <S> S instanceStyleValue(StyleKey<S> key, WidgetState state) {
+        if (key.equals(StyleKeys.TEXT_FONT) && fontFace != null) return key.type().cast(fontFace.id());
+        if (StyleKeys.TEXT_SIZE.equals(key)) return key.type().cast(declaredSize);
         if (StyleKeys.TEXT_COLOR.equals(key)) return key.type().cast(declaredTextColor);
+        if (StyleKeys.FOCUS_RING_COLOR.equals(key)) return key.type().cast(focusRingColor.declared());
         return super.instanceStyleValue(key, state);
     }
 
@@ -359,6 +405,29 @@ public abstract class ButtonBase<T extends ButtonBase<T>> extends SurfaceWidget<
      */
     public MutableColor focusRingColor() {
         return focusRingColor.value;
+    }
+
+    /** Локальный цвет кольца без результата применения темы, для экспорта документа. */
+    public ColorView declaredFocusRingColor() {
+        return focusRingColor.declared();
+    }
+
+    /** Задаёт локальный цвет кольца. Значение null возвращает выбор теме. */
+    public T focusRingColor(ColorView color) {
+        focusRingColor.declare(color);
+        return self();
+    }
+
+    @Override
+    protected StyleSource explainStyleFallback(StyleKey<?> key, WidgetState state) {
+        if (StyleKeys.FOCUS_RING_COLOR.equals(key)) {
+            ColorView accent = styleValue(StyleKeys.ACCENT_COLOR, state, null);
+            if (accent != null) {
+                return new StyleSource("Accent", this, null, new MutableColor(accent.r(), accent.g(), accent.b(), FOCUS_RING_ALPHA));
+            }
+            return new StyleSource("Default", this, null, DEFAULT_FOCUS_RING);
+        }
+        return super.explainStyleFallback(key, state);
     }
 
     /**
@@ -827,6 +896,15 @@ public abstract class ButtonBase<T extends ButtonBase<T>> extends SurfaceWidget<
         renderStateBackground(draw);
     }
 
+    /** Цвет заливки для TemplateBinding с учётом локального оформления состояния. */
+    final ColorView templateBackground() {
+        WidgetState state = styleState();
+        if (state.contains(WidgetState.DISABLED)) return background();
+        MutableColor fill = state.contains(WidgetState.PRESSED) ? pressedBackground
+                : state.contains(WidgetState.HOVERED) ? hoverBackground : null;
+        return fill != null && fill.a() > 0 ? fill : background();
+    }
+
     /**
      * Рисует явный per-state фон поверх базового surface-рендера.
      *
@@ -838,14 +916,14 @@ public abstract class ButtonBase<T extends ButtonBase<T>> extends SurfaceWidget<
      * @param draw область рисования кнопки
      */
     protected void renderStateBackground(DrawScope draw) {
-        if (!enabled() || !backgroundVisible()) return;
+        if (!backgroundVisible() || (previewState == null ? !enabled() : previewState.contains(WidgetState.DISABLED))) return;
         MutableColor fill = null;
         TextureLayer texture = null;
         ShaderHandle shader = null;
-        if (pressed) {
+        if (previewState == null ? pressed : previewState.contains(WidgetState.PRESSED)) {
             fill = pressedBackground;
             texture = pressedTexture;
-        } else if (hovered()) {
+        } else if (previewState == null ? hovered() : previewState.contains(WidgetState.HOVERED)) {
             fill = hoverBackground;
             texture = hoverTexture;
             shader = hoverShader;
@@ -880,7 +958,8 @@ public abstract class ButtonBase<T extends ButtonBase<T>> extends SurfaceWidget<
      * @param draw draw scope виджета
      */
     protected void renderFocusRing(DrawScope draw) {
-        if (draw == null || !focused || !focusRingVisible) return;
+        if (draw == null || !focusRingVisible) return;
+        if (previewState == null ? !focused : !previewState.contains(WidgetState.FOCUSED)) return;
         if (focusRingColor.value.a() <= 0.0f) return;
         float x = layoutBounds().x();
         float y = layoutBounds().y();
@@ -912,7 +991,7 @@ public abstract class ButtonBase<T extends ButtonBase<T>> extends SurfaceWidget<
         WidgetState state = styleState();
         if (focusRingVisible) {
             ColorView ring = styleValue(StyleKeys.FOCUS_RING_COLOR, state, null);
-            if (ring == null) focusRingColor.resolve(styleValue(StyleKeys.ACCENT_COLOR, state, null), 0.30f);
+            if (ring == null) focusRingColor.resolve(styleValue(StyleKeys.ACCENT_COLOR, state, null), FOCUS_RING_ALPHA);
             else focusRingColor.resolve(ring);
         }
         ColorView themedText = styleValue(StyleKeys.TEXT_COLOR, state, DEFAULT_TEXT_COLOR);
@@ -929,8 +1008,23 @@ public abstract class ButtonBase<T extends ButtonBase<T>> extends SurfaceWidget<
         }
     }
 
+    /** Принудительное состояние участвует только в выборе оформления. */
+    protected final void previewState(WidgetState state, java.util.List<WidgetState> allowed) {
+        if (state == previewState) return;
+        if (state != null && !allowed.contains(state)) {
+            throw new IllegalArgumentException("Unsupported " + styleType() + " state " + state);
+        }
+        previewState = state;
+        invalidateStyleState();
+    }
+
+    protected final boolean previewingState() {
+        return previewState != null;
+    }
+
     @Override
     protected WidgetState styleState() {
+        if (previewState != null) return previewState;
         WidgetState state = super.styleState();
         if (focused) state = state.and(WidgetState.FOCUSED);
         if (pressed()) state = state.and(WidgetState.PRESSED);

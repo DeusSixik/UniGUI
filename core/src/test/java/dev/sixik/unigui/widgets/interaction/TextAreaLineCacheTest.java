@@ -29,6 +29,18 @@ class TextAreaLineCacheTest {
     private static final float HEIGHT = 200.0f;
 
     @Test
+    void singleLineFieldRespectsCustomBackendWidths() {
+        var backend = new VariableWidthBackend();
+        var field = new TextField("Wi😀щ");
+        field.measure(new LayoutContext(WIDTH, HEIGHT));
+        field.arrange(new MutableRect(0, 0, WIDTH, HEIGHT));
+        field.render(new DefaultRenderContext(new DrawList()).backend(backend));
+        for (int i : new int[]{0, 1, 2, 4, 5}) {
+            assertEquals(backend.measureTextWidth(field.text().substring(0, i)), field.prefixWidth(i), EPSILON);
+        }
+    }
+
+    @Test
     void prefixWidths_matchLegacySubstringMeasurement() {
         TextArea area = new TextArea("ab\tc\n\nlonger line " + new String(Character.toChars(0x1F600)) + "!\nx");
         DefaultRenderContext context = render(area);

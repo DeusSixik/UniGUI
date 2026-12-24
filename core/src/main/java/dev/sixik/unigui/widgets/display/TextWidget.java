@@ -15,6 +15,7 @@ import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.impl.text.TextEngine;
 import dev.sixik.unigui.impl.widget.TextStyle;
 import dev.sixik.unigui.widgets.containers.SurfaceWidget;
+import dev.sixik.unigui.api.style.StylePart;
 import dev.sixik.unigui.api.style.StyleKey;
 import dev.sixik.unigui.api.style.StyleKeys;
 import dev.sixik.unigui.api.style.WidgetState;
@@ -51,7 +52,21 @@ import java.util.Objects;
         code = "<key:text.widget.example.basic.code>",
         order = 10)
 @XamlWidget("TextWidget")
-public class TextWidget extends SurfaceWidget<TextWidget> {
+public class TextWidget extends SurfaceWidget<TextWidget> implements FontTarget, StylePart.Preview {
+    private WidgetState previewState;
+
+    @Override
+    public void previewStyleState(WidgetState state) {
+        if (previewState == state) return;
+        previewState = state;
+        invalidateStyleState();
+    }
+
+    @Override
+    protected WidgetState styleState() {
+        return previewState == null ? super.styleState() : previewState;
+    }
+
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.TEXT_WIDGET;
 
     private final TextStyle textStyle = new TextStyle();
@@ -61,6 +76,7 @@ public class TextWidget extends SurfaceWidget<TextWidget> {
     private Float declaredSize;
     private FontFace declaredFont;
     private String text = "";
+    private RichText sourceText = RichText.EMPTY;
     private RichText richText = RichText.EMPTY;
     private RichText preparedText = RichText.EMPTY;
     private boolean wrap = true;
@@ -163,7 +179,8 @@ public class TextWidget extends SurfaceWidget<TextWidget> {
             summary = "<key:text.widget.method.text.summary>")
     public TextWidget text(String text) {
         String normalized = normalize(text);
-        RichText normalizedRichText = withDeclaredFont(RichText.resolve(normalized));
+        sourceText = RichText.resolve(normalized);
+        RichText normalizedRichText = withDeclaredFont(sourceText);
         if (this.text.equals(normalized) && Objects.equals(this.richText, normalizedRichText)) return this;
         this.text = normalized;
         this.richText = normalizedRichText;
@@ -177,11 +194,17 @@ public class TextWidget extends SurfaceWidget<TextWidget> {
         return richText;
     }
 
+    /** Исходные фрагменты до подстановки шрифта и размера виджета. */
+    public RichText sourceText() {
+        return sourceText;
+    }
+
     @WikiMethod(
             title = "<key:text.widget.method.rich_text.title>",
             summary = "<key:text.widget.method.rich_text.summary>")
     public TextWidget richText(RichText richText) {
-        RichText normalized = withDeclaredFont(richText == null ? RichText.EMPTY : richText);
+        sourceText = richText == null ? RichText.EMPTY : richText;
+        RichText normalized = withDeclaredFont(sourceText);
         if (Objects.equals(this.richText, normalized)) return this;
         this.richText = normalized;
         this.text = normalized.plainText();
@@ -203,6 +226,26 @@ public class TextWidget extends SurfaceWidget<TextWidget> {
         return setSize(pixelSize, changed);
     }
 
+    @Override
+    public FontFace fontFace() {
+        return declaredFont;
+    }
+
+    @Override
+    public void styleFontResolver(java.util.function.Function<String, FontFace> resolver) {
+        textStyle.fontResolver(resolver);
+        invalidateSurfaceStyle();
+        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
+    }
+
+    @Override
+    public void fontFace(FontFace face) {
+        if (declaredFont == face) return;
+        declaredFont = face;
+        invalidateSurfaceStyle();
+        restyle(withDeclaredFont(sourceText));
+    }
+
     /** Размер экземпляра без временных значений темы и состояний. */
     public float fontSize() {
         return declaredSize == null ? TextRun.DEFAULT_PIXEL_SIZE : declaredSize;
@@ -218,12 +261,14 @@ public class TextWidget extends SurfaceWidget<TextWidget> {
         if (!fontChanged && declaredSize != null && declaredSize == size) return this;
         declaredSize = size;
         invalidateSurfaceStyle();
-        return restyle((fontChanged ? richText.withFont(declaredFont) : richText).withTextStyle(size, null, null));
+        return restyle(withDeclaredFont(sourceText));
     }
 
     private RichText withDeclaredFont(RichText source) {
-        if (declaredFont != null) source = source.withFont(declaredFont);
-        return declaredSize == null ? source : source.withTextStyle(declaredSize, null, null);
+        if (declaredFont != null) {
+            source = source.mapTextRuns(run -> run.font() == null ? run.withFont(declaredFont) : run);
+        }
+        return declaredSize == null ? source : source.inheritTextStyle(declaredSize, null, null);
     }
 
     private TextWidget restyle(RichText styled) {
@@ -244,7 +289,8 @@ public class TextWidget extends SurfaceWidget<TextWidget> {
             title = "<key:text.widget.method.text_brush.title>",
             summary = "<key:text.widget.method.text_brush.summary>")
     public TextWidget textBrush(TextBrush brush) {
-        return restyle(richText.withBrush(brush));
+        sourceText = sourceText.withBrush(brush);
+        return restyle(withDeclaredFont(sourceText));
     }
 
     /**
@@ -423,6 +469,7 @@ public class TextWidget extends SurfaceWidget<TextWidget> {
 
     @Override
     protected <S> S instanceStyleValue(StyleKey<S> key, WidgetState state) {
+        if (key.equals(StyleKeys.TEXT_FONT) && declaredFont != null) return key.type().cast(declaredFont.id());
         if (key.equals(StyleKeys.TEXT_COLOR) && colorDeclared) return key.type().cast(color);
         if (key.equals(StyleKeys.TEXT_SIZE)) return key.type().cast(declaredSize);
         return super.instanceStyleValue(key, state);
@@ -437,7 +484,7 @@ public class TextWidget extends SurfaceWidget<TextWidget> {
                 clearWrapCache();
             }
         }
-        if (preparedText == null) preparedText = textStyle.apply(richText);
+        if (preparedText == null) preparedText = textStyle.apply(sourceText);
     }
 
     /** Текст, который используют измерение, перенос строк и отрисовка. */

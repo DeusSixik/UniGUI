@@ -2,6 +2,9 @@ package dev.sixik.unigui.xaml.load;
 
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.xaml.UiValue;
+import dev.sixik.unigui.xaml.UiNode;
+import dev.sixik.unigui.xaml.UiContent;
+import dev.sixik.unigui.xaml.XamlNamespaces;
 
 import java.util.*;
 
@@ -18,6 +21,32 @@ import java.util.*;
  */
 public final class XamlSources {
     private static final Map<Widget, Map<String, UiValue>> SOURCES = Collections.synchronizedMap(new WeakHashMap<>());
+
+    // Snapshotter сохраняет корень Screen как виджет. При слиянии побеждает словарь самого виджета.
+    static void recordResources(Widget widget, UiNode owner) {
+        var entries = new LinkedHashMap<String, UiContent>();
+        for (var property : owner.properties()) {
+            if (!property.name().local().equals("Resources") || !(property.value() instanceof UiValue.Elements items)) continue;
+            for (var item : items.content()) {
+                if (item instanceof UiNode entry && XamlNamespaces.isLanguage(entry.type().namespace())) {
+                    entries.put(resourceKey(entry), entry.copy());
+                }
+            }
+        }
+        if (entries.isEmpty()) return;
+        if (find(widget, "Resources").orElse(null) instanceof UiValue.Elements local) {
+            for (var item : local.content()) if (item instanceof UiNode entry) entries.put(resourceKey(entry), entry);
+        }
+        record(widget, "Resources", new UiValue.Elements(List.copyOf(entries.values())));
+    }
+
+    private static String resourceKey(UiNode entry) {
+        for (var property : entry.properties()) {
+            if (property.name().local().equals("Key") && XamlNamespaces.isLanguage(property.name().namespace())
+                    && property.value() instanceof UiValue.Literal key) return key.text().trim();
+        }
+        throw new IllegalArgumentException("Missing x:Key");
+    }
 
     private XamlSources() {
     }
@@ -71,7 +100,7 @@ public final class XamlSources {
     static boolean worthKeeping(UiValue value, boolean readable) {
         if (value instanceof UiValue.Extension extension) {
             String name = extension.name().local();
-            return name.equals("Binding") || name.equals("Command");
+            return name.equals("Binding") || name.equals("Command") || name.equals("StaticResource");
         }
         return value instanceof UiValue.Literal && !readable;
     }

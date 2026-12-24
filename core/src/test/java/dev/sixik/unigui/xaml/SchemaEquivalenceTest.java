@@ -28,18 +28,47 @@ final class SchemaEquivalenceTest {
      * Атрибуты, которых не было в прежнем реестре из-за неполной ручной регистрации; список проверен вручную.
      */
     private static final Set<String> NEWLY_EXPOSED = Set.of(
+            "NumberField.textColor", "PasswordField.textColor", "SearchField.textColor", "TextArea.textColor",
+            "TextField.textColor", "TextInput.textColor", "TimeSpanField.textColor", "CodeEditor.textColor", "XmlCodeEditor.textColor",
+            "Label.font", "Text.font", "TextBlock.font", "TextWidget.font",
+            "TextArea.font", "TextInput.font", "TextField.font", "SearchField.font", "PasswordField.font",
+            "NumberField.font", "TimeSpanField.font", "CodeEditor.font", "XmlCodeEditor.font",
+            "Button.font", "Button.fontSize", "Checkbox.font", "Checkbox.fontSize",
+            "IconButton.font", "IconButton.fontSize", "RadioButton.font", "RadioButton.fontSize",
+            "ToggleButton.font", "ToggleButton.fontSize", "ToggleSwitch.font", "ToggleSwitch.fontSize",
+            "ToggleToolButton.font", "ToggleToolButton.fontSize", "ToolButton.font", "ToolButton.fontSize",
+            "ComboBox.arrowColor", "ComboBox.headerBackground", "ComboBox.headerTextColor",
+            "ComboBox.optionBackground", "ComboBox.optionTextColor", "ComboBox.popupBackground",
+            "TreeView.disabledTextColor", "TreeView.expanderColor", "TreeView.expanderShape",
+            "TreeView.rowHoverColor", "TreeView.rowIconColor", "TreeView.rowRadius", "TreeView.rowSelectedColor",
+            "TreeView.rowTextColor", "TreeView.selectedTextColor",
+            "Button.focusRingColor", "Checkbox.focusRingColor", "Checkbox.markShape", "ToggleButton.focusRingColor",
             "Button.focusRingVisible", "Button.hoverShader",
             "Checkbox.focusRingVisible", "Checkbox.hoverShader",
             "ToggleButton.focusRingVisible", "ToggleButton.hoverShader",
             "ProgressBar.orientation", "Slider.orientation",
+            "ProgressBar.trackThickness",
+            "Slider.trackThickness", "Slider.thumbThickness", "Slider.thumbRadius", "Slider..Template", "Button..Template",
             "LoadingIndicator.accentColor", "LoadingIndicator.trackColor", "LoadingIndicator.secondaryColor",
             "Spinner.accentColor", "Spinner.trackColor", "Spinner.secondaryColor",
             "CodeEditor.overlayScrollBars", "TextArea.overlayScrollBars", "XmlCodeEditor.overlayScrollBars",
             "ScrollView.overlayInset", "ScrollView.overlayScrollBars", "ScrollView.scrollbarSize",
             "ScrollView.tickCulling",
             // Список с шаблоном строки (этап шаблонов): данные приходят привязкой, строка описывается ItemTemplate.
+            "VirtualListView.rowBackground", "VirtualListView.rowFocusColor", "VirtualListView.selectionColor",
+            "VirtualTableView.alternateRowBackground", "VirtualTableView.cellBackground",
+            "VirtualTableView.cellFocusColor", "VirtualTableView.cellTextColor", "VirtualTableView.headerBackground",
+            "VirtualTableView.headerHoverColor", "VirtualTableView.headerTextColor", "VirtualTableView.rowBackground",
+            "VirtualTableView.rowHoverColor", "VirtualTableView.selectionColor", "VirtualTableView.sortIndicatorColor",
+            "VirtualTableView.sortIndicatorShape",
             "VirtualListView.items", "VirtualListView..ItemTemplate",
             // Редактор кода, этап 2: автоотступ по Enter и автозакрытие пар.
+            "CodeEditor.gutterColor", "CodeEditor.lineNumberColor", "CodeEditor.selectionColor",
+            "CodeEditor.caretColor", "CodeEditor.completionBackground", "CodeEditor.popupSelectionColor",
+            "CodeEditor.completionTextColor", "CodeEditor.completionDetailColor", "CodeEditor.completionMatchColor",
+            "XmlCodeEditor.gutterColor", "XmlCodeEditor.lineNumberColor", "XmlCodeEditor.selectionColor",
+            "XmlCodeEditor.caretColor", "XmlCodeEditor.completionBackground", "XmlCodeEditor.popupSelectionColor",
+            "XmlCodeEditor.completionTextColor", "XmlCodeEditor.completionDetailColor", "XmlCodeEditor.completionMatchColor",
             "CodeEditor.autoIndent", "CodeEditor.autoClosePairs",
             "XmlCodeEditor.autoIndent", "XmlCodeEditor.autoClosePairs",
             // Этап 3: язык из реестра и автопроверка с задержкой.
@@ -160,7 +189,7 @@ final class SchemaEquivalenceTest {
     /**
      * Типы, добавленные после прежнего реестра: в нём их нет, сверять не с чем.
      */
-    private static final Set<String> NEW_TYPES = Set.of("RenderToTexture", "Scene3D", "Block", "Item", "Entity",
+    private static final Set<String> NEW_TYPES = Set.of("NodeGraph", "RenderToTexture", "Scene3D", "Block", "Item", "Entity",
             "Structure", "SplitPanel", "RichTextView", "ScrollBar", "Outline");
 
     /**
@@ -271,10 +300,13 @@ final class SchemaEquivalenceTest {
     @Test
     void onlyReviewedAttributesAreNew() {
         Set<String> added = new TreeSet<>();
+        Schema builtIns = Schema.builtIns();
         for (Map.Entry<String, Type> type : LEGACY.entrySet()) {
             Set<String> before = names(type.getValue().lines.keySet());
             for (String name : names(CURRENT.get(type.getKey()).lines.keySet())) {
                 String bare = name.replaceFirst("^@", "");
+                if (Set.of("backgroundGradient", "shadow", "glow").contains(bare)
+                        && builtIns.type(type.getKey()).map(info -> SurfaceWidget.class.isAssignableFrom(info.javaType())).orElse(false)) continue;
                 if (Set.of("backgroundShaderUniforms", "backgroundShaderOptions", "overlayTextures").contains(bare)
                         && REMOVED.contains(type.getKey() + ".@boxVisualEnabled")
                         && !Set.of("Slider", "ProgressBar", "LoadingIndicator", "Spinner").contains(type.getKey())) continue;

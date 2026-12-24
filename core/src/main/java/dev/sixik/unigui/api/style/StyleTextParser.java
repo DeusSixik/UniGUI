@@ -65,6 +65,7 @@ public final class StyleTextParser {
         return switch (property) {
             case "background" -> StyleIds.Key.BACKGROUND_COLOR;
             case "border" -> StyleIds.Key.BORDER_COLOR;
+            case "font" -> StyleIds.Key.TEXT_FONT;
             case "color" -> StyleIds.Key.TEXT_COLOR;
             default -> property;
         };

@@ -5,6 +5,12 @@ import dev.sixik.unigui.api.animation.Easing;
 import dev.sixik.unigui.api.animation.TransitionSpec;
 import dev.sixik.unigui.api.docs.AiDoc;
 import dev.sixik.unigui.xaml.UiDiagnostic;
+import dev.sixik.unigui.xaml.UiValue;
+import dev.sixik.unigui.xaml.XamlNamespaces;
+import dev.sixik.unigui.xaml.load.ResourceScope;
+import dev.sixik.unigui.xaml.UiDocument;
+import dev.sixik.unigui.xaml.load.ButtonTemplate;
+import dev.sixik.unigui.xaml.load.SliderTemplate;
 import dev.sixik.unigui.xaml.UiNode;
 import dev.sixik.unigui.xaml.UiParseException;
 import dev.sixik.unigui.xaml.format.XamlFormat;
@@ -90,9 +96,33 @@ public final class StylePackXml {
         }
 
         StylePack pack = StylePack.create(root.attributeText("id", "style-pack"));
+        try {
+            pack.updateResources(ResourceScope.EMPTY.withResources(root));
+        } catch (XamlLoadException problem) {
+            diagnostics.addAll(problem.diagnostics());
+        }
         for (UiNode child : root.children()) {
             switch (child.type().local()) {
                 case "Style" -> parseStyle(pack, child, effectiveRegistry, diagnostics);
+                case "ControlTemplate" -> {
+                    try {
+                        String owner = child.attributeText("Target", "");
+                        if (!owner.equals("Slider") && !owner.equals("Button")) {
+                            diagnostics.add(diagnostic(child, "Unknown ControlTemplate Target '" + owner + "'."));
+                        } else if (owner.equals("Slider") ? pack.sliderTemplate() != null : pack.buttonTemplate() != null) {
+                            diagnostics.add(diagnostic(child, "Duplicate " + owner + " ControlTemplate."));
+                        } else {
+                            // Шаблон экспортируется отдельно от корня, на котором мог быть объявлен x:Key.
+                            root.namespaces().forEach((prefix, uri) -> {
+                                if (!child.namespaces().containsKey(prefix)) child.declareNamespace(prefix, uri);
+                            });
+                            if (owner.equals("Button")) pack.buttonTemplate(ButtonTemplate.compile(child, pack.resources()));
+                            else pack.sliderTemplate(SliderTemplate.compile(child, pack.resources()));
+                        }
+                    } catch (XamlLoadException failure) {
+                        diagnostics.addAll(failure.diagnostics());
+                    }
+                }
                 case "Binding" -> parseBinding(pack, child, diagnostics);
                 case "Animation" -> parseAnimation(pack, child, diagnostics);
                 default ->
@@ -102,10 +132,18 @@ public final class StylePackXml {
         return new StylePackResult(pack, diagnostics);
     }
 
+    /** Добавляет имя исходного файла к диагностике пакета, сохраняя строку и столбец ошибки. */
+    public static StylePackResult parseEditor(String xml, StyleKeyRegistry registry, String source) {
+        StylePackResult result = parseEditor(xml, registry);
+        if (source == null || source.isBlank() || result.valid()) return result;
+        return new StylePackResult(result.pack(), result.diagnostics().stream()
+                .map(error -> new UiDiagnostic(source + ": " + error.message(), error.location())).toList());
+    }
+
     /**
      * Parses a single XML {@code <Style>} element using the built-in property registry.
      *
-     * <p>Returns only declarative {@link Style} values: {@code <Setter>} and {@code <State>}.
+     * <p>Returns declarative {@link Style} values from {@code <Setter>}, {@code <State>} and {@code <Part>}.
      * Attributes such as {@code id}, {@code target}, {@code class}, {@code widgetId},
      * {@code renderer}, and child {@code <Event>} elements belong to {@link StyleDefinition} and are
      * not retained here. For the full pack format, use {@link StylePack#from(String)}.</p>
@@ -133,7 +171,7 @@ public final class StylePackXml {
             throw new XamlLoadException(diagnostics);
         }
 
-        Style style = parseStyleValues(root, effectiveRegistry, diagnostics, null);
+        Style style = parseStyleValues(root, effectiveRegistry, diagnostics, null, ResourceScope.EMPTY.withResources(root));
         if (!diagnostics.isEmpty()) {
             throw new XamlLoadException(diagnostics);
         }
@@ -155,11 +193,26 @@ public final class StylePackXml {
         StylePack source = pack == null ? StylePack.create("style-pack") : pack;
         StringBuilder xml = new StringBuilder();
         xml.append("<StylePack id=\"").append(escape(source.id())).append("\">\n");
+        if (!source.resources().declarations().isEmpty()) {
+            xml.append("    <StylePack.Resources xmlns:x=\"").append(XamlNamespaces.LANGUAGE).append("\">\n");
+            source.resources().declarations().forEach((key, declaration) ->
+                    xml.append("        <x:").append(declaration.type()).append(" x:Key=\"").append(escape(key))
+                            .append("\">").append(escape(declaration.text())).append("</x:").append(declaration.type()).append(">\n"));
+            xml.append("    </StylePack.Resources>\n");
+        }
         for (StyleAnimationDefinition animation : source.animations().values()) {
             writeAnimation(xml, animation, 1);
         }
 
         Map<String, List<String>> targetsByStyle = targetsByStyle(source);
+        if (source.buttonTemplate() != null) {
+            String template = XamlFormat.INSTANCE.write(UiDocument.of(source.buttonTemplate().declaration()));
+            xml.append(template.indent(4));
+        }
+        if (source.sliderTemplate() != null) {
+            String template = XamlFormat.INSTANCE.write(UiDocument.of(source.sliderTemplate().declaration()));
+            xml.append(template.indent(4));
+        }
         for (StyleDefinition definition : source.styles().values()) {
             writeStyle(xml, definition, targetsByStyle.getOrDefault(definition.id(), List.of()), 1, registry);
         }
@@ -187,7 +240,7 @@ public final class StylePackXml {
         }
 
         Map<String, String> events = new LinkedHashMap<>();
-        MutableStyle style = parseStyleValues(element, registry, diagnostics, events);
+        MutableStyle style = parseStyleValues(element, registry, diagnostics, events, pack.resources());
 
         String renderer = element.attributeText("renderer", "").trim();
         String target = element.attributeText("target", "").trim();
@@ -210,12 +263,13 @@ public final class StylePackXml {
     private static MutableStyle parseStyleValues(UiNode element,
                                                  StyleKeyRegistry registry,
                                                  List<UiDiagnostic> diagnostics,
-                                                 Map<String, String> events) {
+                                                 Map<String, String> events, ResourceScope scope) {
         MutableStyle style = new MutableStyle();
         for (UiNode child : element.children()) {
             switch (child.type().local()) {
-                case "Setter" -> parseSetter(style, WidgetState.NORMAL, child, registry, diagnostics);
-                case "State" -> parseState(style, child, registry, diagnostics);
+                case "Setter" -> parseSetter(style, WidgetState.NORMAL, child, registry, diagnostics, null, scope);
+                case "State" -> parseState(style, child, registry, diagnostics, null, scope);
+                case "Part" -> parsePart(style, element.attributeText("target", "").trim(), child, registry, diagnostics, scope);
                 case "Event" -> {
                     if (events != null) {
                         parseEvent(events, child, diagnostics);
@@ -225,6 +279,28 @@ public final class StylePackXml {
             }
         }
         return style;
+    }
+
+    private static void parsePart(MutableStyle style, String target, UiNode element,
+                                  StyleKeyRegistry registry, List<UiDiagnostic> diagnostics, ResourceScope scope) {
+        String name = element.attributeText("name", "").trim();
+        if (target.isEmpty()) {
+            diagnostics.add(diagnostic(element, "Part '" + name + "' requires a Style target."));
+            return;
+        }
+        StylePart part = registry.parts(target).stream().filter(p -> p.name().equals(name)).findFirst().orElse(null);
+        if (part == null) {
+            diagnostics.add(diagnostic(element, "Unknown part '" + name + "' on " + target + "."));
+            return;
+        }
+        for (UiNode child : element.children()) {
+            switch (child.type().local()) {
+                case "Setter" -> parseSetter(style, WidgetState.NORMAL, child, registry, diagnostics, part, scope);
+                case "State" -> parseState(style, child, registry, diagnostics, part, scope);
+                default -> diagnostics.add(diagnostic(child, "Unknown " + target + "." + name
+                        + " child <" + child.type().local() + ">."));
+            }
+        }
     }
 
     private static void parseBinding(StylePack pack, UiNode element, List<UiDiagnostic> diagnostics) {
@@ -244,18 +320,23 @@ public final class StylePackXml {
     private static void parseState(MutableStyle style,
                                    UiNode element,
                                    StyleKeyRegistry registry,
-                                   List<UiDiagnostic> diagnostics) {
+                                   List<UiDiagnostic> diagnostics, StylePart part, ResourceScope scope) {
         String name = element.attributeText("name", "").trim();
         WidgetState state;
         try {
             state = WidgetState.valueOf(name);
         } catch (IllegalArgumentException invalid) {
-            diagnostics.add(diagnostic(element, "Unknown widget state '" + name + "'."));
+            String owner = part == null ? "" : " on " + part.target() + "." + part.name();
+            diagnostics.add(diagnostic(element, "Unknown widget state '" + name + "'" + owner + "."));
+            return;
+        }
+        if (part != null && !part.states().contains(state)) {
+            diagnostics.add(diagnostic(element, "Unsupported state '" + name + "' on " + part.target() + "." + part.name()));
             return;
         }
         for (UiNode child : element.children()) {
             if (child.type().local().equals("Setter")) {
-                parseSetter(style, state, child, registry, diagnostics);
+                parseSetter(style, state, child, registry, diagnostics, part, scope);
             } else {
                 diagnostics.add(diagnostic(child, "Unknown State child <" + child.type().local() + ">."));
             }
@@ -266,27 +347,39 @@ public final class StylePackXml {
                                     WidgetState state,
                                     UiNode element,
                                     StyleKeyRegistry registry,
-                                    List<UiDiagnostic> diagnostics) {
+                                    List<UiDiagnostic> diagnostics, StylePart part, ResourceScope scope) {
         String property = element.attributeText("property", "").trim();
         String value = element.attributeText("value", "").trim();
+        String display = part == null ? property : part.target() + "." + part.name() + "." + property;
         if (property.isEmpty()) {
             diagnostics.add(diagnostic(element, "Setter requires non-empty property attribute."));
             return;
         }
         if (value.isEmpty()) {
-            diagnostics.add(diagnostic(element, "Setter '" + property + "' requires non-empty value attribute."));
+            diagnostics.add(diagnostic(element, "Setter '" + display + "' requires non-empty value attribute."));
             return;
         }
 
+        if (part != null) {
+            try {
+                property = part.property(property).key().id();
+            } catch (IllegalArgumentException unknown) {
+                diagnostics.add(diagnostic(element, unknown.getMessage()));
+                return;
+            }
+        }
         StylePropertyDescriptor<?> descriptor = registry.descriptor(property).orElse(null);
         if (descriptor == null) {
             diagnostics.add(diagnostic(element, "Unknown style property '" + property + "'."));
             return;
         }
         try {
-            putParsed(style, state, descriptor, value);
+            if (element.property("value").orElseThrow().value() instanceof UiValue.Extension use
+                    && use.name().local().equals("StaticResource")) {
+                style.bind(descriptor, state, use, scope);
+            } else putParsed(style, state, descriptor, value);
         } catch (RuntimeException exception) {
-            diagnostics.add(diagnostic(element, "Invalid value for style property '" + property + "': " + exception.getMessage()));
+            diagnostics.add(diagnostic(element, "Invalid value for style property '" + display + "': " + exception.getMessage()));
         }
     }
 
@@ -437,14 +530,15 @@ public final class StylePackXml {
             xml.append(" renderer=\"").append(escape(id)).append("\"");
         }
         xml.append(">\n");
-        writeSetters(xml, normal, WidgetState.NORMAL, level + 1, registry);
-        for (WidgetState state : WidgetState.values()) {
-            if (state == WidgetState.NORMAL) continue;
-            Map<StyleKey<?>, Object> stateValues = values.get(state);
-            if (stateValues == null || stateValues.isEmpty()) continue;
-            indent(xml, level + 1).append("<State name=\"").append(state.name()).append("\">\n");
-            writeSetters(xml, stateValues, state, level + 2, registry);
-            indent(xml, level + 1).append("</State>\n");
+        Collection<StylePart> parts = registry.parts(target);
+        writeValues(xml, definition.style(), values, level + 1, registry, parts, null);
+        for (StylePart part : parts) {
+            boolean used = part.states().stream().anyMatch(state -> part.properties().stream()
+                    .anyMatch(property -> values.getOrDefault(state, Map.of()).containsKey(property.key())));
+            if (!used) continue;
+            indent(xml, level + 1).append("<Part name=\"").append(escape(part.name())).append("\">\n");
+            writeValues(xml, definition.style(), values, level + 2, registry, parts, part);
+            indent(xml, level + 1).append("</Part>\n");
         }
         for (Map.Entry<String, String> event : definition.eventAnimations().entrySet()) {
             indent(xml, level + 1)
@@ -455,20 +549,46 @@ public final class StylePackXml {
         indent(xml, level).append("</Style>\n");
     }
 
-    private static void writeSetters(StringBuilder xml,
+    private static void writeValues(StringBuilder xml, Style style, Map<WidgetState, Map<StyleKey<?>, Object>> values,
+                                    int level, StyleKeyRegistry registry, Collection<StylePart> parts, StylePart part) {
+        for (WidgetState state : WidgetState.values()) {
+            Map<StyleKey<?>, Object> stateValues = values.get(state);
+            if (stateValues == null || stateValues.isEmpty()) continue;
+            var names = new TreeMap<StyleKey<?>, String>(Comparator.comparing(StyleKey::id));
+            if (part == null) {
+                // Обычные ключи и состояния, которые часть не поддерживает, сохраняем в исходной форме.
+                for (StyleKey<?> key : stateValues.keySet()) names.put(key, key.id());
+                for (StylePart candidate : parts) {
+                    if (!candidate.states().contains(state)) continue;
+                    for (var property : candidate.properties()) names.remove(property.key());
+                }
+            } else if (part.states().contains(state)) {
+                for (var property : part.properties()) {
+                    if (stateValues.containsKey(property.key())) names.put(property.key(), property.name());
+                }
+            }
+            if (state == WidgetState.NORMAL) names.remove(StyleKeys.RENDERER);
+            if (names.isEmpty()) continue;
+            boolean nested = state != WidgetState.NORMAL;
+            if (nested) indent(xml, level).append("<State name=\"").append(state.name()).append("\">\n");
+            writeSetters(xml, style, stateValues, names, state, nested ? level + 1 : level, registry);
+            if (nested) indent(xml, level).append("</State>\n");
+        }
+    }
+
+    private static void writeSetters(StringBuilder xml, Style style,
                                      Map<StyleKey<?>, Object> values,
+                                     Map<StyleKey<?>, String> names,
                                      WidgetState state,
                                      int level, StyleKeyRegistry registry) {
-        List<Map.Entry<StyleKey<?>, Object>> entries = new ArrayList<>(values.entrySet());
-        entries.sort(Comparator.comparing(entry -> entry.getKey().id()));
-        for (Map.Entry<StyleKey<?>, Object> entry : entries) {
-            if (state == WidgetState.NORMAL && StyleKeys.RENDERER.equals(entry.getKey())) continue;
+        for (Map.Entry<StyleKey<?>, String> entry : names.entrySet()) {
             StylePropertyDescriptor<?> descriptor = registry.descriptor(entry.getKey()).orElseThrow(() ->
                     new IllegalArgumentException("No XML codec for style property '" + entry.getKey().id()
                             + "' in state " + state));
-            String value = descriptor.format(entry.getValue());
+            String value = style instanceof MutableStyle mutable ? mutable.reference(entry.getKey(), state) : null;
+            if (value == null) value = descriptor.format(values.get(entry.getKey()));
             indent(xml, level)
-                    .append("<Setter property=\"").append(escape(entry.getKey().id()))
+                    .append("<Setter property=\"").append(escape(entry.getValue()))
                     .append("\" value=\"").append(escape(value))
                     .append("\" />\n");
         }

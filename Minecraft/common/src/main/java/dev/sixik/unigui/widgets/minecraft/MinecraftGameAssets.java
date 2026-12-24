@@ -35,6 +35,11 @@ import java.util.TreeMap;
  * блоки и живые сущности реестров.
  */
 public final class MinecraftGameAssets implements GameAssets {
+    @Override
+    public String translate(String key) {
+        return net.minecraft.network.chat.Component.translatable(key).getString();
+    }
+
     /** Наборы ресурсов, по которым собран список: после перезагрузки ресурсов это другие объекты. */
     private List<?> packs = List.of();
     private Map<String, Resource> textures = Map.of();

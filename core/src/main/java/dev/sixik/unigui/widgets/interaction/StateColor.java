@@ -12,8 +12,10 @@ import dev.sixik.unigui.impl.widget.WidgetBase;
 final class StateColor implements Runnable {
     final MutableColor value;
     private final WidgetBase owner;
-    private float r, g, b, a;
+    private final float r, g, b, a;
+    private MutableColor declared;
     private boolean resolving;
+    private int revision;
 
     StateColor(WidgetBase owner, float r, float g, float b, float a) {
         this.owner = owner;
@@ -27,10 +29,28 @@ final class StateColor implements Runnable {
     @Override
     public void run() {
         if (resolving) return;
-        r = value.r();
-        g = value.g();
-        b = value.b();
-        a = value.a();
+        declare(value);
+    }
+
+    /** Локальное объявление не меняется при применении цвета из темы. */
+    ColorView declared() {
+        return declared;
+    }
+
+    /** Изменения локального цвета для кэшей, которые рисуют его вне владельца. */
+    int revision() {
+        return revision;
+    }
+
+    void declare(ColorView color) {
+        revision++;
+        if (color == null) {
+            declared = null;
+        } else {
+            if (declared == null) declared = new MutableColor();
+            declared.set(color);
+            if (color != value) resolve(color);
+        }
         owner.invalidate(InvalidationFlags.VISUAL);
     }
 
@@ -41,7 +61,8 @@ final class StateColor implements Runnable {
     void resolve(ColorView color, float alpha) {
         resolving = true;
         try {
-            if (color == null) value.set(r, g, b, a);
+            if (color == null && declared != null) value.set(declared);
+            else if (color == null) value.set(r, g, b, a);
             else value.set(color.r(), color.g(), color.b(), alpha);
         } finally {
             resolving = false;

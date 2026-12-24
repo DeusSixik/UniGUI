@@ -3,10 +3,13 @@ package dev.sixik.unigui.demo;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableRect;
+import dev.sixik.unigui.api.render.DrawCommandType;
 import dev.sixik.unigui.api.render.DrawList;
 import dev.sixik.unigui.api.style.StyleKeys;
 import dev.sixik.unigui.api.style.WidgetState;
 import dev.sixik.unigui.demo.basic.main_demo.UniGuiDemo;
+import dev.sixik.unigui.demo.ui.minecraft.DestinyLikeStyles;
+import dev.sixik.unigui.widgets.interaction.Button;
 import dev.sixik.unigui.impl.core.DefaultUIContext;
 import dev.sixik.unigui.impl.render.DefaultRenderContext;
 import dev.sixik.unigui.widgets.containers.VBox;
@@ -14,9 +17,12 @@ import dev.sixik.unigui.widgets.interaction.Checkbox;
 import dev.sixik.unigui.widgets.interaction.RadioButton;
 import dev.sixik.unigui.widgets.navigation.TreeView;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -44,6 +50,30 @@ class UniGuiDemoStyleTest {
     private static void assertBlue(ColorView color, String description) {
         assertTrue(color.b() > color.r() && color.b() > color.g(),
                 description + " should use a blue accent, got " + rgb(color));
+    }
+
+    @ParameterizedTest
+    @ValueSource(floats = {1f, 1.25f, 1.75f, 2.25f})
+    void destinyActionKeepsItsCustomBorderAndLabelWhenReturningFromGallery(float scale) {
+        var context = new DefaultUIContext();
+        var button = new Button("Apply");
+        button.addStyleClass(DestinyLikeStyles.ACTION);
+        button.setUiContextInternal(context);
+        var list = new DrawList();
+        var draw = new DefaultRenderContext(list).pixelScale(scale);
+        for (var pack : List.of(DestinyLikeStyles.PACK, UniGuiDemo.PACK, DestinyLikeStyles.PACK)) {
+            context.theme(pack);
+            button.measureCached(new LayoutContext(100, 20, scale));
+            button.arrange(new MutableRect(0, 0, 100, 20));
+            list.clear();
+            button.renderCached(draw);
+            var commands = list.commands();
+            assertEquals(1, commands.stream().filter(c -> c.type() == DrawCommandType.TEXT).count());
+            boolean custom = commands.stream().anyMatch(c -> c.paint() != null && c.paint().isStroke()
+                    && Math.abs(c.paint().strokeWidth() - 0.16f) < 0.001f);
+            assertEquals(pack == DestinyLikeStyles.PACK, custom);
+            assertTrue(button.children().isEmpty());
+        }
     }
 
     @Test

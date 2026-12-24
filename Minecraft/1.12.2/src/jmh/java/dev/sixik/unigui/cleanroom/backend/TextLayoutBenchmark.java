@@ -34,7 +34,7 @@ public class TextLayoutBenchmark {
     private final float[] identity = {1, 0, 0, 1, 0, 0};
     private final Face sdfFace = new Face();
     private final Plain plainFace = new Plain();
-    @Param({"sdf", "vanilla", "vanillaCodes", "vanillaTracking"})
+    @Param({"sdf", "vanilla", "vanillaCodes", "vanillaTracking", "mixed"})
     public String mode;
     private DrawCommand command;
     private RichText text;
@@ -57,9 +57,13 @@ public class TextLayoutBenchmark {
     @Setup
     public void setup() {
         command = DrawCommand.text("x", new MutableRect(0, 0, 300, 20), Paint.fill(new MutableColor(1, 1, 1, 1)));
-        atlas = mode.equals("sdf") ? (f, codePoint) -> glyph : null;
+        atlas = mode.equals("sdf") || mode.equals("mixed") ? (f, codePoint) -> glyph : null;
         face = mode.equals("sdf") ? sdfFace : plainFace;
         text = switch (mode) {
+            case "mixed" -> RichText.ofSpans(java.util.List.of(
+                    new TextRun("Карта путешественника ", plainFace, 15, null, 0.04f),
+                    new TextRun("150", sdfFace, 21, null, 0.07f),
+                    new TextRun(" В корзину", plainFace, 14, null, 0.04f)));
             case "vanillaCodes" ->
                     RichText.of("\u00a7cThe quick \u00a7lbrown\u00a7r fox jumps over 13 lazy dogs", face, 9.0f);
             case "vanillaTracking" -> RichText.ofSpans(java.util.List.of(new TextRun(LINE, face, 9.0f, null, 0.5f)));

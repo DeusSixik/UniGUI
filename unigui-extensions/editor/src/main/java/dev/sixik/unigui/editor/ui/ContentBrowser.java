@@ -35,8 +35,11 @@ import dev.sixik.unigui.widgets.feedback.Tooltip;
 import dev.sixik.unigui.widgets.interaction.Slider;
 import dev.sixik.unigui.widgets.interaction.TextField;
 import dev.sixik.unigui.xaml.component.WidgetRoot;
+import dev.sixik.unigui.xaml.pack.AssetPack;
+import dev.sixik.unigui.xaml.pack.PackFonts;
 import dev.sixik.unigui.xaml.project.Project;
 import dev.sixik.unigui.xaml.schema.TypeInfo;
+import dev.sixik.unigui.impl.text.DefaultFontRegistry;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -110,6 +113,8 @@ final class ContentBrowser implements EditorPanel {
     private final java.util.Set<String> expanded = new java.util.HashSet<>(List.of(ContentTree.PROJECT, ContentTree.GAME));
     private final VBox problems = new VBox();
     private final TextField search = EditorStyles.searchField();
+    private final HBox fontImport = new HBox();
+    private final TextField fontPath = new TextField("");
     private final Label status = new Label("");
     /**
      * Все выбранные ячейки, вместе с главной.
@@ -199,6 +204,7 @@ final class ContentBrowser implements EditorPanel {
      * Папки видов ({@code screens/}, {@code components/}…) есть всегда.
      */
     private static boolean kindRoot(String key) {
+        if (PackFonts.FOLDER.equals(key)) return true;
         for (Project.Kind kind : Project.Kind.values()) if (kind.folder().equals(key)) return true;
         return false;
     }
@@ -341,6 +347,31 @@ final class ContentBrowser implements EditorPanel {
         problems.layout(style -> style.widthPercent(100.0f).flexShrink(0.0f));
         VBox right = new VBox();
         right.layout(style -> style.sizePercent(100.0f, 100.0f));
+        fontPath.id("content.font.path");
+        fontPath.placeholder("Paste a .ttf or .otf file path");
+        fontPath.layout(s -> s.width(10).minWidth(0).flexGrow(1));
+        fontPath.on(dev.sixik.unigui.api.event.KeyPressedEvent.TYPE, event -> {
+            if (event.keyCode() == KeyCodes.ENTER || event.keyCode() == KeyCodes.KEYPAD_ENTER) {
+                importFont();
+                event.cancel();
+            }
+        });
+        fontImport.spacing(4);
+        fontImport.layout(s -> s.widthPercent(100).flexShrink(0).padding(4));
+        fontImport.addChild(fontPath);
+        if (!java.awt.GraphicsEnvironment.isHeadless()) {
+            var browse = new ToolButton(EditorIcons.FOLDER, "Browse…", ToolButton.Variant.SOLID);
+            browse.id("content.font.browse");
+            browse.onClick(click -> browseFont(browse));
+            fontImport.addChild(browse);
+        }
+        var addFont = new ToolButton(EditorIcons.PLUS, "Import", ToolButton.Variant.SOLID);
+        addFont.id("content.font.import");
+        addFont.onClick(click -> importFont());
+        fontImport.addChild(addFont);
+        fontImport.applyQueuedMutations();
+        fontImport.visibility(Visibility.COLLAPSED);
+        right.addChild(fontImport);
         right.addChild(problems);
         right.addChild(files);
         right.applyQueuedMutations();
@@ -374,6 +405,58 @@ final class ContentBrowser implements EditorPanel {
         });
         refresh();
         return root;
+    }
+
+    /** Системное окно работает в потоке AWT, редактирование поля остаётся в потоке UniGUI. */
+    private void browseFont(ToolButton browse) {
+        var dispatcher = browse.uiContext().dispatcher();
+        browse.enabled(false);
+        java.awt.EventQueue.invokeLater(() -> {
+            try {
+                var dialog = new java.awt.FileDialog((java.awt.Frame) null, "Choose a font", java.awt.FileDialog.LOAD);
+                try {
+                    dialog.setFilenameFilter((dir, name) -> PackFonts.supported(name));
+                    dialog.setVisible(true);
+                    if (dialog.getFile() != null) {
+                        String chosen = Path.of(dialog.getDirectory(), dialog.getFile()).toString();
+                        dispatcher.execute(() -> fontPath.text(chosen));
+                    }
+                } finally {
+                    dialog.dispose();
+                }
+            } catch (RuntimeException | java.awt.AWTError error) {
+                dispatcher.execute(() -> fail("Cannot open the file picker. Paste the font path instead."));
+            } finally {
+                dispatcher.execute(() -> browse.enabled(true));
+            }
+        });
+    }
+
+    /** Файл копируется в проект. Абсолютный путь остаётся только в поле ввода. */
+    private void importFont() {
+        try {
+            String text = fontPath.text().trim();
+            if (text.length() >= 2 && text.startsWith("\"") && text.endsWith("\"")) text = text.substring(1, text.length() - 1);
+            Path path = Path.of(text);
+            if (!PackFonts.supported(text) || !Files.isRegularFile(path))
+                throw new IllegalArgumentException("Choose a .ttf or .otf file.");
+            String into = shownFolder.startsWith(PackFonts.FOLDER) ? shownFolder : PackFonts.FOLDER;
+            String target = into + path.getFileName();
+            if (project.has(target)) throw new IllegalArgumentException("Already in project: " + target);
+            if (Files.size(path) > AssetPack.MAX_ENTRY_BYTES) throw new IllegalArgumentException("Font exceeds the pack file limit.");
+            byte[] data = Files.readAllBytes(path);
+            try (var check = new DefaultFontRegistry()) {
+                check.register(target, data);
+            }
+            project.addResource(target, data);
+            fontPath.text("");
+            search.text("");
+            show(into);
+            select(target);
+            say("Imported " + target + ". Drag it onto a label, button or text field.");
+        } catch (IOException | IllegalArgumentException | SecurityException error) {
+            fail("Cannot import font. " + error.getMessage());
+        }
     }
 
     private Widget toolbar() {
@@ -558,6 +641,7 @@ final class ContentBrowser implements EditorPanel {
     }
 
     private void refreshFiles() {
+        fontImport.visibility(shownFolder.startsWith(PackFonts.FOLDER) ? Visibility.VISIBLE : Visibility.COLLAPSED);
         String query = search.text().trim().toLowerCase(Locale.ROOT);
         List<Cell> next = new java.util.ArrayList<>();
         if (query.isEmpty()) for (String key : tree.folders(shownFolder)) next.add(new Cell(key, null));
@@ -580,8 +664,10 @@ final class ContentBrowser implements EditorPanel {
         Project.Entry entry = item.file();
         if (entry == null) return assetCell(item);
         String file = entry.path();
-        boolean unsaved = entry.document() && (folder == null ? project.dirty(file) : project.unsaved(file));
-        Widget picture = item.asset() != null ? assets().preview(item.asset(), pictureSize())
+        boolean unsaved = (entry.document() || Project.isStylePack(file))
+                && (folder == null ? project.dirty(file) : project.unsaved(file));
+        boolean font = file.startsWith(PackFonts.FOLDER) && PackFonts.supported(file);
+        Widget picture = font ? fontSample(file) : item.asset() != null ? assets().preview(item.asset(), pictureSize())
                 : Picture.icon(iconOf(entry.kind()), colorOf(entry.kind()), listed() ? 0.9f : 0.62f);
         ContentTile tile = tile((unsaved ? "• " : "") + item.title(), picture,
                 file.equals(renaming) ? renameField(entry) : null, file);
@@ -594,13 +680,26 @@ final class ContentBrowser implements EditorPanel {
             if (!chosen.contains(file)) select(file);
             return menu(entry);
         });
-        java.util.function.Supplier<DragPayload> payload = item.asset() != null ? item.asset()::payload
+        java.util.function.Supplier<DragPayload> payload = font ? () -> DragPayload.of(file, DropActions.FONT_TYPE,
+                item.title(), file.substring(PackFonts.FOLDER.length())) : item.asset() != null ? item.asset()::payload
                 : entry.kind() == Project.Kind.COMPONENT ? () -> widgetType(file).map(type -> DragPayload.of(
                 type.name().local(), PalettePanel.PAYLOAD_TYPE, type.name().local(), type)).orElse(null)
                 : entry.kind() == Project.Kind.STRUCT ? () -> project.declaredStruct(file).map(name -> DragPayload.of(
                 name, TypePicker.PAYLOAD_TYPE, name, "struct:" + name)).orElse(null) : null;
         draggable(tile, movable(file, item.title(), payload));
         return tile;
+    }
+
+    private Widget fontSample(String file) {
+        try {
+            var label = new Label("Aa");
+            label.font(project.font(file.substring(PackFonts.FOLDER.length())), pictureSize() * 0.58f);
+            label.wrap(false);
+            label.color(EditorStyles.TEXT_PRIMARY);
+            return label;
+        } catch (IllegalArgumentException invalid) {
+            return Picture.icon(EditorIcons.forWidget("Text"), EditorStyles.ERROR_RED, 0.7f);
+        }
     }
 
     private Widget folderCell(String key) {
@@ -1191,6 +1290,19 @@ final class ContentBrowser implements EditorPanel {
         Project.Entry entry = entry(path);
         if (entry != null && entry.document()) {
             context.document(opened(path).orElseGet(() -> new ProjectDocument(project, path, folder, this::fail)));
+        } else if (entry != null && Project.isStylePack(path)) {
+            if (!DocumentModes.available(UiEditor.sessionOf(context)).contains(DocumentModes.Mode.STYLES)) {
+                var screen = project.entries().stream().filter(file -> file.kind() == Project.Kind.SCREEN
+                        || file.kind() == Project.Kind.COMPONENT).findFirst();
+                if (screen.isEmpty()) {
+                    fail("Create a screen or component to preview this style pack.");
+                    return;
+                }
+                open(screen.get().path());
+                choose(path);
+            }
+            context.require(DocumentModes.class).show(DocumentModes.Mode.STYLES);
+            context.require(StylePackPanel.class).open(path);
         }
         refreshFiles();
     }
@@ -1243,6 +1355,7 @@ final class ContentBrowser implements EditorPanel {
                 ContextMenus.Entry.of("Reusable widget", () -> create(Project.Kind.COMPONENT)),
                 ContextMenus.Entry.separator(),
                 ContextMenus.Entry.of("Struct", () -> create(Project.Kind.STRUCT)),
+                ContextMenus.Entry.of("Import font…", () -> show(PackFonts.FOLDER)),
                 ContextMenus.Entry.submenu("Shader Graph", shaderTargets(Project.Kind.SHADER.folder())));
     }
 
@@ -1286,7 +1399,7 @@ final class ContentBrowser implements EditorPanel {
         boolean many = chosen.size() > 1;
         String folder = entry.path().substring(0, entry.path().lastIndexOf('/') + 1);
         List<ContextMenus.Entry> entries = new java.util.ArrayList<>();
-        entries.add(ContextMenus.Entry.of("Open", document && !many, () -> open(entry.path())));
+        entries.add(ContextMenus.Entry.of("Open", (document || Project.isStylePack(entry.path())) && !many, () -> open(entry.path())));
         entries.add(ContextMenus.Entry.of("Edit styles", widget && !many, () -> {
             open(entry.path());
             context.service(DocumentModes.class).ifPresent(modes -> modes.show(DocumentModes.Mode.STYLES));
@@ -1486,9 +1599,23 @@ final class ContentBrowser implements EditorPanel {
         problems.applyQueuedMutations();
     }
 
-    /**
-     * Записывает весь проект: документы, ресурсы и паспорт.
-     */
+    boolean hasFolder() {
+        return folder != null;
+    }
+
+    boolean saveStylePack(String path) {
+        try {
+            project.save(folder, path);
+            say("Saved " + path);
+            refreshFiles();
+            return true;
+        } catch (IOException failure) {
+            fail("Cannot save " + path + ": " + failure.getMessage());
+            return false;
+        }
+    }
+
+    /** Записывает весь проект, включая документы, ресурсы и паспорт. */
     void saveAll() {
         if (folder == null) {
             fail("This project has no folder to save to.");

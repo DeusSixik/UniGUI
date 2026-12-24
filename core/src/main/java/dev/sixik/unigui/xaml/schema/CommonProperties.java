@@ -87,12 +87,10 @@ final class CommonProperties {
         List<PropertyInfo<WidgetBase, ?>> out = new ArrayList<>(64);
 
         // --- Состояние и стиль
-        add(out, "class", Converters.STRING, (widget, value) -> {
-                }, null, null, "Common", "",
-                "Optional style class alias preserved for editor/theme integration.");
-        add(out, "styleClass", Converters.STRING, (widget, value) -> {
-                }, null, null, "Common", "",
-                "Optional style class name preserved for editor/theme integration.");
+        add(out, "class", Converters.STRING, WidgetBase::styleClass, null, null, "Common", "",
+                "Space-separated StylePack classes applied to this widget.");
+        add(out, "styleClass", Converters.STRING, WidgetBase::styleClass, null, null, "Common", "",
+                "Alias for the space-separated StylePack classes.");
         add(out, "enabled", Converters.BOOLEAN, WidgetBase::enabled, WidgetBase::enabled, Boolean.class, "Behavior", "true",
                 "Whether the widget can receive user interaction.");
         add(out, "visible", Converters.BOOLEAN, WidgetBase::visible, WidgetBase::visible, Boolean.class, "Behavior", "true",

@@ -125,6 +125,10 @@ MenuBar.align
 MenuBar.class
 MenuBar.overflow
 MenuBar.styleClass
+NodeGraph.align
+NodeGraph.class
+NodeGraph.overflow
+NodeGraph.styleClass
 NotificationView.align
 NotificationView.class
 NotificationView.overflow

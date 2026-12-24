@@ -45,7 +45,7 @@ public final class DefaultUIContext implements UIContext {
     private final Map<Integer, ImplicitCapture> implicitCaptures = new HashMap<>();
     private UIScaleProvider scaleProvider;
     private Theme theme;
-    private long styleVersion;
+    private long styleVersionOffset;
     /**
      * Optional Tracy adapter for this debug session.
      */
@@ -247,14 +247,15 @@ public final class DefaultUIContext implements UIContext {
 
     @Override
     public long styleVersion() {
-        return styleVersion + theme.version();
+        return styleVersionOffset + theme.version();
     }
 
     public DefaultUIContext theme(Theme theme) {
         Theme normalized = theme == null ? Theme.EMPTY : theme;
         if (this.theme == normalized) return this;
+        // Счётчики двух тем независимы. Смена темы всегда даёт следующую версию контекста.
+        styleVersionOffset = styleVersion() + 1 - normalized.version();
         this.theme = normalized;
-        styleVersion++;
         return this;
     }
 

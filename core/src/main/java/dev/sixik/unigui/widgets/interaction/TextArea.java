@@ -10,6 +10,7 @@ import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.event.EventListener;
 import dev.sixik.unigui.api.input.*;
 import dev.sixik.unigui.api.layout.LayoutContext;
+import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.Paint;
@@ -577,9 +578,7 @@ public class TextArea extends EditableText<TextArea> {
         boolean showingPlaceholder = isShowingPlaceholder();
         draw.pushTextClip(viewportX, viewportY, viewportWidth, viewportHeight);
         try {
-            if ((focused || selectionKeptWithoutFocus) && hasSelection() && !showingPlaceholder) {
-                renderTextSelection(draw, viewportX, viewportY, viewportHeight, lineHeight);
-            }
+            if (!showingPlaceholder) paintSelection(draw, viewportX, viewportY, lineHeight);
             for (int row = firstVisibleRow(), last = lastVisibleRow(); row <= last; row++) {
                 int line = lineOfRow(row);
                 float lineY = viewportY + row * lineHeight - verticalScrollPixels;
@@ -591,7 +590,8 @@ public class TextArea extends EditableText<TextArea> {
                         textHeight,
                         showingPlaceholder);
             }
-            if (focused && caretVisible()) {
+            ColorView caret = visibleCaretColor();
+            if (caret != null) {
                 int caretLine = displayLineOf(cursorIndex());
                 int localCursor = Math.max(0, Math.min(lineLength(caretLine), cursorIndex() - lineStartOf(caretLine)));
                 float caretX = viewportX + prefixWidth(caretLine, localCursor) - horizontalScrollPixels;
@@ -600,7 +600,7 @@ public class TextArea extends EditableText<TextArea> {
                         caretY,
                         1.0f,
                         lineHeight,
-                        Paint.fill(caretColor()));
+                        Paint.fill(caret));
             }
         } finally {
             draw.popClip();
@@ -608,9 +608,23 @@ public class TextArea extends EditableText<TextArea> {
         renderTextScrollbars(draw, viewportX, viewportY, viewportWidth, viewportHeight, lineHeight);
     }
 
-    private void renderTextSelection(DrawScope draw, float viewportX, float viewportY, float viewportHeight, float lineHeight) {
-        int selectionStart = Math.min(selectionStart(), selectionEnd());
-        int selectionEnd = Math.max(selectionStart(), selectionEnd());
+    /** Возвращает цвет видимой каретки или null в скрытой фазе мигания. */
+    protected ColorView visibleCaretColor() {
+        return focused && caretVisible() ? caretColor() : null;
+    }
+
+    /** Рисует выделение внутри области текста до вывода самих символов. */
+    protected void paintSelection(DrawScope draw, float viewportX, float viewportY, float lineHeight) {
+        if ((focused || selectionKeptWithoutFocus) && hasSelection()) {
+            renderTextSelection(draw, viewportX, viewportY, lineHeight, selectionStart(), selectionEnd(), selectionColor());
+        }
+    }
+
+    /** Рисует указанный диапазон без изменения выделения в модели. */
+    protected final void renderTextSelection(DrawScope draw, float viewportX, float viewportY, float lineHeight,
+                                             int anchor, int focus, ColorView color) {
+        int selectionStart = Math.min(anchor, focus);
+        int selectionEnd = Math.max(anchor, focus);
         int lineCount = displayLineCount();
         int first = Math.max(firstVisibleRow(), rowOfLine(displayLineOf(selectionStart)));
         int last = Math.min(lastVisibleRow(), rowOfLine(displayLineOf(selectionEnd)));
@@ -644,7 +658,7 @@ public class TextArea extends EditableText<TextArea> {
                     lineY,
                     Math.max(1.0f, selectionEndX - selectionX),
                     lineHeight,
-                    Paint.fill(selectionColor()));
+                    Paint.fill(color));
         }
     }
 

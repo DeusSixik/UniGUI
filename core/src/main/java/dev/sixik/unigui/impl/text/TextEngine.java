@@ -111,12 +111,29 @@ public final class TextEngine {
             RichText text) {
         if (text == null || text.isEmpty()) return 0.0f;
         float longest = 0.0f;
-        for (String word : text.plainText().split("\\s+")) {
-            if (!word.isEmpty()) {
-                longest = Math.max(longest, measureLineWidth(word));
+        float word = 0;
+        boolean hasGlyph = false;
+        for (var span : text.spans()) {
+            if (span instanceof InlineContentSpan inline) {
+                word += inline.advance();
+                hasGlyph = true;
+            } else if (span instanceof TextRun run) {
+                for (int i = 0; i < run.text().length(); ) {
+                    int cp = run.text().codePointAt(i);
+                    i += Character.charCount(cp);
+                    if (Character.isWhitespace(cp)) {
+                        longest = Math.max(longest, word);
+                        word = 0;
+                        hasGlyph = false;
+                    } else {
+                        if (hasGlyph) word += run.trackingAdvance();
+                        word += textAdvance(run, cp, null);
+                        hasGlyph = true;
+                    }
+                }
             }
         }
-        return longest;
+        return Math.max(longest, word);
     }
 
     @WikiMethod(
@@ -190,7 +207,7 @@ public final class TextEngine {
                         current = 0.0f;
                         glyphsInLine = 0;
                     } else {
-                        if (glyphsInLine > 0) current += trackingAdvance(run);
+                        if (glyphsInLine > 0) current += run.trackingAdvance();
                         current += textAdvance(run, codePoint, defaultFace);
                         glyphsInLine++;
                     }
@@ -319,7 +336,7 @@ public final class TextEngine {
             return lines;
         }
 
-        String plain = text.plainText();
+        String plain = wrappingText(text);
         int paragraphStart = 0;
         while (paragraphStart <= plain.length()) {
             int paragraphEnd = nextLineBreak(plain, paragraphStart);
@@ -575,6 +592,7 @@ public final class TextEngine {
         // Baseline для InlineContentAlignment.BASELINE: берётся у ближайшего предыдущего текстового run'а,
         // а до первого run'а — у первого run'а текста.
         float baselineOffset = firstRunBaseline(spans, lineHeight, defaultFace, textVisualOffset);
+        boolean hasGlyph = false;
         try {
             for (int spanIndex = 0; spanIndex < spans.size(); spanIndex++) {
                 RichTextSpan span = spans.get(spanIndex);
@@ -590,6 +608,9 @@ public final class TextEngine {
                 }
 
                 if (span instanceof TextRun run) {
+                    if (run.text().isEmpty()) continue;
+                    if (hasGlyph && run.text().charAt(0) != '\n') cursorX += run.trackingAdvance();
+                    hasGlyph = !run.text().endsWith("\n");
                     float runOffset = Float.isFinite(textVisualOffset)
                             ? Math.max(0.0f, textVisualOffset)
                             : centeredRunOffset(run, lineHeight, defaultFace);
@@ -608,6 +629,7 @@ public final class TextEngine {
                             paint == null ? new Paint() : paint.copy());
                     inline.renderer().render(draw, context);
                     cursorX += inline.advance();
+                    hasGlyph = true;
                 }
             }
         } finally {
@@ -794,8 +816,25 @@ public final class TextEngine {
         return fallbackLineHeight(run.pixelSize()) * 0.8f;
     }
 
-    private static void appendParagraphLines(List<RichText> lines, RichText text) {
+    /** Пробелы и переводы строк внутри описания иконки не являются точками переноса. */
+    private static String wrappingText(RichText text) {
         String plain = text.plainText();
+        if (!text.hasInlineContent()) return plain;
+        StringBuilder masked = null;
+        int at = 0;
+        for (var span : text.spans()) {
+            int end = at + span.fallbackText().length();
+            if (span instanceof InlineContentSpan && !span.fallbackText().equals(InlineContentSpan.DEFAULT_FALLBACK_TEXT)) {
+                if (masked == null) masked = new StringBuilder(plain);
+                for (int i = at; i < end; i++) masked.setCharAt(i, '\uFFFC');
+            }
+            at = end;
+        }
+        return masked == null ? plain : masked.toString();
+    }
+
+    private static void appendParagraphLines(List<RichText> lines, RichText text) {
+        String plain = wrappingText(text);
         int paragraphStart = 0;
         while (paragraphStart <= plain.length()) {
             int paragraphEnd = nextLineBreak(plain, paragraphStart);
@@ -829,8 +868,9 @@ public final class TextEngine {
 
             while (index < end) {
                 int codePoint = plain.codePointAt(index);
-                int next = plain.offsetByCodePoints(index, 1);
                 lineWidth += widthCursor.advance(index, codePoint);
+                int next = widthCursor.span instanceof InlineContentSpan ? widthCursor.spanEnd
+                        : index + Character.charCount(codePoint);
                 if (Character.isWhitespace(codePoint)) {
                     lastBreakStart = index;
                 }
@@ -902,6 +942,20 @@ public final class TextEngine {
         return index;
     }
 
+    /** Записывает ширины префиксов однострочного текста по индексам UTF-16, включая пустой. */
+    public static void measurePrefixes(TextRun run, FontFace defaultFace, float[] widths) {
+        String text = run.text();
+        float width = 0;
+        widths[0] = 0;
+        for (int index = 0; index < text.length(); ) {
+            int codePoint = text.codePointAt(index);
+            if (index != 0) width += run.trackingAdvance();
+            width += textAdvance(run, codePoint, defaultFace);
+            widths[++index] = width;
+            if (Character.isSupplementaryCodePoint(codePoint)) widths[++index] = width;
+        }
+    }
+
     private static float measureRunWidth(TextRun run, FontFace defaultFace) {
         if (run == null || run.text().isEmpty()) return 0.0f;
         float width = 0.0f;
@@ -913,7 +967,7 @@ public final class TextEngine {
             if (codePoint == '\n' || codePoint == '\r') {
                 break;
             }
-            if (glyphs > 0) width += trackingAdvance(run);
+            if (glyphs > 0) width += run.trackingAdvance();
             width += textAdvance(run, codePoint, defaultFace);
             glyphs++;
         }
@@ -939,10 +993,6 @@ public final class TextEngine {
         return Float.isFinite(pixelSize) && pixelSize > 0.0f
                 ? pixelSize / TextRun.DEFAULT_PIXEL_SIZE
                 : 1.0f;
-    }
-
-    private static float trackingAdvance(TextRun run) {
-        return run == null ? 0.0f : Math.max(0.0f, run.tracking()) * run.pixelSize();
     }
 
     private static float positiveLineHeight(float value) {
@@ -996,7 +1046,7 @@ public final class TextEngine {
                 return inline.advance();
             }
             if (!(span instanceof TextRun run)) return 0.0f;
-            float width = lineGlyphCount > 0 ? trackingAdvance(run) : 0.0f;
+            float width = lineGlyphCount > 0 ? run.trackingAdvance() : 0.0f;
             width += textAdvance(run, codePoint, defaultFace);
             lineGlyphCount++;
             return width;

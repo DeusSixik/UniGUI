@@ -938,6 +938,11 @@ final class ShaderGraphPanel extends SessionPanel {
         private final Label watermark = new Label("SHADER GRAPH").textAlignment(Alignment.END);
         private NodePalette actions;
 
+        @Override
+        protected String styleType() {
+            return NodeGraph.STYLE_TYPE;
+        }
+
         ShaderCanvas() {
             watermark.richText(watermark.richText().withTextStyle(34.0f, null, null));
             watermark.color(MutableColor.rgba255(255, 255, 255, 18));

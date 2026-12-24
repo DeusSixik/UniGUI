@@ -31,6 +31,7 @@ public final class DocumentValidator {
     private static final Set<String> SCREEN_NAMES = Set.of("screen", "uiscreen", "xmlscreen");
 
     private final Schema schema;
+    private final ResourceScope rootResources;
     private final MarkupExtensionRegistry extensions;
     private final boolean strictAttributes;
     /**
@@ -55,6 +56,17 @@ public final class DocumentValidator {
      * @param strictAttributes {@code true} — неизвестный атрибут считается проблемой
      */
     public DocumentValidator(Schema schema, MarkupExtensionRegistry extensions, boolean strictAttributes) {
+        this(schema, extensions, strictAttributes, ResourceScope.EMPTY);
+    }
+
+    /** Использует те же внешние ресурсы и расширения, что и загрузчик документа. */
+    public DocumentValidator(Schema schema, LoadOptions options) {
+        this(schema, options.extensions(), options.strictAttributes(), options.resources());
+    }
+
+    private DocumentValidator(Schema schema, MarkupExtensionRegistry extensions, boolean strictAttributes,
+                              ResourceScope rootResources) {
+        this.rootResources = rootResources;
         if (schema == null) throw new IllegalArgumentException("schema must not be null");
         this.schema = schema;
         this.extensions = extensions == null ? MarkupExtensionRegistry.DEFAULT : extensions;
@@ -140,7 +152,7 @@ public final class DocumentValidator {
         if (!WidgetRoot.canHaveGraph(root)) return new Result(document, validateStruct(document));
         Run run = new Run();
         if (run.isScreen(root)) run.screen(root);
-        else run.node(root, ResourceScope.EMPTY);
+        else run.node(root, rootResources);
         return new Result(document, run.problems);
     }
 
@@ -166,11 +178,11 @@ public final class DocumentValidator {
                 })
                 .replace("Raise", (context, use, target) -> {
                 });
-        DocumentValidator body = new DocumentValidator(schema, inside, strictAttributes);
+        DocumentValidator body = new DocumentValidator(schema, inside, strictAttributes, rootResources);
         body.contract = definition.contract();
         Run run = body.new Run();
         if (run.isScreen(definition.body())) run.screen(definition.body());
-        else run.node(definition.body(), ResourceScope.EMPTY);
+        else run.node(definition.body(), rootResources);
         problems.addAll(run.problems);
         for (var animation : definition.contract().animations()) {
             problems.addAll(dev.sixik.unigui.xaml.animation.AnimationTracks.check(animation, definition.body(), schema));
@@ -218,7 +230,15 @@ public final class DocumentValidator {
         }
     }
 
+    List<UiDiagnostic> validateTemplate(ControlTemplate template, ResourceScope scope) {
+        Run run = new Run();
+        run.controlTemplate = template;
+        run.node(template.visual(), scope);
+        return run.problems;
+    }
+
     private final class Run {
+        private ControlTemplate controlTemplate;
         private final List<UiDiagnostic> problems = new ArrayList<>();
         private final Set<String> ids = new HashSet<>();
 
@@ -257,7 +277,7 @@ public final class DocumentValidator {
                 if (isIdProperty(property)) continue;
                 if (isElementForm(property)) {
                     if (assigned == null) assigned = new HashSet<>();
-                    checkElementProperty(property, type, scope, assigned);
+                    checkElementProperty(node, property, type, scope, assigned);
                 } else {
                     checkAttribute(node, property, type, scope);
                 }
@@ -372,6 +392,15 @@ public final class DocumentValidator {
             if (value instanceof UiValue.Literal matchedLiteral3) {
                 convert(info, matchedLiteral3.text(), property, where);
             } else if (value instanceof UiValue.Extension extension) {
+                if (controlTemplate != null && extension.name().local().equals("TemplateBinding")) {
+                    try {
+                        controlTemplate.checkBinding(extension, info.valueType());
+                    } catch (IllegalArgumentException failure) {
+                        add(property.location(), where + property.displayName() + " " + MarkupExtensions.write(extension)
+                                + " · " + failure.getMessage());
+                    }
+                    return;
+                }
                 if (extensions.find(extension.name()).isEmpty()) {
                     add(property.location(), where + "Unknown markup extension '" + extension.name().qualified() + "'.");
                     return;
@@ -383,14 +412,10 @@ public final class DocumentValidator {
                     add(property.location(), where + "Attribute '" + property.displayName()
                             + "' does not support XML binding");
                 } else if (name.equals("StaticResource")) {
-                    UiValue key = extension.argument("ResourceKey", 0);
-                    if (key instanceof UiValue.Literal matchedLiteral4) {
-                        String resource = scope.find(matchedLiteral4.text().trim()).orElse(null);
-                        if (resource == null) {
-                            add(property.location(), where + "Resource '" + matchedLiteral4.text().trim() + "' was not found");
-                        } else {
-                            convert(info, resource, property, where);
-                        }
+                    try {
+                        convert(info, scope.resolve(extension, info.valueType()), property, where);
+                    } catch (IllegalArgumentException problem) {
+                        add(property.location(), where + problem.getMessage());
                     }
                 }
             }
@@ -464,7 +489,7 @@ public final class DocumentValidator {
             }
         }
 
-        private <T extends Widget> void checkElementProperty(UiProperty property, TypeInfo<T> type, ResourceScope scope, Set<String> assigned) {
+        private <T extends Widget> void checkElementProperty(UiNode node, UiProperty property, TypeInfo<T> type, ResourceScope scope, Set<String> assigned) {
             String member = property.name().local();
             String shown = (property.owner() != null ? property.owner().qualified() : type.name().local()) + "." + member;
             if (property.owner() != null && schema.type(property.owner()).orElse(null) != type) {
@@ -474,11 +499,31 @@ public final class DocumentValidator {
                 return;
             }
             if (member.equals("Resources")) return;
+            if (member.equals(TextRuns.MEMBER) && TextRuns.supported(type.javaType())) {
+                if (!assigned.add(member)) add(property.location(), "Duplicate " + shown);
+                try {
+                    var runs = TextRuns.parse(node, property);
+                    for (var run : runs.runs()) {
+                        if (!run.dynamic()) continue;
+                        if (extensions.find(run.source().name()).isEmpty()) {
+                            add(property.location(), shown + ": unknown Run expression '" + run.kind() + "'.");
+                        } else if (contract != null && !run.kind().equals("Binding")) {
+                            checkComponentUse(run.kind(), run.source(), type.property("text").orElseThrow(),
+                                    property, shown + ": ");
+                        }
+                    }
+                } catch (IllegalArgumentException error) {
+                    add(property.location(), shown + ": " + error.getMessage());
+                }
+                return;
+            }
 
             SlotInfo<T> slot = type.slot(member).orElse(null);
             if (slot != null) {
                 if (slot.single() && !assigned.add(member)) add(property.location(), "Duplicate slot '" + shown + "'.");
-                checkSlot(property, shown, scope, slot.single());
+                checkSlot(property, shown, scope, slot.single(),
+                        member.equals("Template") && (type.name().local().equals("Slider") || type.name().local().equals("Button"))
+                                ? type.name().local() : null);
                 return;
             }
             PropertyInfo<? super T, ?> info = type.property(member)
@@ -492,7 +537,7 @@ public final class DocumentValidator {
             descend(property, scope);
         }
 
-        private void checkSlot(UiProperty property, String shown, ResourceScope scope, boolean single) {
+        private void checkSlot(UiProperty property, String shown, ResourceScope scope, boolean single, String control) {
             UiValue value = property.value();
             if (value instanceof UiValue.Elements matchedElements6) {
                 boolean filled = false;
@@ -500,11 +545,22 @@ public final class DocumentValidator {
                     if (item instanceof UiNode child) {
                         if (single && filled) add(child.location(), "Slot '" + shown + "' accepts only one widget.");
                         filled = true;
-                        node(child, scope);
+                        if (control != null) {
+                            try {
+                                ControlTemplate template = control.equals("Button")
+                                        ? new ButtonTemplate(child, schema) : new SliderTemplate(child, schema);
+                                problems.addAll(validateTemplate(template, scope));
+                            } catch (XamlLoadException failure) {
+                                problems.addAll(failure.diagnostics());
+                            }
+                        } else node(child, scope);
                     } else if (item instanceof UiContent.Text text && !text.blank()) {
                         add(property.location(), "Property element '" + shown + "' cannot contain text content.");
                     }
                 }
+                if (!filled && control != null) add(property.location(), control + ".Template requires a ControlTemplate.");
+            } else if (control != null) {
+                add(property.location(), control + ".Template requires a ControlTemplate.");
             } else if (!(value instanceof UiValue.Literal matchedLiteral7) || !matchedLiteral7.text().isBlank()) {
                 add(property.location(), "Property element '" + shown + "' cannot contain text content.");
             }
@@ -526,19 +582,24 @@ public final class DocumentValidator {
         private ResourceScope resources(UiNode node, ResourceScope parent) {
             for (UiProperty property : node.properties()) {
                 if (!isElementForm(property) || !property.name().local().equals("Resources")) continue;
-                Map<String, String> entries = new LinkedHashMap<>();
+                Map<String, StyleVariable> entries = new LinkedHashMap<>();
                 Map<String, StyleDef> styles = new LinkedHashMap<>();
                 if (property.value() instanceof UiValue.Elements matchedElements9) {
                     for (UiContent item : matchedElements9.content()) {
                         if (item instanceof UiNode entry) resource(entry, entries, styles);
                     }
                 }
-                return entries.isEmpty() && styles.isEmpty() ? parent : new ResourceScope(parent, entries, styles);
+                try {
+                    return entries.isEmpty() && styles.isEmpty() ? parent : new ResourceScope(parent, entries, styles);
+                } catch (IllegalArgumentException problem) {
+                    add(property.location(), problem.getMessage());
+                    return parent;
+                }
             }
             return parent;
         }
 
-        private void resource(UiNode entry, Map<String, String> entries, Map<String, StyleDef> styles) {
+        private void resource(UiNode entry, Map<String, StyleVariable> entries, Map<String, StyleDef> styles) {
             if (entry.type().local().equals("Style") && (entry.type().namespace().isEmpty()
                     || entry.type().namespace().equals(Schema.UI_NAMESPACE))) {
                 try {
@@ -567,7 +628,7 @@ public final class DocumentValidator {
             }
             if (key == null || key.isEmpty()) {
                 add(entry.location(), "Resource entry <" + entry.type().qualified() + "> requires x:Key.");
-            } else if (entries.putIfAbsent(key, entry.text().trim()) != null) {
+            } else if (entries.putIfAbsent(key, new StyleVariable(entry.type().local(), entry.text().trim())) != null) {
                 add(entry.location(), "Duplicate resource key '" + key + "'.");
             }
         }
@@ -621,7 +682,7 @@ public final class DocumentValidator {
         }
 
         void screen(UiNode node) {
-            ResourceScope scope = resources(node, ResourceScope.EMPTY);
+            ResourceScope scope = resources(node, rootResources);
             screenAttributes(node.properties(), node.type().local(), node.location());
             if (!node.text().isBlank()) add(node.location(), "Screen element cannot contain text content.");
 

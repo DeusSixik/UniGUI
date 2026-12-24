@@ -1,6 +1,8 @@
 package dev.sixik.unigui.xaml.schema;
 
+import dev.sixik.unigui.api.style.StylePart;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.api.text.FontTarget;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.xaml.UiName;
@@ -84,9 +86,17 @@ public final class TypeInfo<T extends Widget> {
     private final Function<? super T, List<Widget>> childSource;
     private final boolean childrenNotExportable;
     private final Map<String, SlotInfo<T>> slots;
+    private final List<StylePart> styleParts;
+
+    /** Части виджета, для которых Inspector может редактировать локальные свойства. */
+    public List<StylePart> styleParts() {
+        return styleParts;
+    }
 
     private TypeInfo(Builder<T> builder, Map<String, PropertyInfo<? super T, ?>> properties) {
         this.childSource = builder.childSource;
+        this.styleParts = builder.styleParts;
+        if (!styleParts.isEmpty()) validateParts(builder.name, properties);
         this.afterLoad = builder.afterLoad;
         this.childrenNotExportable = builder.childrenNotExportable;
         Map<String, Integer> positions = new java.util.HashMap<>(properties.size() * 2);
@@ -105,6 +115,24 @@ public final class TypeInfo<T extends Widget> {
         this.liveLayout = builder.liveLayout;
         this.slotLayouts = Map.copyOf(builder.slotLayouts);
         this.slots = Collections.unmodifiableMap(new LinkedHashMap<>(builder.slots));
+    }
+
+    private void validateParts(UiName target, Map<String, PropertyInfo<? super T, ?>> properties) {
+        Set<String> names = new HashSet<>();
+        Set<String> attributes = new HashSet<>();
+        for (StylePart part : styleParts) {
+            if (!part.target().equals(target.local()) || !names.add(part.name())) {
+                throw new IllegalArgumentException("Invalid part " + part.target() + "." + part.name() + " for " + target);
+            }
+            for (StylePart.Property property : part.properties()) {
+                for (String attribute : property.attributes()) {
+                    if (!attributes.add(attribute)) throw new IllegalArgumentException("Duplicate part attribute " + attribute);
+                    if (!properties.containsKey(attribute)) {
+                        throw new IllegalArgumentException("Missing XAML property " + part.target() + "." + attribute);
+                    }
+                }
+            }
+        }
     }
 
     /**
@@ -299,6 +327,13 @@ public final class TypeInfo<T extends Widget> {
         private final Map<String, Function<? super T, ?>> getters = new LinkedHashMap<>();
         private final Map<String, ChangeNotifier<? super T>> notifiers = new LinkedHashMap<>();
         private final Map<String, SlotInfo<T>> slots = new LinkedHashMap<>();
+        private List<StylePart> styleParts = List.of();
+
+        /** Связывает части стиля с редактируемыми атрибутами этого типа. */
+        public Builder<T> styleParts(Collection<StylePart> parts) {
+            styleParts = List.copyOf(parts);
+            return this;
+        }
         private String displayName;
         private String category;
         private String description;
@@ -564,6 +599,16 @@ public final class TypeInfo<T extends Widget> {
                 }
             }
             if (scan) {
+                if (FontTarget.class.isAssignableFrom(javaType)) {
+                    // В документе и при проверке схемы достаточно идентификатора. Файл нужен только при загрузке.
+                    all.put("font", new PropertyInfo<T, String>("font", Converters.STRING,
+                            (widget, id, context) -> ((FontTarget) widget).fontFace(context.font(id)),
+                            widget -> {
+                                var face = ((FontTarget) widget).fontFace();
+                                return face == null ? null : face.id();
+                            }, null, Meta.category("Typography").kind(ValueKind.RESOURCE_ID)
+                            .description("Font file in fonts/ or a registered font ID.")));
+                }
                 for (PropertyInfo<Widget, ?> property : AnnotationScanner.scan(javaType)) {
                     putOverriding(all, property);
                 }

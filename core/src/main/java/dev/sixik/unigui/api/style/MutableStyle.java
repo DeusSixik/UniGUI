@@ -1,5 +1,9 @@
 package dev.sixik.unigui.api.style;
 
+import dev.sixik.unigui.xaml.UiValue;
+import dev.sixik.unigui.xaml.format.MarkupExtensions;
+import dev.sixik.unigui.xaml.load.ResourceScope;
+import java.util.List;
 import dev.sixik.unigui.api.docs.*;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 
@@ -53,6 +57,43 @@ import java.util.Objects;
         code = "<key:mutable.style.example.states.code>", order = 10)
 public final class MutableStyle implements Style {
     private final Map<WidgetState, Map<StyleKey<?>, Object>> values = new HashMap<>();
+    private record Slot(StyleKey<?> key, WidgetState state) {}
+    private record Reference<T>(StylePropertyDescriptor<T> descriptor, UiValue.Extension expression) {
+        Runnable prepare(MutableStyle style, WidgetState state, ResourceScope scope) {
+            T value = descriptor.parse(scope.resolve(expression, descriptor.key().type()));
+            return () -> {
+                style.put(descriptor.key(), state, value);
+                style.references.put(new Slot(descriptor.key(), state), this);
+            };
+        }
+    }
+
+    private Map<Slot, Reference<?>> references;
+
+    <T> void bind(StylePropertyDescriptor<T> descriptor, WidgetState state,
+                  UiValue.Extension expression, ResourceScope scope) {
+        if (references == null) references = new HashMap<>();
+        new Reference<>(descriptor, expression).prepare(this, state, scope).run();
+    }
+
+    void prepareReferences(ResourceScope scope, List<Runnable> updates) {
+        if (references == null) return;
+        references.forEach((slot, ref) -> updates.add(ref.prepare(this, slot.state(), scope)));
+    }
+
+    void copyReferences(MutableStyle source) {
+        if (source.references == null) return;
+        if (references == null) references = new HashMap<>();
+        references.putAll(source.references);
+    }
+
+    /** Исходная ссылка из Setter для сохранения и Inspector, либо null для литерала. */
+    public String reference(StyleKey<?> key, WidgetState state) {
+        if (references == null) return null;
+        var ref = references.get(new Slot(key, state));
+        return ref == null ? null : MarkupExtensions.write(ref.expression());
+    }
+
     private long version;
     private long layoutVersion;
     private int statefulLayoutKeys;
@@ -126,6 +167,7 @@ public final class MutableStyle implements Style {
         }
         Object previous = values.computeIfAbsent(state, ignored -> new Object2ObjectOpenHashMap<>()).put(key, value);
         if (previous == null && state != WidgetState.NORMAL && StyleKeys.affectsLayout(key)) statefulLayoutKeys++;
+        if (references != null) references.remove(new Slot(key, state));
         changed(key);
         return this;
     }
@@ -153,6 +195,7 @@ public final class MutableStyle implements Style {
         Map<StyleKey<?>, Object> stateValues = values.get(state);
         if (stateValues == null || !stateValues.containsKey(key)) return this;
         stateValues.remove(key);
+        if (references != null) references.remove(new Slot(key, state));
         if (state != WidgetState.NORMAL && StyleKeys.affectsLayout(key)) statefulLayoutKeys--;
         if (stateValues.isEmpty()) {
             values.remove(state);
@@ -180,6 +223,7 @@ public final class MutableStyle implements Style {
                 putUnchecked(entry.getKey(), stateEntry.getKey(), entry.getValue());
             }
         }
+        if (source instanceof MutableStyle mutable) copyReferences(mutable);
         return this;
     }
 
@@ -243,5 +287,14 @@ public final class MutableStyle implements Style {
     @SuppressWarnings({"unchecked", "rawtypes"})
     private void putUnchecked(StyleKey<?> key, WidgetState state, Object value) {
         put((StyleKey) key, state, value);
+    }
+
+    /** Задаёт свойство части через тот же ключ, который использует пакет стилей. */
+    public MutableStyle putPart(StylePart part, String property, WidgetState state, Object value) {
+        if (!part.states().contains(state)) {
+            throw new IllegalArgumentException("Unsupported state " + state + " on " + part.target() + "." + part.name());
+        }
+        putUnchecked(part.property(property).key(), state, value);
+        return this;
     }
 }

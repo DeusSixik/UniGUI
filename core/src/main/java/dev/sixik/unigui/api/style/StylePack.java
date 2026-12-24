@@ -1,5 +1,9 @@
 package dev.sixik.unigui.api.style;
 
+import dev.sixik.unigui.xaml.load.ResourceScope;
+import dev.sixik.unigui.xaml.load.ButtonTemplate;
+import dev.sixik.unigui.xaml.load.SliderTemplate;
+
 import dev.sixik.unigui.api.docs.*;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.MutableRect;
@@ -66,7 +70,67 @@ public final class StylePack implements Theme {
     private Style fallback = Style.EMPTY;
     private String fallbackStyleId = "";
     private ThemeTokens tokens = ThemeTokens.EMPTY;
+    // При замене слоя переносим его накопленную версию сюда, иначе удаление
+    // единственной декларации может погасить прибавку за изменение самой темы.
     private long version;
+    private ResourceScope resources = ResourceScope.EMPTY;
+    private SliderTemplate sliderTemplate;
+    private ButtonTemplate buttonTemplate;
+
+    /** Снимок переменных для загрузки XAML с той же палитрой, что и правила пакета. */
+    public ResourceScope resources() {
+        return resources;
+    }
+
+    /** Меняет объявленную переменную. При ошибке проверки действующие правила и шаблон сохраняются. */
+    public StylePack variable(String key, String value) {
+        updateResources(resources.withValue(key, value));
+        version++;
+        return this;
+    }
+
+    void updateResources(ResourceScope next) {
+        if (next == resources) return;
+        var updates = new ArrayList<Runnable>();
+        if (fallback instanceof MutableStyle mutable) mutable.prepareReferences(next, updates);
+        for (var rule : styles.values()) {
+            if (rule.style() instanceof MutableStyle mutable) mutable.prepareReferences(next, updates);
+        }
+        var template = sliderTemplate == null ? null : SliderTemplate.compile(sliderTemplate.declaration(), next);
+        var button = buttonTemplate == null ? null : ButtonTemplate.compile(buttonTemplate.declaration(), next);
+        updates.forEach(Runnable::run);
+        buttonTemplate = button;
+        sliderTemplate = template;
+        resources = next;
+    }
+
+    /** Оформление обычных кнопок. У наследников Button собственный контракт отрисовки. */
+    public ButtonTemplate buttonTemplate() {
+        return buttonTemplate;
+    }
+
+    /** Заменяет оформление кнопок. Значение null возвращает штатную отрисовку. */
+    public StylePack buttonTemplate(ButtonTemplate template) {
+        if (buttonTemplate != template) {
+            buttonTemplate = template;
+            version++;
+        }
+        return this;
+    }
+
+    /** Общая декларация оформления ползунков этого пакета. */
+    public SliderTemplate sliderTemplate() {
+        return sliderTemplate;
+    }
+
+    /** Заменяет оформление ползунков. Значение null возвращает штатную отрисовку. */
+    public StylePack sliderTemplate(SliderTemplate template) {
+        if (sliderTemplate != template) {
+            sliderTemplate = template;
+            version++;
+        }
+        return this;
+    }
 
     /**
      * Creates a style pack with the given id.
@@ -137,6 +201,7 @@ public final class StylePack implements Theme {
                 copyStyleValue(copy, valueEntry.getKey(), stateEntry.getKey(), valueEntry.getValue());
             }
         }
+        if (style instanceof MutableStyle mutable) copy.copyReferences(mutable);
         return copy;
     }
 
@@ -174,7 +239,10 @@ public final class StylePack implements Theme {
     @WikiReturn("<key:style.pack.method.copy.return>")
     public StylePack copy() {
         StylePack copy = new StylePack(id);
+        copy.sliderTemplate = sliderTemplate;
+        copy.buttonTemplate = buttonTemplate;
         copy.tokens = tokens;
+        copy.resources = resources;
         copy.fallback = copyStyle(fallback);
         copy.fallbackStyleId = fallbackStyleId;
         for (StyleDefinition definition : styles.values()) {
@@ -240,7 +308,9 @@ public final class StylePack implements Theme {
      * @return this pack for fluent configuration
      */
     public StylePack tokens(ThemeTokens tokens) {
-        this.tokens = tokens == null ? ThemeTokens.EMPTY : tokens;
+        var next = tokens == null ? ThemeTokens.EMPTY : tokens;
+        updateResources(resources.withTokens(next));
+        this.tokens = next;
         version++;
         return this;
     }
@@ -252,6 +322,7 @@ public final class StylePack implements Theme {
      * @return this pack for fluent configuration
      */
     public StylePack fallback(Style fallback) {
+        version += this.fallback.version();
         this.fallback = fallback == null ? Style.EMPTY : fallback;
         this.fallbackStyleId = "";
         version++;
@@ -358,7 +429,8 @@ public final class StylePack implements Theme {
     public StylePack put(
             @WikiParameter(name = "definition", description = "<key:style.pack.method.put.definition>") StyleDefinition definition) {
         Objects.requireNonNull(definition, "definition");
-        styles.put(definition.id(), definition);
+        var previous = styles.put(definition.id(), definition);
+        if (previous != null) version += previous.style().version();
         version++;
         return this;
     }
@@ -372,7 +444,9 @@ public final class StylePack implements Theme {
     public StylePack removeStyle(String styleId) {
         String normalized = normalizeOptional(styleId, "");
         if (normalized.isEmpty()) return this;
-        if (styles.remove(normalized) != null) {
+        var removed = styles.remove(normalized);
+        if (removed != null) {
+            version += removed.style().version();
             widgetBindings.values().removeIf(normalized::equals);
             if (fallbackStyleId.equals(normalized)) {
                 fallbackStyleId = "";
@@ -525,9 +599,12 @@ public final class StylePack implements Theme {
             @WikiParameter(name = "widgetType", description = "<key:style.pack.method.resolve.widget_type>") String widgetType,
             @WikiParameter(name = "widgetStyleId", description = "<key:style.pack.method.resolve.style_id>") String widgetStyleId,
             @WikiParameter(name = "styleClasses", description = "<key:style.pack.method.resolve.classes>") Collection<String> styleClasses) {
-        List<Style> layers = new ArrayList<>();
-        if (tokens.asStyle() != Style.EMPTY) layers.add(tokens.asStyle());
+        Style tokenStyle = tokens.asStyle();
         Style fallbackStyle = fallback();
+        // Пакет может состоять только из ControlTemplate, без правил и базовой палитры.
+        if (styles.isEmpty() && tokenStyle == Style.EMPTY && fallbackStyle == Style.EMPTY) return Style.EMPTY;
+        List<Style> layers = new ArrayList<>();
+        if (tokenStyle != Style.EMPTY) layers.add(tokenStyle);
         if (fallbackStyle != Style.EMPTY) layers.add(fallbackStyle);
         for (StyleDefinition definition : matchingDefinitions(widgetType, widgetStyleId, styleClasses)) {
             layers.add(definition.style());
@@ -544,6 +621,7 @@ public final class StylePack implements Theme {
      * @return definitions from lowest to highest priority, with an explicit style id last
      */
     public List<StyleDefinition> matchingDefinitions(String widgetType, String widgetStyleId, Collection<String> styleClasses) {
+        if (styles.isEmpty()) return List.of();
         String normalizedWidgetType = normalizeOptional(widgetType, "");
         String normalizedStyleId = normalizeOptional(widgetStyleId, "");
         List<StyleDefinition> result = new ArrayList<>();
@@ -564,11 +642,10 @@ public final class StylePack implements Theme {
 
     @Override
     public long version() {
-        long result = version + tokens.version() + fallback.version();
-        Style fallbackStyle = styleById(fallbackStyleId);
-        if (fallbackStyle != null) {
-            result += fallbackStyle.version();
-        }
+        // Токены неизменяемы, их замена уже учтена в tokens(...).
+        long result = version + fallback.version();
+        // Именованный fallback уже входит в styles и учитывается только один раз.
+        if (styles.isEmpty()) return result;
         for (StyleDefinition definition : styles.values()) {
             result += definition.style().version();
         }

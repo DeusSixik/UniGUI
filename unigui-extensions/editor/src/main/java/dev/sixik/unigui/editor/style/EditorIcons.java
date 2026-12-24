@@ -98,6 +98,18 @@ public final class EditorIcons {
         p.line(3, 14, 3.6f, 10.8f, 6, 9.5f, 10, 9.5f, 12.4f, 10.8f, 13, 14);
     });
     public static final UiIcon PLAY = icon(p -> p.solid(4.5f, 2.5f, 13.5f, 8, 4.5f, 13.5f));
+    public static final UiIcon FULL_SCREEN = icon(p -> {
+        p.line(2, 6, 2, 2, 6, 2);
+        p.line(10, 2, 14, 2, 14, 6);
+        p.line(14, 10, 14, 14, 10, 14);
+        p.line(6, 14, 2, 14, 2, 10);
+    });
+    public static final UiIcon EXIT_FULL_SCREEN = icon(p -> {
+        p.line(2, 6, 6, 6, 6, 2);
+        p.line(10, 2, 10, 6, 14, 6);
+        p.line(14, 10, 10, 10, 10, 14);
+        p.line(6, 14, 6, 10, 2, 10);
+    });
     public static final UiIcon STOP = icon(p -> p.fill(3.5f, 3.5f, 9, 9, 1.2f));
     public static final UiIcon SAVE = lucide(p -> {
         p.line(5, 3, 15.2f, 3, 16.6f, 3.6f, 20.4f, 7.4f, 21, 8.8f, 21, 19, 19, 21, 5, 21, 3, 19, 3, 5, 5, 3);

@@ -1,9 +1,8 @@
 package dev.sixik.unigui.impl.event;
 
-import dev.sixik.unigui.api.event.EventPhase;
-import dev.sixik.unigui.api.event.RoutableWidgetEvent;
-import dev.sixik.unigui.api.event.RoutedEventDispatcher;
-import dev.sixik.unigui.api.event.WidgetEvent;
+import dev.sixik.unigui.api.event.*;
+import dev.sixik.unigui.api.input.PointerInputRoot;
+import dev.sixik.unigui.api.math.TransformGeometry;
 import dev.sixik.unigui.api.widget.Widget;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
@@ -16,26 +15,46 @@ public final class DefaultRoutedEventDispatcher implements RoutedEventDispatcher
     private DefaultRoutedEventDispatcher() {
     }
 
-    private static void dispatchCapture(RoutableWidgetEvent source, WidgetEvent rootEvent, List<Widget> route) {
-        for (int index = 0; index < route.size() - 1; index++) {
-            dispatchTo(source, rootEvent, route.get(index), EventPhase.CAPTURE);
-            if (rootEvent.isCancelled()) {
+    private static void dispatchBranch(RoutableWidgetEvent source, WidgetEvent original, List<Widget> route, int start) {
+        int index = start;
+        while (index < route.size() - 1) {
+            Widget parent = route.get(index++);
+            dispatchTo(source, original, parent, EventPhase.CAPTURE);
+            if (original.isCancelled()) return;
+            if (parent instanceof PointerInputRoot && (source instanceof PointerEvent || source instanceof ScrollEvent)) {
+                // Снаружи рамки, в том числе при всплытии, остаются координаты окна.
+                dispatchBranch(inFrame(source, parent), original, route, index);
+                bubble(source, original, route, start, index);
                 return;
             }
         }
+        dispatchTo(source, original, original.target(), EventPhase.TARGET);
+        bubble(source, original, route, start, index);
     }
 
-    private static void dispatchTarget(RoutableWidgetEvent source, WidgetEvent rootEvent) {
-        dispatchTo(source, rootEvent, rootEvent.target(), EventPhase.TARGET);
-    }
-
-    private static void dispatchBubble(RoutableWidgetEvent source, WidgetEvent rootEvent, List<Widget> route) {
-        for (int index = route.size() - 2; index >= 0; index--) {
-            dispatchTo(source, rootEvent, route.get(index), EventPhase.BUBBLE);
-            if (rootEvent.isCancelled()) {
-                return;
-            }
+    private static void bubble(RoutableWidgetEvent source, WidgetEvent original, List<Widget> route, int start, int end) {
+        for (int i = end - 1; i >= start && !original.isCancelled(); i--) {
+            dispatchTo(source, original, route.get(i), EventPhase.BUBBLE);
         }
+    }
+
+    private static RoutableWidgetEvent inFrame(RoutableWidgetEvent event, Widget frame) {
+        if (event instanceof ScrollEvent scroll) {
+            var at = TransformGeometry.inverseTransformPoint(scroll.rootX(), scroll.rootY(), frame.layoutBounds(), frame.transform());
+            return new ScrollEvent(scroll.target(), at.x(), at.y(), scroll.localX(), scroll.localY(),
+                    scroll.deltaX(), scroll.deltaY(), scroll.modifiers());
+        }
+        var pointer = (PointerEvent) event;
+        var at = TransformGeometry.inverseTransformPoint(pointer.rootX(), pointer.rootY(), frame.layoutBounds(), frame.transform());
+        var target = pointer.target();
+        float x = pointer.localX(), y = pointer.localY();
+        int id = pointer.pointerId();
+        if (pointer instanceof PointerPressedEvent) return new PointerPressedEvent(target, at.x(), at.y(), x, y, id, pointer.button());
+        if (pointer instanceof PointerReleasedEvent) return new PointerReleasedEvent(target, at.x(), at.y(), x, y, id, pointer.button());
+        if (pointer instanceof PointerMovedEvent) return new PointerMovedEvent(target, at.x(), at.y(), x, y, id);
+        if (pointer instanceof PointerEnteredEvent) return new PointerEnteredEvent(target, at.x(), at.y(), x, y, id);
+        if (pointer instanceof PointerExitedEvent) return new PointerExitedEvent(target, at.x(), at.y(), x, y, id);
+        return event;
     }
 
     private static void dispatchTo(RoutableWidgetEvent source, WidgetEvent rootEvent, Widget currentTarget, EventPhase phase) {
@@ -81,14 +100,7 @@ public final class DefaultRoutedEventDispatcher implements RoutedEventDispatcher
             return false;
         }
 
-        dispatchCapture(routable, event, route);
-        if (!event.isCancelled()) {
-            dispatchTarget(routable, event);
-        }
-        if (!event.isCancelled()) {
-            dispatchBubble(routable, event, route);
-        }
-
+        dispatchBranch(routable, event, route, 0);
         return event.isCancelled();
     }
 }

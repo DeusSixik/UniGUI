@@ -103,6 +103,7 @@ final class ContentTree {
             case "components/" -> "Widgets";
             case "structs/" -> "Structs";
             case "textures/" -> "Textures";
+            case "fonts/" -> "Fonts";
             case "shaders/" -> "Shaders";
             default ->
                     key.substring(Math.max(key.lastIndexOf('/', key.length() - 2), key.indexOf(':')) + 1, key.length() - 1);
@@ -117,6 +118,7 @@ final class ContentTree {
         for (Project.Kind kind : List.of(Project.Kind.SCREEN, Project.Kind.COMPONENT, Project.Kind.STRUCT,
                 Project.Kind.SHADER))
             at(root, kind.folder()); // папки документов видны и пустыми: с них начинается проект
+        at(root, "fonts/");
         for (String folder : project.folders()) at(root, folder);
         for (Project.Entry entry : project.entries()) {
             String path = entry.path();

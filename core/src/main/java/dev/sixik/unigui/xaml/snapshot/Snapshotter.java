@@ -106,8 +106,33 @@ public final class Snapshotter {
             String id = widget.id();
             if (id != null && !id.isBlank()) node.set("id", id);
 
+            if (XamlSources.find(widget, "Resources").orElse(null) instanceof UiValue.Elements resources) {
+                List<UiContent> entries = new ArrayList<>();
+                for (var item : resources.content()) {
+                    if (item instanceof UiNode entry) {
+                        noteNamespaces(entry);
+                        for (var property : entry.properties()) noteNamespace(property.name());
+                        entries.add(entry.copy());
+                    }
+                }
+                node.set(new UiProperty(UiName.of("Resources"), type.name(),
+                        new UiValue.Elements(entries), UiProperty.Form.ELEMENT, null));
+            }
             Map<String, String> defaultTexts = defaultsOf(type);
+            var sourceText = widget instanceof dev.sixik.unigui.widgets.display.TextWidget label ? label.sourceText()
+                    : widget instanceof dev.sixik.unigui.widgets.interaction.ButtonBase<?> button ? button.richText() : null;
+            if (XamlSources.find(widget, TextRuns.MEMBER).orElse(null) instanceof UiValue.Elements elements) {
+                List<UiContent> copy = new ArrayList<>();
+                for (var item : elements.content()) if (item instanceof UiNode run) copy.add(run.copy());
+                node.set(new UiProperty(UiName.of(TextRuns.MEMBER), type.name(), new UiValue.Elements(copy),
+                        UiProperty.Form.ELEMENT, null));
+            } else if (sourceText != null && !sourceText.hasInlineContent() && XamlSources.find(widget, "text").isEmpty()) {
+                var runs = TextRuns.snapshot(sourceText);
+                if (runs.formatted()) node.set(new UiProperty(UiName.of(TextRuns.MEMBER), type.name(),
+                        runs.elements(), UiProperty.Form.ELEMENT, null));
+            }
             for (PropertyInfo<? super T, ?> property : type.properties()) {
+                if (property.name().equals("text") && TextRuns.property(node) != null) continue;
                 // Выражение привязки или команды, которым свойство было задано, важнее его текущего значения.
                 UiValue source = XamlSources.find(widget, property.name()).orElse(null);
                 if (source != null && !property.name().equals("id")) {

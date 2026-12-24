@@ -48,7 +48,7 @@ import dev.sixik.unigui.xaml.XamlWidget;
 @WikiLink(label = "ToggleSwitch", target = "page:toggle-switch")
 @WikiLink(label = "RadioButton", target = "page:radio-button")
 @XamlWidget("Checkbox")
-public class Checkbox extends ButtonBase<Checkbox> implements ToggleControl {
+public class Checkbox extends ButtonBase<Checkbox> implements ToggleControl, StylePart.Preview {
     /**
      * Style type id для StylePack selector/binding.
      */
@@ -62,6 +62,7 @@ public class Checkbox extends ButtonBase<Checkbox> implements ToggleControl {
     private final MutableColor interpolatedBorderColor = new MutableColor();
     private CheckboxState state = CheckboxState.UNCHECKED;
     private boolean triState;
+    private CheckboxMarkShape markShape;
     private final ToggleColors colors = new ToggleColors(
             new MutableColor(0.18f, 0.45f, 0.75f, 1.0f),
             new MutableColor(0, 0, 0, 0), this::invalidateSurfaceStyle);
@@ -161,6 +162,18 @@ public class Checkbox extends ButtonBase<Checkbox> implements ToggleControl {
     @XamlProperty(value = "triState", category = "Behavior", defaultValue = "false", description = "Allows cycling through checked, unchecked and indeterminate states.")
     public Checkbox triState(boolean triState) {
         this.triState = triState;
+        return this;
+    }
+
+    /** Форма отметки из локального объявления или null для выбора из темы. */
+    public CheckboxMarkShape markShape() {
+        return markShape;
+    }
+
+    /** Задаёт форму отметки. В неопределённом состоянии всегда рисуется черта. */
+    public Checkbox markShape(CheckboxMarkShape shape) {
+        markShape = shape;
+        invalidate(InvalidationFlags.VISUAL);
         return this;
     }
 
@@ -289,7 +302,8 @@ public class Checkbox extends ButtonBase<Checkbox> implements ToggleControl {
 
         WidgetState state = styleState();
         WidgetState off = state.without(WidgetState.CHECKED).without(WidgetState.INDETERMINATE);
-        WidgetState on = off.and(indeterminate() ? WidgetState.INDETERMINATE : WidgetState.CHECKED);
+        boolean mixed = state.contains(WidgetState.INDETERMINATE);
+        WidgetState on = off.and(mixed ? WidgetState.INDETERMINATE : WidgetState.CHECKED);
         ColorView boxOff = styleValue(StyleKeys.CHECKBOX_BACKGROUND_COLOR, off, uncheckedBackground());
         ColorView boxOn = styleValue(StyleKeys.CHECKBOX_BACKGROUND_COLOR, on, boxOff);
         ColorView borderOff = styleValue(StyleKeys.BORDER_COLOR, off, borderColor());
@@ -299,7 +313,8 @@ public class Checkbox extends ButtonBase<Checkbox> implements ToggleControl {
         CheckboxMarkShape markShape = styleValue(StyleKeys.CHECKBOX_MARK_SHAPE, state, CheckboxMarkShape.DOT);
         Float styledRadius = styleValue(StyleKeys.RADIUS, state, 0.0f);
         Float styledBorderWidth = styleValue(StyleKeys.BORDER_WIDTH, state, 1.0f);
-        float progress = clamp01(checkProgress());
+        float progress = previewingState() ? (mixed || state.contains(WidgetState.CHECKED) ? 1f : 0f)
+                : clamp01(checkProgress());
         interpolate(interpolatedBoxColor, boxOff, boxOn, progress);
         ColorView indicatorBorder = interpolate(interpolatedBorderColor, borderOff, borderOn, progress);
         float radius = styledRadius == null ? 0.0f : Math.max(0.0f, styledRadius);
@@ -310,7 +325,7 @@ public class Checkbox extends ButtonBase<Checkbox> implements ToggleControl {
                     indicatorBorder, borderWidth);
         }
         if (progress > 0.0f && checkSize > 0.0f) {
-            if (indeterminate()) {
+            if (mixed) {
                 float dashWidth = checkSize * progress;
                 float dashHeight = Math.max(borderWidth, checkSize * 0.28f);
                 draw.rectFilled(indicatorX + (boxSize - dashWidth) * 0.5f,
@@ -397,17 +412,33 @@ public class Checkbox extends ButtonBase<Checkbox> implements ToggleControl {
 
     @Override
     protected <S> S instanceStyleValue(StyleKey<S> key, WidgetState state) {
-        if (state.contains(WidgetState.CHECKED) && StyleKeys.CHECKBOX_MARK_COLOR.equals(key)
-                || !state.contains(WidgetState.CHECKED) && StyleKeys.CHECKBOX_BACKGROUND_COLOR.equals(key)) {
-            S value = colors.override(key, state);
-            if (value != null) return value;
-        }
+        if (StyleKeys.CHECKBOX_MARK_SHAPE.equals(key)) return key.type().cast(markShape);
+        if (StyleKeys.CHECKBOX_MARK_COLOR.equals(key)) return colors.override(key, WidgetState.CHECKED);
+        if (StyleKeys.CHECKBOX_BACKGROUND_COLOR.equals(key)) return colors.override(key, WidgetState.NORMAL);
         return super.instanceStyleValue(key, state);
+    }
+
+    @Override
+    protected StyleSource explainStyleFallback(StyleKey<?> key, WidgetState state) {
+        if (StyleKeys.CHECKBOX_MARK_SHAPE.equals(key)) {
+            return new StyleSource("Default", this, null, CheckboxMarkShape.DOT);
+        }
+        if (StyleKeys.CHECKBOX_MARK_COLOR.equals(key)) {
+            ColorView accent = styleValue(StyleKeys.ACCENT_COLOR, state, null);
+            if (accent != null) return new StyleSource("Accent", this, null, accent);
+        }
+        return super.explainStyleFallback(key, state);
+    }
+
+    @Override
+    public void previewStyleState(WidgetState state) {
+        previewState(state, StylePart.CHECKBOX_STATES);
     }
 
     @Override
     protected WidgetState styleState() {
         WidgetState state = super.styleState();
+        if (previewingState()) return state;
         if (indeterminate()) state = state.and(WidgetState.INDETERMINATE);
         if (checked()) state = state.and(WidgetState.CHECKED);
         return state;

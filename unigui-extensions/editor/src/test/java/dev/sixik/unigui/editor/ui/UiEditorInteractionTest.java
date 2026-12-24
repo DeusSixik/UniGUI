@@ -8,6 +8,11 @@ import dev.sixik.unigui.widgets.navigation.TreeView.TreeRowButton;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
+import dev.sixik.unigui.api.render.DrawList;
+import dev.sixik.unigui.impl.render.DefaultRenderContext;
+import dev.sixik.unigui.widgets.data.VirtualTableView;
+import dev.sixik.unigui.widgets.graph.NodeGraph;
+import dev.sixik.unigui.widgets.interaction.Button;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.DocumentEditor;
 import dev.sixik.unigui.editor.XamlEditorDocument;
@@ -16,12 +21,15 @@ import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.interaction.ComboBox;
+import dev.sixik.unigui.widgets.interaction.Slider;
 import dev.sixik.unigui.widgets.interaction.TextField;
 import dev.sixik.unigui.xaml.UiNode;
 import dev.sixik.unigui.xaml.edit.DocumentSource;
 import dev.sixik.unigui.xaml.edit.EditorSession;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -594,8 +602,96 @@ final class UiEditorInteractionTest {
         assertFalse(info.text().contains("does not fit"), info.text());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"1", "1.25", "1.75", "2.25"})
+    void canvasAndPlayKeepControlBoundsAndInputAtFractionalScales(String scale) {
+        var viewport = (ViewportPanel) shell.panel(UiEditor.VIEWPORT).orElseThrow();
+        session.replaceText("""
+                <VBox spacing="4" padding="4">
+                  <Button id="buy" text="Buy" height="26">
+                    <Button.Template>
+                      <ControlTemplate Target="Button">
+                        <StackPanel>
+                          <Box background="#176C67" radius="5"/>
+                          <Label text="{TemplateBinding text}" horizontalAlignment="center" verticalAlignment="center"/>
+                        </StackPanel>
+                      </ControlTemplate>
+                    </Button.Template>
+                  </Button>
+                  <ComboBox id="choices" items="Small|Large" height="24"/>
+                  <VirtualTableView id="rows" columns="Item:120|Value:80" rowCount="10000" rowHeight="16" height="76"/>
+                  <NodeGraph id="nodes" height="80"/>
+                </VBox>""");
+        String original = session.text();
+        viewport.screen("1920x1080");
+        viewport.guiScale(2);
+        var modes = combo("viewport.uiScale");
+        modes.selectedIndex(modes.items().indexOf("UI " + scale + "x"));
+        layout();
+        var design = viewport.previewRoot();
+        assertEquals(960f / Float.parseFloat(scale), design.layoutBounds().width(), 0.1f);
+        var expected = new ArrayList<MutableRect>();
+        var ids = List.of("buy", "choices", "rows", "nodes");
+        for (var id : ids) expected.add(new MutableRect().set(viewport.onScreen(find(design, id).layoutBounds())));
+        verifyLargeControls(design);
+        viewport.playing(true);
+        layout();
+        var play = viewport.playRoot();
+        for (int i = 0; i < ids.size(); i++) {
+            var bounds = viewport.onScreen(find(play, ids.get(i)).layoutBounds());
+            var old = expected.get(i);
+            assertEquals(old.x(), bounds.x(), 0.1f, ids.get(i));
+            assertEquals(old.y(), bounds.y(), 0.1f, ids.get(i));
+            assertEquals(old.width(), bounds.width(), 0.1f, ids.get(i));
+            assertEquals(old.height(), bounds.height(), 0.1f, ids.get(i));
+        }
+        verifyLargeControls(play);
+        var buy = (Button) find(play, "buy");
+        int[] clicks = {0};
+        buy.onClick(event -> clicks[0]++);
+        clickCenter(expected.get(0));
+        assertEquals(1, clicks[0]);
+        var choices = (ComboBox) find(play, "choices");
+        clickCenter(expected.get(1));
+        layout();
+        assertTrue(choices.opened());
+        var option = viewport.onScreen(choices.optionButton(1).layoutBounds());
+        assertTrue(option.y() >= expected.get(1).y() + expected.get(1).height() - 0.1f);
+        clickCenter(option);
+        assertEquals("Large", choices.selectedItem());
+        assertFalse(choices.opened());
+        viewport.playing(false);
+        assertEquals(original, session.text());
+    }
+
+    private void clickCenter(RectView bounds) {
+        float x = bounds.x() + bounds.width() / 2;
+        float y = bounds.y() + bounds.height() / 2;
+        input.pointerPressed(x, y, 0, PointerButton.PRIMARY);
+        input.pointerReleased(x, y, 0, PointerButton.PRIMARY);
+    }
+
+    private static void verifyLargeControls(Widget root) {
+        var table = (VirtualTableView) find(root, "rows");
+        table.scrollToRow(9000);
+        var graph = (NodeGraph) find(root, "nodes");
+        int[] painted = {0};
+        for (int i = 0; i < 500; i++) {
+            var child = new Label("Node " + i);
+            child.renderer((draw, widget) -> painted[0]++);
+            graph.addItem("item" + i, child, 10 + 1200 * i, 10);
+        }
+        graph.arrange(graph.layoutBounds());
+        var draw = new DefaultRenderContext(new DrawList());
+        table.renderCached(draw);
+        graph.renderCached(draw);
+        assertTrue(table.firstVisibleRow() <= 9000 && table.lastVisibleRowExclusive() > 9000);
+        assertTrue(table.lastVisibleRowExclusive() - table.firstVisibleRow() < 12);
+        assertEquals(1, painted[0]);
+    }
+
     @Test
-    void spaceDragMovesCanvasAndPlayUsesTheSameTransformedBounds() {
+    void spaceDragMovesCanvasButPlayCentersAndStopRestoresTheCamera() {
         var viewport = (ViewportPanel) shell.panel(UiEditor.VIEWPORT).orElseThrow();
         var child = find(viewport.previewRoot(), "ok");
         var old = viewport.onScreen(child.layoutBounds());
@@ -607,9 +703,12 @@ final class UiEditorInteractionTest {
         layout();
         assertEquals(old.x() - 20, viewport.onScreen(child.layoutBounds()).x(), 0.1f);
         assertTrue(session.selected().isEmpty());
-        viewport.playing(true);
+        var moved = viewport.onScreen(child.layoutBounds());
+        click(find(shell.root(), "viewport.play"));
         layout();
-        var copy = (dev.sixik.unigui.widgets.interaction.Button) find(viewport.playRoot(), "ok");
+        assertTrue(viewport.playing());
+        assertCentered(viewport);
+        var copy = (Button) find(viewport.playRoot(), "ok");
         boolean[] clicked = {false};
         copy.onClick(event -> clicked[0] = true);
         var bounds = viewport.onScreen(copy.layoutBounds());
@@ -620,8 +719,149 @@ final class UiEditorInteractionTest {
         assertTrue(clicked[0]);
         input.pointerScrolled(x, y, 0, 1, 0, 0);
         assertEquals(bounds.width(), viewport.onScreen(copy.layoutBounds()).width(), 0.01f);
-        viewport.playing(false);
+        click(find(shell.root(), "viewport.play"));
+        layout();
+        var restored = viewport.onScreen(child.layoutBounds());
+        assertEquals(moved.x(), restored.x(), 0.1f);
+        assertEquals(moved.y(), restored.y(), 0.1f);
         assertEquals(SOURCE, session.text());
+    }
+
+    private void assertCentered(ViewportPanel viewport) {
+        var area = find(shell.root(), "viewport.canvas").layoutBounds();
+        var frame = viewport.onScreen(find(shell.root(), "viewport.frame").layoutBounds());
+        assertEquals(area.x() + area.width() / 2, frame.x() + frame.width() / 2, 0.1f);
+        assertEquals(area.y() + area.height() / 2, frame.y() + frame.height() / 2, 0.1f);
+        assertTrue(frame.width() <= area.width() + 0.1f && frame.height() <= area.height() + 0.1f);
+        assertEquals("Fit", combo("viewport.zoom").selectedItem());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"viewport.play", "viewport.fullscreen"})
+    void playMapsCapturedPointerAndWheelIntoTheRunningScreen(String launch) {
+        var viewport = (ViewportPanel) shell.panel(UiEditor.VIEWPORT).orElseThrow();
+        session.replaceText("<VBox padding='12'><Slider id='range' min='0' max='100' height='40'/></VBox>");
+        viewport.screen("1280x720");
+        viewport.guiScale(2);
+        viewport.zoom(2);
+        layout();
+        click(find(shell.root(), launch));
+        layout();
+        assertCentered(viewport);
+        var slider = (Slider) find(viewport.playRoot(), "range");
+        var box = viewport.onScreen(slider.layoutBounds());
+        float y = box.y() + box.height() / 2;
+        float x = box.x() + box.width() / 4;
+        input.pointerPressed(x, y, 0, PointerButton.PRIMARY);
+        assertEquals(25, slider.value(), 0.01f);
+        assertSame(slider, uiContext.capturedPointer(0));
+        input.pointerMoved(x + box.width() / 2, y, 0);
+        assertEquals(75, slider.value(), 0.01f);
+        input.pointerReleased(x + box.width() / 2, y, 0, PointerButton.PRIMARY);
+        assertNull(uiContext.capturedPointer(0));
+        float[] wheel = new float[2];
+        slider.on(dev.sixik.unigui.api.event.ScrollEvent.TYPE, event -> {
+            wheel[0] = event.rootX();
+            wheel[1] = event.localX();
+        });
+        input.pointerScrolled(x, y, 0, 1, 0, 0);
+        assertEquals(slider.layoutBounds().x() + slider.layoutBounds().width() / 4, wheel[0], 0.01f);
+        assertEquals(slider.layoutBounds().width() / 4, wheel[1], 0.01f);
+    }
+
+    @Test
+    void fullScreenKeepsToolbarInputAndLiveCopyWhileSwitchingBackAndForth() {
+        var viewport = (ViewportPanel) shell.panel(UiEditor.VIEWPORT).orElseThrow();
+        session.replaceText("""
+                <VBox padding="8" spacing="6">
+                  <Button id="ok" text="Apply" height="30"/>
+                  <ComboBox id="options" items="First|Second" height="28"/>
+                </VBox>""");
+        viewport.zoom(3);
+        layout();
+        String source = session.text();
+        var before = EditorState.encode(viewport.documentView());
+        click(find(shell.root(), "viewport.fullscreen"));
+        layout();
+        assertTrue(viewport.playing());
+        assertFalse(shell.shell().overlay().content().visible());
+        assertCentered(viewport);
+        var area = find(shell.root(), "viewport.canvas").layoutBounds();
+        assertEquals(WIDTH, area.width(), 0.1f);
+        assertEquals(HEIGHT, area.y() + area.height(), 0.1f);
+        for (var id : List.of("play", "restore", "screen", "guiScale", "uiScale", "zoom")) {
+            var toolbarItem = find(shell.root(), "viewport." + id);
+            assertTrue(toolbarItem.visible());
+            assertTrue(toolbarItem.layoutBounds().y() < area.y(), id);
+        }
+        var running = viewport.playRoot();
+        var ok = (Button) find(running, "ok");
+        int[] clicks = {0};
+        ok.onClick(event -> clicks[0]++);
+        clickCenter(viewport.onScreen(ok.layoutBounds()));
+        assertEquals(1, clicks[0]);
+        var options = (ComboBox) find(running, "options");
+        clickCenter(viewport.onScreen(options.layoutBounds()));
+        layout();
+        assertTrue(options.opened());
+        clickCenter(viewport.onScreen(options.optionButton(1).layoutBounds()));
+        assertEquals("Second", options.selectedItem());
+        var zoom = combo("viewport.zoom");
+        click(zoom.headerButton());
+        layout();
+        assertTrue(zoom.opened());
+        click(zoom.optionButton(zoom.items().indexOf("100%")));
+        layout();
+        assertEquals("100%", zoom.selectedItem());
+        click(find(shell.root(), "viewport.restore"));
+        layout();
+        assertTrue(shell.shell().overlay().content().visible());
+        assertSame(running, viewport.playRoot());
+        assertEquals("Second", options.selectedItem());
+        assertCentered(viewport);
+        clickCenter(viewport.onScreen(ok.layoutBounds()));
+        assertEquals(2, clicks[0]);
+        click(find(shell.root(), "viewport.fullscreen"));
+        layout();
+        assertSame(running, viewport.playRoot());
+        click(find(shell.root(), "viewport.play"));
+        layout();
+        assertFalse(viewport.playing());
+        assertTrue(shell.shell().overlay().content().visible());
+        assertNull(viewport.playRoot());
+        assertEquals("300%", combo("viewport.zoom").selectedItem());
+        assertEquals(before, EditorState.encode(viewport.documentView()));
+        assertEquals(source, session.text());
+    }
+
+    @Test
+    void escapeReturnsFreeSizedPlayToThePaneAndChangingDocumentsExitsFullScreen() {
+        var viewport = (ViewportPanel) shell.panel(UiEditor.VIEWPORT).orElseThrow();
+        viewport.screen("Free");
+        session.select(node("ok"));
+        layout();
+        click(find(shell.root(), "viewport.fullscreen"));
+        layout();
+        assertCentered(viewport);
+        assertEquals(WIDTH, viewport.playRoot().layoutBounds().width(), 0.1f);
+        clickCenter(viewport.onScreen(find(viewport.playRoot(), "ok").layoutBounds()));
+        shell.root().tick(new dev.sixik.unigui.api.core.FrameContext(1, 1f / 60, 0,
+                dev.sixik.unigui.api.core.FramePhase.ANIMATION));
+        input.keyPressed(KeyCodes.DELETE, 0, 0);
+        input.keyReleased(KeyCodes.DELETE, 0, 0);
+        assertEquals(SOURCE, session.text());
+        assertTrue(input.keyPressed(KeyCodes.ESCAPE, 0, 0));
+        input.keyReleased(KeyCodes.ESCAPE, 0, 0);
+        layout();
+        assertTrue(viewport.playing());
+        assertTrue(shell.shell().overlay().content().visible());
+        click(find(shell.root(), "viewport.fullscreen"));
+        layout();
+        assertFalse(shell.shell().overlay().content().visible());
+        shell.context().document(null);
+        layout();
+        assertFalse(viewport.playing());
+        assertTrue(shell.shell().overlay().content().visible());
     }
 
     @Test

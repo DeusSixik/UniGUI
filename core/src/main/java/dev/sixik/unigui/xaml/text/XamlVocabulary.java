@@ -52,13 +52,24 @@ final class XamlVocabulary {
         tag("Key", "Value at a moment.", List.of(),
                 "Time", "Seconds from the start.", "Value", "Value written like the attribute.",
                 "Easing", "How the value approaches this key.");
-        tag("Resources", "Values and styles the widgets inside can use.", List.of("Style", "String"));
+        tag("Resources", "Values and styles the widgets inside can use.", List.of("Style", "String", "Color", "Size", "Resource"));
         tag("Style", "Set of property values widgets share.", List.of("Setter"),
                 "Key", "Name used in Style=\"...\".", "TargetType", "Widget the style is for.",
                 "BasedOn", "Style whose values are taken first.");
         tag("Setter", "One value of the style.", List.of(),
                 "Property", "Property of the widget.", "Value", "Value written like the attribute.");
+        tag("RichText", "Formatted text instead of the text attribute.", List.of("Run"));
+        tag("Run", "A text range with optional formatting.", List.of(),
+                "text", "Text, {Binding path}, {Param name}, {Var name}, {Translate key} or {Icon texture}.",
+                "font", "Font file or registered ID.",
+                "fontSize", "Size in UI pixels.", "color", "Text color in #RRGGBB or #RRGGBBAA.");
         tag("String", "Named value used with {StaticResource Key}.", List.of(),
+                "Key", "Name used in {StaticResource Key}.");
+        tag("Color", "Color in #RRGGBB or #RRGGBBAA format.", List.of(),
+                "Key", "Name used in {StaticResource Key}.");
+        tag("Size", "Finite size in logical units.", List.of(),
+                "Key", "Name used in {StaticResource Key}.");
+        tag("Resource", "Texture or shader identifier.", List.of(),
                 "Key", "Name used in {StaticResource Key}.");
         tag("Struct", "Data type of the project.", List.of("Field"), NAME, "Name used as struct:Name.");
         tag("Field", "Field of the struct.", List.of(),
@@ -84,6 +95,7 @@ final class XamlVocabulary {
         if (element == null) return Optional.empty();
         String local = element.local();
         if (element.property() && element.member().equals("Resources")) return find("Resources");
+        if (element.property() && element.member().equals("RichText")) return find("RichText");
         if (element.parent() == null) {
             return local.equals("Component") || local.equals("Struct") ? find(local) : Optional.empty();
         }

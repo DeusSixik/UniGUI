@@ -41,6 +41,7 @@ public final class Hierarchy {
     private static boolean shown(UiNode node, UiProperty property) {
         if (!(property.value() instanceof UiValue.Elements)) return false;
         String slot = property.name().local();
+        if (slot.equals(dev.sixik.unigui.xaml.TextRuns.MEMBER)) return false;
         return !(node.type().local().equals("Component") && (slot.equals("Contract")
                 || slot.equals("Graph") || slot.equals("Functions") || slot.equals("Animations")));
     }

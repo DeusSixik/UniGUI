@@ -1,0 +1,11 @@
+<StylePack id="mint">
+  <ControlTemplate Target="Slider">
+    <StackPanel>
+      <Box Part="Track" height="8" radius="4" background="#334560"/>
+      <Box Part="Fill" height="8" radius="4" background="#33D5BC"/>
+      <Box Part="Thumb" width="42" height="26" background="#DCFFF8" radius="8">
+        <Label text="{TemplateBinding value}" fontSize="13" color="#0D4940" horizontalAlignment="center" verticalAlignment="center"/>
+      </Box>
+    </StackPanel>
+  </ControlTemplate>
+</StylePack>

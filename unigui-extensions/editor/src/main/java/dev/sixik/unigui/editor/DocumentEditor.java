@@ -180,18 +180,18 @@ public final class DocumentEditor {
          */
         public Builder standardCommands() {
             command(EditorCommand.builder("file.save").title("Save").menu("File").order(100).shortcut("Ctrl+S")
-                    .enabledWhen(ctx -> ctx.document().map(doc -> doc.canSave() && doc.dirty()).orElse(false))
-                    .action(ctx -> ctx.document().ifPresent(document -> {
+                    .enabledWhen(ctx -> ctx.commandTarget().map(doc -> doc.canSave() && doc.dirty()).orElse(false))
+                    .action(ctx -> ctx.commandTarget().ifPresent(document -> {
                         document.save();
                         // Сохранение не меняет текст, а признак правок во вкладке и строке состояния обновить нужно.
                         ctx.events().post(new EditorContext.DocumentEdited(document));
                     })).build());
             command(EditorCommand.builder("edit.undo").title("Undo").menu("Edit").order(0).shortcut("Ctrl+Z")
-                    .enabledWhen(ctx -> ctx.document().map(EditorDocument::canUndo).orElse(false))
-                    .action(ctx -> ctx.document().ifPresent(EditorDocument::undo)).build());
+                    .enabledWhen(ctx -> ctx.commandTarget().map(EditorDocument::canUndo).orElse(false))
+                    .action(ctx -> ctx.commandTarget().ifPresent(EditorDocument::undo)).build());
             return command(EditorCommand.builder("edit.redo").title("Redo").menu("Edit").order(1).shortcut("Ctrl+Y")
-                    .enabledWhen(ctx -> ctx.document().map(EditorDocument::canRedo).orElse(false))
-                    .action(ctx -> ctx.document().ifPresent(EditorDocument::redo)).build());
+                    .enabledWhen(ctx -> ctx.commandTarget().map(EditorDocument::canRedo).orElse(false))
+                    .action(ctx -> ctx.commandTarget().ifPresent(EditorDocument::redo)).build());
         }
 
         /**

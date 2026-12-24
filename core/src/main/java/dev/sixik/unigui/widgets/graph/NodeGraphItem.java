@@ -593,6 +593,7 @@ public class NodeGraphItem {
     public NodeGraphItem removePort(@WikiParameter(name = "id", description = "<key:node.graph.port.param.id>") String id) {
         NodeGraphPort port = port(id);
         if (port == null) return this;
+        if (owner != null) owner.portRemoved(this);
         ports.remove(port);
         port.owner(null);
         if (owner != null) {

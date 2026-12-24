@@ -339,7 +339,7 @@ public final class ColorPicker extends LinearLayout<ColorPicker> {
     }
 
     public OverlayLayer overlayLayer() {
-        return explicitOverlayLayer != null ? explicitOverlayLayer : findTopmostOverlayLayer();
+        return explicitOverlayLayer != null ? explicitOverlayLayer : OverlayLayer.topmost(this);
     }
 
     public ColorPicker overlayLayer(OverlayLayer overlayLayer) {
@@ -415,18 +415,6 @@ public final class ColorPicker extends LinearLayout<ColorPicker> {
             attachedOverlayLayer.removeOverlay(popup);
             attachedOverlayLayer = null;
         }
-    }
-
-    private OverlayLayer findTopmostOverlayLayer() {
-        OverlayLayer result = null;
-        Widget current = this;
-        while (current != null) {
-            if (current instanceof OverlayLayer layer) {
-                result = layer;
-            }
-            current = current.parent();
-        }
-        return result;
     }
 
     private void buildPickerPanel() {
