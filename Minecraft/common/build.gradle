@@ -59,6 +59,7 @@ tasks.register("sceneTest", Test) {
 if (!unobfuscated || versionProject.minecraft_version == '26.3') {
     def sceneJmh = sourceSets.create("sceneJmh") {
         java.setSrcDirs([unobfuscated ? "src/jmh/java-26.3" : "src/jmh/java-legacy"])
+        java.srcDir "src/jmh/java"
         compileClasspath += sourceSets.main.output + configurations.compileClasspath
         runtimeClasspath += sourceSets.main.output + configurations.runtimeClasspath
     }
@@ -68,7 +69,7 @@ if (!unobfuscated || versionProject.minecraft_version == '26.3') {
     }
     tasks.register("sceneJmh", JavaExec) {
         group = "verification"
-        description = "Benchmarks native scene geometry capture with JMH."
+        description = "Benchmarks scene geometry and mixed text commands with JMH."
         classpath = sceneJmh.runtimeClasspath
         mainClass = "org.openjdk.jmh.Main"
         args "-prof", "gc"

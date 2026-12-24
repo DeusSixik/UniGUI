@@ -4,6 +4,8 @@ import dev.sixik.unigui.api.style.*;
 import dev.sixik.unigui.api.event.EventSubscription;
 import dev.sixik.unigui.editor.EditorDocument;
 import dev.sixik.unigui.xaml.*;
+import dev.sixik.unigui.xaml.edit.EditorSession;
+import dev.sixik.unigui.xaml.edit.Edits;
 import dev.sixik.unigui.xaml.format.MarkupExtensions;
 import dev.sixik.unigui.xaml.format.XamlFormat;
 import dev.sixik.unigui.xaml.project.Project;
@@ -153,6 +155,64 @@ final class StylePackDocument implements EditorDocument {
         });
     }
 
+    /** Обычное правило класса без привязки к типу. Соглашение об имени отличает его от классов оформления поверхности. */
+    static final String TEXT_PREFIX = "type-";
+
+    static boolean textStyle(StyleDefinition rule) {
+        var selector = rule.selector();
+        return selector.target().isEmpty() && selector.widgetId().isEmpty()
+                && selector.styleClass().equalsIgnoreCase(TEXT_PREFIX + rule.id());
+    }
+
+    /** Одна правка истории на выбор стиля, включая снятие класса с виджета. */
+    record TextChoice(String attribute, List<String> classes, String selected) {
+        void apply(EditorSession session, UiNode node, String name) {
+            var updated = new ArrayList<>(classes);
+            if (!name.isEmpty()) updated.add(TEXT_PREFIX + name);
+            session.apply(updated.isEmpty() ? Edits.removeProperty(node, attribute)
+                    : Edits.setProperty(node, attribute, String.join(" ", updated)), new Object());
+        }
+    }
+
+    static TextChoice textChoice(StylePack pack, UiNode node) {
+        String attribute = node.property("styleClass").isPresent() ? "styleClass" : "class";
+        var current = node.property(attribute).orElse(null);
+        if (current != null && !(current.value() instanceof UiValue.Literal)) return null;
+        if (attribute.equals("styleClass") && node.property("class").isPresent()) return null;
+        var classes = new ArrayList<String>();
+        String selected = "";
+        for (String token : node.attributeText(attribute, "").split("[\\s,]+")) {
+            if (token.isBlank()) continue;
+            var target = pack.styles().values().stream().filter(StylePackDocument::textStyle)
+                    .filter(rule -> rule.selector().styleClass().equalsIgnoreCase(token)).findFirst();
+            if (target.isPresent()) selected = target.get().id();
+            else classes.add(token);
+        }
+        return new TextChoice(attribute, classes, selected);
+    }
+
+    String textClass(String name) {
+        if (!name.matches("[\\p{L}\\p{N}_-]+")) throw new IllegalArgumentException("Use letters, numbers, _ or - for the name.");
+        String styleClass = TEXT_PREFIX + name;
+        if (pack.styles().values().stream().anyMatch(rule -> rule.id().equalsIgnoreCase(name)
+                || rule.selector().styleClass().equalsIgnoreCase(styleClass)))
+            throw new IllegalArgumentException("This name is already in use.");
+        return styleClass;
+    }
+
+    void addTextStyle(String name, String font, String size, String color) {
+        String styleClass = textClass(name);
+        if (font.isEmpty() && size.isEmpty() && color.isEmpty()) throw new IllegalArgumentException("Set a font, size or color.");
+        if (!size.isEmpty()) checkSize(size);
+        edit(root -> {
+            var rule = UiNode.of("Style").set("id", name).set("class", styleClass);
+            if (!font.isEmpty()) rule.add(UiNode.of("Setter").set("property", StyleKeys.TEXT_FONT.id()).set("value", font));
+            if (!size.isEmpty()) rule.add(UiNode.of("Setter").set("property", StyleKeys.TEXT_SIZE.id()).set("value", size));
+            if (!color.isEmpty()) rule.add(UiNode.of("Setter").set("property", StyleKeys.TEXT_COLOR.id()).set("value", color));
+            root.add(rule);
+        });
+    }
+
     void addRule(String id, String target, String styleClass, String copyFrom) {
         if (id.isBlank()) throw new IllegalArgumentException("Enter a rule id");
         if (pack.styles().containsKey(id)) throw new IllegalArgumentException("Rule already exists: " + id);
@@ -210,12 +270,23 @@ final class StylePackDocument implements EditorDocument {
         });
     }
 
+    private static void checkSize(String text) {
+        try {
+            float pixels = Float.parseFloat(text);
+            if (Float.isFinite(pixels) && pixels >= 1) return;
+        } catch (NumberFormatException invalid) {
+            // Общее сообщение для неполного числа и недопустимого размера.
+        }
+        throw new IllegalArgumentException("Size must be at least 1.");
+    }
+
     /** Ключ части и его полная запись обозначают один и тот же Setter. */
     void set(String id, StylePart part, WidgetState state, StyleKey<?> key, String text) {
         String property = part == null ? key.id() : part.properties().stream()
                 .filter(p -> p.key().equals(key)).findFirst().orElseThrow().name();
         if (part != null && !part.states().contains(state)) throw new IllegalArgumentException("Unsupported state " + state);
         if (text != null && text.isBlank()) throw new IllegalArgumentException("Enter a value or use Reset");
+        if (key == StyleKeys.TEXT_SIZE && text != null && !text.trim().startsWith("{")) checkSize(text);
         edit(root -> {
             UiNode style = rule(root, id);
             remove(style, pack.styles().get(id).selector().target(), null, NORMAL, state, key);

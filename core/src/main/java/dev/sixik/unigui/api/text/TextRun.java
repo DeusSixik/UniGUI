@@ -17,7 +17,7 @@ import java.util.Locale;
  * @param pixelSize text size in UI pixels
  * @param color     color tint for this run, or {@code null} to use the widget paint color
  * @param brush     text fill brush, or {@code null} for regular solid paint/run color
- * @param tracking  extra spacing between glyphs in UI pixels
+ * @param tracking  дополнительный интервал между глифами в долях размера шрифта
  * @param transform text transform applied before storing the run
  * @param explicitSize сохранять ли размер фрагмента при наследовании стиля виджета
  */
@@ -96,9 +96,11 @@ public record TextRun(String text, FontFace font, float pixelSize, ColorView col
         this(text, font, pixelSize, color, null, tracking, transform);
     }
 
-    /**
-     * @return the run's own text as its plain fallback
-     */
+    /** Интервал перед очередным глифом этой строки в логических пикселях. */
+    public float trackingAdvance() {
+        return tracking * pixelSize;
+    }
+
     @Override
     public String fallbackText() {
         return text;

@@ -226,7 +226,7 @@ final class MinecraftMixedTextRenderer {
         return foundMinecraft;
     }
 
-    private void renderCommand(UniGuiGraphics graphics, DrawCommand command, RichText text,
+    void renderCommand(UniGuiGraphics graphics, DrawCommand command, RichText text,
                                ObjectArrayList<DrawCommand> pendingSdf, boolean renderingToPremultipliedTarget,
                                float guiScale) {
         if (!visibleAlpha(command.paint().color(), null)) return;
@@ -236,6 +236,7 @@ final class MinecraftMixedTextRenderer {
         float lineTop = bounds.y();
         int lineIndex = 0;
         float baseline = lineTop + lines.get(0).ascent;
+        boolean hasGlyph = false;
 
         for (TextRun run : text.textRuns()) {
             FontFace face = resolvedFace(run);
@@ -246,20 +247,22 @@ final class MinecraftMixedTextRenderer {
                 int codePoint = value.codePointAt(index);
                 index += Character.charCount(codePoint);
                 if (codePoint == '\n') {
-                    penX = renderSegment(graphics, command, run, face, metrics,
+                    renderSegment(graphics, command, run, face, metrics,
                             segment, penX, baseline, pendingSdf, renderingToPremultipliedTarget, guiScale);
                     segment.setLength(0);
                     penX = bounds.x();
+                    hasGlyph = false;
                     lineTop += lines.get(lineIndex).height;
                     lineIndex = Math.min(lineIndex + 1, lines.size() - 1);
                     baseline = lineTop + lines.get(lineIndex).ascent;
                 } else {
+                    if (segment.isEmpty() && hasGlyph) penX += run.trackingAdvance();
                     segment.appendCodePoint(codePoint);
+                    hasGlyph = true;
                 }
             }
-            renderSegment(graphics, command, run, face, metrics,
+            penX = renderSegment(graphics, command, run, face, metrics,
                     segment, penX, baseline, pendingSdf, renderingToPremultipliedTarget, guiScale);
-            penX += measure(face, segment, run.pixelSize(), run.tracking());
         }
     }
 

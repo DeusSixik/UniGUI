@@ -105,6 +105,118 @@ class StylePackEditorTest {
     }
 
     @Test
+    void namedTextStyleSurvivesStateChangesSelectionAndBinaryExport() throws Exception {
+        String id = "Cuprum-Bold.ttf";
+        try (var stream = getClass().getResourceAsStream("/unigui/fonts/" + id)) {
+            project.addResource("fonts/" + id, stream.readAllBytes());
+        }
+        var session = project.session("screens/main.xaml");
+        session.replaceText("<Button class='sale' text='Buy'/>");
+        session.select(session.document().root());
+        click("quick");
+        click("text.new");
+        text("text.name", "Price");
+        choose("font", id);
+        text("text.size", "16");
+        text("text.color", "#FFC560");
+        var sample = (Label) control("text.sample");
+        assertEquals(16, sample.fontSize());
+        assertSame(project.font(id), sample.fontFace());
+        assertEquals("#FFC560", sample.color().toHexString(false));
+        click("text.add");
+        assertEquals("Price", ((ComboBox) control("rule")).selectedItem());
+        assertEquals(id, ((ComboBox) control("font")).selectedItem());
+        var inspector = EditorPanes.pane(shell, UiEditor.INSPECTOR).content();
+        var picker = (ComboBox) find(inspector, "inspector.textStyle");
+        picker.selectedIndex(picker.items().indexOf("Price"));
+        assertEquals("sale type-Price", session.document().root().attributeText("class", ""));
+        assertTrue(session.document().root().property("font").isEmpty());
+        var normal = ((Button) viewport.previewRoot()).renderedRichText().textRuns().get(0);
+        assertSame(project.font(id), normal.font());
+        assertEquals(16, normal.pixelSize());
+        choose("state", "Hover");
+        choose("property", "Text size");
+        text("value", "23");
+        click("apply");
+        assertEquals(23, ((Button) viewport.previewRoot()).renderedRichText().textRuns().get(0).pixelSize());
+        click("undo");
+        assertNull(theme().styles().get("Price").style().values().get(HOVERED));
+        click("redo");
+        click("variables");
+        assertEquals(16, ((Button) viewport.previewRoot()).renderedRichText().textRuns().get(0).pixelSize());
+        var pack = AssetPack.read(AssetPack.read(project.toArchive()).toBinary());
+        var styles = pack.screenStyle("main").orElseThrow();
+        try (var screen = pack.screen("main", dev.sixik.unigui.xaml.load.LoadOptions.DEFAULT, null)) {
+            var button = (Button) screen.root();
+            button.setUiContextInternal(new DefaultUIContext().theme(styles));
+            button.previewStyleState(HOVERED);
+            var run = button.renderedRichText().textRuns().get(0);
+            assertEquals(23, run.pixelSize());
+            assertEquals(id, run.font().id());
+            assertNotSame(project.font(id), run.font());
+        }
+        picker = (ComboBox) find(inspector, "inspector.textStyle");
+        picker.selectedIndex(0);
+        assertEquals("sale", session.document().root().attributeText("class", ""));
+        assertTrue(session.undo());
+        assertEquals("sale type-Price", session.document().root().attributeText("class", ""));
+        ((Button) find(inspector, "inspector.richText")).click();
+        var preview = (dev.sixik.unigui.widgets.display.RichTextView) find(shell.shell().overlay(), "rich.preview");
+        var inherited = preview.renderedRichText().textRuns().get(0);
+        assertSame(project.font(id), inherited.font());
+        assertEquals(16, inherited.pixelSize());
+        ((Button) find(shell.shell().overlay(), "rich.cancel")).click();
+    }
+
+    @Test
+    void applyToSelectionKeepsExplicitRunsAndReleasesStateWhenLeavingStyles() {
+        var session = project.session("screens/main.xaml");
+        session.replaceText("""
+                <Label styleClass="sale">
+                    <Label.RichText><Run text="Price "/><Run text="150" fontSize="9" color="#0099FF"/></Label.RichText>
+                </Label>""");
+        session.select(session.document().root());
+        click("quick");
+        click("text.new");
+        text("text.name", "Cost");
+        assertEquals("Inherit", ((ComboBox) control("font")).selectedItem());
+        text("text.size", "18");
+        click("text.add");
+        click("rule.selection");
+        assertEquals("sale type-Cost", session.document().root().attributeText("styleClass", ""));
+        assertTrue(session.document().root().property("class").isEmpty());
+        choose("state", "Disabled");
+        choose("property", "Text size");
+        text("value", "13");
+        click("apply");
+        var label = (Label) viewport.previewRoot();
+        assertEquals(13, label.renderedRichText().textRuns().get(0).pixelSize());
+        assertEquals(9, label.renderedRichText().textRuns().get(1).pixelSize());
+        assertTrue(label.enabled());
+        click("variables");
+        assertEquals(18, ((Label) viewport.previewRoot()).renderedRichText().textRuns().get(0).pixelSize());
+        click("rules");
+        click("rule.duplicate");
+        text("rule.name", "Alternate");
+        click("rule.copy");
+        var alternate = theme().styles().get("Alternate");
+        assertEquals("type-alternate", alternate.selector().styleClass());
+        assertEquals(13, alternate.style().get(TEXT_SIZE, DISABLED, null));
+        click("variables");
+        assertEquals(18, ((Label) viewport.previewRoot()).renderedRichText().textRuns().get(0).pixelSize());
+    }
+
+    @Test
+    void missingStateFontIsReportedWithItsRule() {
+        project.addResource(PATH, """
+                <StylePack id="shop"><Style id="Card" target="Button">
+                    <Part name="Label"><State name="PRESSED"><Setter property="font" value="missing.ttf"/></State></Part>
+                </Style></StylePack>""".getBytes(StandardCharsets.UTF_8));
+        assertTrue(project.check().stream().anyMatch(p -> p.path().equals(PATH) && p.message().contains("Card / PRESSED")
+                && p.message().contains("missing.ttf")));
+    }
+
+    @Test
     void createScreenStyleFromCanvasAndReopenItWithoutOverwritingTheRule() {
         var session = project.session("screens/main.xaml");
         String xml = session.text();

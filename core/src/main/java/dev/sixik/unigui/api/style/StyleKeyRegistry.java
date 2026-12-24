@@ -193,8 +193,13 @@ public final class StyleKeyRegistry {
                 .register(new StylePropertyDescriptor<>(StyleKeys.TABLE_SORT_INDICATOR_STYLE, "Table sort indicator style", "VirtualTableView", TableSortIndicatorStyle.CHEVRON, StyleValueCodec.enumCodec(TableSortIndicatorStyle.class), "Shape of the sort direction indicator."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.TABLE_SORT_INDICATOR_COLOR, "Table sort indicator color", "VirtualTableView", null, color, "Color of the sort direction indicator; falls back to the header text color."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.TEXT_COLOR, "Text color", "Text", null, color, "Primary text color."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.TEXT_FONT, "Font", "Text", null,
+                        StyleValueCodec.of(value -> {
+                            if (value.isBlank()) throw new IllegalArgumentException("Enter a font id.");
+                            return value.trim();
+                        }, value -> value), "Font from the pack or the application registry."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.TEXT_SIZE, "Text size", "Text", null, number, "The text size in logical pixels."))
-                .register(new StylePropertyDescriptor<>(StyleKeys.TEXT_TRACKING, "Character spacing", "Text", null, number, "Additional spacing between characters in logical pixels."))
+                .register(new StylePropertyDescriptor<>(StyleKeys.TEXT_TRACKING, "Character spacing", "Text", null, number, "Spacing in em. For example, 0.1 adds 2 pixels at size 20."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.TEXT_TRANSFORM, "Text conversion", "Text", null,
                         StyleValueCodec.enumCodec(TextTransform.class), "Text transformation before measurement and rendering."))
                 .register(new StylePropertyDescriptor<>(StyleKeys.CHECKBOX_BACKGROUND_COLOR,

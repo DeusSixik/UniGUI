@@ -1922,6 +1922,16 @@ public final class Project {
                 .map(path -> path.substring(folder.length())).toList();
     }
 
+    private void checkFont(Entry entry, String id, String owner, List<Problem> problems) {
+        if (!PackFonts.supported(id)) return;
+        try {
+            if (font(id) == null && dev.sixik.unigui.api.text.Fonts.global().find(id) == null)
+                problems.add(new Problem(entry.path(), "Missing font '" + id + "' on " + owner));
+        } catch (IllegalArgumentException invalid) {
+            problems.add(new Problem(entry.path(), invalid.getMessage()));
+        }
+    }
+
     /** Ищет шрифт предпросмотра в текущей версии проекта. */
     public dev.sixik.unigui.api.text.FontFace font(String id) {
         return fonts.find(manifest.id(), id);
@@ -1949,6 +1959,12 @@ public final class Project {
                 if (isStylePack(entry.path())) {
                     var result = dev.sixik.unigui.api.style.StylePackXml.parseEditor(text(entry.path()).orElseThrow());
                     for (var error : result.diagnostics()) problems.add(new Problem(entry.path(), error.message()));
+                    for (var rule : result.pack().styles().values()) {
+                        for (var row : rule.style().values().entrySet()) {
+                            if (row.getValue().get(dev.sixik.unigui.api.style.StyleKeys.TEXT_FONT) instanceof String fontId)
+                                checkFont(entry, fontId, rule.id() + " / " + row.getKey().name(), problems);
+                        }
+                    }
                     continue;
                 }
                 if (isShaderGraph(entry.path())) {
@@ -2022,14 +2038,7 @@ public final class Project {
                 for (var item : elements.content()) if (item instanceof UiNode run) nodes.add(run);
             }
             String fontId = node.attributeText("font", "").trim();
-            if (PackFonts.supported(fontId)) {
-                try {
-                    if (font(fontId) == null && dev.sixik.unigui.api.text.Fonts.global().find(fontId) == null)
-                        problems.add(new Problem(entry.path(), "Missing font '" + fontId + "' on " + node.type().local()));
-                } catch (IllegalArgumentException invalid) {
-                    problems.add(new Problem(entry.path(), invalid.getMessage()));
-                }
-            }
+            checkFont(entry, fontId, node.type().local(), problems);
             String shader = node.attributeText("backgroundShader", "").trim();
             if (shader.isEmpty()) continue;
             List<dev.sixik.unigui.xaml.shader.ShaderParameter> declared = graphs.computeIfAbsent(shader, this::graphParameters);

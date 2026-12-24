@@ -543,6 +543,17 @@ public class TextInput extends EditableText<TextInput> {
         measuredDisplayText = measured;
         measuredMetricsSource = metricsSource;
         measuredPrefixWidths = new float[measured.length() + 1];
+        if (measured.isEmpty()) return;
+        var backend = context == null ? null : context.backend();
+        var line = displayLine(measured);
+        // Коды Minecraft могут занимать два символа без ширины. Преобразование регистра
+        // иногда меняет длину строки (ß → SS), тогда индексы исходника и глифов различаются.
+        if ((backend == null || backend.usesGlyphAdvances()) && measured.indexOf('§') < 0
+                && line.textRuns().size() == 1 && measured.equals(line.plainText())) {
+            TextEngine.measurePrefixes(line.textRuns().get(0), backend == null ? null : backend.defaultTextFace(),
+                    measuredPrefixWidths);
+            return;
+        }
         for (int i = 0; i < measured.length(); ) {
             int next = measured.offsetByCodePoints(i, 1);
             RichText prefix = next == measured.length() ? displayLine(measured) : richText(measured.substring(0, next));

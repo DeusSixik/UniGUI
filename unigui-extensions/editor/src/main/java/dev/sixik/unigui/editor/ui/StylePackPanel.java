@@ -3,6 +3,7 @@ package dev.sixik.unigui.editor.ui;
 import dev.sixik.unigui.api.event.EventSubscription;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.style.*;
+import dev.sixik.unigui.api.text.FontTarget;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.EditorContext;
@@ -34,7 +35,7 @@ final class StylePackPanel {
     private enum Page { RULES, VARIABLES, TEMPLATES }
     private Page page = Page.RULES;
     private boolean fileForm;
-    private enum RuleMode { BROWSE, NEW, EDIT, COPY }
+    private enum RuleMode { BROWSE, NEW, EDIT, COPY, TEXT }
     private RuleMode ruleMode = RuleMode.BROWSE;
     private final Label selectionInfo = hint("");
     private final Label previewInfo = hint("");
@@ -208,13 +209,31 @@ final class StylePackPanel {
         String type = node.type().local();
         var matches = selected().matchingDefinitions(type, widget.styleId(), widget.styleClasses());
         matchingRule = matches.isEmpty() ? null : matches.get(matches.size() - 1).id();
-        if (selectionRule != null && !rule.equals(matchingRule)) {
+        if (selectionRule != null && StylePackDocument.textStyle(style)) {
+            if (widget instanceof FontTarget && StylePackDocument.textChoice(selected(), node) != null) {
+                selectionRule.text(matches.contains(style) ? "Applied" : "Apply to " + type);
+                selectionRule.enabled(!matches.contains(style));
+                selectionRule.visibility(Visibility.VISIBLE);
+            }
+        } else if (selectionRule != null && !rule.equals(matchingRule)) {
             selectionRule.text((matchingRule == null ? "New rule for " : "Edit ") + type);
             selectionRule.visibility(Visibility.VISIBLE);
         }
         if (!matches.contains(style) || !style.selector().target().isEmpty()
                 && !style.selector().target().equals(type)) return;
         var part = KEYS.parts(style.selector().target()).stream().filter(p -> p.name().equals(partName)).findFirst().orElse(null);
+        if (part == null && widget instanceof FontTarget) {
+            String attribute = switch (property) {
+                case StyleIds.Key.TEXT_FONT -> "font";
+                case StyleIds.Key.TEXT_SIZE -> "fontSize";
+                case StyleIds.Key.TEXT_COLOR -> node.property("color").isPresent() ? "color" : "textColor";
+                default -> "";
+            };
+            if (!attribute.isEmpty() && node.property(attribute).isPresent()) {
+                priorityHint.text("Clear " + attribute + " in Inspector to see this rule.");
+                priorityHint.visibility(Visibility.VISIBLE);
+            }
+        }
         if (part != null && widget instanceof WidgetBase base) {
             for (var field : part.properties()) {
                 if (!field.name().equals(property)) continue;
@@ -240,12 +259,20 @@ final class StylePackPanel {
             if (parts instanceof CompositeControl<?> composite) widget = composite.partWidget(part, 0);
         }
         if (widget instanceof StylePart.Preview preview) {
-            if (part == null && KEYS.parts(type).stream().noneMatch(p -> p.states().contains(state))) return;
+            if (part == null && !supportsPreview(type, widget, state)) return;
             forced = preview;
             preview.previewStyleState(state);
             String id = node.attributeText("id", "");
             previewInfo.text("Previewing " + stateLabel(state) + " on " + node.type().local() + (id.isBlank() ? "" : " #" + id));
         }
+    }
+
+    private static boolean supportsPreview(String type, Widget widget, WidgetState state) {
+        if (widget instanceof dev.sixik.unigui.widgets.display.TextWidget
+                || widget instanceof dev.sixik.unigui.widgets.interaction.EditableText<?>) {
+            return StylePart.INTERACTION_STATES.contains(state) && !state.contains(WidgetState.PRESSED);
+        }
+        return KEYS.parts(type).stream().anyMatch(p -> p.states().contains(state));
     }
 
     private void showPage(Page next) {
@@ -412,7 +439,10 @@ final class StylePackPanel {
         if (current == null) return;
         String target = current.selector().target();
         var parts = KEYS.parts(target);
-        if (!parts.isEmpty()) {
+        if (StylePackDocument.textStyle(current)) {
+            category = "Text";
+            property = StyleKeys.TEXT_FONT.id();
+        } else if (!parts.isEmpty()) {
             partName = target.equals("Slider") ? "Thumb" : parts.iterator().next().name();
             property = "color";
         } else if (target.equals("Label")) {
@@ -439,6 +469,10 @@ final class StylePackPanel {
             selectRule(id.isEmpty() ? styles.keySet().stream().findFirst().orElse("") : id);
         }
         var current = styles.get(rule);
+        if (ruleMode == RuleMode.TEXT) {
+            textForm(body);
+            return;
+        }
         if (current == null || ruleMode != RuleMode.BROWSE) {
             var mode = current == null ? RuleMode.NEW : ruleMode;
             if (current == null) section(body, "Create your first rule");
@@ -450,35 +484,116 @@ final class StylePackPanel {
                 };
                 section(body, title, button("pack.rule.cancel", "Cancel", () -> ruleMode(RuleMode.BROWSE)));
             }
-            body.addChild(hint("Choose a widget type. Add a class to style only widgets with that class."));
+            if (mode != RuleMode.COPY || !StylePackDocument.textStyle(current))
+                body.addChild(hint("Choose a widget type. Add a class to style only widgets with that class."));
             ruleForm(body, mode == RuleMode.NEW ? null : current);
+            if (mode == RuleMode.NEW) body.addChild(textStyleButton());
             return;
         }
         section(body, "Style rule",
                 icon("pack.rule.edit", EditorIcons.RENAME, "Edit widget type and class", () -> ruleMode(RuleMode.EDIT)),
                 button("pack.rule.duplicate", "Duplicate", () -> ruleMode(RuleMode.COPY)),
                 button("pack.rule.create", "New rule", () -> ruleMode(RuleMode.NEW)));
-        body.addChild(row("Rule", choice("pack.rule", List.copyOf(styles.keySet()), rule, id -> {
+        body.addChild(line(choice("pack.rule", List.copyOf(styles.keySet()), rule, id -> {
             selectRule(id);
             rebuild.run();
-        })));
+        }), textStyleButton()));
         var selector = current.selector();
         String applies = selector.target().isBlank() ? "All widget types" : selector.target();
         if (!selector.styleClass().isEmpty()) applies += "  ·  class " + selector.styleClass();
         if (!selector.widgetId().isEmpty()) applies += "  ·  style " + selector.widgetId();
         selectionRule = button("pack.rule.selection", "", () -> {
-            if (matchingRule == null) ruleMode(RuleMode.NEW);
+            if (StylePackDocument.textStyle(current)) {
+                var owner = session.get();
+                if (owner == null) return;
+                owner.selected().ifPresent(node -> {
+                    var choice = StylePackDocument.textChoice(selected(), node);
+                    if (choice != null) choice.apply(owner, node, current.id());
+                });
+            } else if (matchingRule == null) ruleMode(RuleMode.NEW);
             else {
                 selectRule(matchingRule);
                 rebuild.run();
             }
         });
         selectionRule.visibility(Visibility.COLLAPSED);
-        body.addChild(line(EditorStyles.caption("Applies to " + applies), selectionRule));
+        if (StylePackDocument.textStyle(current)) {
+            body.addChild(line(EditorStyles.caption("Inspector → Typography → Text style"), selectionRule));
+        } else body.addChild(line(EditorStyles.caption("Applies to " + applies), selectionRule));
         properties(body, current);
     }
 
+    private ToolButton textStyleButton() {
+        return button("pack.text.new", "+ Text style", () -> ruleMode(RuleMode.TEXT));
+    }
+
+    private void textForm(VBox body) {
+        section(body, "New text style", button("pack.rule.cancel", "Cancel", () -> ruleMode(RuleMode.BROWSE)));
+        body.addChild(hint("Share typography between labels, buttons and input fields. Blank settings inherit from the widget."));
+        var name = field("pack.text.name", "").placeholder("e.g. Title");
+        var sample = new Label("Aa Яя 0123");
+        sample.id("pack.text.sample");
+        sample.themeEnabled(false);
+        sample.fontSize(16);
+        sample.background(EditorStyles.BG_INPUT);
+        sample.layout(s -> s.widthPercent(100).padding(8).flexShrink(0));
+        var font = fontPicker(context, "", "Inherit", id -> run(() -> {
+            var face = id.isEmpty() ? null : project.font(id);
+            sample.fontFace(face == null && !id.isEmpty() ? dev.sixik.unigui.api.text.Fonts.global().find(id) : face);
+        }));
+        var size = field("pack.text.size", "").placeholder("Inherit");
+        var color = field("pack.text.color", "").placeholder("Inherit");
+        var swatch = new ColorSwatch("pack.text.pick", color, "#FFFFFF");
+        size.onTextChanged(event -> {
+            try {
+                float pixels = size.text().isBlank() ? 16 : Float.parseFloat(size.text().trim());
+                if (Float.isFinite(pixels) && pixels >= 1) sample.fontSize(Math.min(64, pixels));
+            } catch (NumberFormatException incomplete) {
+                // Оставляем последний образец, пока пользователь дописывает число.
+            }
+        });
+        color.onTextChanged(event -> {
+            try {
+                sample.color(dev.sixik.unigui.api.math.MutableColor.fromHex(color.text().isBlank() ? "#FFFFFF" : color.text().trim()));
+            } catch (IllegalArgumentException incomplete) {
+                // Полная проверка цвета выполняется при сохранении.
+            }
+        });
+        body.addChild(row("Name", name));
+        body.addChild(row("Font", font));
+        body.addChild(row("Size", size));
+        body.addChild(row("Color", line(color, swatch.widget())));
+        body.addChild(sample);
+        body.addChild(primary("pack.text.add", EditorIcons.PLUS, "Create text style", () -> {
+            String id = name.text().trim();
+            writeRule(id, () -> {
+                checkTextName(id);
+                document.addTextStyle(id, font.selectedIndex() <= 0 ? "" : font.selectedItem(),
+                        size.text().trim(), color.text().trim());
+            });
+        }));
+    }
+
+    private void checkTextName(String id) {
+        var owner = session.get();
+        var schema = owner == null ? Xaml.defaultSchema() : owner.schema();
+        if (schema.types().stream().anyMatch(type -> type.name().local().equals(id)))
+            throw new IllegalArgumentException("Choose a name different from the widget type.");
+    }
+
     private void ruleForm(VBox body, StyleDefinition current) {
+        if (ruleMode == RuleMode.COPY && current != null && StylePackDocument.textStyle(current)) {
+            var name = field("pack.rule.name", "").placeholder("e.g. Subtitle");
+            body.addChild(row("Name", name));
+            body.addChild(primary("pack.rule.copy", EditorIcons.PLUS, "Duplicate text style", () -> {
+                String id = name.text().trim();
+                writeRule(id, () -> {
+                    checkTextName(id);
+                    document.addRule(id, "", document.textClass(id), current.id());
+                });
+            }));
+            return;
+        }
         var owner = session.get();
         var types = new TreeSet<String>();
         var schema = owner == null ? Xaml.defaultSchema() : owner.schema();
@@ -540,8 +655,10 @@ final class StylePackPanel {
                 rebuild.run();
             })));
         }
+        boolean typography = StylePackDocument.textStyle(current);
         List<WidgetState> states;
         if (part != null) states = part.states();
+        else if (typography) states = StylePart.CHECKBOX_STATES;
         else if (parts.isEmpty()) states = List.of(WidgetState.values());
         else states = parts.stream().flatMap(p -> p.states().stream()).distinct().toList();
         if (!states.contains(state)) state = WidgetState.NORMAL;
@@ -555,20 +672,23 @@ final class StylePackPanel {
         Map<String, StyleKey<?>> fields = new LinkedHashMap<>();
         if (part == null) {
             var descriptors = KEYS.descriptors();
-            var groups = descriptors.stream().filter(d -> d.key() != StyleKeys.RENDERER)
+            var groups = descriptors.stream().filter(d -> d.key() != StyleKeys.RENDERER && (!typography || d.category().equals("Text")))
                     .map(StylePropertyDescriptor::category).distinct().sorted().toList();
             if (!groups.contains(category)) category = groups.get(0);
-            body.addChild(row("Group", choice("pack.category", groups, category, name -> {
+            if (!typography) body.addChild(row("Group", choice("pack.category", groups, category, name -> {
                 category = name;
                 rebuild.run();
             })));
             for (var d : descriptors) {
+                if (typography && (d.key() == StyleKeys.PLACEHOLDER_COLOR || d.key() == StyleKeys.CARET_COLOR)) continue;
                 if (d.category().equals(category) && d.key() != StyleKeys.RENDERER) fields.put(d.key().id(), d.key());
             }
         } else for (var p : part.properties()) fields.put(p.name(), p.key());
         if (!fields.containsKey(property)) property = fields.keySet().iterator().next();
-        body.addChild(row("Property", choice("pack.property", List.copyOf(fields.keySet()), property, name -> {
-            property = name;
+        var ids = List.copyOf(fields.keySet());
+        var labels = typography ? fields.values().stream().map(key -> KEYS.descriptor(key).orElseThrow().displayName()).toList() : ids;
+        body.addChild(row("Property", choice("pack.property", labels, labels.get(ids.indexOf(property)), name -> {
+            property = ids.get(labels.indexOf(name));
             rebuild.run();
         })));
         var key = fields.get(property);
@@ -611,7 +731,8 @@ final class StylePackPanel {
                         && p.properties().stream().anyMatch(prop -> prop.key().equals(key))).findFirst().orElse(null);
                 String field = part == null ? key.id() : part.properties().stream()
                         .filter(p -> p.key().equals(key)).findFirst().orElseThrow().name();
-                String name = part == null ? field : part.name() + " · " + field;
+                String name = StylePackDocument.textStyle(current) ? descriptor.displayName()
+                        : part == null ? field : part.name() + " · " + field;
                 if (condition != WidgetState.NORMAL) name += "   " + stateLabel(condition);
                 Object value = declaration.getValue();
                 var jump = new ToolButton(value instanceof ColorView ? EditorIcons.forWidget("Box") : EditorIcons.KEY,

@@ -41,6 +41,7 @@ public final class StyleIds {
         public static final String BORDER_COLOR = "border.color";
         public static final String BORDER_VISIBLE = "border.visible";
         public static final String TEXT_COLOR = "text.color";
+        public static final String TEXT_FONT = "text.font";
         public static final String TEXT_SIZE = "text.size";
         public static final String TEXT_TRACKING = "text.tracking";
         public static final String TEXT_TRANSFORM = "text.transform";

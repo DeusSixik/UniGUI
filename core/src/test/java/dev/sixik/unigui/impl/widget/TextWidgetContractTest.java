@@ -217,6 +217,74 @@ class TextWidgetContractTest {
     }
 
     @Test
+    void richTextKeepsLocalFontAndSizeWhenTheStyleFontChanges() {
+        try (var fonts = new dev.sixik.unigui.impl.text.DefaultFontRegistry()) {
+            var accent = fonts.registerSystem("accent", "Monospaced");
+            var body = fonts.registerSystem("body", "Serif");
+            var label = (Label) Xaml.load("""
+                    <Label><Label.RichText>
+                        <Run text="Price "/>
+                        <Run text="150" font="accent" fontSize="9"/>
+                    </Label.RichText></Label>""", dev.sixik.unigui.xaml.load.LoadOptions.strict().fontResolver(fonts::find));
+            label.style(style -> style.put(TEXT_FONT, "body").put(TEXT_SIZE, 16f)
+                    .put(TEXT_FONT, DISABLED, "broken.ttf"));
+            label.styleFontResolver(id -> {
+                if (id.equals("broken.ttf")) throw new IllegalArgumentException("Invalid font");
+                return fonts.find(id);
+            });
+            assertSame(body, label.renderedRichText().textRuns().get(0).font());
+            label.enabled(false);
+            var runs = label.renderedRichText().textRuns();
+            assertNull(runs.get(0).font());
+            assertEquals(16, runs.get(0).pixelSize());
+            assertSame(accent, runs.get(1).font());
+            assertEquals(9, runs.get(1).pixelSize());
+            label.enabled(true);
+            assertSame(body, label.renderedRichText().textRuns().get(0).font());
+        }
+    }
+
+    @Test
+    void stateFontsAffectLayoutAndDrawingButDoNotBecomeLocalValues() {
+        try (var fonts = new dev.sixik.unigui.impl.text.DefaultFontRegistry()) {
+            var base = fonts.registerSystem("body", "Serif");
+            var emphasis = fonts.registerSystem("accent", "Monospaced");
+            var pack = dev.sixik.unigui.api.style.StylePack.from("""
+                    <StylePack id="shop"><Style id="Title" class="type-Title">
+                        <Setter property="text.font" value="body"/>
+                        <Setter property="text.size" value="14"/>
+                        <State name="HOVERED"><Setter property="text.font" value="accent"/></State>
+                    </Style></StylePack>""");
+            var options = dev.sixik.unigui.xaml.load.LoadOptions.strict().fontResolver(fonts::find);
+            for (var type : List.of("Label", "TextBlock", "Button", "TextField", "TextArea", "CodeEditor")) {
+                var widget = (WidgetBase) Xaml.load("<" + type + " class='type-Title' text='WWW'/>", options);
+                if (widget instanceof CodeEditor code) code.lineNumbersVisible(false);
+                widget.setUiContextInternal(new DefaultUIContext().theme(pack));
+                var target = (FontTarget) widget;
+                var preview = (dev.sixik.unigui.api.style.StylePart.Preview) widget;
+                draw(widget);
+                assertSame(base, text().richText().textRuns().get(0).font(), type);
+                float width = widget.desiredSize().width();
+                preview.previewStyleState(HOVERED);
+                draw(widget);
+                assertSame(emphasis, text().richText().textRuns().get(0).font(), type);
+                if (type.equals("Label")) assertNotEquals(width, widget.desiredSize().width());
+                assertNull(target.fontFace());
+                assertTrue(Xaml.snapshot(widget).document().root().property("font").isEmpty());
+                target.fontFace(base);
+                draw(widget);
+                assertSame(base, text().richText().textRuns().get(0).font(), type);
+                target.fontFace(null);
+                draw(widget);
+                assertSame(emphasis, text().richText().textRuns().get(0).font(), type);
+                preview.previewStyleState(null);
+                draw(widget);
+                assertSame(base, text().richText().textRuns().get(0).font(), type);
+            }
+        }
+    }
+
+    @Test
     void combinedStateRebuildsTextAndMetricsWithoutEditingTheModel() {
         for (EditableText<?> field : List.of(new TextField("hello world"), new TextArea("hello world"),
                 new CodeEditor("hello world").lineNumbersVisible(false))) {

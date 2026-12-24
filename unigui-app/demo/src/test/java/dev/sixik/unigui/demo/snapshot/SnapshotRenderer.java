@@ -150,7 +150,11 @@ public final class SnapshotRenderer implements RenderBackend {
         return total;
     }
 
-    /** Как рендереры игры: размер каждого куска текста учитывается. */
+    @Override
+    public boolean usesGlyphAdvances() {
+        return true;
+    }
+
     @Override
     public float measureTextWidth(RichText text) {
         return dev.sixik.unigui.impl.text.TextEngine.measureLineWidth(text, face);
@@ -409,7 +413,7 @@ public final class SnapshotRenderer implements RenderBackend {
         float y = command.bounds().y();
         if (rich == null) {
             if (command.text() == null) return;
-            drawRun(command, command.text(), face, TextRun.DEFAULT_PIXEL_SIZE, command.paint().color(), x,
+            drawRun(command, command.text(), face, TextRun.DEFAULT_PIXEL_SIZE, 0, command.paint().color(), x,
                     y + face.metrics(TextRun.DEFAULT_PIXEL_SIZE).ascent());
             return;
         }
@@ -419,14 +423,19 @@ public final class SnapshotRenderer implements RenderBackend {
             FontFace current = run.font() == null ? face : run.font();
             ascent = Math.max(ascent, current.metrics(run.pixelSize()).ascent());
         }
+        boolean hasGlyph = false;
         for (TextRun run : rich.textRuns()) {
+            if (run.text().isEmpty()) continue;
             FontFace current = run.font() == null ? face : run.font();
             ColorView color = run.color() != null ? run.color() : command.paint().color();
-            x += drawRun(command, run.text(), current, run.pixelSize(), color, x, y + ascent);
+            if (hasGlyph) x += run.trackingAdvance();
+            x += drawRun(command, run.text(), current, run.pixelSize(), run.trackingAdvance(), color, x, y + ascent);
+            hasGlyph = true;
         }
     }
 
-    private float drawRun(DrawCommand command, String text, FontFace current, float size, ColorView color, float x, float baseline) {
+    private float drawRun(DrawCommand command, String text, FontFace current, float size, float spacing,
+                          ColorView color, float x, float baseline) {
         if (text == null || text.isEmpty()) return 0.0f;
         prepare(command, color);
         Font font = current instanceof AwtFontFace awt ? awt.source() : baseFont;
@@ -438,6 +447,7 @@ public final class SnapshotRenderer implements RenderBackend {
             int codePoint = text.codePointAt(i);
             int count = Character.charCount(codePoint);
             String glyph = text.substring(i, i + count);
+            if (i > 0) cursor += spacing;
             Font using = sized.canDisplay(codePoint) ? sized : fallback;
             graphics.setFont(using);
             graphics.drawString(glyph, cursor, baseline);

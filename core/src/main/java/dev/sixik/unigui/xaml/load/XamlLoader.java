@@ -241,6 +241,9 @@ public final class XamlLoader {
 
         private <T extends Widget> T build(UiNode node, TypeInfo<T> type, ResourceScope parentScope, int depth) {
             T widget = type.create();
+            if (widget instanceof dev.sixik.unigui.api.text.FontTarget target && options.fontResolver() != null) {
+                target.styleFontResolver(options.fontResolver());
+            }
             if (widget instanceof Slider || widget.getClass() == Button.class) {
                 // В строке ItemTemplate реестр содержит расширение Item именно этой строки.
                 XamlLoader loader = extensions == options.extensions() && options.nodeObserver() == null

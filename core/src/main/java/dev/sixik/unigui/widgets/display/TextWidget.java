@@ -15,6 +15,7 @@ import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.impl.text.TextEngine;
 import dev.sixik.unigui.impl.widget.TextStyle;
 import dev.sixik.unigui.widgets.containers.SurfaceWidget;
+import dev.sixik.unigui.api.style.StylePart;
 import dev.sixik.unigui.api.style.StyleKey;
 import dev.sixik.unigui.api.style.StyleKeys;
 import dev.sixik.unigui.api.style.WidgetState;
@@ -51,7 +52,21 @@ import java.util.Objects;
         code = "<key:text.widget.example.basic.code>",
         order = 10)
 @XamlWidget("TextWidget")
-public class TextWidget extends SurfaceWidget<TextWidget> implements FontTarget {
+public class TextWidget extends SurfaceWidget<TextWidget> implements FontTarget, StylePart.Preview {
+    private WidgetState previewState;
+
+    @Override
+    public void previewStyleState(WidgetState state) {
+        if (previewState == state) return;
+        previewState = state;
+        invalidateStyleState();
+    }
+
+    @Override
+    protected WidgetState styleState() {
+        return previewState == null ? super.styleState() : previewState;
+    }
+
     public static final String STYLE_TYPE = dev.sixik.unigui.api.style.StyleIds.Widget.TEXT_WIDGET;
 
     private final TextStyle textStyle = new TextStyle();
@@ -217,9 +232,17 @@ public class TextWidget extends SurfaceWidget<TextWidget> implements FontTarget 
     }
 
     @Override
+    public void styleFontResolver(java.util.function.Function<String, FontFace> resolver) {
+        textStyle.fontResolver(resolver);
+        invalidateSurfaceStyle();
+        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
+    }
+
+    @Override
     public void fontFace(FontFace face) {
         if (declaredFont == face) return;
         declaredFont = face;
+        invalidateSurfaceStyle();
         restyle(withDeclaredFont(sourceText));
     }
 
@@ -446,6 +469,7 @@ public class TextWidget extends SurfaceWidget<TextWidget> implements FontTarget 
 
     @Override
     protected <S> S instanceStyleValue(StyleKey<S> key, WidgetState state) {
+        if (key.equals(StyleKeys.TEXT_FONT) && declaredFont != null) return key.type().cast(declaredFont.id());
         if (key.equals(StyleKeys.TEXT_COLOR) && colorDeclared) return key.type().cast(color);
         if (key.equals(StyleKeys.TEXT_SIZE)) return key.type().cast(declaredSize);
         return super.instanceStyleValue(key, state);
@@ -460,7 +484,7 @@ public class TextWidget extends SurfaceWidget<TextWidget> implements FontTarget 
                 clearWrapCache();
             }
         }
-        if (preparedText == null) preparedText = textStyle.apply(richText);
+        if (preparedText == null) preparedText = textStyle.apply(sourceText);
     }
 
     /** Текст, который используют измерение, перенос строк и отрисовка. */

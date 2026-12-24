@@ -203,9 +203,17 @@ public abstract class ButtonBase<T extends ButtonBase<T>> extends SurfaceWidget<
     }
 
     @Override
+    public void styleFontResolver(java.util.function.Function<String, FontFace> resolver) {
+        textStyle.fontResolver(resolver);
+        invalidateSurfaceStyle();
+        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
+    }
+
+    @Override
     public void fontFace(FontFace face) {
         if (fontFace == face) return;
         fontFace = face;
+        invalidateSurfaceStyle();
         styledTextSource = null;
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
     }
@@ -326,6 +334,7 @@ public abstract class ButtonBase<T extends ButtonBase<T>> extends SurfaceWidget<
 
     @Override
     protected <S> S instanceStyleValue(StyleKey<S> key, WidgetState state) {
+        if (key.equals(StyleKeys.TEXT_FONT) && fontFace != null) return key.type().cast(fontFace.id());
         if (StyleKeys.TEXT_SIZE.equals(key)) return key.type().cast(declaredSize);
         if (StyleKeys.TEXT_COLOR.equals(key)) return key.type().cast(declaredTextColor);
         if (StyleKeys.FOCUS_RING_COLOR.equals(key)) return key.type().cast(focusRingColor.declared());
@@ -995,8 +1004,7 @@ public abstract class ButtonBase<T extends ButtonBase<T>> extends SurfaceWidget<
         boolean metricsChanged = styleChanged && textStyle.resolve(this);
         if (metricsChanged || styledTextSource != richText) {
             styledTextSource = richText;
-            styledRichText = textStyle.apply(fontFace == null ? richText :
-                    richText.mapTextRuns(run -> run.font() == null ? run.withFont(fontFace) : run));
+            styledRichText = textStyle.apply(richText);
         }
     }
 

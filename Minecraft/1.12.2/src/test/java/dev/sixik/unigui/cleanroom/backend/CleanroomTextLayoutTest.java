@@ -229,6 +229,26 @@ class CleanroomTextLayoutTest {
     }
 
     @Test
+    void trackedMixedLineKeepsTheSameLogicalPositionsAtEachUiScale() {
+        var sdf = new SdfFace();
+        var text = RichText.ofSpans(List.of(new TextRun("Ш", vanillaFace, 10),
+                new TextRun("15", sdf, 16, null, 0.125f),
+                new TextRun("₽", vanillaFace, 10, null, 0.1f)));
+        float start = 5.3f;
+        float expected = start + 6 + 2 + 2 * 30f * 16 / CleanroomTextLayout.BASE_PIXEL_SIZE + 2 + 1;
+        for (float scale : new float[]{1, 1.25f, 1.5f, 2, 3, 4}) {
+            var recorder = new Recorder();
+            layout.layout(command("Ш15₽", start, 7.8f), text, vanillaFace, fallbackFace,
+                    atlas, IDENTITY, scale, scale, recorder);
+            assertEquals(2, recorder.quads.size());
+            assertEquals(2, recorder.vanilla.size());
+            assertEquals(expected, recorder.vanilla.get(1).x(), 0.5f / scale + EPS);
+            assertEquals(30f * 16 / CleanroomTextLayout.BASE_PIXEL_SIZE + 2,
+                    recorder.quads.get(1).x() - recorder.quads.get(0).x(), EPS);
+        }
+    }
+
+    @Test
     void pixelSnap_roundsToWholePhysicalPixels() {
         Recorder recorder = new Recorder();
         // 2 physical pixels per UI unit: 5.3 -> 5.5, 7.8 -> 8.0.

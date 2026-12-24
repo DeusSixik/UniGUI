@@ -108,7 +108,8 @@ class StyleTraceTest {
                     for (String attribute : property.attributes()) {
                         var info = type.property(attribute).orElseThrow();
                         assertEquals(info.valueType(), info.bindingType(), type.name() + "." + attribute);
-                        assertFalse(StyleKeys.affectsLayout(property.key()), property.key().id());
+                        boolean metrics = part.name().equals("Label") && (attribute.equals("font") || attribute.equals("fontSize"));
+                        assertEquals(metrics, StyleKeys.affectsLayout(property.key()), property.key().id());
                     }
                 }
             }

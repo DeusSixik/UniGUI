@@ -91,6 +91,14 @@ public interface RenderBackend {
     }
 
     /**
+     * Можно ли вычислить позиции каретки за один проход по глифам через FontFace.advance и трекинг.
+     * Бэкенды с собственным формированием строки оставляют измерение каждого префикса за собой.
+     */
+    default boolean usesGlyphAdvances() {
+        return false;
+    }
+
+    /**
      * Returns the backend's default font face.
      *
      * @return default font face

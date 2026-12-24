@@ -6,6 +6,7 @@ import dev.sixik.unigui.api.render.TextureHandle;
 import dev.sixik.unigui.api.render.UiIcon;
 import dev.sixik.unigui.api.render.shaders.ShaderHandle;
 import dev.sixik.unigui.api.style.StylePropertyDescriptor;
+import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.editor.EditorContext;
 import dev.sixik.unigui.editor.style.EditorIcons;
@@ -21,6 +22,8 @@ import dev.sixik.unigui.widgets.interaction.ComboBox;
 import dev.sixik.unigui.widgets.interaction.TextField;
 import dev.sixik.unigui.xaml.edit.GameAssets;
 import dev.sixik.unigui.xaml.load.ResourceScope;
+import dev.sixik.unigui.xaml.pack.PackFonts;
+import dev.sixik.unigui.xaml.project.Project;
 
 import java.util.*;
 import java.util.function.Consumer;
@@ -57,6 +60,24 @@ final class StyleFields {
             value.onTextChanged(event -> picker.silentSelectedIndex(Math.max(0, links.indexOf(value.text()))));
             body.addChild(row("Variable", picker));
         }
+        if (key == TEXT_FONT) {
+            var custom = row("Font ID", value);
+            var picker = fontPicker(context, text, "Custom ID", id -> {
+                custom.visibility(id.isEmpty() ? Visibility.VISIBLE
+                        : Visibility.COLLAPSED);
+                if (!id.isEmpty()) value.text(id);
+            });
+            custom.visibility(picker.selectedIndex() == 0 ? Visibility.VISIBLE
+                    : Visibility.COLLAPSED);
+            value.onTextChanged(event -> {
+                int index = picker.items().indexOf(value.text());
+                picker.silentSelectedIndex(Math.max(0, index));
+                if (index < 1) custom.visibility(Visibility.VISIBLE);
+            });
+            body.addChild(row("Font", picker));
+            body.addChild(custom);
+            return;
+        }
         if (type == ColorView.class) {
             var swatch = new ColorSwatch("pack.pick", value, null);
             swatch.resources(resources);
@@ -84,6 +105,18 @@ final class StyleFields {
         else if (key == BACKGROUND_TEXTURE_GROUP || key == OVERLAY_TEXTURES) list(canon, true);
         else if (key == SHADER_INPUTS) list(canon, false);
         details.applyQueuedMutations();
+    }
+
+    static ComboBox fontPicker(EditorContext context, String current, String first, Consumer<String> change) {
+        var fonts = new LinkedHashSet<String>();
+        context.service(Project.class).ifPresent(project -> {
+            for (String id : project.resources().ids(PackFonts.FOLDER)) if (PackFonts.supported(id)) fonts.add(id);
+        });
+        fonts.addAll(dev.sixik.unigui.impl.text.DefaultFontRegistry.global().faces().keySet());
+        var options = new ArrayList<>(fonts);
+        options.add(0, first);
+        return choice("pack.font", options, fonts.contains(current) ? current : first,
+                value -> change.accept(first.equals(value) ? "" : value));
     }
 
     String text() { return value.text(); }

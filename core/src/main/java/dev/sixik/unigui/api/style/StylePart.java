@@ -236,7 +236,9 @@ public record StylePart(String target, String name, List<WidgetState> states, Li
                 new Property("color", StyleKeys.BACKGROUND_COLOR, "background"),
                 new Property("visible", StyleKeys.BACKGROUND_VISIBLE, "backgroundVisible")));
         StylePart label = new StylePart(target, "Label", states, List.of(
-                new Property("color", StyleKeys.TEXT_COLOR, "textColor")));
+                new Property("color", StyleKeys.TEXT_COLOR, "textColor"),
+                new Property("font", StyleKeys.TEXT_FONT, "font"),
+                new Property("size", StyleKeys.TEXT_SIZE, "fontSize")));
         StylePart ring = new StylePart(target, "FocusRing", states, List.of(
                 new Property("color", StyleKeys.FOCUS_RING_COLOR, "focusRingColor")));
         return target.equals(StyleIds.Widget.CHECKBOX) ? List.of(background, label, CHECKBOX_INDICATOR, ring)

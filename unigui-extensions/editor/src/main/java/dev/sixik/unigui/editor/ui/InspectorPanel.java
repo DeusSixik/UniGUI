@@ -252,6 +252,9 @@ final class InspectorPanel extends SessionPanel {
         editorContext.events().on(PalettePanel.TypesChanged.class, change -> {
             if (combos.containsKey("font") && !applying) rebuild();
         });
+        editorContext.events().on(StylePackPanel.Selected.class, change -> {
+            if (shown != null && !applying) rebuild();
+        });
         componentView.onEntry(this::rebuild);
         componentView.subscribe(partPreview::refresh);
         componentView.animation().subscribe(this::animation);
@@ -963,8 +966,10 @@ final class InspectorPanel extends SessionPanel {
         });
         content.addChild(header);
         if (first != null) body.addChild(first);
-        if (category.equals(TYPOGRAPHY))
+        if (category.equals(TYPOGRAPHY)) {
+            if (!several()) textStyles(session, body);
             context().service(ContentBrowser.class).ifPresent(browser -> fontPreview(session, body, browser));
+        }
         Map<String, Inspector.PropertyView> byName = new LinkedHashMap<>();
         // При выборе фона по умолчанию редактор скрывает поля, но их источники остаются полезны.
         if (category.equals(BACKGROUND) && partPreview.available()) {
@@ -997,6 +1002,26 @@ final class InspectorPanel extends SessionPanel {
         sections.put(category, List.of(header, body));
     }
 
+    /** Подменяем только класс типографики. Пользовательские классы, привязки и локальные настройки оставляем. */
+    private void textStyles(EditorSession session, VBox body) {
+        var pack = context().service(StylePackPanel.class).map(StylePackPanel::selected).orElse(null);
+        if (pack == null) return;
+        var rules = pack.styles().values().stream().filter(StylePackDocument::textStyle).toList();
+        if (rules.isEmpty()) return;
+        var node = shown;
+        var choice = StylePackDocument.textChoice(pack, node);
+        if (choice == null) return;
+        var names = new ArrayList<String>();
+        names.add("(none)");
+        for (var rule : rules) names.add(rule.id());
+        String selected = choice.selected().isEmpty() ? names.get(0) : choice.selected();
+        var picker = StyleFields.choice("inspector.textStyle", names, selected,
+                next -> choice.apply(session, node, next.equals(names.get(0)) ? "" : next));
+        var row = StyleFields.row("Text style", picker);
+        body.addChild(row);
+        searchable.put(row, "typography text style class");
+    }
+
     private void fontPreview(EditorSession session, VBox body, ContentBrowser browser) {
         var line = propertyRow();
         var sample = new Label("Aa Яя 0123");
@@ -1005,6 +1030,10 @@ final class InspectorPanel extends SessionPanel {
         sample.layout(s -> s.width(10).minWidth(0).flexGrow(1).height(22));
         sample.fontSize(14);
         String id = shown.attributeText("font", "");
+        if (id.isBlank() && session.previewWidget(shown) instanceof WidgetBase base) {
+            var fonts = base.explainStyle(dev.sixik.unigui.api.style.StyleKeys.TEXT_FONT, base.activeState());
+            if (!fonts.isEmpty()) id = (String) fonts.get(0).value();
+        }
         if (!id.isBlank() && !id.startsWith("{")) {
             try {
                 var face = context().require(Project.class).font(id);

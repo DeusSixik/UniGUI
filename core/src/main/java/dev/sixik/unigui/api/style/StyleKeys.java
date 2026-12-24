@@ -122,13 +122,16 @@ public final class StyleKeys {
      */
     public static final StyleKey<ColorView> TEXT_COLOR = StyleKey.of(StyleIds.Key.TEXT_COLOR, ColorView.class);
 
+    /** Идентификатор шрифта. Файл ищется в пакете того виджета, к которому применён стиль. */
+    public static final StyleKey<String> TEXT_FONT = StyleKey.of(StyleIds.Key.TEXT_FONT, String.class);
+
     /**
      * Text size in logical UI pixels for text controls.
      */
     public static final StyleKey<Float> TEXT_SIZE = StyleKey.of(StyleIds.Key.TEXT_SIZE, Float.class);
 
     /**
-     * Additional character spacing (tracking) in logical UI pixels.
+     * Межбуквенный интервал в долях размера шрифта.
      */
     public static final StyleKey<Float> TEXT_TRACKING = StyleKey.of(StyleIds.Key.TEXT_TRACKING, Float.class);
 
@@ -674,7 +677,7 @@ public final class StyleKeys {
             java.util.Map.entry("function", CODE_TOKEN_FUNCTION));
 
     private static final java.util.Set<StyleKey<?>> LAYOUT_KEYS = java.util.Set.of(
-            TEXT_SIZE, TEXT_TRACKING, TEXT_TRANSFORM, RADIO_OUTER_SIZE, RADIO_TEXT_GAP,
+            TEXT_FONT, TEXT_SIZE, TEXT_TRACKING, TEXT_TRANSFORM, RADIO_OUTER_SIZE, RADIO_TEXT_GAP,
             TREE_ROW_HEIGHT, TREE_INDENT_WIDTH, TREE_ROW_STYLE, VIRTUAL_LIST_VIEW_MODE,
             VIRTUAL_LIST_ITEM_HEIGHT, VIRTUAL_LIST_GRID_CELL_WIDTH, VIRTUAL_LIST_GRID_CELL_HEIGHT,
             VIRTUAL_LIST_GRID_COLUMNS, VIRTUAL_LIST_ROW_GAP, VIRTUAL_LIST_COLUMN_GAP,

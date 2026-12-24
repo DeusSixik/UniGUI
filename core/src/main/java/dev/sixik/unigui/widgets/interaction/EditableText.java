@@ -25,7 +25,16 @@ import java.util.List;
  *
  * @param <T> конкретный тип поля
  */
-public abstract class EditableText<T extends EditableText<T>> extends SurfaceWidget<T> implements FontTarget {
+public abstract class EditableText<T extends EditableText<T>> extends SurfaceWidget<T> implements FontTarget, StylePart.Preview {
+    private WidgetState previewState;
+
+    @Override
+    public void previewStyleState(WidgetState state) {
+        if (previewState == state) return;
+        previewState = state;
+        invalidateStyleState();
+    }
+
     protected final TextEditorModel editor = new TextEditorModel();
     protected final TextStyle textStyle = new TextStyle();
     private final StateColor textColor = new StateColor(this, 1, 1, 1, 1);
@@ -95,9 +104,17 @@ public abstract class EditableText<T extends EditableText<T>> extends SurfaceWid
     public FontFace fontFace() { return font; }
 
     @Override
+    public void styleFontResolver(java.util.function.Function<String, FontFace> resolver) {
+        textStyle.fontResolver(resolver);
+        invalidateSurfaceStyle();
+        invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
+    }
+
+    @Override
     public void fontFace(FontFace face) {
         if (font == face) return;
         font = face;
+        invalidateSurfaceStyle();
         textMetricsChanged();
         invalidate(InvalidationFlags.LAYOUT | InvalidationFlags.VISUAL);
     }
@@ -125,6 +142,7 @@ public abstract class EditableText<T extends EditableText<T>> extends SurfaceWid
 
     @Override
     protected <S> S instanceStyleValue(StyleKey<S> key, WidgetState state) {
+        if (key.equals(StyleKeys.TEXT_FONT) && font != null) return key.type().cast(font.id());
         if (key.equals(StyleKeys.TEXT_COLOR)) return key.type().cast(textColor.declared());
         if (key.equals(StyleKeys.TEXT_SIZE)) return key.type().cast(declaredSize);
         return super.instanceStyleValue(key, state);
@@ -132,6 +150,7 @@ public abstract class EditableText<T extends EditableText<T>> extends SurfaceWid
 
     @Override
     protected WidgetState styleState() {
+        if (previewState != null) return previewState;
         WidgetState state = super.styleState();
         return focused ? state.and(WidgetState.FOCUSED) : state;
     }
@@ -257,6 +276,6 @@ public abstract class EditableText<T extends EditableText<T>> extends SurfaceWid
     }
 
     protected RichText richText(String text) {
-        return text.isEmpty() ? RichText.EMPTY : RichText.ofSpans(List.of(textStyle.run(text, font, null)));
+        return text.isEmpty() ? RichText.EMPTY : RichText.ofSpans(List.of(textStyle.run(text, null, null)));
     }
 }

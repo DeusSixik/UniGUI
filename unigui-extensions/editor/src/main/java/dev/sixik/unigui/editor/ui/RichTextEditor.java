@@ -20,6 +20,9 @@ import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.display.RichTextView;
 import dev.sixik.unigui.widgets.display.TextWidget;
+import dev.sixik.unigui.impl.widget.TextStyle;
+import dev.sixik.unigui.impl.widget.WidgetBase;
+import dev.sixik.unigui.api.style.StyleKeys;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.feedback.WindowWidget;
 import dev.sixik.unigui.widgets.interaction.ButtonBase;
@@ -51,6 +54,7 @@ final class RichTextEditor extends LinearBox {
     private final WindowWidget window;
     private final OverlayLayer overlay;
     private final RichTextView preview = new RichTextView();
+    private final TextStyle typography = new TextStyle();
     private final ComboBox font = EditorStyles.combo();
     private final TextField size = field("rich.size", "");
     private final TextField color = field("rich.color", "");
@@ -179,14 +183,14 @@ final class RichTextEditor extends LinearBox {
         preview.wrap(true);
         preview.layout(s -> s.widthPercent(100).padding(8).flexShrink(0));
         Widget widget = session.previewWidget(node);
-        if (widget instanceof TextWidget label) {
-            preview.fontFace(label.fontFace());
-            preview.fontSize(label.fontSize());
-            preview.color(label.color());
-        } else if (widget instanceof ButtonBase<?> button) {
-            preview.fontFace(button.fontFace());
-            preview.fontSize(button.fontSize());
-            preview.color(button.textColor());
+        preview.themeEnabled(false);
+        if (widget instanceof WidgetBase base) {
+            typography.fontResolver(options.fontResolver());
+            typography.resolve(base);
+            var colors = base.explainStyle(StyleKeys.TEXT_COLOR, base.activeState());
+            if (!colors.isEmpty()) preview.color(StyleKeys.TEXT_COLOR.type().cast(colors.get(0).value()));
+            else if (widget instanceof TextWidget label) preview.color(label.color());
+            else if (widget instanceof ButtonBase<?> button) preview.color(button.textColor());
         }
         var scroll = new ScrollView(preview);
         EditorStyles.styleScroll(scroll);
@@ -301,7 +305,7 @@ final class RichTextEditor extends LinearBox {
         undo.enabled(draft.canUndo());
         redo.enabled(draft.canRedo());
         try {
-            preview.richText(draft.value().resolve(this::resolve, options.textureResolver(), inserts::sample));
+            preview.richText(typography.apply(draft.value().resolve(this::resolve, options.textureResolver(), inserts::sample)));
             if (invalidSize || invalidColor) {
                 error(invalidSize ? "Enter a size of at least 1." : "Use #RRGGBB or #RRGGBBAA.");
                 return;

@@ -3434,19 +3434,18 @@ public class CodeEditor extends TextArea implements IndexedParts.Preview {
      * Строит строку из фрагментов: текст между токенами цветом поля, токены — своим цветом.
      */
     private RichText styledLine(String lineText, CodeToken[] tokens) {
-        FontFace font = fontFace();
         List<TextRun> runs = new ArrayList<>(tokens.length * 2 + 1);
         int position = 0;
         for (CodeToken token : tokens) {
             if (token.startIndex() > position) {
-                runs.add(textStyle.run(drawnText(lineText.substring(position, token.startIndex())), font, textColor()));
+                runs.add(textStyle.run(drawnText(lineText.substring(position, token.startIndex())), null, textColor()));
             }
             ColorView color = tokenColor(token.style());
-            runs.add(textStyle.run(drawnText(lineText.substring(token.startIndex(), token.endIndex())), font, color));
+            runs.add(textStyle.run(drawnText(lineText.substring(token.startIndex(), token.endIndex())), null, color));
             position = token.endIndex();
         }
         if (position < lineText.length()) {
-            runs.add(textStyle.run(drawnText(lineText.substring(position)), font, textColor()));
+            runs.add(textStyle.run(drawnText(lineText.substring(position)), null, textColor()));
         }
         return new RichText(runs);
     }
