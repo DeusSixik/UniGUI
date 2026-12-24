@@ -1,3 +1,6 @@
+import org.gradle.api.services.BuildService
+import org.gradle.api.services.BuildServiceParameters
+
 architectury {
     common versionProject.enabled_platforms.split(',')
 }
@@ -90,10 +93,15 @@ dependencies {
     add modCompileOnlyConfig, "net.fabricmc:fabric-loader:${versionProject.fabric_loader_version}"
 }
 
+// Transformer меняет системное свойство JVM и пересоздаёт общий каталог debug.log.
+// Один сервис на всю сборку, включая разные версии Stonecutter.
+abstract class ArchitecturyTransformLock implements BuildService<BuildServiceParameters.None> {}
+
+def transformLock = gradle.sharedServices.registerIfAbsent('uniGuiArchitecturyTransform', ArchitecturyTransformLock) {
+    maxParallelUsages.set(1)
+}
 tasks.matching { it.name.startsWith('transformProduction') }.configureEach {
-    doFirst {
-        project.file('.gradle/.architectury-transformer').mkdirs()
-    }
+    usesService(transformLock)
 }
 
 tasks.withType(Test).configureEach {

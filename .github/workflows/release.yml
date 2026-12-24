@@ -94,7 +94,7 @@ jobs:
           chmod +x gradlew
           # Stonecutter writes jars to build/stonecutter/minecraft/<mc>/<module>/libs.
           # Java 17 for 1.20.1 is fetched by the foojay toolchain resolver.
-          ./gradlew \
+          bash .github/scripts/gradle-build.sh \
             :core:jar \
             :editor:jar \
             :editor-kit:jar \
@@ -103,8 +103,7 @@ jobs:
             :minecraft:1.20.1:forge:build \
             :minecraft:1.21.1:fabric:build \
             :minecraft:1.21.1:forge:build \
-            :minecraft:1.21.1:neoforge:build \
-            --no-daemon
+            :minecraft:1.21.1:neoforge:build
 
 
       - name: Set up JDK 25
@@ -123,7 +122,7 @@ jobs:
               tasks+=(":minecraft:$minecraft:$loader:build")
             done
           done
-          ./gradlew "${tasks[@]}" --no-daemon
+          bash .github/scripts/gradle-build.sh "${tasks[@]}"
 
 
       - name: Build Cleanroom 1.12.2
@@ -131,7 +130,7 @@ jobs:
         run: |
           chmod +x Minecraft/1.12.2/gradlew
           cd Minecraft/1.12.2
-          ./gradlew build --no-daemon
+          bash "$GITHUB_WORKSPACE/.github/scripts/gradle-build.sh" build
 
 
       - name: Build GTNH 1.7.10
@@ -139,7 +138,7 @@ jobs:
         run: |
           chmod +x Minecraft/1.7.10/gradlew
           cd Minecraft/1.7.10
-          ./gradlew build --no-daemon
+          bash "$GITHUB_WORKSPACE/.github/scripts/gradle-build.sh" build
 
 
       - name: Collect release jars

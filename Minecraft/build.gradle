@@ -103,23 +103,6 @@ gradle.projectsEvaluated {
     }
 }
 
-// Architectury Transformer writes one shared debug.log when Stonecutter builds versioned common projects in parallel.
-gradle.projectsEvaluated {
-    def commonTransformTasks = allprojects.findAll { candidate ->
-        candidate.path.startsWith(':minecraft:') && candidate.name == 'common'
-    }.collectMany { candidate ->
-        // Keep Loom tasks lazy because realizing them resolves genSources configurations outside Gradle's lock.
-        candidate.tasks.names.findAll { it.startsWith('transformProduction') }
-                .collect { candidate.tasks.named(it) }
-    }
-    commonTransformTasks.eachWithIndex { task, index ->
-        if (index > 0) {
-            def previous = commonTransformTasks[index - 1]
-            task.configure { it.mustRunAfter(previous) }
-        }
-    }
-}
-
 subprojects {
     def minecraftIndependent = project.name in ['core', 'demo', 'editor-kit']
     // Forge 26.1+ собирает ForgeGradle 7 (forge/build-fg7.gradle): Loom и общие для Loom настройки к нему не применяются.
@@ -164,6 +147,30 @@ subprojects {
     }
 
     dependencies {
+        // Loom разрешает библиотеки Forge через detachedConfiguration, вне configurations.configureEach.
+        // Берём версии из Minecraft и Forge, чтобы Gradle не опрашивал все репозитории за maven-metadata.xml.
+        if (!unobfuscated && project.name in ['forge', 'ISF']) {
+            def log4j = versionProperty('minecraft_version') == '1.20.1' ? '2.19.0' : '2.22.1'
+            def forgeLibraries = [
+                    'org.apache.logging.log4j:log4j-api:2.11.+': log4j,
+                    'org.apache.logging.log4j:log4j-core:2.11.+': log4j,
+                    'net.jodah:typetools:0.6.+': '0.6.3',
+                    'cpw.mods:modlauncher:10.0.+': '10.0.9'
+            ]
+            ['accesstransformers', 'unsafe', 'eventbus'].each { module ->
+                components.withModule("net.minecraftforge:${module}") {
+                    allVariants {
+                        withDependencies { deps ->
+                            deps.each { dep ->
+                                def fixed = forgeLibraries["${dep.group}:${dep.name}:${dep.versionConstraint.requiredVersion}"]
+                                if (fixed) dep.version { require(fixed) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         if (!minecraftIndependent) {
             minecraft "net.minecraft:minecraft:${versionProperty('minecraft_version')}"
             if (!unobfuscated) {
